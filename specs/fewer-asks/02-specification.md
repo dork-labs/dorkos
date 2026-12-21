@@ -12,9 +12,23 @@ Worse, the mark's source lives only in memory (`services/core/turn-power/live-ou
 
 ## 2. Goal and measure
 
-- At least 80% fewer mark-caused asks and refusals over 7 days after W1–W3 ship, against W0's 916 (about 40 a day).
+- At least 80% fewer mark-caused asks and refusals over 7 days after W1–W3 ship, against W0's 916 (about 40 a day). **This target is being restated:** see §2.1.
+- Second measure (PM, Dec 21): **marked drafts refused a stand-in, plus declined hand-offs: 80% fewer.** It replaces "room-post reroutes", which the seat rule causes, not marks (§8.1).
 - No new way in for outsiders: every case in §10's regression list still holds.
-- Room posts: see §8.1. The reroute count W0 reports is not caused by marks, so this spec proposes a different second measure.
+
+### 2.1 Expected impact (QA's estimate, Dec 21)
+
+QA tied 443 of the 589 connector cards to a turn. 272 of those (61%) ran in turns that **started** marked, because another agent's message carried its sender's hold. Nearly every agent-to-agent message carries one (23,857 of 24,326, 98%), since the sending chat's flag says whether it has _ever_ read outside text (`chat-outside-words.ts`, `sendingChatHolds`).
+
+| Change                                                                               | Cards removed (of 589)                                                                |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| Must 1 alone                                                                         | 151 (26%)                                                                             |
+| Must 1 + Must 3 (b) + (c), with team repos, localhost and DorkOS tool output trusted | 166 (28%); about 37% if untied cards behave like the rest. About 18% of the 916 asks. |
+| Must 3 (b) alone, under Security's four conditions                                   | 0 of the 272 held-start cards                                                         |
+
+What still blocks held-start cards after (b) + (c), by the sender's ever-read sources: `chat_read` 231, temp or attachment paths in shell 203, `memory_read` 192, room reads up to 186, outside `curl` 130, task-output files 116, npm/npx 97/89, Playwright 85.
+
+So 80% is out of reach with the current scope. QA has asked Security to pick one of: (1) the ever-read set drops trusted sources; (2) chat, room and memory reads pass through the sources of what they return; (3) a redesign of agent-to-agent messages. The PM restates the target after Security picks and QA reruns the estimate (`scripts/fewer-asks-w0/w3_estimate.py` in QA's folder). This spec adds the chosen option as a phase when it is decided.
 
 ## 3. Words
 
@@ -33,7 +47,9 @@ Worse, the mark's source lives only in memory (`services/core/turn-power/live-ou
 | D4  | Measure first (W0, done).                                                                                                                               | Dorian                    |
 | D5  | Must 1: DorkOS's own tool output never marks.                                                                                                           | DorkOS Code (coordinator) |
 | D6  | Must 2: one saved audit row per mark, built first.                                                                                                      | DorkOS Code (coordinator) |
-| D7  | W3 items 3–6 are Should.                                                                                                                                | DorkOS Code (coordinator) |
+| D7  | W3 items 3, 4 and 6 are Should. Item 5 (relayed marks) is Must 3, in the form of §8.2.                                                                  | DorkOS Code (coordinator) |
+| D7a | Must 3 is fixed by (b) the hold carries the read's sources, with (c) on top after W2; not (a). Four conditions in §8.2.                                 | Security                  |
+| D7b | Second measure swapped (§2); `execute_write` results stay a connector read (§6).                                                                        | PM                        |
 | D8  | Memory (W3 item 6) is OK on three conditions, written verbatim in §8.3.                                                                                 | Security                  |
 | D9  | Kept as-is: changes to other agents' schedules or config, writes to setup and extensions folders, unattended connector writes, outside sends, spending. | PM                        |
 
@@ -94,7 +110,7 @@ One helper writes the row so each gate adds one call. A test lists every gate th
 - **Gap 4, decided cards are pruned.** A mark-caused card's decision already writes an audit row with its approver (DOR-5626). Phase 1 adds `links.markEvents` to it, so W4 counts decisions from the audit log and pruning `approvals` no longer loses them. No change to pruning.
 - **Gap 5, `bridged_sender` stays `stranger`.** W4 must not use that column. The `start` row (§5.1, `startKind: stranger`) is the per-turn record. Fixing the sticky column is out of scope.
 - **Gap 6, no visible marking read.** The `carried` and `previous-turn` kinds name the two known causes. A helper's read is recorded under the parent turn's session where the runtime reports it; any left over are `unknown` and counted.
-- **Gap 7, Linear writes carded with write-back on.** QA is checking it; this spec takes QA's result and does not redo it. Phase 1 makes it visible either way: when `shouldAsk`'s same-source path (`core/prompts/should-ask.ts`, `sameSourceWhy`; `turn-power/marks-from.ts`, `everyMarkFrom`) declines, it writes the failing check (`no-level | start-not-clean | room-note | other-source:<kind> | marked-by-another-chat`) on the card's audit row. Today only the allowed case is recorded. Likely causes from reading the code, for QA to confirm: a turn start not recorded clean (room, task, hand-off, restart), a previous turn's read record turning into `unknown`, another source in the same turn, or the agent's other running chat marking this one.
+- **Gap 7, Linear writes carded with write-back on.** QA's result: no gate bug. Of the 36: 16 came before the switch was on (Dec 9), 1 was PostHog (not eligible), and 19 ran in turns that started marked (18 from an agent message carrying its sender's hold, 1 continuing an earlier marked turn). Write-back can never apply in a turn another agent's message started; Must 3 (§8.2) is the fix. Phase 1 still records the reason: when `shouldAsk`'s same-source path (`core/prompts/should-ask.ts`, `sameSourceWhy`; `turn-power/marks-from.ts`, `everyMarkFrom`) declines, it writes the failing check (`no-level | start-not-clean | room-note | other-source:<kind> | marked-by-another-chat`) on the card's audit row. Today only the allowed case is recorded.
 
 ### 5.5 Phase 1 done when
 
@@ -162,9 +178,9 @@ Rules:
 
 An agent installed from the marketplace, or another person's agent not yet screened, does not take "Record only", "Off" or trusted sources from the global default. It uses Ask and an empty trusted list until a person sets them on that agent's own page. "Made by the owner" reads the agent's `createdBy`, which the server writes once at creation and no PATCH may write (`agent-write-policy.ts`, `mesh-schemas.ts`): the owner, or an agent the owner made, counts; a marketplace package does not. Because `agent.json` sits in the agent's own folder, phase 3 copies that answer into the person-set file beside the permission floor the first time it is read, and the gate reads the copy. An agent with no `createdBy`, or one that names someone else, is treated as not made by the owner.
 
-## 8. Phase 5: ask less where it doesn't matter (W3 items 3–6, Should)
+## 8. Phase 5: ask less where it doesn't matter (W3 items 3–6)
 
-Item 3 is §7.2. The rest:
+Item 3 is §7.2. Item 5 (§8.2) is Must 3; the rest are Should.
 
 ### 8.1 Room posts from a marked turn (item 4)
 
@@ -172,11 +188,22 @@ What the code does today: **every** `post_to_room` from a chat that is not the a
 
 Change: when the room is team-only (every member is the owner or an agent of this space, no Telegram or Slack bridge, no guest or outside member), a marked draft gets the same stand-in as an unmarked one. Rooms with any outsider keep today's hand-off. The room fact is computed when the stand-in is decided, not cached.
 
-So this item removes stand-in refusals and some of the 38 declines. It does **not** lower the 493 reroutes; only a change to the seat rule would. §11, Q3 proposes measuring "marked drafts refused a stand-in, plus declines" instead.
+So this item removes stand-in refusals and some of the 38 declines. It does **not** lower the 493 reroutes; only a change to the seat rule would. The PM swapped the second measure accordingly (§2).
 
-### 8.2 Relayed marks (item 5)
+### 8.2 Relayed marks (item 5, Must 3)
 
-A mark carried to another chat (`chat-message-ceiling.ts`, report-back, spin-off, room posts) carries forward only when at least one of the sending turn's sources was untrusted and gating (effect `gates`). A sending turn marked only by trusted sources, or with the switch at Off for that agent, sends no mark. A sender whose sources are unknown still carries it. W0: 158.
+Today a message to another chat (`chat-message-ceiling.ts`, report-back, spin-off, room posts) carries the sender's hold whenever the sending chat has ever read outside text (`chat-outside-words.ts`, `sendingChatHolds`). The receiving turn then starts marked, and the same-source skip refuses (`should-ask.ts`). W0: 158 first-marking events; QA's gap 7 check ties 272 cards to it.
+
+Fix: (b) the hold carries the read's sources, so a write back to the same connection still skips the card; and (c), after W2, a sender that read only trusted sources gives no hold. Not (a). Security's four conditions, as given:
+
+1. The hold carries the set of every source the sending chat has ever read.
+2. Fail closed: if any source is unknown, untrusted or unrecorded, or the set is empty, the hold applies.
+3. Skip the card only when every source, the receiver's own and the carried ones, is the connection being written to.
+4. One audit row per carried hold, naming its sources. Must 2 lands first.
+
+Build notes: the carried set rides in the message's `ceilingJson` beside `CARRIED_HOLD`, and in the hand-off, report-back and spin-off carries. Because the set is "ever read", it lives with the chat (beside `everRead` in `live-outsider-turns.ts`) and is lost on restart; a chat whose set was lost has an unrecorded set, which fails closed (condition 2). The receiver's `everyMarkFrom` check takes the union of its own sources and the carried ones. With the switch at Off for the sender, (c) applies to its reads as if trusted; this is part of phase 3, not of Must 3.
+
+QA's estimate (§2.1): (b) alone removes none of the 272 held-start cards, because almost every sender's ever-read set holds a chat, memory, room or shell read. The real cut depends on the option Security picks there.
 
 ### 8.3 Memory (item 6), on Security's three conditions
 
@@ -198,14 +225,16 @@ Every mark-caused card names the read that caused it, from §5.2's links ("This 
 
 ## 9. Phases and order
 
-| Phase | What                                                      | Priority | Depends on            |
-| ----- | --------------------------------------------------------- | -------- | --------------------- |
-| 1     | Mark record: §5 (gaps 1–7)                                | Must     | none                  |
-| 2     | DorkOS's own output: §6                                   | Must     | 1 (to prove the drop) |
-| 3     | Off switch: §7.1, §7.3                                    | Should   | 1                     |
-| 4     | Trusted sources: §7.2, §7.3                               | Should   | 1                     |
-| 5     | Room stand-in, relayed marks, memory queue, card copy: §8 | Should   | 1; 8.2 needs 3 and 4  |
-| W4    | QA reruns W0 from the audit log 7 days after 2–5 ship     |          | all                   |
+| Phase | What                                                     | Priority | Depends on            |
+| ----- | -------------------------------------------------------- | -------- | --------------------- |
+| 1     | Mark record: §5 (gaps 1–7)                               | Must     | none                  |
+| 2     | DorkOS's own output: §6                                  | Must     | 1 (to prove the drop) |
+| 3     | Off switch: §7.1, §7.3                                   | Should   | 1                     |
+| 4     | Trusted sources: §7.2, §7.3                              | Should   | 1                     |
+| 5a    | Relayed marks (b): §8.2                                  | Must     | 1                     |
+| 5b    | Relayed marks (c): §8.2                                  | Must     | 5a, 4                 |
+| 5c    | Room stand-in, memory queue, card copy: §8.1, §8.3, §8.4 | Should   | 1                     |
+| W4    | QA reruns W0 from the audit log 7 days after 2–5 ship    |          | all                   |
 
 Phases 2, 3 and 4 can build in parallel once 1 lands. Every PR that touches the gate, permissions, marks or the new settings opens with `hold` and waits for Security.
 
@@ -220,19 +249,24 @@ With the switch at Ask, and with it at Off for reads:
 5. No agent tool, route, file or shell path changes the switch or the trusted list (tests on `requirePerson`, `agent-write-policy`, the file and shell guards).
 6. A pending memory edit keeps its stamp after it is applied, and is never applied without the agent's own clean-turn write.
 7. In a room with a guest or a bridge, a marked draft still gets no stand-in.
+8. A carried hold whose set holds an unknown, untrusted or unrecorded source, or is empty, still marks the receiver; a write skips the card only when every own and carried source is the connection written to.
 
 ## 11. Open questions
 
-| #   | Question                                                                                                                             | Who answers                                    | Lead's pick                                               |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- | --------------------------------------------------------- |
-| Q1  | Does the off switch also cover turns a stranger starts?                                                                              | Dorian (already asked by Security in the room) | Security's: no; a separate row, default today's behaviour |
-| Q2  | Operation lists and schemas stop marking (reverses part of DOR-5646).                                                                | Security                                       | Yes: DorkOS's pinned revisions, which no stranger writes  |
-| Q3  | Second measure: "marked drafts refused a stand-in, plus declined hand-offs", in place of "room-post reroutes" (not caused by marks). | PM                                             | Yes                                                       |
-| Q4  | `execute_write` results stay a connector read; W2 and gap 7 remove those asks instead.                                               | DorkOS Code and PM                             | Yes                                                       |
+| #   | Question                                                              | Who answers                                    | Lead's pick                                               |
+| --- | --------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------- |
+| Q1  | Does the off switch also cover turns a stranger starts?               | Dorian (already asked by Security in the room) | Security's: no; a separate row, default today's behaviour |
+| Q2  | Operation lists and schemas stop marking (reverses part of DOR-5646). | Security                                       | Yes: DorkOS's pinned revisions, which no stranger writes  |
+| Q3  | Second measure swapped.                                               | PM                                             | Decided Dec 21: yes                                       |
+| Q4  | `execute_write` results stay a connector read.                        | PM                                             | Decided Dec 21: yes                                       |
+| Q5  | Which of QA's three options lifts held-start cards (§2.1)?            | Security                                       | None yet; QA reruns the estimate on the pick              |
 
-## 12. Out of scope
+## 12. Left out
 
-- The seat rule itself (one voice per agent per room).
+- **The seat rule** (one voice per agent per room). Baseline: 493 room posts rerouted through a hand-off in W0's window. It costs time even when nothing is marked: a draft waits for the seat while others post. Whether it gets its own issue is the PM's call after W3 ships.
+
+Also out of scope:
+
 - The sticky `bridged_sender` column (gap 5); W4 uses the per-turn start row instead.
 - Author parsing of any kind (bar 5).
 - Anything in D9's kept-as-is list.
