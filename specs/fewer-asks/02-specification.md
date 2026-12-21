@@ -131,7 +131,7 @@ The rule lives in one table, `DORKOS_TOOL_READS` (`core/capabilities/dorkos-tool
 | `tasks_get_run_history`, `tasks.view_runs`, `tasks.view_run` | outside                                       | marks only when that run's own turn was marked (its stored hold), like `chat_read`                    | Run output can quote what that run read. A clean run's output is our own.                                                                                                                                                              |
 | Every other `outside` entry                                  | outside                                       | reviewed one by one in the PR; each kept entry gets a one-line reason in the table                    | The census test already forces every tool to be listed.                                                                                                                                                                                |
 
-**Not changed here: `connectors.execute_write` results.** The PM's item 1 lists them. Their answer carries the app's own objects (an issue's description, a comment thread), which people outside the team can write in a shared workspace. They stay a read of that connection, so W2 (a trusted Linear or PostHog source) and the gap 7 fix are what remove those 73 asks. The lead raises this with DorkOS Code and the PM (§11, Q4).
+**Not changed here: `connectors.execute_write` results.** The PM's item 1 lists them. Their answer carries the app's own objects (an issue's description, a comment thread), which people outside the team can write in a shared workspace. They stay a read of that connection, so W2 (a trusted Linear or PostHog source) and Must 3 (§8.2) are what remove those 73 asks. This narrowing of Must 1 is DorkOS Code's call as coordinator (Dec 21); the PM noted it (§11, Q4).
 
 Done when: the table above is in, each kept `outside` entry has a reason, and a test shows each changed tool leaves an unmarked turn unmarked.
 
@@ -258,7 +258,7 @@ With the switch at Ask, and with it at Off for reads:
 | Q1  | Does the off switch also cover turns a stranger starts?               | Dorian (already asked by Security in the room) | Security's: no; a separate row, default today's behaviour |
 | Q2  | Operation lists and schemas stop marking (reverses part of DOR-5646). | Security                                       | Yes: DorkOS's pinned revisions, which no stranger writes  |
 | Q3  | Second measure swapped.                                               | PM                                             | Decided Dec 21: yes                                       |
-| Q4  | `execute_write` results stay a connector read.                        | PM                                             | Decided Dec 21: yes                                       |
+| Q4  | `execute_write` results stay a connector read.                        | DorkOS Code (coordinator); PM noted            | Decided Dec 21: yes                                       |
 | Q5  | Which of QA's three options lifts held-start cards (§2.1)?            | Security                                       | None yet; QA reruns the estimate on the pick              |
 
 ## 12. Left out
