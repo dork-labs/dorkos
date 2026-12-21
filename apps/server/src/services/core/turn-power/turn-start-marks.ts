@@ -16,7 +16,14 @@ import { strictestOrigin, type ChainOrigin } from '@dorkos/shared/turn-start-car
 import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { isOwnersCleanTurn } from './held-chat-mark.js';
-import { readSourcesOf, type ReadMarkSource } from './live-outsider-turns.js';
+import { noteWordsJoinedTurn, startSourcesOf } from './carried-sources.js';
+import {
+  addEverSources,
+  everSourcesOf,
+  readSourcesOf,
+  type ReadMarkSource,
+} from './live-outsider-turns.js';
+import { UNKNOWN_READ_SOURCE } from './mark-record/mark-source.js';
 
 /** How many conversations are remembered. */
 const MEMORY = 10_000;
@@ -73,6 +80,39 @@ export function turnStart(sessionId: string): TurnStart {
  */
 export function chatReadSources(sessionId: string): readonly ReadMarkSource[] {
   return readSourcesOf(primaryOf(sessionId));
+}
+
+/**
+ * What the chat's latest turn's marked start is explained by, under any id the chat answers to
+ * here: the sources only a recorded carried hold named (`carried-sources.ts`), or `undefined`.
+ *
+ * @param sessionId - The chat, by any id it answers to here.
+ */
+export function chatStartSources(sessionId: string): readonly ReadMarkSource[] | undefined {
+  return startSourcesOf(primaryOf(sessionId));
+}
+
+/**
+ * Note that outside words reached a chat from a record that can land at any time, even mid-turn
+ * (a computer's room-words record): they name no source, so the chat's set gains an unknown one,
+ * and a start a carried hold explained is explained no more (spec `fewer-asks` §8.2).
+ *
+ * @param sessionId - The chat, by any id it answers to here.
+ */
+export function noteWordsWithoutSource(sessionId: string): void {
+  const chat = primaryOf(sessionId);
+  noteWordsJoinedTurn(chat);
+  addEverSources(chat, [UNKNOWN_READ_SOURCE]);
+}
+
+/**
+ * Every source the chat ever took outside text from, this process (`live-outsider-turns.ts`),
+ * under any id the chat answers to here, or `undefined` when its set was not recorded.
+ *
+ * @param sessionId - The chat, by any id it answers to here.
+ */
+export function chatEverSources(sessionId: string): readonly ReadMarkSource[] | undefined {
+  return everSourcesOf(primaryOf(sessionId));
 }
 
 /**
@@ -203,7 +243,8 @@ function loosenChainOrigin(sessionId: string): void {
 /**
  * Wrap a runtime so words delivered into a running turn ({@link AgentRuntime.deliverIntoTurn}, the
  * one ingress for a steer and a stage) loosen that chat's origin first: another chat's words
- * joining a turn the owner started do not keep it `team`.
+ * joining a turn the owner started do not keep it `team`, and a start a carried hold explained
+ * is explained no more (`carried-sources.ts`).
  *
  * @param runtime - The runtime the level seam wraps.
  */
@@ -216,6 +257,8 @@ export function loosenOriginOnDelivery(runtime: AgentRuntime): AgentRuntime {
       }
       return (sessionId: string, ...rest: unknown[]) => {
         loosenChainOrigin(sessionId);
+        // Nor does what its start carried explain it any more (Fewer asks §8.2).
+        noteWordsJoinedTurn(primaryOf(sessionId));
         return (value as (...args: unknown[]) => unknown).call(target, sessionId, ...rest);
       };
     },

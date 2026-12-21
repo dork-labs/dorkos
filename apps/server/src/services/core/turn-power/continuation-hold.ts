@@ -470,6 +470,31 @@ export function lastTurnHeld(sessionId: string): boolean {
 }
 
 /**
+ * Whether a chat ran a turn before this process kept its sources (spec `fewer-asks` §8.2): this
+ * process wrote its hold, or its row holds one. A chat born with no turn has none. `true` when the
+ * record cannot be read; `false` with no database, where nothing records a hold either.
+ *
+ * @param sessionId - The chat.
+ */
+export function chatRanBefore(sessionId: string): boolean {
+  if (written.has(primaryOf(sessionId))) return true;
+  const handle = db;
+  if (!handle) return false;
+  try {
+    return chatKeys(sessionId).some((key) => {
+      const row = handle
+        .select({ held: sessionMetadata.lastTurnHeld })
+        .from(sessionMetadata)
+        .where(eq(sessionMetadata.sessionId, key))
+        .get();
+      return row !== undefined && row.held !== null;
+    });
+  } catch {
+    return true;
+  }
+}
+
+/**
  * The ceiling a turn that picks a chat up on its own carries, as the spread a
  * dispatch takes: the runtime's default when the chat's latest turn was held,
  * nothing otherwise. The hold is named as a continuation's

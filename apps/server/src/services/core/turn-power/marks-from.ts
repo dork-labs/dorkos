@@ -15,31 +15,48 @@ import { sourceKey } from './live-outsider-turns.js';
 import { roomTurnReadOutsideWords } from './outside-words.js';
 import { turnReadOutsideWords } from './outsider-turn.js';
 import { lastTurnLevelOf } from './turn-levels.js';
-import { chatReadSources, turnStart } from './turn-start-marks.js';
+import {
+  chatEverSources,
+  chatReadSources,
+  chatStartSources,
+  turnStart,
+} from './turn-start-marks.js';
 import type { SameSourceDecline } from './mark-record/mark-outcomes.js';
 
 export { noteSameSourceDecline } from './mark-record/mark-outcomes.js';
 
 /**
  * Which check keeps one turn's outsider marks from all being explained by a recorded read of
- * connection C, or `undefined` when they all are: it started clean in this process (no carried
- * mark, continuation or hold), its level is its own (not read from the agent's other running
- * turns), its latest room turn added no outside-words note, and every source its reads recorded is
- * C. An unsourced mark records an unknown source, so it fails the last check. A turn with no read
- * record of its own was marked by another chat. The answer names a check, never what was read
+ * connection C, or `undefined` when they all are: it started clean in this process (no
+ * continuation or stranger's hold), or, when the caller accepts it, marked only by holds other
+ * chats' messages carried with their sources recorded (`carried-sources.ts`, spec `fewer-asks`
+ * §8.2); its level is its own (not read from the agent's other running turns); its latest room
+ * turn added no outside-words note that start does not explain; and every source is C. For a
+ * clean start that is every source its reads recorded this turn. For a carried start it is every
+ * source the chat ever read, the carried ones among them, since its earlier turns' words are still
+ * in its context. An unsourced mark records an unknown source, so it fails the last check. A turn
+ * with no source at all was marked by another chat. The answer names a check, never what was read
  * (spec `fewer-asks` §5.4, gap 7).
  *
  * @param sessionId - The turn's chat.
  * @param connectionId - The connection C the call writes to.
+ * @param acceptCarried - Whether a start a carried hold explains may pass (the same-source write
+ *   back only; Security's §8.2 ruling covers nothing else).
  */
 export function markNotFrom(
   sessionId: string,
-  connectionId: string
+  connectionId: string,
+  acceptCarried = false
 ): SameSourceDecline | undefined {
   if (lastTurnLevelOf(sessionId) === undefined) return 'no-level';
-  if (turnStart(sessionId) !== 'clean') return 'start-not-clean';
-  if (roomTurnReadOutsideWords(sessionId)) return 'room-note';
-  const sources = chatReadSources(sessionId);
+  const start = turnStart(sessionId);
+  // A marked start counts only when a carried hold with recorded sources alone explains it.
+  const carried = start === 'marked' && acceptCarried ? chatStartSources(sessionId) : undefined;
+  if (start !== 'clean' && carried === undefined) return 'start-not-clean';
+  // That start's launch noted the sender's words; any earlier note put an unknown in the set.
+  if (carried === undefined && roomTurnReadOutsideWords(sessionId)) return 'room-note';
+  const sources = carried === undefined ? chatReadSources(sessionId) : chatEverSources(sessionId);
+  if (sources === undefined) return 'start-not-clean';
   if (sources.length === 0) return 'marked-by-another-chat';
   const other = sources.find(
     (source) => source.kind !== 'connector' || source.connectionId !== connectionId

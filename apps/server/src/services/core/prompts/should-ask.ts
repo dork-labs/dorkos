@@ -239,7 +239,8 @@ function sameSourceWhy(facts: SameSourceWriteFacts): ShouldAskWhy {
   }
   for (const turn of turns) {
     if (!turnReadOutsideWords(turn.sessionId, turn.agentPath)) continue;
-    const decline = markNotFrom(turn.sessionId, same.connectionId);
+    // A start a carried hold explains passes here alone (spec `fewer-asks` §8.2).
+    const decline = markNotFrom(turn.sessionId, same.connectionId, true);
     if (decline === undefined) continue;
     // The failing check rides the card this call raises next, on its audit row (spec §5.4).
     if (facts.sessionId) noteSameSourceDecline(facts.sessionId, facts.action.id, decline);

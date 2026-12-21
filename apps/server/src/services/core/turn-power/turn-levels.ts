@@ -67,6 +67,10 @@ import {
 
 import { advanceTurnSerial, aliasTurnSerial } from './turn-serials.js';
 import { recordTurnStartMarks } from './mark-record/mark-record.js';
+import { noteCarriedStart } from './carried-sources.js';
+// What a launch's carried hold read from, which this seam reads at the turn's start (Fewer asks §8.2).
+export { noteCarriedLaunch } from './carried-sources.js';
+export { noteWordsWithoutSource } from './turn-start-marks.js';
 
 /** The room turn's outside-words note travels with its level; a room runner sets both here. */
 export { noteRoomTurnWords } from './outside-words.js';
@@ -813,10 +817,10 @@ function recordLevels(
           startTurnReadSources(primaryOf(sessionId));
           const level = recordTurn(target, sessionId, stored, opts);
           turnStarts.noteChainOriginAtStart(sessionId, opts, level); // DOR-5645
+          noteCarriedStart(primaryOf(sessionId), sessionId, opts, level); // Fewer asks §8.2
           // Kept on the chat's row, for the turns that later pick it up on their own. A turn a
           // continuation's hold clamped read no new words, so it leaves the answer the last real
-          // turn gave (DOR-3203). A bridged chat's record of whose words it holds rides the same
-          // turns (DOR-4593).
+          // turn gave (DOR-3203); a bridged chat's record of whose words it holds too (DOR-4593).
           if (opts?.continuationHold !== true) {
             noteTurnHold(sessionId, level.outsider === true);
             noteBridgedSender(sessionId, {

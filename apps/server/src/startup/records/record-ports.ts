@@ -20,6 +20,7 @@ import { noteRoomTurnWords } from '../../services/core/turn-power/outside-words.
 import {
   carryTurnLevel,
   markRunningTurnOutsider,
+  noteWordsWithoutSource,
 } from '../../services/core/turn-power/turn-levels.js';
 import { createCarriedLevel } from '../../services/conversations/chat-origin/carried-level.js';
 import { noteNonBeatMessage } from '../../services/heartbeats/beat-turns.js';
@@ -193,7 +194,11 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
     outsider: markRunningTurnOutsider,
     // The record names no source: the computer's stream saw a read it did not name.
     outsideText: (chatId) => markChatTurnOutsideText(chatId, { kind: 'unknown' }),
-    roomWords: (chatId) => noteRoomTurnWords(chatId, true),
+    // It can land mid-turn, after the start was read (Fewer asks §8.2): an unknown source too.
+    roomWords: (chatId) => {
+      noteRoomTurnWords(chatId, true);
+      noteWordsWithoutSource(chatId);
+    },
     carryLevel: createCarriedLevel(db, chatRekeyDeps(), carryTurnLevel),
     seatFailed: recordFailedSeatTurn,
     beatNoted: noteNonBeatMessage,
