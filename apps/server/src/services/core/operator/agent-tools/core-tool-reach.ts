@@ -23,7 +23,7 @@ import type {
 import type { forReader } from '../../../mesh/doors/mesh-read-capabilities.js';
 import type { probeAccount } from '../../../runtimes/claude-code/accounts/account-probe.js';
 import type { getAccountUsageStore } from '../../usage/current-usage-store.js';
-import type { turnReadOutsideWords } from '../../turn-power/outsider-turn.js';
+import type { recordMarkRefused, turnReadOutsideWords } from '../../turn-power/outsider-turn.js';
 import type { markedTurnRunsAtFull } from '../../turn-power/full-autonomy.js';
 import type { createAgentWorkspace } from '../../agent-creator.js';
 import type {
@@ -63,6 +63,8 @@ export interface CoreToolReach {
   usageBreakdown?: UsageBreakdownReach;
   /** Whether the calling turn read words from outside the team. */
   turnReadOutsideWords: typeof turnReadOutsideWords;
+  /** Record an action the calling turn's mark refused (spec `fewer-asks` §5.3); none in a test. */
+  recordMarkRefused?: typeof recordMarkRefused;
   /** Whether a marked turn runs anyway because its chat is set to Full, writing its Activity line. */
   markedTurnRunsAtFull: typeof markedTurnRunsAtFull;
   /** Create an agent's workspace and register it. */

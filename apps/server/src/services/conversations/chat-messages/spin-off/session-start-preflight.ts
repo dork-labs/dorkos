@@ -250,6 +250,9 @@ export async function checkedStart(
   const markedCeiling = outsiderStartCeiling(services, caller);
   const callerStop = await chatlessCallerStop(caller.chat, runtime, agentPath);
   const facts = await startLevelFacts(services, caller, runtime, args);
+  const cappedForOutsider =
+    markedCeiling.permissionCeiling !== undefined &&
+    ceilingHoldsForOutsider(markedCeiling.permissionCeiling);
   const readLevel = (wanted: string | undefined) =>
     resolveStartPermission(
       services.runtimeRegistry,
@@ -257,14 +260,20 @@ export async function checkedStart(
       caller.chat,
       runtimeType,
       callerStop,
-      markedCeiling.permissionCeiling !== undefined &&
-        ceilingHoldsForOutsider(markedCeiling.permissionCeiling),
+      cappedForOutsider,
       facts
     );
   let level = await readLevel(args.permissionMode);
   if (releaseId && !level.ok && level.code === 'ABOVE_YOUR_LEVEL')
     level = await readLevel(undefined);
-  if (!level.ok) return refuse(level.error, level.code);
+  if (!level.ok) {
+    // Above the level a stranger's hold capped it at: refused for the mark, on the record (§5.3).
+    if (cappedForOutsider && level.code === 'ABOVE_YOUR_LEVEL') {
+      const turn = { sessionId: caller.chat?.sessionId, agentPath };
+      services.recordMarkRefused?.(turn, 'session_start', 'spin-off-level');
+    }
+    return refuse(level.error, level.code);
+  }
   const permission = level.permission;
 
   const sessionId = releaseId ?? crypto.randomUUID();

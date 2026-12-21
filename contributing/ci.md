@@ -196,6 +196,57 @@ In workflow conditions, "a release PR" is a `pull_request` whose `github.base_re
 
 **A conflict-resolved cherry-pick is refused, with no waiver in the check.** Land a preparatory commit on main and pick it first, or land the backport itself on main. When neither works, it is a Security decision (a ruleset bypass recorded on the PR), never an edit to the rule. Fixtures: `scripts/test-release-branch-contents.sh`.
 
+## The daily release, end to end
+
+A daily release runs on GitHub from the first check to the post-publish verdict. No person's Mac is in the path. `daily-release.yml` is a state machine: every run reads GitHub's state fresh (`scripts/daily-release.sh facts`) and takes at most one step, so it resumes after any failure. Rollback dispatch and the manual cut are the only steps a person starts.
+
+**The steps.** `due` asks one question: may a new cut happen now? `plan` runs on every trusted wake, reads the facts, and `decide` names the next step. The `cut` and `advance` jobs do it.
+
+| Step        | What happens                                                                                                                                                               |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cut`       | Pick P, check deprecations and the fallback Chromium at P, write the release commit, cut `release/vX.Y.Z`, open the release PR.                                            |
+| `qa`        | Release PR merged and only QA's GO is missing: dispatch `release-qa.yml` and open the `QA GO needed` issue.                                                                |
+| `tag`       | The gate says `SHIP` for P and the branch tip: tag that tip and start the native artifact.                                                                                 |
+| `publish`   | Artifact green, not on npm yet: dispatch Release Publish once. A second dispatch never happens for one version.                                                            |
+| `surfaces`  | On npm: create the draft GitHub release, then dispatch Desktop Release and Publish Docker Image.                                                                           |
+| `homebrew`  | Release published with its `.dmg`: dispatch Update Homebrew Formula.                                                                                                       |
+| `backmerge` | Pick the tagged release commit onto main and open its PR with auto-merge. A conflicting back-merge PR is closed and rebuilt (`rebackmerge`) twice, then it opens an issue. |
+
+**What wakes it.** The 12:07 UTC cron, a net at :17, :37 and :57 every hour, and `workflow_run` on the workflows that matter: CLI Smoke Test, Browser Native Release Artifact, Release Publish, Desktop Release, Publish Docker Image, Update Homebrew Formula and release-qa. Four more scheduled workflows are wakes too, because they run on their own clock and never once per pull request: red-budget, release-watch, review-redispatch and ci-steward. A wake while a sub-workflow still runs dispatches nothing. A failed Release Publish is refused, never re-dispatched.
+
+**Trust rule.** A wake is only a wake. `due` goes on only for a finished run that a `schedule`, `workflow_dispatch`, `workflow_run` or `push` started, from this repository, on `main` or an exact `vX.Y.Z` tag. A pull request's, comment's, issue's or fork's run never reaches `plan`. Nothing else of the waking run is read. The CI fixtures in `scripts/test-daily-release.sh` fail if a workflow in the wake list can start from anything else.
+
+**The gate and QA's GO.** `scripts/release-gate.sh` needs Security's sign on the merges, and QA's GO for the exact version, P and branch tip. QA's GO is either of two things:
+
+- **A green `release-qa.yml` run.** `daily-release` dispatches it on `main`. The run title is `release-qa v<X.Y.Z> <P> <tip>`, and the gate checks every field of the run, not the title alone (path, `main`, `workflow_dispatch`, this repository, completed, success). It is bound to the release branch tip it tested: a pick that lands later moves the tip, the old run no longer counts, and the `qa` step dispatches the new tip.
+- **QA's signed comment** on the `release-ok` issue, as before.
+
+A run still going waits. **A failed `release-qa` run means REFUSE.** It is never dispatched again on its own: a person fixes the cause or acts on the issue. A gate rule for the PM's GO is planned and not built: today the gate does not read a PM GO, and the `QA GO needed` issue only lists the changes that need one.
+
+**The dispatch token.** The merge-tail app's token with `actions: write` is used only on the dispatch lines, so a dispatched run's finish starts a `workflow_run` (a `GITHUB_TOKEN` dispatch starts none). Until the app has Actions: write, the mint step warns and dispatches with the workflow token. Nothing breaks: the finish wakes nothing, and the next step waits for the next wake, so the release is slower. Each dispatch is confirmed by run id, never by the run list: the run `gh workflow run` prints must read back with the dispatched workflow's path, event `workflow_dispatch` and the ref named (`vX.Y.Z` for the native artifact, `main` for the rest), within 90 seconds. A mismatch fails the step, and the next wake reads the state again.
+
+**After publish.**
+
+- `publish-community.yml` builds on the `vX.Y.Z` tag push. Its `attach-to-release` job runs apart from the build and waits up to two hours (120 checks, a minute apart) for the draft release that `surfaces` creates, then attaches the signed manifest. It never creates a release.
+- `release-postpub.yml` runs QA's `scripts/release-qa/postpub.sh` when the release is published, when each of the five publish workflows finishes, and on an hourly net at :43. It comments one PASS, or one FAIL per distinct set of failing rows, on the `QA GO needed` issue. A release with no verdict 24 hours after publish turns the next run red.
+- `release-watch.yml` still checks the release where people install it, hourly for 24 hours.
+
+**Known limits.**
+
+- **GitHub drops scheduled ticks.** On 2026-12-20 and 21 the release's own crons fired 7 times in 26 hours. The extra scheduled wakes make a late start less likely; they do not rule it out. Whether an outside timer should start the cut is an open question.
+- **Deprecations due.** `plan` runs `scripts/release-checks/deprecations-due.ts` on P at the planned version. A `@deprecated ... remove in 0.y` marker due at that version is exit 7: no cut, and the summary names the first five `file:line`. A check that could not read the markers is exit 8 and never passes. A marker due within the next three minors is a warning. The check sees P, not main, so a marker added to main after P can still red the back-merge.
+- **One pending run per concurrency group.** A rollback dispatched while an advance runs can be replaced by the next wake. After a rollback dispatch, check that it started.
+
+### What still runs on this Mac
+
+Nothing in the release path. The cut, the Chromium check, QA's rows, the tag, every publish, the back-merge, the post-publish check and the 24-hour watch all run on GitHub, and a release needs no one's computer on. What stays local is outside the path:
+
+- **QA's real-data upgrade run on a pull request.** A PR that touches config, migration or upgrade-floor paths needs QA's `qa-real-data` label, added after the head (`scripts/qa-real-data.sh`). The label gates that PR's merge, not a release. This guide does not say where QA runs that check, only that the gate is label-based.
+- **Hand dispatches** (`gh workflow run daily-release.yml ...`) for a rollback or a manual cut. A person can start them from anywhere.
+- **The release lead's human parts**: the notes, the blog post and the feedback sweep (`/system-release`).
+
+If you find a step that needs a Mac, that is a bug in this section: file it.
+
 ## Late and dropped schedules
 
 **Never trust a `schedule:` trigger to run on time, or at all.** GitHub queues scheduled runs behind everyone else's and drops some when it is busy. What we measured (`gh run list`, 2026-12-17):
@@ -209,7 +260,7 @@ Others see the same: [GitHub community discussion #201738](https://github.com/or
 So a once-a-day workflow here does four things (ledger `261124-161126`, `261217-220709`):
 
 1. **Its cron sits off minute 0**, the busiest minute: `daily-release.yml` at 12:07 UTC (06:07 Chicago in winter, 07:07 in summer), `daily-sweep.yml` at 17:13 UTC. The release slot is early so a late start usually still leaves the working day to tag and publish.
-2. **A backstop** runs the same file after every `CLI Smoke Test` on `main`, so a push starts the day's slot when the cron did not.
+2. **Backstops** run the same file after every `CLI Smoke Test` on `main`, after the release's own workflows, and after four other scheduled workflows (see "The daily release, end to end"), so any one of them starts the day's slot when the cron did not.
 3. **A `due` job** (`scripts/timed-slot.sh`) lets a run go on only once today's slot has passed and no run has done it yet. So the cron and the backstop never do the slot twice.
 4. **A hand dispatch** still works at any time. A dispatched cut takes the day's slot. The day is the UTC day, so a cut by hand after 00:00 UTC (18:00 Chicago in winter) uses up the next day's slot.
 

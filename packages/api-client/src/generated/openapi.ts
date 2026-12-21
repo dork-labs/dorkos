@@ -20083,6 +20083,7 @@ export interface components {
             causedBy?: string;
             connectorAttemptId?: string;
             refs?: string[];
+            markEvents?: string[];
         };
         /** @enum {string} */
         AuditVisibility: "space" | "participants" | "admins";

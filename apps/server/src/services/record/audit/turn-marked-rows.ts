@@ -18,17 +18,18 @@ const TURN_MARKED_ACTION = 'turn.marked';
  * home it stands in), else whoever the current scope names.
  *
  * @param row - The row the mark record built.
+ * @returns The stored row's id, for the cards and refusals that link to it, or `undefined`.
  */
-export function writeTurnMarkedRow(row: TurnMarkedRow): void {
+export function writeTurnMarkedRow(row: TurnMarkedRow): string | undefined {
   const trail = auditTrail();
-  if (!trail) return;
+  if (!trail) return undefined;
   const scope = currentAuditActor();
   const actor = row.agentPath
     ? trail.accounts.agentAtHome(row.agentPath)
     : row.place
       ? toolActorOf('runtime', row.place)
       : (scope?.actor ?? trail.accounts.unidentified('A turn DorkOS could not place'));
-  recordAudit({
+  return recordAudit({
     ...(actor ? { actor } : {}),
     source: { surface: scope?.surface ?? 'system', sessionId: row.sessionId },
     action: TURN_MARKED_ACTION,
@@ -37,5 +38,5 @@ export function writeTurnMarkedRow(row: TurnMarkedRow): void {
     outcome: 'ok',
     change: [{ field: 'markSource', after: row.markSource }],
     summary: row.summary,
-  });
+  })?.id;
 }

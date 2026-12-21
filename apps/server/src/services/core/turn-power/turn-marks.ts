@@ -53,6 +53,10 @@ import { turnAgentOf } from '../agent-identity/agent-home.js';
 import { countWhileRunning, runningMarksOf } from './live-outsider-turns.js';
 import { teammateTurnRefusal } from './teammate-mark.js';
 
+// What a mark cost, on the record (spec `fewer-asks` §5.3): a gate that reads the mark here
+// writes its refusal through this.
+export { recordMarkRefused } from './mark-record/mark-outcomes.js';
+
 /**
  * Every kind of mark, each a field of `TurnPermissionLevel`.
  *

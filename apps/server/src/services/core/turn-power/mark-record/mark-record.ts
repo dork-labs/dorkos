@@ -24,6 +24,7 @@
  */
 import type { MessageOpts, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
+import { logger } from '../../../../lib/logger.js';
 import { turnSerialOf } from '../turn-serials.js';
 import type { MarkRecordSource, MarkStartKind } from './mark-source.js';
 
@@ -49,7 +50,7 @@ const FIELD_PATTERNS = {
   host: /^[a-z0-9.-]{1,253}(?::\d{1,5})?$/i,
   repo: /^[\w.-]{1,100}\/[\w.-]{1,100}$/,
   place: /^(?:temp|downloads|room-attachments)$/,
-  startKind: /^(?:stranger|room-turn|relayed|task|heartbeat|handoff|restart)$/,
+  startKind: /^(?:stranger|room-turn|relayed|task|heartbeat|handoff|restart|unknown)$/,
 } as const satisfies Record<string, RegExp>;
 
 type FieldName = keyof typeof FIELD_PATTERNS;
@@ -73,8 +74,12 @@ export interface TurnMarkedRow {
   summary: string;
 }
 
-/** Where rows go: the audit log, set at startup (`record/audit/turn-marked-rows.ts`). */
-export type TurnMarkedSink = (row: TurnMarkedRow) => void;
+/**
+ * Where rows go: the audit log, set at startup (`record/audit/turn-marked-rows.ts`). It answers
+ * the stored row's id, which a later card or refusal links to (§5.2), or `undefined` when none
+ * was stored.
+ */
+export type TurnMarkedSink = (row: TurnMarkedRow) => string | undefined;
 
 let sink: TurnMarkedSink | undefined;
 
@@ -88,8 +93,14 @@ export function setTurnMarkedSink(next: TurnMarkedSink | undefined): void {
   sink = next;
 }
 
-/** Session (first id) → the turn its kept keys belong to, and the keys already written. */
-const written = new Map<string, { turnId: string | null; keys: Set<string> }>();
+/**
+ * Session (first id) → the turn its kept keys belong to, the keys already written, and the ids of
+ * the rows stored for that turn, oldest first.
+ */
+const written = new Map<string, { turnId: string | null; keys: Set<string>; ids: string[] }>();
+
+/** A turn's serial → the session (first id) its rows are kept under. */
+const sessionOfSerial = new Map<string, string>();
 
 /** Session (first id) → sources a turn about to start inherited, written once it has its id. */
 const pendingAtStart = new Map<string, MarkRecordSource[]>();
@@ -148,6 +159,7 @@ const START_WORDS: Record<MarkStartKind, string> = {
   task: 'started as a schedule that carried a mark',
   heartbeat: 'started as a heartbeat that carried a mark',
   handoff: 'started from work handed over with a mark',
+  unknown: 'started marked, in a way DorkOS could not name',
   restart: 'picked up a turn that was already marked',
 };
 
@@ -211,17 +223,46 @@ function writeRow(
   const fields = markSourceFields(source);
   const key = recordKey(fields);
   let kept = written.get(sessionId);
-  if (!kept || kept.turnId !== turnId) kept = { turnId, keys: new Set() };
+  if (!kept || kept.turnId !== turnId) kept = { turnId, keys: new Set(), ids: [] };
   if (kept.keys.has(key) || kept.keys.size >= MAX_SOURCES_PER_TURN) return;
   kept.keys.add(key);
   remember(written, sessionId, kept);
-  sink?.({
+  const serial = turnSerialOf(sessionId);
+  if (serial !== undefined) remember(sessionOfSerial, String(serial), sessionId);
+  const id = sink?.({
     sessionId,
     ...agent,
     turnId,
     markSource: { ...fields, turnId, effect },
     summary: summaryOf(fields),
   });
+  if (id !== undefined) kept.ids.push(id);
+}
+
+/**
+ * The session id a turn's rows are kept under: its first id, found by the turn's serial, which a
+ * turn sent under a renamed id shares. The id as given when this turn wrote no row yet.
+ *
+ * @param sessionId - The session, by any id the turn answers to here.
+ */
+export function rowSessionOf(sessionId: string): string {
+  const serial = turnSerialOf(sessionId);
+  return serial === undefined ? sessionId : (sessionOfSerial.get(String(serial)) ?? sessionId);
+}
+
+/**
+ * The ids of the `turn.marked` rows written for a session's current turn, oldest first: what a
+ * card or refusal in that turn links to (spec `fewer-asks` §5.2). Empty when the turn's mark has
+ * no row, such as one a room note or the agent's other running turns placed.
+ *
+ * @param sessionId - The session, by its first id or the id the turn was sent under.
+ */
+export function markEventsOf(sessionId: string | null | undefined): string[] {
+  if (typeof sessionId !== 'string' || sessionId === '') return [];
+  const firstId = rowSessionOf(sessionId);
+  const kept = written.get(firstId);
+  if (!kept || kept.turnId !== turnIdOf(firstId)) return [];
+  return [...kept.ids];
 }
 
 /**
@@ -241,8 +282,9 @@ export function recordTurnMarked(
 ): void {
   try {
     writeRow(sessionId, agentPath ? { agentPath } : {}, source, effect);
-  } catch {
+  } catch (err) {
     // The record never costs the mark: it is placed already, and stands.
+    logger.debug('[mark-record] could not record a mark source', { err: String(err) });
   }
 }
 
@@ -287,7 +329,8 @@ function startKindOf(opts: MessageOpts | undefined): MarkStartKind {
   if (opts?.contextPlace === 'task') return 'task';
   if (opts?.contextPlace === 'heartbeat') return 'heartbeat';
   if (opts?.turnStarter === 'agent-message') return 'relayed';
-  return 'handoff';
+  // A carried mark with nothing else to say where it came from is not named a hand-off on a guess.
+  return 'unknown';
 }
 
 /**
@@ -318,8 +361,9 @@ export function recordTurnStartMarks(
     const inherited = pendingAtStart.get(sessionId);
     pendingAtStart.delete(sessionId);
     for (const source of inherited ?? []) writeRow(sessionId, agent, source, 'gates');
-  } catch {
+  } catch (err) {
     // The record never costs the turn.
+    logger.debug('[mark-record] could not record how a turn started', { err: String(err) });
   }
 }
 
@@ -330,5 +374,6 @@ export function recordTurnStartMarks(
  */
 export function resetMarkRecord(): void {
   written.clear();
+  sessionOfSerial.clear();
   pendingAtStart.clear();
 }

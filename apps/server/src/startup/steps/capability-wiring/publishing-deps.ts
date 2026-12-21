@@ -22,7 +22,10 @@ import { markCallerTurnOutsider } from '../../../services/core/capabilities/mark
 import { captureCloudV1Context } from '../../../services/core/cloud/v1-client.js';
 import { configManager } from '../../../services/core/config-manager.js';
 import { EncryptedFileCredentialStore } from '../../../services/core/credential-provider.js';
-import { turnReadOutsideWords } from '../../../services/core/turn-power/outsider-turn.js';
+import {
+  recordMarkRefused,
+  turnReadOutsideWords,
+} from '../../../services/core/turn-power/outsider-turn.js';
 import { recordAudit, runAsAgent } from '../../../services/record/audit/audit-trail.js';
 import { createCloudPublishKeySource } from '../../../services/publishing/cloud-publish-key.js';
 import {
@@ -92,6 +95,12 @@ export function publishingDepsFor(
       agentIdOf: (folder) => meshCore()?.getByPath(folder)?.id,
       turnReadOutsideWords: (context) =>
         turnReadOutsideWords(context.sessionId, context.identity?.agentPath),
+      recordMarkRefused: (context, action) =>
+        recordMarkRefused(
+          { sessionId: context.sessionId, agentPath: context.identity?.agentPath },
+          action,
+          'page-share'
+        ),
       markOutside: (context) =>
         markCallerTurnOutsider(context, { kind: 'dorkos-tool', tool: 'page-read' }),
       audit: (context, input) =>

@@ -52,11 +52,14 @@ export function refusedForMark(
   if (!p.sessionId && !p.agentPath) return true;
   // The outside-words note counts as the mark does (DOR-4587).
   if (!reach.turnReadOutsideWords(p.sessionId, p.agentPath)) return false;
-  return !reach.markedTurnRunsAtFull({
+  const runs = reach.markedTurnRunsAtFull({
     ...action,
     ...(p.agentPath ? { agentPath: p.agentPath } : {}),
     ...(p.sessionId ? { sessionId: p.sessionId } : {}),
   });
+  // Refused for the mark: on the record (spec `fewer-asks` §5.3).
+  if (!runs) reach.recordMarkRefused?.(p, action.actionId, 'accounts');
+  return !runs;
 }
 
 /** One account `accounts_usage` puts first, because it needs a look. */

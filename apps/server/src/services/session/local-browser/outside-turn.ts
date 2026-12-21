@@ -1,7 +1,10 @@
 /** Whether a chat's turn came from, or read words from, someone outside the team. */
 import { sessionAgentFacts } from '../turn-port/agent-facts.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
-import { roomTurnReadOutsideWords } from '../../core/turn-power/outside-words.js';
+import {
+  recordMarkRefused,
+  roomTurnReadOutsideWords,
+} from '../../core/turn-power/outside-words.js';
 import { marksOf } from '../../core/turn-power/turn-levels.js';
 import { turnStart, type TurnStart } from '../../core/turn-power/turn-start-marks.js';
 import type { OutsideTurnCheck } from './handover.js';
@@ -70,4 +73,13 @@ export function liveOutsideTurnCheck(sources: Partial<OutsideTurnSources> = {}):
     // Only a start recorded clean makes the mark a read's; no record fails closed.
     return start === 'clean' ? 'read_outside_text' : 'outsider_turn';
   };
+}
+
+/**
+ * Record a browser handoff a chat's mark refused (spec `fewer-asks` §5.3).
+ *
+ * @param sessionId - The chat whose handoff was refused.
+ */
+export function recordBrowserMarkRefusal(sessionId: string): void {
+  recordMarkRefused({ sessionId }, 'local_browser.ask_person', 'local-browser');
 }

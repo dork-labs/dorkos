@@ -1068,7 +1068,7 @@ export class ApprovalService {
    * @returns How many approvals this call settled.
    */
   sweepExpired(): number {
-    return sweepExpiredApprovals(this.db, (id) => this.settle(id, 'expired'));
+    return sweepExpiredApprovals(this.db, (id, askedAt) => this.settle(id, 'expired', askedAt));
   }
 
   /** End unspent approvals of exact obsolete IDs before their migrated surface is admitted. */

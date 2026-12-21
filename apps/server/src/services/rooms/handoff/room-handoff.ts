@@ -603,7 +603,7 @@ export class RoomHandoffs {
     const outcome: HandoffOutcome =
       durable?.state === 'posted' && durable.postedEntryId !== null
         ? { posted: true, entryId: durable.postedEntryId }
-        : { posted: false, reason: refused ?? declineReason(room, result) };
+        : { posted: false, reason: refused ?? declineReason(room, result, handoff) };
     if (!outcome.posted) logHandoffFailure(trace, result);
     this.outcomes.settle(
       handoff.id,

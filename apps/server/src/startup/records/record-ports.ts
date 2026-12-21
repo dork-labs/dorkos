@@ -27,6 +27,12 @@ import { writeComputerNotice } from '../../services/notifications/computer-recor
 import { markChatTurnOutsideText } from '../../services/record/audit/outside-text-stream.js';
 import { writeTurnMarkedRow } from '../../services/record/audit/turn-marked-rows.js';
 import { setTurnMarkedSink } from '../../services/core/turn-power/mark-record/mark-record.js';
+import { writeMarkOutcomeRow } from '../../services/record/audit/mark-outcome-rows.js';
+import {
+  setMarkOutcomeSink,
+  settleMarkCard,
+} from '../../services/core/turn-power/mark-record/mark-outcomes.js';
+import { setApprovalAnsweredListener } from '../../services/core/approvals/approval-settle.js';
 import { auditTrail, recordAudit } from '../../services/record/audit/audit-trail.js';
 import {
   isDorkosTool,
@@ -166,6 +172,9 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
   setLiveRunRead(liveRunReadOf(() => getRunRecord()?.store));
   // Why each turn was marked, into the audit log (spec `fewer-asks` §5.1).
   setTurnMarkedSink(writeTurnMarkedRow);
+  // What each mark cost: refusals, and the cards it raised with their answers (§5.2–§5.5).
+  setMarkOutcomeSink(writeMarkOutcomeRow);
+  setApprovalAnsweredListener(settleMarkCard);
   setRecordPorts({
     agentOf: (agentId) => {
       const mesh = meshCore();

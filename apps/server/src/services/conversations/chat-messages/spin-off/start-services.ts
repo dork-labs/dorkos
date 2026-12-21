@@ -10,6 +10,8 @@ export interface StartServices {
   lastTurnLevelOf: typeof import('../../../core/turn-power/turn-levels.js').lastTurnLevelOf;
   markedBoundOf: typeof import('../../../core/turn-power/turn-levels.js').markedBoundOf;
   chatReadOutsideWords: typeof import('../../../core/turn-power/chat-outside-words.js').chatReadOutsideWords;
+  /** Record a start the calling turn's mark refused (spec `fewer-asks` §5.3); none in a test. */
+  recordMarkRefused?: typeof import('../../../core/turn-power/chat-outside-words.js').recordMarkRefused;
   sendingChatHolds: typeof import('../../../core/turn-power/chat-outside-words.js').sendingChatHolds;
   marksForTurn: typeof import('../../../core/turn-power/turn-marks.js').marksForTurn;
   isInsideRoomsDir: typeof import('../../../core/agent-identity/index.js').isInsideRoomsDir;

@@ -25,6 +25,14 @@
 #   `issue` is the newest issue labelled release-ok titled
 #   `QA GO needed: vX.Y.Z at <P>`, the title scripts/release/qa-go-ask.sh
 #   opens, open or closed.
+#   A lost record: inside the 24 hours, when the newest marker artifact (PASS
+#   first) has no matching marker comment on that issue, the record job failed
+#   after the check. Then `due=record`, with `result=`, `run_id=` (the run that
+#   checked), `hash=` and `rows` read from the artifact's verdict.txt, so the
+#   record job posts that verdict without a new check.
+#   With `due=true` or `due=record` it also writes `sha=`: the commit the tag
+#   vX.Y.Z points at, read fresh from the API (an annotated tag is followed to
+#   its commit), for the comment to name.
 # `check` runs postpub.sh and maps its exit code to `result=`:
 #   0 pass, 1 fail, 3 pending (a publish run is still going: a later wake
 #   checks again). For a fail it also writes `hash=` (12 hex characters over
@@ -70,14 +78,74 @@ hash12() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi | cut -c1-12
 }
 
-# artifact_time <name>: the newest unexpired artifact of that exact name, in epoch seconds, or empty.
-artifact_time() {
+# At most 20 lines of 300 characters, with no backtick (they cannot close the
+# comment's code block) and no HTML comment delimiter (they cannot hide text or
+# fake a marker).
+clean_rows() {
+  head -n 20 | cut -c1-300 | tr -d '`\r' | sed -e ':a' -e 's/<!--//g' -e 's/-->//g' -e 'ta'
+}
+
+# artifact_newest <name>: the newest unexpired artifact of that exact name as
+# "<created, epoch seconds> <id>", or empty.
+artifact_newest() {
   "$GH" api --hostname github.com "repos/$REPO/actions/artifacts?name=$1&per_page=100" \
-    --jq '[.artifacts[] | select(.expired == false) | .created_at | fromdateiso8601] | max // empty'
+    --jq '[.artifacts[] | select(.expired == false)] | max_by(.created_at) | select(. != null)
+      | "\(.created_at | fromdateiso8601) \(.id)"'
+}
+
+# stored_verdict <pass|fail> <version> <artifact id>: reads the marker
+# artifact's verdict.txt (first line `vX.Y.Z <result> <run id> <hash or ->`,
+# then the FAIL rows) into s_run, s_hash and s_rows. Returns 1 when it does not
+# download or does not match.
+stored_verdict() {
+  local kind=$1 version=$2 id=$3 dir text v r run h
+  [[ "$id" =~ ^[1-9][0-9]*$ ]] || return 1
+  dir=$(mktemp -d) || return 1
+  if ! "$GH" api --hostname github.com "repos/$REPO/actions/artifacts/$id/zip" >"$dir/marker.zip" ||
+    ! text=$(unzip -p "$dir/marker.zip" verdict.txt); then
+    rm -rf "$dir"
+    return 1
+  fi
+  rm -rf "$dir"
+  text=$(tr -d '\r' <<<"$text")
+  read -r v r run h _ <<<"$(head -n 1 <<<"$text")"
+  if [ "$v" != "v$version" ] || [ "$r" != "$kind" ] || [[ ! "$run" =~ ^[1-9][0-9]*$ ]]; then
+    return 1
+  fi
+  if [ "$kind" = fail ]; then
+    [[ "$h" =~ ^[0-9a-f]{12}$ ]] || return 1
+  else
+    h=
+  fi
+  s_run=$run
+  s_hash=$h
+  s_rows=$(tail -n +2 <<<"$text" | grep -E '^FAIL ' | clean_rows)
+  return 0
+}
+
+# tag_commit <tag>: the commit that tag points at, read fresh from the API; an
+# annotated tag is followed to its commit.
+tag_commit() {
+  local obj type sha
+  obj=$("$GH" api --hostname github.com "repos/$REPO/git/ref/tags/$1" --jq '.object | "\(.type) \(.sha)"') || return 1
+  for _ in 1 2 3 4 5; do
+    read -r type sha <<<"$obj"
+    [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || return 1
+    case $type in
+      commit)
+        printf '%s\n' "$sha"
+        return 0
+        ;;
+      tag) obj=$("$GH" api --hostname github.com "repos/$REPO/git/tags/$sha" --jq '.object | "\(.type) \(.sha)"') || return 1 ;;
+      *) return 1 ;;
+    esac
+  done
+  return 1
 }
 
 due() {
-  local raw tag version published now age npm issues issue='' comments='' pass_at fail_at verdict=''
+  local raw tag version published now age npm issues issue='' comments='' pass_art fail_art pass_at fail_at verdict=''
+  local kind='' sha s_run='' s_hash='' s_rows=''
   [ -n "${REPO:-}" ] || usage
   if ! raw=$("$GH" api --hostname github.com "repos/$REPO/releases/latest" --jq '{tag_name, published_at} | tojson'); then
     echo "::error::release-postpub: could not read the latest release" >&2
@@ -100,11 +168,13 @@ due() {
   [ "$age" -lt "$GRACE" ] || skip "v$version was published over 25 hours ago."
 
   # The recorded verdicts: the marker artifacts first, then the issue's marker comments.
-  if ! pass_at=$(artifact_time "release-postpub-v$version-pass") ||
-    ! fail_at=$(artifact_time "release-postpub-v$version-fail"); then
+  if ! pass_art=$(artifact_newest "release-postpub-v$version-pass") ||
+    ! fail_art=$(artifact_newest "release-postpub-v$version-fail"); then
     echo "::error::release-postpub: could not read this workflow's marker artifacts" >&2
     return 1
   fi
+  pass_at=${pass_art%% *}
+  fail_at=${fail_art%% *}
   if ! issues=$("$GH" api --hostname github.com "repos/$REPO/issues?labels=release-ok&state=all&sort=created&direction=desc&per_page=100" \
     --jq '.[] | select(.pull_request == null) | {number, title} | tojson'); then
     echo "::error::release-postpub: could not read the release-ok issues" >&2
@@ -135,6 +205,33 @@ due() {
     fi
     skip "v$version's 24 hours are over; its last verdict was $verdict."
   fi
+
+  # A lost record: the check uploaded its marker but the record job never
+  # posted it (an API error, say). Post the stored verdict; no new check.
+  if [ -n "$issue" ] && ! grep <<<"$comments" -qxF -- "$pass_line"; then
+    if [ -n "$pass_at" ]; then
+      kind=pass
+    elif [ -n "$fail_at" ]; then
+      kind=fail
+    fi
+  fi
+  if [ -n "$kind" ]; then
+    local art=$pass_art
+    [ "$kind" = pass ] || art=$fail_art
+    if ! stored_verdict "$kind" "$version" "${art#* }"; then
+      echo "::warning::release-postpub: the $kind marker artifact of v$version does not read, so a lost $kind comment cannot be posted again."
+    elif [ "$kind" = pass ] ||
+      ! grep <<<"$comments" -qxF -- "<!-- dorkos-postpub v1 version=$version state=fail hash=$s_hash -->"; then
+      if ! sha=$(tag_commit "v$version"); then
+        echo "::error::release-postpub: could not read the commit of tag v$version" >&2
+        return 1
+      fi
+      echo "Record only: v$version's $kind from run $s_run is not on issue #$issue yet; posting it, with no new check."
+      out due=record "version=$version" "issue=$issue" "sha=$sha" "result=$kind" "run_id=$s_run" "hash=$s_hash" \
+        'rows<<POSTPUB_ROWS_END' "$s_rows" POSTPUB_ROWS_END
+      return 0
+    fi
+  fi
   [ "$verdict" != pass ] || skip "v$version already has a PASS."
 
   # The GitHub release goes Latest after npm has the version; until both agree, wait.
@@ -147,8 +244,12 @@ due() {
   if [ "${EVENT:-}" = schedule ] && [ -n "$fail_at" ] && [ $((now - fail_at)) -lt "$FAIL_RECHECK" ]; then
     skip "v$version failed $(((now - fail_at) / 60)) minutes ago; the hourly net re-checks a FAIL every 6 hours."
   fi
-  echo "Due: v$version, published ${age}s ago; last verdict: ${verdict:-none}; release-ok issue: ${issue:-none}"
-  out due=true "version=$version" "issue=$issue"
+  if ! sha=$(tag_commit "v$version"); then
+    echo "::error::release-postpub: could not read the commit of tag v$version" >&2
+    return 1
+  fi
+  echo "Due: v$version at $sha, published ${age}s ago; last verdict: ${verdict:-none}; release-ok issue: ${issue:-none}"
+  out due=true "version=$version" "issue=$issue" "sha=$sha"
 }
 
 check() {
@@ -187,10 +288,8 @@ check() {
     return 1
   fi
   hash=$(printf '%s' "$failing" | hash12)
-  # The FAIL lines as postpub wrote them, at most 20 of 300 characters, with no
-  # backtick (they cannot close the comment's code block) and no HTML comment
-  # delimiter (they cannot hide text or fake a marker).
-  rows=$(grep -E '^FAIL ' "$dir/summary.txt" 2>/dev/null | head -n 20 | cut -c1-300 | tr -d '`\r' | sed -e ':a' -e 's/<!--//g' -e 's/-->//g' -e 'ta')
+  # The FAIL lines as postpub wrote them, cleaned (clean_rows).
+  rows=$(grep -E '^FAIL ' "$dir/summary.txt" 2>/dev/null | clean_rows)
   out "result=$result" "hash=$hash" 'rows<<POSTPUB_ROWS_END' "$rows" POSTPUB_ROWS_END
 }
 

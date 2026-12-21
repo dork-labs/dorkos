@@ -49,7 +49,7 @@ export type ReadMarkSource =
 
 /** How a turn that started marked was started. */
 export type MarkStartKind =
-  'stranger' | 'room-turn' | 'relayed' | 'task' | 'heartbeat' | 'handoff' | 'restart';
+  'stranger' | 'room-turn' | 'relayed' | 'task' | 'heartbeat' | 'handoff' | 'restart' | 'unknown';
 
 /**
  * Everything the mark record writes a row for: a read, how a turn started marked, a mark carried
