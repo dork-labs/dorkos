@@ -246,7 +246,10 @@ gates:
     purpose: On a v* tag push, refuses to publish the Community image unless test.yml's community-pg job (the space server's Postgres suite and route isolation census) passed in a push or canary run on main at the tagged commit, or, when no run has tested a daily release commit, at the first commit on main's first-parent history under it if the commit changes only release files and every commit between is a cherry-pick of main whose first push or canary run on main passed community-pg. Never waits.
   - id: wf.publish-community.build-and-publish
     source: .github/workflows/publish-community.yml
-    purpose: On a v* tag push, publishes and attests the immutable Community image and its strict version-to-digest release manifest.
+    purpose: On a v* tag push, publishes and attests the immutable Community image and its strict version-to-digest release manifest, and keeps both files as a workflow artifact.
+  - id: wf.publish-community.attach-to-release
+    source: .github/workflows/publish-community.yml
+    purpose: In the same run, waits up to two hours for the tag's release (the daily release's draft, or a published release) and attaches the verified manifest and its bundle, never creating a release and never replacing a different manifest.
 
   # --- review-redispatch.yml ---
   - id: wf.review-redispatch.redispatch

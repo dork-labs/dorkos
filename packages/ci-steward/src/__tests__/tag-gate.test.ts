@@ -69,9 +69,16 @@ describe('checkTagGate on the real release workflows', () => {
     [
       'the Community publish job routes around its tag with a top-level ||',
       'publish-community.yml',
-      `if: ${TAG}\n`,
-      `if: ${TAG} || github.event_name == 'push'\n`,
+      COMMUNITY_IF,
+      COMMUNITY_IF.replace(`if: ${TAG}\n`, `if: ${TAG} || github.event_name == 'push'\n`),
       UNGATED_COMMUNITY,
+    ],
+    [
+      'the Community attach job, which writes the release, loses its v* tag condition',
+      'publish-community.yml',
+      `  attach-to-release:\n    needs: build-and-publish\n    # Writes the release, so it runs only on a \`v*\` tag (DOR-4030; the census's tag gate checks this line).\n    if: ${TAG}\n`,
+      `  attach-to-release:\n    needs: build-and-publish\n`,
+      ['ungated-job attach-to-release', 'write-no-main-refusal attach-to-release'],
     ],
     [
       'a v* tag job is given a secret environment',
