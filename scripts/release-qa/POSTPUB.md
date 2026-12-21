@@ -48,7 +48,9 @@ runs with an empty `DOCKER_CONFIG`, so no credential helper is ever called.
 - `actions: read`: `gh run list` for the four publish workflows;
 - `attestations: read`: `gh attestation verify`.
 
-No other secret is used. ghcr and Docker Hub are read anonymously.
+No other secret is used. ghcr and Docker Hub are read anonymously. Only `gh` sees the token: `npm` and the
+installed CLI run with `GH_TOKEN`, `GITHUB_TOKEN` and the enterprise token variables removed from their
+environment, because they run the published package's code and its dependencies' install scripts.
 
 ## Runtime, ports and files
 

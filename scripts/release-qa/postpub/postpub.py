@@ -53,6 +53,10 @@ SUM = OUT / 'summary.txt'
 ROWS = []
 T0 = time.time()
 STARTED = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+# npm and the installed CLI run the published package's code and its dependencies' install scripts: they never
+# need a GitHub token, so they never get one. Only gh does.
+TOKEN_VARS = ('GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN')
+NO_TOKEN_ENV = {k: v for k, v in os.environ.items() if k not in TOKEN_VARS}
 
 
 def say(line):
@@ -69,6 +73,8 @@ def row(rid, name, ok, detail, pending=False):
 
 def run(cmd, timeout, env=None, out=None):
     """(exit code, stdout, stderr); never raises. 124 = timed out, 127 = not installed."""
+    if env is None and cmd[0] in ('npm', 'node'):
+        env = NO_TOKEN_ENV
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
         rc, so, se = p.returncode, p.stdout, p.stderr
@@ -205,7 +211,7 @@ def row_npm():
         home = W / 'boot-home'; home.mkdir()
         # Every boot is forced onto loopback (12-07 rule), and a 0.5 s watch kills it and fails the row on
         # any listener that isn't loopback.
-        env = {**os.environ, 'HOME': str(home), 'CLAUDE_CONFIG_DIR': str(home / '.claude'), 'DORK_HOME': str(home),
+        env = {**NO_TOKEN_ENV, 'HOME': str(home), 'CLAUDE_CONFIG_DIR': str(home / '.claude'), 'DORK_HOME': str(home),
                'DORKOS_HOST': '127.0.0.1', 'DORKOS_PORT': str(a.port), 'DORKOS_TEST_RUNTIME': 'true',
                'DORKOS_BOUNDARY': str(home), 'DORKOS_RELAY_ENABLED': 'false', 'TUNNEL_ENABLED': 'false',
                'DORKOS_SEARCH_NO_EXTERNAL_HISTORY': 'true', 'DO_NOT_TRACK': '1'}
