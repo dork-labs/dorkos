@@ -47,7 +47,7 @@ So (b) + (c) alone can't reach 80%. QA offered Security three ways to close the 
 | D4  | Measure first (W0, done).                                                                                                                               | Dorian                    |
 | D5  | Must 1: DorkOS's own tool output never marks.                                                                                                           | DorkOS Code (coordinator) |
 | D6  | Must 2: one saved audit row per mark, built first.                                                                                                      | DorkOS Code (coordinator) |
-| D7  | W3 items 3, 4 and 6 are Should. Item 5 (relayed marks) is Must 3, in the form of §8.2.                                                                  | DorkOS Code (coordinator) |
+| D7  | W3 items 4 and 6 are Should. Item 5 is Must 3 (§8.2); item 3 core (phase 4a) is Must because Must 3 needs it (Security, Dec 21).                        | DorkOS Code (coordinator) |
 | D7a | Must 3 is fixed by (b) the hold carries the read's sources, with (c) on top after W2; not (a). Four conditions in §8.2.                                 | Security                  |
 | D7b | Second measure swapped (§2); `execute_write` results stay a connector read (§6).                                                                        | PM                        |
 | D8  | Memory (W3 item 6) is OK on three conditions, written verbatim in §8.3.                                                                                 | Security                  |
@@ -209,7 +209,7 @@ Fix: (b) the hold carries the read's sources, so a write back to the same connec
 3. Skip the card only when every source, the receiver's own and the carried ones, is the connection being written to.
 4. One audit row per carried hold, naming its sources. Must 2 lands first.
 
-Build notes: the carried set rides in the message's `ceilingJson` beside `CARRIED_HOLD`, and in the hand-off, report-back and spin-off carries. Because the set is "ever read", it lives with the chat (beside `everRead` in `live-outsider-turns.ts`) and is lost on restart; a chat whose set was lost has an unrecorded set, which fails closed (condition 2). The receiver's `everyMarkFrom` check takes the union of its own sources and the carried ones. With the switch at Off for the sender, (c) applies to its reads as if trusted; this is part of phase 3, not of Must 3.
+Build notes: the carried set rides in the message's `ceilingJson` beside `CARRIED_HOLD`, and in the hand-off, report-back and spin-off carries. Because the set is "ever read", it lives with the chat (beside `everRead` in `live-outsider-turns.ts`) and is lost on restart; a chat whose set was lost has an unrecorded set, which fails closed (condition 2). Security calls that safe. Rebuilding the set from the chat's `turn.marked` rows (§5.1) after a restart would keep the cut; the lead decides when the build is sized, and it is not a security condition. The receiver's `everyMarkFrom` check takes the union of its own sources and the carried ones. With the switch at Off for the sender, (c) applies to its reads as if trusted; this is part of phase 3, not of Must 3.
 
 QA's estimate (§2.1): (b) alone removes none of the 272 held-start cards, because almost every sender's ever-read set holds a chat, memory, room or shell read. §8.2.1 is what closes that gap.
 
@@ -219,7 +219,7 @@ Security's ruling on QA's three options, as given:
 
 - **Option 2, approved.** A read inside DorkOS carries the sources of what it returns. It doesn't count as untrusted in its own right.
   - `chat_read` carries the source set of the chat it read.
-  - A room read is clean when the room has no guest, bridge or outside member. Otherwise it carries the stranger source of the messages it returns.
+  - A room read is clean when the room has no guest, bridge or outside member. Otherwise it carries the stranger source of the messages it returns. An agent that fails §7.3's owner-made test counts as an outside member, the same test as §8.1.
   - `memory_read` carries the stamps on the notes it returns. Clean notes are clean, and a note stamped "can't vouch for" carries its source.
   - A room attachment carries its room's sources.
   - Fail closed: if the source of something returned is unknown, it counts as untrusted.
@@ -253,17 +253,18 @@ Every mark-caused card names the read that caused it, from §5.2's links ("This 
 
 ## 9. Phases and order
 
-| Phase | What                                                          | Priority | Depends on            |
-| ----- | ------------------------------------------------------------- | -------- | --------------------- |
-| 1     | Mark record: §5 (gaps 1–7)                                    | Must     | none                  |
-| 2     | DorkOS's own output: §6                                       | Must     | 1 (to prove the drop) |
-| 3     | Off switch: §7.1, §7.3                                        | Should   | 1                     |
-| 4     | Trusted sources: §7.2, §7.3                                   | Should   | 1                     |
-| 5a    | Relayed marks (b): §8.2                                       | Must     | 1                     |
-| 5b    | Relayed marks (c): §8.2                                       | Must     | 5a, 4                 |
-| 5d    | Sources of DorkOS reads, check-time trust, temp split: §8.2.1 | Must     | 5a; option 1 needs 4  |
-| 5c    | Room stand-in, memory queue, card copy: §8.1, §8.3, §8.4      | Should   | 1                     |
-| W4    | QA reruns W0 from the audit log 7 days after 2–5 ship         |          | all                   |
+| Phase | What                                                                                   | Priority | Depends on            |
+| ----- | -------------------------------------------------------------------------------------- | -------- | --------------------- |
+| 1     | Mark record: §5 (gaps 1–7)                                                             | Must     | none                  |
+| 2     | DorkOS's own output: §6                                                                | Must     | 1 (to prove the drop) |
+| 3     | Off switch: §7.1, §7.3                                                                 | Should   | 1                     |
+| 4a    | Trusted sources core: `isTrustedSource`, the owner-only list and its audit rows (§7.2) | Must     | 1                     |
+| 4b    | Trusted sources page and per-connector narrowing (§7.2, §7.3)                          | Should   | 4a                    |
+| 5a    | Relayed marks (b): §8.2                                                                | Must     | 1                     |
+| 5b    | Relayed marks (c): §8.2                                                                | Must     | 5a, 4a                |
+| 5d    | Sources of DorkOS reads, check-time trust, temp split: §8.2.1                          | Must     | 5a; option 1 needs 4a |
+| 5c    | Room stand-in, memory queue, card copy: §8.1, §8.3, §8.4                               | Should   | 1                     |
+| W4    | QA reruns W0 from the audit log 7 days after 2–5 ship                                  |          | all                   |
 
 Phases 2, 3 and 4 can build in parallel once 1 lands. Every PR that touches the gate, permissions, marks or the new settings opens with `hold` and waits for Security.
 
