@@ -59,6 +59,7 @@ export { PermissionObserver } from './permission-observer.js';
 export { createAlwaysSuggestion } from './always-suggestion.js';
 export { ArrivalRecord } from './arrival-record.js';
 export { PersonSetPermissions } from './person-set-permissions.js';
+export { OwnerMadeRecord } from './owner-made-record.js';
 export { narrowArrivedPermissions, type NarrowingContext } from './arrival-narrowing.js';
 export { readAgentPermissionsFromManifest } from '../capabilities/permission-enforcement.js';
 export {
