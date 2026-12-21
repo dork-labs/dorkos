@@ -990,8 +990,16 @@ check 'the format error never echoes bad_version' no "$(job plan | grep -E '::er
 # names a workflow that exists; only a trusted wake reaches `plan`, and nothing
 # of the waking run passes `due`.
 listened=$(awk '/^  workflow_run:$/ {on = 1; next} on && /^  [a-z_]+:/ {exit} on && /^      - / {sub(/^      - /, ""); print}' "$wf")
-check 'the release wakes on its own sub-workflows' 7 "$(grep -c . <<<"$listened")"
+check 'the release wakes on its own sub-workflows, release-qa and four scheduled ones' 11 "$(grep -c . <<<"$listened")"
 check 'release-qa finishing wakes the release' yes "$(grep -qx 'release-qa' <<<"$listened" && echo yes || echo no)"
+# GitHub drops many scheduled ticks (ledger 261221-151944): independent
+# scheduled workflows wake the cut too. None of them runs once per pull request.
+for n in red-budget release-watch review-redispatch ci-steward; do
+  check "a scheduled workflow wakes the release: $n" yes "$(grep -qxF -- "$n" <<<"$listened" && echo yes || echo no)"
+  f=$(grep -lxF -- "name: $n" "$repo_root"/.github/workflows/*.yml)
+  check "$n runs on a schedule" yes "$(grep -qE '^  schedule:$' "$f" && echo yes || echo no)"
+  check "$n never runs for a pull request" no "$(grep -qE '^  (pull_request|pull_request_target|merge_group):' "$f" && echo yes || echo no)"
+done
 names=$(sed -n 's/^name: *//p' "$repo_root"/.github/workflows/*.yml "$repo_root"/.github/workflows/*.yaml 2>/dev/null)
 while read -r n; do
   check "workflow_run names an existing workflow: $n" yes "$(grep -qxF -- "$n" <<<"$names" && echo yes || echo no)"
@@ -1066,16 +1074,35 @@ drun=$(awk '/^        run: \|$/ {on = 1; next} on {sub(/^          /, ""); print
 # The fake gh logs each dispatch in dlog and its token in dlog.tok, and each
 # run-list read in dlog.api with its token; the Nth read of a
 # workflow's runs (LISTED_AT, default 1) and later ones list a new run of it.
+# With RUN_URL set it prints the new run's URL, as gh 2.x does, for run
+# 4242<n>; runs/<id> answers that run's path (RUN_PATH overrides it) from the
+# RUN_SHOWN_AT-th read on (default 1), and nothing before.
 mkdir -p "$tmp/dbin"
 cat >"$tmp/dbin/gh" <<'EOF'
 #!/usr/bin/env bash
 if [ "$1 $2" = "workflow run" ]; then
   printf '%s\n' "$*" >>"$DLOG"
   printf '%s\n' "$GH_TOKEN" >>"$DLOG.tok"
+  if [ -n "${RUN_URL:-}" ]; then
+    id=4242$(grep -c . "$DLOG")
+    printf '%s\n' "$3" >"$DLOG.run.$id"
+    echo "$RUN_URL/actions/runs/$id"
+  fi
   exit 0
 fi
 [ "$1" = api ] || exit 1
 printf '%s %s\n' "$GH_TOKEN" "$2" >>"$DLOG.api"
+case "$2" in
+  */actions/runs/*)
+    id=${2##*/}
+    [ "$(grep -c '/actions/runs/' "$DLOG.api")" -ge "${RUN_SHOWN_AT:-1}" ] && [ -f "$DLOG.run.$id" ] || {
+      echo 'gh: Not Found (HTTP 404)' >&2
+      exit 1
+    }
+    echo "${RUN_PATH:-.github/workflows/$(cat "$DLOG.run.$id")}"
+    exit 0
+    ;;
+esac
 wf=${2#*/workflows/}
 wf=${wf%%/*}
 n=$(grep -c "/workflows/$wf/" "$DLOG.api")
@@ -1131,6 +1158,29 @@ contains 'dispatch step: a run never listed says so' '::error::daily-release: di
 check 'dispatch step: the second dispatch waits for the first run to show' \
   '1 workflow run desktop-release.yml --repo made-up/repo --ref main -f tag=v0.142.0' \
   "$(LISTED_AT=99 dispatched surfaces 0.142.0 'desktop-release.yml publish-docker.yml')"
+# gh prints the new run's URL: the run is confirmed by its id, never by the
+# lagging list (Dec 21: run 50705851924 never listed in 90 s).
+u=https://github.com/made-up/repo
+check 'dispatch step: a printed URL confirms the run by id, no list read' \
+  '0 workflow run desktop-release.yml --repo made-up/repo --ref main -f tag=v0.142.0 wf-token repos/made-up/repo/actions/runs/42421' \
+  "$(RUN_URL=$u LISTED_AT=99 dispatched surfaces 0.142.0 desktop-release.yml) $(paste -sd'|' - <"$tmp/dlog.api")"
+contains 'dispatch step: it names the run it confirmed' 'Dispatched desktop-release.yml for v0.142.0; GitHub shows its run 42421.' "$(cat "$tmp/d.out")"
+check 'dispatch step: both surfaces, each by its own id' \
+  'wf-token repos/made-up/repo/actions/runs/42421|wf-token repos/made-up/repo/actions/runs/42422' \
+  "$(RUN_URL=$u LISTED_AT=99 dispatched surfaces 0.142.0 'desktop-release.yml publish-docker.yml' >/dev/null; paste -sd'|' - <"$tmp/dlog.api")"
+check 'dispatch step: a run shown on the third read by id: success' '0 3' \
+  "$(RUN_URL=$u RUN_SHOWN_AT=3 dispatched homebrew 0.142.0 update-homebrew.yml | cut -d' ' -f1) $(grep -c . "$tmp/dlog.api")"
+check 'dispatch step: a run id of another workflow fails at once' '1 1' \
+  "$(RUN_URL=$u RUN_PATH=.github/workflows/deploy.yml dispatched homebrew 0.142.0 update-homebrew.yml | cut -d' ' -f1) $(grep -c . "$tmp/dlog.api")"
+contains 'dispatch step: a run of another workflow says so' '::error::daily-release: dispatched update-homebrew.yml for v0.142.0, but run 42421 is not a run of it' "$(cat "$tmp/d.out")"
+check 'dispatch step: a run id never shown fails after 18 reads' '1 18' \
+  "$(RUN_URL=$u RUN_SHOWN_AT=99 dispatched homebrew 0.142.0 update-homebrew.yml | cut -d' ' -f1) $(grep -c . "$tmp/dlog.api")"
+contains 'dispatch step: a run id never shown says so' '::error::daily-release: dispatched update-homebrew.yml for v0.142.0 as run 42421, but GitHub showed no such run within 90 s' "$(cat "$tmp/d.out")"
+check 'dispatch step: a URL for another repository is no URL: the list is read' \
+  "0 wf-token repos/made-up/repo/actions/workflows/desktop-release.yml/runs?event=workflow_dispatch&branch=main&per_page=50" \
+  "$(RUN_URL=https://github.com/someone/else dispatched surfaces 0.142.0 desktop-release.yml | cut -d' ' -f1) $(paste -sd'|' - <"$tmp/dlog.api")"
+check 'dispatch step: no URL printed: the list is read, never a run id' 'no' \
+  "$(dispatched homebrew 0.142.0 update-homebrew.yml >/dev/null; grep -qF '/actions/runs/' "$tmp/dlog.api" && echo yes || echo no)"
 # A glob in the names never expands (set -f): a file named like a workflow in
 # the working folder does not turn a pattern into a dispatch.
 mkdir -p "$tmp/globdir"

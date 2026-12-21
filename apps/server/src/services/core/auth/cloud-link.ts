@@ -63,7 +63,11 @@ import type {
   ManagedConnectorToolkitVersionRequest,
   ManagedConnectorToolkitVersionResponse,
 } from '@dorkos/shared/connector-managed-discovery-schemas';
-import { defaultConfigPort, type CloudConfigPort } from './cloud-link/cloud-link-config.js';
+import {
+  defaultConfigPort,
+  savedLinkFor,
+  type CloudConfigPort,
+} from './cloud-link/cloud-link-config.js';
 import type {
   CloudLinkState,
   CloudLinkStatus,
@@ -352,11 +356,7 @@ export class CloudLinkManager {
       this.settlePoll(signal);
       if (baseUrl !== resolveCloudBaseUrl()) return undefined;
       if (result.status === 'approved') {
-        this.config.save({
-          instanceToken: result.accessToken,
-          instanceName: descriptor.name,
-          instanceNameChosen: descriptor.nameChosen === true,
-        });
+        this.config.save(savedLinkFor(result.accessToken, descriptor));
         this.approvedCode = userCode;
         this.setState('linked');
         return result.accessToken;
