@@ -368,7 +368,7 @@ export const memoryDomain: CapabilityDomain = {
             }
             // A note saved in a turn that read outside words hands them on (DOR-3969).
             if (snapshot.content.includes(OUTSIDER_PROVENANCE_PHRASE))
-              markCallerTurnOutsider(context, { kind: 'memory' });
+              markCallerTurnOutsider(context, { kind: 'memory', tool: 'memory.read' });
             return {
               ok: true,
               text: fenceNotes(snapshot.content, snapshot.warning ? [snapshot.warning] : []),

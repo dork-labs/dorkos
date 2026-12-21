@@ -65,8 +65,12 @@ import {
   type ReadMarkSource,
 } from './live-outsider-turns.js';
 
+import { advanceTurnSerial, aliasTurnSerial } from './turn-serials.js';
+import { recordTurnStartMarks } from './mark-record/mark-record.js';
+
 /** The room turn's outside-words note travels with its level; a room runner sets both here. */
 export { noteRoomTurnWords } from './outside-words.js';
+export { turnSerialOf } from './turn-serials.js';
 export { chainOriginOf, noteRoomChainOrigin } from './turn-start-marks.js';
 import { aliasChosenTurn, noteChosenTurn, ownLevelBounds } from './full-autonomy.js';
 import {
@@ -89,8 +93,8 @@ export const TURN_LEVEL_MEMORY = 10_000;
 const AUTO_MODE_ID = 'auto';
 const AUTO_FALLBACK_MODE_ID = 'default';
 
-// Existing level-map residency owns security capture. Legacy turnSerials below
-// deliberately keeps its independent counter-guard lifetime and eviction policy.
+// Existing level-map residency owns security capture. Turn serials (`turn-serials.ts`)
+// deliberately keep their independent counter-guard lifetime and eviction policy.
 const turnLevels = new Map<string, RecordedTurn>();
 /**
  * Each conversation's latest turn's level WITHOUT a stranger's hold, kept only when the hold
@@ -105,9 +109,6 @@ const entryLevels = new Map<string, TurnPermissionLevel>();
 const entryMarks = new Map<string, TurnMarks>();
 /** Posts whose turns are held to the runtime's default (a network sign-in's, DOR-3037); insertion-ordered. */
 const heldEntries = new Set<string>();
-/** How many turns this process has sent on each conversation, so a per-turn count knows when a turn is new. */
-const turnSerials = new Map<string, number>();
-let nextTurnSerial = 0;
 
 /** Set a key as the newest, dropping the oldest past the bound. */
 function remember<T>(map: Map<string, T>, key: string, level: T) {
@@ -176,17 +177,6 @@ export function unknownLevelMarks(
   if (named.length > 0 || agentPath === undefined) return NO_MARKS;
   const { teammate } = agentMarksRunning(agentPath);
   return teammate !== undefined ? { teammate } : NO_MARKS;
-}
-
-/**
- * Which turn a conversation is on: a number that changes each time a turn is
- * sent on it, or `undefined` when this process sent none. Lets a count kept per
- * turn tell one turn from the next without a hook of its own.
- *
- * @param sessionId - The id the turn was sent under.
- */
-export function turnSerialOf(sessionId: string): number | undefined {
-  return turnSerials.get(sessionId);
 }
 
 /**
@@ -531,8 +521,7 @@ export function aliasTurnLevel(from: string, to: string): void {
   const handOff = handOffLevels.get(from);
   if (handOff !== undefined && from !== to) remember(handOffLevels, to, handOff);
   if (strangerHeld.has(from) && from !== to) strangerHeld.add(to);
-  const serial = turnSerials.get(from);
-  if (serial !== undefined && from !== to) turnSerials.set(to, serial);
+  aliasTurnSerial(from, to);
   // Like the level: only a turn this process recorded under `from` replaces what `to` holds.
   if (record !== undefined) aliasChosenTurn(from, to);
   // The room turn's outside words go with it, or every check reading the new id sees none (DOR-4023).
@@ -835,16 +824,9 @@ function recordLevels(
               bridged: opts?.turnStarter === 'telegram' || opts?.turnStarter === 'slack',
             });
           }
-          // Under the id the turn was sent with AND the conversation's first
-          // id, so a turn sent under a renamed id is the newest by either.
-          const serial = ++nextTurnSerial;
-          for (const id of new Set([sessionId, primaryOf(sessionId)])) {
-            turnSerials.delete(id);
-            turnSerials.set(id, serial);
-          }
-          while (turnSerials.size > TURN_LEVEL_MEMORY) {
-            turnSerials.delete(turnSerials.keys().next().value!);
-          }
+          const serial = advanceTurnSerial([sessionId, primaryOf(sessionId)]);
+          // Now the turn has its id: write why it started marked, if it did (Fewer asks §5.1).
+          recordTurnStartMarks(primaryOf(sessionId), opts, level);
           const recorded = turnLevels.get(sessionId);
           if (recorded?.level === level) {
             recorded.capture.serial = serial;

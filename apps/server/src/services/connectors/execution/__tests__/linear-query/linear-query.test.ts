@@ -60,7 +60,7 @@ describe('a checked Linear query', () => {
       variables: { id: 'DOR-1' },
     });
     // The turn holds Linear's text, under this account's own source.
-    expect(readSourcesOf(chat)).toEqual([{ kind: 'connector', connectionId: LINEAR_A }]);
+    expect(readSourcesOf(chat)).toMatchObject([{ kind: 'connector', connectionId: LINEAR_A }]);
     const [usage] = usageRows(h.db);
     expect(usage).toMatchObject({ surface: 'cli', outcome: 'success' });
     expect(usage!.argumentsHash).toMatch(/^checked-query:sha256:[0-9a-f]{64}$/);

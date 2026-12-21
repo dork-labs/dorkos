@@ -92,7 +92,8 @@ export function publishingDepsFor(
       agentIdOf: (folder) => meshCore()?.getByPath(folder)?.id,
       turnReadOutsideWords: (context) =>
         turnReadOutsideWords(context.sessionId, context.identity?.agentPath),
-      markOutside: (context) => markCallerTurnOutsider(context, { kind: 'dorkos-tool' }),
+      markOutside: (context) =>
+        markCallerTurnOutsider(context, { kind: 'dorkos-tool', tool: 'page-read' }),
       audit: (context, input) =>
         runAsAgent(context.identity, context.sessionId, () => void recordAudit(input), {
           inSession: context.mcpServer === 'in-session',

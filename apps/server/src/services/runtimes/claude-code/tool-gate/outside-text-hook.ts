@@ -19,6 +19,7 @@ import {
   CLAUDE_CODE_OUTSIDE_TEXT_MATCHER,
   toolReadsOutsideText,
 } from '../../shared/tools/outside-text-tools.js';
+import { outsideTextSourceOf } from '../../shared/tools/outside-text-source.js';
 
 /**
  * What the model is told when the turn could not be marked, so the read did not run.
@@ -57,7 +58,8 @@ export function outsideTextHookMatcher(
         }
         if (!reads) return {};
         try {
-          markRunningTurnOutsider(sessionId(), agentPath ?? undefined, { kind: 'tool' });
+          const source = outsideTextSourceOf('claude-code', hookInput.tool_name, input, place.cwd);
+          markRunningTurnOutsider(sessionId(), agentPath ?? undefined, source);
           return {};
         } catch {
           return {

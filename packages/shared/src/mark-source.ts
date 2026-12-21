@@ -1,0 +1,61 @@
+/**
+ * What set a turn's outsider mark (spec `fewer-asks` §5.1): the read that handed the turn outside
+ * text, or how the turn started. Every reader names its kind and what it read, so the mark record
+ * can say afterwards why a turn was marked. Shared so a runtime's own classifier, on whichever
+ * computer runs the turn, names a source the same way the space reads it.
+ *
+ * A source holds names, never content: a tool's name, a command's first word, a host, a kind of
+ * folder. Never the text read, a tool's arguments, a file's name or a full address.
+ *
+ * @module shared/mark-source
+ */
+
+/** The kinds of folder whose files hold outside text (`outside-file-places.ts`). */
+export type OutsideFilePlace = 'temp' | 'downloads' | 'room-attachments';
+
+/**
+ * Where a mid-turn read's outside text came from (DOR-4794). Kept in memory beside the read record,
+ * and written once per turn to the audit log. The stored marks (a turn's level, a post's
+ * `turn_marks`) stay bare, so a mark carried into another turn or across a restart has no source,
+ * and keeps today's ask. Only `connector` and its `connectionId` decide anything
+ * (`marks-from.ts`); every other field is for the record.
+ */
+export type ReadMarkSource =
+  /** A connected account's read, by the connection the server verified. */
+  | {
+      readonly kind: 'connector';
+      readonly connectionId: string;
+      readonly toolkit?: string;
+      readonly tool?: string;
+    }
+  /** A shell command that reached the network: its first word, and the host it reached. */
+  | {
+      readonly kind: 'shell-network';
+      readonly tool?: string;
+      readonly verb?: string;
+      readonly host?: string;
+      readonly repo?: string;
+    }
+  /** A web page or a web search, and the page's host when the call names one. */
+  | { readonly kind: 'web'; readonly tool?: string; readonly host?: string }
+  /** Another MCP server's tool. */
+  | { readonly kind: 'mcp'; readonly tool?: string; readonly server?: string }
+  /** A file read, or a search, in a folder of outside files. */
+  | { readonly kind: 'file-place'; readonly tool?: string; readonly place?: OutsideFilePlace }
+  /** One of DorkOS's own tools that returned outside text. */
+  | { readonly kind: 'room' | 'chat' | 'memory' | 'dorkos-tool'; readonly tool?: string }
+  /** A read nobody could name. */
+  | { readonly kind: 'unknown'; readonly tool?: string };
+
+/** How a turn that started marked was started. */
+export type MarkStartKind =
+  'stranger' | 'room-turn' | 'relayed' | 'task' | 'heartbeat' | 'handoff' | 'restart';
+
+/**
+ * Everything the mark record writes a row for: a read, how a turn started marked, a mark carried
+ * from another conversation (`carried`), and a read record an earlier turn left (`previous-turn`).
+ */
+export type MarkRecordSource =
+  | ReadMarkSource
+  | { readonly kind: 'start'; readonly startKind: MarkStartKind }
+  | { readonly kind: 'carried' | 'previous-turn' };

@@ -18,6 +18,7 @@ import { markRunningTurnOutsider } from '../../../core/turn-power/turn-levels.js
 import { markChatTurnOutsideText } from '../../../record/audit/outside-text-stream.js';
 import { scriptTextFetches } from '../../shared/tools/shell-network-commands.js';
 import { commandReadsOutsideText } from '../../shared/tools/shell-outside-text.js';
+import { shellOutsideSource } from '../../shared/tools/outside-text-source.js';
 import type { CallPlace } from '../../shared/tools/outside-file-places.js';
 
 /** The command and the turn options a finished background command carries. */
@@ -68,8 +69,9 @@ export function markFinishedCommand(sessionId: string, finished: FinishedCommand
   if (finished.kind !== 'bash') return;
   const { place, agentHome } = placeOf(finished.context);
   if (!reads(finished.label, place)) return;
-  if (agentHome) markRunningTurnOutsider(sessionId, agentHome, { kind: 'tool' });
-  else markChatTurnOutsideText(sessionId);
+  const source = shellOutsideSource(finished.label, 'Shell', place.cwd);
+  if (agentHome) markRunningTurnOutsider(sessionId, agentHome, source);
+  else markChatTurnOutsideText(sessionId, source);
 }
 
 /**
@@ -80,7 +82,9 @@ export function markFinishedCommand(sessionId: string, finished: FinishedCommand
  * @param stdin - What was typed.
  */
 function markTerminalInput(sessionId: string, stdin: string): void {
-  if (reads(stdin, {}) || scriptTextFetches(stdin)) markChatTurnOutsideText(sessionId);
+  if (reads(stdin, {}) || scriptTextFetches(stdin)) {
+    markChatTurnOutsideText(sessionId, shellOutsideSource(stdin, 'terminal-input'));
+  }
 }
 
 /** The notifications a running tool sends. */

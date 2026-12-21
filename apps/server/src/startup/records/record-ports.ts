@@ -25,6 +25,8 @@ import { createCarriedLevel } from '../../services/conversations/chat-origin/car
 import { noteNonBeatMessage } from '../../services/heartbeats/beat-turns.js';
 import { writeComputerNotice } from '../../services/notifications/computer-records/notice-port.js';
 import { markChatTurnOutsideText } from '../../services/record/audit/outside-text-stream.js';
+import { writeTurnMarkedRow } from '../../services/record/audit/turn-marked-rows.js';
+import { setTurnMarkedSink } from '../../services/core/turn-power/mark-record/mark-record.js';
 import { auditTrail, recordAudit } from '../../services/record/audit/audit-trail.js';
 import {
   isDorkosTool,
@@ -162,6 +164,8 @@ export const writeComputerRelay: NonNullable<RecordPorts['computerRelay']> = (ro
 export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): void {
   // A computer-side record names its chat’s live run and that run’s own actor (W14).
   setLiveRunRead(liveRunReadOf(() => getRunRecord()?.store));
+  // Why each turn was marked, into the audit log (spec `fewer-asks` §5.1).
+  setTurnMarkedSink(writeTurnMarkedRow);
   setRecordPorts({
     agentOf: (agentId) => {
       const mesh = meshCore();
@@ -178,7 +182,8 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
     fullAction: recordFullAction,
     advisor: accountAdvisorOwner,
     outsider: markRunningTurnOutsider,
-    outsideText: markChatTurnOutsideText,
+    // The record names no source: the computer's stream saw a read it did not name.
+    outsideText: (chatId) => markChatTurnOutsideText(chatId, { kind: 'unknown' }),
     roomWords: (chatId) => noteRoomTurnWords(chatId, true),
     carryLevel: createCarriedLevel(db, chatRekeyDeps(), carryTurnLevel),
     seatFailed: recordFailedSeatTurn,
