@@ -33,7 +33,11 @@ export function settleApproval(
   broadcastApprovalResolved(approvalId, outcome);
   if (askedAt && (outcome === 'granted' || outcome === 'denied' || outcome === 'expired')) {
     reportApprovalAnswered(outcome, askedAt);
-    answered?.(approvalId, outcome);
+    try {
+      answered?.(approvalId, outcome);
+    } catch {
+      // A record of the answer never costs the card its ending.
+    }
   }
 }
 
@@ -42,7 +46,7 @@ let answered: ((approvalId: string, outcome: ApprovalOutcome) => void) | undefin
 
 /**
  * Set who is told each card's answer (granted, denied or expired) once, or `undefined` for none.
- * Called once at startup (`startup/records/record-ports.ts`); a throw from it is the caller's own.
+ * Called once at startup (`startup/records/record-ports.ts`); a throw from it is swallowed.
  *
  * @param next - Told the approval id and how it ended.
  */

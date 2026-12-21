@@ -1,6 +1,7 @@
 ---
 covers:
   - "feat(audit): DorkOS records what a turn's mark cost"
+  - 'fix(audit): guard the answer listener, forget stale same-source reasons, blame only the mark'
 ---
 
 ### Added

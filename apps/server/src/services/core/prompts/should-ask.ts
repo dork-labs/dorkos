@@ -219,6 +219,8 @@ function isSameSourceKind(kind: string): kind is 'connector.write.marked-same-so
 
 /** Why a same-source write is allowed, or what keeps it asking. */
 function sameSourceWhy(facts: SameSourceWriteFacts): ShouldAskWhy {
+  // A reason an earlier call noted never rides a later card (spec §5.4).
+  if (facts.sessionId) noteSameSourceDecline(facts.sessionId, facts.action.id, undefined);
   const same = facts.sameSource;
   if (facts.action.id !== SAME_SOURCE_WRITE_ACTION) return 'not-this-kind';
   if (same?.classification !== 'write') return 'not-write-class';

@@ -244,5 +244,12 @@ describe('a card a mark raised', () => {
       outcome: 'asked',
       sameSourceDecline: 'other-source:web',
     });
+
+    // A later call that asks for another reason never carries the earlier one.
+    const off = { ...facts, sameSource: { ...facts.sameSource, writesBackUnasked: false } };
+    shouldAsk('connector.write.marked-same-source', facts);
+    shouldAsk('connector.write.marked-same-source', off);
+    recordMarkCard({ sessionId: chat }, 'connectors.execute_write', 'apr-5');
+    expect(rowsOf('turn.mark_card')[1]!.after).not.toHaveProperty('sameSourceDecline');
   });
 });

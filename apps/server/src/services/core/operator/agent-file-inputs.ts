@@ -215,7 +215,8 @@ export function refuseOutsiderAgentFiles(
     if (!marksHold(marks)) return undefined;
     if (choseFullAutonomy(context.sessionId) && !namesBoundaries(input)) return undefined;
   }
-  if (marksHold(marks)) {
+  // Only where the mark is the reason: a person's limits refuse every agent, marked or not.
+  if (!(personSet && fromAgent)) {
     const turn = { sessionId: context.sessionId, agentPath: context.identity?.agentPath };
     recordMarkRefused(turn, 'operator.update_agent', 'agent-files');
   }

@@ -184,19 +184,25 @@ function declineKey(sessionId: string, action: string): string {
 
 /**
  * Note why a write back to the one app a turn read still asked (spec §5.4, gap 7), for the card
- * the gate raises next for that action in that session. Never throws.
+ * the gate raises next for that action in that turn; `undefined` forgets an earlier one, so a later
+ * card never carries a stale reason. Never throws.
  *
  * @param sessionId - The turn's session.
  * @param action - The action that asked, by id.
- * @param decline - The check that failed.
+ * @param decline - The check that failed, or `undefined` when none did this time.
  */
 export function noteSameSourceDecline(
   sessionId: string,
   action: string,
-  decline: SameSourceDecline
+  decline: SameSourceDecline | undefined
 ): void {
-  if (!DECLINE_PATTERN.test(decline)) return;
-  remember(declines, declineKey(sessionId, action), decline);
+  try {
+    const key = declineKey(sessionId, action);
+    if (decline === undefined || !DECLINE_PATTERN.test(decline)) declines.delete(key);
+    else remember(declines, key, decline);
+  } catch (err) {
+    logger.debug('[mark-record] could not note a same-source decline', { err: String(err) });
+  }
 }
 
 /**
