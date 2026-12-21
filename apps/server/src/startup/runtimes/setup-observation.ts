@@ -10,6 +10,7 @@ import {
   snapshotSetupMetadata,
 } from '../../services/runtimes/shared/policy/own-folder.js';
 import {
+  agentInheritsLevel,
   readAgentExecutionDefaults,
   resolveUnattendedPermissionMode,
 } from '../../services/session/resolution/resolve-session-defaults.js';
@@ -35,8 +36,9 @@ export function setupObserver(
         agentMode: (filesAndCommands) =>
           resolveUnattendedPermissionMode({
             capabilities,
-            agent: { filesAndCommands },
+            ...(filesAndCommands ? { agent: { filesAndCommands } } : {}),
           }),
+        inherits: agentInheritsLevel,
       });
     if (!(await eligible())) return;
     const resolved = await realpath(home);
