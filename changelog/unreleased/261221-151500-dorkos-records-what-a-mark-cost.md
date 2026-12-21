@@ -2,6 +2,7 @@
 covers:
   - "feat(audit): DorkOS records what a turn's mark cost"
   - 'fix(audit): guard the answer listener, forget stale same-source reasons, blame only the mark'
+  - "fix(audit): the lead's read of the mark cost record: unattended and marketplace cards, a real-gate test, a stricter census"
 ---
 
 ### Added

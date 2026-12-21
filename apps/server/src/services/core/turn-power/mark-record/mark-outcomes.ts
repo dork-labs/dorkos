@@ -46,6 +46,8 @@ export const MARK_GATES = [
   'todos',
   'local-browser',
   'card-limit',
+  'unattended',
+  'marketplace',
   'credits',
   'agent-raise',
   'run-history',
