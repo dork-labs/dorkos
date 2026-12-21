@@ -634,7 +634,7 @@
     },
     {
       "guide": "ci.md",
-      "description": "The CI pipeline for agents: required checks (ruleset only), local hooks, heavy runs and the disk floor, what runs where, ratchets, the merge queue, release branches, merging (auto-merge at open from open-pr.sh, the PR-side gates, holds, the queue door), the admin-merge guard, and changing the required set",
+      "description": "The CI pipeline for agents: required checks (ruleset only), local hooks, heavy runs and the disk floor, what runs where, ratchets, the merge queue, release branches, how the daily release runs on GitHub end to end, merging (auto-merge at open from open-pr.sh, the PR-side gates, holds, the queue door), the admin-merge guard, and changing the required set",
       "patterns": [
         ".github/workflows/",
         "lefthook.yml",
