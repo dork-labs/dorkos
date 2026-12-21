@@ -202,7 +202,8 @@ export const workGraphReadDomain = createWorkGraphReadDomain({
   readable: (reader, chatIds) => readableSessionIds(reader, chatIds),
   titleOf: (chatId) => chatTitleOf(chatId),
   holdsOutsideText: (chatId) => chatHoldsOutsideText(chatId),
-  markOutside: (context) => markCallerTurnOutsider(context, { kind: 'chat' }),
+  markOutside: (context) =>
+    markCallerTurnOutsider(context, { kind: 'chat', tool: 'work-graph-read' }),
   // A userId is not proof of the person: a program key resolves to one, and so do `/mcp`
   // calls and an agent's tool call in a chat (Security, DOR-4972).
   namesPerson: (context) =>

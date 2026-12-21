@@ -13,11 +13,38 @@
 import { z } from 'zod';
 import { RecordChatIdSchema, recordBase, ShortTextSchema } from './base.js';
 
-/** Where outside text came from, as `markRunningTurnOutsider` keeps it (`ReadMarkSource`). */
+/** A name a source carries: a tool, a server, a host. Never text that was read. */
+const NameSchema = ShortTextSchema.optional();
+
+/**
+ * Where outside text came from, as `markRunningTurnOutsider` keeps it (`ReadMarkSource`), with the
+ * names the mark record writes (spec `fewer-asks` §5.1). `tool` is the kind an older computer
+ * sends for any runtime tool; the space reads it as unknown.
+ */
 const ReadSourceSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('connector'), connectionId: ShortTextSchema }),
+  z.strictObject({
+    kind: z.literal('connector'),
+    connectionId: ShortTextSchema,
+    toolkit: NameSchema,
+    tool: NameSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('shell-network'),
+    tool: NameSchema,
+    verb: NameSchema,
+    host: NameSchema,
+    repo: NameSchema,
+  }),
+  z.strictObject({ kind: z.literal('web'), tool: NameSchema, host: NameSchema }),
+  z.strictObject({ kind: z.literal('mcp'), tool: NameSchema, server: NameSchema }),
+  z.strictObject({
+    kind: z.literal('file-place'),
+    tool: NameSchema,
+    place: z.enum(['temp', 'downloads', 'room-attachments']).optional(),
+  }),
   z.strictObject({
     kind: z.enum(['room', 'chat', 'tool', 'dorkos-tool', 'memory', 'unknown']),
+    tool: NameSchema,
   }),
 ]);
 

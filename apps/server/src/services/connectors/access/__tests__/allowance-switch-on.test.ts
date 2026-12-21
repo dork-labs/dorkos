@@ -103,7 +103,7 @@ describe('what a teammate chain may have read (Security, condition 3)', () => {
 
   it('cards when the agent also read a web page', async () => {
     const chat = await h.markedChat();
-    markRunningTurnOutsider(chat, AGENT.agentPath, { kind: 'tool' });
+    markRunningTurnOutsider(chat, AGENT.agentPath, { kind: 'web', tool: 'WebFetch' });
     expect((await h.write(chat, REV.create, CREATE)).cards).toBe(1);
   });
 
@@ -111,7 +111,7 @@ describe('what a teammate chain may have read (Security, condition 3)', () => {
     const other = { kind: 'connector', connectionId: 'connection-second-linear' } as const;
     const chat = await h.markedChat('team', other);
     expect((await h.write(chat, REV.update, { issueId: ISSUE_IN_TEAM })).cards).toBe(1);
-    expect(readSourcesOf(chat)).toEqual([other]);
+    expect(readSourcesOf(chat)).toMatchObject([other]);
   });
 
   it('cards a turn that started with a carried mark, though it then read only Linear', async () => {
@@ -127,13 +127,13 @@ describe('what a teammate chain may have read (Security, condition 3)', () => {
     await h.listOperations(chat, TRACKER);
     expect(await h.write(chat, REV.create, CREATE)).toEqual({ outcome: 'ran', cards: 0 });
     expect(await h.write(chat, REV.create, CREATE)).toEqual({ outcome: 'ran', cards: 0 });
-    expect(readSourcesOf(chat)).toEqual([{ kind: 'connector', connectionId: TRACKER }]);
+    expect(readSourcesOf(chat)).toMatchObject([{ kind: 'connector', connectionId: TRACKER }]);
   });
 
   it('marks an operations list it could not scope to the connection asked about as generic', async () => {
     const chat = await h.markedChat();
     await h.listOperations(chat, 'connection-not-given').catch(() => undefined);
-    expect(readSourcesOf(chat)).toEqual([
+    expect(readSourcesOf(chat)).toMatchObject([
       { kind: 'connector', connectionId: TRACKER },
       { kind: 'dorkos-tool' },
     ]);
@@ -143,19 +143,19 @@ describe('what a teammate chain may have read (Security, condition 3)', () => {
   it("marks a turn with the written connection's own source, even from an unmarked start", async () => {
     const chat = await h.markedChat('team', null);
     expect((await h.write(chat, REV.create, CREATE)).outcome).toBe('ran');
-    expect(readSourcesOf(chat)).toEqual([{ kind: 'connector', connectionId: TRACKER }]);
+    expect(readSourcesOf(chat)).toMatchObject([{ kind: 'connector', connectionId: TRACKER }]);
   });
 
   it('keeps the generic mark on an archive', async () => {
     const chat = await h.markedChat('team', null);
     expect((await h.destroy(chat, REV.archive, { issue_id: ISSUE_IN_TEAM })).outcome).toBe('ran');
-    expect(readSourcesOf(chat)).toEqual([{ kind: 'dorkos-tool' }]);
+    expect(readSourcesOf(chat)).toMatchObject([{ kind: 'dorkos-tool' }]);
   });
 
   it('marks an operations list answered for another connection as generic', async () => {
     const chat = await h.markedChat('team', null);
     await h.listOperations(chat, 'connection-alias');
-    expect(readSourcesOf(chat)).toEqual([{ kind: 'dorkos-tool' }]);
+    expect(readSourcesOf(chat)).toMatchObject([{ kind: 'dorkos-tool' }]);
   });
 
   // Security's condition 2.

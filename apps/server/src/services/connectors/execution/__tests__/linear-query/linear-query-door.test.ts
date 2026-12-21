@@ -35,7 +35,7 @@ describe('the shell read door, with a Linear query', () => {
       outcome: 'ok',
       source: { surface: 'flow-cli', sessionId: chat },
     });
-    expect(readSourcesOf(chat)).toEqual([{ kind: 'connector', connectionId: LINEAR_A }]);
+    expect(readSourcesOf(chat)).toMatchObject([{ kind: 'connector', connectionId: LINEAR_A }]);
   });
 
   it.each([
