@@ -40,7 +40,8 @@ const GATES: Record<string, string> = {
   // Cards: the tier gate writes the asked row, and the settle funnel the answer.
   'services/core/capabilities/permission-enforcement.ts':
     'services/core/capabilities/tier-enforcement.ts',
-  'services/core/capabilities/tier-enforcement.ts': 'services/core/capabilities/tier-enforcement.ts',
+  'services/core/capabilities/tier-enforcement.ts':
+    'services/core/capabilities/tier-enforcement.ts',
   'services/core/prompts/should-ask.ts': 'services/core/capabilities/tier-enforcement.ts',
   'services/core/approvals/agent-raise/agent-raise-cards.ts':
     'services/core/approvals/agent-raise/agent-raise-cards.ts',

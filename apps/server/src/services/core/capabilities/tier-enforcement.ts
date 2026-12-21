@@ -115,7 +115,11 @@ import type { PermissionAreaId, PermissionSource } from '@dorkos/shared/permissi
 
 import { isTrustedCaller } from './trusted-caller.js';
 import { nobodyToAskMessage, turnHasNobodyToAsk } from '../turn-power/full-autonomy.js';
-import { recordMarkCard, recordMarkRefused, turnReadOutsideWords } from '../turn-power/outsider-turn.js';
+import {
+  recordMarkCard,
+  recordMarkRefused,
+  turnReadOutsideWords,
+} from '../turn-power/outsider-turn.js';
 import { withOutsideWordsNote } from '../approvals/notes/outside-words.js';
 import { cardNotesOutsideWords } from './marked-turn-holds.js';
 import { blockedLimitMessage } from './blocked-limit-message.js';

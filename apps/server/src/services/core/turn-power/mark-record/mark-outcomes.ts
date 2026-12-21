@@ -119,10 +119,9 @@ export function setMarkOutcomeSink(next: MarkOutcomeSink | undefined): void {
 }
 
 /** The turn's fields every row carries: its session, agent, id and mark rows. */
-function turnFields(turn: MarkTurn): Pick<
-  MarkOutcomeRow,
-  'sessionId' | 'agentPath' | 'turnId' | 'markEvents'
-> {
+function turnFields(
+  turn: MarkTurn
+): Pick<MarkOutcomeRow, 'sessionId' | 'agentPath' | 'turnId' | 'markEvents'> {
   const named = typeof turn.sessionId === 'string' && turn.sessionId !== '';
   const sessionId = named ? rowSessionOf(turn.sessionId as string) : undefined;
   return {

@@ -32,7 +32,10 @@ export { noteSameSourceDecline } from './mark-record/mark-outcomes.js';
  * @param sessionId - The turn's chat.
  * @param connectionId - The connection C the call writes to.
  */
-export function markNotFrom(sessionId: string, connectionId: string): SameSourceDecline | undefined {
+export function markNotFrom(
+  sessionId: string,
+  connectionId: string
+): SameSourceDecline | undefined {
   if (lastTurnLevelOf(sessionId) === undefined) return 'no-level';
   if (turnStart(sessionId) !== 'clean') return 'start-not-clean';
   if (roomTurnReadOutsideWords(sessionId)) return 'room-note';

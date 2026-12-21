@@ -153,7 +153,12 @@ export const reseatCapabilities = [
           viewer = called.viewer;
           const moved = await rooms.reseatAgent(input.roomId, input.agentId, called.viewer, {
             ...(input.account !== undefined ? { accountId: input.account } : {}),
-            markedTurn: markedTurnFor(context, 'rooms.reseat', called.viewer.authorId, input.agentId),
+            markedTurn: markedTurnFor(
+              context,
+              'rooms.reseat',
+              called.viewer.authorId,
+              input.agentId
+            ),
           });
           return { moved: true, ...moved };
         },

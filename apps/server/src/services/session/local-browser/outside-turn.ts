@@ -1,7 +1,10 @@
 /** Whether a chat's turn came from, or read words from, someone outside the team. */
 import { sessionAgentFacts } from '../turn-port/agent-facts.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
-import { recordMarkRefused, roomTurnReadOutsideWords } from '../../core/turn-power/outside-words.js';
+import {
+  recordMarkRefused,
+  roomTurnReadOutsideWords,
+} from '../../core/turn-power/outside-words.js';
 import { marksOf } from '../../core/turn-power/turn-levels.js';
 import { turnStart, type TurnStart } from '../../core/turn-power/turn-start-marks.js';
 import type { OutsideTurnCheck } from './handover.js';

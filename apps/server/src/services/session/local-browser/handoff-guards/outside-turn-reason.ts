@@ -40,7 +40,10 @@ const OUTSIDE_TURN_REFUSALS: Record<OutsideTurnReason, string> = {
  * @param reason - The mark the turn carries.
  * @param sessionId - The chat whose handoff it refuses.
  */
-export function outsideTurnRefusal(reason: OutsideTurnReason, sessionId: string): LocalBrowserError {
+export function outsideTurnRefusal(
+  reason: OutsideTurnReason,
+  sessionId: string
+): LocalBrowserError {
   recordBrowserMarkRefusal(sessionId);
   return new LocalBrowserError('outside_turn', OUTSIDE_TURN_REFUSALS[reason], { reason });
 }

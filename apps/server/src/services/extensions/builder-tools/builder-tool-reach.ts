@@ -16,7 +16,10 @@
  * @module services/extensions/builder-tools/builder-tool-reach
  */
 import type { resolveProposerName } from '../../tasks/task-provenance.js';
-import type { recordMarkRefused, turnReadOutsideWords } from '../../core/turn-power/outsider-turn.js';
+import type {
+  recordMarkRefused,
+  turnReadOutsideWords,
+} from '../../core/turn-power/outsider-turn.js';
 
 /** The helpers `create_extension` calls in other domains. */
 export interface BuilderToolReach {

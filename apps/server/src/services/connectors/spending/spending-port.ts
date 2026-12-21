@@ -10,7 +10,10 @@ import { agents, eq, type Db } from '@dorkos/db';
 import { isPaidOperation } from '@dorkos/shared/connector-schemas';
 import type { ActivityService } from '../../record/activity/activity-service.js';
 import type { ApprovalService } from '../../core/approvals/approval-service.js';
-import { chatReadOutsideWords, recordMarkRefused } from '../../core/turn-power/chat-outside-words.js';
+import {
+  chatReadOutsideWords,
+  recordMarkRefused,
+} from '../../core/turn-power/chat-outside-words.js';
 import { agentMarksRunning } from '../../core/turn-power/turn-marks.js';
 import { nextMonthStart, SpendingStore } from './spending-store.js';
 import type { SpendFacts } from './spend-decision.js';
