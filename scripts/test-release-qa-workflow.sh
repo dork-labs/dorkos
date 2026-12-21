@@ -91,7 +91,7 @@ check 'every action is pinned by full SHA with a version comment' 0 \
 check 'GH_TOKEN only in the re-derive and go-record steps' 2 "$(grep -c 'GH_TOKEN:' "$wf")"
 check 'the token is only ever the workflow token' 2 "$(grep -cxE '          GH_TOKEN: \$\{\{ github\.token \}\}' "$wf")"
 check 'the checked release tip is checked out without stored credentials' yes \
-  "$(yn grep -qzE 'ref: \$\{\{ steps\.derive\.outputs\.tip \}\}\n +persist-credentials: false' "$wf")"
+  "$(awk 'prev ~ /ref: \$\{\{ steps\.derive\.outputs\.tip \}\}$/ && /^ +persist-credentials: false$/ {print "yes"; exit} {prev = $0}' "$wf")"
 check 'npm latest must be older than the version under test' yes \
   "$(yn grep -qF "is not older than v\$VERSION" "$wf")"
 check 'go-record is a record only: it never fails the run' yes \
