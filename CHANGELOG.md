@@ -13,6 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Only /system:release compiles fragments into a version section below.
 -->
 
+## [0.158.1] - 2026-12-21
+
+### Fixed
+
+- DorkOS starts even when a message from a connected app was left half-delivered long enough for that app's notification to be cleaned up. Before, that one leftover stopped DorkOS starting every time, until someone edited its data by hand. It's now settled as "outcome unknown" with a line in the log, and the rest of startup carries on.
+- Usage data joins your DorkOS account only once linking this computer finishes. A link you start and don't finish leaves it anonymous. (DOR-5745)
+- When telemetry is turned off for this computer (for example with `DO_NOT_TRACK`), Settings › Privacy & data says so in one line at the top, and every sharing switch shows off and locked. Your choices come back when it's turned back on. (DOR-5745)
+- In Settings › Privacy & data, "Link usage data to your account" now sits indented under feature-usage events, the switch it depends on. (DOR-5745)
+
 ## [0.158.0] - 2026-12-20
 
 ### Added
@@ -240,29 +249,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - If you turned on sharing AI usage counts with DorkOS, OpenCode turns now send their output count and the whole turn's cost, not just the last reply's. Nothing new is shared.
 - Linking from the command line (`dorkos cloud login`) now follows the same account-link choice as linking in the app. Before, the command line left usage unlinked unless you had turned linking on by hand.
 
-## [0.152.0] - 2026-12-11
+Older releases (v0.1.0 – v0.152.0) are archived in [changelog/archive/CHANGELOG-v0.1.0-to-v0.152.0.md](changelog/archive/CHANGELOG-v0.1.0-to-v0.152.0.md).
 
-### Added
-
-- Read your turn usage history through the API, totalled by agent, chat, model, runtime or day.
-- `@dork-labs/cloud-api` has a new refusal, `plan_required`, for when publishing needs an active plan the account doesn't have right now. Pages you already published stay up.
-
-### Changed
-
-- Reading one workspace, and finding the workspace a folder is in, now go through the same door as DorkOS's other reads. Nothing changes for you: the addresses, the answers and who may read them are the same.
-- In the API document, finding the workspace a folder is in has a new operation name: `workspaces.getLookup` is now `workspaces.lookup`. A generated client needs regenerating.
-
-### Fixed
-
-- A new agent can no longer live in your home folder or in DorkOS's own data folder. Every agent shares those, so DorkOS now asks you to pick a folder of the agent's own.
-- DorkOS's database no longer keeps a huge side file (`dork.db-wal`) after a big update. It used to stay at its largest size forever, sometimes almost 2 GB; now it shrinks back to 64 MB or less soon after.
-- Stopping a chat, pausing it or signing out now counts as a stop in the turn usage record.
-- When publishing needs an active plan, DorkOS now says so, and that your pages stay up. Before, it said you had no DorkOS Publish account, or that it couldn't read the call.
-- Publishing works on your next try right after you get or renew a plan.
-
-Older releases (v0.1.0 – v0.151.0) are archived in [changelog/archive/CHANGELOG-v0.1.0-to-v0.151.0.md](changelog/archive/CHANGELOG-v0.1.0-to-v0.151.0.md).
-
-[Unreleased]: https://github.com/dork-labs/dorkos/compare/v0.158.0...HEAD
+[Unreleased]: https://github.com/dork-labs/dorkos/compare/v0.158.1...HEAD
+[0.158.1]: https://github.com/dork-labs/dorkos/compare/v0.158.0...v0.158.1
 [0.158.0]: https://github.com/dork-labs/dorkos/compare/v0.157.0...v0.158.0
 [0.157.0]: https://github.com/dork-labs/dorkos/compare/v0.156.0...v0.157.0
 [0.156.0]: https://github.com/dork-labs/dorkos/compare/v0.155.0...v0.156.0
@@ -272,5 +262,4 @@ Older releases (v0.1.0 – v0.151.0) are archived in [changelog/archive/CHANGELO
 [0.153.2]: https://github.com/dork-labs/dorkos/compare/v0.153.1...v0.153.2
 [0.153.1]: https://github.com/dork-labs/dorkos/compare/v0.153.0...v0.153.1
 [0.153.0]: https://github.com/dork-labs/dorkos/compare/v0.152.0...v0.153.0
-[0.152.0]: https://github.com/dork-labs/dorkos/compare/v0.151.0...v0.152.0
 [0.140.0]: https://github.com/dork-labs/dorkos/compare/v0.139.0...v0.140.0
