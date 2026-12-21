@@ -7,6 +7,7 @@ import {
 import { STEP_UP_NOT_CONFIRMED_MESSAGE, isStepUpNotConfirmed } from '@/layers/shared/lib';
 import { Button, CollapsibleFieldCard, SettingRow, Skeleton, Switch } from '@/layers/shared/ui';
 import { useTelemetrySinkView } from '@/layers/entities/config';
+import { describedByWithKillSwitch } from '../../lib/kill-switch-line';
 import { changeError, retryCouldHelp } from '../../lib/telemetry-destination-lines';
 import {
   useSetTelemetryBuiltIn,
@@ -25,6 +26,8 @@ interface AdvancedTelemetrySectionProps {
  * Privacy & Data → Advanced sharing: where the usage data a person shares goes. Whether dorkos.ai
  * stays one destination, and up to five of the owner's own. The server decides which changes wait
  * on "Confirm it's you"; what the environment decides shows locked, with the variable that set it.
+ * Under the kill switch every on/off switch here shows off and locked, pointing at the tab's top
+ * line; adding, editing and removing a destination still work (DOR-5745).
  *
  * Not just "Advanced": the Settings sidebar has an Advanced group, and two buttons with one name
  * in one dialog can't be told apart.
@@ -90,13 +93,6 @@ function AdvancedBody({ view }: { view: TelemetrySinkView }) {
 
   return (
     <>
-      {view.killSwitch && (
-        <div role="status" className="space-y-0.5">
-          <p className="text-sm font-medium">Nothing is sent anywhere</p>
-          <p className="text-muted-foreground text-xs">Telemetry is turned off on this computer.</p>
-        </div>
-      )}
-
       <BuiltInRow view={view} />
 
       <section aria-labelledby={headingId} className="space-y-1">
@@ -194,10 +190,10 @@ function BuiltInRow({ view }: { view: TelemetrySinkView }) {
         }
       >
         <Switch
-          checked={view.builtIn.value === 'dorkos'}
+          checked={!view.killSwitch && view.builtIn.value === 'dorkos'}
           aria-label="Also send to DorkOS"
-          aria-describedby={descriptionId}
-          disabled={locked || setBuiltIn.isPending}
+          aria-describedby={describedByWithKillSwitch(view.killSwitch, descriptionId)}
+          disabled={locked || view.killSwitch || setBuiltIn.isPending}
           onCheckedChange={(on) => setBuiltIn.mutate(on)}
         />
       </SettingRow>

@@ -45,7 +45,7 @@ import {
   sendHeartbeat,
 } from '../../server/services/core/auth/cloud-link-client.js';
 import {
-  releaseAccountLinkHoldOnLink,
+  completeAccountLink,
   resolveLinkTelemetryInstanceId,
 } from '../../server/services/core/auth/link-telemetry.js';
 
@@ -184,7 +184,8 @@ export async function runCloudDispatcher(
           dorkHome,
           env,
         }),
-      onLinked: () => releaseAccountLinkHoldOnLink(dorkHome),
+      onLinked: (telemetryInstanceId: string | undefined) =>
+        completeAccountLink(dorkHome, telemetryInstanceId),
     };
 
     if (subcommand === 'login') {

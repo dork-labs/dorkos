@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   getOrCreateTelemetryId,
-  markTelemetryIdLinked,
+  completeAccountLink,
 } from '../../../../lib/identity/telemetry-id.js';
 import {
   flushUsageEvents,
@@ -148,7 +148,7 @@ describe('workspace_snapshot', () => {
   it('sets the same values on the person for a linked install', async () => {
     linked = true;
     // The account link carried this install's id (DOR-5723).
-    await markTelemetryIdLinked(dorkHome, await getOrCreateTelemetryId(dorkHome));
+    await completeAccountLink(dorkHome, await getOrCreateTelemetryId(dorkHome));
     start();
     const [snapshot] = await snapshotsAfter(20);
     const { $set, $groups, ...properties } = snapshot.properties;

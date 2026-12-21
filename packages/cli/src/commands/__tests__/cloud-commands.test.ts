@@ -288,11 +288,18 @@ describe('runCloudLogin', () => {
       expect(onLinked, poll.status).not.toHaveBeenCalled();
     }
     const configStore = memoryConfigStore();
-    const onLinked = vi.fn(async () => {
+    const onLinked = vi.fn(async (_id: string | undefined) => {
       expect(configStore.getDot('cloud.instanceToken')).not.toBeNull();
     });
-    await runCloudLogin({ client: fakeClient(), configStore, io: captureIo(), onLinked });
-    expect(onLinked).toHaveBeenCalledTimes(1);
+    await runCloudLogin({
+      client: fakeClient(),
+      configStore,
+      io: captureIo(),
+      onLinked,
+      resolveTelemetryInstanceId: async () => '00000000-0000-4000-8000-0000000000aa',
+    });
+    // It gets the id this link's own descriptor carried, never one from another link (DOR-5745).
+    expect(onLinked.mock.calls).toEqual([['00000000-0000-4000-8000-0000000000aa']]);
   });
 
   it('returns 1 and stores no token on expiry', async () => {

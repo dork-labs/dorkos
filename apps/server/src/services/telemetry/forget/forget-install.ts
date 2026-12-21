@@ -187,3 +187,17 @@ export function forgetInstall(deps: ForgetInstallDeps): Promise<TelemetryForgetR
   });
   return inFlight;
 }
+
+/**
+ * Whether "Forget this install" counts this computer as linked: linked now, or
+ * a link waiting for approval, since dorkos.ai may merge the id that link sent
+ * before its key arrives here (DOR-5745).
+ *
+ * @param link - The cloud-link manager, or anything that reads the same.
+ */
+export function linkedOrLinking(link: {
+  isLinked(): boolean;
+  getStatus(): { state: string };
+}): boolean {
+  return link.isLinked() || link.getStatus().state === 'pending';
+}
