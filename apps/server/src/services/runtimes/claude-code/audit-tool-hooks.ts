@@ -28,7 +28,7 @@ import { logger } from '../../../lib/logger.js';
 import type { ShellRefusalRecorder } from './shell-guard/shell-path-guard.js';
 import { UNCLEAR_AUDIT_WORDS } from './shell-guard/refusal-words.js';
 import type { ShellRefusalVerdict } from './shell-guard/verdict.js';
-import type { FolderHold } from './folder-settings/dev-link-deny.js';
+import { recordHeldFolderRefusal, type FolderHold } from './folder-settings/dev-link-deny.js';
 
 /** What the hooks need to know about the turn that launched the process. */
 export interface AuditToolHookOptions {
@@ -247,6 +247,7 @@ export function recordApprovedConnectorRead(
  */
 export function createShellRefusalRecorder(options: AuditToolHookOptions): ShellRefusalRecorder {
   return ({ toolName, toolUseId, command, agentId, verdict, why, heldBy }) => {
+    recordHeldFolderRefusal(options.sessionId, toolName, heldBy);
     try {
       const actor = toolActorOf('claude-code', options.turn);
       if (!actor) return;
@@ -294,6 +295,7 @@ export type FileRefusalRecorder = (call: {
  */
 export function createFileRefusalRecorder(options: AuditToolHookOptions): FileRefusalRecorder {
   return ({ toolName, toolUseId, input, agentId, heldBy }) => {
+    recordHeldFolderRefusal(options.sessionId, toolName, heldBy);
     try {
       const actor = toolActorOf('claude-code', options.turn);
       if (!actor) return;
@@ -328,13 +330,16 @@ export function createFileRefusalRecorder(options: AuditToolHookOptions): FileRe
  * @param call.toolName - Its tool.
  * @param call.input - Its input, as the runtime gave it.
  * @param reason - The fixed line the record carries.
+ * @param heldBy - What held the turn, when a held folder refused it: a mark's hold is recorded too.
  */
 export function recordRuntimeRefusal(
   runtime: string,
   turn: { sessionId: string } & Pick<MessageOpts, 'cwd' | 'forAgent' | 'roomTurn'>,
   call: { toolCallId: string; toolName: string; input: unknown },
-  reason: string
+  reason: string,
+  heldBy?: FolderHold
 ): void {
+  recordHeldFolderRefusal(turn.sessionId, call.toolName, heldBy);
   try {
     const actor = toolActorOf(runtime, turn);
     if (!actor) return;

@@ -16,7 +16,7 @@
  * @module services/extensions/builder-tools/builder-tool-reach
  */
 import type { resolveProposerName } from '../../tasks/task-provenance.js';
-import type { turnReadOutsideWords } from '../../core/turn-power/outsider-turn.js';
+import type { recordMarkRefused, turnReadOutsideWords } from '../../core/turn-power/outsider-turn.js';
 
 /** The helpers `create_extension` calls in other domains. */
 export interface BuilderToolReach {
@@ -30,4 +30,6 @@ export interface BuilderToolReach {
   resolveProposerName: typeof resolveProposerName;
   /** Whether the calling turn read words from outside the team. */
   turnReadOutsideWords: typeof turnReadOutsideWords;
+  /** Record an action the turn's mark refused (spec `fewer-asks` §5.3). */
+  recordMarkRefused: typeof recordMarkRefused;
 }

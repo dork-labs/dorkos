@@ -251,6 +251,7 @@ export const pageUpdateCapability = defineCapability({
           // The share tools' rules hold here too: never from the remote `/mcp`, and never
           // from a turn that read outside words, which has no card for this yet.
           const outside = provenanceOf(publishing, context).readOutsideWords;
+          if (outside) publishing.recordMarkRefused(context, 'page.publish');
           if (context.mcpServer === 'external' || outside) throw sharedUpdateHeld();
         }
         const done = await againstLivePage(client, input.pageId, () =>

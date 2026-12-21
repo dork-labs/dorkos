@@ -6,6 +6,7 @@
  * @module services/session/local-browser/handoff-guards/outside-turn-reason
  */
 import { LocalBrowserError } from '../errors.js';
+import { recordBrowserMarkRefusal } from '../outside-turn.js';
 
 /** Which mark made a turn an outsider's. */
 export type OutsideTurnReason =
@@ -34,10 +35,12 @@ const OUTSIDE_TURN_REFUSALS: Record<OutsideTurnReason, string> = {
 };
 
 /**
- * The handoff's refusal for a mark, naming it in `fields.reason`.
+ * The handoff's refusal for a mark, naming it in `fields.reason`, and its row on the record.
  *
  * @param reason - The mark the turn carries.
+ * @param sessionId - The chat whose handoff it refuses.
  */
-export function outsideTurnRefusal(reason: OutsideTurnReason): LocalBrowserError {
+export function outsideTurnRefusal(reason: OutsideTurnReason, sessionId: string): LocalBrowserError {
+  recordBrowserMarkRefusal(sessionId);
   return new LocalBrowserError('outside_turn', OUTSIDE_TURN_REFUSALS[reason], { reason });
 }

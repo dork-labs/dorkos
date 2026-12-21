@@ -7,8 +7,11 @@
  * @module services/core/operator/outside-words/outside-words-turn
  */
 import { marksOf } from '../../turn-power/turn-levels.js';
-import { marksHold } from '../../turn-power/turn-marks.js';
+import { marksHold, recordMarkRefused } from '../../turn-power/turn-marks.js';
 import { chatReadOutsideWords } from '../../turn-power/chat-outside-words.js';
+
+// Each refusal this signal causes is recorded through it (spec `fewer-asks` §5.3).
+export { recordMarkRefused };
 
 /** The calling turn, as the rule reads it. */
 export interface OutsideWordsTurn {

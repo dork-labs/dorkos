@@ -1,6 +1,8 @@
 ---
 covers:
   - 'feat(audit): DorkOS records why a turn was marked'
+  - "fix(audit): the lead's four fixes to the mark record"
+  - "feat(audit): DorkOS records what a turn's mark cost"
 ---
 
 ### Added

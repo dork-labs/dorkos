@@ -13,7 +13,7 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../../runtimes/claude-code/runtime-constants.js';
 import { setContinuationHoldDb } from '../../continuation-hold.js';
 import { carryTurnLevel, markRunningTurnOutsider, recordTurnLevels } from '../../turn-levels.js';
-import { noteUnsourcedMark, resetLiveOutsiderTurns } from '../../live-outsider-turns.js';
+import { resetLiveOutsiderTurns } from '../../live-outsider-turns.js';
 import { markSourceFields, resetMarkRecord, setTurnMarkedSink, turnIdOf } from '../mark-record.js';
 import { writeTurnMarkedRow } from '../../../../record/audit/turn-marked-rows.js';
 import { resetSessionKeys } from '../../../../session/resolution/session-key-registry.js';
@@ -152,6 +152,15 @@ describe('how a turn started, and marks it inherited', () => {
     ]);
   });
 
+  it('names a marked start it cannot place as unknown, never a guess', async () => {
+    const chat = fresh();
+    await turn(chat, { cwd: WREN, carriedMarks: { outsider: true } });
+
+    expect(markedRows().map((row) => row.markSource)).toEqual([
+      { kind: 'start', startKind: 'unknown', turnId: turnIdOf(chat), effect: 'gates' },
+    ]);
+  });
+
   it('writes no start row for a turn that started clean', async () => {
     await turn(fresh(), { cwd: WREN });
     expect(markedRows()).toEqual([]);
@@ -173,8 +182,8 @@ describe('how a turn started, and marks it inherited', () => {
     const to = fresh();
     await turn(from, { cwd: WREN });
     markRunningTurnOutsider(from, WREN, { kind: 'web', tool: 'WebFetch' });
+    // The carry itself writes the row: nothing else notes the mark here.
     carryTurnLevel(from, to);
-    noteUnsourcedMark(to);
 
     expect(
       markedRows().some((row) => row.sessionId === to && row.markSource.kind === 'carried')

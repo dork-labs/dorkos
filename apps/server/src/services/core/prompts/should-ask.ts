@@ -43,7 +43,7 @@ import { PROMPT_KINDS, type PromptDecision, type PromptKindKey } from './prompt-
 import { sessionPath } from '@dorkos/shared/session-link';
 import type { ActivityService } from '../../record/activity/activity-service.js';
 import { turnReadOutsideWords } from '../turn-power/outsider-turn.js';
-import { everyMarkFrom } from '../turn-power/marks-from.js';
+import { markNotFrom, noteSameSourceDecline } from '../turn-power/marks-from.js';
 import type { ConnectorGateFacts } from './connector-gate-facts.js';
 import { writesBackSupported } from './writes-back-toolkits.js';
 import {
@@ -235,12 +235,15 @@ function sameSourceWhy(facts: SameSourceWriteFacts): ShouldAskWhy {
   if (!turns.some((turn) => turnReadOutsideWords(turn.sessionId, turn.agentPath))) {
     return 'not-marked';
   }
-  const explained = turns.every(
-    (turn) =>
-      !turnReadOutsideWords(turn.sessionId, turn.agentPath) ||
-      everyMarkFrom(turn.sessionId, same.connectionId)
-  );
-  return explained ? 'only-this-app' : 'marked-by-something-else';
+  for (const turn of turns) {
+    if (!turnReadOutsideWords(turn.sessionId, turn.agentPath)) continue;
+    const decline = markNotFrom(turn.sessionId, same.connectionId);
+    if (decline === undefined) continue;
+    // The failing check rides the card this call raises next, on its audit row (spec §5.4).
+    if (facts.sessionId) noteSameSourceDecline(facts.sessionId, facts.action.id, decline);
+    return 'marked-by-something-else';
+  }
+  return 'only-this-app';
 }
 
 /** Where the Activity line goes; wired at boot. */

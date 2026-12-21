@@ -27,7 +27,12 @@
 import { newDispatchId } from '../../../lib/identity/dispatch-id.js';
 import type { TurnPermissionBound } from '@dorkos/shared/agent-runtime';
 import { logger } from '../../../lib/logger.js';
-import { mergeMarks, NO_MARKS, type TurnMarks } from '../../core/turn-power/turn-marks.js';
+import {
+  mergeMarks,
+  NO_MARKS,
+  recordMarkRefused,
+  type TurnMarks,
+} from '../../core/turn-power/turn-marks.js';
 import { agentPause } from '../../mesh/pause/agent-pause.js';
 import { chatSeenThroughSeq } from '../messages/room-freshness.js';
 import type { RoomPosting } from '../messages/room-posting.js';
@@ -103,13 +108,32 @@ function marksOfCarry(carried: AsideCarry): TurnMarks {
 export function standInFor(handoff: RoomHandoff, acceptedAt: number): HandoffStandIn {
   // Conservative evidence marks a chat as outside-marked because nothing was recorded; say that.
   if (handoff.admission.wordEvidence !== 'recorded') return { refused: 'unconfirmed' };
-  if (marksOfCarry(handoff.carried).outsider === true) return { refused: 'outside-words' };
+  if (marksOfCarry(handoff.carried).outsider === true) {
+    // The post goes to the room chat alone, never posted for it: on the record (spec §5.3).
+    const turn = {
+      sessionId: handoff.admission.callerSessionId,
+      agentPath: handoff.admission.agentPath,
+    };
+    recordMarkRefused(turn, 'rooms.post', 'room-stand-in', 'rerouted');
+    return { refused: 'outside-words' };
+  }
   const freshThroughSeq = chatSeenThroughSeq(handoff.admission.callerSessionId, handoff.roomId);
   if (freshThroughSeq === undefined) return { refused: 'unread' };
   return {
     until: Math.min(acceptedAt + HANDOFF_SEAT_WAIT_MS, handoff.waitDeadlineAt),
     freshThroughSeq,
   };
+}
+
+/**
+ * Record that the room chat declined a hand-off because its turn read words from outside the team
+ * (spec `fewer-asks` §5.3): its post was never made.
+ *
+ * @param handoff - The hand-off the room chat declined.
+ */
+export function recordSeatMarkDecline(handoff: RoomHandoff): void {
+  const turn = { sessionId: handoff.ownedSeatSessionId, agentPath: handoff.admission.agentPath };
+  recordMarkRefused(turn, 'rooms.post', 'room-seat-decline', 'declined');
 }
 
 /** Whether a post landed in the room after the draft's floor, other than this chat's own. */
