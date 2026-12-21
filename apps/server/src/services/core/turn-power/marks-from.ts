@@ -54,7 +54,7 @@ export function markNotFrom(
  * @param sessionId - The turn's chat.
  * @param connectionId - The connection C the call writes to.
  */
-export function everyMarkFrom(sessionId: string, connectionId: string): boolean {
+function everyMarkFrom(sessionId: string, connectionId: string): boolean {
   return markNotFrom(sessionId, connectionId) === undefined;
 }
 

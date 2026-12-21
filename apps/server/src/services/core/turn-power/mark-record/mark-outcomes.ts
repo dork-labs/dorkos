@@ -21,44 +21,39 @@ import { markEventsOf, rowSessionOf, turnIdOf } from './mark-record.js';
 export type MarkRefusalOutcome = 'refused' | 'rerouted' | 'declined';
 
 /** Where a mark-caused card stands: asked, or how a person (or the clock) answered it. */
-export type MarkCardOutcome = 'asked' | 'card-granted' | 'card-denied' | 'card-expired';
+type MarkCardOutcome = 'asked' | 'card-granted' | 'card-denied' | 'card-expired';
 
 /**
  * The gates that refuse because a turn is marked, each by one fixed word (spec §5.3). A row names
  * its gate by one of these, never by free text.
  */
-export const MARK_GATES = [
-  'memory',
-  'room-stand-in',
-  'room-seat-decline',
-  'held-folders',
-  'cross-agent-schedule',
-  'agent-config',
-  'agent-files',
-  'max-agent-chats',
-  'secret',
-  'reseat',
-  'page-share',
-  'agent-mode',
-  'create-extension',
-  'turn-usage',
-  'grant',
-  'todos',
-  'local-browser',
-  'card-limit',
-  'unattended',
-  'marketplace',
-  'credits',
-  'agent-raise',
-  'run-history',
-  'accounts',
-  'never-ask',
-  'spin-off-level',
-  'spend',
-] as const;
-
-/** One gate, by its word. */
-export type MarkGate = (typeof MARK_GATES)[number];
+export type MarkGate =
+  | 'memory'
+  | 'room-stand-in'
+  | 'room-seat-decline'
+  | 'held-folders'
+  | 'cross-agent-schedule'
+  | 'agent-config'
+  | 'agent-files'
+  | 'max-agent-chats'
+  | 'secret'
+  | 'reseat'
+  | 'page-share'
+  | 'agent-mode'
+  | 'create-extension'
+  | 'turn-usage'
+  | 'grant'
+  | 'todos'
+  | 'local-browser'
+  | 'card-limit'
+  | 'unattended'
+  | 'credits'
+  | 'agent-raise'
+  | 'run-history'
+  | 'accounts'
+  | 'never-ask'
+  | 'spin-off-level'
+  | 'spend';
 
 /** Why a write back to the one app a turn read still asked (spec §5.4, gap 7). */
 export type SameSourceDecline =
