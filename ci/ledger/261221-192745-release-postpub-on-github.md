@@ -48,6 +48,8 @@ Every release from now gets a post-publish verdict on its release-ok issue withi
   from the net plus one per publish event.
 - Logic is in `scripts/release/release-postpub.sh`; fixtures in
   `scripts/test-release-postpub.sh`.
+- Follow-up 261221-203718: a verdict whose comment `record` failed to post is
+  posted later from the stored marker, and each comment names the tag's commit.
 
 Measure: on the next 5 releases, minutes from published_at to the first
 release-postpub comment on the release-ok issue (target under 120 on every one),
