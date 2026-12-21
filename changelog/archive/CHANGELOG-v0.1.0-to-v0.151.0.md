@@ -1,7 +1,23 @@
-# Changelog archive: v0.1.0 – v0.150.0
+# Changelog archive: v0.1.0 – v0.151.0
 
 Released versions aged out of the top-level [CHANGELOG.md](../../CHANGELOG.md).
 See [changelog/README.md](../README.md) for the fragment workflow.
+
+## [0.151.0] - 2026-12-11
+
+### Added
+
+- The cloud contract now describes DorkOS Publish as a remote MCP server, so any agent that speaks MCP can publish, update, narrow and take down your pages with an account key. Files go to single-use upload addresses, never through a tool call, and letting more people open a page still needs your yes (DOR-5571)
+
+### Changed
+
+- Preparing a Markdown doc to publish no longer holds up the rest of DorkOS. A doc that takes more than about two seconds to prepare is refused with a plain message asking you to make it shorter or simpler.
+
+### Fixed
+
+- Say plainly when a package's hooks can't be approved. On Full, some packages DorkOS didn't install (or that changed since) run hooks DorkOS can't check. They used to show as waiting for your approval. The sync status and `dorkos harness sync` now say they can't be approved, and how to run them: install the package through DorkOS, or link its folder as a dev link (DOR-3448).
+- Start `dorkos` faster: it no longer waits several seconds for Claude Code to answer a version check before the app opens. The warning about a missing Claude Code still shows, a moment later.
+- Package suggestions work from a few words. When an agent asks the Marketplace for packages that fit a short task like "review my code" or "deploys", it now finds packages worded "reviewer" or "deployment", reads their category and keywords too, and no longer pads the answer with featured packages that match nothing (DOR-2855).
 
 ## [0.150.0] - 2026-12-11
 
@@ -10089,6 +10105,7 @@ save also made DorkOS reload that file. Now it writes only when something actual
 - Keyboard shortcuts for navigation
 - Directory picker for working directory selection
 
+[0.151.0]: https://github.com/dork-labs/dorkos/compare/v0.150.0...v0.151.0
 [0.149.0]: https://github.com/dork-labs/dorkos/compare/v0.148.0...v0.149.0
 [0.148.0]: https://github.com/dork-labs/dorkos/compare/v0.147.0...v0.148.0
 [0.147.0]: https://github.com/dork-labs/dorkos/compare/v0.146.0...v0.147.0
