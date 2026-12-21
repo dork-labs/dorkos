@@ -90,7 +90,16 @@ name: daily-release
 #     release in flight starts as soon as the one before it ends. A wake while
 #     one of those still runs dispatches nothing: `decide` waits on a running
 #     artifact build or publish, and counts a running surface or Homebrew run
-#     as a run.
+#     as a run;
+#   - a finished run of a few other scheduled workflows (ledger
+#     261221-151944, DOR-5739): GitHub drops many scheduled ticks repo-wide,
+#     and on Dec 21 this file's own crons fired 7 times in 26 h, so no 12:07
+#     cut started on a day with no merge. Each is an independent wake. Chosen
+#     because they run on a schedule and do not run once per pull request:
+#     main-red-alarm, rolling-bisect, queue-reentry and
+#     release-window-refresh also wake after every PR's checks, and
+#     ci-cache-cleanup after every closed PR, which would replace a waiting
+#     trusted wake in the concurrency group below.
 # A wake-up is only a wake-up (Security, Dec 19). `due` goes on only for a
 # trusted one: a finished run started by a schedule, a dispatch, a
 # workflow_run or a push, from this repository, on main or on a release tag
@@ -128,6 +137,12 @@ on:
       - Desktop Release
       - Publish Docker Image
       - Update Homebrew Formula
+      # Independent scheduled wakes: GitHub drops many scheduled ticks; any
+      # one firing after 12:07Z starts the cut. Their names, not file names.
+      - red-budget
+      - release-watch
+      - review-redispatch
+      - ci-steward
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -779,10 +794,14 @@ jobs:
       # An app token, so each dispatched run's finish wakes this workflow
       # (DOR-5739). Nothing but these literal dispatches sees the token: no repo
       # script runs here. Refs are main, or vX.Y.Z after the check below.
-      # After each dispatch it waits, reading with the workflow token, until
-      # GitHub lists the new run where `facts` looks for it, so the next wake
-      # never misses it and dispatches it again. A run that never shows fails
-      # the step; the next wake reads the state afresh. With no app token (the
+      # After each dispatch it confirms the new run, reading with the workflow
+      # token, so the next wake never misses it and dispatches it again. gh
+      # prints the new run's URL: the run is read by its id until it shows,
+      # and must be that workflow's run (run lists lag; on Dec 21 run
+      # 50705851924 was created but its list never showed it in 90 s). With no
+      # URL printed (an older gh), it waits until GitHub lists the new run
+      # where `facts` looks for it. A run that never shows fails the step; the
+      # next wake reads the state afresh. With no app token (the
       # mint failed) it dispatches with the workflow token and warns: that
       # run's finish wakes nothing, and the 20-minute net carries the next step.
       - name: Dispatch the step's workflows
@@ -830,6 +849,37 @@ jobs:
             echo "::error::daily-release: dispatched $1 for v$VERSION, but GitHub listed no run of it within 90 s; the next wake reads the state again."
             exit 1
           }
+          # run_id <file>: the run id from the URL gh printed for this
+          # repository, a whole line; empty when it printed none.
+          run_id() {
+            local line id=''
+            while IFS= read -r line; do
+              if [[ "$line" =~ ^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/actions/runs/([1-9][0-9]{0,19})$ ]] &&
+                [ "${BASH_REMATCH[1]}" = "$REPO" ]; then
+                id=${BASH_REMATCH[2]}
+              fi
+            done <"$1"
+            echo "$id"
+          }
+          # wait_run <workflow> <id>: every 5 s, for up to 90 s, until run <id>
+          # reads back as a run of <workflow>. A run of another workflow fails
+          # at once.
+          wait_run() {
+            local i path
+            for ((i = 0; i < 18; i++)); do
+              sleep "${DISPATCH_POLL_SECONDS:-5}"
+              path=$(GH_TOKEN=$READ_TOKEN gh api "repos/$REPO/actions/runs/$2" --jq '.path' 2>/dev/null || true)
+              [ "$path" = ".github/workflows/$1" ] && return 0
+              if [ -n "$path" ] && [ "$path" != null ]; then
+                echo "::error::daily-release: dispatched $1 for v$VERSION, but run $2 is not a run of it; the next wake reads the state again."
+                exit 1
+              fi
+            done
+            echo "::error::daily-release: dispatched $1 for v$VERSION as run $2, but GitHub showed no such run within 90 s; the next wake reads the state again."
+            exit 1
+          }
+          # What gh prints for each dispatch: the new run's URL.
+          dout=$(mktemp)
           # Split the names on spaces only: no glob expands.
           set -f
           for wf in $DISPATCH; do
@@ -838,32 +888,39 @@ jobs:
             case "$wf" in
               browser-native-release-artifact.yml)
                 [ "$STEP" = tag ] || exit 1
-                gh workflow run browser-native-release-artifact.yml --repo "$REPO" --ref "v$VERSION"
+                gh workflow run browser-native-release-artifact.yml --repo "$REPO" --ref "v$VERSION" >"$dout"
                 ;;
               release-publish.yml)
                 [ "$STEP" = publish ] && [[ "$TIP" =~ ^[0-9a-f]{40}$ ]] && [[ "$BASE" =~ ^[0-9a-f]{40}$ ]] || exit 1
                 gh workflow run release-publish.yml --repo "$REPO" --ref main -f version="$VERSION" \
-                  -f expected_sha="$TIP" -f mode=routine -f base="$BASE"
+                  -f expected_sha="$TIP" -f mode=routine -f base="$BASE" >"$dout"
                 ;;
               desktop-release.yml)
                 [ "$STEP" = surfaces ] || exit 1
-                gh workflow run desktop-release.yml --repo "$REPO" --ref main -f tag="v$VERSION"
+                gh workflow run desktop-release.yml --repo "$REPO" --ref main -f tag="v$VERSION" >"$dout"
                 ;;
               publish-docker.yml)
                 [ "$STEP" = surfaces ] || exit 1
-                gh workflow run publish-docker.yml --repo "$REPO" --ref main -f tag="v$VERSION"
+                gh workflow run publish-docker.yml --repo "$REPO" --ref main -f tag="v$VERSION" >"$dout"
                 ;;
               update-homebrew.yml)
                 [ "$STEP" = homebrew ] || exit 1
-                gh workflow run update-homebrew.yml --repo "$REPO" --ref main -f tag="v$VERSION"
+                gh workflow run update-homebrew.yml --repo "$REPO" --ref main -f tag="v$VERSION" >"$dout"
                 ;;
               *)
                 echo "::error::daily-release: $wf is not one of the release's workflows."
                 exit 1
                 ;;
             esac
-            wait_listed "$wf" "$since"
-            echo "Dispatched $wf for v$VERSION; GitHub lists its run."
+            cat "$dout"
+            id=$(run_id "$dout")
+            if [ -n "$id" ]; then
+              wait_run "$wf" "$id"
+              echo "Dispatched $wf for v$VERSION; GitHub shows its run $id."
+            else
+              wait_listed "$wf" "$since"
+              echo "Dispatched $wf for v$VERSION; GitHub lists its run."
+            fi
           done
 
   rehearse:
