@@ -45,6 +45,14 @@
 #                          commit v<prev> was cut at (design §6). A cut or advance
 #                          decides it again for that branch left at P_prev with no
 #                          release PR, held only by DAILY_RELEASE_HOLD (DOR-5605)
+#   QA <X.Y.Z> <P> <tip>   the tag waits for QA's GO alone and release-qa.yml
+#                          has no run for this version, P and release-branch
+#                          tip (a pick since a green run moves the tip, so it
+#                          is dispatched again for the new one): dispatch it
+#                          (DOR-5740). A run going waits (`WAIT release-qa
+#                          ...`); a failed one refuses (`REFUSE release-qa
+#                          failed ...`) until a person or a fix acts; a green
+#                          one is the gate's to count
 #   TAG|PUBLISH|SURFACES|HOMEBREW|BACKMERGE <X.Y.Z>   advance the release in
 #                          flight. HOMEBREW also finishes the latest release
 #                          after its back-merge, when its desktop release was
@@ -205,6 +213,13 @@ decide() {
             else stop($f) // "RESUME \($i.version) \($i.branchSha)" end
           elif $i.tag | not then
             if $i.tagGate == "SHIP" then "TAG \($i.version)"
+            # Only the GO of QA is missing: release-qa.yml tests the release
+            # branch tip, cut at P (DOR-5740). A failed run for this tip is never
+            # dispatched again on its own; a green one leaves the gate answer
+            # standing.
+            elif $i.qaRun == "none" and ($i.base | sha) and ($i.branchSha | sha) then "QA \($i.version) \($i.base) \($i.branchSha)"
+            elif $i.qaRun == "pending" then "WAIT release-qa for \($v) at P \($i.base[0:12]), tip \($i.branchSha[0:12]), is running"
+            elif $i.qaRun == "failure" then "REFUSE release-qa failed for \($v) at P \($i.base[0:12]), tip \($i.branchSha[0:12]); see its run"
             else "WAIT the tag for \($v) waits for release-gate.sh at P \($i.base): \(($i.tagGate // "REFUSE it was not asked") | ltrimstr("REFUSE "))" end
           elif $i.onNpm | not then
             if $i.artifact == "success" then
@@ -358,12 +373,21 @@ facts() {
     if [ "$pr" = merged ] && [ "$tag" = false ] && [[ "$base" =~ ^[0-9a-f]{40}$ ]] && [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
       tagGate=$(gate_answer "$version" "$base" "$sha")
     fi
+    # The tag waits for QA's GO alone (the gate checks it last): release-qa.yml
+    # for this version, P and the branch tip the gate was asked about, read with
+    # the gate's own checks (DOR-5740), says whether to dispatch it, wait for
+    # it, or stop for a person. A run for an older tip is none: dispatch anew.
+    local qaRun=''
+    if [[ "$tagGate" == "REFUSE no QA GO for v$version at P $base;"* ]]; then
+      qaRun=$(bash "$GATE" qa-run "$version" "$base" "$sha" 2>/dev/null </dev/null) &&
+        [[ "$qaRun" =~ ^(none|pending|success|failure)$ ]] || { qaRun=''; mark 'release-qa runs'; }
+    fi
     inflight=$(jq -n --arg version "$version" --arg sha "$sha" --arg base "$base" --arg pr "$pr" \
       --argjson prNumber "$prNumber" --argjson tag "$tag" --arg artifact "$artifact" --argjson onNpm "$onNpm" \
       --arg release "$release" --argjson dmg "$dmg" --arg desktop "$desktop" --arg docker "$docker" \
       --arg homebrew "$homebrew" --arg backmerge "$backmerge" --argjson publish "$inflightPublish" \
       --argjson bmPr "$bmPr" --arg bmMergeable "$bmMergeable" --argjson bmClosed "$bmClosed" \
-      --arg tagGate "$tagGate" --arg publishAt "$publishAt" --argjson publishMinutes "$publishMinutes" \
+      --arg tagGate "$tagGate" --arg qaRun "$qaRun" --arg publishAt "$publishAt" --argjson publishMinutes "$publishMinutes" \
       --arg publishFailed "$publishFailed" \
       '{version: $version, branchSha: $sha, base: $base, pr: $pr, prNumber: $prNumber, tag: $tag,
         artifact: $artifact, onNpm: $onNpm, release: $release, dmg: ($dmg > 0), desktop: $desktop,
@@ -372,7 +396,7 @@ facts() {
         publishDoneMinutes: $publishMinutes,
         publishFailed: (if $publishFailed == "" then null else $publishFailed end),
         backmergePr: $bmPr, backmergeMergeable: $bmMergeable, backmergeClosed: $bmClosed,
-        tagGate: (if $tagGate == "" then null else $tagGate end)}')
+        tagGate: (if $tagGate == "" then null else $tagGate end), qaRun: (if $qaRun == "" then null else $qaRun end)}')
   fi
 
   # PREVIOUS (scripts/release/daily-release-previous.sh), read only when the
