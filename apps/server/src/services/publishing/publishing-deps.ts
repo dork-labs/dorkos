@@ -47,6 +47,8 @@ export interface PublishingDeps {
   readonly agentIdOf: (agentFolder: string) => string | undefined;
   /** Whether the calling turn has read words from outside the team. */
   readonly turnReadOutsideWords: (context: CapabilityHandlerContext) => boolean;
+  /** Record an action the calling turn's mark refused (spec `fewer-asks` §5.3). */
+  readonly recordMarkRefused: (context: CapabilityHandlerContext, action: string) => void;
   /** Mark the calling turn as one that read outside words. */
   readonly markOutside: (context: CapabilityHandlerContext) => void;
   /** Record one audit row as the caller (`runAsAgent` for an agent's turn). */

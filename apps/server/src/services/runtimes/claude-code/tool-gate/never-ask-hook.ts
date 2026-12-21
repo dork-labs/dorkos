@@ -46,7 +46,7 @@
 import type { HookCallback, PreToolUseHookInput } from '@anthropic-ai/claude-agent-sdk';
 import { CHAT_SEND_TOOL } from '@dorkos/shared/chat-messages';
 import { chatReadOutsideWords } from '../../../core/turn-power/chat-outside-words.js';
-import { marksHold } from '../../../core/turn-power/turn-marks.js';
+import { marksHold, recordMarkRefused } from '../../../core/turn-power/turn-marks.js';
 import { marksOf } from '../../../core/turn-power/turn-levels.js';
 import { NEVER_ASK_MODE_ID } from '../runtime-constants.js';
 import { inSessionToolName } from '../../../core/tool-names/tool-names.js';
@@ -284,8 +284,11 @@ export function createNeverAskHook(
       readOutsideWords
     );
     if (allowed) return ALLOW;
-    return ownGrantsRefusedForTheMark(session, hookInput.tool_name, hookInput.mcp_server, isMarked)
-      ? DENY_OWN_GRANTS_MARKED
-      : {};
+    if (!ownGrantsRefusedForTheMark(session, hookInput.tool_name, hookInput.mcp_server, isMarked)) {
+      return {};
+    }
+    // Refused for the mark: on the record (spec `fewer-asks` §5.3).
+    recordMarkRefused({ sessionId: hookInput.session_id }, hookInput.tool_name, 'never-ask');
+    return DENY_OWN_GRANTS_MARKED;
   };
 }

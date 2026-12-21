@@ -65,7 +65,8 @@ export class DoeApprovals {
           'doe',
           { sessionId: context.sessionId, cwd: context.workingDirectory },
           { toolCallId: context.callId ?? randomUUID(), toolName: tool.name, input: args },
-          heldRefusalReason(heldBy)
+          heldRefusalReason(heldBy),
+          heldBy
         );
         return { decision: 'deny' as const, reason };
       };

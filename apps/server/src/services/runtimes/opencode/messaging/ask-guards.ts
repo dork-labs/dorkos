@@ -69,7 +69,7 @@ export function recordHeldRefusal(
       ? turn.permissions.permissionCallIds?.get(approval.toolCallId)
       : undefined;
   const call = { ...approval, toolCallId: callId ?? approval.toolCallId };
-  recordRuntimeRefusal('opencode', turn, call, heldRefusalReason(heldBy));
+  recordRuntimeRefusal('opencode', turn, call, heldRefusalReason(heldBy), heldBy);
 }
 
 /**

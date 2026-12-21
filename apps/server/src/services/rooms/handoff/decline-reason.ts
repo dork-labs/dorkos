@@ -1,5 +1,10 @@
 import type { Room } from '@dorkos/shared/room-schemas';
 import type { AsideResult } from '../room-trigger/aside.js';
+import type { RoomHandoff } from './handoff-presentation.js';
+import { recordSeatMarkDecline } from './seat-stand-in.js';
+
+/** The reason a room chat declined because its turn read words from outside the team. */
+const OUTSIDE_WORDS_REASON = 'it read words from outside your team. Its chat says why.';
 
 /** Fixed wording for every decline except one the seat explained in its own words. */
 function fixedReason(room: Room | null, result: AsideResult | null): string | undefined {
@@ -20,14 +25,26 @@ function fixedReason(room: Room | null, result: AsideResult | null): string | un
   if (result.outcome === 'halted') return 'somebody stopped it.';
   if (result.why === 'budget') return 'the room is out of automatic turns for now.';
   if (result.outcome === 'refused') return "it couldn't take a turn there.";
-  if (result.replyOutsider) return 'it read words from outside your team. Its chat says why.';
+  if (result.replyOutsider) return OUTSIDE_WORDS_REASON;
   if (!result.text?.trim()) return "it didn't say why. Ask in the room.";
   return undefined;
 }
 
-/** Shared copy never forwards raw failure diagnostics, paths or account details. */
-export function declineReason(room: Room | null, result: AsideResult | null): string {
+/**
+ * Shared copy never forwards raw failure diagnostics, paths or account details. A decline the
+ * mark caused is recorded once here, where every decline's reason is decided (spec §5.3).
+ *
+ * @param room - The room, or `null` when it is gone.
+ * @param result - The room chat's try, or `null` when none ran to the end.
+ * @param handoff - The hand-off declined, to record a decline the mark caused.
+ */
+export function declineReason(
+  room: Room | null,
+  result: AsideResult | null,
+  handoff?: RoomHandoff
+): string {
   const fixed = fixedReason(room, result);
+  if (fixed === OUTSIDE_WORDS_REASON && handoff) recordSeatMarkDecline(handoff);
   if (fixed !== undefined) return fixed;
   const said = result!.text!.trim();
   const max = 280;

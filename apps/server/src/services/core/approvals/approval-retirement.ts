@@ -25,10 +25,12 @@
  */
 import { and, eq, isNull, lt, approvals, type Db } from '@dorkos/db';
 import type { ApprovalBinding } from './approval-service.js';
-import { reportApprovalAnswered } from '../../../lib/telemetry-events/product-events.js';
 
-/** Retire one approval's card and escalation, after its row was ended. */
-type Settle = (approvalId: string) => void;
+/**
+ * Retire one approval's card and escalation, after its row was ended. An expiry passes when the
+ * card was asked, so the answer is counted once, where every answer is (`approval-settle.ts`).
+ */
+type Settle = (approvalId: string, askedAt?: string) => void;
 
 /**
  * An input hash that carries the family it belongs to.
@@ -76,8 +78,7 @@ export function sweepExpiredApprovals(db: Db, settle: Settle): number {
   let settled = 0;
   for (const row of rows) {
     if (!endRow(db, row.id)) continue;
-    settle(row.id);
-    reportApprovalAnswered('expired', row.createdAt);
+    settle(row.id, row.createdAt);
     settled += 1;
   }
   return settled;

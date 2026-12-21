@@ -34,6 +34,10 @@ import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { outsideWordsDbReady, readRoomTurnWords } from './outside-words.js';
 import { marksOf } from './turn-levels.js';
 
+// What a mark cost, on the record (spec `fewer-asks` §5.3): a gate that reads the mark here
+// writes its refusal through this.
+export { recordMarkRefused } from './mark-record/mark-outcomes.js';
+
 /** Launch origins whose every turn is a stranger's: an outside agent, a connected app's event. */
 const OUTSIDE_LAUNCH_ORIGINS: ReadonlySet<string> = new Set(['outside-sender', 'connector-event']);
 

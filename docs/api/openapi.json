@@ -22697,6 +22697,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "markEvents": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

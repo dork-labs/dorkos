@@ -12,7 +12,10 @@ import { CREDITS_ACCOUNT_ID } from '@dorkos/shared/account-usage';
 import type { Task } from '@dorkos/shared/types';
 import { parseDuration } from '@dorkos/skills/duration';
 import { changesApprovedWork } from '../task-file-update.js';
-import { chatReadOutsideWords } from '../../core/turn-power/chat-outside-words.js';
+import {
+  chatReadOutsideWords,
+  recordMarkRefused,
+} from '../../core/turn-power/chat-outside-words.js';
 import { escalatedGrantFor } from '../../core/capabilities/tool-call-escalation.js';
 
 /** The fields of an edit these checks read: a route's body or a tool call's arguments. */
@@ -114,8 +117,11 @@ export function agentCreditsRaiseRefusal(
   existing: Task,
   caller: Parameters<typeof readOutside>[0]
 ): typeof CREDITS_EDIT_NEEDS_YES | null {
-  return agentEditRaisesCredits(data, existing) &&
-    (readOutside(caller) || escalatedGrantFor(data)?.via !== 'card')
-    ? CREDITS_EDIT_NEEDS_YES
-    : null;
+  if (!agentEditRaisesCredits(data, existing)) return null;
+  if (readOutside(caller)) {
+    // Refused for the mark: on the record (spec `fewer-asks` §5.3).
+    recordMarkRefused(caller, 'tasks_update:credits', 'credits');
+    return CREDITS_EDIT_NEEDS_YES;
+  }
+  return escalatedGrantFor(data)?.via !== 'card' ? CREDITS_EDIT_NEEDS_YES : null;
 }

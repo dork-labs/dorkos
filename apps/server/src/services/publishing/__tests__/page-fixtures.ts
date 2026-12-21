@@ -263,6 +263,7 @@ export class PageHarness {
         agentFolderOf: (id) => agents[id],
         agentIdOf: (folder) => Object.entries(agents).find(([, at]) => at === folder)?.[0],
         turnReadOutsideWords: () => this.readOutside,
+        recordMarkRefused: () => undefined,
         markOutside: (context) => void this.marked.push(context),
         audit: (context, input) => void this.audits.push({ context, input }),
         fetch: (input, init) => this.service.fetch(new Request(input, init)),

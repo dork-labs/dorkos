@@ -72,7 +72,8 @@ function problemWith(file: string, args: string): string | null {
   if (literal === 'unknown') return UNKNOWN_ALLOWED[file] ? null : 'names its source unknown';
   if (literal !== undefined) {
     if (!READ_KINDS.includes(literal)) return `names the kind '${literal}'`;
-    return /\btool\b/.test(args) ? null : 'names no tool';
+    // The `tool` key, or its shorthand, inside the source written out: never a word in a comment.
+    return /[{,]\s*tool\s*[:,}]/.test(args) ? null : 'names no tool';
   }
   // A classifier names it (`runtimes/shared/tools/outside-text-source.ts`).
   if (/\b(?:outsideTextSourceOf|shellOutsideSource)\(/.test(args)) return null;
