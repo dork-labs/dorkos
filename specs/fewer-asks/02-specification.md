@@ -12,7 +12,7 @@ Worse, the mark's source lives only in memory (`services/core/turn-power/live-ou
 
 ## 2. Goal and measure
 
-- At least 80% fewer mark-caused asks and refusals over 7 days after W1–W3 ship, against W0's 916 (about 40 a day). **This target is being restated:** see §2.1.
+- **For now, at least 55% fewer** mark-caused asks and refusals over 7 days after W1–W3 ship, against W0's 916 (about 40 a day), measured with the switch at Ask so it counts the fixes, not people turning the switch off (PM, Dec 21). **80% stays the goal**; the PM sets it back once QA's rerun with §8.2.1 in scope is measured.
 - Second measure (PM, Dec 21): **marked drafts refused a stand-in, plus declined hand-offs: 80% fewer.** It replaces "room-post reroutes", which the seat rule causes, not marks (§8.1).
 - No new way in for outsiders: every case in §10's regression list still holds.
 
@@ -28,7 +28,7 @@ QA tied 443 of the 589 connector cards to a turn. 272 of those (61%) ran in turn
 
 What still blocks held-start cards after (b) + (c), by the sender's ever-read sources: `chat_read` 231, temp or attachment paths in shell 203, `memory_read` 192, room reads up to 186, outside `curl` 130, task-output files 116, npm/npx 97/89, Playwright 85.
 
-So 80% is out of reach with the current scope. QA has asked Security to pick one of: (1) the ever-read set drops trusted sources; (2) chat, room and memory reads pass through the sources of what they return; (3) a redesign of agent-to-agent messages. The PM restates the target after Security picks and QA reruns the estimate (`scripts/fewer-asks-w0/w3_estimate.py` in QA's folder). This spec adds the chosen option as a phase when it is decided.
+So (b) + (c) alone can't reach 80%. QA offered Security three ways to close the gap: (1) the ever-read set drops trusted sources; (2) chat, room and memory reads carry the sources of what they return; (3) a redesign of agent-to-agent messages. **Security ruled 2 and 1, plus a split for temp paths; not 3** (§8.2.1). QA is rerunning the estimate with those in scope (`scripts/fewer-asks-w0/w3_estimate.py` in QA's folder), counting npm/npx with the registry both trusted and untrusted.
 
 ## 3. Words
 
@@ -203,7 +203,27 @@ Fix: (b) the hold carries the read's sources, so a write back to the same connec
 
 Build notes: the carried set rides in the message's `ceilingJson` beside `CARRIED_HOLD`, and in the hand-off, report-back and spin-off carries. Because the set is "ever read", it lives with the chat (beside `everRead` in `live-outsider-turns.ts`) and is lost on restart; a chat whose set was lost has an unrecorded set, which fails closed (condition 2). The receiver's `everyMarkFrom` check takes the union of its own sources and the carried ones. With the switch at Off for the sender, (c) applies to its reads as if trusted; this is part of phase 3, not of Must 3.
 
-QA's estimate (§2.1): (b) alone removes none of the 272 held-start cards, because almost every sender's ever-read set holds a chat, memory, room or shell read. The real cut depends on the option Security picks there.
+QA's estimate (§2.1): (b) alone removes none of the 272 held-start cards, because almost every sender's ever-read set holds a chat, memory, room or shell read. §8.2.1 is what closes that gap.
+
+#### 8.2.1 What counts as a source (Security, Dec 21)
+
+Security's ruling on QA's three options, as given:
+
+- **Option 2, approved.** A read inside DorkOS carries the sources of what it returns. It doesn't count as untrusted in its own right.
+  - `chat_read` carries the source set of the chat it read.
+  - A room read is clean when the room has no guest, bridge or outside member. Otherwise it carries the stranger source of the messages it returns.
+  - `memory_read` carries the stamps on the notes it returns. Clean notes are clean, and a note stamped "can't vouch for" carries its source.
+  - A room attachment carries its room's sources.
+  - Fail closed: if the source of something returned is unknown, it counts as untrusted.
+- **Option 1, approved, as "check against the trusted list at check time".** The history keeps every source. Whether a source blocks is decided when the hold is checked, against the current trusted list. Trusting a source later stops it blocking, and removing it blocks again. Nothing decays over time. The trusted list is a front-door setting: only the owner changes it, and every change gets an audit row.
+- **Temp paths, split.** A file in the agent's own working folder isn't a source by itself; whatever fetched its contents already marked the chat with the real source. The OS temp folder and Downloads stay sources.
+- **Claude Code's task-output files are not a source**, on two conditions: match the harness's own task-output directory pattern exactly (anything else in OS temp stays a source, and so does Downloads); and resolve the real path before matching, so a symlink or a `..` path out of that directory still counts as a source.
+- **Option 3, no.**
+- **Still blocks:** `curl` to outside hosts, Playwright on outside sites, and npm/npx unless the owner trusts the registry (the owner's call).
+
+Build notes: option 2 changes the readers named in `dorkos-tool-reads.ts` (`chat_read`, room reads, `memory_read`) and `room-read-marks.ts`, `chat-received-message.ts`, `memory-capabilities.ts` from "marks as `chat`/`room`/`memory`" to "adds the returned item's sources". The chat's ever-read set (§8.2) becomes the stored source list these reads copy from. Option 1 moves the trusted check from the moment of the read to the moment the hold is checked (`everyMarkFrom`), so it needs W2's registry. The temp split and task-output rule change `outside-file-places.ts`.
+
+Priority: the coordinator decides whether §8.2.1 joins Must 3 or stands as its own item; the target in §2 depends on it.
 
 ### 8.3 Memory (item 6), on Security's three conditions
 
@@ -225,16 +245,17 @@ Every mark-caused card names the read that caused it, from §5.2's links ("This 
 
 ## 9. Phases and order
 
-| Phase | What                                                     | Priority | Depends on            |
-| ----- | -------------------------------------------------------- | -------- | --------------------- |
-| 1     | Mark record: §5 (gaps 1–7)                               | Must     | none                  |
-| 2     | DorkOS's own output: §6                                  | Must     | 1 (to prove the drop) |
-| 3     | Off switch: §7.1, §7.3                                   | Should   | 1                     |
-| 4     | Trusted sources: §7.2, §7.3                              | Should   | 1                     |
-| 5a    | Relayed marks (b): §8.2                                  | Must     | 1                     |
-| 5b    | Relayed marks (c): §8.2                                  | Must     | 5a, 4                 |
-| 5c    | Room stand-in, memory queue, card copy: §8.1, §8.3, §8.4 | Should   | 1                     |
-| W4    | QA reruns W0 from the audit log 7 days after 2–5 ship    |          | all                   |
+| Phase | What                                                          | Priority           | Depends on            |
+| ----- | ------------------------------------------------------------- | ------------------ | --------------------- |
+| 1     | Mark record: §5 (gaps 1–7)                                    | Must               | none                  |
+| 2     | DorkOS's own output: §6                                       | Must               | 1 (to prove the drop) |
+| 3     | Off switch: §7.1, §7.3                                        | Should             | 1                     |
+| 4     | Trusted sources: §7.2, §7.3                                   | Should             | 1                     |
+| 5a    | Relayed marks (b): §8.2                                       | Must               | 1                     |
+| 5b    | Relayed marks (c): §8.2                                       | Must               | 5a, 4                 |
+| 5d    | Sources of DorkOS reads, check-time trust, temp split: §8.2.1 | Coordinator to set | 5a; option 1 needs 4  |
+| 5c    | Room stand-in, memory queue, card copy: §8.1, §8.3, §8.4      | Should             | 1                     |
+| W4    | QA reruns W0 from the audit log 7 days after 2–5 ship         |                    | all                   |
 
 Phases 2, 3 and 4 can build in parallel once 1 lands. Every PR that touches the gate, permissions, marks or the new settings opens with `hold` and waits for Security.
 
@@ -259,7 +280,7 @@ With the switch at Ask, and with it at Off for reads:
 | Q2  | Operation lists and schemas stop marking (reverses part of DOR-5646). | Security                                       | Yes: DorkOS's pinned revisions, which no stranger writes  |
 | Q3  | Second measure swapped.                                               | PM                                             | Decided Dec 21: yes                                       |
 | Q4  | `execute_write` results stay a connector read.                        | DorkOS Code (coordinator); PM noted            | Decided Dec 21: yes                                       |
-| Q5  | Which of QA's three options lifts held-start cards (§2.1)?            | Security                                       | None yet; QA reruns the estimate on the pick              |
+| Q5  | Which of QA's three options lifts held-start cards (§2.1)?            | Security                                       | Decided Dec 21: 2 and 1, temp split; not 3 (§8.2.1)       |
 
 ## 12. Left out
 
