@@ -885,18 +885,33 @@ jobs:
             echo "$id"
           }
           # wait_run <workflow> <id>: every 5 s, for up to 90 s, until run <id>
-          # reads back as a run of <workflow>. A run of another workflow fails
-          # at once.
+          # reads back as a run of <workflow>, started by a dispatch, on the
+          # ref the dispatch named: the tag v$VERSION for the native artifact
+          # build, main for the rest. A run that differs fails at once.
           wait_run() {
-            local i path
+            local i got path event branch want=main
+            if [ "$1" = browser-native-release-artifact.yml ]; then
+              want="v$VERSION"
+            fi
             for ((i = 0; i < 18; i++)); do
               sleep "${DISPATCH_POLL_SECONDS:-5}"
-              path=$(GH_TOKEN=$READ_TOKEN gh api "repos/$REPO/actions/runs/$2" --jq '.path' 2>/dev/null || true)
-              [ "$path" = ".github/workflows/$1" ] && return 0
-              if [ -n "$path" ] && [ "$path" != null ]; then
+              # One line, `|` between the fields: a field left empty or null
+              # never shifts the next one.
+              got=$(GH_TOKEN=$READ_TOKEN gh api "repos/$REPO/actions/runs/$2" \
+                --jq '"\(.path)|\(.event)|\(.head_branch)"' 2>/dev/null || true)
+              IFS='|' read -r path event branch <<<"$got"
+              if [ -z "$path" ] || [ "$path" = null ]; then
+                continue
+              fi
+              if [ "$path" != ".github/workflows/$1" ]; then
                 echo "::error::daily-release: dispatched $1 for v$VERSION, but run $2 is not a run of it; the next wake reads the state again."
                 exit 1
               fi
+              if [ "$event" != workflow_dispatch ] || [ "$branch" != "$want" ]; then
+                echo "::error::daily-release: dispatched $1 for v$VERSION, but run $2 is not a dispatch of it on $want; the next wake reads the state again."
+                exit 1
+              fi
+              return 0
             done
             echo "::error::daily-release: dispatched $1 for v$VERSION as run $2, but GitHub showed no such run within 90 s; the next wake reads the state again."
             exit 1

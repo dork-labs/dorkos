@@ -1004,6 +1004,56 @@ names=$(sed -n 's/^name: *//p' "$repo_root"/.github/workflows/*.yml "$repo_root"
 while read -r n; do
   check "workflow_run names an existing workflow: $n" yes "$(grep -qxF -- "$n" <<<"$names" && echo yes || echo no)"
 done <<<"$listened"
+# What can start a wake source (Security, Dec 21). Every workflow the release
+# wakes on, and every workflow that in turn wakes one of those, starts only from
+# a schedule, a dispatch, a push or such a workflow_run: nothing an outsider
+# can start (a pull request, a comment, an issue, a fork, a star). The trust
+# step below refuses those events as well; this keeps them out of the sources.
+# on_keys <file>: the trigger names under a block `on:`; INLINE for any other form.
+on_keys() {
+  awk '/^on:/ {if ($0 != "on:") {print "INLINE"; exit} on = 1; next}
+    on && /^[^ #]/ {exit} on && /^  [A-Za-z_]+:/ {sub(/^  /, ""); sub(/:.*/, ""); print}' "$1"
+}
+# wr_sources <file>: the workflows its `on.workflow_run` names, either list form.
+wr_sources() {
+  awk '/^on:$/ {on = 1; next} on && /^[^ #]/ {exit}
+    on && /^  [A-Za-z_]+:/ {w = ($0 ~ /^  workflow_run:/); l = 0; next}
+    w && /^    workflows:/ {s = $0; sub(/^    workflows: */, "", s); sub(/ +#.*/, "", s)
+      if (s == "") {l = 1; next}
+      gsub(/[][]/, "", s); n = split(s, a, ",")
+      for (i = 1; i <= n; i++) {x = a[i]; gsub(/^ +| +$/, "", x); gsub(/["\047]/, "", x); print x}
+      next}
+    w && l && /^      - / {x = $0; sub(/^      - /, "", x); sub(/ +#.*/, "", x); gsub(/["\047]/, "", x); print x; next}
+    w && l && /^    [A-Za-z_]/ {l = 0}' "$1"
+}
+check 'wr_sources reads the release list itself' "$listened" "$(wr_sources "$wf")"
+check 'wr_sources reads the inline form' $'Release Publish\nCLI Smoke Test' \
+  "$(wr_sources "$repo_root/.github/workflows/release-watch.yml")"
+queue=$listened
+seen=''
+while [ -n "$queue" ]; do
+  n=$(head -n 1 <<<"$queue")
+  queue=$(tail -n +2 <<<"$queue")
+  grep -qxF -- "$n" <<<"$seen" && continue
+  seen=$(printf '%s\n%s' "$seen" "$n")
+  files=$(grep -lxF -- "name: $n" "$repo_root"/.github/workflows/*.yml "$repo_root"/.github/workflows/*.yaml 2>/dev/null)
+  check "wake source has one workflow file: $n" 1 "$(grep -c . <<<"$files")"
+  f=$(head -n 1 <<<"$files")
+  [ -n "$f" ] || continue
+  keys=$(on_keys "$f")
+  check "wake source has triggers in block form: $n" yes "$([ -n "$keys" ] && [ "$keys" = "$(grep -vx INLINE <<<"$keys")" ] && echo yes || echo no)"
+  check "wake source starts only from a schedule, a dispatch, a push or a workflow_run: $n" '' \
+    "$(grep -vxE 'schedule|workflow_dispatch|push|workflow_run' <<<"$keys" | paste -sd' ' -)"
+  if grep -qx workflow_run <<<"$keys"; then
+    src=$(wr_sources "$f")
+    check "wake source names what wakes it: $n" yes "$([ -n "$src" ] && echo yes || echo no)"
+    queue=$(printf '%s\n%s' "$queue" "$src" | grep .)
+  fi
+done
+# Today: the seven release workflows and the four scheduled wakes; release-watch
+# and review-redispatch also wake on Release Publish and CLI Smoke Test, which
+# are already sources. None of the eleven runs for a pull request.
+check 'every wake source, one hop on, was read' 11 "$(grep -c . <<<"$seen")"
 contains 'due goes on only for a schedule or a trusted event' \
   "contains(fromJSON('[\"schedule\",\"workflow_dispatch\",\"workflow_run\",\"push\"]'), github.event.workflow_run.event)" "$(job due)"
 contains 'plan needs a trusted wake, never the slot alone' \
@@ -1028,6 +1078,9 @@ check 'trust: the native artifact on its tag' true "$(trusted workflow_run workf
 check 'trust: CLI Smoke Test after a push to main' true "$(trusted workflow_run push main dork-labs/dorkos)"
 check 'trust: never a pull request run' false "$(trusted workflow_run pull_request main dork-labs/dorkos)"
 check 'trust: never a pull_request_target run' false "$(trusted workflow_run pull_request_target main dork-labs/dorkos)"
+for ev in issue_comment issues discussion discussion_comment fork watch pull_request_review pull_request_review_comment merge_group repository_dispatch ''; do
+  check "trust: never a run started by '$ev'" false "$(trusted workflow_run "$ev" main dork-labs/dorkos)"
+done
 check 'trust: never a feature branch' false "$(trusted workflow_run push feature/x dork-labs/dorkos)"
 check 'trust: never a release branch' false "$(trusted workflow_run workflow_dispatch release/v0.142.0 dork-labs/dorkos)"
 check 'trust: never a tag-like branch' false "$(trusted workflow_run workflow_dispatch v0.142.0-x dork-labs/dorkos)"
@@ -1075,8 +1128,10 @@ drun=$(awk '/^        run: \|$/ {on = 1; next} on {sub(/^          /, ""); print
 # run-list read in dlog.api with its token; the Nth read of a
 # workflow's runs (LISTED_AT, default 1) and later ones list a new run of it.
 # With RUN_URL set it prints the new run's URL, as gh 2.x does, for run
-# 4242<n>; runs/<id> answers that run's path (RUN_PATH overrides it) from the
-# RUN_SHOWN_AT-th read on (default 1), and nothing before.
+# 4242<n>; runs/<id> answers that run, through the step's own --jq, from the
+# RUN_SHOWN_AT-th read on (default 1), and nothing before: its path, event
+# workflow_dispatch and the ref it was dispatched on, unless RUN_PATH,
+# RUN_EVENT or RUN_BRANCH ('null' for a JSON null) override them.
 mkdir -p "$tmp/dbin"
 cat >"$tmp/dbin/gh" <<'EOF'
 #!/usr/bin/env bash
@@ -1085,7 +1140,8 @@ if [ "$1 $2" = "workflow run" ]; then
   printf '%s\n' "$GH_TOKEN" >>"$DLOG.tok"
   if [ -n "${RUN_URL:-}" ]; then
     id=4242$(grep -c . "$DLOG")
-    printf '%s\n' "$3" >"$DLOG.run.$id"
+    # <workflow> --repo <repo> --ref <ref>: the file and the ref, one a line.
+    printf '%s\n%s\n' "$3" "$7" >"$DLOG.run.$id"
     echo "$RUN_URL/actions/runs/$id"
   fi
   exit 0
@@ -1099,7 +1155,9 @@ case "$2" in
       echo 'gh: Not Found (HTTP 404)' >&2
       exit 1
     }
-    echo "${RUN_PATH:-.github/workflows/$(cat "$DLOG.run.$id")}"
+    jq -n --arg p "${RUN_PATH:-.github/workflows/$(sed -n 1p "$DLOG.run.$id")}" \
+      --arg e "${RUN_EVENT:-workflow_dispatch}" --arg b "${RUN_BRANCH:-$(sed -n 2p "$DLOG.run.$id")}" \
+      '{path: $p, event: $e, head_branch: (if $b == "null" then null else $b end)}' | jq -r "$4"
     exit 0
     ;;
 esac
@@ -1173,6 +1231,28 @@ check 'dispatch step: a run shown on the third read by id: success' '0 3' \
 check 'dispatch step: a run id of another workflow fails at once' '1 1' \
   "$(RUN_URL=$u RUN_PATH=.github/workflows/deploy.yml dispatched homebrew 0.142.0 update-homebrew.yml | cut -d' ' -f1) $(grep -c . "$tmp/dlog.api")"
 contains 'dispatch step: a run of another workflow says so' '::error::daily-release: dispatched update-homebrew.yml for v0.142.0, but run 42421 is not a run of it' "$(cat "$tmp/d.out")"
+# The run read back by id must be a dispatch, on the ref the dispatch named
+# (Security, Dec 21): main, or the tag for the native artifact build.
+check 'dispatch step: right workflow, event and branch: success' '0 1' \
+  "$(RUN_URL=$u dispatched homebrew 0.142.0 update-homebrew.yml | cut -d' ' -f1) $(grep -c . "$tmp/dlog.api")"
+check 'dispatch step: the artifact run on its tag: success' '0 1' \
+  "$(RUN_URL=$u dispatched tag 0.142.0 browser-native-release-artifact.yml | cut -d' ' -f1) $(grep -c . "$tmp/dlog.api")"
+for ev in push pull_request workflow_run schedule null; do
+  check "dispatch step: a run started by $ev fails at once" '1 1' \
+    "$(RUN_URL=$u RUN_EVENT=$ev dispatched homebrew 0.142.0 update-homebrew.yml | cut -d' ' -f1) $(grep -c . "$tmp/dlog.api")"
+done
+contains 'dispatch step: a run of another event says so' '::error::daily-release: dispatched update-homebrew.yml for v0.142.0, but run 42421 is not a dispatch of it on main; the next wake reads the state again.' "$(cat "$tmp/d.out")"
+for br in feature/x release/v0.142.0 v0.142.0 main-x null; do
+  check "dispatch step: a main dispatch whose run is on $br fails at once" '1 1' \
+    "$(RUN_URL=$u RUN_BRANCH=$br dispatched homebrew 0.142.0 update-homebrew.yml | cut -d' ' -f1) $(grep -c . "$tmp/dlog.api")"
+done
+for br in main v0.142.1 v0.142.0-x null; do
+  check "dispatch step: the artifact dispatch whose run is on $br fails at once" '1 1' \
+    "$(RUN_URL=$u RUN_BRANCH=$br dispatched tag 0.142.0 browser-native-release-artifact.yml | cut -d' ' -f1) $(grep -c . "$tmp/dlog.api")"
+done
+contains 'dispatch step: a run on another ref says so' '::error::daily-release: dispatched browser-native-release-artifact.yml for v0.142.0, but run 42421 is not a dispatch of it on v0.142.0; the next wake reads the state again.' "$(cat "$tmp/d.out")"
+check 'dispatch step: a branch with a field separator in it fails at once' '1 1' \
+  "$(RUN_URL=$u RUN_BRANCH='main|main' dispatched homebrew 0.142.0 update-homebrew.yml | cut -d' ' -f1) $(grep -c . "$tmp/dlog.api")"
 check 'dispatch step: a run id never shown fails after 18 reads' '1 18' \
   "$(RUN_URL=$u RUN_SHOWN_AT=99 dispatched homebrew 0.142.0 update-homebrew.yml | cut -d' ' -f1) $(grep -c . "$tmp/dlog.api")"
 contains 'dispatch step: a run id never shown says so' '::error::daily-release: dispatched update-homebrew.yml for v0.142.0 as run 42421, but GitHub showed no such run within 90 s' "$(cat "$tmp/d.out")"
