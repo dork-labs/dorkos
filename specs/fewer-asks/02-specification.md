@@ -12,8 +12,10 @@ Worse, the mark's source lives only in memory (`services/core/turn-power/live-ou
 
 ## 2. Goal and measure
 
-- **For now, at least 55% fewer** mark-caused asks and refusals over 7 days after W1–W3 ship, against W0's 916 (about 40 a day), measured with the switch at Ask so it counts the fixes, not people turning the switch off (PM, Dec 21). **80% stays the goal**; the PM sets it back once QA's rerun with §8.2.1 in scope is measured.
-- Second measure (PM, Dec 21): **marked drafts refused a stand-in, plus declined hand-offs: 80% fewer.** It replaces "room-post reroutes", which the seat rule causes, not marks (§8.1).
+Final bars (PM, Dec 21, 12:51; they replace the brief's 80%). QA measures them in W4, with the switch at Ask, over 7 days after the release that carries the last phase:
+
+- **At least 50% fewer** of all mark-caused asks and refusals against W0's 916 (about 40 a day); the aim is 60%. The PM raises the bar after a rerun on recorded sources (§5).
+- **At least 90% fewer room-post reroutes caused by marks**, as QA counts them in W0 (§8.1 removes 494 of 494 in QA's rerun).
 - No new way in for outsiders: every case in §10's regression list still holds.
 
 ### 2.1 Expected impact (QA's estimate, Dec 21)
@@ -28,7 +30,18 @@ QA tied 443 of the 589 connector cards to a turn. 272 of those (61%) ran in turn
 
 What still blocks held-start cards after (b) + (c), by the sender's ever-read sources: `chat_read` 231, temp or attachment paths in shell 203, `memory_read` 192, room reads up to 186, outside `curl` 130, task-output files 116, npm/npx 97/89, Playwright 85.
 
-So (b) + (c) alone can't reach 80%. QA offered Security three ways to close the gap: (1) the ever-read set drops trusted sources; (2) chat, room and memory reads carry the sources of what they return; (3) a redesign of agent-to-agent messages. **Security ruled 2 and 1, plus a split for temp paths; not 3** (§8.2.1). QA is rerunning the estimate with those in scope (`scripts/fewer-asks-w0/w3_estimate.py` in QA's folder), counting npm/npx with the registry both trusted and untrusted.
+So (b) + (c) alone can't reach 80%. QA offered Security three ways to close the gap: (1) the ever-read set drops trusted sources; (2) chat, room and memory reads carry the sources of what they return; (3) a redesign of agent-to-agent messages. **Security ruled 2 and 1, plus a split for temp paths; not 3** (§8.2.1).
+
+QA's reruns with §8.2.1 in scope (`scripts/fewer-asks-w0/w3_rerun.py` in QA's folder):
+
+| Measure                                     | Removed                                                      |
+| ------------------------------------------- | ------------------------------------------------------------ |
+| Cards (of 589)                              | 189 (32%), about 43% extrapolated                            |
+| Cards in held-start turns (of 272)          | 32 (12%)                                                     |
+| All asks (of 916), with §8.3 memory pending | 487 (53%), about 60% extrapolated                            |
+| Room-post reroutes (of 494)                 | 494 (§8.1); of the 38 declined hand-offs, 29 are clean rooms |
+
+Extending option 2 to `running_chats` and room search, a scratch-in-own-folder convention, and trusting the npm registry each free 0 more cards: none was ever a card's only blocker. Even counting no temp path at all frees only 12 more. The bottleneck is the carried set. Top blockers left: agent scratch in OS temp 209, stamped memory notes 192, harness scratch 150, outside `curl` 143, `memory_read` of a missing note 143, npx/npm 139/132, Playwright 110. Must 2's recorded sources should replace about 111 of today's unknowns, so W4's figures come from the audit log, not inference.
 
 ## 3. Words
 
@@ -39,19 +52,19 @@ So (b) + (c) alone can't reach 80%. QA offered Security three ways to close the 
 
 ## 4. Decisions already made
 
-| #   | Decision                                                                                                                                                | By                        |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| D1  | An off switch, global and per agent, working like the other permissions.                                                                                | Dorian                    |
-| D2  | Nothing GitHub-specific; every reader is covered the same way.                                                                                          | Dorian                    |
-| D3  | Trusted sources: yes.                                                                                                                                   | Dorian                    |
-| D4  | Measure first (W0, done).                                                                                                                               | Dorian                    |
-| D5  | Must 1: DorkOS's own tool output never marks.                                                                                                           | DorkOS Code (coordinator) |
-| D6  | Must 2: one saved audit row per mark, built first.                                                                                                      | DorkOS Code (coordinator) |
-| D7  | W3 items 4 and 6 are Should. Item 5 is Must 3 (§8.2); item 3 core (phase 4a) is Must because Must 3 needs it (Security, Dec 21).                        | DorkOS Code (coordinator) |
-| D7a | Must 3 is fixed by (b) the hold carries the read's sources, with (c) on top after W2; not (a). Four conditions in §8.2.                                 | Security                  |
-| D7b | Second measure swapped (§2); `execute_write` results stay a connector read (§6).                                                                        | PM                        |
-| D8  | Memory (W3 item 6) is OK on three conditions, written verbatim in §8.3.                                                                                 | Security                  |
-| D9  | Kept as-is: changes to other agents' schedules or config, writes to setup and extensions folders, unattended connector writes, outside sends, spending. | PM                        |
+| #   | Decision                                                                                                                                                                                                                                                               | By                        |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| D1  | An off switch, global and per agent, working like the other permissions.                                                                                                                                                                                               | Dorian                    |
+| D2  | Nothing GitHub-specific; every reader is covered the same way.                                                                                                                                                                                                         | Dorian                    |
+| D3  | Trusted sources: yes.                                                                                                                                                                                                                                                  | Dorian                    |
+| D4  | Measure first (W0, done).                                                                                                                                                                                                                                              | Dorian                    |
+| D5  | Must 1: DorkOS's own tool output never marks.                                                                                                                                                                                                                          | DorkOS Code (coordinator) |
+| D6  | Must 2: one saved audit row per mark, built first.                                                                                                                                                                                                                     | DorkOS Code (coordinator) |
+| D7  | W3 items 4 and 6 are Should. Item 5 is Must 3 (§8.2); item 3 core (phase 4a) is Must because Must 3 needs it (Security, Dec 21).                                                                                                                                       | DorkOS Code (coordinator) |
+| D7a | Must 3 is fixed by (b) the hold carries the read's sources, with (c) on top after W2; not (a). Four conditions in §8.2.                                                                                                                                                | Security                  |
+| D7b | Final bars: ≥50% fewer asks (aim 60%), ≥90% fewer mark-caused reroutes, switch at Ask, 7 days after ship (§2); `execute_write` results stay a connector read (§6). Dorian: "work through this project, fully autonomously, until all work is completed" (room, 12:54). | PM; Dorian                |
+| D8  | Memory (W3 item 6) is OK on three conditions, written verbatim in §8.3.                                                                                                                                                                                                | Security                  |
+| D9  | Kept as-is: changes to other agents' schedules or config, writes to setup and extensions folders, unattended connector writes, outside sends, spending.                                                                                                                | PM                        |
 
 ## 5. Phase 1: the mark record (Must 2, W0 gaps 1–3, plus 4–7)
 
@@ -116,6 +129,7 @@ One helper writes the row so each gate adds one call. A test lists every gate th
 
 - Every reader and start kind writes a `turn.marked` row with the fields above; a census test fails on a reader with no kind.
 - Every gate in §5.3 writes a `turn.mark_refused` row with links; a census test fails on a new gate without one.
+- For W4, every card and refusal row carries the turn id, the action, its outcome (`card-granted | card-expired | card-denied | refused | rerouted | declined`) and `links.markEvents`; each linked `turn.marked` row carries the source kind, connection/toolkit, tool, and verb or host. A test proves the card and refusal rows link to their mark rows (QA's request).
 - Cards carry `links.markEvents`; the same-source decline reason is on the card's row.
 - QA can rerun W0 from the audit log alone, with no transcript inference.
 
@@ -153,7 +167,7 @@ Storage and enforcement reuse what exists, with no new mechanism:
 - `agent-write-policy.ts` lists the new field as person-only. No agent tool, `config_patch` path, file write or shell path can change it.
 - UI: a row in Settings → Permissions and on each agent's Permissions page, shown "Same as everyone (…)" when not overridden.
 
-What it covers: marks from **reads** (every reader in §5.1) and from relayed or carried marks. What it does not cover by default: **turns a stranger starts**. Security's bar 3 asks for that to be a separate row, "Turns a stranger starts", defaulting to today's behaviour. Dorian decides (§11, Q1). The build makes it a separate field either way, so his answer only changes a default.
+What it covers: marks from **reads** (every reader in §5.1) and from relayed or carried marks. What it does not cover by default: **turns a stranger starts**. Security's bar 3 asks for that to be a separate row, "Turns a stranger starts", defaulting to today's behaviour. **Default pending Dorian** (§11, Q1): the build ships Security's recommendation (the switch covers read marks only; stranger-started turns have their own row at today's behaviour), so nothing waits on his answer, and his answer only changes a default.
 
 ### 7.2 Trusted sources
 
@@ -196,7 +210,7 @@ What the code does today: **every** `post_to_room` from a chat that is not the a
 
 Change: when the room is team-only (every member is the owner or an owner-made agent by §7.3's test, no Telegram or Slack bridge, no guest or outside member; a marketplace agent or another person's agent counts as an outside member), a marked draft gets the same stand-in as an unmarked one. Rooms with any outsider keep today's hand-off. The room fact is computed when the stand-in is decided, not cached.
 
-So this item removes stand-in refusals and some of the 38 declines. It does **not** lower the 493 reroutes; only a change to the seat rule would. The PM swapped the second measure accordingly (§2).
+So this item removes stand-in refusals and most of the 38 declines (29 trace to clean rooms). QA's rerun counts all 494 W0 reroutes as removed, since W0 counted hand-offs from marked chats; posts from unmarked chats that aren't the seat still go through the seat, which is the seat rule (§12), not a mark. The PM's second bar (§2) measures the mark-caused ones.
 
 ### 8.2 Relayed marks (item 5, Must 3)
 
@@ -226,8 +240,11 @@ Security's ruling on QA's three options, as given:
 - **Option 1, approved, as "check against the trusted list at check time".** The history keeps every source. Whether a source blocks is decided when the hold is checked, against the current trusted list. Trusting a source later stops it blocking, and removing it blocks again. Nothing decays over time. The trusted list is a front-door setting: only the owner changes it, and every change gets an audit row.
 - **Temp paths, split.** A file in the agent's own working folder isn't a source by itself; whatever fetched its contents already marked the chat with the real source. The OS temp folder and Downloads stay sources.
 - **Claude Code's task-output files are not a source**, on two conditions: match the harness's own task-output directory pattern exactly (anything else in OS temp stays a source, and so does Downloads); and resolve the real path before matching, so a symlink or a `..` path out of that directory still counts as a source.
+- **Option 2 extended (Security, Dec 21, 12:51):**
+  - `running_chats`: ids, states, names and times don't mark; titles and previews carry their chat's sources; unknown counts as untrusted.
+  - Room search: each hit carries its room's sources. Team-only rooms are clean; an archived room is judged by its membership when it was archived.
 - **Option 3, no.**
-- **Still blocks:** `curl` to outside hosts, Playwright on outside sites, and npm/npx unless the owner trusts the registry (the owner's call).
+- **Not loosened:** stamped memory notes, `curl` to outside hosts, Playwright on outside sites, and npm/npx unless the owner trusts the registry (the owner's call). The carried set never ages and never narrows further.
 
 Build notes: option 2 changes the readers named in `dorkos-tool-reads.ts` (`chat_read`, room reads, `memory_read`) and `room-read-marks.ts`, `chat-received-message.ts`, `memory-capabilities.ts` from "marks as `chat`/`room`/`memory`" to "adds the returned item's sources". The chat's ever-read set (§8.2) becomes the stored source list these reads copy from. Option 1 moves the trusted check from the moment of the read to the moment the hold is checked (`everyMarkFrom`), so it needs W2's registry. The temp split and task-output rule change `outside-file-places.ts`.
 
@@ -283,13 +300,13 @@ With the switch at Ask, and with it at Off for reads:
 
 ## 11. Open questions
 
-| #   | Question                                                              | Who answers                                    | Lead's pick                                               |
-| --- | --------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------- |
-| Q1  | Does the off switch also cover turns a stranger starts?               | Dorian (already asked by Security in the room) | Security's: no; a separate row, default today's behaviour |
-| Q2  | Operation lists and schemas stop marking (reverses part of DOR-5646). | Security                                       | Decided Dec 21: yes, with a pinned field set (§6)         |
-| Q3  | Second measure swapped.                                               | PM                                             | Decided Dec 21: yes                                       |
-| Q4  | `execute_write` results stay a connector read.                        | DorkOS Code (coordinator); PM noted            | Decided Dec 21: yes                                       |
-| Q5  | Which of QA's three options lifts held-start cards (§2.1)?            | Security                                       | Decided Dec 21: 2 and 1, temp split; not 3 (§8.2.1)       |
+| #   | Question                                                              | Who answers                                    | Lead's pick                                             |
+| --- | --------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------- |
+| Q1  | Does the off switch also cover turns a stranger starts?               | Dorian (already asked by Security in the room) | Built as Security's pick; default pending Dorian (§7.1) |
+| Q2  | Operation lists and schemas stop marking (reverses part of DOR-5646). | Security                                       | Decided Dec 21: yes, with a pinned field set (§6)       |
+| Q3  | Second measure swapped.                                               | PM                                             | Decided Dec 21: yes                                     |
+| Q4  | `execute_write` results stay a connector read.                        | DorkOS Code (coordinator); PM noted            | Decided Dec 21: yes                                     |
+| Q5  | Which of QA's three options lifts held-start cards (§2.1)?            | Security                                       | Decided Dec 21: 2 and 1, temp split; not 3 (§8.2.1)     |
 
 ## 12. Left out
 
@@ -302,6 +319,14 @@ Also out of scope:
 - Anything in D9's kept-as-is list.
 - DOR-5746 (inherited Full opens an agent's own folder): a sibling fix.
 
-## 13. Public text
+## 13. What agents are told
+
+Release gate rule (PM): every PR that changes when a turn is marked or what a mark holds updates the agent-facing instruction blocks that describe it in the same PR (the accounts-access block, the chat and room tool blocks, the memory tool text). Include Security's habit: **start new work in a fresh chat, not a long-lived one**, since a fresh chat starts with no carried history (§8.2).
+
+## 14. W4 hand-off
+
+The lead messages @dorkos-qa when the last phase merges and again when the release carrying it ships; the 7-day window starts at the ship, measured with the switch at Ask. QA runs the real-data upgrade check on the release candidate when the PM names the SHA.
+
+## 15. Public text
 
 Issues and PRs describe behaviour ("a turn that reads your own Linear account no longer asks before writing back"), never a weakness (bar 6). Nothing from the private Cloud repo.
