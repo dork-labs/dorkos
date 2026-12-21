@@ -281,6 +281,17 @@ gates:
     source: .github/workflows/release-qa.yml
     purpose: Never gates a merge. After the rows pass, comments the validated GO line and the run link on the open release-ok issue "QA GO needed vX.Y.Z at P"; a record only, with no provenance line, so release-gate.sh does not count it. Issues write only, no checkout (DOR-5740).
 
+  # --- release-postpub.yml ---
+  - id: wf.release-postpub.due
+    source: .github/workflows/release-postpub.yml
+    purpose: Never gates a merge. After a release is published, each publish workflow finishes, a hand run or the hourly net, reads GitHub's latest release fresh (never the event) and lets the check go on only while it is under 24 hours old, has no PASS (marker artifact or marker comment), and npm's latest dorkos agrees; the hourly net re-checks a FAIL at most every 6 hours. Goes red when a release reaches 24 hours with no verdict at all. Contents, issues and actions read only, no secret.
+  - id: wf.release-postpub.check
+    source: .github/workflows/release-postpub.yml
+    purpose: Never gates a merge. Runs QA's post-publish check (scripts/release-qa/postpub.sh) on that version from main's copy and uploads its summary and evidence, plus a marker artifact for a pass or a fail that due reads; a failed row turns the run red, a publish run still going leaves it green for a later wake. Contents, actions and attestations read only, no secret.
+  - id: wf.release-postpub.record
+    source: .github/workflows/release-postpub.yml
+    purpose: Never gates a merge. Comments the verdict on the version's release-ok issue "QA GO needed vX.Y.Z at P"; one PASS, or one FAIL per distinct set of failing rows, deduplicated by a hidden marker; nothing after a PASS, and no issue opened when none exists. Issues write only, no checkout.
+
   # --- queue-repeat-guard.yml ---
   - id: wf.queue-repeat-guard.door
     source: .github/workflows/queue-repeat-guard.yml

@@ -546,6 +546,17 @@ tracked:
       verdict reads the worst one. Read by hand from the release PR's
       merged_at and the tag's commit time (ledger 261219-200000); not computed
       by the daily collector.
+  - id: tracked.release-postpub-verdict-minutes
+    unit: minutes
+    definition: >-
+      Per published release, minutes from its GitHub release's published_at
+      to the first release-postpub PASS or FAIL comment (marker
+      `dorkos-postpub v1`) on its release-ok issue, with no hand run of
+      postpub.sh or hand dispatch of release-postpub.yml; the verdict reads the
+      worst one. A release with no such comment within 24 hours counts as
+      1440. Read by hand from the release-ok issues and `gh run list -w
+      release-postpub.yml` (ledger 261221-192745); not computed by the daily
+      collector.
 
 slo_metrics:
   - headroom
