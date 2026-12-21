@@ -223,7 +223,7 @@ Security's ruling on QA's three options, as given:
 
 Build notes: option 2 changes the readers named in `dorkos-tool-reads.ts` (`chat_read`, room reads, `memory_read`) and `room-read-marks.ts`, `chat-received-message.ts`, `memory-capabilities.ts` from "marks as `chat`/`room`/`memory`" to "adds the returned item's sources". The chat's ever-read set (§8.2) becomes the stored source list these reads copy from. Option 1 moves the trusted check from the moment of the read to the moment the hold is checked (`everyMarkFrom`), so it needs W2's registry. The temp split and task-output rule change `outside-file-places.ts`.
 
-Priority: the coordinator decides whether §8.2.1 joins Must 3 or stands as its own item; the target in §2 depends on it.
+Priority: part of Must 3 (DorkOS Code, Dec 21); the target in §2 depends on it.
 
 ### 8.3 Memory (item 6), on Security's three conditions
 
@@ -245,17 +245,17 @@ Every mark-caused card names the read that caused it, from §5.2's links ("This 
 
 ## 9. Phases and order
 
-| Phase | What                                                          | Priority           | Depends on            |
-| ----- | ------------------------------------------------------------- | ------------------ | --------------------- |
-| 1     | Mark record: §5 (gaps 1–7)                                    | Must               | none                  |
-| 2     | DorkOS's own output: §6                                       | Must               | 1 (to prove the drop) |
-| 3     | Off switch: §7.1, §7.3                                        | Should             | 1                     |
-| 4     | Trusted sources: §7.2, §7.3                                   | Should             | 1                     |
-| 5a    | Relayed marks (b): §8.2                                       | Must               | 1                     |
-| 5b    | Relayed marks (c): §8.2                                       | Must               | 5a, 4                 |
-| 5d    | Sources of DorkOS reads, check-time trust, temp split: §8.2.1 | Coordinator to set | 5a; option 1 needs 4  |
-| 5c    | Room stand-in, memory queue, card copy: §8.1, §8.3, §8.4      | Should             | 1                     |
-| W4    | QA reruns W0 from the audit log 7 days after 2–5 ship         |                    | all                   |
+| Phase | What                                                          | Priority | Depends on            |
+| ----- | ------------------------------------------------------------- | -------- | --------------------- |
+| 1     | Mark record: §5 (gaps 1–7)                                    | Must     | none                  |
+| 2     | DorkOS's own output: §6                                       | Must     | 1 (to prove the drop) |
+| 3     | Off switch: §7.1, §7.3                                        | Should   | 1                     |
+| 4     | Trusted sources: §7.2, §7.3                                   | Should   | 1                     |
+| 5a    | Relayed marks (b): §8.2                                       | Must     | 1                     |
+| 5b    | Relayed marks (c): §8.2                                       | Must     | 5a, 4                 |
+| 5d    | Sources of DorkOS reads, check-time trust, temp split: §8.2.1 | Must     | 5a; option 1 needs 4  |
+| 5c    | Room stand-in, memory queue, card copy: §8.1, §8.3, §8.4      | Should   | 1                     |
+| W4    | QA reruns W0 from the audit log 7 days after 2–5 ship         |          | all                   |
 
 Phases 2, 3 and 4 can build in parallel once 1 lands. Every PR that touches the gate, permissions, marks or the new settings opens with `hold` and waits for Security.
 
