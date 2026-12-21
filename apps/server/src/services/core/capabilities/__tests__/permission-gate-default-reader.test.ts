@@ -16,7 +16,6 @@ import {
   resetPermissionGate,
 } from '../permission-enforcement.js';
 import {
-  agentHeldAsArrival,
   agentInheritsLevel,
   readAgentExecutionDefaults,
 } from '../../../session/resolution/resolve-session-defaults.js';
@@ -48,11 +47,6 @@ describe('the permission gate before it is wired', () => {
 
     expect(await permissionGateSources().readAgentPermissions(dir)).toBeUndefined();
     expect((await readAgentExecutionDefaults(dir)).filesAndCommands).toBeUndefined();
-  });
-
-  it('reads every agent as a held arrival, so an inherited Full opens no folder (DOR-5746)', () => {
-    resetPermissionGate();
-    expect(agentHeldAsArrival('/agents/early')).toBe(true);
   });
 });
 
@@ -105,18 +99,17 @@ describe('agentInheritsLevel (DOR-5746)', () => {
     initPermissionGate({ arrivalPending: () => false, readAgentPermissions: async () => ({}) });
     expect(await agentInheritsLevel(path.join(dir, 'not-an-agent'))).toBe(false);
   });
-});
 
-describe('the arrival check once wired', () => {
-  it("answers the gate's arrival record, and a check that throws reads as held", () => {
-    initPermissionGate({ arrivalPending: (agentPath) => agentPath === '/agents/new' });
-    expect(agentHeldAsArrival('/agents/new')).toBe(true);
-    expect(agentHeldAsArrival('/agents/screened')).toBe(false);
+  it('reads every agent as an arrival before the gate is wired, or when the check throws', async () => {
+    const dir = await agentDir();
+    resetPermissionGate();
+    expect(await agentInheritsLevel(dir)).toBe(false);
     initPermissionGate({
       arrivalPending: () => {
         throw new Error('record unreadable');
       },
+      readAgentPermissions: async () => ({}),
     });
-    expect(agentHeldAsArrival('/agents/screened')).toBe(true);
+    expect(await agentInheritsLevel(dir)).toBe(false);
   });
 });

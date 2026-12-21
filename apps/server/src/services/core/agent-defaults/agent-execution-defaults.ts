@@ -72,7 +72,7 @@ export function setAgentArrivalReader(reader: AgentArrivalReader): void {
  *
  * @param agentPath - The agent's project directory.
  */
-export function agentHeldAsArrival(agentPath: string): boolean {
+function agentHeldAsArrival(agentPath: string): boolean {
   try {
     return arrivalReader(agentPath);
   } catch {
