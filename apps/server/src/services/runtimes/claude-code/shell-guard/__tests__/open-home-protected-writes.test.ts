@@ -5,7 +5,7 @@
  *
  * @vitest-environment node
  */
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -39,6 +39,17 @@ beforeAll(() => {
     mkdirSync(dir, { recursive: true });
   for (const file of ['notes/todo.md', 'tools/old.md', 'vendored/x.md', '.dork/agent.json'])
     writeFileSync(path.join(agent, file), 'x');
+  // An old copy of a marketplace package left in the home's scratch folder.
+  const copy = path.join(agent, 'tmp', 'abp112', 'plugins', 'app-builder-pack');
+  mkdirSync(path.join(copy, '.claude-plugin'), { recursive: true });
+  mkdirSync(path.join(copy, '.dork'), { recursive: true });
+  writeFileSync(path.join(copy, '.claude-plugin', 'plugin.json'), '{}');
+  writeFileSync(path.join(copy, '.dork', 'manifest.json'), '{}');
+  // A skill link whose target is gone.
+  symlinkSync(
+    path.join(agent, '.agents', 'skills', 'gone'),
+    path.join(agent, '.claude', 'skills', 'review-window')
+  );
   writeFileSync(path.join(nested, '.dork', 'agent.json'), '{}');
   roots = {
     cwd: agent,
@@ -105,6 +116,16 @@ describe('an opened home under the protected-files list', () => {
     expect(shellWriteVerdict(`rm ${agent}/notes/todo.md`, open())).toBe('none');
     expect(shellWriteVerdict(`rm ${agent}/tools/old.md`, open())).toBe('none');
     expect(shellWriteVerdict(`rm ${agent}/vendored/x.md`, open())).toBe('none');
+  });
+
+  it("removes an old package copy in the agent's own scratch folder", () => {
+    expect(shellWriteVerdict(`rm -rf ${agent}/tmp/abp112`, open())).toBe('none');
+    expect(shellWriteVerdict(`rm -rf ${agent}/tmp`, open())).toBe('none');
+  });
+
+  it('removes a broken link in its own skills', () => {
+    expect(shellWriteVerdict(`rm ${agent}/.claude/skills/review-window`, open())).toBe('none');
+    expect(shellWriteVerdict(`rm ${agent}/.claude/skills/review-window`, roots)).toBe('writes');
   });
 
   it('keeps installed packages refused at any depth', () => {
