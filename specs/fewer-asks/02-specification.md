@@ -160,7 +160,7 @@ Rules:
 
 ### 7.3 Agents you didn't make (bar 4)
 
-An agent installed from the marketplace, or another person's agent not yet screened, does not take "Record only", "Off" or trusted sources from the global default. It uses Ask and an empty trusted list until a person sets them on that agent's own page. `agent.json` has no reliable "made here by this owner" fact today (the marketplace install flag is internal to the installer). Phase 3 adds one: set by the create-agent path, kept in the person-set file beside the permission floor so an agent can't write it, and backfilled once at upgrade for every existing agent that no marketplace package installed (each backfill is a permission-history row the person can see and undo). An agent without it is treated as not made by the owner.
+An agent installed from the marketplace, or another person's agent not yet screened, does not take "Record only", "Off" or trusted sources from the global default. It uses Ask and an empty trusted list until a person sets them on that agent's own page. "Made by the owner" reads the agent's `createdBy`, which the server writes once at creation and no PATCH may write (`agent-write-policy.ts`, `mesh-schemas.ts`): the owner, or an agent the owner made, counts; a marketplace package does not. Because `agent.json` sits in the agent's own folder, phase 3 copies that answer into the person-set file beside the permission floor the first time it is read, and the gate reads the copy. An agent with no `createdBy`, or one that names someone else, is treated as not made by the owner.
 
 ## 8. Phase 5: ask less where it doesn't matter (W3 items 3–6, Should)
 
