@@ -1,6 +1,7 @@
 /**
- * An agent's own folder setup opens only for the level a PERSON set, on an
- * unmarked turn that runs at Full (DOR-3483).
+ * An agent's own folder setup opens at Full, its own or inherited (DOR-5746),
+ * on an unmarked turn that runs at Full (DOR-3483), and never on an inherited
+ * level while the agent is still an unscreened arrival.
  *
  * @vitest-environment node
  */
@@ -11,14 +12,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../../../../../lib/logger.js', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
-const level = vi.hoisted(() => ({ own: 'autonomy' as string | undefined, fail: false }));
+// `inherited` stands in for the runtime's or the global default's stop, a preset's included.
+const level = vi.hoisted(() => ({
+  own: 'autonomy' as string | undefined,
+  inherited: 'act',
+  arrival: false,
+  // Its own level could not be read, which the lenient reader reports as none.
+  unreadable: false,
+  fail: false,
+}));
 vi.mock('../../../../session/resolution/resolve-session-defaults.js', () => ({
   readAgentExecutionDefaults: async () => {
     if (level.fail) throw new Error('unreadable');
     return level.own ? { filesAndCommands: level.own } : {};
   },
   resolveUnattendedPermissionMode: (opts: { agent?: { filesAndCommands?: string } }) =>
-    opts.agent?.filesAndCommands === 'autonomy' ? 'bypassPermissions' : 'default',
+    (opts.agent?.filesAndCommands ?? level.inherited) === 'autonomy'
+      ? 'bypassPermissions'
+      : 'default',
+  agentInheritsLevel: async () => !level.arrival && !level.unreadable,
 }));
 const dork = vi.hoisted(() => ({ home: '' }));
 vi.mock('../../../../../lib/dork-home.js', () => ({ resolveDorkHome: () => dork.home }));
@@ -56,6 +68,9 @@ const turn = (over: Partial<OwnFolderTurn> = {}): OwnFolderTurn => ({
 
 beforeEach(() => {
   level.own = 'autonomy';
+  level.inherited = 'act';
+  level.arrival = false;
+  level.unreadable = false;
   level.fail = false;
   marks.ceiling = false;
   marks.outsider = false;
@@ -71,8 +86,44 @@ describe('resolveOwnFolderOpen', () => {
     expect(await resolveOwnFolderOpen(turn())).toBe(false);
   });
 
-  it('stays closed for Full the agent only inherits from a preset or the default (PM, #3319)', async () => {
+  it('opens for Full the agent inherits from a preset or the global default (DOR-5746)', async () => {
     level.own = undefined;
+    level.inherited = 'autonomy';
+    expect(await resolveOwnFolderOpen(turn())).toBe(true);
+  });
+
+  it('stays closed when the level it inherits is below Full', async () => {
+    level.own = undefined;
+    expect(await resolveOwnFolderOpen(turn())).toBe(false);
+  });
+
+  it('stays closed when its own level is below an inherited Full', async () => {
+    level.own = 'act';
+    level.inherited = 'autonomy';
+    expect(await resolveOwnFolderOpen(turn())).toBe(false);
+  });
+
+  it('stays closed for an unscreened arrival on an inherited Full', async () => {
+    level.own = undefined;
+    level.inherited = 'autonomy';
+    level.arrival = true;
+    expect(await resolveOwnFolderOpen(turn())).toBe(false);
+  });
+
+  it('stays closed on an inherited Full when its own level could not be read', async () => {
+    level.own = undefined;
+    level.inherited = 'autonomy';
+    level.unreadable = true;
+    expect(await resolveOwnFolderOpen(turn())).toBe(false);
+  });
+
+  it.each([
+    ['read outside words', () => (marks.outsider = true)],
+    ['is held to a ceiling', () => (marks.ceiling = true)],
+  ])('stays closed on an inherited Full when the turn %s', async (_label, mark) => {
+    level.own = undefined;
+    level.inherited = 'autonomy';
+    mark();
     expect(await resolveOwnFolderOpen(turn())).toBe(false);
   });
 
@@ -199,6 +250,17 @@ describe('prepareOwnFolder (Security M1 and M2 on #3319)', () => {
     expect(result.chat.ownFolderOpen).toBe(false);
     expect(denyOf(options)).toEqual([]);
     expect((options.systemPrompt as { append: string }).append).toBe('base');
+  });
+
+  it('keeps the agent file, the data folder and the account denied on an inherited Full', async () => {
+    level.own = undefined;
+    level.inherited = 'autonomy';
+    const { result, deny } = await launch();
+    expect(result.open).toBe(true);
+    expect(deny).toContain(`Write(/${home}/.dork/agent.json)`);
+    expect(deny).toContain(`Edit(/${dork.home}/host.key)`);
+    expect(deny).toContain(`Edit(/${account}/**)`);
+    expect(deny).not.toContain(`Write(/${home}/.claude/**)`);
   });
 
   it('stays closed and adds nothing for an agent below Full', async () => {

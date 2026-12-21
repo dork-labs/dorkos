@@ -107,8 +107,11 @@ export function protectedWrites(
     accounts: roots.accounts,
     agentFolders: [roots.cwd],
     agentHomes,
+    ...(roots.openHome ? { openHome: roots.openHome } : {}),
     full,
   };
+  // A home opened to its own agent: its setup is the agent's to write, its agent file is not.
+  const opened = new Set(roots.openHome ? spellings(roots.openHome).map(diskName) : []);
   const test = protectedPathTest(listRoots, 'write');
   const asWritten = protectedPathAsWritten(listRoots, 'write');
   const entries = protectedPathsAt(full).filter((entry) => entry.deny === 'write');
@@ -127,7 +130,11 @@ export function protectedWrites(
     const literal = entry.path.split('/').filter((_, i, all) => {
       return !all.slice(0, i + 1).some((one) => one.includes('*'));
     });
-    return bases.flatMap(spellings).map((base) => path.join(base, ...literal));
+    const ownable = entry.root === 'agent-home' && entry.path !== '.dork/agent.json';
+    return bases
+      .flatMap(spellings)
+      .filter((base) => !(ownable && opened.has(diskName(base))))
+      .map((base) => path.join(base, ...literal));
   });
   // Every literal name in the list, for a word that names one by a spelling not worked out yet.
   const names = listedNames(full);

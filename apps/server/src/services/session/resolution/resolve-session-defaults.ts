@@ -96,11 +96,18 @@ import { resolveStopMode } from '@dorkos/shared/permission-semantics';
 import { resolveFilesAndCommands } from '@dorkos/shared/permissions';
 import { configManager } from '../../core/config-manager.js';
 import {
+  agentHeldAsArrival,
+  agentInheritsLevel,
   readAgentExecutionDefaults,
   type AgentExecutionDefaults,
 } from '../../core/agent-defaults/agent-execution-defaults.js';
 
-export { readAgentExecutionDefaults, type AgentExecutionDefaults };
+export {
+  agentHeldAsArrival,
+  agentInheritsLevel,
+  readAgentExecutionDefaults,
+  type AgentExecutionDefaults,
+};
 
 /** The `runtimes.*` config keys that actually exist in {@link UserConfig}. */
 const RUNTIMES_CONFIG_SECTIONS = ['claudeCode', 'codex', 'opencode', 'doe'] as const;

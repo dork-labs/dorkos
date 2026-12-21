@@ -48,6 +48,62 @@ export function setAgentPermissionsReader(reader: AgentPermissionsReader): void 
   gateReader = reader;
 }
 
+/** The permission gate's answer to whether an agent is still held as an arrival. */
+export type AgentArrivalReader = (agentPath: string) => boolean;
+
+/** Until the gate puts its own in, every agent reads as held: nothing has screened it yet. */
+let arrivalReader: AgentArrivalReader = () => true;
+
+/**
+ * Hand this module the permission gate's arrival check, beside its reader
+ * ({@link setAgentPermissionsReader}). The gate calls it when its module loads.
+ *
+ * @param reader - True while the agent at that folder has not been screened.
+ */
+export function setAgentArrivalReader(reader: AgentArrivalReader): void {
+  arrivalReader = reader;
+}
+
+/**
+ * Whether the agent at this folder is still held as an arrival: added from the
+ * marketplace or by someone else, and not yet screened (spec `agent-permissions`,
+ * review D1). A folder that is no registered agent reads as held. Fails closed:
+ * a check that throws reads as held.
+ *
+ * @param agentPath - The agent's project directory.
+ */
+export function agentHeldAsArrival(agentPath: string): boolean {
+  try {
+    return arrivalReader(agentPath);
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Whether the agent at this folder really takes its Files & commands level from
+ * its runtime or the global default (DOR-5746): it is screened, its file reads
+ * cleanly, and it names no level of its own. {@link readAgentExecutionDefaults}
+ * reads a failed read as "none of its own" so a turn can always start; a
+ * decision that widens what the agent may do must not, so any failure here
+ * answers false.
+ *
+ * @param agentPath - The agent's project directory.
+ * @param readPermissions - The permission gate's reader, handed in; defaults to the live gate's.
+ */
+export async function agentInheritsLevel(
+  agentPath: string,
+  readPermissions: AgentPermissionsReader = (dir) => gateReader(dir)
+): Promise<boolean> {
+  if (agentHeldAsArrival(agentPath)) return false;
+  try {
+    if (!(await readManifest(agentPath))) return false;
+    return (await readPermissions(agentPath))?.filesAndCommands === undefined;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Read an agent's execution defaults off its manifest.
  *
