@@ -5531,6 +5531,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pages/{pageId}/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let an email address or domain open a published page
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Let one email address, or anyone with mail at one domain, open a published page. They sign in with that address. Stop with page_unshare.
+         */
+        post: operations["page.list_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pages/{pageId}/unshare": {
         parameters: {
             query?: never;
@@ -55631,6 +55653,151 @@ export interface operations {
                         page: components["schemas"]["PublishedPage"];
                         /** @description The new password, shown this once and only to a person. An agent never receives it. */
                         password?: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "page.list_add": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A published page`s id on DorkOS Publish; the id in `dork:page:<id>`. */
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description One entry on a page`s list. A domain lets in anyone who can receive mail there, through groups, aliases and forwards too. */
+                    add: {
+                        /**
+                         * @description A single mailbox, or every mailbox at a domain.
+                         * @enum {string}
+                         */
+                        kind: "address" | "domain";
+                        /** @description The address, or the domain written without `@`. A domain matches exactly; each subdomain is its own entry. */
+                        value: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Let an email address or domain open a published page result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        page: components["schemas"]["PublishedPage"];
+                        /** @description One entry on a page`s list. A domain lets in anyone who can receive mail there, through groups, aliases and forwards too. */
+                        added: {
+                            /**
+                             * @description A single mailbox, or every mailbox at a domain.
+                             * @enum {string}
+                             */
+                            kind: "address" | "domain";
+                            /** @description The address, or the domain written without `@`. A domain matches exactly; each subdomain is its own entry. */
+                            value: string;
+                        };
+                        /**
+                         * @description For a domain: anyone who can receive mail there can now open the page.
+                         * @enum {string}
+                         */
+                        notice?: "anyone_at_domain";
                     };
                 };
             };

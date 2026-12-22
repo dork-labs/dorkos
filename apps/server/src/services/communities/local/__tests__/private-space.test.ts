@@ -68,10 +68,11 @@ describe('the private space on a hub', () => {
     // `/api/communities/:ref/…` is the person's membership of OTHER spaces,
     // never a way into this one.
     // Stopping sharing a published page only closes that page, and sharing one by its link
-    // lets people open that page on DorkOS Publish: neither opens anything in this space.
+    // or its list lets people open that page on DorkOS Publish: none opens anything in this space.
     const pageShares = new Set([
       'POST /api/pages/:pageId/unshare',
       'POST /api/pages/:pageId/shared-link',
+      'POST /api/pages/:pageId/list',
     ]);
     const local = routeCensus.routes.filter(
       (route) => !route.includes('/api/communities/') && !pageShares.has(route)

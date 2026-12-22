@@ -682,6 +682,7 @@
     "POST /api/owner-sign-in/passkey/options",
     "POST /api/page-previews",
     "POST /api/pages",
+    "POST /api/pages/:pageId/list",
     "POST /api/pages/:pageId/new-password",
     "POST /api/pages/:pageId/password",
     "POST /api/pages/:pageId/shared-link",

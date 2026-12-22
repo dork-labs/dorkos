@@ -60,6 +60,11 @@ export const PUBLISHING_SENTENCES = {
   linkNotAvailable: 'Sharing by link isn’t available yet. A password still works.',
   sharedUpdateHeld:
     'This page is shared, so only a person or a chat with no outside words can update it.',
+  entryInvalid: 'That isn’t an email address or a domain. Check it, then try again.',
+  publicSuffix: 'That’s a whole web ending, not one domain. Name the domain itself.',
+  publicMailProvider: 'That’s a public email service. Add one address there instead.',
+  domainRefused: 'That domain can’t go on a list. Add one address there instead.',
+  listFull: 'This page’s list is full. Take someone off it first.',
 } as const;
 
 /** How long a caller waits after DorkOS Publish did not answer. */
@@ -121,6 +126,7 @@ export const PUBLISHING_TOOL_REFUSALS: Readonly<Record<string, PublishingToolRef
   PAGE_PUBLISH_LIMIT: {
     code: 'publish_limit',
     detail: PUBLISHING_SENTENCES.publishLimit,
+    alsoSays: [PUBLISHING_SENTENCES.listFull],
     extensions: membersBy(PublishLimitProblemSchema),
   },
   PUBLISHING_UNREACHABLE: {
@@ -154,6 +160,15 @@ export const PUBLISHING_TOOL_REFUSALS: Readonly<Record<string, PublishingToolRef
     code: 'conflict',
     detail: PUBLISHING_SENTENCES.passwordOn,
     alsoSays: [PUBLISHING_SENTENCES.passwordOff, PUBLISHING_SENTENCES.linkOn],
+  },
+  PAGE_LIST_ENTRY_REFUSED: {
+    code: 'invalid_request',
+    detail: PUBLISHING_SENTENCES.entryInvalid,
+    alsoSays: [
+      PUBLISHING_SENTENCES.publicSuffix,
+      PUBLISHING_SENTENCES.publicMailProvider,
+      PUBLISHING_SENTENCES.domainRefused,
+    ],
   },
 };
 
@@ -291,6 +306,14 @@ export function passwordState(
   }
 }
 
+/** The sentence for a list entry DorkOS Publish refused, by its `malformed_request` reason. */
+const LIST_ENTRY_SENTENCES: Readonly<Record<string, string>> = {
+  entry_invalid: PUBLISHING_SENTENCES.entryInvalid,
+  public_suffix: PUBLISHING_SENTENCES.publicSuffix,
+  public_mail_provider: PUBLISHING_SENTENCES.publicMailProvider,
+  domain_refused: PUBLISHING_SENTENCES.domainRefused,
+};
+
 /** The copy maker's refusal, as the capability's. */
 export function copyRefusal(failure: PublishCopyFailure): CapabilityToolError {
   if (failure.code === 'not_found') return pageNotFound();
@@ -341,20 +364,26 @@ export function serviceRefusal(error: unknown): unknown {
       return sourceChanged();
     case 'not_publishable':
       return notPublishable(reason ?? 'refused', path);
-    case 'publish_limit':
-      return refuse('PAGE_PUBLISH_LIMIT', PUBLISHING_SENTENCES.publishLimit, {
-        limit: limit ?? 'unknown',
-        max: max ?? 0,
-      });
-    case 'malformed_request':
+    case 'publish_limit': {
+      const full = limit === 'list_entries' || limit === 'list_domains';
+      return refuse(
+        'PAGE_PUBLISH_LIMIT',
+        full ? PUBLISHING_SENTENCES.listFull : PUBLISHING_SENTENCES.publishLimit,
+        { limit: limit ?? 'unknown', max: max ?? 0 }
+      );
+    }
+    case 'malformed_request': {
       // The reasons a person can act on; the rest are this app's own mistakes.
       if (reason === 'link_not_available') return linkNotAvailable();
       if (reason === 'link_on') return linkAlreadyOn();
+      const entry = reason ? LIST_ENTRY_SENTENCES[reason] : undefined;
+      if (entry) return refuse('PAGE_LIST_ENTRY_REFUSED', entry);
       if (reason === 'password_on' || reason === 'password_off') {
         const sentence = reason === 'password_on' ? 'passwordOn' : 'passwordOff';
         return refuse('PAGE_PASSWORD_STATE', PUBLISHING_SENTENCES[sentence]);
       }
       return refuse('PUBLISHING_SERVICE_ERROR', PUBLISHING_SENTENCES.serviceError);
+    }
     case 'rate_limited':
       return refuse('PUBLISHING_RATE_LIMITED', PUBLISHING_SENTENCES.rateLimited, {
         retryAfterMs: error.retryAfterMs ?? UNREACHABLE_RETRY_MS,
