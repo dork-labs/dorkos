@@ -7,6 +7,12 @@
  * - `document-wrong`: the API document gets the call wrong (`operationId: the gap`)
  * - `multipart-or-stream`: a multipart body, a stream or a socket
  * - `own-header-or-cache`: a header, cache rule or fetch the client can't express
+ * - `untyped-capability`: goes through `capabilities.invoke`, typed for no
+ *   capability in particular, so a generated call can't carry its own types
+ * - `widget-definition`: carries a widget definition the document can't describe
+ *   (`operationId: the gap`)
+ * - `waits-for-community-space`: its document fix waits for the Community Space
+ *   to open (`operationId: the gap`)
  * - `waits-to-move`: nothing stops it moving to the operationId it names. Its
  *   size is `waits-to-move-count`, which may only fall: lower it as they move.
  *
@@ -161,7 +167,12 @@ describe('the hand-written transport census', () => {
       const now = operations.find((op) => op.method === method && sameRoute(op.route, route!));
       return now ? [`${key}: ${request} is now ${now.id}`] : [];
     });
-    const named = [census['document-wrong'], census['waits-to-move']].flatMap((group) =>
+    const named = [
+      census['document-wrong'],
+      census['widget-definition'],
+      census['waits-for-community-space'],
+      census['waits-to-move'],
+    ].flatMap((group) =>
       Object.entries<string>(group).map(([key, reason]) => [key, reason.split(':')[0]!])
     );
     const missing = named.filter(([, id]) => !operations.some((op) => op.id === id));
