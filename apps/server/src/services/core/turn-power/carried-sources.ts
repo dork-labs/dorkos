@@ -22,9 +22,10 @@
  *
  * In memory only. A restart forgets every set and every verdict, which reads as unrecorded.
  *
- * Not here yet: a sender that read only trusted sources giving no hold (part c, after the trusted
- * sources core), at two seams: `sendingChatSources` and {@link startSourcesOf}. DorkOS reads of a
- * chat pass on the sources of what they return (§8.2.1, `chatReadSources`), so a chat that read
+ * Whether a source blocks is decided when the hold is checked, against the trusted list then
+ * (part c, §8.2.1 option 1, `source-blocks.ts`): the set keeps every source as itself, host and
+ * all, and the carried row says which ones passed as trusted at the start. DorkOS reads of a chat
+ * pass on the sources of what they return (§8.2.1, `chatReadSources`), so a chat that read
  * another chat carries that chat's sources here, not an unknown one.
  *
  * @module services/core/turn-power/carried-sources
@@ -35,13 +36,15 @@ import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
 import { chatRanBefore, lastTurnHeld } from './continuation-hold.js';
 import {
   addEverSources,
+  noteTrustedRead,
   openEverSources,
-  sourceKey,
+  sourceIdentity,
   type ReadMarkSource,
 } from './live-outsider-turns.js';
 import { addInheritedAtStart } from './mark-record/mark-record.js';
-import { UNKNOWN_READ_SOURCE } from './mark-record/mark-source.js';
+import { carriedSourceKey, UNKNOWN_READ_SOURCE } from './mark-record/mark-source.js';
 import { readRoomTurnWords } from './outside-words.js';
+import { trustedEntryNow } from './mark-record/source-blocks.js';
 
 /** How many launch verdicts and chats are remembered; the oldest is forgotten first. */
 const MEMORY = 10_000;
@@ -60,7 +63,10 @@ const OUTSIDE_STARTERS: ReadonlySet<string> = new Set([
  * Runtime message id → the chat it launches in (first id) and the sources its carried hold named,
  * or `null` when they were not recorded or something else marks the same message.
  */
-const launches = new Map<string, { chat: string; sources: readonly ReadMarkSource[] | null }>();
+const launches = new Map<
+  string,
+  { chat: string; sources: readonly ReadMarkSource[] | null; receiver: string | undefined }
+>();
 
 /**
  * Chat (first id) → what its latest turn's start is explained by: `[]` for a clean start, the
@@ -84,17 +90,38 @@ function remember<T>(map: Map<string, T>, key: string, value: T): void {
  * @param read - What its rows carried.
  * @param otherMark - Whether anything else marks the same launch (a kept hold, a mini app's
  *   message, a mark the turn carries on).
+ * @param receiver - The chat's agent as the server holds it, which the carried row names trust
+ *   for; absent, it names none.
  */
 export function noteCarriedLaunch(
   messageId: string,
   chat: string,
   read: CarriedHoldRead,
-  otherMark: boolean
+  otherMark: boolean,
+  receiver?: string
 ): void {
   launches.delete(messageId);
   if (read === false) return;
   const sources = otherMark || read === true ? null : read.sources;
-  remember(launches, messageId, { chat, sources });
+  remember(launches, messageId, { chat, sources, receiver });
+}
+
+/**
+ * Take sources another chat passed on with no hold into a chat's read history now (§8.2 part c):
+ * every one passed as trusted for its sender and for this chat's agent when the rows were read. So
+ * what the chat sends on, or writes back, is judged against the trusted list then: removing a
+ * source makes the receiver hold too, not only the sender. Called when the rows behind a launch
+ * are read, before its turn starts, and when a message joins a running turn, keyed by the chat
+ * alone, so no launch can run without them. The chat's set opens first as its start would open
+ * it, so a first turn's set stays known. Only ever adds sources.
+ *
+ * @param chat - The chat, by its first id.
+ * @param sources - The sources the rows passed on.
+ */
+export function noteTrustedCarry(chat: string, sources: readonly ReadMarkSource[]): void {
+  if (sources.length === 0) return;
+  openEverSources(chat, chatRanBefore(chat));
+  for (const source of sources) noteTrustedRead(chat, source);
 }
 
 /**
@@ -129,9 +156,31 @@ function explainStart(
     if (!before || before.length === 0) return null;
     sources = [...sources, ...before];
   }
+  // Kept apart as trust reads them: a trusted host never hides an untrusted one of the same kind.
   return sources.filter(
-    (source, i) => sources.findIndex((s) => sourceKey(s) === sourceKey(source)) === i
+    (source, i) => sources.findIndex((s) => sourceIdentity(s) === sourceIdentity(source)) === i
   );
+}
+
+/**
+ * The carried row's names: each source's key, and for each key every source under it passed as
+ * trusted for the receiving agent at the start, `<key>=<entry id>` (§8.2, condition 4). Names and
+ * ids only, never what was read.
+ */
+function carriedRowOf(
+  sources: readonly ReadMarkSource[],
+  agentPath: string | undefined
+): { sources: string[]; trusted: string[] } {
+  const entries = new Map<string, string | null>();
+  for (const source of sources) {
+    const key = carriedSourceKey(source);
+    const entry = trustedEntryNow(source, agentPath)?.id ?? null;
+    entries.set(key, entries.has(key) && entries.get(key) !== entry ? null : entry);
+  }
+  return {
+    sources: [...entries.keys()],
+    trusted: [...entries].flatMap(([key, entry]) => (entry ? [`${key}=${entry}`] : [])),
+  };
 }
 
 /**
@@ -157,8 +206,8 @@ export function noteCarriedStart(
   // Only in the chat it was found for: the same id sent anywhere else carried nothing here.
   const carried = launch?.chat === chat ? launch : undefined;
   if (carried) {
-    const keys = carried.sources?.map(sourceKey);
-    addInheritedAtStart(chat, { kind: 'carried', ...(keys ? { sources: keys } : {}) });
+    const named = carried.sources ? carriedRowOf(carried.sources, carried.receiver) : {};
+    addInheritedAtStart(chat, { kind: 'carried', ...named });
   }
   if (level.outsider !== true && opts?.continuationHold !== true) {
     remember(startSources, chat, []);

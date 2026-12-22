@@ -45,6 +45,13 @@ export interface TrustedSourcesPort {
    * when it can't be told.
    */
   ownerMadeAt: (agentPath: string) => boolean;
+  /**
+   * Whether the "Outside text" switch is Off for the agent right now (spec `fewer-asks` §7.1), with
+   * §7.3 applied: an agent the owner did not make takes no global Off, only one a person set on its
+   * own page. Phase 3 sets it; absent, nothing is Off. Read by the carried-hold check
+   * (`source-blocks.ts`), where an Off agent's named reads pass as if trusted (§8.2).
+   */
+  outsideTextOff?: (agentPath: string) => boolean;
 }
 
 let port: TrustedSourcesPort | undefined;
@@ -160,6 +167,20 @@ export function trustedSourceFor(
   } catch (err) {
     logger.debug('[trusted-sources] could not check a source; it marks', { err: String(err) });
     return undefined;
+  }
+}
+
+/**
+ * Whether the "Outside text" switch is Off for an agent now ({@link TrustedSourcesPort}). A port
+ * that has no answer, or throws, answers no.
+ *
+ * @param agentPath - The agent's home, from its verified identity.
+ */
+export function outsideTextOffFor(agentPath: string | undefined): boolean {
+  try {
+    return agentPath !== undefined && port?.outsideTextOff?.(agentPath) === true;
+  } catch {
+    return false;
   }
 }
 

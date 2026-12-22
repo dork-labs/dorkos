@@ -89,8 +89,15 @@ const FIELD_PATTERNS = {
 
 type FieldName = keyof typeof FIELD_PATTERNS;
 
-/** One source a carried hold names (spec `fewer-asks` §8.2): `connector:<id>`, or a kind. */
-const CARRIED_SOURCE_PATTERN = /^(?:connector:[\w:.-]{1,200}|[a-z-]{1,40})$/;
+/**
+ * One source a carried hold names (spec `fewer-asks` §8.2): `connector:<id>`, a command or page by
+ * `<kind>:<host>[/<owner>/<name>]`, or a kind.
+ */
+const CARRIED_SOURCE = String.raw`(?:connector:[\w:.-]{1,200}|(?:web|shell-network):[a-z0-9.-]{1,253}(?::\d{1,5})?(?:\/[\w.-]{1,100}\/[\w.-]{1,100})?|[a-z-]{1,40})`;
+const CARRIED_SOURCE_PATTERN = new RegExp(`^${CARRIED_SOURCE}$`);
+
+/** A carried source that passed as trusted: `<key>=<trusted entry id>`. */
+const CARRIED_TRUSTED_PATTERN = new RegExp(`^${CARRIED_SOURCE}=ts_[a-z0-9]{8,40}$`);
 
 /**
  * A source as a row records it: its kind, every field that fits its pattern, and for a carried
@@ -98,6 +105,7 @@ const CARRIED_SOURCE_PATTERN = /^(?:connector:[\w:.-]{1,200}|[a-z-]{1,40})$/;
  */
 type MarkSourceFields = { kind: MarkRecordSource['kind'] } & Partial<Record<FieldName, string>> & {
     sources?: string[];
+    trusted?: string[];
   };
 
 /** One `turn.marked` row, as the mark record hands it to the audit log. */
@@ -176,14 +184,21 @@ export function markSourceFields(source: MarkRecordSource): MarkSourceFields {
       fields[name] = name === 'host' ? value.toLowerCase() : value;
     }
   }
-  const carried = (source as { sources?: unknown }).sources;
-  if (source.kind === 'carried' && Array.isArray(carried)) {
-    const keys = carried.filter(
-      (key): key is string => typeof key === 'string' && CARRIED_SOURCE_PATTERN.test(key)
-    );
-    fields.sources = [...new Set(keys)].slice(0, MAX_SOURCES_PER_TURN);
+  if (source.kind !== 'carried') return fields;
+  const { sources, trusted } = source as { sources?: unknown; trusted?: unknown };
+  if (Array.isArray(sources)) fields.sources = checkedKeys(sources, CARRIED_SOURCE_PATTERN);
+  if (Array.isArray(trusted) && trusted.length > 0) {
+    fields.trusted = checkedKeys(trusted, CARRIED_TRUSTED_PATTERN);
   }
   return fields;
+}
+
+/** The strings that fit a pattern, once each, up to the per-turn bound. */
+function checkedKeys(values: readonly unknown[], pattern: RegExp): string[] {
+  const keys = values.filter(
+    (key): key is string => typeof key === 'string' && key.length <= 400 && pattern.test(key)
+  );
+  return [...new Set(keys)].slice(0, MAX_SOURCES_PER_TURN);
 }
 
 /** One key per distinct source: its kind and every field it names, in a fixed order. */
@@ -191,7 +206,7 @@ function recordKey(fields: MarkSourceFields): string {
   return JSON.stringify(
     (Object.keys(FIELD_PATTERNS) as FieldName[])
       .map((name) => fields[name] ?? null)
-      .concat(fields.kind, fields.sources?.join(',') ?? null)
+      .concat(fields.kind, fields.sources?.join(',') ?? null, fields.trusted?.join(',') ?? null)
   );
 }
 
