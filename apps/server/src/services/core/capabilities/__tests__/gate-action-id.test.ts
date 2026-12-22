@@ -322,6 +322,8 @@ describe('term 4: a stored old-name setting still decides each moved tool', () =
   });
 
   it('an approval the hand gate would have minted for tasks_delete does not let the capability run', async () => {
+    // At Ask, so the gate reads the token: a clean chat at Trusted deletes without one.
+    config.defaults.actions.tasks_delete = 'ask';
     const input = { id: taskId };
     const old = approvals.request({
       capabilityId: 'tasks_delete',
