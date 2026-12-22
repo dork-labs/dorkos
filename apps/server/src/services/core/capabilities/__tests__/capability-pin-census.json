@@ -267,7 +267,6 @@
   "permissions.change tier=act area=permissions audience=- mcp=in-session,external",
   "permissions.get tier=observe area=- audience=- mcp=-",
   "permissions.list tier=observe area=- audience=- mcp=in-session,external",
-  "permissions.list_owner_made tier=observe area=- audience=- mcp=-",
   "permissions.request_access tier=act area=- audience=- mcp=in-session,external",
   "permissions.view_agent tier=observe area=- audience=- mcp=-",
   "permissions.view_agent_level tier=observe area=- audience=- mcp=-",

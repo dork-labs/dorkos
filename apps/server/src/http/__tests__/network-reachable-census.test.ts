@@ -81,7 +81,7 @@ function networkApp() {
 }
 
 describe('network-reachable hand routes', () => {
-  it('are exactly the twenty-two Security ruled on (DOR-5267, DOR-4832, fewer-asks 4a, 3d and 3)', () => {
+  it('are exactly the twenty Security ruled on (DOR-5267, DOR-4832, fewer-asks 4a and 3)', () => {
     const reachable = HAND_ROUTE_ALLOWLIST.filter(
       (entry) => entry.category === 'network-reachable'
     ).map((entry) => `${entry.method} ${entry.path}`);
@@ -112,10 +112,6 @@ describe('network-reachable hand routes', () => {
         // route from the network; removing one lowers (Security reads it at the PR's head).
         'POST /api/permissions/trusted-sources',
         'DELETE /api/permissions/trusted-sources/:entryId',
-        // Agents the owner made (fewer-asks §7.3): marking is a raise, refused by the route
-        // from the network; unmarking lowers (Security reads it at the PR's head).
-        'PUT /api/agents/:agentId/owner-made',
-        'POST /api/permissions/owner-made/answer',
         // The Outside text switch (fewer-asks §7.1): a looser stop is a raise, refused by the
         // route from the network; a stricter one lowers (Security reads it at the PR's head).
         'PUT /api/permissions/outside-text',

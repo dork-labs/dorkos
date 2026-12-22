@@ -7,7 +7,6 @@
 import {
   autoMoveWord,
   chatModeWord,
-  ownerMadeWord,
   outsideTextWord,
   trustedSourceLabel,
   trustedSourceWord,
@@ -36,7 +35,6 @@ function valueText(
   if (key.kind === 'chat') return chatModeWord(value);
   if (key.kind === 'account') return autoMoveWord(value);
   if (key.kind === 'trusted-source') return trustedSourceWord(value);
-  if (key.kind === 'owner-made') return ownerMadeWord(value);
   if (key.kind === 'outside-text') return outsideTextWord(value, 'not set');
   if (value === null) return 'not set';
   const words =
@@ -59,8 +57,6 @@ function settingText(key: PermissionUndoSkip['change']['key']): string {
       return `account ${key.accountName}`;
     case 'trusted-source':
       return `trusted source ${trustedSourceLabel(key.entry)}`;
-    case 'owner-made':
-      return 'made by you';
     case 'outside-text':
       return 'outside text';
     case 'preset':

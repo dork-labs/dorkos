@@ -5,7 +5,16 @@
  *
  * @vitest-environment node
  */
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -124,21 +133,131 @@ describe('a search rooted at or above a folder of outside files marks', () => {
   });
 });
 
+describe("the agent's own working folder is not a source by itself (fewer-asks §8.2.1)", () => {
+  it('a file in a working folder under the temp folder does not mark; the temp folder beside it does', () => {
+    const project = mkdtempSync(path.join(os.tmpdir(), 'made-up-workdir-'));
+    try {
+      writeFileSync(path.join(project, 'notes.md'), 'own words');
+      const place = { cwd: project, agentHome: project };
+      const read = (file: string) =>
+        toolReadsOutsideText('claude-code', 'Read', { file_path: file }, place);
+      expect(read(path.join(project, 'notes.md'))).toBe(false);
+      expect(read(path.join(os.tmpdir(), 'made-up-dropped.txt'))).toBe(true);
+      expect(read(path.join(HOME, 'Downloads', 'made-up.pdf'))).toBe(true);
+      // A link inside the working folder to temp or Downloads still counts as a source.
+      writeFileSync(path.join(HOME, 'Downloads', 'made-up.pdf'), 'their words');
+      symlinkSync(path.join(HOME, 'Downloads', 'made-up.pdf'), path.join(project, 'dl.pdf'));
+      expect(read(path.join(project, 'dl.pdf'))).toBe(true);
+      const dropped = path.join(os.tmpdir(), `made-up-dropped-${process.pid}.txt`);
+      writeFileSync(dropped, 'their words');
+      symlinkSync(dropped, path.join(project, 'tmp.txt'));
+      expect(read(path.join(project, 'tmp.txt'))).toBe(true);
+      rmSync(dropped, { force: true });
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+});
+
 describe.skipIf(process.getuid === undefined)("Claude Code's own temp folder", () => {
   const uid = process.getuid?.() ?? 0;
-  const own = `/tmp/claude-${uid}/-agents-wren/made-up-session`;
+  const session = '0b1c2d3e-4f50-4617-8a9b-0c1d2e3f4a5b';
+  const own = `/tmp/claude-${uid}/-agents-wren/${session}`;
+  const reads = (file: string) => [
+    toolReadsOutsideText('claude-code', 'Read', { file_path: file }, PLACE),
+    toolReadsOutsideText('claude-code', 'Bash', { command: `cat ${file}` }, PLACE),
+  ];
 
-  it("a read of the CLI's task output or scratch file for this project does not mark", () => {
-    for (const file of [`${own}/tasks/b1.output`, `${own}/scratchpad/notes.md`]) {
-      expect(toolReadsOutsideText('claude-code', 'Read', { file_path: file }, PLACE)).toBe(false);
-      expect(toolReadsOutsideText('claude-code', 'Bash', { command: `cat ${file}` }, PLACE)).toBe(
-        false
-      );
+  it("a read of the CLI's task output file for this project does not mark, once it is there", () => {
+    const base = mkdtempSync(path.join(os.tmpdir(), 'made-up-cli-temp-'));
+    try {
+      vi.stubEnv('CLAUDE_CODE_TMPDIR', base);
+      const tasks = path.join(base, `claude-${uid}`, '-agents-wren', session, 'tasks');
+      mkdirSync(tasks, { recursive: true });
+      writeFileSync(path.join(tasks, 'b1.output'), 'own output');
+      expect(reads(path.join(tasks, 'b1.output'))).toEqual([false, false]);
+      // The same name with no file behind it does not resolve, so it stays a source.
+      expect(reads(path.join(tasks, 'b9.output'))).toEqual([true, true]);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  it('any other file in that folder marks: a scratch file, a deeper file, another shape', () => {
+    for (const file of [
+      `${own}/scratchpad/notes.md`,
+      `${own}/tasks/b1.output/inner`,
+      `${own}/tasks/b1.txt`,
+      `${own}/notes.output`,
+      `/tmp/claude-${uid}/-agents-wren/made-up-session/tasks/b1.output`,
+    ]) {
+      expect(reads(file)).toEqual([true, true]);
+    }
+  });
+
+  it('a `..` out of the task folder marks', () => {
+    expect(reads(`${own}/tasks/../../../elsewhere.output`)).toEqual([true, true]);
+  });
+
+  it('a task output file that is a link to elsewhere in the temp folder marks', () => {
+    const base = mkdtempSync(path.join(os.tmpdir(), 'made-up-cli-temp-'));
+    try {
+      vi.stubEnv('CLAUDE_CODE_TMPDIR', base);
+      const tasks = path.join(base, `claude-${uid}`, '-agents-wren', session, 'tasks');
+      mkdirSync(tasks, { recursive: true });
+      const target = path.join(base, 'dropped.txt');
+      writeFileSync(target, 'made-up words');
+      symlinkSync(target, path.join(tasks, 'b2.output'));
+      writeFileSync(path.join(tasks, 'b3.output'), 'own output');
+      expect(reads(path.join(tasks, 'b2.output'))).toEqual([true, true]);
+      expect(reads(path.join(tasks, 'b3.output'))).toEqual([false, false]);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  it('a task output file anyone else could have put there marks', () => {
+    const base = mkdtempSync(path.join(os.tmpdir(), 'made-up-cli-temp-'));
+    try {
+      vi.stubEnv('CLAUDE_CODE_TMPDIR', base);
+      const top = path.join(base, `claude-${uid}`);
+      const tasks = path.join(top, '-agents-wren', session, 'tasks');
+      mkdirSync(tasks, { recursive: true });
+      const output = path.join(tasks, 'b1.output');
+      writeFileSync(output, 'own output');
+      expect(reads(output)).toEqual([false, false]);
+      // A second name for a file from elsewhere.
+      const dropped = path.join(base, 'dropped.txt');
+      writeFileSync(dropped, 'made-up words');
+      linkSync(dropped, path.join(tasks, 'b2.output'));
+      expect(reads(path.join(tasks, 'b2.output'))).toEqual([true, true]);
+      // A folder on the way that others may write in.
+      chmodSync(top, 0o777);
+      expect(reads(output)).toEqual([true, true]);
+      chmodSync(top, 0o700);
+      chmodSync(tasks, 0o775);
+      expect(reads(output)).toEqual([true, true]);
+      chmodSync(tasks, 0o755);
+      expect(reads(output)).toEqual([false, false]);
+      // A folder with the file's name, and a session folder that is a link elsewhere.
+      mkdirSync(path.join(tasks, 'b3.output'));
+      expect(reads(path.join(tasks, 'b3.output'))).toEqual([true, true]);
+      const away = path.join(base, 'away', 'tasks');
+      mkdirSync(away, { recursive: true });
+      writeFileSync(path.join(away, 'b4.output'), 'made-up words');
+      const linked = '1b2c3d4e-5f60-4718-9a0b-1c2d3e4f5a6b';
+      symlinkSync(path.dirname(away), path.join(top, '-agents-wren', linked));
+      expect(reads(path.join(top, '-agents-wren', linked, 'tasks', 'b4.output'))).toEqual([
+        true,
+        true,
+      ]);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
     }
   });
 
   it("another project's folder, another runtime, or the folder above still marks", () => {
-    const other = `/tmp/claude-${uid}/-agents-other/made-up-session/tasks/b1.output`;
+    const other = `/tmp/claude-${uid}/-agents-other/${session}/tasks/b1.output`;
     expect(toolReadsOutsideText('claude-code', 'Read', { file_path: other }, PLACE)).toBe(true);
     const file = `${own}/tasks/b1.output`;
     expect(toolReadsOutsideText('codex', 'Shell', { command: `cat ${file}` }, PLACE)).toBe(true);
@@ -146,12 +265,19 @@ describe.skipIf(process.getuid === undefined)("Claude Code's own temp folder", (
   });
 
   it("follows the CLI's own temp folder setting", () => {
-    const cliTemp = path.join(os.tmpdir(), 'made-up-cli-temp');
-    const moved = path.join(cliTemp, `claude-${uid}`, '-agents-wren', 's', 'tasks', 'b1.output');
-    const read = () => toolReadsOutsideText('claude-code', 'Read', { file_path: moved }, PLACE);
-    expect(read()).toBe(true);
-    vi.stubEnv('CLAUDE_CODE_TMPDIR', cliTemp);
-    expect(read()).toBe(false);
+    const cliTemp = mkdtempSync(path.join(os.tmpdir(), 'made-up-cli-temp-'));
+    try {
+      const tasks = path.join(cliTemp, `claude-${uid}`, '-agents-wren', session, 'tasks');
+      mkdirSync(tasks, { recursive: true });
+      const moved = path.join(tasks, 'b1.output');
+      writeFileSync(moved, 'own output');
+      const read = () => toolReadsOutsideText('claude-code', 'Read', { file_path: moved }, PLACE);
+      expect(read()).toBe(true);
+      vi.stubEnv('CLAUDE_CODE_TMPDIR', cliTemp);
+      expect(read()).toBe(false);
+    } finally {
+      rmSync(cliTemp, { recursive: true, force: true });
+    }
   });
 });
 

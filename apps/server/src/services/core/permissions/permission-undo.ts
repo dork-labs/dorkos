@@ -46,7 +46,6 @@ import {
 } from './permission-values.js';
 import { chatModeNow, setChatsBack } from './existing-chats-raise.js';
 import { autoMoveFlagNow, setAutoMoveFlagsBack } from './kept-from-auto-moves.js';
-import { ownerMadeNow, setOwnerMadeBack } from './owner-made-writes.js';
 import { setTrustedSourcesBack, trustedSourceNow } from './trusted-source-writes.js';
 import { outsideTextNow, setOutsideTextBack } from './outside-text-writes.js';
 
@@ -178,9 +177,6 @@ export async function undoPermissionChange(
   const currentOf = (change: PermissionChange): string | null | 'gone' => {
     if (change.key.kind === 'chat') return chatModeNow(change.key.sessionId);
     if (change.key.kind === 'account') return autoMoveFlagNow(change.key.accountId);
-    if (change.key.kind === 'owner-made') {
-      return change.target.kind === 'agent' ? ownerMadeNow(change.target.agentId) : 'gone';
-    }
     if (change.key.kind === 'trusted-source') return trustedSourceNow(change.key.entry);
     if (change.key.kind === 'outside-text') return outsideTextNow(change);
     if (change.target.kind === 'default') {
@@ -286,7 +282,6 @@ export async function undoPermissionChange(
   const agentNext = new Map<string, AgentPermissions>();
   const chatsBack: PermissionChange[] = [];
   const accountsBack: PermissionChange[] = [];
-  const ownerMadeBack: PermissionChange[] = [];
   const trustedBack: PermissionChange[] = [];
   const outsideTextBack: PermissionChange[] = [];
   const setKey = (
@@ -305,10 +300,6 @@ export async function undoPermissionChange(
       }
       if (change.key.kind === 'account') {
         accountsBack.push(change);
-        continue;
-      }
-      if (change.key.kind === 'owner-made') {
-        ownerMadeBack.push(change);
         continue;
       }
       if (change.key.kind === 'trusted-source') {
@@ -454,17 +445,10 @@ export async function undoPermissionChange(
   }
   const chats = await setChatsBack(chatsBack);
   const flags = setAutoMoveFlagsBack(accountsBack);
-  const marks = setOwnerMadeBack(ownerMadeBack, writer);
   const trusted = setTrustedSourcesBack(trustedBack);
   const text = await setOutsideTextBack(outsideTextBack);
-  changes.push(...chats.made, ...flags.made, ...marks.made, ...trusted.made, ...text.made);
-  skipped.push(
-    ...chats.skipped,
-    ...flags.skipped,
-    ...marks.skipped,
-    ...trusted.skipped,
-    ...text.skipped
-  );
+  changes.push(...chats.made, ...flags.made, ...trusted.made, ...text.made);
+  skipped.push(...chats.skipped, ...flags.skipped, ...trusted.skipped, ...text.skipped);
 
   await ctx.record({
     changes,

@@ -12,7 +12,8 @@
  * in the root, in the tree whose `.dork` the root is, or in an own folder. A search by `rg`,
  * Claude Code's `Grep` or OpenCode's `grep` that keeps its ignore files in force leaves them out
  * while the ignore file the projection writes beside them holds exactly its one line. On Claude
- * Code, the CLI's own temp folder for the project (`claude-code-scratch.ts`) does not mark.
+ * Code, a background task's output file in the CLI's own temp folder for the project does not mark
+ * (`claude-code-scratch.ts`); the rest of that folder, scratch files included, does.
  *
  * A path is compared after `~` is expanded, as written and, when it exists, as the filesystem
  * resolves it, against both spellings of each folder (`/tmp` and macOS's `/private/tmp`).
@@ -29,7 +30,7 @@ import {
 } from '@dorkos/shared/room-attachment-paths';
 import { expandTilde } from '../../../../lib/boundary.js';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
-import { claudeCodeScratchFolders } from './claude-code-scratch.js';
+import { claudeCodeScratchFolders, isClaudeCodeTaskOutput } from './claude-code-scratch.js';
 import {
   dotNamesOpened,
   hasWildcard,
@@ -296,7 +297,7 @@ export function outsideFileTests(
   /** Whether one absolute spelling of a path lies in a folder of outside files. */
   const spelledInside = (absolute: string): boolean => {
     if (inProjectedAttachments(absolute)) return true;
-    if (scratch.some((folder) => isInside(absolute, folder))) return false;
+    if (scratch.some((folder) => isClaudeCodeTaskOutput(absolute, folder))) return false;
     return folders.some(
       (folder) =>
         isInside(absolute, folder) &&
