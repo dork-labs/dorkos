@@ -25,18 +25,20 @@ Two reference files sit beside it: [ci-steward.md](ci-steward.md) (the canary, t
 
 ## When to Use What
 
-| Situation                                                                                                                             | Do this                                                                                                               | Why                                                                     |
-| ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| You changed a workflow, `lefthook.yml`, `turbo.json`, `.claude/settings.json`, a gate script, `ci/**` or `packages/ci-steward/src/**` | Add a ledger entry with a hypothesis in the same commit                                                               | Every pipeline change is an experiment; the coverage step checks for it |
-| You want a check to become required, or to stop requiring one                                                                         | Follow "Changing the required set" below                                                                              | A required check that never reports deadlocks the queue                 |
-| Your PR is behind `main`                                                                                                              | Nothing                                                                                                               | The queue tests the combined tree; being behind blocks nothing          |
-| A PR check failed and it is yours                                                                                                     | Fix and push                                                                                                          |                                                                         |
-| A PR check failed and it is not yours (red elsewhere, infra)                                                                          | `gh run rerun <run-id> --failed`, once                                                                                | One job, not a 20-job round                                             |
-| Your PR was ejected from the queue for failed checks, first time                                                                      | Read the failing job; once it is plainly not yours, re-queue once: `gh pr merge --auto --match-head-commit <sha> <n>` | Most ejections re-pass unchanged                                        |
-| The same check ejected it twice on the same head                                                                                      | Stop re-queueing. Read the log, fix, push                                                                             | It is a regression only the queue can see                               |
-| The queue itself is broken or backed up                                                                                               | Say so; do not push, rerun or re-queue                                                                                | Load is the problem                                                     |
-| A run sits in `queued`                                                                                                                | Leave it. Never cancel a queued run and re-run it                                                                     | Queued means waiting for a runner; a re-run goes to the back            |
-| You are tempted to merge with admin rights                                                                                            | Don't                                                                                                                 | Admin merges skip every required check                                  |
+| Situation                                                                                                                             | Do this                                                               | Why                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| You changed a workflow, `lefthook.yml`, `turbo.json`, `.claude/settings.json`, a gate script, `ci/**` or `packages/ci-steward/src/**` | Add a ledger entry with a hypothesis in the same commit               | Every pipeline change is an experiment; the coverage step checks for it |
+| You want a check to become required, or to stop requiring one                                                                         | Follow "Changing the required set" below                              | A required check that never reports deadlocks the queue                 |
+| Your PR is behind `main`                                                                                                              | Nothing                                                               | The queue tests the combined tree; being behind blocks nothing          |
+| A PR check failed and it is yours                                                                                                     | Fix and push                                                          |                                                                         |
+| A PR check failed and it is not yours (red elsewhere, infra)                                                                          | Outside maintainers: `gh run rerun <run-id> --failed`, once           | One job, not a 20-job round                                             |
+| Your PR was ejected from the queue for failed checks, first time                                                                      | Nothing: `queue-reentry.yml` re-queues the head once it is green      | Most ejections re-pass unchanged                                        |
+| The same check ejected it twice on the same head                                                                                      | Read the log, fix, push; `queue-repeat-guard.yml` keeps that head out | It is a regression only the queue can see                               |
+| The queue itself is broken or backed up                                                                                               | Do not push, rerun or re-queue                                        | Load is the problem                                                     |
+| A run sits in `queued`                                                                                                                | Leave it. Never cancel a queued run and re-run it                     | Queued means waiting for a runner; a re-run goes to the back            |
+| You are tempted to merge with admin rights                                                                                            | Don't                                                                 | Admin merges skip every required check                                  |
+
+Dork Labs team agents: the team's `landing-prs` skill says who acts on a PR and when.
 
 ## How a change reaches `main`
 
@@ -159,7 +161,7 @@ A ratchet is a count held in a committed baseline file that may only fall: files
 - **Every required check must report on `merge_group`.** A required check that fires only on `pull_request` blocks the queue forever. The census enforces it.
 - **Some checks stay PR-only on purpose.** Fragment _coverage_ needs the PR's labels, which the `merge_group` payload lacks; fragment _validity_ re-runs in the queue.
 - **A skipped job satisfies a required context.** Never "fix" a required check by making it skip.
-- **An ejection is usually not your fault.** Most failed-checks ejections re-pass with no change. Read the failing job without pushing or rerunning, then re-queue once (`gh pr merge --auto --match-head-commit <sha> <n>`) when it is plainly not yours. Green PR checks are not proof: the queue tests your change on top of everything ahead of it. **If the same check fails again on the same head, stop re-queueing**, read the log and push a fix. `queue-repeat-guard.yml` takes such a head back out on entry; the `requeue-ok` label lets it through when the failures were `main`'s. When the same check is red on `main` too, wait for the fix on `main`, then re-queue.
+- **An ejection is usually not your fault.** Most failed-checks ejections re-pass with no change, and the queue re-enters them (next bullet). Green PR checks are not proof: the queue tests your change on top of everything ahead of it. **If the same check fails again on the same head, it is real:** read the log and push a fix. `queue-repeat-guard.yml` takes such a head back out on entry; the `requeue-ok` label lets it through when the failures were `main`'s and `main` is fixed.
 - **The queue re-enters what it took out.** `queue-reentry.yml` turns auto-merge back on once the head is green and mergeable, at most twice per head and never after a person's dequeue, a `hold` or a repeat failure. It also enqueues, once per head, a PR that GitHub left out although auto-merge was on for 30 minutes and every required check was green.
 - **A conflicting PR runs nothing.** GitHub runs no checks, review or Security verdict on a PR that conflicts with `main` (adding `re-review` does nothing). Merge `main` into the branch (a merge, not a rebase) and push; everything resumes.
 - **A jump is not free.** `jump: true` puts a PR ahead of every waiting PR and rebuilds every entry already testing.
@@ -241,7 +243,7 @@ A run still going waits. **A failed `release-qa` run means REFUSE.** It is never
 
 Nothing in the release path. The cut, the Chromium check, QA's rows, the tag, every publish, the back-merge, the post-publish check and the 24-hour watch all run on GitHub, and a release needs no one's computer on. What stays local is outside the path:
 
-- **QA's real-data upgrade run on a merged change.** `scripts/qa-real-data.sh` names the PRs that touch config, migration or upgrade-floor paths. QA's `qa-real-data` label on them is a note, not a merge gate: `pr-gates` prints it, and QA checks those PRs in its daily sweep of merges (see "Merging").
+- **QA's real-data upgrade run on a merged change.** `scripts/qa-real-data.sh` names the PRs that touch config, migration or upgrade-floor paths. QA's `qa-real-data` label on them is a note, not a merge gate: `pr-gates` prints it, and QA checks those PRs in its daily sweep of merges.
 - **Hand dispatches** (`gh workflow run daily-release.yml ...`) for a rollback or a manual cut. A person can start them from anywhere.
 - **The release lead's human parts**: the notes, the blog post and the feedback sweep (`/system-release`).
 
@@ -266,7 +268,9 @@ So a once-a-day workflow here does four things (ledger `261124-161126`, `261217-
 
 ## Merging: auto-merge at open, the PR-side gates, and the door
 
-**Nobody arms a PR (DOR-5124).** `scripts/open-pr.sh` turns on auto-merge when a PR opens. GitHub queues the PR as soon as every required check is green. A hand arm, `gh pr merge --auto --match-head-commit <sha> <n>` (the merge guard allows it), has three uses: re-queueing once after an ejection, a draft marked ready, and a PR whose `hold` was lifted, by whoever readied it or lifted the hold. `<sha>` is the full head SHA you just read and checked, never a branch name, so GitHub refuses the arm if the head moved; then arm the new head and let `pr-gates` decide. Outside contributors cannot turn on auto-merge; a maintainer does it after Security signs.
+**`scripts/open-pr.sh` turns on auto-merge when a PR opens** (DOR-5124). GitHub queues the PR as soon as every required check is green. To turn auto-merge on by hand (the merge guard allows it): `gh pr merge --auto --match-head-commit <sha> <n>`. `<sha>` is the full head SHA you just read and checked, never a branch name, so GitHub refuses it if the head moved; `pr-gates` still decides. Outside contributors cannot turn on auto-merge; a maintainer does it for them.
+
+Dork Labs team agents: the team's `landing-prs` skill says who acts on a PR and when.
 
 **The PR-side gates.** Each runs on `pull_request` and `merge_group` with no path filter, and checks out main's copy of its script. Each script's `--help` says what to do about a red:
 
@@ -276,11 +280,11 @@ So a once-a-day workflow here does four things (ledger `261124-161126`, `261217-
 | `pr-gates`       | Security has not signed off at the head: a passing cloud `security-verdict`, or a PR comment whose signature verifies against main's `ci/security/allowed_signers` for this head (DOR-5119) | `scripts/pr-gates-check.sh`       |
 | `release-window` | `MERGE_FREEZE` names another PR; or a PR changes `VERSION` without being the proven release back-merge; or such a release is not alone in the queue                                         | `scripts/release-window-check.sh` |
 
-**Security on our own PRs.** The cloud Security lens runs inside the Claude review on every push; `security-verdict.yml` posts its verdict and re-runs `pr-gates`. That is the gate. On top of it, Security reads a project's plan once, before the work; reads a PR at most once, only when asked or when the change opens a new path for outsiders; never re-reads a rebase or a merge of main; never asks for a `hold` that waits on it; and reviews the riskiest merges in a batch afterwards.
+**Security's gate.** The cloud Security lens runs inside the Claude review on every push; `security-verdict.yml` posts its verdict and re-runs `pr-gates`. That is the gate.
 
-**Where Security signs by hand.** Only where the lens cannot settle a PR: Dependabot and fork PRs, outside PRs changing workflows, scripts, manifests or lockfiles (`OUTSIDE_REVIEW_PATHS` in `scripts/pr-gates-check.sh`), edits to the review's own workflow, lens outages, and a lens false alarm Security confirms. Those PRs wait for Security's signed review. Only Security's `label-pr.sh` adds or removes `security-*` labels and posts the signed marker; a label alone is never a sign-off. `pr-gates` prints QA's `qa-real-data` and the designer's `design-ok` as notes only: QA and design sweep each day's merges.
+**Where Security signs by hand.** Only where the lens cannot settle a PR: Dependabot and fork PRs, outside PRs changing workflows, scripts, manifests or lockfiles (`OUTSIDE_REVIEW_PATHS` in `scripts/pr-gates-check.sh`), edits to the review's own workflow, lens outages, and a lens false alarm Security confirms. Those PRs wait for Security's signed review. Only Security's `label-pr.sh` adds or removes `security-*` labels and posts the signed marker; a label alone is never a sign-off. `pr-gates` prints QA's `qa-real-data` and the designer's `design-ok` as notes only.
 
-**Holds.** Apply `hold` to keep a green PR from merging: `not-held` is required, so the label stops auto-merge and fails a queue entry by itself. A hold always carries a comment starting `hold:` saying why, which working agent or person lifts it, and by when (`scripts/open-pr.sh --hold "<reason>"` posts it). The owner must be someone working now. A hold older than 24 hours goes to @dorkos-pm with a recommendation; the PM takes to Dorian only what needs him. Only the lane that owns a hold takes it off; arming never clears it (`not-held` keeps failing a held PR). The advisory `queue-hold-reason` workflow flags a held PR with no `hold:` comment.
+**Holds.** `hold` is a maintainer's brake. `not-held` is required, so the label stops auto-merge and fails a queue entry by itself. A hold carries a comment starting `hold:` saying why, who lifts it, and by when (`scripts/open-pr.sh --hold "<reason>"` posts it); the advisory `queue-hold-reason` workflow flags a held PR with no `hold:` comment. Turning auto-merge on never clears a hold (`not-held` keeps failing a held PR).
 
 **Releases never hold main** (ledger `261206-013548`). What ships is the tagged commit P, which the ship gate re-proves. Only one PR changes `VERSION` on main, alone in the queue: the proven release back-merge (the hand release path is gone, DOR-5612). **`MERGE_FREEZE` is an emergency brake for incidents only.** Whoever sets or lifts it (`gh variable set MERGE_FREEZE --body "<pr> <reason>"`, or `"- <reason>"` for everything; `gh variable delete MERGE_FREEZE`) adds a line to the freeze log in `ci/ledger/261206-013548-release-window-no-freeze.md`. After a lift, `gh workflow run release-window-refresh.yml` re-runs the PRs it held.
 
@@ -353,7 +357,7 @@ Files that broke a rule when the rules landed are listed under `pending` in `ci/
 ```bash
 # ❌ Re-roll CI with an empty commit: a 20-job round and a flake scored as a real catch
 git commit --allow-empty -m "retrigger" && git push
-# ✅ Not yours: re-run the one failed job, once
+# ✅ Not yours (outside maintainers; team agents: landing-prs): re-run the one failed job, once
 gh run rerun <run-id> --failed
 
 # ❌ Update a branch to "keep it current" (nothing requires it)
@@ -363,7 +367,7 @@ gh pr update-branch <n>
 # ❌ Merge around the queue
 gh pr merge <n> --admin
 # ✅ Open with scripts/open-pr.sh, which turns on auto-merge; the required checks gate it
-gh pr merge --auto --match-head-commit <sha> <n>   # only to re-queue once after an ejection, for a draft made ready, or after lifting a hold
+gh pr merge --auto --match-head-commit <sha> <n>   # by hand, only when auto-merge is off; pinned to the head you checked
 
 # ❌ Ask classic protection which checks are required (retired)
 gh api repos/{owner}/{repo}/branches/main/protection

@@ -1,10 +1,11 @@
 name: typecheck
 
-# ALSO A CLOCK (DOR-4706). arm-door.yml, the local arm script and the release
+# ALSO A CLOCK (DOR-4706). pr-gates (scripts/pr-gates-check.sh) and the release
 # range check date a PR's head by this workflow's latest `pull_request` run, by
 # its exact path. Keep the name `typecheck.yml`, no `paths:` filter, and the
 # default `pull_request` types (never `labeled`: adding Security's label would
-# then make every label look stale). Change all three readers if this moves.
+# then make every label look stale). Change every reader
+# (`git grep workflows/typecheck.yml`) if this moves.
 #
 # Type-checks every package that declares a `typecheck` script, on every PR
 # and in the merge queue. See the KNOWN GAPS note below for what this does not
@@ -267,6 +268,15 @@ jobs:
       - name: No machine-specific paths in code (#5495)
         if: ${{ !cancelled() }}
         run: bash scripts/check-machine-paths.sh
+
+      # Retired merge wording (arming PRs, holds that wait on Security, a label
+      # as Security's sign-off) kept out of live docs and instructions: the
+      # merge rules now live in one skill outside the repo, and every old copy
+      # drifted. Same reason to ride this job: required, unfiltered, git and
+      # bash only, under a second.
+      - name: No retired merge wording in docs or instructions
+        if: ${{ !cancelled() }}
+        run: bash scripts/check-merge-wording.sh
 
       # Every workflow keeps test and CI runs out of analytics (DOR-5726): a
       # top-level `DO_NOT_TRACK: '1'`. Same reason to ride this job: required,
@@ -714,6 +724,15 @@ jobs:
       - name: No machine-specific paths in code (#5495)
         if: ${{ !cancelled() }}
         run: bash scripts/check-machine-paths.sh
+
+      # Retired merge wording (arming PRs, holds that wait on Security, a label
+      # as Security's sign-off) kept out of live docs and instructions: the
+      # merge rules now live in one skill outside the repo, and every old copy
+      # drifted. Same reason to ride this job: required, unfiltered, git and
+      # bash only, under a second.
+      - name: No retired merge wording in docs or instructions
+        if: ${{ !cancelled() }}
+        run: bash scripts/check-merge-wording.sh
 
       # Every workflow keeps test and CI runs out of analytics (DOR-5726): a
       # top-level `DO_NOT_TRACK: '1'`. Same reason to ride this job: required,

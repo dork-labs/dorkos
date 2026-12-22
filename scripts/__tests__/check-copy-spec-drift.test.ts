@@ -7,8 +7,8 @@
  * overlapping runs contains the other, and when a string elsewhere in the tree
  * is allowed to say "no, that still renders". Drift in either direction fails
  * silently: loosened, it stops catching the queue ejections it was built for;
- * tightened, it reds a correct PR, which stops `merge-tail.yml` arming
- * auto-merge and teaches everyone to ignore it. Same argument
+ * tightened, it reds a correct PR, which costs a fix round
+ * and teaches everyone to ignore it. Same argument
  * `check-vocab-gate.test.ts` beside this file makes, at the same stakes.
  *
  * `check-copy-spec-drift-replay.test.ts` holds the other half: #1397's and

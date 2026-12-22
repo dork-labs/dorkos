@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Fixture suite for scripts/design-ok.sh, the designer's sign-off gate, shared by the local arm
-# script and scripts/arm-door.sh (DOR-4904). Both ways it can be wrong are pinned: a screen change
+# Fixture suite for scripts/design-ok.sh, the designer's sign-off rule, shared by
+# scripts/arm-door.sh and scripts/daily-sweep.sh (DOR-4904). Both ways it can be wrong are pinned: a screen change
 # that slips past the designer, and a non-visual change held for shots it doesn't have.
 #
 #   bash scripts/test-design-ok.sh
