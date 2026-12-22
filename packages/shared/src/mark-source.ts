@@ -17,8 +17,9 @@ export type OutsideFilePlace = 'temp' | 'downloads' | 'room-attachments';
  * Where a mid-turn read's outside text came from (DOR-4794). Kept in memory beside the read record,
  * and written once per turn to the audit log. The stored marks (a turn's level, a post's
  * `turn_marks`) stay bare, so a mark carried into another turn or across a restart has no source,
- * and keeps today's ask. Only `connector` and its `connectionId` decide anything
- * (`marks-from.ts`); every other field is for the record.
+ * and keeps today's ask. Only a `connector`'s `connectionId` and the fields the trusted-source
+ * check matches (a host, a repo, `soleHost`, `soleRepo`, a file's place and real path) decide
+ * anything; every other field is for the record.
  */
 export type ReadMarkSource =
   /** A connected account's read, by the connection the server verified. */
@@ -59,7 +60,8 @@ export type ReadMarkSource =
       readonly place?: OutsideFilePlace;
       /**
        * The real path the read named, symlinks resolved, for the trusted-source check only. Never
-       * written to a row, and a computer's records never carry it.
+       * written to an audit row, and a computer's records never carry it; a carried hold keeps it
+       * on the chat message's own stored row, so the receiver's check can judge it.
        */
       readonly path?: string;
     }
@@ -83,11 +85,17 @@ export type MarkStartKind =
  * Everything the mark record writes a row for: a read, how a turn started marked, a mark carried
  * from another conversation (`carried`), and a read record an earlier turn left (`previous-turn`).
  * A hold another chat's message carried names the sources it carried (spec `fewer-asks` §8.2,
- * condition 4), as keys: `connector:<connection id>`, or a kind. A carried hold whose sources
- * were not recorded names none.
+ * condition 4), as keys: `connector:<connection id>`, `<kind>:<host>[/<owner>/<name>]` for a
+ * command or page, or a kind; and, as `<key>=<trusted entry id>`, the ones that passed as trusted
+ * for the receiving agent when its turn started. A carried hold whose sources were not recorded
+ * names none.
  */
 export type MarkRecordSource =
   | ReadMarkSource
   | { readonly kind: 'start'; readonly startKind: MarkStartKind }
-  | { readonly kind: 'carried'; readonly sources?: readonly string[] }
+  | {
+      readonly kind: 'carried';
+      readonly sources?: readonly string[];
+      readonly trusted?: readonly string[];
+    }
   | { readonly kind: 'previous-turn' };
