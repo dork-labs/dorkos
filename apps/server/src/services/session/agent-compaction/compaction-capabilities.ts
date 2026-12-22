@@ -23,8 +23,8 @@
  * it would need its own writer, its own guard against the agent editing it, and
  * its own switch; the permission model already has all three.
  *
- * It is the only member of the Own chat area rather than an action filed under
- * a neighbour, because the resolver lets an area entry beat a preset's action
+ * It is in the Own chat area (with the chat's watches, `wakes.*`) rather than
+ * an action filed under a neighbour, because the resolver lets an area entry beat a preset's action
  * entry: filed under Other agents, setting that area to Ask or Blocked would
  * quietly decide this too. In an area of its own only a setting for THIS action
  * (per agent, or the install's default for the area) decides it, and the

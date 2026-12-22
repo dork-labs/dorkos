@@ -462,6 +462,8 @@ export function conformanceSampleInputs(
     // A chat id is required, so `{}` would be a ZodError. With no run record
     // wired here, the handler answers its own `NOT_READY` refusal.
     'runs.chat_runs': { id: '00000000-0000-4000-8000-0000000c0a55' },
+    // A watch id is required. With no run record wired here, it answers its own `NOT_READY`.
+    'wakes.cancel': { registrationId: '01JZZZZZZZZZZZZZZZZZZZZZZZ' },
     // A computer's id is required. With no records installed here, each answers its own
     // `NOT_READY`; the rename refuses the caller first (W5).
     'space-computers.get': { hostId: '01JZZZZZZZZZZZZZZZZZZZZZZZ' },

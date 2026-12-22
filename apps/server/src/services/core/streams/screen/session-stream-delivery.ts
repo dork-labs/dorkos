@@ -36,7 +36,7 @@ import type { SessionStreamRequest } from '../session-stream-plan.js';
 import { askEntitlement } from '../../../session/asks/ask-entitlement.js';
 import { logger } from '../../../../lib/logger.js';
 import { peekCanvasService, sessionScope } from '../../../canvas/index.js';
-import { chatRuns } from '../../../runs/index.js';
+import { chatRuns, chatWakes } from '../../../runs/index.js';
 import { openSessionStream, openSessionStreamCount } from '../session-stream-watch.js';
 
 /** Everything a caller must resolve before a session stream can be delivered. */
@@ -174,6 +174,8 @@ export async function deliverSessionStream(
       // The chat's runs, from the run record, decorated here for the same reason
       // (spec `turns-survive-restarts` §4.6): `run_update` keeps them fresh after.
       snap.runs = chatRuns(sessionId);
+      // Its watches too (spec `one-wake-and-watchers` §8.2): `wakes_update` after.
+      snap.wakes = chatWakes(sessionId);
       // The snapshot is the hydration frame and carries `cursor`, not a seq, so
       // it gets no frame id — the first live event after it carries the next.
       await sink.send({ event: 'snapshot', data: snap });

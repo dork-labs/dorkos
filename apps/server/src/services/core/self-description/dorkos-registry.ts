@@ -73,6 +73,7 @@ import { programNamesOf } from '../auth/programs/program-store.js';
 import { workGraphDomain } from '../../work-graph/work-graph-capabilities.js';
 import { heartbeatDomain } from '../../heartbeats/heartbeat-capabilities.js';
 import { runsDomain } from '../../runs/run-capabilities.js';
+import { wakesDomain } from '../../runs/wakes/wake-capabilities.js';
 import { runtimeMoveDomain } from '../runtime-doors/runtime-move-capabilities.js';
 import { spaceComputersDomain } from '../../space-computers/space-computer-capabilities.js';
 import { taskViewDomain } from '../../tasks/view/task-view-capabilities.js';
@@ -349,7 +350,7 @@ export function composeDorkOsCapabilityRegistry(
   // Unconditional too: a chat's runs are read from the run record every server
   // keeps, and before startup wires it the read says DorkOS is still starting.
   // A person continues a started chat on another runtime (ADR 261130-135004).
-  domains.push(runsDomain, runtimeMoveDomain);
+  domains.push(runsDomain, wakesDomain, runtimeMoveDomain);
   // Unconditional too: the computer record's doors say DorkOS is still starting until boot
   // installs the store (spec `space-computer-contract` §8, W5).
   domains.push(spaceComputersDomain);
@@ -540,6 +541,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     permissionViewsDomain,
     heartbeatDomain,
     runsDomain,
+    wakesDomain,
     runtimeMoveDomain,
     spaceComputersDomain,
     taskViewDomain,

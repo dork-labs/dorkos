@@ -82,14 +82,16 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
         // the other to-do writes; it has no default.
         // +1 relevant/ordinary/inSession for `page_share_link` (DOR-4843), in session only like
         // the other share tools; it has no default.
-        relevant: 186,
-        ordinary: 174,
-        inSession: 173,
+        // +2 relevant/ordinary/inSession for `wakes_list` and `wakes_cancel` (DOR-3563), in
+        // session only; `wakes_list`'s page size is the one new default.
+        relevant: 188,
+        ordinary: 176,
+        inSession: 175,
         external: 133,
         private: 12,
-        defaultNodes: 39,
-        topDefaultFields: 25,
-        topDefaultCapabilities: 24,
+        defaultNodes: 40,
+        topDefaultFields: 26,
+        topDefaultCapabilities: 25,
       });
       expect(
         relevant
@@ -116,8 +118,8 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
       for (const id of CONNECTOR_RUNTIME_CAPABILITY_IDS) expect(actual.get(id), id).toBeDefined();
     });
 
-    it('preserves omitted and explicit values for all 39 current default nodes through SDK and registry', async () => {
-      expect(defaults).toHaveLength(39);
+    it('preserves omitted and explicit values for all 40 current default nodes through SDK and registry', async () => {
+      expect(defaults).toHaveLength(40);
       const received = new Map<string, unknown[]>();
       const probes = defaults.map((node, index) =>
         defineCapability({
@@ -142,7 +144,7 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
       });
       const { client } = await createCapabilityMcpClient(registry);
       const listed = (await client.listTools()).tools;
-      expect(listed).toHaveLength(39);
+      expect(listed).toHaveLength(40);
       for (const [index, node] of defaults.entries()) {
         const name = `default_node_${index}`;
         const value = node.schema.parse(undefined);
@@ -170,7 +172,7 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
         ).toEqual({ value: expected });
         expect(received.get(node.id + node.path)).toEqual([{ value }, { value: expected }]);
       }
-      expect(received.size).toBe(39);
+      expect(received.size).toBe(40);
     });
 
     it('preserves every current numeric coercion and rejects invalid values before the same handler', async () => {
@@ -187,8 +189,8 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
       // `list_paused_agents`' page size (DOR-4982), +1 for `work_item_chats`' (DOR-4972);
       // -2 for the audit reads' `beforeSeq`, replaced by an opaque `cursor` (DOR-4982);
       // +3 for the marketplace lists' and mcp.list's page sizes (DOR-4982);
-      // +1 for `page_list`'s page size (PS16, DOR-4841).
-      expect(nodes).toHaveLength(20);
+      // +1 for `page_list`'s page size (PS16, DOR-4841), +1 for `wakes_list`'s (DOR-3563).
+      expect(nodes).toHaveLength(21);
       const handlers = nodes.map(() => vi.fn(async (_deps, input) => input));
       const probes = nodes.map((node, index) =>
         defineCapability({
