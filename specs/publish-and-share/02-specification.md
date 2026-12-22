@@ -391,19 +391,19 @@ Every name under the content host answers `GET /_dorkos/report` with a short for
 
 The first stage shipped with a smaller set than §8.1 plans (DOR-5709 records it). Built, in `services/publishing/`:
 
-| Id                    | Tier      | HTTP                                    | CLI                       | MCP                   | Needs a person                                    |
-| --------------------- | --------- | --------------------------------------- | ------------------------- | --------------------- | ------------------------------------------------- |
-| `page.preview`        | `observe` | `POST /api/page-previews`               | `dorkos page preview`     | `page_preview`        | No                                                |
-| `page.publish`        | `act`     | `POST /api/pages`                       | `dorkos page publish`     | `page_publish`        | No                                                |
-| `page.update`         | `act`     | `POST /api/pages/{pageId}/versions`     | `dorkos page update`      | `page_update`         | No; on a shared page, refused in a marked turn or from the remote `/mcp` |
-| `page.list`           | `observe` | `GET /api/pages`                        | `dorkos page list`        | `page_list`           | No                                                |
-| `page.get`            | `observe` | `GET /api/pages/{pageId}`               | `dorkos page show`        | `page_get`            | No                                                |
-| `page.opens`          | `observe` | `GET /api/pages/{pageId}/opens`, a person only | None               | None                  | It is the person's own                            |
-| `page.take_down`      | `act`     | `DELETE /api/pages/{pageId}`            | `dorkos page take-down`   | `page_take_down`      | No                                                |
-| `page.share_password` | `act`     | `POST /api/pages/{pageId}/password`     | None                      | `page_share_password` | In a marked turn (§9.0)                           |
-| `page.share_link`     | `act`     | `POST /api/pages/{pageId}/shared-link`  | None                      | `page_share_link`     | In a marked turn (§9.0)                           |
-| `page.new_password`   | `act`     | `POST /api/pages/{pageId}/new-password` | None                      | `page_new_password`   | In a marked turn (§9.0)                           |
-| `page.unshare`        | `act`     | `POST /api/pages/{pageId}/unshare`      | None                      | `page_unshare`        | In a marked turn (§9.0); works with sharing off   |
+| Id                    | Tier      | HTTP                                           | CLI                     | MCP                   | Needs a person                                                           |
+| --------------------- | --------- | ---------------------------------------------- | ----------------------- | --------------------- | ------------------------------------------------------------------------ |
+| `page.preview`        | `observe` | `POST /api/page-previews`                      | `dorkos page preview`   | `page_preview`        | No                                                                       |
+| `page.publish`        | `act`     | `POST /api/pages`                              | `dorkos page publish`   | `page_publish`        | No                                                                       |
+| `page.update`         | `act`     | `POST /api/pages/{pageId}/versions`            | `dorkos page update`    | `page_update`         | No; on a shared page, refused in a marked turn or from the remote `/mcp` |
+| `page.list`           | `observe` | `GET /api/pages`                               | `dorkos page list`      | `page_list`           | No                                                                       |
+| `page.get`            | `observe` | `GET /api/pages/{pageId}`                      | `dorkos page show`      | `page_get`            | No                                                                       |
+| `page.opens`          | `observe` | `GET /api/pages/{pageId}/opens`, a person only | None                    | None                  | It is the person's own                                                   |
+| `page.take_down`      | `act`     | `DELETE /api/pages/{pageId}`                   | `dorkos page take-down` | `page_take_down`      | No                                                                       |
+| `page.share_password` | `act`     | `POST /api/pages/{pageId}/password`            | None                    | `page_share_password` | In a marked turn (§9.0)                                                  |
+| `page.share_link`     | `act`     | `POST /api/pages/{pageId}/shared-link`         | None                    | `page_share_link`     | In a marked turn (§9.0)                                                  |
+| `page.new_password`   | `act`     | `POST /api/pages/{pageId}/new-password`        | None                    | `page_new_password`   | In a marked turn (§9.0)                                                  |
+| `page.unshare`        | `act`     | `POST /api/pages/{pageId}/unshare`             | None                    | `page_unshare`        | In a marked turn (§9.0); works with sharing off                          |
 
 The four share tools are on the in-session MCP server only, never on the remote `/mcp`, and only this install's own key shares. `page.unshare` turns off the link, the password and every list entry at once. The password goes only to a person calling from the app, never to an agent.
 
