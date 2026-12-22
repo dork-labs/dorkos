@@ -9,7 +9,7 @@ import { Cards, Card } from 'fumadocs-ui/components/card';
 
 You or an agent can publish a page from DorkOS. A published page is a saved copy of some web files, with its own random address on `dork.page`. **DorkOS Publish** keeps it and serves it, so the page stays up while your computer sleeps.
 
-A new page is private to you. Nobody else can open it.
+A new page is private to you. Nobody else can open it until you share it.
 
 ## What you need
 
@@ -48,13 +48,30 @@ Open the page's link. Because the page is private, you see "Get a link by email.
 
 Change the files, then ask the agent to update the page. It copies the same folder or file again and saves it as a new version on the same link. DorkOS Publish keeps your newest versions and drops the oldest ones.
 
+On a shared page, people who can open it see the new version too. So a chat that read words from someone outside your team can't update a shared page. You can, from **Update** on the page's row.
+
 ## Take a page down
 
 Ask the agent to take the page down. DorkOS Publish deletes its files, and the link says the page is gone. This can't be undone yet. An agent can do it without asking, because taking a page down lets nobody new see it.
 
-## Sharing
+## See your pages
 
-Sharing a page with other people is coming. Only a person will be able to say yes to it.
+Choose **Published pages** in the sidebar. Each page shows its link and who can open it, with **Open**, **Share** and **Update**. Its menu has **Details**, **Stop sharing** and **Take down**. Your DorkOS account's site lists your pages too.
+
+If you don't see **Published pages**, turn it on in the Control Center.
+
+## Share a page
+
+A page opens for you alone until you share it. There are two ways, and you choose them from **Share** on the page's row:
+
+- **A password.** Choose **Turn on password**. DorkOS shows the password once, so copy it then. Anyone with the link and the password can open the page. **New password** makes another one, and the old one stops working.
+- **Anyone with the link.** Choose **Share by link**. Anyone you give the link to can open the page, with no password. Turning this on turns the password off.
+
+**Stop sharing** turns both off. The page is yours alone again.
+
+You can also ask an agent: "Share the `site` page by link." An agent shares at its own level, like anything else it does. When the chat has read words from someone outside your team, DorkOS asks you first, unless you set that chat to Full. An agent never sees a page's password: only you do, in the app.
+
+Sharing a page with chosen email addresses isn't in the app yet.
 
 ## Report a page
 
@@ -71,6 +88,6 @@ For now, pages whose address ends in `dork.page` can read and set each other's c
     Create an account and link this computer.
   </Card>
   <Card title="Publish from any agent with MCP" href="/docs/integrations/publish-mcp">
-    How an agent outside DorkOS will publish. Coming soon.
+    Publish from an agent outside DorkOS, with an agent key.
   </Card>
 </Cards>

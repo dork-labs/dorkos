@@ -387,6 +387,28 @@ Every name under the content host answers `GET /_dorkos/report` with a short for
 
 ## 8. The capabilities (PS5, PS6, PS16)
 
+### 8.0 As built (2026-12-22)
+
+The first stage shipped with a smaller set than §8.1 plans (DOR-5709 records it). Built, in `services/publishing/`:
+
+| Id                    | Tier      | HTTP                                    | CLI                       | MCP                   | Needs a person                                    |
+| --------------------- | --------- | --------------------------------------- | ------------------------- | --------------------- | ------------------------------------------------- |
+| `page.preview`        | `observe` | `POST /api/page-previews`               | `dorkos page preview`     | `page_preview`        | No                                                |
+| `page.publish`        | `act`     | `POST /api/pages`                       | `dorkos page publish`     | `page_publish`        | No                                                |
+| `page.update`         | `act`     | `POST /api/pages/{pageId}/versions`     | `dorkos page update`      | `page_update`         | No; on a shared page, refused in a marked turn or from the remote `/mcp` |
+| `page.list`           | `observe` | `GET /api/pages`                        | `dorkos page list`        | `page_list`           | No                                                |
+| `page.get`            | `observe` | `GET /api/pages/{pageId}`               | `dorkos page show`        | `page_get`            | No                                                |
+| `page.opens`          | `observe` | `GET /api/pages/{pageId}/opens`, a person only | None               | None                  | It is the person's own                            |
+| `page.take_down`      | `act`     | `DELETE /api/pages/{pageId}`            | `dorkos page take-down`   | `page_take_down`      | No                                                |
+| `page.share_password` | `act`     | `POST /api/pages/{pageId}/password`     | None                      | `page_share_password` | In a marked turn (§9.0)                           |
+| `page.share_link`     | `act`     | `POST /api/pages/{pageId}/shared-link`  | None                      | `page_share_link`     | In a marked turn (§9.0)                           |
+| `page.new_password`   | `act`     | `POST /api/pages/{pageId}/new-password` | None                      | `page_new_password`   | In a marked turn (§9.0)                           |
+| `page.unshare`        | `act`     | `POST /api/pages/{pageId}/unshare`      | None                      | `page_unshare`        | In a marked turn (§9.0); works with sharing off   |
+
+The four share tools are on the in-session MCP server only, never on the remote `/mcp`, and only this install's own key shares. `page.unshare` turns off the link, the password and every list entry at once. The password goes only to a person calling from the app, never to an agent.
+
+Not built: `page.set_ways`, `page.list_add` and `page.list_remove` as single capabilities (adding to a page's list from the app is DOR-5714), `page.pin`, `page.view_link` and the handoff, and the archive download. §8.1 stays as the plan for them.
+
 ### 8.1 Each capability
 
 Publishing is defined once (ADR rule 6). Every capability is in the one registry, so the HTTP API, `dorkos page` and the MCP tools are projections of it, with the same gate, area, audit record and approval binding. All live in `services/publishing/`, and each one that reads or changes a page calls the contract with the account's key (§13). They are on a new permission area, `pages` ("Published pages"), which lands with PS5, the first step that needs it, Allowed in the Trusted preset and Ask in Careful, so an owner can stop an agent from publishing without touching anything else.
@@ -467,6 +489,18 @@ Each call is recorded by the registry, as every capability is: the actor (person
 **Secrets in answers and logs.** The password is write-once: it is never in `page.get`, `page.list` or the audit trail, and a reader gets `password: true` among the ways in and nothing derived from the secret. The account's key is a credential, never in an answer, a log or the audit trail. The handoff and the view pass are never logged, and the answers that carry them have `Cache-Control: no-store`.
 
 ## 9. The ways in and the yes (PS6)
+
+### 9.0 As built (2026-12-22): the card rule as ruled
+
+Security's ruling of 2026-12-12 replaced §9.2's per-call widening card and §9.3's card for the first stage. What runs today (`services/publishing/page-share-capabilities.ts`, `services/core/capabilities/marked-turn-holds.ts`):
+
+- **A marked turn asks first.** `page.share_password`, `page.share_link`, `page.new_password` and `page.unshare` are in `HELD_IN_A_MARKED_TURN`, so a turn that read words from outside the team gets a card for each call. An unmarked turn, a person's or an agent's, runs with none, at the agent's own level. A chat its owner set to Full asks nobody (DOR-3394), and Activity says so.
+- **An update that shows a shared page's viewers something new** is refused, not carded, in a marked turn or from the remote `/mcp` (`sharedUpdateHeld`).
+- **Only this install's own key shares.** The share tools are on the in-session MCP server only; a program is refused.
+- **Every change is on the record**: one audit row each, naming the page, who did it and whether the turn was marked. The password is never in a row, a log or an agent's answer.
+- **Sharing is off while a person has Published pages off** (`publishedPages.enabled`, on by default since 0.153.2). Stopping sharing still works then.
+
+The ways in that run: the password and the link. Sharing by link is on since 2026-12-17; turning it on clears the password. The list is on DorkOS Publish, but the app can't add to it yet (DOR-5714). §9.1 to §9.6 stay as the plan, and §9.2's `describeApprovalChange` change was not made.
 
 ### 9.1 The ways in
 
@@ -736,6 +770,8 @@ Every line is the app's own, at most 15 words, with no "we".
 | In a published mini app                    | This page can't do that outside DorkOS.                                           |
 
 ## 13. Where it runs
+
+**As built (2026-12-22).** DorkOS Publish is live for every account with an active DorkOS plan. A linked install asks DorkOS Cloud for its own key, so a person pastes nothing; asking again ends the key before it, so each install holds one (DOR-5683, `services/publishing/cloud-publish-key.ts`). A key set by hand in Settings (`publishing.set_key`) still works. Without an active plan the answer is `publishing_unavailable` with reason `plan_required`. A person makes keys for agents outside DorkOS on the account site; what each may do is the key's own abilities (ADR `261125-183122`, amendment of 2026-12-22). The rest of this section is the plan as written.
 
 **One home: DorkOS Publish.** Every published page lives on DorkOS Publish, on its owner's account, and stays up while the person's DorkOS sleeps. An install publishes when it holds a key for an account on DorkOS Publish, set by a person in Settings and kept as a credential (`publishing_unavailable` otherwise, §8.4). In the first stage keys are given out by hand to our own accounts, one for each account; the service's operator holds one switch that ends a key, and one that takes a page or an account down. Sign-in with the hosted account replaces keys in the second stage. Sign-up from outside waits for the abuse controls of ADR rule 11: a card on file, a way to report every page, scanning, and the switches above.
 
