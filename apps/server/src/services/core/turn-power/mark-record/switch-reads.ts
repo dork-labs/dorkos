@@ -124,9 +124,11 @@ function entryOf(sessionId: string): SwitchRead | undefined | 'unreadable' {
 }
 
 /**
- * Whether the switch let a read through in this chat's current read record, or, with no chat
- * named, in any of the agent's (a row no agent was resolved for counts for every agent). `true`
- * when the record cannot be read.
+ * Whether the switch let a read through in this chat's current read record, or in any of the
+ * agent's chats, named or not (a row no agent was resolved for counts for every agent). Agent-wide
+ * on purpose: a hand-off's seat turn carries nothing from a read let through at Don’t ask, so the
+ * seat's own post is held only because its agent's drafting chat read it. `true` when the record
+ * cannot be read.
  *
  * @param sessionId - The chat, by its first id, when known.
  * @param agentPath - The agent's home, from its verified identity.
