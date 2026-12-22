@@ -3,6 +3,7 @@ import {
   autoMoveWord,
   trustedSourceWord,
   chatModeWord,
+  ownerMadeWord,
   type PermissionHistoryEntry,
   type PermissionUndoSkip,
   type UndoPermissionChangeResponse,
@@ -34,6 +35,7 @@ export interface PermissionHistoryProps {
 function valueWord(value: string | null, change: PermissionUndoSkip['change']): string {
   if (change.key.kind === 'chat') return chatModeWord(value);
   if (change.key.kind === 'account') return autoMoveWord(value);
+  if (change.key.kind === 'owner-made') return ownerMadeWord(value);
   if (change.key.kind === 'trusted-source') return trustedSourceWord(value);
   if (value === null) return change.target.kind === 'agent' ? 'the default' : 'the preset';
   switch (change.key.kind) {

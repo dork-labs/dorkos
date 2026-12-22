@@ -17,7 +17,8 @@
  * now, which joins the running turn, `dork:` links, which open nothing, and
  * an agent's memory tidy, which has never run.
  * Heartbeats, a hub's computers, the spend limit, a connected app's
- * writes-back switch and the work graph's reads come from their own mocks.
+ * writes-back switch, the work graph's reads and the agents a person made
+ * come from their own mocks.
  *
  * @module test-utils/mock-transport-slices
  */
@@ -33,6 +34,7 @@ import { createMockConnectorSpendingTransport } from './mock-connector-spending-
 import { createMockConnectorWritesBackTransport } from './mock-connector-writes-back-transport.js';
 import { createMockConnectorAgentAllowanceTransport } from './mock-connector-agent-allowance-transport.js';
 import { createMockWorkGraphTransport } from './mock-work-graph-transport.js';
+import { createMockOwnerMadeTransport } from './mock-owner-made-transport.js';
 
 /** The methods {@link transportSliceMocks} covers. */
 type SliceMethods =
@@ -132,9 +134,11 @@ export function transportSliceMocks(): Pick<Transport, SliceMethods> &
   ReturnType<typeof createMockConnectorSpendingTransport> &
   ReturnType<typeof createMockConnectorWritesBackTransport> &
   ReturnType<typeof createMockConnectorAgentAllowanceTransport> &
-  ReturnType<typeof createMockWorkGraphTransport> {
+  ReturnType<typeof createMockWorkGraphTransport> &
+  ReturnType<typeof createMockOwnerMadeTransport> {
   return {
     ...createMockWorkGraphTransport(),
+    ...createMockOwnerMadeTransport(),
     ...createMockConnectorSpendingTransport(),
     createSessionLocation: vi.fn().mockResolvedValue({ id: 'test-location' }),
     allocateSession: vi.fn(async (source: Parameters<Transport['allocateSession']>[0]) => ({

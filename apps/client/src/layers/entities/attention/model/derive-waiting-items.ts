@@ -96,6 +96,8 @@ export interface WaitingQueueSources {
   browserHandoffId?: string | null;
   /** Security fixes on offer for installed packages (DOR-3069). Optional, like the others. */
   securityUpdates?: readonly SecurityUpdateNotice[];
+  /** The one-time "Which of these agents did you make?" question is open. */
+  ownerMadeQuestion?: boolean;
 }
 
 /**
@@ -145,6 +147,10 @@ export function deriveWaitingItems(sources: WaitingQueueSources): WaitingItem[] 
       id: `security-update:${update.installPath ?? update.packageName}:${update.latestVersion}`,
       kind: 'security-update',
     });
+  }
+
+  if (sources.ownerMadeQuestion) {
+    items.push({ id: 'owner-made-question', kind: 'owner-made-question' });
   }
 
   if (sources.browserHandoffId) {

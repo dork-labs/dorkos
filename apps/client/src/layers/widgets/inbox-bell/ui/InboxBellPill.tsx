@@ -83,6 +83,7 @@ export function InboxBellPill({
     <motion.button
       type="button"
       data-testid="inbox-bell"
+      data-inbox-trigger=""
       data-tone={tone}
       aria-label={label}
       initial={{ opacity: 0, scale: 0.9 }}
