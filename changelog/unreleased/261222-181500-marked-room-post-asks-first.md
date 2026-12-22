@@ -3,6 +3,7 @@ covers:
   - 'feat(rooms): a post into a room with people outside the team asks first after outside words (fewer asks)'
   - "fix(heartbeats): a marked beat's room raise to a room with outsiders goes to its next report (fewer asks)"
   - "fix(heartbeats): a marked beat's room raise to a room with outsiders is left out, not moved (fewer asks)"
+  - 'fix(heartbeats): a left-out room raise is recorded once end_beat is accepted, and not counted (fewer asks)'
 ---
 
 ### Changed

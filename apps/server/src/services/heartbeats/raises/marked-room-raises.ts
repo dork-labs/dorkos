@@ -32,7 +32,8 @@ export interface MarkedRaisePort {
 }
 
 /**
- * The raises without any room raise a marked beat may not post.
+ * The raises without any room raise a marked beat may not post, and how many were left out. The
+ * caller records each one left out once `end_beat` is accepted (`port.refused`).
  *
  * @param input - The `end_beat` input.
  * @param turn - The beat turn ending.
@@ -42,15 +43,13 @@ export function holdMarkedRoomRaises(
   input: EndBeatInput,
   turn: BeatTurnRef,
   port: MarkedRaisePort | undefined
-): EndBeatInput {
-  if (!input.raises?.some((raise) => raise.rung === 'room')) return input;
-  if (port && !port.readOutsideWords(turn.sessionId, turn.agentPath)) return input;
-  const raises = input.raises.filter((raise) => {
-    if (raise.rung !== 'room' || teamOnlyRoom(raise.roomId, port)) return true;
-    port?.refused(turn);
-    return false;
-  });
-  return { ...input, raises };
+): { input: EndBeatInput; leftOut: number } {
+  if (!input.raises?.some((raise) => raise.rung === 'room')) return { input, leftOut: 0 };
+  if (port && !port.readOutsideWords(turn.sessionId, turn.agentPath)) return { input, leftOut: 0 };
+  const raises = input.raises.filter(
+    (raise) => raise.rung !== 'room' || teamOnlyRoom(raise.roomId, port)
+  );
+  return { input: { ...input, raises }, leftOut: input.raises.length - raises.length };
 }
 
 /** Whether a room is judged team-only; a room that cannot be judged is not. */

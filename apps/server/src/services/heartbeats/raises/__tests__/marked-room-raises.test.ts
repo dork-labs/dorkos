@@ -1,6 +1,6 @@
 /**
- * A marked beat's room raises go to the next report when the room has anyone outside the team in
- * it, with the refusal on the record (spec `fewer-asks` §8.2.1); a team-only room, and any room
+ * A marked beat's room raises are left out when the room has anyone outside the team in it, and
+ * counted so the caller records each (spec `fewer-asks` §8.2.1); a team-only room, and any room
  * from a clean beat, take them as before.
  */
 import { afterEach, describe, expect, it } from 'vitest';
@@ -64,18 +64,13 @@ describe("a marked beat's room raises (fewer asks §8.2.1)", () => {
     capture();
     await beat('beat-marked', true);
     const held = holdMarkedRoomRaises(INPUT, { sessionId: 'beat-marked', agentPath: AGENT }, PORT);
-    expect(held.raises).toEqual([
+    expect(held.input.raises).toEqual([
       { text: 'Team news.', rung: 'room', roomId: 'r-team' },
       { text: 'For the report.', rung: 'report' },
     ]);
-    expect(rows).toEqual([
-      expect.objectContaining({
-        kind: 'refusal',
-        action: 'heartbeat.end_beat',
-        gate: 'room-raise',
-        outcome: 'refused',
-      }),
-    ]);
+    expect(held.leftOut).toBe(1);
+    // Recorded by `end_beat` once it is accepted, not here.
+    expect(rows).toEqual([]);
   });
 
   it('holds every room raise when no room, or no mark, can be read', async () => {
@@ -90,7 +85,8 @@ describe("a marked beat's room raises (fewer asks §8.2.1)", () => {
     };
     for (const port of [undefined, failing]) {
       const held = holdMarkedRoomRaises(INPUT, turn, port);
-      expect(held.raises).toEqual([{ text: 'For the report.', rung: 'report' }]);
+      expect(held.input.raises).toEqual([{ text: 'For the report.', rung: 'report' }]);
+      expect(held.leftOut).toBe(2);
     }
   });
 
@@ -98,7 +94,7 @@ describe("a marked beat's room raises (fewer asks §8.2.1)", () => {
     capture();
     await beat('beat-clean', false);
     const held = holdMarkedRoomRaises(INPUT, { sessionId: 'beat-clean', agentPath: AGENT }, PORT);
-    expect(held).toBe(INPUT);
+    expect(held).toEqual({ input: INPUT, leftOut: 0 });
     expect(rows).toEqual([]);
   });
 });

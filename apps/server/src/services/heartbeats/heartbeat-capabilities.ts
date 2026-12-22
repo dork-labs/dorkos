@@ -154,16 +154,14 @@ export const heartbeatDomain: CapabilityDomain = {
         }
         const checked = resolveRecipients(input);
         if ('ok' in checked) return checked;
-        const held = holdMarkedRoomRaises(
-          checked,
-          { sessionId: context.sessionId ?? '', agentPath: context.identity?.agentPath },
-          markedRaisePort
-        );
-        const ended = endBeatTurn(context.sessionId, held);
+        const turn = { sessionId: context.sessionId ?? '', agentPath: context.identity?.agentPath };
+        const held = holdMarkedRoomRaises(checked, turn, markedRaisePort);
+        const ended = endBeatTurn(context.sessionId, held.input);
         if (!ended.ok) {
           return { ok: false as const, code: ended.code, error: REFUSALS[ended.code] };
         }
-        return { ok: true as const, raises: input.raises?.length ?? 0 };
+        for (let at = 0; at < held.leftOut; at += 1) markedRaisePort?.refused(turn);
+        return { ok: true as const, raises: held.input.raises?.length ?? 0 };
       },
     }),
     heartbeatStatusCapability,

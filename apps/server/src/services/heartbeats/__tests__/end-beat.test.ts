@@ -187,7 +187,14 @@ describe("a marked beat's room raises (fewer asks §8.2.1)", () => {
     const marked = port(true);
     setMarkedRaisePort(marked);
     registerBeatTurn('beat-chat', { agentId: 'agent-juno', beatId: 'b1', messageId: 'm1' });
-    await endBeat('beat-chat', { summary: 'Checked.', raises });
+    // Refused, so nothing is left out yet and nothing is recorded.
+    const report = { summary: 'Checked.', raises, report: 'Not a report beat.' };
+    expect(await endBeat('beat-chat', report)).toMatchObject({ code: 'NOT_A_REPORT_BEAT' });
+    expect(marked.refused).not.toHaveBeenCalled();
+    expect(await endBeat('beat-chat', { summary: 'Checked.', raises })).toEqual({
+      ok: true,
+      raises: 1,
+    });
     expect(liveBeatTurn('beat-chat')?.ended?.raises).toEqual([raises[1]]);
     expect(marked.refused).toHaveBeenCalledTimes(1);
   });
