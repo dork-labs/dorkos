@@ -24,7 +24,7 @@ export {
   MEMORY_NOTE_MAX_CHARS,
   MEMORY_NOTES_DIR_NAME,
 } from './constants.js';
-export { applyMemoryOp } from './ops.js';
+export { LINE_BREAK, applyMemoryOp } from './ops.js';
 export {
   NOTES_PAGE_SIZE,
   NOTE_READ_MAX_CHARS,
@@ -48,6 +48,7 @@ export {
 } from './store.js';
 export {
   isDeletionOnly,
+  isStampSource,
   looksLikeStamp,
   normalizeForStampCheck,
   parseNoteLine,

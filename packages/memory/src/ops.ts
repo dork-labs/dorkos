@@ -20,7 +20,13 @@ import {
 } from '@dorkos/shared/memory-tidy';
 
 import { renderProvenanceSuffix } from './provenance.js';
-import { isDeletionOnly, looksLikeStamp, parseNoteLine } from './stamps.js';
+import {
+  isDeletionOnly,
+  isStampSource,
+  looksLikeStamp,
+  parseNoteLine,
+  renderStamp,
+} from './stamps.js';
 
 /**
  * Every character that ends a line for a reader.
@@ -80,7 +86,8 @@ export function applyMemoryOp(content: string, op: MemoryWriteOp): string {
       const at = findEditable(content, op.oldText);
       assertStampUntouched(content, at, at + op.oldText.length, op.oldText);
       if (op.markedTurn) assertMarkedTurnMay(content, at, op.oldText, op.text);
-      return normalizeTail(content.slice(0, at) + op.text + content.slice(at + op.oldText.length));
+      const next = content.slice(0, at) + op.text + content.slice(at + op.oldText.length);
+      return normalizeTail(op.stampSources ? addStampSources(next, at, op.stampSources) : next);
     }
     case 'remove': {
       const at = findEditable(content, op.oldText);
@@ -116,6 +123,27 @@ function assertMarkedTurnMay(
   const line = content.slice(lineStart, lineEnd === -1 ? content.length : lineEnd);
   if (parseNoteLine(line)?.allOutsider !== true) throw new MemoryHeldError('clean-note');
   if (next !== null && !isDeletionOnly(oldText, next)) throw new MemoryHeldError('adds-words');
+}
+
+/**
+ * Add sources to the stamp of the note holding `at`: how a pending edit from a marked turn keeps
+ * that turn's stamp once applied (spec `fewer-asks` §8.3). The note's own sources stay, so the
+ * stamp names every place its words came from.
+ *
+ * @param content - The memory after the edit.
+ * @param at - Where the edit's new text starts.
+ * @param sources - The sources to add, each a stamp source.
+ * @throws {MemoryHeldError} When a source is not one, or the edit is not inside a note's line.
+ */
+function addStampSources(content: string, at: number, sources: readonly string[]): string {
+  if (!sources.every(isStampSource)) throw new MemoryHeldError('clean-note');
+  const lineStart = content.lastIndexOf('\n', Math.max(at - 1, 0)) + 1;
+  const lineEnd = content.indexOf('\n', at);
+  const end = lineEnd === -1 ? content.length : lineEnd;
+  const parsed = parseNoteLine(content.slice(lineStart, end));
+  if (!parsed || parsed.body === '') throw new MemoryHeldError('clean-note');
+  const line = `- ${parsed.body} ${renderStamp([...parsed.sources, ...sources])}`;
+  return content.slice(0, lineStart) + line + content.slice(end);
 }
 
 /**
