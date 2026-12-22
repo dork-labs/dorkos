@@ -84,6 +84,10 @@ describe('outsideTextSourceOf', () => {
       expect(outsideTextSourceOf('claude-code', 'Read', alias, own)).toMatchObject({
         place: 'room-attachments',
       });
+      // A search of the own folder that reaches those attachments is no own-folder read.
+      expect(
+        outsideTextSourceOf('claude-code', 'Grep', { pattern: 'x', path: own }, own)
+      ).not.toMatchObject({ place: 'own-folder-in-temp' });
     } finally {
       rmSync(own, { recursive: true, force: true });
     }

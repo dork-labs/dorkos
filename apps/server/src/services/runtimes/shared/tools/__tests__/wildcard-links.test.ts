@@ -150,8 +150,16 @@ describe("a wildcard over an agent's own folder under the home", () => {
     expect(marks('cat **/*.md')).toBe(false);
     mkdirSync(path.join(project, '.cache', 'dl'), { recursive: true });
     expect(marks('cat */x')).toBe(false);
-    // A word that only names an option sets nothing.
-    expect(marks('rg dotglob src')).toBe(false);
+    // A word that only names an option, or text that looks like a flag, sets nothing.
+    for (const command of [
+      'rg dotglob src',
+      'rg -n dotglob scripts/check.sh',
+      "rg -n 'BASHOPTS' apps",
+      "jq '.options[0].name' package.json",
+      "git commit -m 'docs: link [ADR](decisions/261124-Decision.md)'",
+    ]) {
+      expect(marks(command)).toBe(false);
+    }
     for (const command of [
       'shopt -s dotglob; cat */x',
       'GLOBIGNORE=q; cat */x',

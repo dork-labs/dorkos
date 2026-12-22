@@ -264,9 +264,11 @@ function fileSource(toolName: string, input: unknown, cwd: string | undefined): 
     own !== undefined &&
     !room &&
     named.length > 0 &&
-    named.every(
-      (one) => !outsideFileTests({ cwd: cwd!, agentHome: cwd!, ownInTempIsOwn: true }).holds(one)
-    );
+    named.every((one) => {
+      const tests = outsideFileTests({ cwd: cwd!, agentHome: cwd!, ownInTempIsOwn: true });
+      // A search reads below its root: what it may reach there counts, not only the root.
+      return /grep|search/i.test(toolName) ? !tests.searchReaches(one) : !tests.holds(one);
+    });
   const place = room ? 'room-attachments' : onlyOwn ? OWN_IN_TEMP : namedPlace;
   // A link into a room's attachments is read as the attachments it reaches.
   const reached = place ?? (real ? outsideFilePlaceIn(real) : undefined);

@@ -10,6 +10,7 @@ covers:
   - 'fix(turn-power): a .. after a link is taken on disk however it is spelled, and naming an own folder reads only what is named (fewer asks)'
   - 'fix(turn-power): an own folder under a temp folder reads as temp does (fewer asks)'
   - 'fix(turn-power): one walk allowance per call, more ways to open hidden names, and an own-folder-in-temp record only when the own folder alone marked (fewer asks)'
+  - 'fix(turn-power): a repo-wide wildcard walks within its time, and the hidden-name check reads only settings (fewer asks)'
 ---
 
 ### Changed
