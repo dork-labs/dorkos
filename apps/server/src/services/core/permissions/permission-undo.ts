@@ -46,6 +46,7 @@ import {
 } from './permission-values.js';
 import { chatModeNow, setChatsBack } from './existing-chats-raise.js';
 import { autoMoveFlagNow, setAutoMoveFlagsBack } from './kept-from-auto-moves.js';
+import { ownerMadeNow, setOwnerMadeBack } from './owner-made-writes.js';
 import { setTrustedSourcesBack, trustedSourceNow } from './trusted-source-writes.js';
 
 /** What the service lends an Undo. */
@@ -176,6 +177,9 @@ export async function undoPermissionChange(
   const currentOf = (change: PermissionChange): string | null | 'gone' => {
     if (change.key.kind === 'chat') return chatModeNow(change.key.sessionId);
     if (change.key.kind === 'account') return autoMoveFlagNow(change.key.accountId);
+    if (change.key.kind === 'owner-made') {
+      return change.target.kind === 'agent' ? ownerMadeNow(change.target.agentId) : 'gone';
+    }
     if (change.key.kind === 'trusted-source') return trustedSourceNow(change.key.entry);
     if (change.target.kind === 'default') {
       switch (change.key.kind) {
@@ -280,6 +284,7 @@ export async function undoPermissionChange(
   const agentNext = new Map<string, AgentPermissions>();
   const chatsBack: PermissionChange[] = [];
   const accountsBack: PermissionChange[] = [];
+  const ownerMadeBack: PermissionChange[] = [];
   const trustedBack: PermissionChange[] = [];
   const setKey = (
     record: Record<string, PermissionState>,
@@ -297,6 +302,10 @@ export async function undoPermissionChange(
       }
       if (change.key.kind === 'account') {
         accountsBack.push(change);
+        continue;
+      }
+      if (change.key.kind === 'owner-made') {
+        ownerMadeBack.push(change);
         continue;
       }
       if (change.key.kind === 'trusted-source') {
@@ -438,9 +447,10 @@ export async function undoPermissionChange(
   }
   const chats = await setChatsBack(chatsBack);
   const flags = setAutoMoveFlagsBack(accountsBack);
+  const marks = setOwnerMadeBack(ownerMadeBack, writer);
   const trusted = setTrustedSourcesBack(trustedBack);
-  changes.push(...chats.made, ...flags.made, ...trusted.made);
-  skipped.push(...chats.skipped, ...flags.skipped, ...trusted.skipped);
+  changes.push(...chats.made, ...flags.made, ...marks.made, ...trusted.made);
+  skipped.push(...chats.skipped, ...flags.skipped, ...marks.skipped, ...trusted.skipped);
 
   await ctx.record({
     changes,
