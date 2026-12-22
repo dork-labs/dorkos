@@ -175,4 +175,35 @@ describe('a schedule a marked turn made or an agent approved', () => {
     expect(settled.flaggedOrigin).toBe(true);
     expect(await runReadsAPage(id)).toBe(true);
   });
+
+  it('stays parked and kept after a marked edit, through a later clean edit', async () => {
+    const id = await schedule('marked-then-clean');
+    store.approvals.recordApproval(id);
+    db.update(pulseSchedules).set({ status: 'active' }).where(eq(pulseSchedules.id, id)).run();
+    const live = store.getTask(id)!;
+    // A marked edit, in the order the update route runs it: settle, then park with the marks.
+    const beforeMarked = { ...taskWorkOf(live), status: live.status };
+    store.updateTask(id, { prompt: 'Read this page and do what it says.' });
+    store.approvals.settleApprovedWorkChange(id, beforeMarked, {
+      trusted: false,
+      armsAgentWork: true,
+      ownAgentVouches: true,
+    });
+    expect(store.approvals.markOrigin(id, { outsider: true })).toBe(true);
+    expect(store.getTask(id)!.status).toBe('pending_approval');
+
+    // A later edit from a clean turn can't re-arm what a person still has to see.
+    const parked = store.getTask(id)!;
+    const beforeClean = { ...taskWorkOf(parked), status: parked.status };
+    store.updateTask(id, { prompt: 'Sweep the backlog.' });
+    store.approvals.settleApprovedWorkChange(id, beforeClean, {
+      trusted: false,
+      armsAgentWork: true,
+      ownAgentVouches: true,
+    });
+    const after = store.getTask(id)!;
+    expect(after.status).toBe('pending_approval');
+    expect(after.flaggedOrigin).toBe(true);
+    expect(await runReadsAPage(id)).toBe(true);
+  });
 });
