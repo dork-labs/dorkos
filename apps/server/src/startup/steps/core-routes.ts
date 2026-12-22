@@ -58,6 +58,7 @@ import {
   createPermissionService,
   seedPersonSetOnBoot,
 } from '../../services/core/permissions/index.js';
+import { ownerMadeRecord } from '../../services/core/owner-made.js';
 import {
   setOnAgentCreated,
   type CreatedAgentInfo,
@@ -633,11 +634,12 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
       })
       .catch(() => undefined);
   }
-  // An agent that leaves is forgotten by both records, so a later folder
-  // reusing its id is screened as the newcomer it is.
+  // An agent that leaves is forgotten by these records, so a later folder
+  // reusing its id is screened as the newcomer it is, and is not owner-made.
   refs.meshCore?.onUnregister((agentId) => {
     arrivalRecord.clear(agentId);
     void permissionObserver.forget(agentId);
+    ownerMadeRecord()?.forget(agentId);
   });
   deps.permissions = { permissions: permissionService };
   mountedRouters.push('permissions');

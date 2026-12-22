@@ -115,6 +115,9 @@ const NOT_GATES: Record<string, string> = {
   'services/core/permissions/chat-launch-marks.ts': 'computes a room launch’s marks',
   'services/core/operator/config-write.ts': 'stamps the mark on the config row',
   'services/core/operator/outside-words/outside-words-turn.ts': 'the check two gates ask',
+  'routes/agents.ts': 'a marked agent’s new agent is made, only not recorded as owner-made',
+  'services/core/operator/agent-tools/create-agent-tool.ts':
+    'a marked turn’s new agent is made, only not recorded as owner-made',
   'services/heartbeats/beat-cycle.ts': 'carries a beat’s marks into its launch',
   'services/runtimes/claude-code/turn-permission.ts': 'the hold predicate the hooks ask',
   'services/runtimes/claude-code/folder-settings/own-folder-open.ts': 'own-folder setup decision',

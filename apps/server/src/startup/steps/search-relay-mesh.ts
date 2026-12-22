@@ -41,6 +41,7 @@ import {
 import { setRunAgentResolver } from '../../services/session/turn-port/index.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { ensureDorkBot } from '../../services/mesh/ensure-dorkbot.js';
+import { ownerMadeRecord } from '../../services/core/owner-made.js';
 import {
   migrateRoomTranscripts,
   frozenRoomWorktrees,
@@ -322,7 +323,10 @@ export async function startSearchRelayAndMesh(
 
     // Ensure DorkBot system agent exists (non-fatal)
     try {
-      await ensureDorkBot(refs.meshCore, dorkHome);
+      // A DorkBot minted now is DorkOS's own (spec `fewer-asks` §7.3).
+      await ensureDorkBot(refs.meshCore, dorkHome, (agentId, folder) =>
+        ownerMadeRecord()?.recordCreation(agentId, { kind: 'dorkos' }, folder)
+      );
     } catch (err) {
       logger.warn('[Mesh] Failed to ensure DorkBot system agent', logError(err));
     }
