@@ -428,7 +428,7 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
           emit: () => {},
         };
         expectCatalog(await catalog!.execute(CATALOG_INPUT, context));
-        const settings = (name: string, args: Record<string, unknown>) => {
+        const settings = (name: string, args: Record<string, string>) => {
           const tool = assembly.registry.search(name).find((row) => row.name === name);
           expect(tool).toBeDefined();
           return tool!.execute(args, context);

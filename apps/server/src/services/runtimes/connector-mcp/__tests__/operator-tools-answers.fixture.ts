@@ -21,7 +21,7 @@ export const OPERATOR_TOOL_NAMES: readonly string[] = [
 ];
 
 /** Call one tool through the runtime's own transport. */
-export type OperatorCall = (name: string, args: Record<string, unknown>) => Promise<unknown>;
+export type OperatorCall = (name: string, args: Record<string, string>) => Promise<unknown>;
 
 function textOf(result: unknown): { isError?: boolean; text: string } {
   const answer = result as { isError?: boolean; content: Array<{ text: string }> };
