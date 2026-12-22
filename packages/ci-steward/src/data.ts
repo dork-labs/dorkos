@@ -346,7 +346,7 @@ export function gateKey(gate: string, event: string): string {
  * — and counting them would move numbers that describe what merging costs.
  *
  * For a gate that runs on NOTHING BUT a schedule, the canary events are its
- * whole population. `wf.merge-tail.arm`, `wf.evals.structural`,
+ * whole population. `wf.merge-tail.arm`, `wf.check-evals.structural`,
  * `wf.codeql.analyze` and `wf.ci-steward.collect` are all of that shape, and
  * dropping them outright would make `headroom` — the tripwire that catches a
  * job about to be killed by its own timeout — blind to every one of them.

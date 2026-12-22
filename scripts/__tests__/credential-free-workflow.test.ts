@@ -352,7 +352,7 @@ describe('credential-free-build workflow', () => {
   // first-run (copy-spec-drift moved into typecheck, DOR-4937). check-app-frame-browser.yml and the Windows
   // check-harness-windows.yml install in one each, and so does every job that used
   // setup-node's `cache: pnpm` on a pull request or merge group until ledger
-  // 261117-141554 (evals.yml has two).
+  // 261117-141554 (check-evals.yml has two).
   //
   // The image is read in a step, never as `${{ env.ImageOS }}`: the `env`
   // context only holds variables a workflow sets, not the runner's own, so that
@@ -389,7 +389,7 @@ describe('credential-free-build workflow', () => {
       ['.github/workflows/desktop-renderer.yml', 1, 0],
       ['.github/workflows/desktop-smoke.yml', 1, 1],
       ['.github/workflows/docs-openapi-check.yml', 1, 0],
-      ['.github/workflows/evals.yml', 2, 2],
+      ['.github/workflows/check-evals.yml', 2, 2],
       ['.github/workflows/lint.yml', 1, 1],
       ['.github/workflows/scripts-test.yml', 1, 1],
       ['.github/workflows/check-site-build.yml', 1, 0],

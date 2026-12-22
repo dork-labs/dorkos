@@ -192,12 +192,12 @@ gates:
     source: .github/workflows/docs-openapi-check.yml
     purpose: Fails when the committed OpenAPI spec, the generated API reference or the generated API client has drifted from the Zod schemas.
 
-  # --- evals.yml ---
-  - id: wf.evals.structural
-    source: .github/workflows/evals.yml
+  # --- check-evals.yml ---
+  - id: wf.check-evals.structural
+    source: .github/workflows/check-evals.yml
     purpose: Runs the credential-free agent eval suites in test mode, daily and on PRs labelled run-evals.
-  - id: wf.evals.credentialed
-    source: .github/workflows/evals.yml
+  - id: wf.check-evals.credentialed
+    source: .github/workflows/check-evals.yml
     purpose: Runs the credentialed eval suite against a real model on manual dispatch, under a hard spend ceiling.
 
   # --- check-harness-windows.yml ---

@@ -66,7 +66,7 @@ describe('which runs are canary results', () => {
     // pipeline healthy on the strength of the run that said so.
     const runs = [
       run({ path: '.github/workflows/ci-steward.yml', event: 'schedule' }),
-      run({ path: '.github/workflows/evals.yml', event: 'schedule' }),
+      run({ path: '.github/workflows/check-evals.yml', event: 'schedule' }),
       run({ path: '.github/workflows/codeql.yml', event: 'schedule' }),
       // The same suite, on the merge path: the queue's leg is not the canary.
       run({
