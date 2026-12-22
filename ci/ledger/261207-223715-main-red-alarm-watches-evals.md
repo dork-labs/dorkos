@@ -4,7 +4,7 @@ title: The red-main alarm watches the nightly Evals run, by its schedule runs on
 kind: incident-fix
 status: proposed
 actor: agent
-gates: [wf.main-red-alarm.poll, wf.red-budget.measure]
+gates: [wf.ci-main-red-alarm.poll, wf.red-budget.measure]
 prs: []
 hypothesis:
   metric: tracked.unalarmed-red-stretches

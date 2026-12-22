@@ -9,7 +9,7 @@ set -uo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 SCRIPT=$repo_root/scripts/main-red-alarm.sh
-WORKFLOW=$repo_root/.github/workflows/main-red-alarm.yml
+WORKFLOW=$repo_root/.github/workflows/ci-main-red-alarm.yml
 tmp=$(mktemp -d -t main-red-alarm-test.XXXXXX)
 trap 'rm -rf "$tmp"' EXIT
 pass=0

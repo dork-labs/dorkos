@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fixture suite for scripts/rolling-bisect.sh `sweep` and rolling-bisect.yml's
+# Fixture suite for scripts/rolling-bisect.sh `sweep` and ci-rolling-bisect.yml's
 # schedule (Dec 1): a bisect run's completion wakes nothing, so the schedule
 # finds a bisect whose newest bisect run finished with no decision recorded,
 # and resumes it through the same path as a manual dispatch with the run id.
@@ -12,7 +12,7 @@ set -uo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 SCRIPT=$repo_root/scripts/rolling-bisect.sh
-WFYML=$repo_root/.github/workflows/rolling-bisect.yml
+WFYML=$repo_root/.github/workflows/ci-rolling-bisect.yml
 tmp=$(mktemp -d -t rolling-bisect-sweep.XXXXXX)
 trap 'rm -rf "$tmp"' EXIT
 pass=0
@@ -186,12 +186,12 @@ check 'an unreadable listing: exit 2' 2 "$rc"
 "$SCRIPT" sweep extra >/dev/null 2>&1
 check 'sweep takes no arguments' 2 "$?"
 
-# --- rolling-bisect.yml's find step, schedule path, run with gh stubbed ---
+# --- ci-rolling-bisect.yml's find step, schedule path, run with gh stubbed ---
 step=$(awk '/- name: Find the run to decide after/ { s = 1 }
   s && /^        run: [|]$/ { r = 1; next }
   r && !/^          / && !/^$/ { exit }
   r' "$WFYML" | sed 's/^          //')
-check 'the find step was read from rolling-bisect.yml' yes "$(grep -q 'rolling-bisect.sh sweep' <<<"$step" && echo yes || echo no)"
+check 'the find step was read from ci-rolling-bisect.yml' yes "$(grep -q 'rolling-bisect.sh sweep' <<<"$step" && echo yes || echo no)"
 mkdir -p "$tmp/ws/scripts" "$tmp/bin"
 cp "$SCRIPT" "$tmp/ws/scripts/rolling-bisect.sh"
 ln -sf "$tmp/gh" "$tmp/bin/gh"
@@ -222,7 +222,7 @@ check 'a manual resume takes the same workflow concurrency group' 'run_id=603 wo
 yml() { awk -v j="  $1:" '$0 == j { s = 1; next } s && /^  [a-z]/ { exit } s' "$WFYML"; }
 names=$(sed -n 's/^    workflows: \[\(.*\)\]$/\1/p' "$WFYML" | tr -d ' ' | tr ',' '\n' | sed 's/$/.yml/' | sort | paste -sd' ' -)
 files=$(sed -n "s/^ROLLING_FILES='\(.*\)'$/\1/p" "$SCRIPT" | tr ' ' '\n' | sort | paste -sd' ' -)
-check 'ROLLING_FILES is rolling-bisect.yml'"'"'s workflows:, as files' "$names" "$files"
+check 'ROLLING_FILES is ci-rolling-bisect.yml'"'"'s workflows:, as files' "$names" "$files"
 for f in $files; do
   check "$f is named ${f%.yml}" "${f%.yml}" "$(sed -n 's/^name: //p' "$repo_root/.github/workflows/$f" | head -n 1)"
 done

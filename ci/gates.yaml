@@ -323,35 +323,35 @@ gates:
     source: .github/workflows/security-verdict.yml
     purpose: After each Claude review run, posts a security-verdict commit status that is success only when the review's Security lens posted a pass for that exact head (DOR-5099), as GitHub Actions or, once pinned, the verdict App from the security-verdict environment; then re-runs that head's finished, unpassed pr-gates runs after a pass (DOR-5119).
 
-  # --- after-merge-alert.yml ---
-  - id: wf.after-merge-alert.alert
-    source: .github/workflows/after-merge-alert.yml
+  # --- ci-after-merge-alert.yml ---
+  - id: wf.ci-after-merge-alert.alert
+    source: .github/workflows/ci-after-merge-alert.yml
     purpose: Never gates a merge. When a push-to-main check fails, comments on the merged PR and opens or updates one issue per failure group, assigned to the author; closes the groups when the check is green again (DOR-5121).
 
-  # --- auto-revert.yml ---
-  - id: wf.auto-revert.decide
-    source: .github/workflows/auto-revert.yml
+  # --- ci-auto-revert.yml ---
+  - id: wf.ci-auto-revert.decide
+    source: .github/workflows/ci-auto-revert.yml
     purpose: Never gates a merge. When a push-to-main check fails, re-runs it once, then decides whether the merge broke it (green on the parent, never a release or revert commit) (DOR-5122).
-  - id: wf.auto-revert.revert
-    source: .github/workflows/auto-revert.yml
+  - id: wf.ci-auto-revert.revert
+    source: .github/workflows/ci-auto-revert.yml
     purpose: Never gates a merge. Opens a revert PR with auto-merge for a merge that broke main, only while the AUTO_REVERT repo variable is on (DOR-5122).
-  # --- rolling-bisect.yml ---
-  - id: wf.rolling-bisect.find
-    source: .github/workflows/rolling-bisect.yml
+  # --- ci-rolling-bisect.yml ---
+  - id: wf.ci-rolling-bisect.find
+    source: .github/workflows/ci-rolling-bisect.yml
     purpose: Never gates a merge. Picks the run the next decision follows - the failed push run, a manual run id (default branch only), or, every 15 minutes, a bisect run that finished with no decision recorded (a bisect run's completion wakes nothing) - and its workflow, whose concurrency group every path then takes (DOR-5122).
-  - id: wf.rolling-bisect.next
-    source: .github/workflows/rolling-bisect.yml
+  - id: wf.ci-rolling-bisect.next
+    source: .github/workflows/ci-rolling-bisect.yml
     purpose: Never gates a merge. When a rolling main run (browser-test) still fails after its re-run, binary-searches the merges since the newest earlier run that was green or passed one of the failing job families (DOR-5579) by dispatching the workflow on each midpoint, at most ceil(log2 N) runs for N <= 16 merges, and records each decision as an artifact so no later run acts on the same bisect run twice (DOR-5122).
-  - id: wf.rolling-bisect.report
-    source: .github/workflows/rolling-bisect.yml
+  - id: wf.ci-rolling-bisect.report
+    source: .github/workflows/ci-rolling-bisect.yml
     purpose: Never gates a merge. Names the bisected merge on its PR and the failure-group issues, or says once why the bisect stopped without one (DOR-5122).
-  - id: wf.rolling-bisect.revert
-    source: .github/workflows/rolling-bisect.yml
+  - id: wf.ci-rolling-bisect.revert
+    source: .github/workflows/ci-rolling-bisect.yml
     purpose: Never gates a merge. Opens a revert PR for the bisected merge through auto-revert.sh's revert path, only while the AUTO_REVERT repo variable is on (DOR-5122).
 
-  # --- main-red-alarm.yml ---
-  - id: wf.main-red-alarm.poll
-    source: .github/workflows/main-red-alarm.yml
+  # --- ci-main-red-alarm.yml ---
+  - id: wf.ci-main-red-alarm.poll
+    source: .github/workflows/ci-main-red-alarm.yml
     purpose: Never gates a merge. Owned by ci-steward. When a required-check workflow's newest completed push run on main is red (for the nightly Evals run, its newest scheduled run), opens one main-red issue per workflow per red stretch, comments after 60 minutes (assigning doriancollier) and then at most every 2 hours, and closes it with the minutes red once that workflow is green on main (DOR-5579); for every other workflow with scheduled runs on main, opens one "main schedule is red" issue naming its owner once its newest 2 schedule runs in a row are red, never escalates it, and closes it once green.
 
   # --- check-thin-pr-shadow.yml ---

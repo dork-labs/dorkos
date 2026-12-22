@@ -7,7 +7,7 @@
 #
 # DOR-5122, under DOR-5098 (Dorian, Nov 23: release fast, fix forward; a bot
 # may revert a merge that turns main red, never the release commit). The
-# decision behind .github/workflows/auto-revert.yml.
+# decision behind .github/workflows/ci-auto-revert.yml.
 #
 # `decide` prints one line:
 #   rerun                 first failure of this run: re-run the failed jobs once,
@@ -21,7 +21,7 @@
 # THE ORDER. A failed push run on main is checked, in order:
 #   1. a push to main, a failure, a real sha; else skip.
 #   2. a ROLLING workflow (ROLLING_WORKFLOWS below): skip rolling, at any
-#      attempt. rolling-bisect.yml owns it from its first failure.
+#      attempt. ci-rolling-bisect.yml owns it from its first failure.
 #   3. release commit, revert commit, no merged PR: skip.
 #   4. parent not green (failure, or no run of its own): skip.
 #   5. attempt 1: rerun.
@@ -34,12 +34,12 @@
 # waited for attempt 2, never started). Re-running it is no fix either: a
 # re-run of an old push run joins its workflow's `gate` concurrency group
 # (same event and ref as a new push run), where it would cancel the pending
-# newest-main run or be cancelled by the next merge. So rolling-bisect.yml
+# newest-main run or be cancelled by the next merge. So ci-rolling-bisect.yml
 # starts on the first failure and re-tests the failing head itself in a
 # dispatched bisect run, which has a concurrency group of its own.
 #
-# ROLLING_WORKFLOWS must match rolling-bisect.yml's `workflows:` and be the
-# workflows after-merge-alert.yml sets ROLLING=1 for. test-auto-revert.sh reads
+# ROLLING_WORKFLOWS must match ci-rolling-bisect.yml's `workflows:` and be the
+# workflows ci-after-merge-alert.yml sets ROLLING=1 for. test-auto-revert.sh reads
 # both files and fails on any drift.
 #
 # facts.json: {attempt, conclusion, event, branch, sha, subject, pr,
@@ -47,7 +47,7 @@
 # `facts` builds it from GitHub reads (GH overrides the binary; REPO defaults to
 # $GITHUB_REPOSITORY, then dork-labs/dorkos). Reads only.
 #
-# `revert` is the one revert path, for auto-revert.yml and rolling-bisect.yml
+# `revert` is the one revert path, for ci-auto-revert.yml and ci-rolling-bisect.yml
 # (whose culprit is a merge main has moved past: ANYWHERE=1). Run in a checkout
 # of main whose origin push credential starts workflows (the merge-tail app
 # token), with GH_TOKEN set. It opens `auto-revert/<sha12>` as a revert PR with
@@ -65,7 +65,7 @@ GH=${GH:-gh}
 REPO=${REPO:-${GITHUB_REPOSITORY:-dork-labs/dorkos}}
 # Workflow names whose push run on main is rolling (one run for several
 # merges), as a JSON array: never re-run or reverted from here. Kept equal to
-# rolling-bisect.yml's `workflows:` by scripts/test-auto-revert.sh.
+# ci-rolling-bisect.yml's `workflows:` by scripts/test-auto-revert.sh.
 ROLLING_WORKFLOWS='["browser-test","test"]'
 
 usage() {

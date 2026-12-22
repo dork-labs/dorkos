@@ -4,7 +4,7 @@ title: rolling-bisect resumes on a schedule, because a bisect run's completion w
 kind: incident-fix
 status: proposed
 actor: agent
-gates: [wf.rolling-bisect.find, wf.rolling-bisect.next]
+gates: [wf.ci-rolling-bisect.find, wf.ci-rolling-bisect.next]
 prs: []
 hypothesis:
   metric: tracked.bisect-stalled-probes
