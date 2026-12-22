@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261221-203718",
+ "file": "ci/ledger/261221-203718-release-postpub-lost-record-and-tag-commit.md",
+ "pr": 5953,
+ "merged_at": "2026-12-21T21:36:40Z",
+ "sha": "ad77053699241ffe501e08f37b07d608eeb013aa",
+ "resolved_at": "2026-12-22T12:31:59.704Z"
+}

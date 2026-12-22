@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261221-213000",
+ "file": "ci/ledger/261221-213000-comparison-freshness-on-schedule.md",
+ "pr": 5960,
+ "merged_at": "2026-12-22T04:36:22Z",
+ "sha": "a576eb47ce242e42c179821c5a0c3a7f3efe5c38",
+ "resolved_at": "2026-12-22T12:31:59.704Z"
+}
