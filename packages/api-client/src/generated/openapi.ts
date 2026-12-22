@@ -5531,7 +5531,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/pages/{pageId}/list": {
+    "/api/pages/{pageId}/list-entries": {
         parameters: {
             query?: never;
             header?: never;

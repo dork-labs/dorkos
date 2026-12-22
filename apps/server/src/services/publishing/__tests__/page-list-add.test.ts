@@ -190,7 +190,7 @@ describe('who may add to a list', () => {
   });
 
   it('is refused to a network sign-in', () => {
-    expect(matchNetworkRefusedRoute('POST', ['/api/pages/p1/list'], false)?.surface).toBe(
+    expect(matchNetworkRefusedRoute('POST', ['/api/pages/p1/list-entries'], false)?.surface).toBe(
       'publishing'
     );
   });

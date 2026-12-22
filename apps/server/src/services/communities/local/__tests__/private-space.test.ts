@@ -72,7 +72,7 @@ describe('the private space on a hub', () => {
     const pageShares = new Set([
       'POST /api/pages/:pageId/unshare',
       'POST /api/pages/:pageId/shared-link',
-      'POST /api/pages/:pageId/list',
+      'POST /api/pages/:pageId/list-entries',
     ]);
     const local = routeCensus.routes.filter(
       (route) => !route.includes('/api/communities/') && !pageShares.has(route)

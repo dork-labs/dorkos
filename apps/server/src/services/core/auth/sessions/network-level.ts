@@ -359,7 +359,7 @@ export const NETWORK_REFUSED_ROUTES: readonly NetworkRefusedRoute[] = [
     surface: 'publishing',
     methods: 'writes',
     pattern:
-      /^\/api\/(?:(?:page-previews|publishing-key)(?:\/|$)|pages(?:\/[^/]+\/(?:versions|password|new-password|shared-link|list))?$)/,
+      /^\/api\/(?:(?:page-previews|publishing-key)(?:\/|$)|pages(?:\/[^/]+\/(?:versions|password|new-password|shared-link|list-entries))?$)/,
     reason: `Publish and share pages and change the DorkOS Publish key ${ON_THE_COMPUTER}`,
   },
   {

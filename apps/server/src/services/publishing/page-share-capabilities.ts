@@ -7,7 +7,7 @@
  * | `page.share_password` | `POST /api/pages/{pageId}/password`     | `page_share_password` |
  * | `page.share_link`     | `POST /api/pages/{pageId}/shared-link`  | `page_share_link`     |
  * | `page.new_password`   | `POST /api/pages/{pageId}/new-password` | `page_new_password`   |
- * | `page.list_add`       | `POST /api/pages/{pageId}/list`         | `page_list_add`       |
+ * | `page.list_add`       | `POST /api/pages/{pageId}/list-entries` | `page_list_add`       |
  * | `page.unshare`        | `POST /api/pages/{pageId}/unshare`      | `page_unshare`        |
  *
  * Security's ruling (Dec 12) sets the shape:
@@ -313,7 +313,7 @@ export const pageListAddCapability = defineCapability({
   approvalSubject: { field: 'pageId', kind: 'page' },
   describeApprovalSubject: (deps, { pageId }) => shareSubject(deps, pageId),
   surfaces: {
-    http: pageDoor('post', '/api/pages/{pageId}/list'),
+    http: pageDoor('post', '/api/pages/{pageId}/list-entries'),
     mcp: shareTool('page_list_add'),
   },
   invoke: async (deps, { pageId, add }, context) => {

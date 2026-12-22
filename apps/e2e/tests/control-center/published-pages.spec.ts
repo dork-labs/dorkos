@@ -66,7 +66,7 @@ async function servePages(
         detail: 'Sharing by link isn’t available yet. A password still works.',
       });
     }
-    if (path === `/api/pages/${PAGE_ID}/list`) {
+    if (path === `/api/pages/${PAGE_ID}/list-entries`) {
       const body = route.request().postDataJSON() as { add: { kind: string; value: string } };
       listAdds.push(body);
       list.push(body.add);

@@ -101621,7 +101621,7 @@
         }
       }
     },
-    "/api/pages/{pageId}/list": {
+    "/api/pages/{pageId}/list-entries": {
       "post": {
         "operationId": "page.list_add",
         "x-stability": "preview",
