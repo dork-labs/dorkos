@@ -1,12 +1,14 @@
 /**
  * Permissions — what this agent may do, where it differs from everyone else
  * (spec `agent-permissions`). The same rows Settings → Permissions shows, at
- * this agent's layer, plus the history of changes that touched it.
+ * this agent's layer, plus the history of changes that touched it. "Made by you"
+ * comes first, after any note that the rows don't apply (spec `fewer-asks`).
  *
  * @module features/profile/ui/pages/PermissionsPage
  */
 import { useCapabilitiesForRuntime } from '@/layers/entities/runtime';
 import {
+  OwnerMadeRow,
   PermissionHistory,
   PermissionList,
   RULES_DONT_HIDE_FOLDER_FILES,
@@ -22,6 +24,7 @@ export function PermissionsPage({ member }: ProfilePageContentProps) {
 
   return (
     <div className="space-y-6">
+      <OwnerMadeRow agentId={member.id} />
       <PermissionList
         scope={{ kind: 'agent', agentId: member.id }}
         // Under Outside text, which still applies: the agent reads outside text with its own tools.

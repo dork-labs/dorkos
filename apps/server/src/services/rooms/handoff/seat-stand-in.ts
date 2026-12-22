@@ -134,6 +134,30 @@ function isTeamMember(core: RoomCore, record: AuthorRecord | undefined): boolean
  * @param roomId - The room.
  */
 export function roomIsTeamOnly(core: RoomCore, roomId: string): boolean {
+  return roomTeamOf(core, roomId) !== null;
+}
+
+/**
+ * {@link roomIsTeamOnly}, and when it is, who counts as the team: the same test on any author, a
+ * member now or not, so a post by someone who has left is judged by who wrote it (spec
+ * `fewer-asks` §8.2.1). `null` when the room is not team-only, or any lookup fails.
+ *
+ * @param core - The room service's shared state.
+ * @param roomId - The room.
+ */
+export function roomTeamOf(core: RoomCore, roomId: string): ((authorId: string) => boolean) | null {
+  if (!teamOnlyNow(core, roomId)) return null;
+  return (authorId) => {
+    try {
+      return isTeamMember(core, core.authors.getMany([authorId]).get(authorId));
+    } catch {
+      return false;
+    }
+  };
+}
+
+/** {@link roomIsTeamOnly}'s check, read now. */
+function teamOnlyNow(core: RoomCore, roomId: string): boolean {
   try {
     if (core.store.getRoom(roomId) === null) return false;
     if (core.bridges.findBridgeByRoom(roomId) !== null) return false;

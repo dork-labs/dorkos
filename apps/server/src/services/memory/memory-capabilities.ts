@@ -442,7 +442,8 @@ export const memoryDomain: CapabilityDomain = {
             if (snapshot.status === 'error') {
               return { ok: false, error: NOTES_READ_FAILED_MESSAGE, code: 'io' as const };
             }
-            // A note saved in a turn that read outside words hands them on (DOR-3969).
+            // A note saved in a turn that read outside words hands them on (DOR-3969). Its stamp
+            // names no source a trusted entry could match, so it stays untrusted (§8.2.1).
             if (snapshot.content.includes(OUTSIDER_PROVENANCE_PHRASE))
               markCallerTurnOutsider(context, { kind: 'memory', tool: 'memory.read' });
             return {

@@ -10,6 +10,7 @@ import { carryFrom } from './seat-carry.js';
 import { joinSeatCarry } from './join-seat-carry.js';
 import {
   parseCarriedHold,
+  parseCarriedTrusted,
   parseCarriedWords,
   parseCeiling,
 } from '../../conversations/chat-messages/chat-message-ceiling.js';
@@ -62,13 +63,15 @@ export function seatMessageBatch(messages: readonly string[]): string {
 
 /** Immutable receipt carry joined with the sender's current restrictions. */
 export function seatCarryOf(row: NewChatMessage): AsideCarry {
-  const outsider = parseCarriedHold(row.ceilingJson);
+  // A seat can't take a trusted-only sender's sources into its history yet: it holds (fewer asks
+  // §8.2 part c).
+  const outsider = parseCarriedHold(row.ceilingJson) || parseCarriedTrusted(row.ceilingJson);
   const permissionCeiling = parseCeiling(row.ceilingJson);
   return joinSeatCarry(
     {
       externalAuthor: outsider,
       ...(outsider ? { outsider: true } : {}),
-      ...(parseCarriedWords(row.ceilingJson) ? { outsideWords: true } : {}),
+      ...(outsider || parseCarriedWords(row.ceilingJson) ? { outsideWords: true } : {}),
       ...(permissionCeiling !== undefined ? { permissionCeiling } : {}),
       ...(permissionCeiling !== undefined &&
       (marksOfCeiling(permissionCeiling).teammate?.length ?? 0) > 0

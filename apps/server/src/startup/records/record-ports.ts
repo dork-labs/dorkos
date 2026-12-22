@@ -27,7 +27,11 @@ import { noteNonBeatMessage } from '../../services/heartbeats/beat-turns.js';
 import { writeComputerNotice } from '../../services/notifications/computer-records/notice-port.js';
 import { markChatTurnOutsideText } from '../../services/record/audit/outside-text-stream.js';
 import { writeTurnMarkedRow } from '../../services/record/audit/turn-marked-rows.js';
-import { setTurnMarkedSink } from '../../services/core/turn-power/mark-record/mark-record.js';
+import {
+  setTurnMarkedSink,
+  setTurnStartedSink,
+} from '../../services/core/turn-power/mark-record/mark-record.js';
+import { writeTurnMemoryContext } from './memory-context-port.js';
 import {
   chatHoldsOutsideText,
   sendingChatHolds,
@@ -178,6 +182,8 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
   setLiveRunRead(liveRunReadOf(() => getRunRecord()?.store));
   // Why each turn was marked, into the audit log (spec `fewer-asks` §5.1).
   setTurnMarkedSink(writeTurnMarkedRow);
+  // What memory context every turn starts with, marked or not (W4).
+  setTurnStartedSink((turn) => void writeTurnMemoryContext(turn));
   // Whether a chat that writes a canvas document held outside words then (§6): the chat send's
   // own rule, unknown chats holding, or the chat holding outside text at all.
   setCanvasWriterHolds(

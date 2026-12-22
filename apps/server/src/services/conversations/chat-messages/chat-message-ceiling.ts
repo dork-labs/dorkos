@@ -18,16 +18,25 @@ import {
   NO_MARKS,
   type TurnMarks,
 } from '../../core/turn-power/turn-marks.js';
-import { marksOf, unknownLevelMarks } from '../../core/turn-power/turn-levels.js';
+import {
+  marksOf,
+  noteCarryJoinedTurn,
+  unknownLevelMarks,
+} from '../../core/turn-power/turn-levels.js';
 import {
   chatReadOutsideWords,
+  everySourcePasses,
+  noteCarriedLaunch,
+  noteTrustedCarry,
   readChatOutsideWords,
   sendingChatHolds,
   sendingChatSources,
+  sourcesPassedUnheld,
 } from '../../core/turn-power/chat-outside-words.js';
 import type { CarriedHoldRead, ReadMarkSource } from '@dorkos/shared/computer-records';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import type { TurnOrigin } from '../../session/origin/turn-origin.js';
+import { parseStoredSources, storedSources } from './sending/carried-source-store.js';
 
 /** What a row stores when its sender's turn carried no teammate's chain. */
 const NO_BOUND = 'none';
@@ -35,46 +44,15 @@ const NO_BOUND = 'none';
 /**
  * The bound a row stores beside its teammate's chain when its sender's turn held a network hold.
  * It names the sources the sending chat ever read when they were recorded (spec `fewer-asks` §8.2,
- * condition 1): a connection by its id, any other source by its kind, never what was read.
+ * condition 1), as trust matches them (`carried-source-store.ts`), never what was read.
  */
 const CARRIED_HOLD = { carriedOutsider: true } as const;
-
-/** The most sources one row stores; a sender past it stores none, which keeps the hold. */
-const MAX_CARRIED_SOURCES = 64;
-
-/** A connection id, as a row may store it. */
-const CONNECTION_ID = /^[\w:.-]{1,200}$/;
-
-/** A source kind a row may store, besides a connector. */
-const STORED_KINDS: ReadonlySet<string> = new Set([
-  'shell-network',
-  'web',
-  'mcp',
-  'file-place',
-  'room',
-  'chat',
-  'memory',
-  'dorkos-tool',
-  'unknown',
-]);
-
-/** A source as a row stores it: its kind, and a connector's connection id. */
-function storedSource(source: ReadMarkSource): { kind: string; connectionId?: string } {
-  return source.kind === 'connector'
-    ? { kind: 'connector', connectionId: source.connectionId }
-    : { kind: source.kind };
-}
 
 /** The hold a row stores: with the sender's sources when they were recorded and fit. */
 function carriedHoldOf(sessionId: string): object {
   const sources = sendingChatSources(sessionId);
-  if (sources === undefined) return CARRIED_HOLD;
-  // As a row stores them: seventy hosts read are one `web` source, never a bare hold.
-  const stored = [
-    ...new Map(sources.map(storedSource).map((one) => [JSON.stringify(one), one])).values(),
-  ];
-  if (stored.length > MAX_CARRIED_SOURCES) return CARRIED_HOLD;
-  return { ...CARRIED_HOLD, sources: stored };
+  const stored = sources === undefined ? undefined : storedSources(sources);
+  return stored === undefined ? CARRIED_HOLD : { ...CARRIED_HOLD, sources: stored };
 }
 
 /**
@@ -82,6 +60,19 @@ function carriedHoldOf(sessionId: string): object {
  * starts is noted as one that read them too. A record, never a cap or a mark: it lowers nothing.
  */
 const CARRIED_WORDS = { carriedWords: true } as const;
+
+/**
+ * The bound a row stores when its sender holds nothing because the owner trusts every source its
+ * chat read (spec `fewer-asks` §8.2 part c): those sources, so the receiver takes them into its
+ * own history and its own sends are judged against the trusted list then. Never a hold or a mark:
+ * it only ever adds sources. A set too large to store keeps the hold instead.
+ */
+function carriedTrustedOf(sessionId: string): object | undefined {
+  const sources = sourcesPassedUnheld(sessionId);
+  if (sources === undefined) return undefined;
+  const stored = storedSources(sources);
+  return stored === undefined ? CARRIED_HOLD : { carriedTrusted: true, sources: stored };
+}
 
 /**
  * What a chat message row stores as its sender's bound (`ceilingJson`): a teammate's chain, the
@@ -117,18 +108,23 @@ export function senderCeilingJson(
   // its agent's other chats (DOR-4698).
   const levelKnown =
     level !== undefined || deps.turnLevelOf(primaryOf(caller.sessionId)) !== undefined;
-  const held = sendingChatHolds(caller.sessionId, levelKnown) || marksHold(atTurnEnd);
+  // A sender whose every read the owner trusts for it now holds nothing (§8.2 part c).
+  const held =
+    sendingChatHolds(caller.sessionId, levelKnown, caller.agentPath) || marksHold(atTurnEnd);
   const flag = held
     ? carriedHoldOf(caller.sessionId)
     : caller.outsideWordsAtTurnEnd === true || chatReadOutsideWords(caller.sessionId)
       ? CARRIED_WORDS
-      : undefined;
+      : carriedTrustedOf(caller.sessionId);
   if (flag === undefined) return JSON.stringify(carried ?? NO_BOUND);
   return JSON.stringify(carried === undefined ? [flag] : [carried, flag]);
 }
 
 /** Whether one stored bound (or list of them) holds an object with `key` set to `true`. */
-function storedFlag(json: string, key: 'carriedOutsider' | 'carriedWords'): boolean {
+function storedFlag(
+  json: string,
+  key: 'carriedOutsider' | 'carriedWords' | 'carriedTrusted'
+): boolean {
   try {
     const value = JSON.parse(json) as unknown;
     return (Array.isArray(value) ? value : [value]).some(
@@ -142,43 +138,112 @@ function storedFlag(json: string, key: 'carriedOutsider' | 'carriedWords'): bool
   }
 }
 
-/** A stored source back as a source, or `undefined` for anything a row could not have stored. */
-function parsedSource(value: unknown): ReadMarkSource | undefined {
-  if (typeof value !== 'object' || value === null) return undefined;
-  const { kind, connectionId } = value as { kind?: unknown; connectionId?: unknown };
-  if (kind === 'connector') {
-    return typeof connectionId === 'string' && CONNECTION_ID.test(connectionId)
-      ? { kind: 'connector', connectionId }
-      : undefined;
-  }
-  return typeof kind === 'string' && STORED_KINDS.has(kind)
-    ? ({ kind } as ReadMarkSource)
-    : undefined;
-}
-
 /**
- * The sources a stored hold names, or `undefined` when it names none that can be read: a row from
- * before they were stored, a sender whose set was not recorded, an empty set, or any entry that
- * does not parse (spec `fewer-asks` §8.2, condition 2).
+ * The sources a stored bound names (a hold's, or a trusted sender's), or `undefined` when it names
+ * none that can be read: a row from before they were stored, a sender whose set was not recorded,
+ * an empty set, or any entry that does not parse (spec `fewer-asks` §8.2, condition 2).
  */
-function storedSources(json: string): readonly ReadMarkSource[] | undefined {
+function boundSources(
+  json: string,
+  key: 'carriedOutsider' | 'carriedTrusted'
+): readonly ReadMarkSource[] | undefined {
   try {
     const value = JSON.parse(json) as unknown;
-    const hold = (Array.isArray(value) ? value : [value]).find(
-      (bound) =>
-        typeof bound === 'object' &&
-        bound !== null &&
-        (bound as Record<string, unknown>).carriedOutsider === true
+    const bound = (Array.isArray(value) ? value : [value]).find(
+      (one) =>
+        typeof one === 'object' && one !== null && (one as Record<string, unknown>)[key] === true
     ) as { sources?: unknown } | undefined;
-    const stored = hold?.sources;
-    if (!Array.isArray(stored) || stored.length === 0 || stored.length > MAX_CARRIED_SOURCES) {
-      return undefined;
-    }
-    const sources = stored.map(parsedSource);
-    return sources.every((source) => source !== undefined) ? sources : undefined;
+    return parseStoredSources(bound?.sources);
   } catch {
     return undefined;
   }
+}
+
+/** A stored row, and the sending agent and receiving chat it names, when it has them. */
+type SentRow = { ceilingJson: string; fromAgentPath?: string; toSessionId?: string };
+
+/** The agent a chat belongs to, as the server holds it; wired with the launch note. */
+type ChatAgentLookup = (sessionId: string) => string | undefined;
+
+/** The receiving chat's agent, for judging a trusted-only row (§7.3); unwired, nobody's. */
+let agentOfChat: ChatAgentLookup | undefined;
+
+/** The agent of a row's receiving chat, from the server's record, or `undefined`. */
+function receiverOf(row: SentRow): string | undefined {
+  try {
+    return row.toSessionId ? agentOfChat?.(row.toSessionId) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A row a trusted-only sender wrote, judged again now, against the trusted list as it is when the
+ * row is read (§8.2.1 option 1), for BOTH agents: every source must pass for its sender and for
+ * the receiving chat's agent, so an agent the owner did not make never takes the list through
+ * another agent's words (§7.3). `passes` when they do; its sources once any does not (read as a
+ * hold with them); `unreadable` when they don't read back (a hold with none); `undefined` for any
+ * other row.
+ */
+function trustedRowNow(
+  row: SentRow
+): 'passes' | 'unreadable' | readonly ReadMarkSource[] | undefined {
+  if (!storedFlag(row.ceilingJson, 'carriedTrusted')) return undefined;
+  const sources = boundSources(row.ceilingJson, 'carriedTrusted');
+  if (sources === undefined) return 'unreadable';
+  const passes =
+    everySourcePasses(sources, row.fromAgentPath) && everySourcePasses(sources, receiverOf(row));
+  return passes ? 'passes' : sources;
+}
+
+/** Whether a row carries a hold now: stored, or a trusted-only row that no longer passes. */
+function rowHoldsNow(row: SentRow): boolean {
+  if (parseCarriedHold(row.ceilingJson)) return true;
+  const trusted = trustedRowNow(row);
+  return trusted !== undefined && trusted !== 'passes';
+}
+
+/**
+ * Take each trusted-only row that still passes into its receiving chat's read history (§8.2 part
+ * c), keyed by the chat, before anything reads that chat again. A row that no longer passes is
+ * read as a hold instead ({@link rowsHoldOf}).
+ *
+ * @param rows - The chat message rows.
+ */
+function takeTrustedSources(rows: readonly SentRow[]): void {
+  for (const row of rows) {
+    if (trustedRowNow(row) !== 'passes') continue;
+    const target = row.toSessionId;
+    const sources = boundSources(row.ceilingJson, 'carriedTrusted');
+    if (target !== undefined && sources !== undefined) noteTrustedCarry(primaryOf(target), sources);
+  }
+}
+
+/**
+ * The dispatcher's launch note (spec `fewer-asks` §8.2): what the launch's carried hold read from,
+ * with trust named for the receiving chat's own agent. Wires how a receiving chat's agent is read,
+ * which every read of a trusted-only row here uses; until then such a row holds.
+ *
+ * @param agentOf - The agent a chat belongs to, as the server holds it.
+ */
+export function carriedLaunchNoteFrom(
+  agentOf: ChatAgentLookup
+): (runtimeMessageId: string, chat: string, read: CarriedHoldRead, besideHold: boolean) => void {
+  agentOfChat = agentOf;
+  return (runtimeMessageId, chat, read, besideHold) =>
+    // The carried row names trust for the chat's own agent, never the folder a turn stands in.
+    noteCarriedLaunch(runtimeMessageId, chat, read, besideHold, safeAgentOf(agentOf, chat));
+}
+
+/**
+ * Note what the rows of a message that joined a chat's running turn carried (a steer): their hold
+ * or outside words, and the sources they passed on with no hold (§8.2).
+ *
+ * @param sessionId - The chat whose turn the message joined.
+ * @param rows - The message's chat message rows.
+ */
+export function noteRowsJoinedTurn(sessionId: string, rows: readonly SentRow[]): void {
+  noteCarryJoinedTurn(sessionId, rowsHoldOf(rows), rowsCarryWords(rows));
 }
 
 /**
@@ -188,16 +253,56 @@ function storedSources(json: string): readonly ReadMarkSource[] | undefined {
  *
  * @param rows - The chat message rows joined behind the queue row.
  */
-export function rowsHoldOf(rows: readonly { ceilingJson: string }[]): CarriedHoldRead {
+export function rowsHoldOf(rows: readonly SentRow[]): CarriedHoldRead {
+  // The one read every launch and steer makes of its rows: a trusted-only row that still passes
+  // holds nothing, and its sources join the receiving chat's history here, before its turn reads
+  // anything, so no path runs the words without them (§8.2 part c).
+  takeTrustedSources(rows);
   if (!rowsCarryHold(rows)) return false;
   const sources: ReadMarkSource[] = [];
   for (const row of rows) {
+    // A trusted-only row whose sources no longer all pass holds with them (§8.2.1 option 1).
+    const trusted = trustedRowNow(row);
+    if (trusted === 'unreadable') return true;
+    if (trusted !== undefined && trusted !== 'passes') {
+      sources.push(...trusted);
+      continue;
+    }
     if (!parseCarriedWords(row.ceilingJson)) continue;
-    const stored = parseCarriedHold(row.ceilingJson) ? storedSources(row.ceilingJson) : undefined;
+    const stored = parseCarriedHold(row.ceilingJson)
+      ? boundSources(row.ceilingJson, 'carriedOutsider')
+      : undefined;
     if (stored === undefined) return true;
     sources.push(...stored);
   }
   return { sources };
+}
+
+/** The source of words a row carries without naming where they came from. */
+const UNNAMED: ReadMarkSource = Object.freeze({ kind: 'unknown' });
+
+/**
+ * Where the words one row carries came from (spec `fewer-asks` §8.2.1): the sources its hold
+ * names, or a trusted-only sender's (§8.2 part c, judged by the reader's check at its own time),
+ * an unknown source for a set that names none or for outside words carried unheld, and nothing
+ * for a row that carries no outside words.
+ *
+ * @param json - The row's `ceilingJson`.
+ */
+export function rowCarriedSources(json: string): readonly ReadMarkSource[] {
+  if (parseCarriedHold(json)) return boundSources(json, 'carriedOutsider') ?? [UNNAMED];
+  if (parseCarriedTrusted(json)) return boundSources(json, 'carriedTrusted') ?? [UNNAMED];
+  return parseCarriedWords(json) ? [UNNAMED] : [];
+}
+
+/**
+ * Whether a stored bound names sources a trusted-only sender passed on with no hold (§8.2 part
+ * c). A route that cannot take them into the receiver's history reads such a row as a hold.
+ *
+ * @param json - The row's `ceilingJson`.
+ */
+export function parseCarriedTrusted(json: string): boolean {
+  return storedFlag(json, 'carriedTrusted');
 }
 
 /**
@@ -269,8 +374,8 @@ export function rowsCeiling(
  *
  * @param rows - The chat message rows joined behind the queue row.
  */
-function rowsCarryHold(rows: readonly { ceilingJson: string }[]): boolean {
-  return rows.some((row) => parseCarriedHold(row.ceilingJson));
+function rowsCarryHold(rows: readonly SentRow[]): boolean {
+  return rows.some(rowHoldsNow);
 }
 
 /**
@@ -278,8 +383,8 @@ function rowsCarryHold(rows: readonly { ceilingJson: string }[]): boolean {
  *
  * @param rows - The chat message rows joined behind the queue row.
  */
-export function rowsCarryWords(rows: readonly { ceilingJson: string }[]): boolean {
-  return rows.some((row) => parseCarriedWords(row.ceilingJson));
+export function rowsCarryWords(rows: readonly SentRow[]): boolean {
+  return rows.some((row) => parseCarriedWords(row.ceilingJson) || rowHoldsNow(row));
 }
 
 /**
@@ -325,3 +430,12 @@ export function mayChatSteer(
  * The origin of the turn a chat message starts.
  */
 export const CHAT_MESSAGE_ORIGIN: TurnOrigin = { kind: 'chat-message' };
+
+/** A chat's agent from the lookup, or `undefined` when it throws. */
+function safeAgentOf(agentOf: ChatAgentLookup, chat: string): string | undefined {
+  try {
+    return agentOf(chat);
+  } catch {
+    return undefined;
+  }
+}

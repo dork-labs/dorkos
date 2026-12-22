@@ -15,13 +15,8 @@ import { filterKickoffHistory } from '@dorkos/shared/kickoff';
 import type { HistoryMessage, PendingInteractionDTO } from '@dorkos/shared/types';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { stopWithRecord } from './sending/recorded-stop.js';
-import { sessionAgentById } from '../../core/agent-identity/session-agent.js';
-import {
-  marksOf,
-  noteCarriedLaunch,
-  noteCarryJoinedTurn,
-  passedOnLevelOf,
-} from '../../core/turn-power/turn-levels.js';
+import { sessionAgentById, sessionAgentNow } from '../../core/agent-identity/session-agent.js';
+import { marksOf, passedOnLevelOf } from '../../core/turn-power/turn-levels.js';
 import {
   describeSessionFor,
   isSessionBusy,
@@ -59,7 +54,12 @@ import {
 import { logError, logger } from '../../../lib/logger.js';
 import type { ChatCaller } from './chat-message-service.js';
 import { ChatMessageService } from './chat-message-service.js';
-import { rowsCarryWords, rowsHoldOf } from './chat-message-ceiling.js';
+import {
+  carriedLaunchNoteFrom,
+  noteRowsJoinedTurn,
+  rowsCarryWords,
+  rowsHoldOf,
+} from './chat-message-ceiling.js';
 import {
   wireRoomSeatMessageLifetime,
   getRoomSeatReports,
@@ -151,7 +151,7 @@ export async function steerChatTurn(
   const landed = result.authorized && result.delivered;
   // What the steering rows carried joins the running chat's sources (Fewer asks §8.2).
   const rows = landed ? (getChatMessageStore()?.listByQueueMessage(messageId) ?? []) : [];
-  if (landed) noteCarryJoinedTurn(sessionId, rowsHoldOf(rows), rowsCarryWords(rows));
+  if (landed) noteRowsJoinedTurn(sessionId, rows);
   return landed;
 }
 
@@ -317,7 +317,7 @@ export function wireChatMessaging(deps: WireChatMessagingDeps): {
   setQueuedChatCeilingResolver((messageId) => service.ceilingForQueuedMessage(messageId));
   setQueuedChatHoldResolver((messageId) => rowsHoldOf(deps.store.listByQueueMessage(messageId)));
   // What a carried hold read from, for the turn seam (spec `fewer-asks` §8.2).
-  setCarriedLaunchNote(noteCarriedLaunch);
+  setCarriedLaunchNote(carriedLaunchNoteFrom(sessionAgentNow));
   setQueuedChatJoiner((fromRowId, toRowId) => {
     for (const row of deps.store.listByQueueMessage(fromRowId)) {
       deps.store.update(row.id, { queueMessageId: toRowId });

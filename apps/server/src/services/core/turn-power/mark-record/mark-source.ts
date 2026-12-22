@@ -28,3 +28,19 @@ export const UNKNOWN_READ_SOURCE: ReadMarkSource = Object.freeze({ kind: 'unknow
 export function sourceKey(source: ReadMarkSource): string {
   return source.kind === 'connector' ? `connector:${source.connectionId}` : source.kind;
 }
+
+/**
+ * One key per source a carried hold's row names (spec `fewer-asks` §8.2, condition 4): a
+ * connection by its id, a shell command or page by the host it reached alone (and a command's
+ * `owner/name`), anything else by its kind. Names only: never a path, a tool's arguments or text.
+ *
+ * @param source - The source.
+ */
+export function carriedSourceKey(source: ReadMarkSource): string {
+  if (source.kind === 'connector') return sourceKey(source);
+  if ((source.kind === 'web' || source.kind === 'shell-network') && source.host) {
+    const repo = source.kind === 'shell-network' && source.repo ? `/${source.repo}` : '';
+    return `${source.kind}:${source.host.toLowerCase()}${repo}`;
+  }
+  return source.kind;
+}

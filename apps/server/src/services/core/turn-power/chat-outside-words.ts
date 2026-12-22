@@ -26,16 +26,20 @@ import {
   bridgedSenderVouched,
   chatHeldStrangerWords,
   chatLaunchedByBinding,
+  chatRanBefore,
   chatRecordKnown,
   lastTurnHeld,
 } from './continuation-hold.js';
 import {
   chatEverReadOutsideText,
+  chatEverTookOutsideWords,
   everSourcesOf,
   type ReadMarkSource,
 } from './live-outsider-turns.js';
 import { recordOnlyReadInTurn, switchLetReadThrough } from './mark-record/switch-reads.js';
 import { startSourcesOf } from './carried-sources.js';
+import { everySourcePasses } from './mark-record/source-blocks.js';
+import { UNKNOWN_READ_SOURCE } from './mark-record/mark-source.js';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { outsideWordsDbReady, readRoomTurnWords } from './outside-words.js';
 import { marksOf } from './turn-levels.js';
@@ -44,6 +48,9 @@ import { marksOf } from './turn-levels.js';
 // writes its refusal through this, and memory its pending edits' rows (§8.3).
 export { recordMarkRefused, recordPendingMemoryEdit } from './mark-record/mark-outcomes.js';
 export { markEventsOf } from './mark-record/mark-record.js';
+// What a message's rows carried, for the chat messages' launch and steer notes (§8.2).
+export { noteCarriedLaunch, noteTrustedCarry } from './carried-sources.js';
+export { everySourcePasses } from './mark-record/source-blocks.js';
 
 /** Launch origins whose every turn is a stranger's: an outside agent, a connected app's event. */
 const OUTSIDE_LAUNCH_ORIGINS: ReadonlySet<string> = new Set(['outside-sender', 'connector-event']);
@@ -123,6 +130,15 @@ export function readChatOutsideWords(
   if (marksOf(sessionId, agentPath).outsider === true) return true;
   const noted = readRoomTurnWords(sessionId);
   if (noted !== false) return noted;
+  return launchOriginWords(sessionId, markStrangerTurns);
+}
+
+/**
+ * Whether a chat's launch origin says its words are a stranger's: an outside agent's, a connected
+ * app's event, or a bridge whose sender is not vouched for; `'unreadable'` when the stored origin
+ * cannot be read once the store is wired.
+ */
+function launchOriginWords(sessionId: string, markStrangerTurns: boolean): boolean | 'unreadable' {
   try {
     const origin = runtimeRegistry.getSessionLaunchOrigin(sessionId) ?? '';
     if (origin === BRIDGED_LAUNCH_ORIGIN)
@@ -165,14 +181,28 @@ export function chatHoldsOutsideText(chatId: string): boolean {
  *   origin; the leak stamped that record on nearly every other chat.
  * - Unknown is not clean: a chat with no recorded turn and no stored record holds.
  *
+ * A chat whose every read came from a source the owner trusts for its agent now gives no hold for
+ * those reads (spec `fewer-asks` §8.2 part c): judged against the list at this call, so removing a
+ * source makes it hold again. Only with the sending agent named, and only over a recorded,
+ * non-empty ever-read set (`source-blocks.ts`).
+ *
  * @param sessionId - The sending chat, from the verified caller.
  * @param levelKnown - Whether the sender's latest turn has a recorded level.
+ * @param agentPath - The sending agent's home, from its verified identity, to judge trust for;
+ *   absent, every read holds.
  */
-export function sendingChatHolds(sessionId: string, levelKnown: boolean): boolean {
+export function sendingChatHolds(
+  sessionId: string,
+  levelKnown: boolean,
+  agentPath?: string
+): boolean {
   const first = primaryOf(sessionId);
   if (marksOf(sessionId, undefined).outsider === true) return true;
   if (first !== sessionId && marksOf(first, undefined).outsider === true) return true;
-  if (chatEverReadOutsideText(first) || lastTurnHeld(sessionId)) return true;
+  if (lastTurnHeld(sessionId)) return true;
+  if (chatEverReadOutsideText(first) && !everySourcePasses(everSourcesOf(first), agentPath)) {
+    return true;
+  }
   if (chatLaunchedByBinding(sessionId) && chatHeldStrangerWords(sessionId)) return true;
   return !levelKnown && !chatRecordKnown(sessionId);
 }
@@ -195,4 +225,47 @@ export function sendingChatSources(sessionId: string): readonly ReadMarkSource[]
     return undefined;
   }
   return sources;
+}
+
+/**
+ * The sources a read of this chat's words passes on to the reader (spec `fewer-asks` §8.2.1,
+ * option 2): a read inside DorkOS is not untrusted in its own right, it carries where the read
+ * chat's words came from. A chat that holds outside words, or took some in any earlier turn this
+ * process (a read, a stranger's message, a carried hold), passes on its ever-read set, or an
+ * unknown source when that set was not recorded (a restart, a start it cannot explain). It adds an
+ * unknown source too when it holds them for a reason no read names: a stranger on its bridge, a
+ * stranger's launch, or a stored origin that cannot be read. A chat that holds none passes on its
+ * whole ever-read set, unknown sources included: what it read from sources the owner trusts, and
+ * history this process never saw (a turn before a restart). With no set at all, a chat that ran
+ * before passes on unknown, by the evidence `openEverSources` uses. Empty only for a chat born
+ * this process whose words came from the team alone.
+ *
+ * @param chatId - The chat read, by any id it answers to.
+ */
+export function chatReadSources(chatId: string): readonly ReadMarkSource[] {
+  if (chatHoldsOutsideText(chatId) || chatEverTookOutsideWords(primaryOf(chatId))) {
+    const sources = sendingChatSources(chatId);
+    const unnamed =
+      sources === undefined ||
+      chatHeldStrangerWords(chatId) ||
+      launchOriginWords(chatId, env.DORKOS_MARK_STRANGER_TURNS) !== false;
+    return unnamed ? [...(sources ?? []), UNKNOWN_READ_SOURCE] : sources;
+  }
+  // History this process never saw is unknown, by the evidence `openEverSources` uses.
+  return everSourcesOf(primaryOf(chatId)) ?? (chatRanBefore(chatId) ? [UNKNOWN_READ_SOURCE] : []);
+}
+
+/**
+ * The sources a chat that holds nothing still passes on beside what it sends (spec `fewer-asks`
+ * §8.2 part c): every source it ever read, when it read any. Asked only once
+ * {@link sendingChatHolds} found no hold, so each one passed as trusted for the sender. The
+ * receiver takes them into its own history, so removing a source later makes it hold as well.
+ * `undefined` for a chat that read nothing.
+ *
+ * @param sessionId - The sending chat, from the verified caller.
+ */
+export function sourcesPassedUnheld(sessionId: string): readonly ReadMarkSource[] | undefined {
+  const first = primaryOf(sessionId);
+  if (!chatEverReadOutsideText(first)) return undefined;
+  return everSourcesOf(first) ?? [UNKNOWN_READ_SOURCE];
 }
