@@ -146,7 +146,24 @@ describe('a held room raise, judged again when it sends', () => {
     beat('b-clean', 0);
     await raiseThenGuest('b-clean');
     expect(postFromTool).toHaveBeenCalledTimes(1);
+    expect(postFromTool.mock.calls[0]![2]).not.toHaveProperty('carriesOutsider');
     expect(refused).not.toHaveBeenCalled();
+  });
+
+  it('posts a marked raise into a room still team-only with its mark kept', async () => {
+    beat('b-marked', 1);
+    teamOnly = true;
+    const box = outbox();
+    await box.accept({
+      agent: juno,
+      beatId: 'b-marked',
+      chatSessionId: 'beat-chat',
+      raises: [{ text: 'Invoices are late.', rung: 'room', roomId: 'r-1' }],
+    });
+    vi.setSystemTime(TUESDAY_9AM);
+    await box.tick();
+    expect(postFromTool).toHaveBeenCalledTimes(1);
+    expect(postFromTool.mock.calls[0]![2]).toMatchObject({ carriesOutsider: true });
   });
 });
 

@@ -113,6 +113,8 @@ export function createDeliveries(
           authorId: author.id,
           text,
           ...(chatSessionId ? { callerSessionId: chatSessionId } : {}),
+          // A marked beat's raise keeps the mark on the post, for whoever reads it later.
+          ...(marked === true ? { carriesOutsider: true as const } : {}),
         });
         // A beat's post never wakes a beat back (`room-wakes.ts`).
         noteBeatRoomPost(posted.id);

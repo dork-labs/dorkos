@@ -111,6 +111,20 @@ describe("a relaying chat's post is marked within the insert's transaction", () 
     expect(rowMarks(entry.id)?.outsider).toBe(true);
   });
 
+  it("a heartbeat's held post from a marked beat, with no chat to vouch for it (fewer asks)", () => {
+    const held = harness.service.postFromTool(channel.id, viewerOf(harness.service, bo), {
+      authorId: bo,
+      text: 'Invoices are late.',
+      carriesOutsider: true,
+    });
+    expect(rowMarks(held.id)?.outsider).toBe(true);
+    const plain = harness.service.postFromTool(channel.id, viewerOf(harness.service, bo), {
+      authorId: bo,
+      text: 'Invoices are paid.',
+    });
+    expect(rowMarks(plain.id)?.outsider).not.toBe(true);
+  });
+
   it("a clean chat's post is not marked", async () => {
     const clean = fresh('clean');
     await ran(clean);

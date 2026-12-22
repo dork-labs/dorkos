@@ -278,7 +278,8 @@ export class BeatOutbox implements BeatOutboxPort {
       this.hold(handover, raise, person, 'room', roomId);
       return;
     }
-    const posted = this.deps.postToRoom(agent, roomId, raise.text, handover.chatSessionId);
+    const marked = this.deps.store.beatsMark([handover.beatId]) !== 'clean';
+    const posted = this.deps.postToRoom(agent, roomId, raise.text, handover.chatSessionId, marked);
     this.recordNow(
       agent,
       posted,
@@ -303,6 +304,8 @@ export class BeatOutbox implements BeatOutboxPort {
       );
       return;
     }
+    // Refused for a mark: never moved to a DM, where a later reader would take it as clean.
+    if (posted.final) return;
     // Refused: what it wanted to say reaches its manager instead, in their hours.
     const manager = this.deps.managerOf(agent.id);
     const fallback = this.deps.isAgent(manager) ? person : manager;

@@ -260,6 +260,8 @@ export class RoomPosting {
       callerAgentVerified?: boolean;
       /** A hand-off's source, set only by the rooms capability for the seat's own post. */
       sharedFrom?: RoomSharedFrom;
+      /** Set by the server alone: a heartbeat's held raise from a beat that read outside words. */
+      carriesOutsider?: true;
     },
     postBind?: (entryId: string, tx: DbTransaction, seq: number) => void
   ): PostedEntry {
@@ -305,8 +307,13 @@ export class RoomPosting {
     const authorLevel: PostAuthorBound =
       room.kind === 'dm' && directChatHoldApplies(author?.kind ?? 'unknown')
         ? 'runtime-default'
-        : (known ?? { marks: unknownLevelMarks(vouching, author?.naturalKey) });
-    const { callerSessionId, callerAgentVerified, ...rest } = input;
+        : (known ?? {
+            marks: mergeMarks(
+              unknownLevelMarks(vouching, author?.naturalKey),
+              input.carriesOutsider ? { outsider: true } : {}
+            ),
+          });
+    const { callerSessionId, callerAgentVerified, carriesOutsider: _held, ...rest } = input;
     // A tool reply can beat the first stream frame and onSessionBound. Use
     // the verified chat only if it already occupies this exact seat. This
     // supplies the entry's backlink without binding the claim early.
