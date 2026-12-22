@@ -31,7 +31,10 @@
 #      queue-reentry already reports. A `startup_failure` is not a start.
 #      A head that seems to miss a gate is read again, by sha and by branch,
 #      before it is named (Dec 22, #5982: one read came back short), and a
-#      cut-off run list exits 2, never "never ran".
+#      cut-off run list exits 2, never "never ran". A gate still missing after
+#      that counts if the commit has a GitHub Actions check-run of its name, and
+#      a PR whose mergeability GitHub reports as unknown is read again before it
+#      is judged (Dec 22, #5977: "unknown", then "dirty"; ledger 261222-170000).
 #   healed (Dec 12, PM, after #5619): a head of that PR pushed in the previous
 #      tick's window (WINDOW_MIN before that), so the head the last tick judged,
 #      had a gate that never ran, and the PR's current head is a different sha
@@ -42,7 +45,9 @@
 # Usage: bash scripts/ci/gate-start-alarm.sh [owner/repo]
 # Env: WINDOW_MIN (default 60), GRACE_MIN (default 15), RECHECK_SEC (default 30,
 #      the pause before a second read of a head that seems to miss a gate),
-#      NOW (epoch seconds, for fixtures), GH (the gh binary, for fixtures).
+#      NOW (epoch seconds, for fixtures), GH (the gh binary, for fixtures),
+#      MERGEABLE_WAIT (default 3, seconds between re-reads of a PR whose
+#      mergeability GitHub has not worked out yet).
 # Fixtures: scripts/test-gate-start-alarm.sh.
 set -uo pipefail
 
@@ -51,6 +56,8 @@ GH=${GH:-gh}
 WINDOW_MIN=${WINDOW_MIN:-60}
 GRACE_MIN=${GRACE_MIN:-15}
 RECHECK_SEC=${RECHECK_SEC:-30}
+MERGEABLE_WAIT=${MERGEABLE_WAIT:-3}
+[[ "$MERGEABLE_WAIT" =~ ^[0-9]{1,2}$ ]] || MERGEABLE_WAIT=3
 NOW=${NOW:-$(date -u +%s)}
 
 # The workflows that run on every PR head into main, by name (an org ruleset's
@@ -115,13 +122,22 @@ started_on() {
 # gate any read saw counts, since a run that started cannot un-start: at 14:17Z on
 # Dec 22 one read saw no run on #5982's head, whose three gates started at 13:34Z.
 gates_on() {
-  local ran again branch
+  local ran again branch checks
   ran=$(started_on "$1") || return 1
   if [ "$(jq -r --argjson gates "$GATES" '$gates - . | length' <<<"$ran")" -gt 0 ]; then
     sleep "$RECHECK_SEC"
     again=$(started_on "$1") || return 1
     branch=$(started_on "$1" "$2") || return 1
     ran=$(jq -cn --argjson a "$ran" --argjson b "$again" --argjson c "$branch" '$a + $b + $c') || return 1
+  fi
+  # Still missing a gate after the re-reads: the commit's check-runs from GitHub Actions count
+  # too (a gate's check-run carries its job's name, which is the gate's), so a runs index that
+  # stays short cannot name a gate that ran (ledger 261222-170000).
+  if [ "$(jq -r --argjson gates "$GATES" '$gates - . | length' <<<"$ran")" -gt 0 ]; then
+    checks=$("$GH" api --paginate "repos/$REPO/commits/$1/check-runs?per_page=100" --jq '.check_runs[]' |
+      jq -cs '[.[] | select(.app.slug == "github-actions" and .conclusion != "startup_failure") | .name]') ||
+      return 1
+    ran=$(jq -cn --argjson a "$ran" --argjson b "$checks" '$a + $b') || return 1
   fi
   jq -c --argjson gates "$GATES" '. as $ran | [$gates[] | select(. as $g | $ran | index($g))]' <<<"$ran"
 }
@@ -135,7 +151,20 @@ for number in $prs; do
     cant "read PR #$number"
   IFS=$'\t' read -r sha ref state <<<"$pr"
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || continue
+  # GitHub works out mergeability on demand: the first read can say "unknown" for a PR that
+  # conflicts, and a conflicting PR gets no runs at all (Dec 22: #5977 at d0d2850 was named
+  # "never ran" by one run and was "dirty" a minute later). Ask again, twice, before judging.
+  for _ in 1 2; do
+    [[ -z "$state" || "$state" = unknown ]] || break
+    sleep "$MERGEABLE_WAIT"
+    pr=$("$GH" api "repos/$REPO/pulls/$number" --jq '[.head.sha, .head.ref, .mergeable_state] | @tsv') ||
+      cant "read PR #$number"
+    IFS=$'\t' read -r sha ref state <<<"$pr"
+  done
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || continue
   [ "$state" = "dirty" ] && continue
+  unsure=''
+  [[ -z "$state" || "$state" = unknown ]] && unsure=' (GitHub has not said whether it conflicts with main)'
   ref_q=$(jq -rn --arg r "refs/heads/$ref" '$r | @uri')
   activity=$("$GH" api "repos/$REPO/activity?ref=$ref_q&per_page=10" \
     --jq '[.[] | {after, timestamp}]') || cant "read pushes to #$number"
@@ -160,7 +189,7 @@ for number in $prs; do
   fi
   [[ ! "$pushed" < "$push_from" && "$pushed" < "$push_to" ]] || continue
   missing=$(gates_on "$sha" "$ref" | jq -r --argjson gates "$GATES" '$gates - . | join(", ")') || cant "list runs on $sha"
-  [ -n "$missing" ] && say "never ran: #$number at ${sha:0:7} has no run of $missing"
+  [ -n "$missing" ] && say "never ran: #$number at ${sha:0:7} has no run of $missing$unsure"
 done
 
 if [ "$problems" -gt 0 ]; then exit 1; fi
