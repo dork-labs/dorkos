@@ -24,18 +24,21 @@ const FORGET_JOB_BUDGET_MS = 55_000;
 type ForgetDb = NonNullable<NonNullable<Parameters<typeof forgetTelemetryInstall>[1]>['db']>;
 const instant = async (): Promise<void> => {};
 
-type Person = { distinct_ids: string[]; is_identified?: boolean };
+type Person = { distinct_ids: string[]; is_identified?: boolean; properties?: unknown };
 
 /**
  * A fake PostHog: each persons lookup answers the next entry of `lookups` (the
- * last one repeats), capture and bulk_delete answer `ok`.
+ * last one repeats), capture and bulk_delete answer `ok`. A person given no
+ * `properties` key has none (`{}`), as PostHog answers for a fresh person.
  */
 function fakePostHog(lookups: Person[][], opts: { deleteOk?: boolean } = {}) {
   let lookup = 0;
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = String(input);
     if (url.startsWith(`${PERSONS}/?distinct_id=`)) {
-      const results = lookups[Math.min(lookup, lookups.length - 1)];
+      const results = lookups[Math.min(lookup, lookups.length - 1)].map((person) =>
+        'properties' in person ? person : { ...person, properties: {} }
+      );
       lookup += 1;
       return Response.json({ results });
     }
@@ -206,6 +209,40 @@ describe('forgetTelemetryInstall', () => {
     expect(deleteCalls(spy)).toHaveLength(0);
   });
 
+  it.each([
+    ['the site account flag', { is_account: true }],
+    ['a linked snapshot field', { agents: '2-5', cloudLinked: true }],
+    ['a property nobody planned for', { plan: 'anything' }],
+    ['properties beside the marker', { dorkos_forget_requested: true, is_account: true }],
+    ["PostHog's own email key", { $email: 'kai@example.com' }],
+    ['no readable properties', undefined],
+    ['properties that are not an object', ['is_account']],
+  ])('never deletes a one-id person carrying %s', async (_label, properties) => {
+    const spy = fakePostHog([[{ distinct_ids: [ID], properties }]]);
+    expect(await forgetTelemetryInstall(ID, { sleep: instant })).toBe('account_props_skip');
+    expect(deleteCalls(spy)).toHaveLength(0);
+  });
+
+  it("deletes a person carrying only PostHog's own properties and the marker", async () => {
+    const properties = {
+      $geoip_disable: true,
+      $creator_event_uuid: 'x',
+      dorkos_forget_requested: true,
+    };
+    const spy = fakePostHog([[{ distinct_ids: [ID], properties }]]);
+    expect(await forgetTelemetryInstall(ID, { sleep: instant })).toBe('deleted_queued');
+    expect(deleteCalls(spy)).toHaveLength(1);
+  });
+
+  it('stops without deleting when the re-check finds account properties', async () => {
+    const spy = fakePostHog([
+      [{ distinct_ids: [ID] }],
+      [{ distinct_ids: [ID], properties: { is_account: true } }],
+    ]);
+    expect(await forgetTelemetryInstall(ID, { sleep: instant })).toBe('account_props_skip');
+    expect(deleteCalls(spy)).toHaveLength(0);
+  });
+
   it('waits for ingestion before the first lookup', async () => {
     const waits: number[] = [];
     const spy = fakePostHog([[{ distinct_ids: [ID] }]]);
@@ -318,6 +355,7 @@ describe("forgetTelemetryInstall — this site's stored rows", () => {
   it.each([
     ['merged', [{ distinct_ids: [ID, OTHER_ID] }]],
     ['identified', [{ distinct_ids: [ID], is_identified: true }]],
+    ['account-side', [{ distinct_ids: [ID], properties: { is_account: true } }]],
   ])('keeps every row for a %s id', async (_label, person) => {
     fakePostHog([person]);
     await forgetTelemetryInstall(ID, { sleep: instant, db });

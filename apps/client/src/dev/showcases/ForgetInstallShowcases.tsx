@@ -64,13 +64,14 @@ const AFTER_FORGET: TelemetryForgetStatus = {
 };
 const LINKED: TelemetryForgetStatus = { available: true, linked: true, forgottenAt: null };
 const OFFLINE: TelemetryForgetResult = { ok: false, reason: 'unreachable' };
+const NOT_YET: TelemetryForgetResult = { ok: false, reason: 'unavailable' };
 
 /** The Forget this install card in each state it can reach. */
 export function ForgetInstallShowcases() {
   return (
     <PlaygroundSection
       title="Privacy & Data: Forget this install"
-      description="A new anonymous id, and a request that dorkos.ai delete what the old one sent. Press Forget, then Forget this install: the last demo cannot reach dorkos.ai."
+      description="A new anonymous id, and a request that dorkos.ai delete what the old one sent. Press Forget, then Forget this install: the last two are refused."
     >
       <ShowcaseLabel>Ready</ShowcaseLabel>
       <Demo testId="forget-install-ready" status={READY} />
@@ -80,6 +81,8 @@ export function ForgetInstallShowcases() {
       <Demo testId="forget-install-linked" status={LINKED} />
       <ShowcaseLabel>Offline: the dialog keeps the error</ShowcaseLabel>
       <Demo testId="forget-install-offline" status={READY} result={OFFLINE} />
+      <ShowcaseLabel>dorkos.ai can’t forget right now: nothing changes</ShowcaseLabel>
+      <Demo testId="forget-install-not-yet" status={READY} result={NOT_YET} />
     </PlaygroundSection>
   );
 }
