@@ -72,7 +72,7 @@ case "$*" in
   *"/commits/"*) f=commit_${2##*/} ;;
   *"/compare/main...v"*) f=comparetag ;;
   *"/compare/main..."*) f=compare ;;
-  *"/compare/"*"...main"*) f=onmain ;;
+  *"/compare/"*"...main"*) f=onmain; c=${2##*/compare/} && [ -f "$FX/onmain_${c%%...*}" ] && f=onmain_${c%%...*} ;;
   *"/issues?"*) f=holds ;;
   *"/pulls?state=open&head="*) f=openprs ;;
   *"/pulls?state=all&base="*) f=releaseprs ;;
@@ -128,7 +128,7 @@ fx() {
   echo '["0.140.1","0.141.0"]' >"$tmp/fx/npmversions"
   echo '[{"ref":"refs/tags/v0.140.1"},{"ref":"refs/tags/v0.141.0"},{"ref":"refs/tags/v0.99.0"}]' >"$tmp/fx/tags"
   echo "{\"object\":{\"type\":\"commit\",\"sha\":\"$D\"}}" >"$tmp/fx/tagref"
-  echo "{\"parents\":[{\"sha\":\"$A\"}]}" >"$tmp/fx/rcommit"
+  echo "{\"parents\":[{\"sha\":\"$A\"}],\"message\":\"chore(release): v0.141.0\"}" >"$tmp/fx/rcommit"
   echo "{\"content\":\"$(b64 0.141.0)\"}" >"$tmp/fx/version_$D"
   echo "{\"content\":\"$(b64 0.140.1)\"}" >"$tmp/fx/version_$A"
   echo "[{\"ref\":\"refs/heads/release/v0.141.0\",\"object\":{\"sha\":\"$D\"}}]" >"$tmp/fx/branches"
@@ -180,7 +180,7 @@ check "G3 tag on the wrong commit (its parent already reads 0.141.0, and it is n
 # the tag on $D. VERSION reads 0.141.0 at $D and at its parent $C.
 recut() {
   fx
-  echo "{\"parents\":[{\"sha\":\"$C\"}]}" >"$tmp/fx/rcommit"
+  echo "{\"parents\":[{\"sha\":\"$C\"}],\"message\":\"chore(release): v0.141.0\"}" >"$tmp/fx/rcommit"
   echo "{\"content\":\"$(b64 0.141.0)\"}" >"$tmp/fx/version_$C"
   echo "{\"content\":\"$(b64 0.141.0)\"}" >"$tmp/fx/version_$A"
   echo "{\"content\":\"$(b64 0.140.1)\"}" >"$tmp/fx/version_$B"
@@ -262,12 +262,61 @@ for name in 'modified:CHANGELOG.md' 'modified:docs/changelog.mdx' 'modified:docs
   check "G3 re-cut: $name, in daily-release-previous.sh, is a release file in release-window-check.sh" 'yes yes' \
     "$(has "$(cat "$repo_root/scripts/release/daily-release-previous.sh")" "$name") $(has "$(cat "$repo_root/scripts/release-window-check.sh")" "$name")"
 done
+# Picks of main ABOVE the release commit (v0.159.0: release/* PRs merge
+# rebase-only, so a pick after the cut lands on top and the tag goes on it).
+# The tag and the tip of release/v0.141.0 at E, a pick of S1 on $D.
+E=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+S1=1111111111111111111111111111111111111111
+S2=2222222222222222222222222222222222222222
+above() {
+  fx
+  echo "{\"object\":{\"type\":\"commit\",\"sha\":\"$E\"}}" >"$tmp/fx/tagref"
+  echo "[{\"ref\":\"refs/heads/release/v0.141.0\",\"object\":{\"sha\":\"$E\"}}]" >"$tmp/fx/branches"
+  echo "{\"parents\":[{\"sha\":\"$A\"}],\"message\":\"chore(release): v0.141.0\"}" >"$tmp/fx/rcommit_$D"
+  jq -cn --arg d "$D" --arg s "$S1" '{parents: [{sha: $d}], message: "test(release-qa): a thing (#5991)\n\n(cherry picked from commit \($s))"}' >"$tmp/fx/rcommit_$E"
+  echo "{\"content\":\"$(b64 0.141.0)\"}" >"$tmp/fx/version_$E"
+  echo '{"status":"ahead"}' >"$tmp/fx/onmain_$S1"
+}
+above
+check 'G3 a pick above the release commit: cut' CUT "$(facts)"
+check 'G3 a pick above: nothing refused, VERSION read at the release commit and its parent' 'none yes yes no' \
+  "$(why) $(has "$(cat "$GH_LOG")" "contents/VERSION?ref=$D") $(has "$(cat "$GH_LOG")" "contents/VERSION?ref=$A") $(has "$(cat "$GH_LOG")" "contents/VERSION?ref=$E")"
+check 'G3 a pick above: its source is checked on main, GET only' 'yes no' \
+  "$(has "$(cat "$GH_LOG")" "compare/$S1...main") $(grep -qE -- '--method|-X ' "$GH_LOG" && echo yes || echo no)"
+above
+F=ffffffffffffffffffffffffffffffffffffffff
+echo "{\"object\":{\"type\":\"commit\",\"sha\":\"$F\"}}" >"$tmp/fx/tagref"
+echo "[{\"ref\":\"refs/heads/release/v0.141.0\",\"object\":{\"sha\":\"$F\"}}]" >"$tmp/fx/branches"
+jq -cn --arg e "$E" --arg s "$S2" '{parents: [{sha: $e}], message: "fix: b (#2)\n(cherry picked from commit \($s))"}' >"$tmp/fx/rcommit_$F"
+echo '{"status":"identical"}' >"$tmp/fx/onmain_$S2"
+check 'G3 two picks above the release commit: cut' 'CUT none' "$(facts) $(why)"
+above
+jq -cn --arg d "$D" '{parents: [{sha: $d}], message: "test(release-qa): a thing (#5991)"}' >"$tmp/fx/rcommit_$E"
+echo '{"commit":{"message":"test(release-qa): a thing (#5991)"},"files":[{"status":"modified","filename":"scripts/release-qa/rows/rows.py"}]}' >"$tmp/fx/commit_$E"
+check 'G3 a commit above with no pick line: it is the tag commit, checked as before: refuse' \
+  "REFUSE tag v0.141.0 is at ${E:0:12}, which is not the commit that made VERSION read 0.141.0 nor a re-cut of it: its subject is not chore(release): v0.141.0" "$(facts)"
+above
+echo '{"status":"diverged"}' >"$tmp/fx/onmain_$S1"
+check 'G3 a pick above whose source is not on main: refuse' \
+  "REFUSE tag v0.141.0 is at ${E:0:12}: ${E:0:12} above the release commit is a cherry-pick of ${S1:0:12}, which is not on main" "$(facts)"
+above
+jq -cn --arg d "$D" --arg s "$S1" --arg t "$S2" '{parents: [{sha: $d}], message: "x\n(cherry picked from commit \($s))\n(cherry picked from commit \($t))"}' >"$tmp/fx/rcommit_$E"
+check 'G3 a pick above with two pick lines: refuse' \
+  "REFUSE tag v0.141.0 is at ${E:0:12}: ${E:0:12} above the release commit is not a cherry-pick of one main commit with one parent" "$(facts)"
+above
+rm -f "$tmp/fx/onmain_$S1" "$tmp/fx/onmain"
+check "G3 a pick above: its source's compare unreadable: refuse" "REFUSE unreadable: tag v0.141.0's commit" "$(facts)"
+above
+echo "{\"content\":\"$(b64 0.141.0)\"}" >"$tmp/fx/version_$A"
+echo '{"commit":{"message":"feat(x): something"},"files":[{"status":"modified","filename":"CHANGELOG.md"}]}' >"$tmp/fx/commit_$D"
+check 'G3 a pick above a commit that did not make VERSION read 0.141.0: refuse, naming both' \
+  "REFUSE tag v0.141.0 is at ${E:0:12}, on cherry-picks of main above ${D:0:12}, which is not the commit that made VERSION read 0.141.0 nor a re-cut of it: its subject is not chore(release): v0.141.0" "$(facts)"
 fx
 echo "{\"content\":\"$(b64 0.140.1)\"}" >"$tmp/fx/version_$D"
 check 'G3 tag on the wrong commit (VERSION there is not 0.141.0): refuse' \
   "REFUSE tag v0.141.0 is at ${D:0:12}, which is not the commit that made VERSION read 0.141.0 (VERSION there reads 0.140.1, and in its parent 0.140.1)" "$(facts)"
 fx
-echo "{\"parents\":[{\"sha\":\"$A\"},{\"sha\":\"$B\"}]}" >"$tmp/fx/rcommit"
+echo "{\"parents\":[{\"sha\":\"$A\"},{\"sha\":\"$B\"}],\"message\":\"chore(release): v0.141.0\"}" >"$tmp/fx/rcommit"
 check 'G3 tag on a merge commit: refuse' "REFUSE tag v0.141.0 is at ${D:0:12}, which has 2 parents, not the one a release commit has" "$(facts)"
 fx
 echo "[{\"ref\":\"refs/heads/release/v0.141.0\",\"object\":{\"sha\":\"$B\"}}]" >"$tmp/fx/branches"

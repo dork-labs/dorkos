@@ -110,6 +110,13 @@ export interface ApprovalRequestInput {
    */
   requestingSession?: ApprovalRequestingSession;
   /**
+   * The computer record's `dork:host:` reference, when the call came from an
+   * agent computer over its proven channel (DOR-5711). The card names that
+   * computer by the name this DorkOS recorded for it, read when the card is
+   * shown. A display fact, never an authorization one.
+   */
+  requestedViaHostId?: string;
+  /**
    * A row under Needs you that nothing waits on (DOR-3427, `passive-approval.ts`):
    * it never expires and its notification never escalates. Only the harness
    * raises one, for a package Full held back.

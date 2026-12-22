@@ -5,7 +5,11 @@ import { BOOT_CACHE_DISABLED_KEY } from './boot-cache-flag';
 import { GOOGLE_FONTS_HOST_RULES } from './google-fonts-stub';
 import { unitKey } from './reporters/balanced-shard';
 import { planSiteLeg, SITE_PROJECT, SITE_SHARD, SITE_SPEC_FILES } from './site-leg';
-import { bootServerOnThrowawayHome, makeThrowawayHome } from './throwaway-home';
+import {
+  answerOwnerMadeQuestion,
+  bootServerOnThrowawayHome,
+  makeThrowawayHome,
+} from './throwaway-home';
 
 /**
  * Read a port override, refusing anything that is not digits.
@@ -269,7 +273,7 @@ const SITE_SPECS = SITE_SPEC_FILES.map((file) => `**/${file}`);
  *   by {@link port}.
  */
 function resetThrowawayHome(dorkHome: string): string {
-  return `rm -rf ${dorkHome} && mkdir -m 700 -p ${dorkHome} && ${makeThrowawayHome(dorkHome)}`;
+  return `rm -rf ${dorkHome} && mkdir -m 700 -p ${dorkHome} && ${makeThrowawayHome(dorkHome)} && ${answerOwnerMadeQuestion(dorkHome)}`;
 }
 
 /**

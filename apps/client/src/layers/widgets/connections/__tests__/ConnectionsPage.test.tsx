@@ -11,7 +11,7 @@ import {
   createMockConnectionReadiness,
 } from '@dorkos/test-utils/mock-factories';
 import { TransportProvider } from '@/layers/shared/model';
-import { connectorKeys } from '@/layers/entities/connectors';
+import { connectorKeys, readWaitingSignIn } from '@/layers/entities/connectors';
 import { ConnectionsPage } from '../ui/ConnectionsPage';
 
 /** The page's URL state, as the router would hand it over. */
@@ -100,6 +100,7 @@ function renderPage(transport: Transport, seed?: (client: QueryClient) => void) 
 beforeEach(() => {
   navigate.mockReset();
   route.search = {};
+  localStorage.clear();
 });
 afterEach(cleanup);
 
@@ -287,5 +288,105 @@ describe('ConnectionsPage', () => {
 
     expect(await screen.findByRole('dialog', { name: /Notion/ })).toBeInTheDocument();
     expect(navigate).not.toHaveBeenCalled();
+  });
+});
+
+describe('coming back through the way back from a sign-in finished in the browser (DOR-5708)', () => {
+  const inFiveMinutes = () => new Date(Date.now() + 5 * 60_000).toISOString();
+
+  it('puts the sign-in it started back in the address, and records its account once connected', async () => {
+    const user = userEvent.setup();
+    const transport = transportWith([summary()]);
+    vi.mocked(transport.reconnectConnectorConnection).mockResolvedValue({
+      flowId: 'flow-away',
+      state: 'pending',
+      expiresAt: inFiveMinutes(),
+    } as never);
+    renderPage(transport);
+    const [row] = await screen.findAllByTestId(/^app-row-/);
+    await user.click(within(row!).getByRole('button', { name: 'Sign in again: Notion' }));
+    await waitFor(() => expect(readWaitingSignIn()).toBe('flow-away'));
+    cleanup();
+
+    // The finishing page links back to plain Connections, with no sign-in id.
+    navigate.mockReset();
+    renderPage(transport);
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(navigate.mock.calls.at(-1)?.[0]).toMatchObject({ replace: true });
+    expect(nextSearch()).toMatchObject({ flow: 'flow-away' });
+    cleanup();
+
+    route.search = { flow: 'flow-away' };
+    vi.mocked(transport.pollConnectorAuthentication).mockResolvedValue({
+      flowId: 'flow-away',
+      state: 'connected',
+      connectionId: 'c-new',
+      expiresAt: inFiveMinutes(),
+    } as never);
+    vi.mocked(transport.getConnectorConnections).mockClear();
+    renderPage(transport);
+    await waitFor(() =>
+      expect(transport.pollConnectorAuthentication).toHaveBeenCalledWith('flow-away')
+    );
+    // Connected: the account list is read again, and the sign-in is forgotten.
+    await waitFor(() => expect(readWaitingSignIn()).toBeNull());
+    await waitFor(() =>
+      expect(vi.mocked(transport.getConnectorConnections).mock.calls.length).toBeGreaterThan(1)
+    );
+  });
+
+  it('opens the app the person picks, not a sign-in still waiting in the address', async () => {
+    const user = userEvent.setup();
+    route.search = { flow: 'flow-away' };
+    const transport = transportWith([]);
+    vi.mocked(transport.getConnectorCatalog).mockResolvedValue({
+      services: [
+        {
+          serviceSlug: 'gmail',
+          displayName: 'Gmail',
+          iconKey: 'gmail',
+          description: 'Read, search and send email.',
+          category: 'email',
+          popular: true,
+          intents: [{ kind: 'account', displayName: 'Use a Gmail account', routes: [] }],
+        },
+      ],
+      warnings: [],
+    } as never);
+    vi.mocked(transport.pollConnectorAuthentication).mockReturnValue(new Promise(() => {}));
+    renderPage(transport);
+    // The waiting sign-in's dialog opens with the page; the person closes it.
+    await screen.findByRole('dialog');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    navigate.mockReset();
+    await user.click(await screen.findByRole('button', { name: /Connect.*Gmail/ }));
+    await waitFor(() => expect(nextSearch()).not.toHaveProperty('flow'));
+  });
+
+  it('leaves the address alone while a review is open, and once the sign-in ran out', async () => {
+    localStorage.setItem(
+      'dorkos:connections:waiting-sign-in',
+      JSON.stringify({ flowId: 'flow-away', expiresAt: inFiveMinutes() })
+    );
+    route.search = { review: 'review-1' };
+    const reviewing = transportWith([]);
+    renderPage(reviewing);
+    await waitFor(() => expect(reviewing.getConnectorConnections).toHaveBeenCalled());
+    const flows = navigate.mock.calls.map(([call]) => call.search?.(route.search)?.flow);
+    expect(flows.filter(Boolean)).toEqual([]);
+    expect(readWaitingSignIn()).toBe('flow-away');
+    cleanup();
+
+    route.search = {};
+    localStorage.setItem(
+      'dorkos:connections:waiting-sign-in',
+      JSON.stringify({ flowId: 'flow-away', expiresAt: new Date(Date.now() - 1).toISOString() })
+    );
+    const transport = transportWith([]);
+    renderPage(transport);
+    await waitFor(() => expect(transport.getConnectorConnections).toHaveBeenCalled());
+    expect(navigate).not.toHaveBeenCalled();
+    expect(readWaitingSignIn()).toBeNull();
   });
 });

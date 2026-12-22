@@ -26,7 +26,7 @@ Read top to bottom. Stop early when there is nothing to do. Most beats should be
 - [ ] Room check (DOR-4466): did I post status or relay a lane in a room since the last sweep? Move that kind of update to a DM next time. Rooms get started, blocked on Dorian, or shipped.
 - [ ] My open PRs, and red required checks on `main`: re-arm once, rerun once, or fix.
 - [ ] A PR of mine merged or closed? Remove its lane's worktree, plus any Docker container or image the lane built (`docker ps -a`, `docker images`), unless it's running or another container still uses it (PM 11-12).
-- [ ] Any PR on `hold` for over 24h (`gh pr list --label hold`)? Name its gate and DM that gate's owner. Never lift a `hold` that waits on Security yourself; only its owner does (PM, 10-30). A freeze's holds die silently (#3082 sat a week, 10-25).
+- [ ] Any PR on `hold` for over 24h (`gh pr list --label hold`)? Send it to @dorkos-pm with a recommendation (ci.md "Merging", "Holds"). A hold must name a working owner and a time in its `hold:` comment; one that only waits on Security or design is retired: ask its owner to lift it. Never lift a hold you did not set.
 - [ ] A lane posted a question meant for Cloud or Dorian? Make sure it reached them.
 
 ## Daily (morning)

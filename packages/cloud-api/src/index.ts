@@ -24,6 +24,7 @@ export * from './problem.js';
 export * from './routes.js';
 export * from './session.js';
 export * from './instances.js';
+export * from './instance-analytics-forget.js';
 export * from './connections.js';
 export * from './billing.js';
 export * from './inference.js';
