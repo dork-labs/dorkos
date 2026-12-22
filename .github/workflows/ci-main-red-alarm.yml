@@ -41,7 +41,7 @@ on:
       - docs-openapi-check
       - scripts-test
       - codex-binary-macos
-      - Evals
+      - check-evals
     # Evals runs on main only by schedule; the script reads its schedule runs.
     types: [completed]
   schedule:

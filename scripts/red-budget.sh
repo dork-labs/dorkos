@@ -19,7 +19,8 @@
 # A red interval runs from the issue's marker `since` (its first red run; the
 # issue's creation time when the marker is gone) to its close time, or to now
 # while it is open. Only issues opened by the bot with a "main is red: " title
-# count, except "main is red: Evals": the nightly Evals run guards no merge, and
+# count, except "main is red: check-evals" (titled "main is red: Evals" before the
+# workflow was renamed): the nightly evals run guards no merge, and
 # its red stretch lasts until the next night, so it would breach every time.
 #
 # The budget is breached when share > 25%, escapes > 6, or longest > 240. A
@@ -89,7 +90,7 @@ decide_json() {
     # One interval per issue the alarm opened: [since, close or now].
     | [ .issues[]?
         | select(type == "object" and .user == $bot and (.title | type) == "string"
-            and (.title | startswith("main is red: ")) and .title != "main is red: Evals" and (.created | type) == "string" and (.created | iso))
+            and (.title | startswith("main is red: ")) and .title != "main is red: Evals" and .title != "main is red: check-evals" and (.created | type) == "string" and (.created | iso))
         | ((.body // "") | capture("<!-- main-red-alarm since=(?<s>[0-9TZ:-]{20}) ") // {}) as $m
         | {s: (if ($m.s // "" | iso) then $m.s else .created end | t),
            e: (if .state == "closed" then (if (.closed // "" | iso) then (.closed | t) else null end) else $now end)}

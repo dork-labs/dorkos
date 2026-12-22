@@ -304,7 +304,7 @@ quarantine:
 # (`CANARY_EVENTS` in packages/ci-steward/src/data.ts) and its branch is
 # `default_branch`.
 #
-# The list is exhaustive on purpose. `ci-steward.yml`, `evals.yml` and
+# The list is exhaustive on purpose. `ci-steward.yml`, `check-evals.yml` and
 # `codeql.yml` also run on `schedule` against `main`; without this list the
 # collector's own daily tick would report the pipeline healthy on the strength
 # of the run that said so. `credential-free-build` is deliberately NOT here:
@@ -394,7 +394,7 @@ triage:
   #     accepting that it doubles detection latency.
   #
   #     40 hours of silence, against a nominal 24-hour gap (one cron a day since
-  #     DOR-5114, ledger 261123-195020): `evals.yml`'s daily cron is delivered a
+  #     DOR-5114, ledger 261123-195020): `check-evals.yml`'s daily cron is delivered a
   #     median 2.60 h, p90 5.61 h and at worst 11.88 h late, so two rounds can
   #     land about 36 hours apart without anything being wrong, and a tighter
   #     number would fire on throttling rather than on breakage. One whole
