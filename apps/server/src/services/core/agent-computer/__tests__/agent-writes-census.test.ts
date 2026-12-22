@@ -12,7 +12,6 @@
  * @vitest-environment node
  */
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MOVED_REFUSED } from './agent-writes-census.fixtures.js';
@@ -33,9 +32,8 @@ vi.mock('../../agent-identity/agent-identity-service.js', () => ({
 const { AGENT_COMPUTER_WRITES, agentComputerRouteRefusal } = await import('../agent-writes.js');
 const { decideAgentComputerGate } = await import('../agent-gate.js');
 
-const BASELINE = path.join(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '../../../../http/__tests__/route-census.baseline.json'
+const BASELINE = fileURLToPath(
+  new URL('../../../../http/__tests__/route-census.baseline.json', import.meta.url)
 );
 
 /** Every route the server serves that is not a plain read. */
