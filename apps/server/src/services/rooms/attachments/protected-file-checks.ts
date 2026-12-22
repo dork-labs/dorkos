@@ -7,9 +7,8 @@
  * The handlers ask the same rules again when they read (`readOwnFile`,
  * `readCanvasFileText`); this is the answer that comes first.
  *
- * It also registers the holds a marked turn's room writes get when they reach
- * anyone outside the team (`registerMarkedHoldByInput`), read from the same
- * arguments: `post_to_room`, a merge, and a new title or topic.
+ * It also registers the hold a marked turn's `post_to_room` gets when the room
+ * is not team-only (`registerMarkedHoldByInput`), read from the same arguments.
  *
  * @module services/rooms/attachments/protected-file-checks
  */
@@ -71,22 +70,6 @@ export function registerRoomPreGateChecks(deps?: CapabilityDeps): void {
       authors.every((author) => !rooms.handoffs.isSeat(roomId, author.id, sessionId));
     return handsOff ? undefined : 'rooms';
   });
-  // The same hold on the other ways an agent's words reach someone outside the team (the census,
-  // `room-write-census.test.ts`): a merge into the room's files, which a guest can read, and a
-  // new title or topic (a lead alone carries no words). New members: `room-write-holds.ts`.
-  const holdUnlessTeamOnly = (roomId: unknown) =>
-    typeof roomId === 'string' &&
-    (activeRooms() ?? service ?? getRoomService()).teamForReads(roomId)
-      ? undefined
-      : 'rooms';
-  registerMarkedHoldByInput('rooms.merge', 'rooms', (input) =>
-    holdUnlessTeamOnly(field(input, 'roomId'))
-  );
-  registerMarkedHoldByInput('rooms.update', 'rooms', (input) =>
-    field(input, 'title') === undefined && field(input, 'topic') === undefined
-      ? undefined
-      : holdUnlessTeamOnly(field(input, 'roomId'))
-  );
 
   registerPreGateRefusal('rooms.post', (input, caller) => {
     const attachments = field(input, 'attachments');

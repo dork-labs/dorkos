@@ -109,20 +109,9 @@ function marksOfCarry(carried: AsideCarry): TurnMarks {
 }
 
 /** Whether one member is the owner or an agent the owner made (spec `fewer-asks` §7.3). */
-function isTeamMember(core: RoomCore, record: AuthorRecord | undefined): boolean {
-  return isTeamAuthor(record, core.isOwnerMadeAgent);
-}
-
-/**
- * Whether an author is the owner or an agent the owner made (spec `fewer-asks` §7.3), member of
- * a room or not, such as someone an agent is about to bring into one.
- *
- * @param record - The author's row; none is outside.
- * @param isOwnerMadeAgent - The owner-made record, by agent id.
- */
-export function isTeamAuthor(
-  record: AuthorRecord | undefined,
-  isOwnerMadeAgent: (agentId: string) => boolean
+function isTeamMember(
+  core: Pick<RoomCore, 'isOwnerMadeAgent'>,
+  record: AuthorRecord | undefined
 ): boolean {
   if (record === undefined || authorOrigin(record.naturalKey) !== 'local') return false;
   // A person is the team only as the Owner member, the one viewer that operates.
@@ -133,7 +122,7 @@ export function isTeamAuthor(
   // The record checks the agent still lives where it was made, so a row minted for an earlier
   // occupant of a folder, or a legacy row with no agent id, is outside.
   const agentId = record.mintedForManifestId;
-  return agentId !== null && isOwnerMadeAgent(agentId);
+  return agentId !== null && core.isOwnerMadeAgent(agentId);
 }
 
 /**
@@ -352,4 +341,18 @@ export function postForBusySeat(
     });
     return refusalOf(error);
   }
+}
+
+/**
+ * Whether an author is the owner or an agent the owner made, member of a room or not, as a
+ * team-only room judges its members: for someone an agent is about to bring into a room.
+ *
+ * @param record - The author's row.
+ * @param isOwnerMadeAgent - The owner-made record, by agent id.
+ */
+export function isTeamAuthor(
+  record: AuthorRecord,
+  isOwnerMadeAgent: (agentId: string) => boolean
+): boolean {
+  return isTeamMember({ isOwnerMadeAgent }, record);
 }

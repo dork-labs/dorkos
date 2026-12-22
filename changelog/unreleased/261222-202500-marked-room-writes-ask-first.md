@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(rooms): canvas changes, merges, names and new members in a room with people outside the team ask first after outside words (fewer asks)'
+  - 'refactor(rooms): the merge, title and topic holds live with the other room-write holds (fewer asks)'
 ---
 
 ### Changed

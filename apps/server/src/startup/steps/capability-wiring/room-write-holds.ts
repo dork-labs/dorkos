@@ -1,8 +1,9 @@
 /**
  * The holds a marked turn's room writes get when they reach anyone outside the team (spec
- * `fewer-asks` §8.1, the room-write census): `control_ui`'s canvas verbs and an event or a state
- * change on a document's channel, in a room with someone outside the team in it, and a room
- * opened with, or a member added who is, outside the team. Each asks a person first, or is
+ * `fewer-asks` §8.1, the room-write census): `control_ui`'s canvas verbs, an event or a state
+ * change on a document's channel, a merge, and a new title or topic, in a room with someone
+ * outside the team in it; and a room opened with, or a member added who is, outside the team.
+ * `post_to_room`'s own hold is the rooms domain's. Each asks a person first, or is
  * refused when nobody can answer, through the permission gate's marked-turn path, the same as
  * `post_to_room`. A team-only room, a session's own canvas and a clean turn are not held.
  *
@@ -56,6 +57,19 @@ export function registerRoomWriteHolds(ports: Partial<RoomWriteHoldPorts> = {}):
   const roomTurnOf =
     ports.roomTurnOf ?? ((sessionId) => uiTurnFacts.read(sessionId).roomTurn?.roomId);
   const holdRoom = (roomId: string) => (rooms().teamForReads(roomId) ? undefined : AREA);
+  const holdNamedRoom = (input: unknown) => {
+    const roomId = field(input, 'roomId');
+    return typeof roomId === 'string' ? holdRoom(roomId) : AREA;
+  };
+
+  // A merge into the room's files, which a guest can read, and a new title or topic. A lead
+  // change alone carries no words.
+  registerMarkedHoldByInput('rooms.merge', AREA, holdNamedRoom);
+  registerMarkedHoldByInput('rooms.update', AREA, (input) =>
+    field(input, 'title') === undefined && field(input, 'topic') === undefined
+      ? undefined
+      : holdNamedRoom(input)
+  );
 
   // Someone outside the team brought into a room reads its words from then on, so opening a room
   // with them, or adding them, asks first. A name nobody can resolve holds too.
