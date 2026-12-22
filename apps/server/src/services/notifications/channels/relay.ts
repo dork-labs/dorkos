@@ -16,7 +16,11 @@
  *
  * @module services/notifications/channels/relay
  */
-import { resolveNotifyTarget, targetIsOwnerAlone } from '../../relay/notify-target.js';
+import {
+  resolveNotifyTarget,
+  targetIsOwnerAlone,
+  type CheckedNotifyTarget,
+} from '../../relay/notify-target.js';
 import type {
   NotifyTargetBindingStore,
   NotifyTargetBindingRouter,
@@ -86,6 +90,13 @@ export interface RelayDeliveryRequest {
    * read outside words may; any other chat answers `NOT_OWNER_ALONE` and nothing is sent.
    */
   onlyOwnerAlone?: boolean;
+  /**
+   * The chat this send was checked against (`relay/notify-target.ts`): it goes there and nowhere
+   * else, or answers `TARGET_CHANGED`. `null` is the owner alone, as {@link onlyOwnerAlone}.
+   */
+  expectTarget?: CheckedNotifyTarget | null;
+  /** The words came from a turn that read outside words: a DorkOS DM keeps that mark. */
+  marked?: boolean;
 }
 
 /** Where a notification went, or why it could not go anywhere. */
@@ -108,6 +119,7 @@ export type RelayDeliveryOutcome =
   | { ok: false; reason: 'NO_ACTIVE_SESSIONS'; availableAdapters: string[] }
   | { ok: false; reason: 'INITIATE_NOT_ALLOWED'; bindingId: string; adapterId: string }
   | { ok: false; reason: 'NOT_OWNER_ALONE'; adapterId: string }
+  | { ok: false; reason: 'TARGET_CHANGED'; adapterId: string }
   | { ok: false; reason: 'SEND_FAILED'; error: string };
 
 /**
@@ -185,11 +197,13 @@ export async function deliverOverRelay(
       : { ok: false, reason: 'NO_ACTIVE_SESSIONS', availableAdapters: target.availableAdapters };
   }
 
-  if (
-    request.onlyOwnerAlone &&
-    !targetIsOwnerAlone(target, { ...deps, bindingStore, bindingRouter })
-  ) {
+  const ownerAloneOnly = request.onlyOwnerAlone === true || request.expectTarget === null;
+  if (ownerAloneOnly && !targetIsOwnerAlone(target, { ...deps, bindingStore, bindingRouter })) {
     return { ok: false, reason: 'NOT_OWNER_ALONE', adapterId: target.adapterId };
+  }
+  const expected = request.expectTarget;
+  if (expected && (expected.bindingId !== target.bindingId || expected.chatId !== target.chatId)) {
+    return { ok: false, reason: 'TARGET_CHANGED', adapterId: target.adapterId };
   }
 
   // The opt-in gate, asked before anything is spent: a success the operator did
@@ -248,6 +262,7 @@ function tryDm(notifyDm: NotifyDmDeps, request: RelayDeliveryRequest): RelayDeli
       agentId: request.agentId,
       message: request.message,
       ...(request.fromSessionId && { sessionId: request.fromSessionId }),
+      ...(request.marked === true ? { marked: true } : {}),
     },
     notifyDm
   );

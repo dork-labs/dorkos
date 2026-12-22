@@ -67,7 +67,7 @@ const HAND: Record<
     tier: 'act',
     area: 'messages',
     title: 'Send the person a message',
-    fields: ['channel', 'message'],
+    fields: ['channel', 'message', 'chat'],
     input: ['message', 'channel'],
     external: false,
   },

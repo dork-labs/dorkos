@@ -339,15 +339,94 @@ export function targetIsOwnerAlone(
   return mayApprove(settings?.approverAllowlist, target.chatId);
 }
 
+/** The chat a proactive message was checked against: its binding and chat. */
+export interface CheckedNotifyTarget {
+  bindingId: string;
+  chatId: string;
+}
+
+/** How many checked targets are kept, oldest dropped first. */
+const MAX_CHECKED = 500;
+
 /**
- * Whether a proactive message from an agent would land with the owner alone: their own chat, or,
- * when no chat resolves, their DorkOS DM or nowhere.
+ * Chats a marked turn's `relay_notify_user` was checked against, by chat and what it asked to
+ * send: the chat, or `null` for the owner alone (their own chat, or their DorkOS DM). Kept until
+ * the call sends, so it goes only where it was checked, or a person's card showed.
+ */
+const checkedTargets = new Map<string, CheckedNotifyTarget | null>();
+
+/** The chat each checked message was found to go to, for its card: by what it asked to send. */
+const checkedLabels = new Map<string, string>();
+
+/** The key one message's card label is kept under. */
+function labelKey(input: { message?: unknown; channel?: unknown }): string {
+  return `${String(input.channel ?? '')}\0${String(input.message ?? '')}`;
+}
+
+/**
+ * The chat a held message was checked against, for its card to name, or `undefined`.
+ *
+ * @param input - The call's input: its message and channel.
+ */
+export function checkedNotifyTargetLabel(input: unknown): string | undefined {
+  return checkedLabels.get(labelKey((input ?? {}) as { message?: unknown; channel?: unknown }));
+}
+
+/** The key one call is kept under. */
+function checkedKey(sessionId: string, input: { message?: unknown; channel?: unknown }): string {
+  return `${sessionId}\0${String(input.channel ?? '')}\0${String(input.message ?? '')}`;
+}
+
+/**
+ * Keep where a marked turn's message was checked to land (spec `fewer-asks` §8.2.1).
+ *
+ * @param sessionId - The calling chat.
+ * @param input - The call's input: its message and channel.
+ * @param target - The chat it was checked against, or `null` for the owner alone.
+ */
+export function noteCheckedNotifyTarget(
+  sessionId: string,
+  input: { message?: unknown; channel?: unknown },
+  target: CheckedNotifyTarget | null
+): void {
+  const key = checkedKey(sessionId, input);
+  checkedTargets.delete(key);
+  checkedTargets.set(key, target);
+  if (checkedTargets.size > MAX_CHECKED) checkedTargets.delete(checkedTargets.keys().next().value!);
+  const label = target === null ? 'your own chat' : `chat ${target.chatId} on ${target.bindingId}`;
+  checkedLabels.delete(labelKey(input));
+  checkedLabels.set(labelKey(input), label);
+  if (checkedLabels.size > MAX_CHECKED) checkedLabels.delete(checkedLabels.keys().next().value!);
+}
+
+/**
+ * Take where a call was checked to land, once: `undefined` when it never was (a clean turn).
+ *
+ * @param sessionId - The calling chat.
+ * @param input - The call's input: its message and channel.
+ */
+export function takeCheckedNotifyTarget(
+  sessionId: string | undefined,
+  input: { message?: unknown; channel?: unknown }
+): CheckedNotifyTarget | null | undefined {
+  if (!sessionId) return undefined;
+  const key = checkedKey(sessionId, input);
+  const target = checkedTargets.get(key);
+  checkedTargets.delete(key);
+  return target;
+}
+
+/**
+ * The chat a message would go to now, checked: `null` when it lands with the owner alone.
  *
  * @param agentId - The agent sending.
  * @param deps - The bindings and adapters, and an optional channel the call names.
  */
-export function notifyLandsWithOwnerAlone(agentId: string, deps: OwnerAloneDeps): boolean {
+export function checkNotifyTarget(
+  agentId: string,
+  deps: OwnerAloneDeps
+): CheckedNotifyTarget | null {
   const target = resolveNotifyTarget(agentId, deps);
-  if (!target.ok) return true;
-  return targetIsOwnerAlone(target, deps);
+  if (!target.ok || targetIsOwnerAlone(target, deps)) return null;
+  return { bindingId: target.bindingId, chatId: target.chatId };
 }

@@ -248,3 +248,105 @@ describe("a marked beat's note", () => {
     expect(someone.refused).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("a marked beat's words in the owner's DorkOS DM", () => {
+  let dmPosts: Array<{ text: string; bound: unknown }>;
+  let roomFails: boolean;
+
+  /** The outbox over the real delivery seam, with an in-app DM that records how it posted. */
+  function outbox(): BeatOutbox {
+    dmPosts = [];
+    const deps = {
+      db,
+      rooms: {
+        postFromTool: () => {
+          if (roomFails) throw new Error('the room refused the post');
+          return { id: 'entry-room' };
+        },
+        workSpace: () => ({ private: true }),
+        teamForReads: () => ({}),
+      },
+      roomAuthors: { resolveAgent: () => ({ id: 'author-juno' }) },
+      notifyDm: {
+        rooms: {
+          createRoom: () => ({ id: 'dm-owner' }),
+          post: (
+            _room: string,
+            _viewer: unknown,
+            input: { text: string },
+            _u: unknown,
+            bound: unknown
+          ) => {
+            dmPosts.push({ text: input.text, bound });
+            return { id: `dm-${dmPosts.length}` };
+          },
+          workSpace: () => ({ private: true }),
+        },
+        authors: { resolveAgent: () => ({ id: 'author-juno' }) },
+        mesh: { getProjectPath: () => '/a/juno', get: () => ({ name: 'Juno' }) },
+        operatorAuthorId: () => 'author-owner',
+        logger: { warn: () => undefined },
+      },
+      relay: () => undefined,
+      turnMarks: { refused: vi.fn() },
+    } as unknown as DeliveryDeps;
+    let ids = 0;
+    return new BeatOutbox({
+      store,
+      raises: new RaiseStore(db),
+      managerOf: () => 'acct-owner',
+      chainPersonOf: () => 'acct-owner',
+      isAgent: (id) => id.startsWith('agent-'),
+      presenceOf: () => ({ hours: HOURS, away: null }),
+      ...createDeliveries(deps, (id) => id === 'acct-owner'),
+      roomReachesPerson: () => false,
+      agentOf: () => juno,
+      enabled: () => true,
+      mintId: () => `row-${++ids}`,
+    });
+  }
+
+  /** Hand one raise from this beat at night, and deliver it in the morning. */
+  async function raise(beatId: string, rung: 'dm' | 'note' | 'room'): Promise<void> {
+    const box = outbox();
+    await box.accept({
+      agent: juno,
+      beatId,
+      chatSessionId: 'beat-chat',
+      raises: [{ text: 'Invoices are late.', rung, ...(rung === 'room' ? { roomId: 'r-1' } : {}) }],
+    });
+    vi.setSystemTime(TUESDAY_9AM);
+    await box.tick();
+  }
+
+  const MARKED = { marks: { outsider: true } };
+
+  beforeEach(() => {
+    roomFails = false;
+  });
+
+  it('keeps the mark on a DM raise', async () => {
+    beat('b-marked', 1);
+    await raise('b-marked', 'dm');
+    expect(dmPosts).toEqual([{ text: 'Invoices are late.', bound: MARKED }]);
+  });
+
+  it('keeps the mark on a note that falls back to the DM', async () => {
+    beat('b-marked', 1);
+    await raise('b-marked', 'note');
+    expect(dmPosts).toEqual([{ text: 'Invoices are late.', bound: MARKED }]);
+  });
+
+  it('keeps the mark on a refused room post moved to a DM', async () => {
+    beat('b-marked', 1);
+    roomFails = true;
+    await raise('b-marked', 'room');
+    expect(dmPosts.at(-1)?.bound).toEqual(MARKED);
+  });
+
+  it('leaves a clean beat’s DM clean', async () => {
+    beat('b-clean', 0);
+    await raise('b-clean', 'dm');
+    expect(dmPosts).toEqual([{ text: 'Invoices are late.', bound: undefined }]);
+  });
+});

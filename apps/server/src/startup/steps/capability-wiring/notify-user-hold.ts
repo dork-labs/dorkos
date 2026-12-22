@@ -11,7 +11,10 @@
  */
 import type { AgentToolDeps } from '../../../services/core/agent-tool-kit/agent-tool-kit.js';
 import { registerMarkedHoldByInput } from '../../../services/core/capabilities/pre-gate-refusals.js';
-import { notifyLandsWithOwnerAlone } from '../../../services/relay/notify-target.js';
+import {
+  checkNotifyTarget,
+  noteCheckedNotifyTarget,
+} from '../../../services/relay/notify-target.js';
 import { senderIdentityOf } from '../../../services/relay/agent-tools/relay-message-tools.js';
 
 /**
@@ -26,14 +29,19 @@ export function registerNotifyUserHold(read: () => AgentToolDeps | undefined): v
     if (!deps?.bindingStore || !deps.bindingRouter) return undefined;
     const { agentId } = senderIdentityOf(deps, caller.agentPath, undefined);
     if (!agentId) return undefined;
-    const channel = (input as { channel?: unknown } | null)?.channel;
-    const lands = notifyLandsWithOwnerAlone(agentId, {
+    const call = (input ?? {}) as { message?: unknown; channel?: unknown };
+    const channel = call.channel;
+    const target = checkNotifyTarget(agentId, {
       bindingStore: deps.bindingStore,
       bindingRouter: deps.bindingRouter,
       ...(deps.adapterManager ? { adapterManager: deps.adapterManager } : {}),
       ...(deps.bridgeStore ? { bridgeStore: deps.bridgeStore } : {}),
       ...(typeof channel === 'string' && channel ? { channel } : {}),
     });
-    return lands ? undefined : 'messages';
+    // The send goes only where this check found, or a person's yes covered (`notify-target.ts`).
+    // With no chat to keep the check under, the send could not be held to it: ask instead.
+    if (!caller.sessionId) return 'messages';
+    noteCheckedNotifyTarget(caller.sessionId, call, target);
+    return target === null ? undefined : 'messages';
   });
 }

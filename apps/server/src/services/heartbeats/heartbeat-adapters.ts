@@ -87,12 +87,21 @@ export function createDeliveries(
   OutboxDeps,
   'postToRoom' | 'deliverDm' | 'deliverNote' | 'sendToAgent' | 'roomReachesPerson'
 > {
-  const deliverDm = async (agent: BeatAgent, to: string, text: string): Promise<DeliveryResult> => {
+  const deliverDm = async (
+    agent: BeatAgent,
+    to: string,
+    text: string,
+    marked?: boolean
+  ): Promise<DeliveryResult> => {
     // The in-app DM is the agent's DM with the owner, the one person a raise
     // can reach today.
     if (!isOwner(to)) return result(false, undefined, NOT_THE_OWNER);
     if (!deps.notifyDm) return result(false, undefined, 'no in-app DM on this server');
-    const outcome = deliverNotifyDm({ agentId: agent.id, message: text }, deps.notifyDm);
+    // A marked beat's words keep the mark on the DM entry, for whoever reads it later.
+    const outcome = deliverNotifyDm(
+      { agentId: agent.id, message: text, ...(marked === true ? { marked: true } : {}) },
+      deps.notifyDm
+    );
     return outcome.ok ? result(true, outcome.entryId) : result(false, undefined, outcome.reason);
   };
   const record = (agent: BeatAgent, rung: 'room' | 'note') =>
@@ -127,7 +136,7 @@ export function createDeliveries(
     deliverNote: async (agent, to, text, marked) => {
       if (!isOwner(to)) return result(false, undefined, NOT_THE_OWNER);
       const relay = deps.relay();
-      if (!relay) return deliverDm(agent, to, text);
+      if (!relay) return deliverDm(agent, to, text, marked);
       const outcome = await deliverOverRelay(
         {
           agentId: agent.id,
@@ -135,17 +144,17 @@ export function createDeliveries(
           policy: 'always',
           fromPrincipal: OUTBOX_PRINCIPAL,
           dmFallback: true,
-          // Only the owner's own one-to-one chat; anywhere else, the owner's DorkOS DM.
-          ...(marked === true ? { onlyOwnerAlone: true } : {}),
+          // Only the owner's own one-to-one chat, and a DorkOS DM keeps the mark.
+          ...(marked === true ? { onlyOwnerAlone: true, marked: true } : {}),
         },
         relay
       );
-      // Never moved to the DM: a reader of it later would take the words as clean.
+      // A marked note for a chat that is not the owner's own is not sent anywhere else instead.
       if (!outcome.ok && outcome.reason === 'NOT_OWNER_ALONE') {
         record(agent, 'note');
         return { ok: false, reason: MARKED_NOTE, final: true };
       }
-      if (!outcome.ok) return deliverDm(agent, to, text);
+      if (!outcome.ok) return deliverDm(agent, to, text, marked);
       return result(true, outcome.surface === 'dorkos-dm' ? outcome.entryId : undefined);
     },
     sendToAgent: async (agent, chatSessionId, toAgentId, text, marked) => {

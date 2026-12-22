@@ -92,7 +92,7 @@ export interface OutboxDeps extends Pick<MannersDeps, 'personAbove'> {
   /** Post in a room now, as the agent (`raises/delivery-ways.ts`). */
   postToRoom: PostToRoom;
   /** The agent's in-app DM with the person. */
-  deliverDm(agent: BeatAgent, to: string, text: string): Promise<DeliveryResult>;
+  deliverDm: DeliverNote;
   /** `relay_notify_user`'s way: a bound chat, else the in-app DM. */
   deliverNote: DeliverNote;
   /** A `report`-kind chat message to another agent (`raises/delivery-ways.ts`). */
@@ -621,7 +621,7 @@ export class BeatOutbox implements BeatOutboxPort {
       }
       return first.rung === 'note'
         ? await this.deps.deliverNote(agent, first.toAccount, text, marked)
-        : await this.deps.deliverDm(agent, first.toAccount, text);
+        : await this.deps.deliverDm(agent, first.toAccount, text, marked);
     } catch (err) {
       return { ok: false, reason: err instanceof Error ? err.message : String(err) };
     }
@@ -650,7 +650,9 @@ export class BeatOutbox implements BeatOutboxPort {
       agent,
       actAsAgent: true,
       outcome: 'failed',
-      summary: 'A message could not be delivered after five tries, so it was dropped.',
+      summary: final
+        ? 'A message was not delivered: where it was going is not allowed for it now, so it was dropped.'
+        : 'A message could not be delivered after five tries, so it was dropped.',
       reason,
     });
   }

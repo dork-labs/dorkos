@@ -40,6 +40,7 @@ import { z } from 'zod';
 import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js';
 import { jsonContent } from '../../core/agent-tool-kit/agent-tool-kit.js';
 import type { RelayDeliveryOutcome } from '../../notifications/channels/relay.js';
+import { takeCheckedNotifyTarget } from '../notify-target.js';
 
 /** Sender identity on a surface with no session (the external `/mcp` server). */
 const EXTERNAL_MCP_SENDER = 'relay.external.mcp';
@@ -249,13 +250,23 @@ function answerFor(outcome: RelayDeliveryOutcome | undefined, channel: string | 
       );
     case 'SEND_FAILED':
       return jsonContent({ sent: false, error: outcome.error, code: 'SEND_FAILED' }, true);
+    case 'NOT_OWNER_ALONE':
+    case 'TARGET_CHANGED':
+      // A turn that read outside words sends only to the chat it was checked against.
+      return jsonContent(
+        {
+          sent: false,
+          error:
+            'The chat this would go to changed since it was checked, so nothing was sent. Try again.',
+          code: outcome.reason,
+        },
+        true
+      );
     case 'RELAY_DISABLED':
     case 'BINDINGS_DISABLED':
     case 'NOT_OPTED_IN':
-    case 'NOT_OWNER_ALONE':
       // Unreachable from this tool: relay and bindings are checked before the
-      // pipeline is called, `agent.note` is declared `always`, never opt-in, and
-      // the tool never asks for the owner's chat alone (its gate does that).
+      // pipeline is called, and `agent.note` is declared `always`, never opt-in.
       // Answered rather than thrown, because a refusal an agent cannot parse is
       // worse than one that is merely uninformative.
       return jsonContent(
@@ -304,6 +315,9 @@ export function createRelayNotifyUserHandler(deps: AgentToolDeps, identity: Send
     }
 
     const callingSession = identity.sessionId?.();
+    // A turn that read outside words was checked against one chat (`notify-target.ts`): it sends
+    // there and nowhere else, whichever chat is most recent by now.
+    const checked = takeCheckedNotifyTarget(callingSession, args);
 
     // Delivered here rather than from inside `notify` because the answer this
     // tool owes the agent depends on WHERE the note landed, and the wording
@@ -321,6 +335,7 @@ export function createRelayNotifyUserHandler(deps: AgentToolDeps, identity: Send
         ...(args.channel ? { channel: args.channel } : {}),
         dmFallback: true,
         ...(callingSession && { fromSessionId: callingSession }),
+        ...(checked !== undefined ? { expectTarget: checked, marked: true } : {}),
       },
       {
         relayCore: deps.relayCore,

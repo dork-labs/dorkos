@@ -10,7 +10,7 @@ import type { DbTransaction } from '@dorkos/db';
  * @module server/services/rooms/messages/room-posting
  */
 import { postLevelFor, unknownLevelMarks } from '../../core/turn-power/turn-levels.js';
-import { mergeMarks, type TurnMarks } from '../../core/turn-power/turn-marks.js';
+import { marksOfLevel, mergeMarks, type TurnMarks } from '../../core/turn-power/turn-marks.js';
 import { directChatHoldApplies } from '../limits/direct-chat-hold.js';
 import type { RoomAttachment, RoomMoment, RoomSharedFrom } from '@dorkos/shared/room-schemas';
 import type { ForwardVia } from '@dorkos/shared/chat-messages';
@@ -302,17 +302,21 @@ export class RoomPosting {
     const vouching = [input.callerSessionId, turn?.sessionId];
     const known = input.callerSessionId !== undefined ? postLevelFor(vouching) : undefined;
     const author = this.authors.getMany([input.authorId]).get(input.authorId);
+    const carried: TurnMarks = input.carriesOutsider ? { outsider: true } : {};
     // G2 (DOR-3088): a tool call never proves the person, so a post into a Direct chat from
     // anyone but an agent is held to the stranger's bound wherever the hold applies.
     const authorLevel: PostAuthorBound =
       room.kind === 'dm' && directChatHoldApplies(author?.kind ?? 'unknown')
         ? 'runtime-default'
-        : (known ?? {
-            marks: mergeMarks(
-              unknownLevelMarks(vouching, author?.naturalKey),
-              input.carriesOutsider ? { outsider: true } : {}
-            ),
-          });
+        : known && !input.carriesOutsider
+          ? known
+          : {
+              // Carried marks are written in the insert's own transaction, as a relayed post's are.
+              marks: mergeMarks(
+                known ? marksOfLevel(known) : unknownLevelMarks(vouching, author?.naturalKey),
+                carried
+              ),
+            };
     const { callerSessionId, callerAgentVerified, carriesOutsider: _held, ...rest } = input;
     // A tool reply can beat the first stream frame and onSessionBound. Use
     // the verified chat only if it already occupies this exact seat. This
