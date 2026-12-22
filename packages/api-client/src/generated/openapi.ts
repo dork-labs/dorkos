@@ -12288,6 +12288,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/permissions/trusted-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trust a source
+         * @description Adds a place the owner says only the team can write to: one connected account, a host (optionally one `owner` or `owner/name` on it), or a local path; an MCP server is refused for now. A read from it no longer marks the turn of an agent the owner made; it is still recorded. A place already listed is answered as it is. Records one `permission.changed` event with an Undo, and one audit row. Refused from your network; elsewhere the owner confirms it's them first. Person-only; there is no MCP tool for it.
+         */
+        post: operations["permissions.add_trusted_source"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/permissions/trusted-sources/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop trusting a source
+         * @description Removes one trusted source by its id, so reads from it mark again. Answers at once. Records one `permission.changed` event with an Undo, and one audit row. Person-only.
+         */
+        delete: operations["permissions.remove_trusted_source"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profile/avatar": {
         parameters: {
             query?: never;
@@ -18410,6 +18450,45 @@ export interface components {
                 } | {
                     /** @enum {string} */
                     kind: "owner-made";
+                } | {
+                    /** @enum {string} */
+                    kind: "trusted-source";
+                    entry: {
+                        /** @enum {string} */
+                        kind: "connection";
+                        connectionId: string;
+                        toolkit?: string;
+                        scope?: {
+                            /** @enum {string} */
+                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            value: string;
+                        };
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "host";
+                        host: string;
+                        path?: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "mcp-server";
+                        server: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "local-path";
+                        path: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    };
                 };
                 before: string | null;
                 after: string | null;
@@ -22236,6 +22315,45 @@ export interface components {
                 } | {
                     /** @enum {string} */
                     kind: "owner-made";
+                } | {
+                    /** @enum {string} */
+                    kind: "trusted-source";
+                    entry: {
+                        /** @enum {string} */
+                        kind: "connection";
+                        connectionId: string;
+                        toolkit?: string;
+                        scope?: {
+                            /** @enum {string} */
+                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            value: string;
+                        };
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "host";
+                        host: string;
+                        path?: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "mcp-server";
+                        server: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "local-path";
+                        path: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    };
                 };
                 before: string | null;
                 after: string | null;
@@ -22284,6 +22402,45 @@ export interface components {
                 } | {
                     /** @enum {string} */
                     kind: "owner-made";
+                } | {
+                    /** @enum {string} */
+                    kind: "trusted-source";
+                    entry: {
+                        /** @enum {string} */
+                        kind: "connection";
+                        connectionId: string;
+                        toolkit?: string;
+                        scope?: {
+                            /** @enum {string} */
+                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            value: string;
+                        };
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "host";
+                        host: string;
+                        path?: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "mcp-server";
+                        server: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "local-path";
+                        path: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    };
                 };
                 before: string | null;
                 after: string | null;
@@ -22311,6 +22468,153 @@ export interface components {
             answer: "confirmed" | "dismissed";
             /** @description Defaults to `[]`. */
             agentIds?: string[];
+        };
+        TrustedSourcesChangeResponse: {
+            changes: {
+                target: {
+                    /** @enum {string} */
+                    kind: "default";
+                } | {
+                    /** @enum {string} */
+                    kind: "agent";
+                    agentId: string;
+                    agentPath: string;
+                    agentName: string;
+                };
+                key: {
+                    /** @enum {string} */
+                    kind: "preset";
+                } | {
+                    /** @enum {string} */
+                    kind: "area";
+                    area: components["schemas"]["PermissionAreaId"];
+                } | {
+                    /** @enum {string} */
+                    kind: "action";
+                    action: string;
+                    area: components["schemas"]["PermissionAreaId"];
+                } | {
+                    /** @enum {string} */
+                    kind: "files";
+                    runtime?: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "chat";
+                    sessionId: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "account";
+                    accountId: string;
+                    accountName: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "owner-made";
+                } | {
+                    /** @enum {string} */
+                    kind: "trusted-source";
+                    entry: {
+                        /** @enum {string} */
+                        kind: "connection";
+                        connectionId: string;
+                        toolkit?: string;
+                        scope?: {
+                            /** @enum {string} */
+                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            value: string;
+                        };
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "host";
+                        host: string;
+                        path?: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "mcp-server";
+                        server: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "local-path";
+                        path: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    };
+                };
+                before: string | null;
+                after: string | null;
+            }[];
+            trustedSources: ({
+                /** @enum {string} */
+                kind: "connection";
+                connectionId: string;
+                toolkit?: string;
+                scope?: {
+                    /** @enum {string} */
+                    kind: "workspace" | "team" | "project" | "repo" | "folder";
+                    value: string;
+                };
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            } | {
+                /** @enum {string} */
+                kind: "host";
+                host: string;
+                path?: string;
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            } | {
+                /** @enum {string} */
+                kind: "mcp-server";
+                server: string;
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            } | {
+                /** @enum {string} */
+                kind: "local-path";
+                path: string;
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            })[];
+        };
+        AddTrustedSourceBody: {
+            entry: {
+                /** @enum {string} */
+                kind: "connection";
+                connectionId: string;
+                toolkit?: string;
+                scope?: {
+                    /** @enum {string} */
+                    kind: "workspace" | "team" | "project" | "repo" | "folder";
+                    value: string;
+                };
+            } | {
+                /** @enum {string} */
+                kind: "host";
+                host: string;
+                path?: string;
+            } | {
+                /** @enum {string} */
+                kind: "mcp-server";
+                server: string;
+            } | {
+                /** @enum {string} */
+                kind: "local-path";
+                path: string;
+            };
+            surface?: components["schemas"]["PermissionSurface"];
         };
         ProfileAvatarResponse: {
             imageUrl: string;
@@ -22536,6 +22840,45 @@ export interface components {
                     } | {
                         /** @enum {string} */
                         kind: "owner-made";
+                    } | {
+                        /** @enum {string} */
+                        kind: "trusted-source";
+                        entry: {
+                            /** @enum {string} */
+                            kind: "connection";
+                            connectionId: string;
+                            toolkit?: string;
+                            scope?: {
+                                /** @enum {string} */
+                                kind: "workspace" | "team" | "project" | "repo" | "folder";
+                                value: string;
+                            };
+                            id: string;
+                            /** Format: date-time */
+                            addedAt: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "host";
+                            host: string;
+                            path?: string;
+                            id: string;
+                            /** Format: date-time */
+                            addedAt: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "mcp-server";
+                            server: string;
+                            id: string;
+                            /** Format: date-time */
+                            addedAt: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "local-path";
+                            path: string;
+                            id: string;
+                            /** Format: date-time */
+                            addedAt: string;
+                        };
                     };
                     before: string | null;
                     after: string | null;
@@ -94791,6 +95134,153 @@ export interface operations {
             };
             /** @description `temporarily_unavailable`: the record can’t be written now */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "permissions.add_trusted_source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AddTrustedSourceBody"];
+            };
+        };
+        responses: {
+            /** @description The change, and every trusted source after it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustedSourcesChangeResponse"];
+                };
+            };
+            /** @description `invalid_request`: an unknown area or action, an action with no area, or Allowed on a floor area */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unauthenticated`: login is enabled and the caller is not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_network`: a raise from your network */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the list is full */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: permissions changed while the person was choosing; look again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+        };
+    };
+    "permissions.remove_trusted_source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The change, and every trusted source after it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustedSourcesChangeResponse"];
+                };
+            };
+            /** @description `invalid_request`: an unknown area or action, an action with no area, or Allowed on a floor area */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unauthenticated`: login is enabled and the caller is not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_network`: a raise from your network */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no trusted source has that id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: permissions changed while the person was choosing; look again */
+            412: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -22,6 +22,7 @@ import {
   RENAMED_PERMISSION_ACTIONS,
   renameRetiredActionIds,
 } from './permission-ids.js';
+import { TrustedSourceSchema } from './trusted-source-shape.js';
 
 extendZodWithOpenApiOnce();
 
@@ -216,6 +217,12 @@ export const PermissionChangeKeySchema = z.discriminatedUnion('kind', [
    * person-only owner-made routes write it, and its Undo sets the mark back.
    */
   z.object({ kind: z.literal('owner-made') }),
+  /**
+   * One trusted source (spec `fewer-asks` §7.2): `before` and `after` are `'trusted'` (on the
+   * list) or `null` (not on it). The entry is kept whole, so the Undo of a removal puts the same
+   * entry back.
+   */
+  z.object({ kind: z.literal('trusted-source'), entry: TrustedSourceSchema }),
 ]);
 
 /** One change inside a `permission.changed` event. */

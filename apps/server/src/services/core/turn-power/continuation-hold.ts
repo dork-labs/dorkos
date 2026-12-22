@@ -188,23 +188,35 @@ export function chatLaunchedByBinding(sessionId: string): boolean {
  * @param sessionId - The chat.
  */
 export function chatRecordKnown(sessionId: string): boolean {
+  return chatCreatedAt(sessionId) !== undefined;
+}
+
+/**
+ * When the store first recorded a chat, under the first id it answers to that has a record, as ISO
+ * 8601 (fewer-asks §6: a chat older than its first recorded turn ran turns nobody recorded).
+ * `undefined` with no database, no record, or a record that cannot be read.
+ *
+ * @param sessionId - The chat.
+ */
+export function chatCreatedAt(sessionId: string): string | undefined {
   const handle = db;
-  if (!handle) return false;
+  if (!handle) return undefined;
   try {
-    return chatKeys(sessionId).some(
-      (key) =>
-        handle
-          .select({ id: sessionMetadata.sessionId })
-          .from(sessionMetadata)
-          .where(eq(sessionMetadata.sessionId, key))
-          .get() !== undefined
-    );
+    for (const key of chatKeys(sessionId)) {
+      const row = handle
+        .select({ createdAt: sessionMetadata.createdAt })
+        .from(sessionMetadata)
+        .where(eq(sessionMetadata.sessionId, key))
+        .get();
+      if (row) return row.createdAt;
+    }
+    return undefined;
   } catch (err) {
     logger.warn('[continuation-hold] could not read whether a chat is known', {
       sessionId,
       err: err instanceof Error ? err.message : String(err),
     });
-    return false;
+    return undefined;
   }
 }
 

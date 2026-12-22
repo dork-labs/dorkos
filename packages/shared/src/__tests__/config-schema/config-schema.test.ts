@@ -397,6 +397,7 @@ describe('permissions section (spec agent-permissions D4)', () => {
     approvedFolderAllows: [],
     refusedFolderAllows: [],
     approvedFolderAllowRules: {},
+    trustedSources: [],
   };
 
   it('defaults every field from its own declaration', () => {
@@ -404,6 +405,14 @@ describe('permissions section (spec agent-permissions D4)', () => {
     expect(
       UserConfigSchema.parse({ version: 1, permissions: { defaults: {} } }).permissions
     ).toEqual(EXPECTED);
+  });
+
+  it('keeps a hand-edited trusted source that broke, so the file never reads as damaged', () => {
+    const parsed = UserConfigSchema.parse({
+      version: 1,
+      permissions: { trustedSources: [{ kind: 'author', name: 'someone' }] },
+    });
+    expect(parsed.permissions.trustedSources).toEqual([{ kind: 'author', name: 'someone' }]);
   });
 
   it('refuses a state that is not one of the three', () => {

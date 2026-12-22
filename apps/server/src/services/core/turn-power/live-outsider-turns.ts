@@ -225,6 +225,21 @@ export function noteReadMark(
   readMarks.set(sessionId, { key, token });
 }
 
+/**
+ * Record a read from a source the owner trusts (spec `fewer-asks` §7.2): it does not mark the
+ * current turn, but the chat still read it, so it joins the chat's ever-read history as itself,
+ * host and all, never dropped and never made unknown. Whether it blocks what the chat sends
+ * later is decided when that hold is checked, against the trusted list then (§8.2.1, option 1),
+ * never here.
+ *
+ * @param sessionId - The chat, by its first id.
+ * @param source - What it read.
+ */
+export function noteTrustedRead(sessionId: string, source: ReadMarkSource): void {
+  noteEverRead(sessionId);
+  noteEverSource(sessionId, source);
+}
+
 /** The most chats remembered as having read outside text; the oldest is forgotten first. */
 const EVER_READ_MAX = 20_000;
 
@@ -246,10 +261,43 @@ function noteEverRead(sessionId: string): void {
  */
 const everSources = new Map<string, ReadMarkSource[]>();
 
-/** Add a source to a chat's ever-read set, once; a chat with no set starts one that is unknown. */
+/** The fields of a source that trust or a carried hold reads; the rest (a tool's name) never split one. */
+const EVER_KEY_FIELDS = [
+  'kind',
+  'connectionId',
+  'host',
+  'repo',
+  'soleHost',
+  'soleRepo',
+  'server',
+  'place',
+  'path',
+] as const;
+
+/** The most sources one chat's ever-read set keeps; past it, the set holds an unknown one. */
+const EVER_SOURCES_MAX = 256;
+
+/**
+ * One key per source in the ever-read set: the fields trust or a carried hold can read, so two
+ * hosts are two sources. A trusted host read first never hides an untrusted one read after it
+ * (spec `fewer-asks` §8.2.1).
+ */
+function everKey(source: ReadMarkSource): string {
+  const fields = source as unknown as Record<string, unknown>;
+  return JSON.stringify(EVER_KEY_FIELDS.map((name) => fields[name] ?? null));
+}
+
+/**
+ * Add a source to a chat's ever-read set, once; a chat with no set starts one that is unknown.
+ * Past {@link EVER_SOURCES_MAX} the oldest are kept and the set holds an unknown source, so a
+ * chat that read too many places to list never passes for one app's words.
+ */
 function noteEverSource(sessionId: string, source: ReadMarkSource): void {
   const sources = everSources.get(sessionId) ?? [UNKNOWN_READ_SOURCE];
-  if (!sources.some((kept) => sourceKey(kept) === sourceKey(source))) sources.push(source);
+  if (!sources.some((kept) => everKey(kept) === everKey(source))) {
+    if (sources.length < EVER_SOURCES_MAX) sources.push(source);
+    else if (!sources.some((kept) => kept.kind === 'unknown')) sources.push(UNKNOWN_READ_SOURCE);
+  }
   everSources.delete(sessionId);
   everSources.set(sessionId, sources);
   if (everSources.size > EVER_READ_MAX) everSources.delete(everSources.keys().next().value!);

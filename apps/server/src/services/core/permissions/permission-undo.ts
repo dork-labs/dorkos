@@ -47,6 +47,7 @@ import {
 import { chatModeNow, setChatsBack } from './existing-chats-raise.js';
 import { autoMoveFlagNow, setAutoMoveFlagsBack } from './kept-from-auto-moves.js';
 import { ownerMadeNow, setOwnerMadeBack } from './owner-made-writes.js';
+import { setTrustedSourcesBack, trustedSourceNow } from './trusted-source-writes.js';
 
 /** What the service lends an Undo. */
 export interface UndoContext {
@@ -179,6 +180,7 @@ export async function undoPermissionChange(
     if (change.key.kind === 'owner-made') {
       return change.target.kind === 'agent' ? ownerMadeNow(change.target.agentId) : 'gone';
     }
+    if (change.key.kind === 'trusted-source') return trustedSourceNow(change.key.entry);
     if (change.target.kind === 'default') {
       switch (change.key.kind) {
         case 'preset':
@@ -283,6 +285,7 @@ export async function undoPermissionChange(
   const chatsBack: PermissionChange[] = [];
   const accountsBack: PermissionChange[] = [];
   const ownerMadeBack: PermissionChange[] = [];
+  const trustedBack: PermissionChange[] = [];
   const setKey = (
     record: Record<string, PermissionState>,
     key: string,
@@ -303,6 +306,10 @@ export async function undoPermissionChange(
       }
       if (change.key.kind === 'owner-made') {
         ownerMadeBack.push(change);
+        continue;
+      }
+      if (change.key.kind === 'trusted-source') {
+        trustedBack.push(change);
         continue;
       }
       if (change.target.kind === 'default') {
@@ -441,8 +448,9 @@ export async function undoPermissionChange(
   const chats = await setChatsBack(chatsBack);
   const flags = setAutoMoveFlagsBack(accountsBack);
   const marks = setOwnerMadeBack(ownerMadeBack, writer);
-  changes.push(...chats.made, ...flags.made, ...marks.made);
-  skipped.push(...chats.skipped, ...flags.skipped, ...marks.skipped);
+  const trusted = setTrustedSourcesBack(trustedBack);
+  changes.push(...chats.made, ...flags.made, ...marks.made, ...trusted.made);
+  skipped.push(...chats.skipped, ...flags.skipped, ...marks.skipped, ...trusted.skipped);
 
   await ctx.record({
     changes,

@@ -24915,6 +24915,192 @@
         "x-stability": "internal"
       }
     },
+    "/api/permissions/trusted-sources": {
+      "post": {
+        "operationId": "permissions.add_trusted_source",
+        "tags": [
+          "Permissions"
+        ],
+        "summary": "Trust a source",
+        "description": "Adds a place the owner says only the team can write to: one connected account, a host (optionally one `owner` or `owner/name` on it), or a local path; an MCP server is refused for now. A read from it no longer marks the turn of an agent the owner made; it is still recorded. A place already listed is answered as it is. Records one `permission.changed` event with an Undo, and one audit row. Refused from your network; elsewhere the owner confirms it's them first. Person-only; there is no MCP tool for it.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddTrustedSourceBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The change, and every trusted source after it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrustedSourcesChangeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: an unknown area or action, an action with no area, or Allowed on a floor area",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: login is enabled and the caller is not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_network`: a raise from your network",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: the list is full",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: permissions changed while the person was choosing; look again",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/permissions/trusted-sources/{entryId}": {
+      "delete": {
+        "operationId": "permissions.remove_trusted_source",
+        "tags": [
+          "Permissions"
+        ],
+        "summary": "Stop trusting a source",
+        "description": "Removes one trusted source by its id, so reads from it mark again. Answers at once. Records one `permission.changed` event with an Undo, and one audit row. Person-only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "entryId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The change, and every trusted source after it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrustedSourcesChangeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: an unknown area or action, an action with no area, or Allowed on a floor area",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: login is enabled and the caller is not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_network`: a raise from your network",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no trusted source has that id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: permissions changed while the person was choosing; look again",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
     "/api/profile/avatar": {
       "post": {
         "tags": [
@@ -45979,6 +46165,180 @@
                       "required": [
                         "kind"
                       ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "trusted-source"
+                          ]
+                        },
+                        "entry": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "connection"
+                                  ]
+                                },
+                                "connectionId": {
+                                  "type": "string",
+                                  "pattern": "^[\\w:.-]{1,200}$"
+                                },
+                                "toolkit": {
+                                  "type": "string",
+                                  "pattern": "^[\\w.-]{1,80}$"
+                                },
+                                "scope": {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "workspace",
+                                        "team",
+                                        "project",
+                                        "repo",
+                                        "folder"
+                                      ]
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "value"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^ts_[a-z0-9]{8,40}$"
+                                },
+                                "addedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "connectionId",
+                                "id",
+                                "addedAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "host"
+                                  ]
+                                },
+                                "host": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$"
+                                },
+                                "path": {
+                                  "type": "string",
+                                  "pattern": "^[\\w.-]{1,100}(?:\\/[\\w.-]{1,100})?$"
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^ts_[a-z0-9]{8,40}$"
+                                },
+                                "addedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "host",
+                                "id",
+                                "addedAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "mcp-server"
+                                  ]
+                                },
+                                "server": {
+                                  "type": "string",
+                                  "pattern": "^(?!.*__)[\\w.:-]{1,120}$"
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^ts_[a-z0-9]{8,40}$"
+                                },
+                                "addedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "server",
+                                "id",
+                                "addedAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "local-path"
+                                  ]
+                                },
+                                "path": {
+                                  "type": "string",
+                                  "minLength": 2,
+                                  "maxLength": 1024,
+                                  "pattern": "^\\/"
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^ts_[a-z0-9]{8,40}$"
+                                },
+                                "addedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "path",
+                                "id",
+                                "addedAt"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "entry"
+                      ]
                     }
                   ]
                 },
@@ -46197,6 +46557,180 @@
                     "required": [
                       "kind"
                     ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "trusted-source"
+                        ]
+                      },
+                      "entry": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "connection"
+                                ]
+                              },
+                              "connectionId": {
+                                "type": "string",
+                                "pattern": "^[\\w:.-]{1,200}$"
+                              },
+                              "toolkit": {
+                                "type": "string",
+                                "pattern": "^[\\w.-]{1,80}$"
+                              },
+                              "scope": {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "workspace",
+                                      "team",
+                                      "project",
+                                      "repo",
+                                      "folder"
+                                    ]
+                                  },
+                                  "value": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "value"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "id": {
+                                "type": "string",
+                                "pattern": "^ts_[a-z0-9]{8,40}$"
+                              },
+                              "addedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "connectionId",
+                              "id",
+                              "addedAt"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "host"
+                                ]
+                              },
+                              "host": {
+                                "type": "string",
+                                "pattern": "^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$"
+                              },
+                              "path": {
+                                "type": "string",
+                                "pattern": "^[\\w.-]{1,100}(?:\\/[\\w.-]{1,100})?$"
+                              },
+                              "id": {
+                                "type": "string",
+                                "pattern": "^ts_[a-z0-9]{8,40}$"
+                              },
+                              "addedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "host",
+                              "id",
+                              "addedAt"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "mcp-server"
+                                ]
+                              },
+                              "server": {
+                                "type": "string",
+                                "pattern": "^(?!.*__)[\\w.:-]{1,120}$"
+                              },
+                              "id": {
+                                "type": "string",
+                                "pattern": "^ts_[a-z0-9]{8,40}$"
+                              },
+                              "addedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "server",
+                              "id",
+                              "addedAt"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "local-path"
+                                ]
+                              },
+                              "path": {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 1024,
+                                "pattern": "^\\/"
+                              },
+                              "id": {
+                                "type": "string",
+                                "pattern": "^ts_[a-z0-9]{8,40}$"
+                              },
+                              "addedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "path",
+                              "id",
+                              "addedAt"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "entry"
+                    ]
                   }
                 ]
               },
@@ -46322,6 +46856,680 @@
           "answer"
         ],
         "additionalProperties": false
+      },
+      "TrustedSourcesChangeResponse": {
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "default"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "agent"
+                          ]
+                        },
+                        "agentId": {
+                          "type": "string"
+                        },
+                        "agentPath": {
+                          "type": "string"
+                        },
+                        "agentName": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "agentId",
+                        "agentPath",
+                        "agentName"
+                      ]
+                    }
+                  ]
+                },
+                "key": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "preset"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "area"
+                          ]
+                        },
+                        "area": {
+                          "$ref": "#/components/schemas/PermissionAreaId"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "area"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "action"
+                          ]
+                        },
+                        "action": {
+                          "type": "string"
+                        },
+                        "area": {
+                          "$ref": "#/components/schemas/PermissionAreaId"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "action",
+                        "area"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "files"
+                          ]
+                        },
+                        "runtime": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "chat"
+                          ]
+                        },
+                        "sessionId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "sessionId"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "account"
+                          ]
+                        },
+                        "accountId": {
+                          "type": "string"
+                        },
+                        "accountName": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "accountId",
+                        "accountName"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "owner-made"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "trusted-source"
+                          ]
+                        },
+                        "entry": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "connection"
+                                  ]
+                                },
+                                "connectionId": {
+                                  "type": "string",
+                                  "pattern": "^[\\w:.-]{1,200}$"
+                                },
+                                "toolkit": {
+                                  "type": "string",
+                                  "pattern": "^[\\w.-]{1,80}$"
+                                },
+                                "scope": {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "workspace",
+                                        "team",
+                                        "project",
+                                        "repo",
+                                        "folder"
+                                      ]
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "value"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^ts_[a-z0-9]{8,40}$"
+                                },
+                                "addedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "connectionId",
+                                "id",
+                                "addedAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "host"
+                                  ]
+                                },
+                                "host": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$"
+                                },
+                                "path": {
+                                  "type": "string",
+                                  "pattern": "^[\\w.-]{1,100}(?:\\/[\\w.-]{1,100})?$"
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^ts_[a-z0-9]{8,40}$"
+                                },
+                                "addedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "host",
+                                "id",
+                                "addedAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "mcp-server"
+                                  ]
+                                },
+                                "server": {
+                                  "type": "string",
+                                  "pattern": "^(?!.*__)[\\w.:-]{1,120}$"
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^ts_[a-z0-9]{8,40}$"
+                                },
+                                "addedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "server",
+                                "id",
+                                "addedAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "local-path"
+                                  ]
+                                },
+                                "path": {
+                                  "type": "string",
+                                  "minLength": 2,
+                                  "maxLength": 1024,
+                                  "pattern": "^\\/"
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^ts_[a-z0-9]{8,40}$"
+                                },
+                                "addedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "path",
+                                "id",
+                                "addedAt"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "entry"
+                      ]
+                    }
+                  ]
+                },
+                "before": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "after": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "target",
+                "key",
+                "before",
+                "after"
+              ]
+            }
+          },
+          "trustedSources": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "connection"
+                      ]
+                    },
+                    "connectionId": {
+                      "type": "string",
+                      "pattern": "^[\\w:.-]{1,200}$"
+                    },
+                    "toolkit": {
+                      "type": "string",
+                      "pattern": "^[\\w.-]{1,80}$"
+                    },
+                    "scope": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "workspace",
+                            "team",
+                            "project",
+                            "repo",
+                            "folder"
+                          ]
+                        },
+                        "value": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^ts_[a-z0-9]{8,40}$"
+                    },
+                    "addedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "connectionId",
+                    "id",
+                    "addedAt"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "host"
+                      ]
+                    },
+                    "host": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$"
+                    },
+                    "path": {
+                      "type": "string",
+                      "pattern": "^[\\w.-]{1,100}(?:\\/[\\w.-]{1,100})?$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^ts_[a-z0-9]{8,40}$"
+                    },
+                    "addedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "host",
+                    "id",
+                    "addedAt"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "mcp-server"
+                      ]
+                    },
+                    "server": {
+                      "type": "string",
+                      "pattern": "^(?!.*__)[\\w.:-]{1,120}$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^ts_[a-z0-9]{8,40}$"
+                    },
+                    "addedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "server",
+                    "id",
+                    "addedAt"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "local-path"
+                      ]
+                    },
+                    "path": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 1024,
+                      "pattern": "^\\/"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^ts_[a-z0-9]{8,40}$"
+                    },
+                    "addedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "path",
+                    "id",
+                    "addedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "changes",
+          "trustedSources"
+        ]
+      },
+      "AddTrustedSourceBody": {
+        "type": "object",
+        "properties": {
+          "entry": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "connection"
+                    ]
+                  },
+                  "connectionId": {
+                    "type": "string",
+                    "pattern": "^[\\w:.-]{1,200}$"
+                  },
+                  "toolkit": {
+                    "type": "string",
+                    "pattern": "^[\\w.-]{1,80}$"
+                  },
+                  "scope": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "workspace",
+                          "team",
+                          "project",
+                          "repo",
+                          "folder"
+                        ]
+                      },
+                      "value": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "kind",
+                  "connectionId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "host"
+                    ]
+                  },
+                  "host": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$"
+                  },
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[\\w.-]{1,100}(?:\\/[\\w.-]{1,100})?$"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "host"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "mcp-server"
+                    ]
+                  },
+                  "server": {
+                    "type": "string",
+                    "pattern": "^(?!.*__)[\\w.:-]{1,120}$"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "server"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "local-path"
+                    ]
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 1024,
+                    "pattern": "^\\/"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "path"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "surface": {
+            "$ref": "#/components/schemas/PermissionSurface"
+          }
+        },
+        "required": [
+          "entry"
+        ]
       },
       "ProfileAvatarResponse": {
         "type": "object",
@@ -47327,6 +48535,180 @@
                           },
                           "required": [
                             "kind"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "trusted-source"
+                              ]
+                            },
+                            "entry": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "connection"
+                                      ]
+                                    },
+                                    "connectionId": {
+                                      "type": "string",
+                                      "pattern": "^[\\w:.-]{1,200}$"
+                                    },
+                                    "toolkit": {
+                                      "type": "string",
+                                      "pattern": "^[\\w.-]{1,80}$"
+                                    },
+                                    "scope": {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "workspace",
+                                            "team",
+                                            "project",
+                                            "repo",
+                                            "folder"
+                                          ]
+                                        },
+                                        "value": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 200
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "value"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "id": {
+                                      "type": "string",
+                                      "pattern": "^ts_[a-z0-9]{8,40}$"
+                                    },
+                                    "addedAt": {
+                                      "type": "string",
+                                      "format": "date-time"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "connectionId",
+                                    "id",
+                                    "addedAt"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "host"
+                                      ]
+                                    },
+                                    "host": {
+                                      "type": "string",
+                                      "pattern": "^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$"
+                                    },
+                                    "path": {
+                                      "type": "string",
+                                      "pattern": "^[\\w.-]{1,100}(?:\\/[\\w.-]{1,100})?$"
+                                    },
+                                    "id": {
+                                      "type": "string",
+                                      "pattern": "^ts_[a-z0-9]{8,40}$"
+                                    },
+                                    "addedAt": {
+                                      "type": "string",
+                                      "format": "date-time"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "host",
+                                    "id",
+                                    "addedAt"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "mcp-server"
+                                      ]
+                                    },
+                                    "server": {
+                                      "type": "string",
+                                      "pattern": "^(?!.*__)[\\w.:-]{1,120}$"
+                                    },
+                                    "id": {
+                                      "type": "string",
+                                      "pattern": "^ts_[a-z0-9]{8,40}$"
+                                    },
+                                    "addedAt": {
+                                      "type": "string",
+                                      "format": "date-time"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "server",
+                                    "id",
+                                    "addedAt"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "local-path"
+                                      ]
+                                    },
+                                    "path": {
+                                      "type": "string",
+                                      "minLength": 2,
+                                      "maxLength": 1024,
+                                      "pattern": "^\\/"
+                                    },
+                                    "id": {
+                                      "type": "string",
+                                      "pattern": "^ts_[a-z0-9]{8,40}$"
+                                    },
+                                    "addedAt": {
+                                      "type": "string",
+                                      "format": "date-time"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "path",
+                                    "id",
+                                    "addedAt"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "entry"
                           ]
                         }
                       ]

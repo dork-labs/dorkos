@@ -34,10 +34,12 @@ export interface HandoffOrigin {
 
 /**
  * Whether a hand-off may be posted for its busy room chat (DOR-4252), fixed at acceptance: the
- * window and the newest entry the drafting chat had read, or why it never may be.
+ * window and the newest entry the drafting chat had read, or why it never may be. `marked` is a
+ * draft from a chat that read outside words, allowed only while the room is team-only, which the
+ * stand-in asks again when it is due (spec `fewer-asks` §8.1).
  */
 export type HandoffStandIn =
-  | { until: number; freshThroughSeq: number }
+  | { until: number; freshThroughSeq: number; marked?: true }
   | { refused: 'outside-words' | 'unconfirmed' | 'unread' };
 
 /** One draft on its way to an agent's seat in a room. */
@@ -109,10 +111,24 @@ export function roomLabel(room: Room | null, bridges: RoomBridgeLookup): string 
   return room.slug ? `#${room.slug}` : (sanitizeIdentity(room.title) ?? 'a channel');
 }
 
-/** Render a frozen draft as untrusted words, defusing native file references last. */
-export function seatPrompt(handoff: RoomHandoff, target: string, from: RoomSharedFrom): string {
+/**
+ * Render a frozen draft as untrusted words, defusing native file references last.
+ *
+ * @param handoff - The hand-off.
+ * @param target - The room, as a post names it.
+ * @param from - Where the draft came from.
+ * @param teamOnly - Whether everyone in the room is the team now (spec `fewer-asks` §8.1): then
+ *   a draft from a chat that read outside words is no reason by itself to decline it.
+ */
+export function seatPrompt(
+  handoff: RoomHandoff,
+  target: string,
+  from: RoomSharedFrom,
+  teamOnly = false
+): string {
   const { label, requester } = handoff.origin;
   const asked = requester ? `${requester} asked for it there` : 'it was your own idea';
+  const { externalAuthor, outsider, outsideWords } = handoff.carried;
   const lines = [
     `Your chat in ${label} handed you a post for ${target} (${asked}). The draft is below.`,
     // Agent-only (DOR-4065): people see the post as yours alone; you keep where it came from.
@@ -122,6 +138,12 @@ export function seatPrompt(handoff: RoomHandoff, target: string, from: RoomShare
     handoff.verbatim
       ? 'Word for word: post the draft exactly as written, or not at all.'
       : 'You may revise it to fit what the room says now.',
+    ...(teamOnly && (externalAuthor || outsider || outsideWords)
+      ? [
+          `Everyone in ${target} is your team, so the chat that wrote it having read words ` +
+            'from outside your team is no reason by itself not to post it.',
+        ]
+      : []),
     '',
     fenceUntrustedBlock(handoff.draft, {
       label: 'HANDED-OFF DRAFT',

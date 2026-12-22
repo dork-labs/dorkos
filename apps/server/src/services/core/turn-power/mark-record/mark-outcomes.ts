@@ -1,7 +1,8 @@
 /**
  * What a mark cost, on the record (spec `fewer-asks` §5.2–§5.5): one `turn.mark_refused` row each
  * time a gate refuses, reroutes or declines because a turn is marked, and `turn.mark_card` rows for
- * each card a mark raised, when it is asked and again when it is answered. Every row names the
+ * each card a mark raised, when it is asked and again when it is answered, and
+ * `turn.mark_pending_edit` rows for a memory edit that waits for a clean turn (§8.3). Every row names the
  * turn, the action and its outcome, and links the turn's `turn.marked` rows
  * (`links.markEvents`, {@link markEventsOf}), so the audit log alone says which read cost what.
  *
@@ -98,7 +99,25 @@ export type MarkOutcomeRow = {
       outcome: MarkCardOutcome;
       sameSourceDecline?: SameSourceDecline;
     }
+  | {
+      kind: 'pending-edit';
+      pendingEdit: string;
+      outcome: PendingEditOutcome;
+      reason?: PendingEditDropReason;
+    }
 );
+
+/** Where a memory edit a marked turn left stands (spec §8.3): waiting, applied, or dropped. */
+export type PendingEditOutcome = 'queued' | 'applied' | 'dropped';
+
+/** Why a pending edit was dropped: the agent chose to, or the note it changed is gone. */
+export type PendingEditDropReason = 'agent' | 'no-match';
+
+/** A pending edit's id, as a row may hold it. */
+const PENDING_EDIT_PATTERN = /^pe-[0-9a-f]{8}$/;
+
+/** A `turn.marked` row id, as a row may link it. */
+const MARK_EVENT_PATTERN = /^[\w:.-]{1,80}$/;
 
 /** Where rows go: the audit log, set at startup (`record/audit/mark-outcome-rows.ts`). */
 export type MarkOutcomeSink = (row: MarkOutcomeRow) => void;
@@ -154,6 +173,45 @@ export function recordMarkRefused(
   } catch (err) {
     // The record never costs the gate its answer.
     logger.debug('[mark-record] could not record a mark refusal', { err: String(err) });
+  }
+}
+
+/**
+ * Write one `turn.mark_pending_edit` row (spec `fewer-asks` §8.3, condition 3): a memory edit a
+ * marked turn asked for was queued, or the agent's clean turn applied or dropped it. A queued row
+ * links the marked turn's own rows; an applied or dropped one links the rows the edit kept, so
+ * both ends name the same reads. Never throws.
+ *
+ * @param turn - The turn the edit was queued, applied or dropped in.
+ * @param action - The memory action, by id (`memory.write:replace`), never its text.
+ * @param pendingEdit - The pending edit's id.
+ * @param outcome - What happened to it.
+ * @param opts - The marked turn's row ids (applied or dropped) and why it was dropped.
+ */
+export function recordPendingMemoryEdit(
+  turn: MarkTurn,
+  action: string,
+  pendingEdit: string,
+  outcome: PendingEditOutcome,
+  opts: { markEvents?: readonly string[]; reason?: PendingEditDropReason } = {}
+): void {
+  try {
+    if (!PENDING_EDIT_PATTERN.test(pendingEdit)) return;
+    const fields = turnFields(turn);
+    const markEvents = opts.markEvents
+      ? opts.markEvents.filter((id) => MARK_EVENT_PATTERN.test(id))
+      : fields.markEvents;
+    sink?.({
+      kind: 'pending-edit',
+      ...fields,
+      markEvents,
+      action: actionName(action),
+      pendingEdit,
+      outcome,
+      ...(opts.reason ? { reason: opts.reason } : {}),
+    });
+  } catch (err) {
+    logger.debug('[mark-record] could not record a pending memory edit', { err: String(err) });
   }
 }
 

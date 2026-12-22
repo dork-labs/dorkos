@@ -106,14 +106,14 @@ describe('the marked-edit ring', () => {
     expect(edits.every((s) => s.reason === 'marked-edit')).toBe(true);
   });
 
-  it('leaves no snapshot when a marked edit is refused', async () => {
+  it('leaves no snapshot when a marked edit is not saved (it waits)', async () => {
     await writeFile(memoryFile(), `## Notes\n\n${CLEAN}\n${outsider(1)}\n`, 'utf8');
     const result = await write(
       { action: 'remove', old_text: 'ships on Fridays' },
       await markedChat()
     );
 
-    expect(result).toMatchObject({ saved: false, code: 'outsider-held' });
+    expect(result).toMatchObject({ saved: false, code: 'pending' });
     expect(await listMemorySnapshots(editsDir())).toEqual([]);
     expect(await listMemorySnapshots(memoryHistoryDir(agentPath))).toEqual([]);
   });

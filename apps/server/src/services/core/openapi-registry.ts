@@ -210,6 +210,7 @@ import {
   ConnectorReconnectRequestSchema,
 } from '@dorkos/shared/connector-resource-schemas';
 import {
+  AddTrustedSourceBodySchema,
   AgentPermissionsResponseSchema,
   PatchAgentPermissionsBodySchema,
   PatchPermissionDefaultsBodySchema,
@@ -222,6 +223,7 @@ import {
   OwnerMadeListResponseSchema,
   OwnerMadeWriteResponseSchema,
   SetOwnerMadeBodySchema,
+  TrustedSourcesChangeResponseSchema,
 } from '@dorkos/shared/permissions';
 import { z } from 'zod';
 import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
@@ -3612,6 +3614,55 @@ registry.registerPath({
     },
     404: problemResponse('`agent_not_found`: a ticked agent isn’t registered'),
     503: problemResponse('`temporarily_unavailable`: the record can’t be written now'),
+    ...PERMISSION_WRITE_REFUSALS,
+  },
+});
+
+// The owner's trusted sources (spec `fewer-asks` §7.2). An Undo of either goes through
+// `POST /api/permissions/history/{eventId}/reversal`.
+registry.registerPath({
+  method: 'post',
+  path: '/api/permissions/trusted-sources',
+  operationId: 'permissions.add_trusted_source',
+  tags: ['Permissions'],
+  summary: 'Trust a source',
+  description:
+    'Adds a place the owner says only the team can write to: one connected account, a host ' +
+    '(optionally one `owner` or `owner/name` on it), or a local path; an MCP server is refused ' +
+    'for now. ' +
+    'A read from it no longer marks the turn of an agent the owner made; it is still recorded. ' +
+    'A place already listed is answered as it is. Records one `permission.changed` event with ' +
+    "an Undo, and one audit row. Refused from your network; elsewhere the owner confirms it's " +
+    'them first. Person-only; there is no MCP tool for it.',
+  request: {
+    body: { content: { 'application/json': { schema: AddTrustedSourceBodySchema } } },
+  },
+  responses: {
+    200: {
+      description: 'The change, and every trusted source after it',
+      content: { 'application/json': { schema: TrustedSourcesChangeResponseSchema } },
+    },
+    409: problemResponse('`conflict`: the list is full'),
+    ...PERMISSION_WRITE_REFUSALS,
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/permissions/trusted-sources/{entryId}',
+  operationId: 'permissions.remove_trusted_source',
+  tags: ['Permissions'],
+  summary: 'Stop trusting a source',
+  description:
+    'Removes one trusted source by its id, so reads from it mark again. Answers at once. ' +
+    'Records one `permission.changed` event with an Undo, and one audit row. Person-only.',
+  request: { params: z.object({ entryId: z.string() }) },
+  responses: {
+    200: {
+      description: 'The change, and every trusted source after it',
+      content: { 'application/json': { schema: TrustedSourcesChangeResponseSchema } },
+    },
+    404: problemResponse('`not_found`: no trusted source has that id'),
     ...PERMISSION_WRITE_REFUSALS,
   },
 });

@@ -32,7 +32,11 @@ export type PermissionErrorCode =
   | 'PERMISSIONS_CHANGED'
   | 'UNDO_CONFLICT'
   | 'OWNER_MADE_LOCKED'
-  | 'OWNER_MADE_UNAVAILABLE';
+  | 'OWNER_MADE_UNAVAILABLE'
+  | 'UNKNOWN_TRUSTED_SOURCE'
+  | 'TOO_MANY_TRUSTED_SOURCES'
+  | 'TRUSTED_SOURCE_NEVER_MATCHES'
+  | 'TRUSTED_SOURCE_NOT_YET';
 
 /** A permission write the service refused, with the HTTP status that fits it. */
 export class PermissionError extends Error {

@@ -16238,6 +16238,180 @@
                       "required": [
                         "kind"
                       ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "trusted-source"
+                          ]
+                        },
+                        "entry": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "connection"
+                                  ]
+                                },
+                                "connectionId": {
+                                  "type": "string",
+                                  "pattern": "^[\\w:.-]{1,200}$"
+                                },
+                                "toolkit": {
+                                  "type": "string",
+                                  "pattern": "^[\\w.-]{1,80}$"
+                                },
+                                "scope": {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "workspace",
+                                        "team",
+                                        "project",
+                                        "repo",
+                                        "folder"
+                                      ]
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "value"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^ts_[a-z0-9]{8,40}$"
+                                },
+                                "addedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "connectionId",
+                                "id",
+                                "addedAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "host"
+                                  ]
+                                },
+                                "host": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$"
+                                },
+                                "path": {
+                                  "type": "string",
+                                  "pattern": "^[\\w.-]{1,100}(?:\\/[\\w.-]{1,100})?$"
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^ts_[a-z0-9]{8,40}$"
+                                },
+                                "addedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "host",
+                                "id",
+                                "addedAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "mcp-server"
+                                  ]
+                                },
+                                "server": {
+                                  "type": "string",
+                                  "pattern": "^(?!.*__)[\\w.:-]{1,120}$"
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^ts_[a-z0-9]{8,40}$"
+                                },
+                                "addedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "server",
+                                "id",
+                                "addedAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "local-path"
+                                  ]
+                                },
+                                "path": {
+                                  "type": "string",
+                                  "minLength": 2,
+                                  "maxLength": 1024,
+                                  "pattern": "^\\/"
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^ts_[a-z0-9]{8,40}$"
+                                },
+                                "addedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "path",
+                                "id",
+                                "addedAt"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "entry"
+                      ]
                     }
                   ]
                 },

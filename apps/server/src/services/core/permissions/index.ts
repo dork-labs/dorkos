@@ -66,6 +66,13 @@ export {
   setOwnerMade,
   setOwnerMadeWrites,
 } from './owner-made-writes.js';
+export {
+  addTrustedSource,
+  configTrustedSourceStore,
+  listTrustedSources,
+  removeTrustedSource,
+  setTrustedSourceWrites,
+} from './trusted-source-writes.js';
 export { narrowArrivedPermissions, type NarrowingContext } from './arrival-narrowing.js';
 export { readAgentPermissionsFromManifest } from '../capabilities/permission-enforcement.js';
 export {
@@ -272,6 +279,26 @@ export function createArrivalStep(deps: {
 }
 
 /**
+ * The fields of the `permissions` section the permission service writes: everything but the
+ * folder allow records (DOR-3039) and the trusted sources (spec `fewer-asks` §7.2), which have
+ * writers of their own. The service builds its `next` from a read taken before an await, so
+ * carrying either would put back a yes, or a trusted source, a person's newer change had replaced.
+ *
+ * @param next - The section as the service built it.
+ * @internal Exported for testing.
+ */
+export function serviceOwnedPermissionFields<T extends object>(next: T): Partial<T> {
+  const {
+    approvedFolderAllows: _approved,
+    refusedFolderAllows: _refused,
+    approvedFolderAllowRules: _rules,
+    trustedSources: _trusted,
+    ...owned
+  } = next as T & Record<string, unknown>;
+  return owned as Partial<T>;
+}
+
+/**
  * Build the production permission service.
  *
  * @param wiring - The live config, mesh, registry and activity handles.
@@ -286,13 +313,10 @@ export function createPermissionService(wiring: PermissionServiceWiring): Permis
       // from a read taken before an await, so carrying them would put back a
       // yes a person's newer answer had just replaced (DOR-3039).
       set: (next) => {
-        const {
-          approvedFolderAllows: _approved,
-          refusedFolderAllows: _refused,
-          approvedFolderAllowRules: _rules,
-          ...owned
-        } = next as typeof next & Record<string, unknown>;
-        wiring.config.set('permissions', { ...wiring.config.get('permissions'), ...owned });
+        wiring.config.set('permissions', {
+          ...wiring.config.get('permissions'),
+          ...serviceOwnedPermissionFields(next),
+        });
       },
       trustStops: () => readTrustStops(wiring.config),
       setGlobalTrustStop: (stop) => {

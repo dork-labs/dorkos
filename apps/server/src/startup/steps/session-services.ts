@@ -80,12 +80,15 @@ import { liveProgramIds } from '../../services/core/auth/programs/program-store.
 import { onProgramKeyVerified } from '../../services/core/auth/session-gate.js';
 import { recordAudit } from '../../services/record/audit/audit-trail.js';
 import { wireOwnerMade } from './permissions/owner-made-wiring.js';
+import { ownerMadeRecord } from '../../services/core/owner-made.js';
+import { setTrustedSourcesPort } from '../../services/core/turn-power/mark-record/trusted-sources.js';
 import {
   setOnEveryAgentEnded,
   createEveryAgentEndedRecorder,
 } from '../../services/connectors/every-agent-activity.js';
 import {
   ArrivalRecord,
+  listTrustedSources,
   PersonSetPermissions,
   PermissionObserver,
   readAgentPermissionsFromManifest,
@@ -354,6 +357,15 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   });
   // Which agents the owner made, and a person's marks (spec `fewer-asks` §7.3).
   wireOwnerMade(refs, dorkHome, activityService);
+  // The owner's trusted sources (spec `fewer-asks` §7.2), read fresh at every check; only an agent
+  // the owner made takes them (§7.3). No mesh or no record: no agent does.
+  setTrustedSourcesPort({
+    list: listTrustedSources,
+    ownerMadeAt: (agentPath) => {
+      const id = refs.meshCore?.getByPath(agentPath)?.id;
+      return id !== undefined && ownerMadeRecord()?.isOwnerMade(id) === true;
+    },
+  });
   // The tasks and agents that said they read outside text, kept where no agent
   // can write: a file edited back to false never clears one (DOR-3969).
   setDeclaredReaders(

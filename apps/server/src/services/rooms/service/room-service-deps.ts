@@ -318,6 +318,12 @@ export interface RoomServiceDeps {
    */
   isRoomMuted(roomId: string): boolean;
   /**
+   * Whether the owner made this agent, by its id, judged up its whole chain by the owner-made
+   * record (spec `fewer-asks` §7.3). Injected so this domain imports no core record. Absent means
+   * no agent counts, which keeps a room with agents from reading as team-only.
+   */
+  isOwnerMadeAgent?(agentId: string): boolean;
+  /**
    * Whether agents introduce themselves when they join an ordinary channel
    * (DOR-2106). Absent means never, which is what every test that did not ask
    * for it runs with, so a suite counting turns is not handed extra ones.

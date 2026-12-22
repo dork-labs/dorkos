@@ -57,6 +57,8 @@ import {
   createArrivalStep,
   createPermissionService,
   seedPersonSetOnBoot,
+  configTrustedSourceStore,
+  setTrustedSourceWrites,
 } from '../../services/core/permissions/index.js';
 import { ownerMadeRecord } from '../../services/core/owner-made.js';
 import {
@@ -601,6 +603,13 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     arrivals: arrivalRecord,
     personSet: personSetPermissions,
     levelReach: levelReachFor(db, configManager),
+  });
+  // The owner's trusted sources (spec `fewer-asks` §7.2): written only by the person-only routes
+  // and the permission Undo, each change one history line and one audit row.
+  setTrustedSourceWrites({
+    store: configTrustedSourceStore(configManager),
+    activity: activityService,
+    audit: recordAudit,
   });
   // The person-set floor is seeded once, on the first boot that has it, from
   // what each agent's file holds and what the history says a person set

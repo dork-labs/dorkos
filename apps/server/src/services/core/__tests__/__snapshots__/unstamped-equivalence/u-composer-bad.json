@@ -155,6 +155,7 @@
     "refusedFolderAllows": [],
     "sharedAppsAppliedAt": null,
     "sharedAtUpgrade": [],
+    "trustedSources": [],
     "trustedStoresAppliedAt": null,
     "upgradeSweptVersion": null
   },
