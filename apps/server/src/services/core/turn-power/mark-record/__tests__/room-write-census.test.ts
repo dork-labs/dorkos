@@ -9,7 +9,7 @@
  *
  * @vitest-environment node
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -125,6 +125,11 @@ describe('every way an agent’s words reach a room is held or left out on purpo
 
   it('keeps no name for a tool that no longer names a room', () => {
     expect(Object.keys(CENSUS).filter((id) => !ids.includes(id))).toEqual([]);
+  });
+
+  it('registers the startup holds when the server boots', () => {
+    const boot = readFileSync(path.join(SRC, 'startup/steps/doc-delivery.ts'), 'utf8');
+    expect(boot).toMatch(/\bregisterRoomWriteHolds\(\{/);
   });
 
   it('finds the hold for every held path', () => {

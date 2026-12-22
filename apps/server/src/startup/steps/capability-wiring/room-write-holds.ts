@@ -76,7 +76,7 @@ export function registerRoomWriteHolds(ports: Partial<RoomWriteHoldPorts> = {}):
   );
 
   // A document's event or state lands where its channel lives, whatever room the call names:
-  // a session's canvas is the chat's own, a room's is judged by who is in it, anything else holds.
+  // a session's canvas is seen only in the app, a room's is judged by who is in it, else it holds.
   const holdChannelWrite = (input: unknown) => {
     const documentId = field(input, 'documentId');
     if (typeof documentId !== 'string' || ports.channelScope === undefined) return AREA;
