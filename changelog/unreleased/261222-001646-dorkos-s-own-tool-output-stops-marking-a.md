@@ -4,7 +4,6 @@ covers:
   - 'fix(marks): judge a schedule run by its own turns, and forget a closed canvas document'
   - 'fix(marks): strip publisher words from listed schemas; a run holds when its chat ever held'
   - 'fix(marks): spaced schema values mark, operations rebuilt from named fields'
-  - 'fix(marks): a plain toolkit version only, and an older run chat holds'
 ---
 
 ### Changed
