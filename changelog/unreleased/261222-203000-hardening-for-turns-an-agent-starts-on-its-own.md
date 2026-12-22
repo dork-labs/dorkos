@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(server): hardening for turns an agent starts on its own (DOR-5747)'
+  - 'fix(server): more hardening for turns an agent starts on its own (DOR-5747)'
 ---
 
 ### Security

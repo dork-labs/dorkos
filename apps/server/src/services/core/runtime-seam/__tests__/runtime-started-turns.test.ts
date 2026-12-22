@@ -6,11 +6,13 @@
  *
  * @vitest-environment node
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { decorateRuntime } from '../decorate-runtime.js';
 import { marksOf } from '../../turn-power/turn-levels.js';
+import { agentMarksRunning } from '../../turn-power/turn-marks.js';
+import { resetLiveOutsiderTurns } from '../../turn-power/live-outsider-turns.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import {
   SCOUT,
@@ -133,5 +135,36 @@ describe('a turn a runtime starts on its own', () => {
 
     expect(marksOf(sessionId, undefined).outsider).toBe(true);
     expect(toolRows(db)).toEqual([expect.objectContaining({ actorId: 'unidentified' })]);
+  });
+
+  it('marks the agent recorded for a session no sent turn named, standing outside its home', async () => {
+    const db = setUpScopedAuditTrail();
+    resetLiveOutsiderTurns();
+    onTestFinished(resetLiveOutsiderTurns);
+    const sessionId = 'wake-recorded-agent';
+    const { runtime, startOwnTurn } = fake('codex', () => '/projects/elsewhere');
+    const registered = decorateRuntime(runtime, {
+      storedPermissionModeOf: () => undefined,
+      getSessionAgentPath: async () => SCOUT.home,
+    });
+
+    await drainOwnTurn(registered, () => startOwnTurn(sessionId, readsOutside('WebSearch')));
+
+    // A caller that can name only the agent (an external `/mcp` client) sees the mark too.
+    expect(agentMarksRunning(SCOUT.home).outsider).toBe(true);
+    expect(toolRows(db)).toEqual([expect.objectContaining({ actorId: SCOUT.id })]);
+  });
+
+  it('keeps the agent whose home the session stands in over a different recorded one', async () => {
+    const db = setUpScopedAuditTrail();
+    const { runtime, startOwnTurn } = fake('codex', () => SCOUT.home);
+    const registered = decorateRuntime(runtime, {
+      storedPermissionModeOf: () => undefined,
+      getSessionAgentPath: async () => '/projects/someone-else',
+    });
+
+    await drainOwnTurn(registered, () => startOwnTurn('wake-home-wins', readsOutside('WebSearch')));
+
+    expect(toolRows(db)).toEqual([expect.objectContaining({ actorId: SCOUT.id })]);
   });
 });
