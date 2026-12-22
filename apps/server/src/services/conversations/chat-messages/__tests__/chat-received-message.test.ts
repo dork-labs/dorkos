@@ -10,13 +10,14 @@ import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { noopLogger } from '@dorkos/shared/logger';
-import type { Db } from '@dorkos/db';
+import { sessionMetadata, type Db } from '@dorkos/db';
 import { composeRegistry, type CapabilityRegistry } from '../../../core/capabilities/index.js';
 import { AgentIdentityService } from '../../../core/agent-identity/agent-identity-service.js';
 import { TokenChats } from '../../../core/agent-identity/token-chats.js';
 import { markRunningTurnOutsider, marksOf } from '../../../core/turn-power/turn-levels.js';
 import { setContinuationHoldDb } from '../../../core/turn-power/continuation-hold.js';
 import { resetLiveOutsiderTurns } from '../../../core/turn-power/live-outsider-turns.js';
+import { setTrustedSourcesPort } from '../../../core/turn-power/mark-record/trusted-sources.js';
 import { RunStore } from '../../../runs/run-store.js';
 import { chatDomain } from '../chat-capabilities.js';
 import { ChatMessageStore, type NewChatMessage } from '../chat-message-store.js';
@@ -100,6 +101,10 @@ async function readAs(messageId: string, identity: Awaited<ReturnType<typeof tok
 beforeEach(() => {
   db = createTestDb();
   setContinuationHoldDb(db);
+  // Bo's chat was born now, with the stored row every new chat gets: its history is all seen.
+  db.insert(sessionMetadata)
+    .values({ sessionId: BO_CHAT, runtime: null, createdAt: new Date().toISOString() })
+    .run();
   store = new ChatMessageStore(db);
   rekeys = new Map();
   identities = new AgentIdentityService(db, new TokenChats(4));
@@ -325,5 +330,51 @@ describe('chat.view_received_message: outside words', () => {
     const read = await readAs('m-clean', await tokenFor(CHAT));
     expect((read.ok as { outsideWords: boolean }).outsideWords).toBe(false);
     expect(marksOf(CHAT, ANA).outsider).not.toBe(true);
+  });
+});
+
+describe('chat.view_received_message: it passes on where the words came from (fewer-asks §8.2.1)', () => {
+  /** A row whose sender's hold named these stored sources, or none. */
+  const heldRow = (sources?: object[]) =>
+    JSON.stringify([{ carriedOutsider: true, ...(sources ? { sources } : {}) }]);
+
+  beforeEach(() => {
+    startTurn(CHAT);
+    setTrustedSourcesPort({
+      list: () => [
+        {
+          kind: 'connection',
+          connectionId: 'conn-team',
+          id: 'ts_aaaaaaaa01',
+          addedAt: '2026-12-21T12:00:00.000Z',
+        },
+      ],
+      ownerMadeAt: (agentPath) => agentPath === ANA,
+    });
+  });
+  afterEach(() => setTrustedSourcesPort(undefined));
+
+  it('a hold that names only a source the owner trusts leaves the reader unmarked', async () => {
+    send('m-team', BO_CHAT, CHAT, {
+      ceilingJson: heldRow([{ kind: 'connector', connectionId: 'conn-team' }]),
+    });
+    const read = await readAs('m-team', await tokenFor(CHAT));
+    // The words are still from outside the team; the reader is told so.
+    expect((read.ok as { outsideWords: boolean }).outsideWords).toBe(true);
+    expect(marksOf(CHAT, ANA).outsider).not.toBe(true);
+  });
+
+  it('a hold that names another source as well marks the reader', async () => {
+    send('m-mixed', BO_CHAT, CHAT, {
+      ceilingJson: heldRow([{ kind: 'connector', connectionId: 'conn-team' }, { kind: 'web' }]),
+    });
+    await readAs('m-mixed', await tokenFor(CHAT));
+    expect(marksOf(CHAT, ANA).outsider).toBe(true);
+  });
+
+  it('a hold that names no source marks the reader, as unknown', async () => {
+    send('m-bare', BO_CHAT, CHAT, { ceilingJson: heldRow() });
+    await readAs('m-bare', await tokenFor(CHAT));
+    expect(marksOf(CHAT, ANA).outsider).toBe(true);
   });
 });

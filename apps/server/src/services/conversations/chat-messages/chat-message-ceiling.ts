@@ -200,6 +200,21 @@ export function rowsHoldOf(rows: readonly { ceilingJson: string }[]): CarriedHol
   return { sources };
 }
 
+/** The source of words a row carries without naming where they came from. */
+const UNNAMED: ReadMarkSource = Object.freeze({ kind: 'unknown' });
+
+/**
+ * Where the words one row carries came from (spec `fewer-asks` §8.2.1): the sources its hold
+ * names, an unknown source for a hold that names none or for outside words carried unheld, and
+ * nothing for a row that carries no outside words.
+ *
+ * @param json - The row's `ceilingJson`.
+ */
+export function rowCarriedSources(json: string): readonly ReadMarkSource[] {
+  if (parseCarriedHold(json)) return storedSources(json) ?? [UNNAMED];
+  return parseCarriedWords(json) ? [UNNAMED] : [];
+}
+
 /**
  * Whether a stored bound carries its sender's network hold on (DOR-3561). A row from before the
  * hold was stored carries none.

@@ -48,10 +48,11 @@ export interface UsageBreakdownReach {
   ) => ReadonlySet<string>;
   /** A chat's title, or null. */
   titleOf: (chatId: string) => Promise<string | null>;
-  /** Whether a chat holds outside words its title may quote. */
-  holdsOutsideText: (chatId: string) => boolean;
-  /** Mark the calling turn as one that read outside words, from a chat. */
-  markOutside: (context: CapabilityInvocationContext) => void;
+  /**
+   * Pass on to the calling turn where the words of these chats came from, since a title shown may
+   * quote them (spec `fewer-asks` §8.2.1): nothing for chats of the team's words alone.
+   */
+  markTitleSources: (context: CapabilityInvocationContext, chatIds: readonly string[]) => void;
 }
 
 /** The windows a breakdown covers, with their length. */
@@ -242,7 +243,7 @@ export async function runAccountsUsageBreakdown(
   const chats = await Promise.all(breakdown.chats.map((row) => describe(row, reach, withTitles)));
   if (withTitles && context) {
     const listed = chats.flatMap((chat) => (chat.chatId === null ? [] : [chat.chatId]));
-    if (listed.some((id) => reach.holdsOutsideText(id))) reach.markOutside(context);
+    reach.markTitleSources(context, listed);
   }
   return {
     account: { id: usage.accountId, label: usage.label },
