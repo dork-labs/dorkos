@@ -23,6 +23,7 @@ import { eventFanOut } from '../../core/event-fan-out.js';
 import type { AgentIdentity } from '../../core/agent-identity/agent-identity-service.js';
 import {
   heartbeatDomain,
+  setMarkedRaisePort,
   setRaiseRecipientCheck,
   withBeatBypassCount,
 } from '../heartbeat-capabilities.js';
@@ -72,6 +73,7 @@ afterEach(() => {
   resetPermissionGate();
   resetBeatTurns();
   setRaiseRecipientCheck(undefined);
+  setMarkedRaisePort(undefined);
   vi.restoreAllMocks();
 });
 
@@ -167,6 +169,41 @@ describe('end_beat', () => {
     expect(capability.area).toBeNull();
     expect(capability.tier).toBe('act');
     expect(capability.surfaces.mcp?.servers).toEqual(['in-session']);
+  });
+});
+
+describe("a marked beat's room raises (fewer asks §8.2.1)", () => {
+  const raises = [
+    { text: 'Words a stranger asked for.', rung: 'room', roomId: 'r-guest' },
+    { text: 'Team news.', rung: 'room', roomId: 'r-team' },
+  ];
+  const port = (marked: boolean) => ({
+    readOutsideWords: () => marked,
+    refused: vi.fn(),
+    teamOnly: (roomId: string) => roomId === 'r-team',
+  });
+
+  it('leaves out a room raise for a room with outsiders, and records it', async () => {
+    const marked = port(true);
+    setMarkedRaisePort(marked);
+    registerBeatTurn('beat-chat', { agentId: 'agent-juno', beatId: 'b1', messageId: 'm1' });
+    // Refused, so nothing is left out yet and nothing is recorded.
+    const report = { summary: 'Checked.', raises, report: 'Not a report beat.' };
+    expect(await endBeat('beat-chat', report)).toMatchObject({ code: 'NOT_A_REPORT_BEAT' });
+    expect(marked.refused).not.toHaveBeenCalled();
+    expect(await endBeat('beat-chat', { summary: 'Checked.', raises })).toEqual({
+      ok: true,
+      raises: 1,
+    });
+    expect(liveBeatTurn('beat-chat')?.ended?.raises).toEqual([raises[1]]);
+    expect(marked.refused).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps every room raise from a clean beat', async () => {
+    setMarkedRaisePort(port(false));
+    registerBeatTurn('beat-chat', { agentId: 'agent-juno', beatId: 'b1', messageId: 'm1' });
+    await endBeat('beat-chat', { summary: 'Checked.', raises });
+    expect(liveBeatTurn('beat-chat')?.ended?.raises).toEqual(raises);
   });
 });
 

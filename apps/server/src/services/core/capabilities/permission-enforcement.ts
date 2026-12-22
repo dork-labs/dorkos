@@ -515,11 +515,11 @@ export async function resolveCallPermission(
     return keeperRefused(FULL_PERMISSION_REFUSAL);
   }
   if (areas.length === 0) {
-    // An action with no area that a marked turn must still ask about (DOR-3390): a card, filed
-    // under the area it acts in, every time. At Full the mark still asks before one that reaches
-    // people outside the team or cannot be undone (DOR-3683): a send, an event change, a new event with invitees.
+    // An action with no area a marked turn still asks about (DOR-3390), filed under its area; at
+    // Full, one that reaches outside the team or can't be undone (DOR-3683), such as a send.
     const outwardAtFull = marked && full && request.outward !== false;
-    const cardArea = strangerTurn || outwardAtFull ? markedTurnCardArea(action.id) : undefined;
+    const cardArea =
+      strangerTurn || outwardAtFull ? markedTurnCardArea(action.id, request) : undefined;
     // A write back to the app the turn read (DOR-4794), or one an agent's yes covers (DOR-5645).
     const ask = cardArea && connectorWriteAnswer(request);
     if (cardArea !== undefined && ask !== 'allow') {

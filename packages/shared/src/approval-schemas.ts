@@ -623,6 +623,12 @@ export const PendingApprovalSchema = z
     /** Opaque label for who asked, when the request carried one. */
     requestedBy: z.string().optional(),
     /**
+     * The agent computer the request came from, by the name this DorkOS
+     * recorded for it, read when the card is read (DOR-5711). Absent for a
+     * request made on this computer, or once that computer is unlinked.
+     */
+    requestedVia: z.string().max(64).optional(),
+    /**
      * Whether DorkOS knows WHICH agent asked: the gate recorded the agent's path,
      * not just a display label.
      *

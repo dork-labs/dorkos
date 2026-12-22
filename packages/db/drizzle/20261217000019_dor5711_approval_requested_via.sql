@@ -1,0 +1,1 @@
+ALTER TABLE `approvals` ADD `requested_via_host_id` text;

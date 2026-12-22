@@ -76,7 +76,6 @@ import { RoomSeatReports } from './seat-report.js';
 import { handoffOriginOf } from './handoff-origin.js';
 import { sharedFromIn } from './handoff-presentation.js';
 import {
-  keptOutsidePostRefusal,
   postForBusySeat,
   roomIsTeamOnly,
   standInFor,
@@ -187,9 +186,6 @@ export class RoomHandoffs {
       ...(input.replyTo !== undefined ? { replyTo: input.replyTo } : {}),
     };
     if (author.kind !== 'agent' || sessionId === undefined) return asWritten;
-    // An outside send the "Outside text" switch never lifts (fewer asks D9), from any chat.
-    const kept = keptOutsidePostRefusal(this.core, input.roomId, sessionId, author.naturalKey);
-    if (kept) return { result: kept };
     if (!this.isSeat(input.roomId, author.id, sessionId)) {
       return {
         result: await this.handOff({

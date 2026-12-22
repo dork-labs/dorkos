@@ -488,7 +488,7 @@ if True:
             for _, n in sorted(socket.if_nameindex(), key=lambda x: x[1]):
                 req = struct.pack('16sh22x', n.encode()[:15], 0)
                 try: flags = struct.unpack('16sh22x', fcntl.ioctl(q.fileno(), 0x8913, req))[1]   # SIOCGIFFLAGS
-                except OSError: continue
+                except OSError: nics.append(f'{n}(flags unreadable)'); continue
                 if flags & 0x1 and n != 'lo': nics.append(n)   # IFF_UP
     only_lo = nics is None or nics == []
     sealed = no_route and dns == 'failed' and only_lo

@@ -1,3 +1,10 @@
+CREATE TABLE `session_switch_reads` (
+	`session_id` text PRIMARY KEY NOT NULL,
+	`agent_path` text,
+	`stop` text NOT NULL,
+	`noted_at` text NOT NULL
+);
+--> statement-breakpoint
 ALTER TABLE `pulse_schedules` ADD `flagged_origin` integer;--> statement-breakpoint
 -- HAND-WRITTEN backfill (fewer asks §7.1, Security's ruling). Only where the database holds
 -- evidence that a marked turn or an agent wrote or approved the schedule: still parked with its

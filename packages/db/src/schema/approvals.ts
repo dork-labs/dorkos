@@ -190,6 +190,14 @@ export const approvals = sqliteTable(
     requestedByPath: text('requested_by_path'),
 
     /**
+     * The computer record's `dork:host:<ULID>` reference a gated call from an
+     * agent computer came on, or null for a call made on this computer
+     * (DOR-5711). Only the reference is kept: the card reads the name this
+     * DorkOS recorded for that computer when it is shown, never a stored one.
+     */
+    requestedViaHostId: text('requested_via_host_id'),
+
+    /**
      * The permission area of the requested action (spec `agent-permissions`
      * D2), or null for an action with no area. Recorded when the request is
      * made, so the card and the grant route's "Always allow" rules read what

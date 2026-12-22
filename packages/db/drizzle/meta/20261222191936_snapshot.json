@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "a1e0586f-991e-47f9-b4d6-d86c247b2fed",
-  "prevId": "30c5d0ae-bca8-4adb-b0bd-806a9160197e",
+  "id": "0c80470e-65ef-4941-8b96-1bc8794118e8",
+  "prevId": "9906084f-65a7-4135-82d9-08bf59847c81",
   "tables": {
     "a2a_tasks": {
       "name": "a2a_tasks",
@@ -1242,6 +1242,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "requested_via_host_id": {
+          "name": "requested_via_host_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "area": {
           "name": "area",
           "type": "text",
@@ -1967,6 +1974,13 @@
         "origin_marks": {
           "name": "origin_marks",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "flagged_origin": {
+          "name": "flagged_origin",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

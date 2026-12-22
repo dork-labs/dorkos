@@ -87,6 +87,9 @@ const GATES: Record<string, string> = {
   'services/marketplace-mcp/marketplace-capabilities.ts':
     'services/marketplace-mcp/marketplace-capabilities.ts',
   'services/rooms/handoff/seat-stand-in.ts': 'services/rooms/handoff/seat-stand-in.ts',
+  // A marked beat's room raise: read and recorded through the port startup fills.
+  'services/heartbeats/raises/marked-room-raises.ts':
+    'startup/steps/capability-wiring/heartbeat-turn-marks.ts',
   'services/todos/todo-capabilities.ts': 'services/todos/todo-capabilities.ts',
   'services/publishing/page-write-capabilities.ts':
     'services/publishing/page-write-capabilities.ts',

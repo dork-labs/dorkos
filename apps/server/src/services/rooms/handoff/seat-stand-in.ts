@@ -171,36 +171,6 @@ function teamOnlyNow(core: RoomCore, roomId: string): boolean {
   }
 }
 
-/**
- * A post from a chat the "Outside text" switch let a read through, into a room with someone outside
- * the team in it (a Telegram or Slack bridge, a shared space, a guest, an agent the owner didn't
- * make): an outside send, which the switch never lifts (spec `fewer-asks` D9). Refused with a
- * reason the agent can act on, and one refusal row; `undefined` lets the post through.
- *
- * @param core - The room service's shared state, to read who is in the room now.
- * @param roomId - The room.
- * @param sessionId - The posting chat, as the surface verified it.
- * @param agentPath - Its agent's home.
- */
-export function keptOutsidePostRefusal(
-  core: RoomCore,
-  roomId: string,
-  sessionId: string,
-  agentPath: string | undefined
-): Record<string, unknown> | undefined {
-  const turn = { sessionId, agentPath };
-  if (!draftReadThroughSwitch(sessionId, agentPath)) return undefined;
-  if (roomIsTeamOnly(core, roomId)) return undefined;
-  recordMarkRefused(turn, 'rooms.post', 'room-outside-post');
-  return {
-    posted: false,
-    reason: 'outside-words',
-    instruction:
-      'Not posted: this chat read text DorkOS can’t vouch for, and someone outside your team ' +
-      'is in this room. Ask the person to post it, or post it in a room only your team is in.',
-  };
-}
-
 /** Record that a marked draft went to the room chat alone, never posted for it (spec §5.3). */
 function recordStandInRefused(handoff: RoomHandoff): void {
   const turn = {

@@ -76,6 +76,7 @@ describe('startHeartbeats', () => {
       notifyDm: undefined,
       relay: () => undefined,
       todoPromises: { observe, list: () => [] } as never,
+      turnMarks: { readOutsideWords: () => false, refused: () => {} },
     });
     await settle();
     expect(vi.getTimerCount()).toBe(0);
@@ -115,6 +116,7 @@ describe('startHeartbeats', () => {
       notifyDm: undefined,
       relay: () => undefined,
       todoPromises: { observe: () => () => undefined, list: () => [] } as never,
+      turnMarks: { readOutsideWords: () => false, refused: () => {} },
     });
     changed();
     await settle();
@@ -134,6 +136,7 @@ describe('startHeartbeats', () => {
         notifyDm: undefined,
         relay: () => undefined,
         todoPromises: { observe: () => () => undefined, list: () => [] } as never,
+        turnMarks: { readOutsideWords: () => false, refused: () => {} },
       })
     ).toThrow(/run record/);
   });
@@ -169,6 +172,7 @@ describe('startHeartbeats', () => {
       notifyDm: undefined,
       relay: () => undefined,
       todoPromises: { observe: () => () => undefined, list: () => [] } as never,
+      turnMarks: { readOutsideWords: () => false, refused: () => {} },
     });
     // A beat names its run by its message id before it starts.
     registerBeatTurn('beat-chat', { agentId: 'agent-juno', beatId: 'b1', messageId: 'beat-msg' });
@@ -205,6 +209,7 @@ describe('startHeartbeats', () => {
       notifyDm: undefined,
       relay: () => undefined,
       todoPromises: { observe: vi.fn(() => () => undefined), list: () => [] } as never,
+      turnMarks: { readOutsideWords: () => false, refused: () => {} },
     });
     await settle();
     const beats = vi.spyOn(handle.runner, 'refreshAgent');

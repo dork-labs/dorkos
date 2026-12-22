@@ -34,7 +34,9 @@ import {
   resolveCallPermission,
 } from '../../../capabilities/permission-enforcement.js';
 import { liveOutsideTurnCheck } from '../../../../session/local-browser/outside-turn.js';
-import { keptOutsidePostRefusal, standInFor } from '../../../../rooms/handoff/seat-stand-in.js';
+import { standInFor } from '../../../../rooms/handoff/seat-stand-in.js';
+import { holdMarkedRoomRaises } from '../../../../heartbeats/raises/marked-room-raises.js';
+import { heartbeatTurnMarks } from '../../../../../startup/steps/capability-wiring/heartbeat-turn-marks.js';
 import type { RoomHandoff } from '../../../../rooms/handoff/handoff-presentation.js';
 import type { RoomCore } from '../../../../rooms/service/room-core.js';
 import { noteEscalatedGrant } from '../../../capabilities/tool-call-escalation.js';
@@ -224,24 +226,20 @@ describe('outside sends: a post into a room with someone outside the team (D9 gr
   });
 });
 
-describe('outside sends: any post into a room with someone outside the team (D9 group 4)', () => {
-  const bridgedRoom = {
-    store: { getRoom: () => ({ id: 'room-1' }), listMembers: () => [] },
-    bridges: { findBridgeByRoom: () => ({ id: 'bridge-1' }) },
-    triggers: { deps: {} },
-  } as unknown as RoomCore;
+describe("outside sends: a beat's raise into a room with someone outside the team (D9 group 4)", () => {
+  const port = { ...heartbeatTurnMarks, refused: () => {}, teamOnly: () => false };
+  const input = { raises: [{ rung: 'room', roomId: 'room-1', text: 'Done.' }] } as never;
 
-  it('at Off, a read the switch let through still refuses post_to_room into a bridged room', async () => {
+  it('at Off, a read the switch let through still leaves the room raise out', async () => {
     stop = 'off';
     const clean = fresh();
     await turn(clean);
-    expect(keptOutsidePostRefusal(bridgedRoom, 'room-1', clean, WREN)).toBeUndefined();
+    expect(holdMarkedRoomRaises(input, { sessionId: clean, agentPath: WREN }, port).leftOut).toBe(
+      0
+    );
 
     const chat = await readAtOff();
-    expect(keptOutsidePostRefusal(bridgedRoom, 'room-1', chat, WREN)).toMatchObject({
-      posted: false,
-      reason: 'outside-words',
-    });
+    expect(holdMarkedRoomRaises(input, { sessionId: chat, agentPath: WREN }, port).leftOut).toBe(1);
   });
 });
 

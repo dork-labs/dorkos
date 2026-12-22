@@ -19,6 +19,8 @@ export { useAgentOutsideText, useOutsideText, useSetOutsideText } from './model/
 export { useOverridingAgents } from './model/use-overriding-agents';
 export { usePermissionHistory } from './model/use-permission-history';
 export { undoConflictsOf, useUndoPermission } from './model/use-undo-permission';
+export { useOwnerMade, useSetOwnerMade, useAnswerOwnerMadePrompt } from './model/use-owner-made';
+export { isOwnerMadeQuestionOpen, isOwnerMadeUndecided } from './model/owner-made-question';
 export { useAffectedAgentCount } from './model/use-affected-agent-count';
 export {
   useResetAgentPermission,

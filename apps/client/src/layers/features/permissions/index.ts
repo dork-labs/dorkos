@@ -4,7 +4,7 @@
  * renders both the default layer and one agent's layer (with its exceptions chip
  * and apply-to-overrides dialog), the Files & commands rows, the history with
  * its Undo, the "why?" behind every state, and the read-only list of what one
- * agent can do.
+ * agent can do; and the agents the owner made (spec `fewer-asks`).
  *
  * @module features/permissions
  */
@@ -18,6 +18,9 @@ export {
 } from './ui/FilesAndCommandsRow';
 export { DefaultOutsideTextRow } from './ui/OutsideTextRow';
 export { PermissionWhy } from './ui/PermissionWhy';
+export { OwnerMadeRow } from './ui/OwnerMadeRow';
+export { OwnerMadeList } from './ui/OwnerMadeList';
+export { OwnerMadePromptDialog } from './ui/OwnerMadePromptDialog';
 export { AgentCanDo } from './ui/AgentCanDo';
 export {
   BLOCKED_IS_NOT_A_SANDBOX,
@@ -26,3 +29,10 @@ export {
   STATE_LABEL,
 } from './lib/permission-copy';
 export { filesWhy, stateWhy } from './lib/permission-why';
+export {
+  OWNER_MADE_PROMPT_BODY,
+  OWNER_MADE_PROMPT_OPEN,
+  OWNER_MADE_PROMPT_TITLE,
+  OWNER_MADE_SECTION_DESCRIPTION,
+  OWNER_MADE_SECTION_TITLE,
+} from './lib/owner-made-copy';

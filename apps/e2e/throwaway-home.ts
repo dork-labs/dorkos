@@ -158,3 +158,26 @@ export function bootServerOnThrowawayHome(dorkHome: string): string {
     .join(' ');
   return `pnpm --filter @dorkos/server exec env ${assignments} tsx src/index.ts`;
 }
+
+/**
+ * The shell that answers the one-time "Which agents did you make?" question in a
+ * fresh `DORK_HOME`, as a person who already dismissed it.
+ *
+ * WHY. The question is an Inbox item, so in a fresh home it adds one to the bell,
+ * and every spec that counts the bell read one more than it set up (#5986
+ * reverted #5973 for it: `ask-anywhere`, `chat-mock`). A spec about the question
+ * itself writes its own record. The shape is
+ * `apps/server/src/services/core/permissions/owner-made-record.ts`'s. Double
+ * quotes only: this lands inside the leg's single-quoted `sh -c`.
+ *
+ * @param dorkHome - The leg's data directory, just recreated.
+ */
+export function answerOwnerMadeQuestion(dorkHome: string): string {
+  const record = JSON.stringify({
+    version: 1,
+    agents: {},
+    prompt: { answer: 'dismissed', at: '2026-01-01T00:00:00.000Z' },
+  }).replace(/"/g, '\\"');
+  const dir = `${dorkHome}/permissions`;
+  return `mkdir -m 700 -p ${dir} && printf "%s" "${record}" > ${dir}/owner-made-agents.json`;
+}

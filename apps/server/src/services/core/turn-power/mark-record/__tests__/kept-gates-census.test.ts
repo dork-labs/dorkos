@@ -48,8 +48,8 @@ const KEPT: Record<string, string> = {
   'services/publishing/page-write-capabilities.ts': 'outside sends (through publishing-deps)',
   'services/session/local-browser/outside-turn.ts': 'outside sends (the agent browser)',
   'services/connectors/access/turn-gate.ts': "another agent's access",
-  'services/rooms/handoff/room-handoff.ts':
-    'outside sends (any agent post into a room with someone outside the team)',
+  'services/heartbeats/raises/marked-room-raises.ts':
+    "outside sends (a beat's raise into a room with someone outside the team)",
   'services/rooms/handoff/seat-stand-in.ts':
     'outside sends (a post for a busy room chat, in a room with someone outside the team)',
 };
@@ -63,7 +63,8 @@ const WIRED_IN: Record<string, string> = {
   'services/publishing/page-write-capabilities.ts':
     'startup/steps/capability-wiring/publishing-deps.ts',
   'services/rooms/handoff/seat-stand-in.ts': 'services/rooms/handoff/seat-carry.ts',
-  'services/rooms/handoff/room-handoff.ts': 'services/rooms/handoff/seat-carry.ts',
+  'services/heartbeats/raises/marked-room-raises.ts':
+    'startup/steps/capability-wiring/heartbeat-turn-marks.ts',
 };
 
 /** Gates that follow the switch, and why each is not D9's. */
