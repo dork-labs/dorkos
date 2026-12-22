@@ -20,7 +20,8 @@ import type { OutsideFilePlace, ReadMarkSource } from '@dorkos/shared/computer-r
 import { commandOf, readCommand } from '../../claude-code/shell-guard/shell-command.js';
 import type { ShellSegment } from '../../claude-code/shell-guard/shell-words.js';
 import { segmentFetches } from './shell-network-commands.js';
-import { shellCommandOf } from './shell-outside-text.js';
+import { commandReadsOutsideText, shellCommandOf } from './shell-outside-text.js';
+import { outsideFileTests } from './outside-file-places.js';
 import { soleness } from './shell-sole-host.js';
 
 /** Each runtime's web tools. */
@@ -139,17 +140,28 @@ function outsideFilePlaceIn(text: string): OutsideFilePlace | undefined {
   return undefined;
 }
 
-/** The temp folders, in both spellings macOS uses. */
-const TEMP_FOLDERS = ['/tmp', '/private/tmp', '/var/tmp', '/private/var/tmp', '/var/folders'];
+/** The temp folders the decision reads as temp (`outside-file-places.ts`), in both spellings. */
+const TEMP_FOLDERS = ['/tmp', '/var/tmp', '/private/tmp', '/private/var/tmp'];
 
-/** Whether a working folder sits in a temp folder, where it reads as temp does. */
-function ownFolderInTemp(cwd: string | undefined): boolean {
-  if (!cwd || !path.isAbsolute(cwd)) return false;
-  const real = realPathOf(cwd) ?? cwd;
-  return [os.tmpdir(), ...TEMP_FOLDERS, ...TEMP_FOLDERS.map((one) => `/private${one}`)].some(
-    (temp) => real === temp || real.startsWith(`${temp}${path.sep}`)
+/** Whether `target` is `folder` or inside it. Both absolute. */
+function isInside(target: string, folder: string): boolean {
+  const relative = path.relative(folder, target);
+  return (
+    relative === '' ||
+    (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
   );
 }
+
+/** A working folder in a temp folder, resolved, or `undefined`: there it reads as temp does. */
+function ownFolderInTemp(cwd: string | undefined): string | undefined {
+  if (!cwd || !path.isAbsolute(cwd)) return undefined;
+  const real = realPathOf(cwd) ?? cwd;
+  const temps = [os.tmpdir(), ...TEMP_FOLDERS].flatMap((one) => [one, realPathOf(one) ?? one]);
+  return temps.some((temp) => isInside(real, temp)) ? real : undefined;
+}
+
+/** The place an own-folder-in-temp read is named by, when the own folder is all that marked it. */
+const OWN_IN_TEMP = 'own-folder-in-temp' as const;
 
 /** A shell command's verb, host and repo, from the one segment that reaches the network. */
 function networkSource(segment: ShellSegment, tool: string): ReadMarkSource {
@@ -212,9 +224,13 @@ export function shellOutsideSource(command: string, tool: string, cwd?: string):
       const source = networkSource(fetching[0]!, tool);
       return { ...source, ...soleness(command, fetching, cwd) } as ReadMarkSource;
     }
-    // A command that names no folder of outside files read the agent's own, in a temp folder.
-    const place =
-      outsideFilePlaceIn(command) ?? (ownFolderInTemp(cwd) ? 'own-folder-in-temp' : undefined);
+    // Named for the own folder only when nothing else in it would mark: a script that fetches,
+    // or a read of Downloads, from a temp folder is no own-folder read.
+    const own = ownFolderInTemp(cwd);
+    const onlyOwn =
+      own !== undefined &&
+      !commandReadsOutsideText(command, { cwd: cwd!, agentHome: cwd!, ownInTempIsOwn: true });
+    const place = onlyOwn ? OWN_IN_TEMP : outsideFilePlaceIn(command);
     return place ? { kind: 'file-place', tool, place } : { kind: 'unknown', tool };
   } catch {
     return { kind: 'unknown', tool };
@@ -239,12 +255,19 @@ function fileSource(toolName: string, input: unknown, cwd: string | undefined): 
   const paths = (FILE_TOOLS[toolName] ?? []).map((name) => field(input, name));
   const named = paths.filter((entry) => entry !== undefined);
   const real = named.length === 1 ? realPathOf(expandTilde(named[0]!)) : undefined;
-  const own = cwd && ownFolderInTemp(cwd) ? (realPathOf(cwd) ?? cwd) : undefined;
-  const mine =
-    own !== undefined && real !== undefined && !path.relative(own, real).startsWith('..');
+  const own = ownFolderInTemp(cwd);
   const namedPlace = paths.map((one) => (one ? outsideFilePlaceIn(one) : undefined)).find(Boolean);
-  // A room's attachments copied into the own folder are still the room's.
-  const place = mine && namedPlace !== 'room-attachments' ? 'own-folder-in-temp' : namedPlace;
+  // A room's attachments, named or reached through a link, stay the room's: no trust covers them.
+  const room =
+    namedPlace === 'room-attachments' || (real && outsideFilePlaceIn(real)) === 'room-attachments';
+  const onlyOwn =
+    own !== undefined &&
+    !room &&
+    named.length > 0 &&
+    named.every(
+      (one) => !outsideFileTests({ cwd: cwd!, agentHome: cwd!, ownInTempIsOwn: true }).holds(one)
+    );
+  const place = room ? 'room-attachments' : onlyOwn ? OWN_IN_TEMP : namedPlace;
   // A link into a room's attachments is read as the attachments it reaches.
   const reached = place ?? (real ? outsideFilePlaceIn(real) : undefined);
   return {

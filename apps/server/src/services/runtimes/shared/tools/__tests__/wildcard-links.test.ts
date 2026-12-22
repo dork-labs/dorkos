@@ -99,6 +99,16 @@ describe("a wildcard over an agent's own folder under the home", () => {
         { cwd: project, agentHome: project }
       );
     expect(read('dl/../y')).toBe(true);
+    // A `~` path keeps its `..` to be taken on disk.
+    const tilde = `~/${path.relative(HOME, project)}/dl/../y`;
+    expect(
+      toolReadsOutsideText(
+        'claude-code',
+        'Read',
+        { file_path: tilde },
+        { cwd: project, agentHome: project }
+      )
+    ).toBe(true);
     // A `.` or an empty part between the link and its `..` climbs the same way.
     for (const command of ['cat dl/./../y', 'cat dl//../y', 'cat dl/.//../y']) {
       expect(marks(command)).toBe(true);
@@ -142,7 +152,16 @@ describe("a wildcard over an agent's own folder under the home", () => {
     expect(marks('cat */x')).toBe(false);
     // A word that only names an option sets nothing.
     expect(marks('rg dotglob src')).toBe(false);
-    for (const command of ['shopt -s dotglob; cat */x', 'GLOBIGNORE=q; cat */x']) {
+    for (const command of [
+      'shopt -s dotglob; cat */x',
+      'GLOBIGNORE=q; cat */x',
+      'cat */x(D)',
+      'unsetopt NO_GLOB_DOTS; cat */x',
+      'setopt g_l_o_b_dots; cat */x',
+      'options[globdots]=on; cat */x',
+      "env BASHOPTS=dotglob bash -c 'cat */x'",
+      'cat @(.cache)/x',
+    ]) {
       expect(marks(command)).toBe(true);
     }
     // A hidden link is judged too: a person's shell may be set to open hidden names.
@@ -173,7 +192,8 @@ describe("a wildcard over an agent's own folder under the home", () => {
     expect(marks('cat ***/x')).toBe(true);
     const now = Date.now();
     let calls = 0;
-    vi.spyOn(Date, 'now').mockImplementation(() => now + (calls++ > 2 ? 10_000 : 0));
+    // The budget is set at the first look; every look after it is past its time.
+    vi.spyOn(Date, 'now').mockImplementation(() => now + (calls++ === 0 ? 0 : 10_000));
     try {
       expect(marks('cat */x')).toBe(true);
     } finally {

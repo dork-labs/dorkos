@@ -5,7 +5,7 @@
  *
  * @vitest-environment node
  */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -71,6 +71,19 @@ describe('outsideTextSourceOf', () => {
       expect(
         outsideTextSourceOf('claude-code', 'Read', { file_path: '/tmp/salary-review.txt' }, own)
       ).toMatchObject({ place: 'temp' });
+      // A read that would mark anyway is named for what it read, not for the own folder.
+      expect(
+        outsideTextSourceOf('claude-code', 'Bash', { command: 'cat ~/Downloads/x.pdf' }, own)
+      ).toMatchObject({ place: 'downloads' });
+      // A link in the own folder into a room's attachments is the room's.
+      const attachments = path.join(own, '.dork', '.temp', 'room-attachments', 'r1');
+      mkdirSync(attachments, { recursive: true });
+      writeFileSync(path.join(attachments, 'a.txt'), 'their words');
+      symlinkSync(path.join(attachments, 'a.txt'), path.join(own, 'alias.txt'));
+      const alias = { file_path: path.join(own, 'alias.txt') };
+      expect(outsideTextSourceOf('claude-code', 'Read', alias, own)).toMatchObject({
+        place: 'room-attachments',
+      });
     } finally {
       rmSync(own, { recursive: true, force: true });
     }

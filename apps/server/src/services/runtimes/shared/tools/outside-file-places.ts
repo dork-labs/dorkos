@@ -41,7 +41,7 @@ import {
 import { linksReach, newLinkWalk } from './outside-file-links.js';
 import { pathExists } from '../../claude-code/shell-guard/shell-command.js';
 import { readScript } from './shell-script-files.js';
-import { wildcardLinksLeadOut } from './wildcard-links.js';
+import { newWalkBudget, wildcardLinksLeadOut } from './wildcard-links.js';
 import { physicalPaths } from './dot-dot-paths.js';
 
 /** Where a call runs: the turn's working folder and the agent's own folder, when known. */
@@ -52,6 +52,11 @@ export interface CallPlace {
   agentHome?: string;
   /** Whether the call runs in Claude Code, whose own temp folder for the project stays unmarked. */
   claudeCode?: boolean;
+  /**
+   * Treat an own folder under a temp folder as the agent's own, as everywhere else. Never for a
+   * decision: only to name why a read marked (`outside-text-source.ts`).
+   */
+  ownInTempIsOwn?: boolean;
 }
 
 /** The tests one call's paths are put to. */
@@ -251,7 +256,10 @@ export function outsideFileTests(
   made: (folder: string) => boolean = () => false
 ): OutsideFileTests {
   const folders = outsideFileFolders();
-  const temp = new Set([os.tmpdir(), ...UNIX_TEMP_FOLDERS].flatMap(spellings));
+  const temp = new Set(
+    place.ownInTempIsOwn ? [] : [os.tmpdir(), ...UNIX_TEMP_FOLDERS].flatMap(spellings)
+  );
+  const walkBudget = newWalkBudget();
   const ownFolders = [place.cwd, place.agentHome].filter(
     (folder): folder is string => !!folder && path.isAbsolute(folder)
   );
@@ -290,7 +298,10 @@ export function outsideFileTests(
 
   /** The path as written and, when it exists, as the filesystem resolves it; `null` past the cap. */
   const forms = (target: string): string[] | null => {
-    const named = expandTilde(target);
+    // `~` by text, so a `..` after it is still there to be taken on disk.
+    const named = /^~(?=$|[\\/])/.test(target)
+      ? `${expandTilde('~')}${target.slice(1)}`
+      : expandTilde(target);
     if (!path.isAbsolute(named) && !place.cwd) return [];
     // A bare word (a command's argument, a word of prose) is read as written: only something
     // spelled as a path is looked up on disk.
@@ -430,6 +441,7 @@ export function outsideFileTests(
     const tests = {
       leadsOut: spelledInside,
       stays: (real: string) => own.some((mine) => isInside(real, mine)),
+      budget: walkBudget,
     };
     if (ownReached && wildcardLinksLeadOut(base, rest, tests)) return true;
     return bases.some((spelled) =>

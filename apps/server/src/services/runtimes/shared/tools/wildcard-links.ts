@@ -14,12 +14,28 @@ import { readdirSync, realpathSync, statSync, type Dirent } from 'node:fs';
 import path from 'node:path';
 import { partMatches } from './outside-file-patterns.js';
 
-/** How many links out of the own folder one wildcard follows before it marks. */
+/** How many links out of the own folder one call's wildcards follow before it marks. */
 const MAX_LINKS = 2000;
-/** How many names one wildcard is matched against before it marks. */
+/** How many names one call's wildcards read before it marks. */
 const MAX_NAMES = 100_000;
-/** How long one wildcard's walk may take before it marks, in ms: it runs on the server's thread. */
+/** How long one call's wildcards may walk before it marks, in ms: it runs on the server's thread. */
 const MAX_WALK_MS = 250;
+
+/**
+ * What one call's wildcards may spend between them, and the folders they have read: every
+ * pattern in the call shares it, so a line of many patterns costs no more than one.
+ */
+export interface WalkBudget {
+  readonly deadline: number;
+  links: number;
+  names: number;
+  readonly listed: Map<string, Dirent[]>;
+}
+
+/** A fresh budget for one call. */
+export function newWalkBudget(): WalkBudget {
+  return { deadline: Date.now() + MAX_WALK_MS, links: 0, names: 0, listed: new Map() };
+}
 
 /** How a wildcard's links are judged. */
 export interface WildcardLinkTests {
@@ -27,6 +43,8 @@ export interface WildcardLinkTests {
   leadsOut: (real: string) => boolean;
   /** Whether a resolved path stays inside the agent's own folder: below it, nothing new is judged. */
   stays: (real: string) => boolean;
+  /** The call's shared allowance; absent, this pattern gets its own. */
+  budget?: WalkBudget;
 }
 
 /**
@@ -38,7 +56,7 @@ export interface WildcardLinkTests {
  *
  * @param base - The folder before the pattern's first wildcard, as written.
  * @param rest - The pattern's parts from its first wildcard on.
- * @param tests - Where a link leads out, and where it stays home.
+ * @param tests - Where a link leads out, where it stays home, and the call's allowance.
  */
 export function wildcardLinksLeadOut(
   base: string,
@@ -46,10 +64,8 @@ export function wildcardLinksLeadOut(
   tests: WildcardLinkTests
 ): boolean {
   const { leadsOut, stays } = tests;
+  const budget = tests.budget ?? newWalkBudget();
   if (rest.some((part) => /\*{3}/.test(part))) return true;
-  const deadline = Date.now() + MAX_WALK_MS;
-  let links = 0;
-  let names = 0;
   const seen = new Set<string>();
   // `through`: reached through a link out, so every name below is judged where it is.
   const queue: Array<{ folder: string; at: number; through: boolean }> = [];
@@ -60,6 +76,7 @@ export function wildcardLinksLeadOut(
     const moved = realBase !== path.resolve(base) && !stays(realBase);
     queue.push({ folder: realBase, at: 0, through: moved });
     for (let next = 0; next < queue.length; next += 1) {
+      if (Date.now() > budget.deadline) return true;
       const { folder, at, through } = queue[next]!;
       const key = `${at}\0${through}\0${folder}`;
       if (at >= rest.length || seen.has(key)) continue;
@@ -67,9 +84,9 @@ export function wildcardLinksLeadOut(
       const part = rest[at]!;
       const deep = part === '**';
       if (deep) queue.push({ folder, at: at + 1, through });
-      for (const dirent of entriesIn(folder)) {
-        names += 1;
-        if (names > MAX_NAMES || Date.now() > deadline) return true;
+      const entries = listed(folder, budget);
+      if (entries === null) return true;
+      for (const dirent of entries) {
         const name = dirent.name;
         const hidden = name.startsWith('.') && !part.startsWith('.');
         const link = dirent.isSymbolicLink();
@@ -83,7 +100,7 @@ export function wildcardLinksLeadOut(
           entry = realpathSync.native(entry);
           if (leadsOut(entry)) return true;
           out = !stays(entry);
-          if (out && (links += 1) > MAX_LINKS) return true;
+          if (out && (budget.links += 1) > MAX_LINKS) return true;
           if (hidden) continue;
           isFolder = statSync(entry).isDirectory();
         } else if (through && leadsOut(entry)) {
@@ -98,6 +115,17 @@ export function wildcardLinksLeadOut(
   } catch {
     return true;
   }
+}
+
+/** A folder's entries, read once per call and counted once; `null` past the call's allowance. */
+function listed(folder: string, budget: WalkBudget): Dirent[] | null {
+  let entries = budget.listed.get(folder);
+  if (entries === undefined) {
+    entries = entriesIn(folder);
+    budget.listed.set(folder, entries);
+    budget.names += entries.length;
+  }
+  return budget.names > MAX_NAMES ? null : entries;
 }
 
 /** Where a folder resolves, or `null` when it is not there: a wildcard then opens to nothing. */
