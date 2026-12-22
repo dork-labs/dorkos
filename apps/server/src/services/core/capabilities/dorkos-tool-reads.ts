@@ -298,7 +298,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // its structure so no publisher's words remain, and its own error text (fewer-asks §6). It marks
   // itself when a name or enum value could still carry words
   // (`connectors/execution/operations-list/structural-schema.ts`). Its field set is pinned in
-  // `operations-list-marks.test.ts`: a field that carries an account's content must mark again.
+  // `execution/__tests__/structural-schema.test.ts`: a field that carries an account's content must mark again.
   'connectors.list_granted_operations': 'self',
   'connectors.request_connection': 'local',
   'connectors.get_connection_request': 'local',

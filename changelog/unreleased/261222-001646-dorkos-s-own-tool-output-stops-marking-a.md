@@ -3,6 +3,7 @@ covers:
   - "feat(marks): DorkOS's own tool output stops marking a turn (fewer asks phase 2)"
   - 'fix(marks): judge a schedule run by its own turns, and forget a closed canvas document'
   - 'fix(marks): strip publisher words from listed schemas; a run holds when its chat ever held'
+  - 'fix(marks): spaced schema values mark, operations rebuilt from named fields'
 ---
 
 ### Changed

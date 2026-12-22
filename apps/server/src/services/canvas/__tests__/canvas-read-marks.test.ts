@@ -44,6 +44,7 @@ import {
 import {
   CanvasDocumentStore,
   CanvasService,
+  canvasReadMark,
   noteCanvasWrite,
   resetCanvasWriteMarks,
   roomScope,
@@ -287,6 +288,16 @@ describe('rooms.read_canvas', () => {
   it('marks the agent’s document written through the real path from a marked chat', async () => {
     const documentId = await writeThroughControl(await chat('writer', true));
     expect(await readAs(await chat('reader'), documentId)).toBe(true);
+  });
+
+  it('forgets a clean write once the document leaves the table, so its id and version reused mark', async () => {
+    const documentId = await writeThroughControl(await chat('writer'));
+    const document = harness.service.canvas.get(roomId, documentId)!;
+    const same = { ...document };
+    expect(canvasReadMark(same, ana, 'rooms.read_canvas')).toBeNull();
+    // A person closes it; the same id and version come back on the table.
+    harness.service.canvas.close(roomId, harness.human, documentId);
+    expect(canvasReadMark(same, ana, 'rooms.read_canvas')).not.toBeNull();
   });
 
   it('marks its own document when the boot handed in no writer check', async () => {

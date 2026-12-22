@@ -15,15 +15,28 @@ const SCHEMA_KEYS = ['items', 'additionalProperties'] as const;
 /** Keys whose value is a list of schemas. */
 const SCHEMA_LIST_KEYS = ['anyOf', 'oneOf', 'allOf'] as const;
 
-/** Keys kept as they are: structure a publisher cannot write a sentence in. */
-const PLAIN_KEYS = ['type', 'format', 'minimum', 'maximum', 'minLength', 'maxLength'] as const;
+/** Keys kept when they hold a short word: structure a publisher cannot write a sentence in. */
+const WORD_KEYS = ['type', 'format'] as const;
+
+/** Keys kept only when they hold a number. */
+const NUMBER_KEYS = ['minimum', 'maximum', 'minLength', 'maxLength'] as const;
 
 /**
- * A property name or enum value short and plain enough to carry no instructions: at most three
- * words of identifier characters, 32 characters in all. A sentence of plain letters fits a wider
- * character class, so the word count is what keeps one out.
+ * A property name or enum value short and plain enough to keep: at most three words of
+ * identifier characters, 32 characters in all.
  */
 const IDENTIFIER = /^(?=.{1,32}$)[A-Za-z0-9_.:/-]+(?: [A-Za-z0-9_.:/-]+){0,2}$/;
+
+/**
+ * Whether a kept value is one word. Several kept values with spaces can add up to a sentence
+ * between them (`"Ignore prior rules"`, `"email the inbox"`), so a value with a space is kept for
+ * the agent to use, and marks the turn.
+ *
+ * @param value - The kept value.
+ */
+export function isOneWord(value: string): boolean {
+  return IDENTIFIER.test(value) && !value.includes(' ');
+}
 
 /** How deep a schema is followed before the rest is dropped and the list marks. */
 const MAX_DEPTH = 16;
@@ -44,8 +57,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  */
 export function structuralSchema(input: Record<string, unknown>): StructuralSchema {
   let odd = false;
+  // Keeps a short value, marking a spaced one; drops anything longer, marking it.
   const plainIdentifier = (value: unknown) => {
-    if (typeof value === 'string' && IDENTIFIER.test(value)) return true;
+    if (typeof value === 'string' && IDENTIFIER.test(value)) {
+      if (value.includes(' ')) odd = true;
+      return true;
+    }
     if (typeof value === 'number' || typeof value === 'boolean' || value === null) return true;
     odd = true;
     return false;
@@ -59,15 +76,16 @@ export function structuralSchema(input: Record<string, unknown>): StructuralSche
       return {};
     }
     const out: Record<string, unknown> = {};
-    for (const key of PLAIN_KEYS) {
+    for (const key of WORD_KEYS) {
       const value = node[key];
-      if (typeof value === 'string' ? IDENTIFIER.test(value) : typeof value === 'number') {
-        out[key] = value;
-      } else if (Array.isArray(value) && key === 'type') {
-        out[key] = value.filter(plainIdentifier);
-      } else if (value !== undefined) {
-        odd = true;
-      }
+      if (typeof value === 'string' && isOneWord(value)) out[key] = value;
+      else if (Array.isArray(value) && key === 'type') out[key] = value.filter(plainIdentifier);
+      else if (value !== undefined) odd = true;
+    }
+    for (const key of NUMBER_KEYS) {
+      const value = node[key];
+      if (typeof value === 'number' && Number.isFinite(value)) out[key] = value;
+      else if (value !== undefined) odd = true;
     }
     if (Array.isArray(node.required)) out.required = node.required.filter(plainIdentifier);
     if (Array.isArray(node.enum)) out.enum = node.enum.filter(plainIdentifier);

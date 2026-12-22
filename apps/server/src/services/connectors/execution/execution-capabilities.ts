@@ -56,7 +56,7 @@ import {
   withConnectionSpending,
   withOperationSpending,
 } from '../spending/spend-tool-fields.js';
-import { structuralSchema } from './operations-list/structural-schema.js';
+import { isOneWord, structuralSchema } from './operations-list/structural-schema.js';
 
 /** Service handles required by the connector execution capability domain. */
 export interface ConnectorExecutionCapabilityDeps {
@@ -396,17 +396,27 @@ const listGrantedOperations = defineCapability({
  * could still carry words marks the turn with the connection's own source when the access check
  * answered for the connection asked about, and a generic one otherwise.
  */
-function structuralOperations<
-  T extends {
-    connectionId: string;
-    operations: { toolkit: string; inputSchema: Record<string, unknown> }[];
-  },
->(context: Parameters<typeof markCallerTurnOutsider>[0], asked: string, listed: T): T {
+function structuralOperations(
+  context: Parameters<typeof markCallerTurnOutsider>[0],
+  asked: string,
+  listed: AgentOperations
+): AgentOperations {
   let odd = false;
+  // Rebuilt from named fields, so a field the access query adds later never passes unclassed.
   const operations = listed.operations.map((operation) => {
     const reduced = structuralSchema(operation.inputSchema);
-    odd ||= reduced.odd;
-    return { ...operation, inputSchema: reduced.schema };
+    odd ||= reduced.odd || !isOneWord(operation.operationSlug) || !isOneWord(operation.toolkit);
+    return {
+      operationRevisionId: operation.operationRevisionId,
+      toolkit: operation.toolkit,
+      operationSlug: operation.operationSlug,
+      toolkitVersion: operation.toolkitVersion,
+      capabilityClassification: operation.capabilityClassification,
+      retryPolicy: operation.retryPolicy,
+      inputSchema: reduced.schema,
+      spendsMoney: operation.spendsMoney,
+      pricePerRun: operation.pricePerRun,
+    };
   });
   if (odd) {
     const tool = 'connectors.list_granted_operations';
@@ -418,8 +428,11 @@ function structuralOperations<
         : { kind: 'dorkos-tool', tool }
     );
   }
-  return { ...listed, operations };
+  return { connectionId: listed.connectionId, operations };
 }
+
+/** The operations list as an agent reads it. */
+type AgentOperations = z.infer<typeof AgentOperationsResponseSchema>;
 
 const ConnectorRequestStatusInputSchema = z.object({ requestId: z.string().min(1) }).strict();
 
