@@ -157,6 +157,25 @@ describe.skipIf(process.getuid === undefined)("an agent's own folder under a tem
     }
   });
 
+  it('a missing path whose nearest folder is the temp folder itself marks', () => {
+    const project = path.join(os.tmpdir(), `made-up-not-made-${process.pid}`);
+    expect(reads(project, 'notes.md')).toBe(true);
+  });
+
+  it('a missing path whose nearest folder someone else could write in marks', () => {
+    const { project, remove } = makeProject(os.tmpdir());
+    try {
+      chmodSync(path.join(project, 'shared'), 0o775);
+      expect(reads(project, 'shared/not-yet.md')).toBe(true);
+      chmodSync(path.join(project, 'shared'), 0o755);
+      expect(reads(project, 'shared/not-yet.md')).toBe(false);
+      vi.spyOn(process, 'getuid').mockReturnValue(process.getuid!() + 1);
+      expect(reads(project, 'not-yet.md')).toBe(true);
+    } finally {
+      remove();
+    }
+  });
+
   it('a temp folder others may write in, without the sticky bit, marks', () => {
     const base = mkdtempSync(path.join(os.tmpdir(), 'made-up-cli-temp-'));
     try {
