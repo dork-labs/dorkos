@@ -627,6 +627,21 @@ the merge queue gates on. Chasing it burns the attention the actually-blocking c
 needs. Confirm the required set (the rules API command above), then act only on a
 **required** check that went red on **this** PR.
 
+**In a DorkOS chat, call `watch_pull_request` and end your turn.** PR Watcher, a mini
+app that ships with DorkOS, wakes your chat once for each change: merged, closed,
+checks failed or passed, a review, a comment. A restart loses nothing. Call it with
+`pr: "owner/repo#123"`, and `events` when the default (merged, closed, checks_failed,
+review) doesn't fit. Then end the turn; nothing has to stay running. If no
+`watch_pull_request` tool is offered, PR Watcher is off: tell the person "Turn on PR
+Watcher in Settings, then ask again." If it answers that it needs GitHub, pass its
+words on.
+
+**Use the script below only where the tool can't see:** a PR in the merge queue
+(PR Watcher doesn't read `EJECTED`, `CONFLICTING` or `AUTO_MERGE_OFF` yet), or a
+session outside DorkOS. Outside DorkOS, `node packages/pr-watch/src/cli.ts
+owner/repo#123` reports merges, closes, checks, reviews and comments with no DorkOS
+at all (`--help` for its options); for merge-queue states the script is still the one.
+
 **Do not write the watch loop from memory; run the tested one, in the background:**
 
 ```bash
