@@ -20,8 +20,13 @@ person approves in DorkOS.
    `.dork/manifest.json` and the app's `extension.json`. Then
    `marketplace_update(names: [name], apply: true)`. Without `apply` it only checks,
    and in a marked turn even the check asks for a card.
-5. An app with server code also waits for the person to allow it in Activity, after
-   the first install and after each version that changes its files. Say so.
+5. The update card shows what the new version newly reaches first (new server code,
+   hosts, programs, secrets, places), or that nothing is new, then which files
+   changed. The yes covers exactly those files: finish every change before you ask,
+   because a change after the card is shown voids it and asks again.
+6. An app with server code also waits for the person to allow it in Activity after
+   the first install, and after any version that adds server code or reaches more.
+   Say so.
 
 Below Full, your writes into the package folder may each ask the person too, since
 it sits outside your own folder.

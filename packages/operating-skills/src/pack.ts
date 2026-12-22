@@ -500,8 +500,11 @@ export interface OperatingSkill {
  *   said some sat outside it; an agent seeded at 75 would not look them up by id.
  * - 77: `scheduling-tasks` teaches approved connected-app reads at Never ask (DOR-4832);
  *   an agent seeded at 76 could not tell a person how to let a schedule read Linear.
+ * - 78: App Builder Pack 1.1.9 (DOR-4852). `building-dorkos-apps`'s personal-marketplace
+ *   page says an update a person approves shows the app's new reach first, then its
+ *   changed files; an agent seeded at 77 would not know what the update card asks.
  */
-export const OPERATING_SKILLS_VERSION = 77;
+export const OPERATING_SKILLS_VERSION = 78;
 
 /**
  * The canonical pack, umbrella skill first. Every entry is validated against the
