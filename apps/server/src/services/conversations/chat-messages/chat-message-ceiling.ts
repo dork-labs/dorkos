@@ -264,7 +264,7 @@ export function rowsCeiling(
  *
  * @param rows - The chat message rows joined behind the queue row.
  */
-export function rowsCarryHold(rows: readonly { ceilingJson: string }[]): boolean {
+function rowsCarryHold(rows: readonly { ceilingJson: string }[]): boolean {
   return rows.some((row) => parseCarriedHold(row.ceilingJson));
 }
 

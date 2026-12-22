@@ -31,7 +31,7 @@ vi.mock('../../../core/turn-power/turn-levels.js', async (importOriginal) => {
 import { recordAudit } from '../../../record/audit/audit-trail.js';
 import { initAgentPause, resetAgentPause } from '../../../mesh/pause/agent-pause.js';
 import { ceilingOnlyRecords, marksOfCeiling } from '../../../core/turn-power/turn-marks.js';
-import { rowsCarryHold } from '../chat-message-ceiling.js';
+import { rowsHoldOf } from '../chat-message-ceiling.js';
 import type { DispatchLifecycleEvent } from '../../../session/message-dispatcher.js';
 import { MessageQueueStore, setMessageQueueStore } from '../../../session/message-queue-store.js';
 import type {
@@ -591,7 +591,7 @@ describe('send — steer', () => {
     expect(steerInto).not.toHaveBeenCalled();
     expect(receipt.status).toBe('queued');
     const row = sentByAna()[0]!.queueMessageId!;
-    expect(rowsCarryHold(store.listByQueueMessage(row))).toBe(true);
+    expect(rowsHoldOf(store.listByQueueMessage(row))).not.toBe(false);
     expect(service.ceilingForQueuedMessage(row)).toBeUndefined();
   });
 

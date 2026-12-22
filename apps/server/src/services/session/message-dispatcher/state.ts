@@ -135,7 +135,7 @@ export function launchCarriesHold(clientId: string, messageId: string): boolean 
  * @param clientId - Who queued the row.
  * @param messageId - The row's id.
  */
-export function launchCarriedHold(clientId: string, messageId: string): CarriedHoldRead {
+function launchCarriedHold(clientId: string, messageId: string): CarriedHoldRead {
   if (!isChatClientId(clientId)) return false;
   const key = limitsKeyOf(messageId);
   return key === null ? true : (queuedChatHold?.(key) ?? false);
