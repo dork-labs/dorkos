@@ -65,9 +65,14 @@ describe('a path spelled through the shell marks', () => {
   });
 
   it('a wildcard path inside a working folder in the temp folder stays local', () => {
-    const cwd = path.join(TEMP, 'made-up-project');
-    expect(marks('cat notes/*.md', { cwd, agentHome: cwd })).toBe(false);
-    expect(marks('cat ../*/page.html', { cwd, agentHome: cwd })).toBe(true);
+    // Made on disk: under a temp folder only a folder this user alone can write counts as its own.
+    const cwd = mkdtempSync(path.join(TEMP, 'made-up-project-'));
+    try {
+      expect(marks('cat notes/*.md', { cwd, agentHome: cwd })).toBe(false);
+      expect(marks('cat ../*/page.html', { cwd, agentHome: cwd })).toBe(true);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
   });
 });
 

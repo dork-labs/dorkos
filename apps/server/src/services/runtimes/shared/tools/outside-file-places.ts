@@ -6,7 +6,9 @@
  *
  * Kept small on purpose. A read inside the agent's own folder or the turn's working folder does not
  * mark when that folder sits below one of these (a throwaway project under the temp folder stays
- * clean), but a Downloads folder inside a working folder of the whole home still marks. Room
+ * clean), but a Downloads folder inside a working folder of the whole home still marks. Under a
+ * temp folder, where anyone can make files, that holds only for a path this user alone could have
+ * written (`temp-writers.ts`). Room
  * attachments copied into an agent's tree (`PROJECTED_ATTACHMENTS_ROOT`) always mark: they are a
  * room's files wherever they land, and a search marks when such a folder is on disk below its root:
  * in the root, in the tree whose `.dork` the root is, or in an own folder. A search by `rg`,
@@ -40,6 +42,7 @@ import {
 import { linksReach, newLinkWalk } from './outside-file-links.js';
 import { pathExists } from '../../claude-code/shell-guard/shell-command.js';
 import { readScript } from './shell-script-files.js';
+import { tempRootOf, writtenOnlyByThisUser } from './temp-writers.js';
 
 /** Where a call runs: the turn's working folder and the agent's own folder, when known. */
 export interface CallPlace {
@@ -301,8 +304,14 @@ export function outsideFileTests(
     return folders.some(
       (folder) =>
         isInside(absolute, folder) &&
-        // The agent's own tree counts as its own only when it sits below this folder.
-        !own.some((mine) => isBelow(mine, folder) && isInside(absolute, mine))
+        // The agent's own tree counts as its own only when it sits below this folder, and, under a
+        // temp folder, only for a path no one else could have written (`temp-writers.ts`).
+        !own.some(
+          (mine) =>
+            isBelow(mine, folder) &&
+            isInside(absolute, mine) &&
+            (tempRootOf(mine) === undefined || writtenOnlyByThisUser(absolute))
+        )
     );
   };
 
