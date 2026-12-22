@@ -20,6 +20,7 @@ import { noteRoomTurnWords } from '../../services/core/turn-power/outside-words.
 import {
   carryTurnLevel,
   markRunningTurnOutsider,
+  noteWordsWithoutSource,
 } from '../../services/core/turn-power/turn-levels.js';
 import { createCarriedLevel } from '../../services/conversations/chat-origin/carried-level.js';
 import { noteNonBeatMessage } from '../../services/heartbeats/beat-turns.js';
@@ -27,6 +28,11 @@ import { writeComputerNotice } from '../../services/notifications/computer-recor
 import { markChatTurnOutsideText } from '../../services/record/audit/outside-text-stream.js';
 import { writeTurnMarkedRow } from '../../services/record/audit/turn-marked-rows.js';
 import { setTurnMarkedSink } from '../../services/core/turn-power/mark-record/mark-record.js';
+import {
+  chatHoldsOutsideText,
+  sendingChatHolds,
+} from '../../services/core/turn-power/chat-outside-words.js';
+import { setCanvasWriterHolds } from '../../services/canvas/index.js';
 import { writeMarkOutcomeRow } from '../../services/record/audit/mark-outcome-rows.js';
 import {
   setMarkOutcomeSink,
@@ -172,6 +178,11 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
   setLiveRunRead(liveRunReadOf(() => getRunRecord()?.store));
   // Why each turn was marked, into the audit log (spec `fewer-asks` §5.1).
   setTurnMarkedSink(writeTurnMarkedRow);
+  // Whether a chat that writes a canvas document held outside words then (§6): the chat send's
+  // own rule, unknown chats holding, or the chat holding outside text at all.
+  setCanvasWriterHolds(
+    (sessionId) => sendingChatHolds(sessionId, false) || chatHoldsOutsideText(sessionId)
+  );
   // What each mark cost: refusals, and the cards it raised with their answers (§5.2–§5.5).
   setMarkOutcomeSink(writeMarkOutcomeRow);
   setApprovalAnsweredListener(settleMarkCard);
@@ -193,7 +204,11 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
     outsider: markRunningTurnOutsider,
     // The record names no source: the computer's stream saw a read it did not name.
     outsideText: (chatId) => markChatTurnOutsideText(chatId, { kind: 'unknown' }),
-    roomWords: (chatId) => noteRoomTurnWords(chatId, true),
+    // It can land mid-turn, after the start was read (Fewer asks §8.2): an unknown source too.
+    roomWords: (chatId) => {
+      noteRoomTurnWords(chatId, true);
+      noteWordsWithoutSource(chatId);
+    },
     carryLevel: createCarriedLevel(db, chatRekeyDeps(), carryTurnLevel),
     seatFailed: recordFailedSeatTurn,
     beatNoted: noteNonBeatMessage,

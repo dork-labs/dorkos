@@ -22,10 +22,10 @@ import { isExtensionClientId } from '@dorkos/shared/extension-id';
 import {
   emitLifecycle,
   inFlight,
-  launchCarriesHold,
   launchCarriesWords,
   launchCeiling,
   launching,
+  noteLaunchCarriedHold,
   pending,
   releases,
   runtimeTurns,
@@ -241,21 +241,24 @@ export function launchDispatch(
     packageCommand !== 'invalid' &&
     packageCommand?.explicitlySelected === true;
   let selectedCommandSubmitted = false;
-  // A sender's outside words go with its message into the turn it starts (DOR-4029), noted
-  // before the turn runs so memory, the browser and the narrowing gate read them on its first
-  // call. Only ever adds: a refused launch leaves the chat noted, the stricter reading. Under the
-  // runtime's own id too: a chat renamed on an earlier turn, sent to by its born id, runs its tool
-  // calls under the id it was renamed to (Security M1 on #3587).
-  // The note is per turn, and an owner's clean send ends it (DOR-4693).
+  // A sender's outside words go with its message into the turn it starts (DOR-4029), noted before
+  // the turn runs so memory, the browser and the narrowing gate read them on its first call. Only
+  // ever adds: a refused launch leaves the chat noted. Under the runtime's own id too (Security M1
+  // on #3587). The note is per turn, and an owner's clean send ends it (DOR-4693).
   const carriesWords = launchCarriesWords(clientId, messageId);
   // What the row kept of the turn's limits (DOR-4350): a plan rebuilt after a pause or a restart
   // carries none of its own, so the row's go with it. They only add.
   const kept = row?.carriedLimits ?? null;
   const ownersClean = isOwnersCleanSend(plan);
-  // The one verdict the turn seam reads to clear a held chat (DOR-4515), by the id the runtime gets.
-  // Every launch decides afresh, so a verdict never outlives the attempt it was found for.
+  // The verdicts the turn seam reads, by the id the runtime gets, decided afresh on every launch:
+  // whether it clears a held chat (DOR-4515), and what a carried hold read from (Fewer asks §8.2).
   if (ownersClean) noteOwnersCleanSend(runtimeMessageIdFor(messageId), plan.sessionId);
   else forgetOwnersCleanSend(runtimeMessageIdFor(messageId));
+  const carriesHold = noteLaunchCarriedHold(
+    runtimeMessageIdFor(messageId),
+    plan,
+    kept?.outsider === true
+  );
   if (carriesWords || ownersClean) {
     const canonical = plan.runtime.getInternalSessionId(plan.sessionId) ?? plan.sessionId;
     for (const id of new Set([plan.sessionId, sessionKey, canonical])) {
@@ -339,7 +342,7 @@ export function launchDispatch(
       // A mini app's message carries one too, read from who queued the row (DOR-4594).
       ...(turn.carriedMarks?.outsider === true ||
       kept?.outsider === true ||
-      launchCarriesHold(clientId, messageId) ||
+      carriesHold ||
       isExtensionClientId(clientId)
         ? { carriedMarks: { outsider: true as const } }
         : {}),

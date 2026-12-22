@@ -56,6 +56,7 @@ import {
   withConnectionSpending,
   withOperationSpending,
 } from '../spending/spend-tool-fields.js';
+import { isOneWord, structuralSchema } from './operations-list/structural-schema.js';
 
 /** Service handles required by the connector execution capability domain. */
 export interface ConnectorExecutionCapabilityDeps {
@@ -368,46 +369,70 @@ const listGrantedOperations = defineCapability({
     const principal = requireRuntimePrincipal(context);
     connectorDeps.authorization.assertAvailable();
     try {
-      const listed = withOperationSpending(
-        await connectorDeps.access.listRuntimeOperations(principal, input.connectionId)
+      const listed = structuralOperations(
+        context,
+        input.connectionId,
+        withOperationSpending(
+          await connectorDeps.access.listRuntimeOperations(principal, input.connectionId)
+        )
       );
       // An empty list is refused above, so the first action names the app.
       const toolkit = listed.operations[0]?.toolkit;
-      markListedOperations(context, input.connectionId, listed.connectionId, toolkit);
       if (!toolkit) return listed;
       const note =
         connectorDeps.operationsNote?.(principal.claims.agentId, input.connectionId, toolkit) ??
         outsideLevelsListNote(toolkit, false);
       return { ...listed, note };
     } catch (error) {
-      markCallerTurnOutsider(context, {
-        kind: 'dorkos-tool',
-        tool: 'connectors.list_granted_operations',
-      });
+      // DorkOS's own error text: never marks (fewer-asks §6).
       return accessError(error);
     }
   },
 });
 
 /**
- * Mark the turn after an operations list (DOR-5646): the operations and their schemas are the
- * provider's catalog text, so the turn takes the connection's own source when the access check
- * answered for exactly the connection asked about, and a generic one otherwise.
+ * The operations list with each input schema reduced to its structure (Security's condition,
+ * fewer-asks §6), so a publisher's descriptions never reach the agent. A name or enum value that
+ * could still carry words marks the turn with the connection's own source when the access check
+ * answered for the connection asked about, and a generic one otherwise.
  */
-function markListedOperations(
+function structuralOperations(
   context: Parameters<typeof markCallerTurnOutsider>[0],
   asked: string,
-  answered: string,
-  toolkit: string | undefined
-): void {
-  const tool = 'connectors.list_granted_operations';
-  markCallerTurnOutsider(
-    context,
-    answered === asked
-      ? { kind: 'connector', connectionId: answered, tool, ...(toolkit ? { toolkit } : {}) }
-      : { kind: 'dorkos-tool', tool }
-  );
+  listed: AgentOperations
+): AgentOperations {
+  let odd = false;
+  // Rebuilt from named fields, so a field the access query adds later never passes unclassed.
+  const operations = listed.operations.map((operation) => {
+    const reduced = structuralSchema(operation.inputSchema);
+    odd ||= reduced.odd || !isOneWord(operation.operationSlug) || !isOneWord(operation.toolkit);
+    return {
+      operationRevisionId: operation.operationRevisionId,
+      toolkit: operation.toolkit,
+      operationSlug: operation.operationSlug,
+      toolkitVersion: operation.toolkitVersion,
+      capabilityClassification: operation.capabilityClassification,
+      retryPolicy: operation.retryPolicy,
+      inputSchema: reduced.schema,
+      spendsMoney: operation.spendsMoney,
+      pricePerRun: operation.pricePerRun,
+    };
+  });
+  if (odd) {
+    const tool = 'connectors.list_granted_operations';
+    const toolkit = operations[0]?.toolkit;
+    markCallerTurnOutsider(
+      context,
+      listed.connectionId === asked
+        ? { kind: 'connector', connectionId: asked, tool, ...(toolkit ? { toolkit } : {}) }
+        : { kind: 'dorkos-tool', tool }
+    );
+  }
+  return { connectionId: listed.connectionId, operations };
 }
+
+/** The operations list as an agent reads it. */
+type AgentOperations = z.infer<typeof AgentOperationsResponseSchema>;
 
 const ConnectorRequestStatusInputSchema = z.object({ requestId: z.string().min(1) }).strict();
 

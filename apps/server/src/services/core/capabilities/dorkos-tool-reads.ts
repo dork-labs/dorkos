@@ -9,10 +9,15 @@
  * Three kinds:
  *
  * - `outside`: what it returns may hold words from outside the team (a page, a package's README,
- *   another server's answer, a run's output, a transcript). Marks on every call that returns.
+ *   another server's answer, a transcript). Marks on every call that returns. Each entry says why
+ *   (`declarations/outside-reads.ts`).
  * - `self`: the tool marks the turn itself, only when what it returned holds outside words: a room
  *   read that returned a stranger's or a mini app's post, a chat read of a chat that held outside
  *   words, a connected app's read (every one).
+ * - `answer`: the tool's answer says where its words came from, under {@link READ_MARK}: a source
+ *   marks with that source, `null` marks nothing, and an answer that says nothing marks. A run read
+ *   of a run whose turn was marked says so, and so does a canvas document that is not the reader's
+ *   own words written clean (fewer-asks §6).
  * - a check on what came back, for a list that may name a third-party package: an agent or extension
  *   installed from a marketplace, or a package from anywhere but the person's own marketplace.
  * - `local`: it returns only what DorkOS, a person on this computer or the team wrote: settings,
@@ -28,9 +33,11 @@
 import { PERSONAL_MARKETPLACE_NAME } from '../../marketplace-mcp/personal-marketplace.js';
 import { NPM_AUDIT_FINDINGS_PREFIX } from '@dorkos/shared/marketplace-schemas';
 import { markCallerTurnOutsider, type CallerTurn } from './mark-caller-turn.js';
+import type { ReadMarkSource } from '../turn-power/live-outsider-turns.js';
 import { COMPUTER_READS } from './declarations/computer-reads.js';
 import { CONNECTOR_OWNER_DOOR_READS } from './declarations/connector-door-reads.js';
 import { MESH_READS } from './declarations/mesh-reads.js';
+import { OUTSIDE_READS } from './declarations/outside-reads.js';
 import { PAGE_READS } from './declarations/page-reads.js';
 import { PERSON_READS } from './declarations/person-reads.js';
 import { PERSON_TOOL_READS } from './declarations/person-tool-reads.js';
@@ -46,7 +53,14 @@ import { anySecuritySummary } from './declarations/security-summary-reads.js';
 export type ReturnsOutsideText = (returned: unknown) => boolean;
 
 /** Whether a DorkOS tool can hand its caller outside text, and who marks the turn when it does. */
-export type DorkosToolRead = 'outside' | 'self' | 'local' | ReturnsOutsideText;
+export type DorkosToolRead = 'outside' | 'self' | 'answer' | 'local' | ReturnsOutsideText;
+
+/**
+ * Where an `answer` tool's answer says its words came from: a mark source, or `null` for words that
+ * mark nothing. A registered symbol, so it never reaches the wire, and a domain that cannot import
+ * this module tags its answer with the same key (`Symbol.for`).
+ */
+const READ_MARK: unique symbol = Symbol.for('dorkos.readMark') as never;
 
 /** Whether any entry in `list` under `key` came from a package someone outside the team published. */
 const anyFromPackage =
@@ -156,58 +170,11 @@ const orAuditFinding =
  * @internal Exported for testing.
  */
 export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
-  // ── Pages and browsers: whatever the page says ─────────────────────────────
-  'ui.read_page': 'outside',
-  'ui.read_console': 'outside',
-  'ui.read_network': 'outside',
-  'ui.screenshot': 'outside',
-  'ui.wait_for': 'outside',
-  'ui.click': 'outside',
-  'ui.type': 'outside',
-  'ui.press': 'outside',
-  'ui.scroll': 'outside',
-  'ui.record_stop': 'outside',
-  'ui.read_canvas_document': 'outside',
-  'local_browser.observe': 'outside',
-  'local_browser.screenshot': 'outside',
-  'local_browser.act': 'outside',
-  // ── Text a third party wrote ───────────────────────────────────────────────
+  // ── Marks on every call, each with why (`declarations/outside-reads.ts`) ───
+  ...OUTSIDE_READS,
+  // A home skill's text, once it is there, is whoever wrote the skill's.
   'harness.home_skill': (returned) =>
     (returned as { status?: unknown } | null)?.status === 'available',
-  'marketplace.search': 'outside',
-  'marketplace.get': 'outside',
-  'marketplace.recommend': 'outside',
-  // A source's listing, a newer version's disclosure and a held-back package's effects are
-  // the package's own text (DOR-4978).
-  'marketplace.browse': 'outside',
-  'marketplace.check_updates': 'outside',
-  'marketplace.list_held_back': 'outside',
-  'connector.list_toolkits': 'outside',
-  'connector.recommend': 'outside',
-  // What the app answered: an updated issue, a thread, an event, written by other people.
-  'connectors.execute_destructive': 'outside',
-  'mcp.test': 'outside',
-  // A server's own tool names and descriptions, which its publisher wrote.
-  'mcp.check_global_tools': 'outside',
-  // A person's Heartbeat page: each beat's summary can quote what the beat read (agents are refused).
-  'heartbeat.view_page': 'outside',
-  // A person's list of memory tidies: a failed run's summary can quote the model's plan, which
-  // read the notes (person-only, DOR-4308).
-  'memory.tidy_runs': 'outside',
-  mesh_discover: 'outside',
-  test_extension: 'outside',
-  // ── What other turns read or said ──────────────────────────────────────────
-  'audit.transcript_read': 'outside',
-  // Event summaries can quote what a call was given, such as an email's subject.
-  'audit.query': 'outside',
-  'audit.get': 'outside',
-  'audit.account_timeline': 'outside',
-  'rooms.read_canvas': 'outside',
-  tasks_get_run_history: 'outside',
-  // The app's run reads (DOR-4978): a run's summary is its own words, which quote what it read.
-  'tasks.view_runs': 'outside',
-  'tasks.view_run': 'outside',
-  relay_get_trace: 'outside',
   // ── Marks itself, when what it returned holds outside words ────────────────
   'rooms.read_history': 'self',
   'rooms.search_history': 'self',
@@ -216,8 +183,18 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'rooms.list_member_rooms': 'self',
   'rooms.get_room': 'self',
   'rooms.find_room': 'self',
+  // A canvas document reads clean only as the reader's own words, written clean; a page always
+  // marks as web. The answer says which (fewer-asks §6, `canvas/canvas-read-marks.ts`).
+  'rooms.read_canvas': 'answer',
+  'ui.read_canvas_document': 'answer',
   'chat.read': 'self',
   'chat.view_received_message': 'self',
+  // A run's summary is its own words, which quote what it read: the answer marks only when a run it
+  // hands back may hold outside words, as `chat.read` reads its chat; a run with no stored hold
+  // marks (fewer-asks §6, `tasks/history/run-read-marks.ts`).
+  tasks_get_run_history: 'answer',
+  'tasks.view_runs': 'answer',
+  'tasks.view_run': 'answer',
   // A listed chat that holds outside words, whose title may quote them.
   'audit.running_chats': 'self',
   // The same for an agent's chats, ended ones too (DOR-4970).
@@ -245,10 +222,9 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'todos.change_promise': 'self',
   'todos.confirm_promise': 'self',
   'connectors.execute_read': 'self',
-  // Both mark with the verified connection's own source, or a generic one when no single
+  // Marks with the verified connection's own source, or a generic one when no single
   // connection answered (DOR-5646), so a write back to that one connection can skip the ask.
   'connectors.execute_write': 'self',
-  'connectors.list_granted_operations': 'self',
   // ── Marks when a listed entry came from a third-party package ──────────────
   // ...or carried a marketplace's security-fix summary (DOR-3069).
   'marketplace.list_installed': orAuditFinding(
@@ -318,6 +294,12 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'marketplace.prune_cache': 'local',
   'marketplace.review_held_back': 'local',
   'connectors.list_granted_connections': 'local',
+  // DorkOS's own pinned operation revisions, from stored rows, with each input schema reduced to
+  // its structure so no publisher's words remain, and its own error text (fewer-asks §6). It marks
+  // itself when a name or enum value could still carry words
+  // (`connectors/execution/operations-list/structural-schema.ts`). Its field set is pinned in
+  // `execution/__tests__/structural-schema.test.ts`: a field that carries an account's content must mark again.
+  'connectors.list_granted_operations': 'self',
   'connectors.request_connection': 'local',
   'connectors.get_connection_request': 'local',
   'connectors.narrow_own_access': 'local',
@@ -375,10 +357,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'workbench.check_port': 'local',
   // Closing a terminal (DOR-4978): it answers nothing.
   'terminal.close': 'local',
-  // A canvas document's reads (DOR-5595): its channel holds the events its page sent, and a
-  // page may be any site, so it is outside text; a receipt, the routes, the waiting work and the
-  // save evidence are ids, statuses and labels DorkOS or the team wrote.
-  'canvas.read_doc_channel': 'outside',
+  // A canvas document's receipt, routes, waiting work and save evidence (DOR-5595): ids, statuses
+  // and labels DorkOS or the team wrote.
   'canvas.get_doc_event': 'local',
   'canvas.list_doc_routes': 'local',
   'canvas.list_doc_work': 'local',
@@ -532,10 +512,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // A chat's runtime id and its stored settings: DorkOS's own values, never a chat's words (DOR-4978).
   'sessions.get_runtime_type': 'local',
   'sessions.get_settings': 'local',
-  // A person's stop hands back the messages that waited, and the queue read lists them: words
-  // another chat may have sent (DOR-4978). A task's stop answers a receipt only.
-  'sessions.interrupt': 'outside',
-  'sessions.queue': 'outside',
+  // A task's stop answers a receipt only.
   'sessions.stop_task': 'local',
   // A window's reads and report (DOR-4978): day counts, a list of prompts an agent reads empty,
   // and an empty answer.
@@ -556,10 +533,6 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'directory.browse': 'local',
   'directory.default': 'local',
   'directory.create': 'local',
-  // Any file's text inside a folder the caller names, a cloned repo's included; a doc's title too.
-  'diff.baseline': 'outside',
-  'documents.list_docs': 'outside',
-  'documents.find_doc': 'outside',
   'diff.advance_baseline': 'local',
   'diff.pending': 'local',
   'diff.revert': 'local',
@@ -573,8 +546,6 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'workspaces.read_ports': 'local',
   // The default agent (DOR-4978): the name the caller sent.
   'config.set_default_agent': 'local',
-  // A project's agent-file status (DOR-4978): file, skill and package names from its folder.
-  'harness.status': 'outside',
   ping: 'local',
   get_server_info: 'local',
   get_session_count: 'local',
@@ -601,12 +572,9 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'tasks.list_templates': 'local',
   // The owner's own account labels and DorkOS's catalog names (DOR-4832).
   'tasks.view_connector_reads': 'local',
-  // The runtime menus (DOR-4978): features and models a runtime declares stay local; a slash
-  // command's or subagent's description may come with a plugin or a cloned repo.
+  // The runtime menus (DOR-4978): features and models a runtime declares.
   'capabilities.get': 'local',
   'models.get': 'local',
-  'commands.list': 'outside',
-  'subagents.list': 'outside',
   // The project list (DOR-4978): names and statuses on this install.
   'projects.list': 'local',
   // The app's runtime setup reads (DOR-4978): settings, labels, folder names, key hints.
@@ -664,9 +632,27 @@ export function dorkosToolReadOf(name: string): DorkosToolRead {
  */
 export function markAfterDorkosTool(name: string, caller: CallerTurn, returned?: unknown): void {
   const read = dorkosToolReadOf(name);
+  if (read === 'answer') {
+    const source = answeredSource(returned);
+    if (source !== null)
+      markCallerTurnOutsider(caller, source ?? { kind: 'dorkos-tool', tool: name });
+    return;
+  }
   if (read === 'outside' || (typeof read === 'function' && holdsOutside(read, returned))) {
     markCallerTurnOutsider(caller, { kind: 'dorkos-tool', tool: name });
   }
+}
+
+/**
+ * The source an `answer` tool's answer names under {@link READ_MARK}: `null` when it says its words
+ * mark nothing, and `undefined` when it says nothing a mark source could be, which marks.
+ */
+function answeredSource(returned: unknown): ReadMarkSource | null | undefined {
+  if (!returned || typeof returned !== 'object') return undefined;
+  const tagged = (returned as { [READ_MARK]?: unknown })[READ_MARK];
+  if (tagged === null) return null;
+  const kind = (tagged as { kind?: unknown } | undefined)?.kind;
+  return typeof kind === 'string' && kind !== '' ? (tagged as ReadMarkSource) : undefined;
 }
 
 /** Run a check on a tool's result, reading a hand-registered tool's JSON text; a throw marks. */

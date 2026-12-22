@@ -85,6 +85,7 @@
       "core/mcp-tool-metadata.ts",
       "core/member-checks",
       "core/operator",
+      "core/owner-made.ts",
       "core/permissions",
       "core/prompts",
       "core/read-cursor-service.ts",

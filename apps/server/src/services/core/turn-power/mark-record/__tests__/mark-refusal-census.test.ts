@@ -115,6 +115,9 @@ const NOT_GATES: Record<string, string> = {
   'services/core/permissions/chat-launch-marks.ts': 'computes a room launch’s marks',
   'services/core/operator/config-write.ts': 'stamps the mark on the config row',
   'services/core/operator/outside-words/outside-words-turn.ts': 'the check two gates ask',
+  'routes/agents.ts': 'a marked agent’s new agent is made, only not recorded as owner-made',
+  'services/core/operator/agent-tools/create-agent-tool.ts':
+    'a marked turn’s new agent is made, only not recorded as owner-made',
   'services/heartbeats/beat-cycle.ts': 'carries a beat’s marks into its launch',
   'services/runtimes/claude-code/turn-permission.ts': 'the hold predicate the hooks ask',
   'services/runtimes/claude-code/folder-settings/own-folder-open.ts': 'own-folder setup decision',
@@ -140,6 +143,8 @@ const NOT_GATES: Record<string, string> = {
   'services/todos/todo-authority.ts': 'whether a to-do carries outside words; callers decide',
   'services/relay/relay-turns/port-runtime.ts': 'carries the marks into the turn',
   'services/runs/turn-levels/run-marks.ts': 'whether a run’s stored marks carry the mark',
+  'startup/records/task-run-holds.ts':
+    'whether a schedule run’s own turns ended marked; reads mark',
   'services/session/message-dispatcher.ts':
     'a marked steer waits for the turn to end instead of joining it; it is still delivered',
   'services/session/launch/dispatch-options.ts': 'merges the carried marks into dispatch',
@@ -149,6 +154,8 @@ const NOT_GATES: Record<string, string> = {
   'services/session/message-dispatcher/launch.ts': 'carries the mark onto the launched turn',
   'services/session/message-dispatcher/owner-send.ts': 'a marked send is never the owner’s own',
   'services/session/message-dispatcher/pause-hold.ts': 'lowers a held row to the default',
+  'services/session/message-dispatcher/state.ts':
+    'tells the seam whether anything beside a carried hold marks a launch',
 };
 
 /**

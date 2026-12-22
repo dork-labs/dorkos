@@ -72,6 +72,7 @@ import { wireRuleOf } from '../../services/core/capabilities/wire/wire-table.js'
 import { computerOwner } from '../../services/core/computer-owner/computer-owner.js';
 import { getAgentIdentityService } from '../../services/core/agent-identity/agent-identity-service.js';
 import { noteReadMark } from '../../services/core/turn-power/live-outsider-turns.js';
+import { primaryOf } from '../../services/session/resolution/session-key-registry.js';
 import { wireComputerReads } from '../space-computers.js';
 import { getRunRecord } from '../../services/runs/index.js';
 import { isOwnedBy } from '../../services/runs/wire-receipts/remote-owner.js';
@@ -277,7 +278,8 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
     if (!store) throw new Error('The run record is not installed.');
     if (!reported && !runCarriesOutsiderMark(store, runId)) return;
     if (reported) addOutsiderMark(store, runId);
-    noteReadMark(chatId, agentPath, { kind: 'unknown' });
+    // Under its first id, where the sources a message from it carries are read (Fewer asks §8.2).
+    noteReadMark(primaryOf(chatId), agentPath, { kind: 'unknown' });
   }
 
   /** The tools the agent may see on its run, with only the fields the connection agreed. */

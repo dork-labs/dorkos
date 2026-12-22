@@ -22,6 +22,7 @@ import type { TaskViewReader } from '../services/tasks/view/task-view-capabiliti
 import { withTaskFolderRules } from './task-approval-rules.js';
 import { resolveConnectorReads } from '../services/tasks/connector-reads/resolve-connector-reads.js';
 import type { TasksRouterDeps } from './tasks-deps.js';
+import { taskRunHoldsOutsideText } from '../startup/records/task-run-holds.js';
 
 /**
  * Schedules, ready to send: run times attached, each proposer named, each
@@ -80,5 +81,6 @@ export function taskViewReader(deps: TasksRouterDeps): TaskViewReader {
       if (!task) return null;
       return resolveConnectorReads(deps.connectorReads, task);
     },
+    runHoldsOutsideText: (run) => taskRunHoldsOutsideText(run),
   };
 }

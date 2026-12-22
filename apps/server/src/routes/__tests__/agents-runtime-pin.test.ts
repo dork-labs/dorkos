@@ -59,6 +59,8 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createAgentsRoutes } from '../agents.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { pinPersonCreatedAgent } from '../../services/runtimes/claude-code/folder-settings/folder-config-consent.js';
+import { createAgentWorkspace } from '../../services/core/agent-creator.js';
+import { countWhileRunning } from '../../services/core/turn-power/live-outsider-turns.js';
 
 const target = swappableServer();
 
@@ -90,5 +92,49 @@ describe.each(ROUTES)('$name pins a new agent only for a person', ({ drive, pinn
     const res = await drive({ 'x-dorkos-agent': KNOWN_TOKEN });
     expect(res.status).toBe(201);
     expect(pinPersonCreatedAgent).not.toHaveBeenCalled();
+  });
+
+  // Spec `fewer-asks` §7.3: the owner-made record hears "a person made it" from this bar alone.
+  it("tells the creator a person made it only when a person asked, never for an agent's call", async () => {
+    expect((await drive({})).status).toBe(201);
+    expect(createAgentWorkspace).toHaveBeenCalledOnce();
+    expect(vi.mocked(createAgentWorkspace).mock.calls[0]?.[2]).toMatchObject({
+      madeByPerson: true,
+    });
+    vi.mocked(createAgentWorkspace).mockClear();
+
+    expect((await drive({ 'x-dorkos-agent': KNOWN_TOKEN })).status).toBe(201);
+    expect(createAgentWorkspace).toHaveBeenCalledOnce();
+    expect(vi.mocked(createAgentWorkspace).mock.calls[0]?.[2]?.madeByPerson).toBeUndefined();
+  });
+
+  // Security's Must: an agent's token counts only from a turn that read nothing from outside.
+  it("vouches for an agent's clean turn, and not once that agent's turn read outside words", async () => {
+    expect((await drive({ 'x-dorkos-agent': KNOWN_TOKEN })).status).toBe(201);
+    expect(vi.mocked(createAgentWorkspace).mock.calls[0]?.[2]).toMatchObject({
+      agentTurnClean: true,
+    });
+    vi.mocked(createAgentWorkspace).mockClear();
+
+    // A turn of the calling agent's, marked as one that read outside words, running meanwhile.
+    let end = () => {};
+    const ended = new Promise<void>((resolve) => (end = resolve));
+    const turn = countWhileRunning(
+      { cwd: '/tmp/agents/maker' },
+      { outsider: true },
+      (async function* () {
+        yield { type: 'text_delta', data: { text: '' } } as never;
+        await ended;
+      })()
+    );
+    await turn.next();
+    try {
+      expect((await drive({ 'x-dorkos-agent': KNOWN_TOKEN })).status).toBe(201);
+      expect(createAgentWorkspace).toHaveBeenCalledOnce();
+      expect(vi.mocked(createAgentWorkspace).mock.calls[0]?.[2]?.agentTurnClean).toBeUndefined();
+    } finally {
+      end();
+      await turn.next();
+    }
   });
 });

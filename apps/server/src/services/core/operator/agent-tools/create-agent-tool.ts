@@ -11,6 +11,10 @@ import { z } from 'zod';
 import { HEARTBEAT_TEMPLATE_IDS } from '@dorkos/shared/heartbeat-schemas';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 import { jsonContent } from '../../agent-tool-kit/agent-tool-kit.js';
+import {
+  turnReadOutsideWords,
+  type OutsideWordsTurn,
+} from '../outside-words/outside-words-turn.js';
 
 /** `create_agent`'s description, which the model reads. */
 export const CREATE_AGENT_DESCRIPTION =
@@ -38,13 +42,16 @@ export const CREATE_AGENT_INPUT = {
  * @param deps - Shared MCP tool dependencies (the registry, for post-creation sync).
  */
 export function createCreateAgentHandler(deps: AgentToolDeps) {
-  return async (args: {
-    name: string;
-    directory?: string;
-    description?: string;
-    runtime?: string;
-    heartbeatTemplate?: 'lead' | 'doer' | 'coder';
-  }) => {
+  return async (
+    args: {
+      name: string;
+      directory?: string;
+      description?: string;
+      runtime?: string;
+      heartbeatTemplate?: 'lead' | 'doer' | 'coder';
+    },
+    turn: OutsideWordsTurn = {}
+  ) => {
     const reach = deps.coreReach;
     if (!reach) {
       return jsonContent(
@@ -53,7 +60,14 @@ export function createCreateAgentHandler(deps: AgentToolDeps) {
       );
     }
     try {
-      const result = await reach.createAgentWorkspace(args, deps.meshCore);
+      // A new agent counts as owner-made only when the calling agent's turn read
+      // nothing from outside the team (spec `fewer-asks` §7.3); it is made either way.
+      const clean = turn.agentPath !== undefined && !turnReadOutsideWords(turn);
+      const result = await reach.createAgentWorkspace(
+        args,
+        deps.meshCore,
+        clean ? { agentTurnClean: true } : {}
+      );
       return jsonContent(result.manifest);
     } catch (err) {
       const refusal = reach.agentCreationRefusal(err);

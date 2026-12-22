@@ -19,7 +19,6 @@ pinned:
 pending:
   - browser-native-release-artifact.yml
   - cli-smoke-test.yml
-  - codeql.yml
   - daily-release.yml
   - desktop-release.yml
   - publish-community.yml

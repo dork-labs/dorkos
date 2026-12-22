@@ -144,6 +144,9 @@ export const chatDomain: CapabilityDomain = {
         'Bridged direct chats and scheduled runs stay closed. ' +
         'An idle chat starts at once unless its agent is paused. A paused agent’s message ' +
         'is held, not lost, and runs once the agent is resumed. Do not resend it. ' +
+        'A message carries every source your chat ever read: the other chat may write back ' +
+        'without asking only to the one app all of it came from. Start new work in a fresh ' +
+        'chat; a long-lived one carries everything it ever read. ' +
         'Give a short `summary` (a few words) for ' +
         'the card the person sees. Use `replyTo` with a message id to answer a message another ' +
         'chat sent you. Their reply comes back as a new message in this chat. A queued result ' +

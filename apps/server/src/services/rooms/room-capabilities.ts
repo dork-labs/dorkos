@@ -180,8 +180,8 @@
 import { z } from 'zod';
 import path from 'node:path';
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
-import { canvasSourcePath, readCanvasFileText, type CanvasFileText } from '../canvas/index.js';
-import { ReactionEmojiSchema, type CanvasDocument } from '@dorkos/shared/room-schemas';
+import { ReactionEmojiSchema } from '@dorkos/shared/room-schemas';
+import { readRoomCanvas } from './canvas/read-room-canvas.js';
 import {
   directMessageTitle,
   MERGE_SUMMARY_MAX_CHARS,
@@ -203,11 +203,10 @@ import {
   type CapabilityDomain,
 } from '../core/capabilities/capability-definition.js';
 import { configManager } from '../core/config-manager.js';
-import { RoomError } from './room-errors.js';
 import { POST_TO_ROOM_DESCRIPTION } from './handoff/room-post-description.js';
 import { registerRoomPreGateChecks } from './attachments/protected-file-checks.js';
 import { callerViewer, requireAgentCwd, toolCallerOf } from './service/room-caller-author.js';
-import { defuseFile, defuseUntrusted, UNTRUSTED_NOTE } from './service/room-entry-projection.js';
+import { UNTRUSTED_NOTE } from './service/room-entry-projection.js';
 import {
   projectMemberMatches,
   projectMemberRoomList,
@@ -1357,132 +1356,3 @@ export const roomsDomain: CapabilityDomain = {
     ...seatCapabilities,
   ],
 };
-
-/**
- * What `read_canvas` answers with — the list, or one document under the §8.1
- * reader rule.
- *
- * **The rule, stated once and enforced here:** a canvas document never lets a
- * member read a tree they could not already read. Otherwise "open a document"
- * would be a cross-tree read primitive with a friendlier name. So a document
- * whose file lives somewhere this reader cannot reach comes back as its
- * metadata plus one plain sentence, and never as content — checked on the
- * READER at read time, so it holds for a member who joined after the document
- * was opened.
- *
- * Membership is asked first, by the service, and refuses a non-member exactly as
- * it refuses a room that does not exist.
- *
- * @param rooms - The rooms service.
- * @param input - The room, and the document when one was named.
- * @param called - Who is asking, resolved server-side, with their room viewer.
- * @param callerCwd - Where they are working, when the surface carries it.
- * @returns The list, or the document.
- */
-async function readRoomCanvas(
-  rooms: RoomService,
-  input: { roomId: string; documentId?: string },
-  called: ReturnType<typeof callerViewer>,
-  callerCwd: string | undefined
-): Promise<unknown> {
-  // Membership, asked the same way every other read here asks it.
-  rooms.requireMembership(input.roomId, called.viewer);
-  const canvas = rooms.canvas;
-  if (input.documentId === undefined) {
-    return {
-      note: UNTRUSTED_NOTE,
-      viewers: canvas.viewers(input.roomId),
-      documents: canvas.list(input.roomId).map((document) => ({
-        documentId: document.id,
-        type: document.contentType,
-        title: sanitizeIdentity(document.title) ?? 'Untitled',
-        author: authorLabel(rooms, document.authorId),
-        pinned: document.pinned,
-        lastChangedAt: document.lastTouchedAt,
-      })),
-    };
-  }
-  const document = canvas.get(input.roomId, input.documentId);
-  if (!document) {
-    throw new RoomError('CANVAS_DOCUMENT_NOT_FOUND', 'No such document on this room’s canvas');
-  }
-  // **The agent's face goes on the tab here, and only from here** (§9.4, E16a).
-  // It is a consequence of a turn that is really running really reading this
-  // document — not of anything the model chose to say — so it is gated on a live
-  // claim, and it is taken off again when that turn ends. An agent reading the
-  // canvas with no turn in hand (a person driving it from a shell, an external
-  // MCP client) shows nothing, which is right: nobody is waiting on it.
-  if (rooms.activeTurn(input.roomId, called.author.id)) {
-    canvas.noteAgentRead(input.roomId, called.author.id, document.id);
-  }
-  const metadata = {
-    note: UNTRUSTED_NOTE,
-    documentId: document.id,
-    type: document.contentType,
-    title: sanitizeIdentity(document.title) ?? 'Untitled',
-    author: authorLabel(rooms, document.authorId),
-    pinned: document.pinned,
-    ...(document.treeKind !== undefined
-      ? { tree: document.treeKind, aheadOfMain: document.aheadOfMain ?? null }
-      : {}),
-    openedAt: document.openedAt,
-    lastChangedAt: document.lastTouchedAt,
-  };
-  if (!canvas.mayReadContent(document, callerCwd)) {
-    return {
-      ...metadata,
-      content: null,
-      reason:
-        `This file is in ${metadata.author}'s project, which you cannot read from here. ` +
-        'Ask them to share it, or open your own copy.',
-    };
-  }
-  // **A file document is read off DISK, not out of the row** (spec §7). The row
-  // records which file this tab is, and the file has very likely changed since
-  // it was opened — handing back the blob would answer with the past and call it
-  // the present. It goes through the same boundary check and the same byte cap
-  // the file route uses, so nothing here widens what a caller can reach.
-  const filePath = canvasSourcePath(document.content);
-  if (filePath !== null) {
-    return { ...metadata, ...defuseFile(await readFileBacked(rooms, document, filePath)) };
-  }
-  return { ...metadata, content: defuseUntrusted(document.content) };
-}
-
-/**
- * Read a file-backed room canvas document's CURRENT text, in the directory the
- * ROW recorded, never one derived here: the boundary the check ran against at
- * open time is the one it runs against now. A `session:` document cannot reach
- * this path, since `read_canvas` resolves its room first, so a null room id is a
- * wiring fault answered as a plain sentence.
- *
- * @param rooms - The rooms service, for the directory the row recorded.
- * @param document - The document.
- * @param filePath - The path the document names.
- * @returns `content` and, on any refusal, the sentence saying why there is none.
- */
-async function readFileBacked(
-  rooms: RoomService,
-  document: CanvasDocument,
-  filePath: string
-): Promise<CanvasFileText> {
-  const cwd =
-    document.roomId === null ? null : rooms.canvas.resolvedTreeOf(document.roomId, document.id);
-  return readCanvasFileText(cwd, filePath, { roomId: document.roomId, documentId: document.id });
-}
-
-/**
- * How a member is named in a canvas answer — their handle when they have one.
- *
- * Sanitized like every other label this seam hands back: it lands in text
- * another model reads.
- *
- * @param rooms - The rooms service, for its author registry.
- * @param authorId - The member to name.
- * @returns A short label.
- */
-function authorLabel(rooms: RoomService, authorId: string): string {
-  const author = rooms.authorRegistry.getById(authorId);
-  const name = author?.handle ?? rooms.nameForAgents(authorId);
-  return (name ? sanitizeIdentity(name) : undefined) ?? 'Somebody';
-}
