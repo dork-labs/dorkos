@@ -22,8 +22,9 @@ Its slot marker is named from the file: `scripts/timed-slot.sh` writes
 `timed-slot-<file stem>-<date>`, so the marker becomes
 `timed-slot-review-daily-sweep-<date>`. A rename merged after a day's 17:13 UTC
 sweep would not see that day's old marker and would sweep a second time. It
-merges before the 17:13 UTC slot, so that day has no marker under either
-name. The call in the workflow and its fixtures in
+is queued to merge before the 17:13 UTC slot, when that day has no marker
+under either name. A late merge costs little: a second sweep rewrites the same
+issue, keeping its ticks, and comparison-freshness rewrites or closes its own. The call in the workflow and its fixtures in
 `scripts/test-timed-slot.sh` follow.
 
 Gate ids in `ci/gates.yaml` and the ledger entries that name them move to

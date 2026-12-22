@@ -25,7 +25,7 @@ name: review-daily-sweep
 # Smoke Test finishes on main, after every push. Both go through the `due` job:
 # scripts/timed-slot.sh lets the run on only once today's slot has passed and no
 # cron or backstop run has swept yet (the sweep uploads the
-# timed-slot-daily-sweep-<date> artifact when it has). A dispatch sweeps at
+# timed-slot-review-daily-sweep-<date> artifact when it has). A dispatch sweeps at
 # once, as before.
 
 on:
