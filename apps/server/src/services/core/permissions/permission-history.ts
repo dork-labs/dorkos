@@ -44,7 +44,7 @@ import type { ActivityItem, ActorType } from '@dorkos/shared/activity-schemas';
 
 import type { ActivityService } from '../../record/activity/activity-service.js';
 import { isArrivalScreenLine, isExtensionRemovalLine } from './permission-values.js';
-import { trustedSourceLabel, trustedSourceWord } from '@dorkos/shared/permissions';
+import { outsideTextWord, trustedSourceLabel, trustedSourceWord } from '@dorkos/shared/permissions';
 
 /** Who made a permission change, as the Activity row records it. */
 export interface PermissionWriter {
@@ -141,6 +141,7 @@ function valueWord(value: string | null, key: PermissionChange['key']): string {
   if (key.kind === 'chat') return chatModeWord(value);
   if (key.kind === 'account') return autoMoveWord(value);
   if (key.kind === 'trusted-source') return trustedSourceWord(value);
+  if (key.kind === 'outside-text') return outsideTextWord(value);
   return stateWord(value);
 }
 
@@ -181,6 +182,8 @@ function subjectOf(change: PermissionChange, actionTitle: (id: string) => string
       return change.key.accountName;
     case 'trusted-source':
       return trustedSourceLabel(change.key.entry);
+    case 'outside-text':
+      return 'Outside text';
   }
 }
 
@@ -605,6 +608,8 @@ function permissionKeyOf(change: PermissionChange): string {
       return `${layer}:account:${change.key.accountId}`;
     case 'trusted-source':
       return `${layer}:trusted-source:${change.key.entry.id}`;
+    case 'outside-text':
+      return `${layer}:outside-text`;
   }
 }
 

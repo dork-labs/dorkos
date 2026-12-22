@@ -398,6 +398,8 @@ describe('permissions section (spec agent-permissions D4)', () => {
     refusedFolderAllows: [],
     approvedFolderAllowRules: {},
     trustedSources: [],
+    outsideText: 'ask',
+    strangerTurns: 'ask',
   };
 
   it('defaults every field from its own declaration', () => {

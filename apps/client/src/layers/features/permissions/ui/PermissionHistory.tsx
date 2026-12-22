@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   autoMoveWord,
+  outsideTextWord,
   trustedSourceWord,
   chatModeWord,
   type PermissionHistoryEntry,
@@ -35,6 +36,7 @@ function valueWord(value: string | null, change: PermissionUndoSkip['change']): 
   if (change.key.kind === 'chat') return chatModeWord(value);
   if (change.key.kind === 'account') return autoMoveWord(value);
   if (change.key.kind === 'trusted-source') return trustedSourceWord(value);
+  if (change.key.kind === 'outside-text') return outsideTextWord(value);
   if (value === null) return change.target.kind === 'agent' ? 'the default' : 'the preset';
   switch (change.key.kind) {
     case 'files':
