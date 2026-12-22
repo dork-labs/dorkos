@@ -617,6 +617,9 @@ export const CONFIG_DISCLOSURE = {
   // The owner's trusted sources (spec `fewer-asks` §7.2): which places stop marking a turn. Not
   // secret, but a list of what agents may read unmarked is nothing an agent needs to be handed.
   'permissions.trustedSources[]': 'withhold',
+  // Outside text (spec `fewer-asks` §7.1): not secret, and agents are told what each stop does.
+  'permissions.outsideText': 'expose',
+  'permissions.strangerTurns': 'expose',
 
   'cloud.instanceToken': 'withhold',
   'cloud.instanceName': 'expose',

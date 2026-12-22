@@ -7,6 +7,7 @@
 import {
   autoMoveWord,
   chatModeWord,
+  outsideTextWord,
   trustedSourceLabel,
   trustedSourceWord,
   type PermissionUndoSkip,
@@ -34,6 +35,7 @@ function valueText(
   if (key.kind === 'chat') return chatModeWord(value);
   if (key.kind === 'account') return autoMoveWord(value);
   if (key.kind === 'trusted-source') return trustedSourceWord(value);
+  if (key.kind === 'outside-text') return outsideTextWord(value, 'not set');
   if (value === null) return 'not set';
   const words =
     key.kind === 'files' ? labels.stop : key.kind === 'preset' ? labels.preset : labels.state;
@@ -55,6 +57,8 @@ function settingText(key: PermissionUndoSkip['change']['key']): string {
       return `account ${key.accountName}`;
     case 'trusted-source':
       return `trusted source ${trustedSourceLabel(key.entry)}`;
+    case 'outside-text':
+      return 'outside text';
     case 'preset':
       return 'preset';
   }

@@ -5799,6 +5799,9 @@
           },
           "filesAndCommands": {
             "$ref": "#/components/schemas/PermissionStop"
+          },
+          "outsideText": {
+            "$ref": "#/components/schemas/OutsideTextStop"
           }
         }
       },
@@ -5816,6 +5819,14 @@
           "ask",
           "act",
           "autonomy"
+        ]
+      },
+      "OutsideTextStop": {
+        "type": "string",
+        "enum": [
+          "ask",
+          "record-only",
+          "off"
         ]
       },
       "ManagedMcpServer": {
@@ -15989,6 +16000,456 @@
         },
         "required": [
           "surface"
+        ]
+      },
+      "StrangerTurnStop": {
+        "type": "string",
+        "enum": [
+          "ask"
+        ]
+      },
+      "AgentOutsideTextChangeResponse": {
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "default"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "agent"
+                          ]
+                        },
+                        "agentId": {
+                          "type": "string"
+                        },
+                        "agentPath": {
+                          "type": "string"
+                        },
+                        "agentName": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "agentId",
+                        "agentPath",
+                        "agentName"
+                      ]
+                    }
+                  ]
+                },
+                "key": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "preset"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "area"
+                          ]
+                        },
+                        "area": {
+                          "$ref": "#/components/schemas/PermissionAreaId"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "area"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "action"
+                          ]
+                        },
+                        "action": {
+                          "type": "string"
+                        },
+                        "area": {
+                          "$ref": "#/components/schemas/PermissionAreaId"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "action",
+                        "area"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "files"
+                          ]
+                        },
+                        "runtime": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "chat"
+                          ]
+                        },
+                        "sessionId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "sessionId"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "account"
+                          ]
+                        },
+                        "accountId": {
+                          "type": "string"
+                        },
+                        "accountName": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "accountId",
+                        "accountName"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "trusted-source"
+                          ]
+                        },
+                        "entry": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "connection"
+                                  ]
+                                },
+                                "connectionId": {
+                                  "type": "string",
+                                  "pattern": "^[\\w:.-]{1,200}$"
+                                },
+                                "toolkit": {
+                                  "type": "string",
+                                  "pattern": "^[\\w.-]{1,80}$"
+                                },
+                                "scope": {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "workspace",
+                                        "team",
+                                        "project",
+                                        "repo",
+                                        "folder"
+                                      ]
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "value"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^ts_[a-z0-9]{8,40}$"
+                                },
+                                "addedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "connectionId",
+                                "id",
+                                "addedAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "host"
+                                  ]
+                                },
+                                "host": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$"
+                                },
+                                "path": {
+                                  "type": "string",
+                                  "pattern": "^[\\w.-]{1,100}(?:\\/[\\w.-]{1,100})?$"
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^ts_[a-z0-9]{8,40}$"
+                                },
+                                "addedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "host",
+                                "id",
+                                "addedAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "mcp-server"
+                                  ]
+                                },
+                                "server": {
+                                  "type": "string",
+                                  "pattern": "^(?!.*__)[\\w.:-]{1,120}$"
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^ts_[a-z0-9]{8,40}$"
+                                },
+                                "addedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "server",
+                                "id",
+                                "addedAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "local-path"
+                                  ]
+                                },
+                                "path": {
+                                  "type": "string",
+                                  "minLength": 2,
+                                  "maxLength": 1024,
+                                  "pattern": "^\\/"
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^ts_[a-z0-9]{8,40}$"
+                                },
+                                "addedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "path",
+                                "id",
+                                "addedAt"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "entry"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "outside-text"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    }
+                  ]
+                },
+                "before": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "after": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "target",
+                "key",
+                "before",
+                "after"
+              ]
+            }
+          },
+          "outsideText": {
+            "$ref": "#/components/schemas/AgentOutsideTextResponse"
+          }
+        },
+        "required": [
+          "changes",
+          "outsideText"
+        ]
+      },
+      "AgentOutsideTextResponse": {
+        "type": "object",
+        "properties": {
+          "stop": {
+            "$ref": "#/components/schemas/OutsideTextStop"
+          },
+          "own": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutsideTextStop"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inherited": {
+            "$ref": "#/components/schemas/OutsideTextStop"
+          },
+          "everyone": {
+            "$ref": "#/components/schemas/OutsideTextStop"
+          },
+          "ownerMade": {
+            "type": "boolean"
+          },
+          "strangerTurns": {
+            "$ref": "#/components/schemas/StrangerTurnStop"
+          }
+        },
+        "required": [
+          "stop",
+          "own",
+          "inherited",
+          "everyone",
+          "ownerMade",
+          "strangerTurns"
+        ]
+      },
+      "SetAgentOutsideTextBody": {
+        "type": "object",
+        "properties": {
+          "stop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutsideTextStop"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "surface": {
+            "$ref": "#/components/schemas/PermissionSurface"
+          }
+        },
+        "required": [
+          "stop"
         ]
       },
       "RoomListResponse": {
@@ -82640,6 +83101,254 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AgentPermissionsResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/agents/{agentId}/permissions/outside-text": {
+      "put": {
+        "operationId": "permissions.set_agent_outside_text",
+        "tags": [
+          "Permissions"
+        ],
+        "summary": "Set Outside text for one agent",
+        "description": "Sets this agent’s own Outside text stop, or `null` to follow what it inherits: everyone’s stop, or `ask` for an agent the owner didn’t make. Records one `permission.changed` event with an Undo, and one audit row. A stop looser than the one it follows now is refused from your network; elsewhere the owner confirms it's them first. Person-only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "agentId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAgentOutsideTextBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The change, and the agent’s setting after it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOutsideTextChangeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: an unknown area or action, an action with no area, or Allowed on a floor area",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: login is enabled and the caller is not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_network`: a raise from your network",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`agent_not_found`: no agent has that id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: permissions changed while the person was choosing; look again",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "stable"
+      },
+      "get": {
+        "operationId": "permissions.view_agent_outside_text",
+        "tags": [
+          "Permissions"
+        ],
+        "summary": "Read one agent’s Outside text setting",
+        "description": "**Preview.** This operation may change in any release.\n\nThe Outside text stop this agent’s reads follow, its own stop if a person set one, what it would inherit, and whether the owner made it: an agent they didn’t make inherits Ask.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The agent’s id."
+            },
+            "required": true,
+            "description": "The agent’s id.",
+            "name": "agentId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read one agent’s Outside text setting result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOutsideTextResponse"
                 }
               }
             }

@@ -61,6 +61,7 @@ import {
   setTrustedSourceWrites,
 } from '../../services/core/permissions/index.js';
 import { ownerMadeRecord } from '../../services/core/owner-made.js';
+import { wireOutsideText } from './permissions/outside-text-wiring.js';
 import {
   setOnAgentCreated,
   type CreatedAgentInfo,
@@ -608,6 +609,17 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
   // and the permission Undo, each change one history line and one audit row.
   setTrustedSourceWrites({
     store: configTrustedSourceStore(configManager),
+    activity: activityService,
+    audit: recordAudit,
+  });
+  // Outside text (spec `fewer-asks` §7.1): the person-only writes.
+  wireOutsideText({
+    config: configManager,
+    mesh: () => refs.meshCore,
+    registry: () => refs.capabilityRegistry,
+    observer: permissionObserver,
+    arrivals: arrivalRecord,
+    personSet: personSetPermissions,
     activity: activityService,
     audit: recordAudit,
   });

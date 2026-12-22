@@ -43,6 +43,7 @@ import type { AccountAutoMoveTransport } from './transport-account-auto-move.js'
 import type { AccountWaitsTransport } from './transport-account-waits.js';
 import type { FrameBridgeTransport } from './transport-frame-bridge.js';
 import type { AgentLevelTransport } from './transport-agent-level.js';
+import type { OutsideTextTransport } from './transport-outside-text.js';
 import type { AgentInstructionsTransport } from './transport-agent-instructions.js';
 import type { ApprovalTransport } from './transport-approvals.js';
 import type { TaskModeUndoTransport, TaskRunPageTransport } from './transport-task-mode.js';
@@ -105,6 +106,7 @@ export interface TransportSlices
     AccountWaitsTransport,
     FrameBridgeTransport,
     AgentLevelTransport,
+    OutsideTextTransport,
     AgentInstructionsTransport,
     TaskModeUndoTransport,
     TaskRunPageTransport,

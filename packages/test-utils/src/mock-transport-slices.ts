@@ -88,6 +88,10 @@ type SliceMethods =
   | 'getAccountWaits'
   | 'getFrameBridgeStatus'
   | 'getAgentLevel'
+  | 'getOutsideText'
+  | 'getAgentOutsideText'
+  | 'setOutsideText'
+  | 'setAgentOutsideText'
   | 'getAgentInstructionsTemplate'
   | 'getAgentInstructionsPreview'
   | 'undoAgentTaskMode'
@@ -255,6 +259,33 @@ export function transportSliceMocks(): Pick<Transport, SliceMethods> &
       effectiveMode: 'bypassPermissions',
       declared: 'autonomy',
       cappedByPerson: false,
+    }),
+    // Outside text at Ask for everyone, as a fresh install starts.
+    getOutsideText: vi
+      .fn()
+      .mockResolvedValue({ stop: 'ask', strangerTurns: 'ask', agentsSetDifferently: 0 }),
+    getAgentOutsideText: vi.fn().mockResolvedValue({
+      stop: 'ask',
+      own: null,
+      inherited: 'ask',
+      everyone: 'ask',
+      ownerMade: true,
+      strangerTurns: 'ask',
+    }),
+    setOutsideText: vi.fn().mockResolvedValue({
+      changes: [],
+      outsideText: { stop: 'ask', strangerTurns: 'ask', agentsSetDifferently: 0 },
+    }),
+    setAgentOutsideText: vi.fn().mockResolvedValue({
+      changes: [],
+      outsideText: {
+        stop: 'ask',
+        own: null,
+        inherited: 'ask',
+        everyone: 'ask',
+        ownerMade: true,
+        strangerTurns: 'ask',
+      },
     }),
     // No agent changed a task's mode, so there is nothing to undo.
     undoAgentTaskMode: vi.fn().mockRejectedValue(new Error('Nothing to undo')),

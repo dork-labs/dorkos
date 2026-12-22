@@ -503,6 +503,9 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/permissions/history/:eventId/reversal',
       'POST /api/permissions/trusted-sources',
       'DELETE /api/permissions/trusted-sources/:entryId',
+      // The Outside text switch (fewer-asks §7.1): a person's, never an agent's.
+      'PUT /api/permissions/outside-text',
+      'PUT /api/agents/:agentId/permissions/outside-text',
       // Undo of an agent's standing yes on a global MCP server (DOR-4118).
       'DELETE /api/mcp-servers/:name/allows',
       'PUT /api/permissions/preset',

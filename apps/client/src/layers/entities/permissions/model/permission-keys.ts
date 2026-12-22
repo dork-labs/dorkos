@@ -18,6 +18,10 @@ export const permissionKeys = {
   agent: (agentId: string) => [...PERMISSIONS_KEY, 'agent', agentId] as const,
   /** `GET /api/agents/:agentId/level`. Under the prefix, so every permission write refreshes it. */
   level: (agentId: string) => [...PERMISSIONS_KEY, 'level', agentId] as const,
+  /** `GET /api/permissions/outside-text`. */
+  outsideText: () => [...PERMISSIONS_KEY, 'outside-text'] as const,
+  /** `GET /api/agents/:agentId/permissions/outside-text`. */
+  agentOutsideText: (agentId: string) => [...PERMISSIONS_KEY, 'outside-text', agentId] as const,
   /** `GET /api/permissions/history`, optionally for one agent. */
   history: (agentId?: string) => [...PERMISSIONS_KEY, 'history', agentId ?? 'all'] as const,
 };

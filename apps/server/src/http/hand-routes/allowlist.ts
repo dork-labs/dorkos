@@ -610,6 +610,19 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     category: 'network-reachable',
     reason: 'network-reachable to remove only, which lowers; waits for A5, DOR-5267',
   },
+  // The Outside text switch (fewer-asks §7.1), held with the other permission writes.
+  {
+    method: 'PUT',
+    path: '/api/permissions/outside-text',
+    category: 'network-reachable',
+    reason: 'network-reachable to tighten only, network-raise-guard; waits for A5, DOR-5267',
+  },
+  {
+    method: 'PUT',
+    path: '/api/agents/:agentId/permissions/outside-text',
+    category: 'network-reachable',
+    reason: 'network-reachable to tighten only, network-raise-guard; waits for A5, DOR-5267',
+  },
   networkReachable('POST', '/api/mesh/agents/:id/heartbeat'),
   networkReachable('POST', '/api/agents/lookups'),
   networkReachable('PATCH', '/api/agents/current'),
