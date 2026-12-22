@@ -424,13 +424,13 @@ check 'found workflow: polled with a streak' 'ci-steward: QUIET red-short' "$(gr
 check 'one page of fewer than 100 runs: no second page' 1 "$(grep -c 'event=schedule&per_page=100&page=' "$FX/reads")"
 
 reset_act
-sched_fx 'ci-steward|ci-steward.yml' 'codeql|codeql.yml'
+sched_fx 'ci-steward|ci-steward.yml' 'security-codeql|security-codeql.yml'
 runs_fx ci-steward.yml '1 success 2026-11-25T05:00:00Z' '2 failure 2026-11-26T05:00:00Z' '3 failure 2026-11-26T11:00:00Z'
-runs_fx codeql.yml '4 failure 2026-11-20T05:00:00Z' '5 failure 2026-11-26T05:00:00Z'
+runs_fx security-codeql.yml '4 failure 2026-11-20T05:00:00Z' '5 failure 2026-11-26T05:00:00Z'
 run_act
 check 'two red in a row: one issue each, no PR lookup, no assignee' \
   'api --method POST repos/made-up/repo/issues -f title=main schedule is red: ci-steward -f body=@1 -f labels[]=main-red
-api --method POST repos/made-up/repo/issues -f title=main schedule is red: codeql -f body=@2 -f labels[]=main-red' "$(writes)"
+api --method POST repos/made-up/repo/issues -f title=main schedule is red: security-codeql -f body=@2 -f labels[]=main-red' "$(writes)"
 check 'schedule RED body: the marker first' "<!-- main-red-alarm since=2026-11-26T05:00:00Z sha=$(s 2) notified=none -->" "$(body 1 | head -n 1)"
 check 'schedule RED body: the streak' yes "$(line 1 '`ci-steward` is red on main: its newest 2 or more completed schedule runs in a row failed.')"
 check 'schedule RED body: the default owner' yes "$(line 1 '- Owner: ci-steward')"

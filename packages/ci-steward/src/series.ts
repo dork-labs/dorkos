@@ -175,7 +175,7 @@ export function desktopReleaseRuns(
  *
  * Only the workflows `ci/config.yaml`'s `canary.workflows` names are canary
  * runs. That list is not decoration: `ci-steward.yml`, `check-evals.yml` and
- * `codeql.yml` also run on `schedule` against `main`, and counting the
+ * `security-codeql.yml` also run on `schedule` against `main`, and counting the
  * collector's own daily tick as a canary result would report the pipeline
  * healthy on the strength of the run that said so.
  *

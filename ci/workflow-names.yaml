@@ -19,7 +19,6 @@ pending:
   - browser-native-release-artifact.yml
   - claude.yml
   - cli-smoke-test.yml
-  - codeql.yml
   - daily-release.yml
   - daily-sweep.yml
   - desktop-release.yml

@@ -305,7 +305,7 @@ quarantine:
 # `default_branch`.
 #
 # The list is exhaustive on purpose. `ci-steward.yml`, `check-evals.yml` and
-# `codeql.yml` also run on `schedule` against `main`; without this list the
+# `security-codeql.yml` also run on `schedule` against `main`; without this list the
 # collector's own daily tick would report the pipeline healthy on the strength
 # of the run that said so. `credential-free-build` is deliberately NOT here:
 # it is an affected-only build that reads a base SHA no scheduled run carries,
