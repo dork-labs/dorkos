@@ -37,7 +37,6 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import { homeOf, resolveAgentHome } from '../agent-identity/agent-home.js';
 import type { TurnMarks } from './turn-marks.js';
 import {
-  sourceKey,
   UNKNOWN_READ_SOURCE,
   type MarkRecordSource,
   type ReadMarkSource,
@@ -124,10 +123,12 @@ export { sourceKey, type ReadMarkSource } from './mark-record/mark-source.js';
 /** Session (by its first id) → every distinct source its read record holds, oldest first. */
 const readSources = new Map<string, ReadMarkSource[]>();
 
-/** Add a source to a session's read record, once. */
+/** Add a source to a session's read record, once: two hosts are two sources, as trust reads them. */
 function noteReadSource(sessionId: string, source: ReadMarkSource): void {
   const sources = readSources.get(sessionId) ?? [];
-  if (!sources.some((kept) => sourceKey(kept) === sourceKey(source))) sources.push(source);
+  if (!sources.some((kept) => sourceIdentity(kept) === sourceIdentity(source))) {
+    sources.push(source);
+  }
   readSources.set(sessionId, sources);
 }
 
@@ -278,11 +279,13 @@ const EVER_KEY_FIELDS = [
 const EVER_SOURCES_MAX = 256;
 
 /**
- * One key per source in the ever-read set: the fields trust or a carried hold can read, so two
- * hosts are two sources. A trusted host read first never hides an untrusted one read after it
- * (spec `fewer-asks` §8.2.1).
+ * One key per source wherever trust may judge it (a turn's reads, the ever-read set, a carried
+ * start): the fields trust or a carried hold can read, so two hosts are two sources. A trusted
+ * host read first never hides an untrusted one read after it (spec `fewer-asks` §8.2.1).
+ *
+ * @param source - The source.
  */
-function everKey(source: ReadMarkSource): string {
+export function sourceIdentity(source: ReadMarkSource): string {
   const fields = source as unknown as Record<string, unknown>;
   return JSON.stringify(EVER_KEY_FIELDS.map((name) => fields[name] ?? null));
 }
@@ -294,7 +297,7 @@ function everKey(source: ReadMarkSource): string {
  */
 function noteEverSource(sessionId: string, source: ReadMarkSource): void {
   const sources = everSources.get(sessionId) ?? [UNKNOWN_READ_SOURCE];
-  if (!sources.some((kept) => everKey(kept) === everKey(source))) {
+  if (!sources.some((kept) => sourceIdentity(kept) === sourceIdentity(source))) {
     if (sources.length < EVER_SOURCES_MAX) sources.push(source);
     else if (!sources.some((kept) => kept.kind === 'unknown')) sources.push(UNKNOWN_READ_SOURCE);
   }

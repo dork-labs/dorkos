@@ -12,6 +12,7 @@
  * @module services/core/turn-power/marks-from
  */
 import { sourceKey } from './live-outsider-turns.js';
+import { sourceBlocksWriteTo } from './mark-record/source-blocks.js';
 import { roomTurnReadOutsideWords } from './outside-words.js';
 import { turnReadOutsideWords } from './outsider-turn.js';
 import { lastTurnLevelOf } from './turn-levels.js';
@@ -38,15 +39,22 @@ export { noteSameSourceDecline } from './mark-record/mark-outcomes.js';
  * with no source at all was marked by another chat. The answer names a check, never what was read
  * (spec `fewer-asks` §5.4, gap 7).
  *
+ * With the writing agent named, a source the owner trusts for it now also passes the last check
+ * (`source-blocks.ts`, §8.2.1 option 1): judged at this call, so a source removed from the list
+ * blocks again.
+ *
  * @param sessionId - The turn's chat.
  * @param connectionId - The connection C the call writes to.
  * @param acceptCarried - Whether a start a carried hold explains may pass (the same-source write
  *   back only; Security's §8.2 ruling covers nothing else).
+ * @param trustFor - The writing agent's home, from its verified identity, to judge trust for (the
+ *   same-source write back only); absent, only C passes.
  */
 export function markNotFrom(
   sessionId: string,
   connectionId: string,
-  acceptCarried = false
+  acceptCarried = false,
+  trustFor?: string
 ): SameSourceDecline | undefined {
   if (lastTurnLevelOf(sessionId) === undefined) return 'no-level';
   const start = turnStart(sessionId);
@@ -58,8 +66,10 @@ export function markNotFrom(
   const sources = carried === undefined ? chatReadSources(sessionId) : chatEverSources(sessionId);
   if (sources === undefined) return 'start-not-clean';
   if (sources.length === 0) return 'marked-by-another-chat';
-  const other = sources.find(
-    (source) => source.kind !== 'connector' || source.connectionId !== connectionId
+  const other = sources.find((source) =>
+    trustFor === undefined
+      ? source.kind !== 'connector' || source.connectionId !== connectionId
+      : sourceBlocksWriteTo(source, connectionId, trustFor)
   );
   return other ? `other-source:${other.kind}` : undefined;
 }
