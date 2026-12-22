@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "bd0cc8c8-fac2-48e5-8d7f-6e78429895cb",
-  "prevId": "30c5d0ae-bca8-4adb-b0bd-806a9160197e",
+  "id": "2f427260-0106-4886-8ca9-75b2dc3299a4",
+  "prevId": "9906084f-65a7-4135-82d9-08bf59847c81",
   "tables": {
     "a2a_tasks": {
       "name": "a2a_tasks",
@@ -1237,6 +1237,13 @@
         },
         "requested_by_path": {
           "name": "requested_by_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "requested_via_host_id": {
+          "name": "requested_via_host_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

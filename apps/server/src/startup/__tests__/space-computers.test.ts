@@ -19,8 +19,10 @@ import { spaceComputerStore } from '../../services/space-computers/index.js';
 import { spaceComputersDomain } from '../../services/space-computers/space-computer-capabilities.js';
 import { PlacementSync } from '../../services/space-computers/placement-sync.js';
 import { agentSync } from '../../services/core/hub-relay/agent-sync/agent-sync.js';
+import { hostRefOf } from '@dorkos/shared/space-computers';
 import {
   OWN_COMPUTER_NAME,
+  computerNameOfRef,
   installHostHash,
   startSpaceComputers,
   watchPlacedAgentChanges,
@@ -115,5 +117,32 @@ describe('an agent unregistered on the home', () => {
     tell({ kind: 'removed', agentId });
     expect(placements.placement(agentId)?.homePath).toBeNull();
     expect(agentSync()!.claim(hostId, { agentId }).agentId).toBeNull();
+  });
+});
+
+describe('the name an approval card gives a computer (DOR-5711)', () => {
+  it('is the recorded name while the computer is linked, and nothing after', async () => {
+    await startSpaceComputers({ db: createTestDb(), dorkHome: home, role: 'computer' });
+    const store = spaceComputerStore()!;
+    const { id } = store.createLinked({
+      channelComputerId: 'computer-2',
+      name: 'Basement build box',
+      kind: 'added',
+      cloudComputerId: null,
+      linkedBy: null,
+      made: 'linked',
+    });
+    expect(computerNameOfRef(hostRefOf(id))).toBe('Basement build box');
+    store.rename(id, 'Studio Mac');
+    expect(computerNameOfRef(hostRefOf(id))).toBe('Studio Mac');
+    store.markUnlinked(id);
+    expect(computerNameOfRef(hostRefOf(id))).toBeUndefined();
+    expect(computerNameOfRef(hostRefOf('01KJXYKJYW4N8QGQ5W4GB6YZ99'))).toBeUndefined();
+    expect(computerNameOfRef('not a reference')).toBeUndefined();
+  });
+
+  it('is nothing on an agent computer, which keeps no records', async () => {
+    await startSpaceComputers({ db: createTestDb(), dorkHome: home, role: 'agent-computer' });
+    expect(computerNameOfRef(hostRefOf('01KJXYKJYW4N8QGQ5W4GB6YZ99'))).toBeUndefined();
   });
 });

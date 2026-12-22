@@ -604,6 +604,13 @@ export interface TierEnforcementRequest {
    * with nowhere to deliver to.
    */
   requestingSession?: ApprovalRequestingSession;
+  /**
+   * The computer record's `dork:host:` reference, when the call came from an
+   * agent computer with a proof the home minted (DOR-5711). Recorded on any
+   * approval this gate mints so its card can name the computer; like
+   * {@link origin}, never consulted by any decision here.
+   */
+  requestedVia?: string;
 }
 
 /** What {@link initCapabilityTierGate} wires the gate to at boot. */
@@ -968,6 +975,8 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
         // Where to tell the answer, when the surface had a session at all. Not
         // read by any decision here — see the field's own docblock.
         ...(requestingSession ? { requestingSession } : {}),
+        // Which agent computer asked, by its record; the card names it when shown.
+        ...(request.requestedVia ? { requestedViaHostId: request.requestedVia } : {}),
       });
     } catch (err) {
       auditStoreFailure();
