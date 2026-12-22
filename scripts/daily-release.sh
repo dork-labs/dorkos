@@ -676,6 +676,61 @@ release_commit() {
   R=$T
 }
 
+# release_point <B>: step R, the tag's commit (release_commit), down to the
+# release commit over the cherry-picks of main above it; set ABOVE to their
+# sources and RPARENTS to the release commit's parents. Release/* PRs merge
+# rebase-only, so a pick that lands after the cut sits above the release
+# commit, and the tag goes on the pick (v0.159.0: the tag at a pick of
+# fe9b95f1 on the release commit 5ea44ffc). Each commit stepped over has one
+# parent and exactly one `(cherry picked from commit <sha>)` line, whose source
+# is on main at B (compare <source>...B reads ahead or identical; B may be the
+# name main); at most 20. The first commit with no such line is the release
+# commit, which the caller checks as before. A commit with a pick line that is
+# not such a pick sets WHY and returns 1; a read that fails sets WHY and
+# returns 2. GET only. Used by backmerge, the rehearsal and previous_facts.
+ABOVE=() RPARENTS=''
+# A commit's parents, then the sources of its pick lines, each on one line.
+PICK_JQ='([.parents[].sha] | join(" ")), ([.message | split("\n")[] | (capture("^\\s*\\(cherry picked from commit (?<s>[0-9a-f]{40})\\)\\s*$") | .s)?] | join(" "))'
+release_point() {
+  local b=$1 raw parents sources on at
+  ABOVE=() RPARENTS=''
+  at=" at ${b:0:12}"
+  [ "$b" != main ] || at=''
+  while :; do
+    if ! raw=$("$GH" api "repos/$REPO/git/commits/$R" --jq "$PICK_JQ"); then
+      WHY="the commit ${R:0:12} could not be read"
+      return 2
+    fi
+    # No pick line leaves the second line empty, and $(...) drops it: read it as empty.
+    { IFS= read -r parents && { IFS= read -r sources || sources=''; }; } <<<"$raw"
+    if [ -z "$sources" ]; then
+      RPARENTS=$parents
+      return 0
+    fi
+    if ! [[ "$parents" =~ $SHA_RE && "$sources" =~ $SHA_RE ]]; then
+      WHY="${R:0:12} above the release commit is not a cherry-pick of one main commit with one parent"
+      return 1
+    fi
+    if [ "${#ABOVE[@]}" -ge 20 ]; then
+      WHY="more than 20 cherry-picks above the release commit, from ${R:0:12} down"
+      return 1
+    fi
+    if ! on=$("$GH" api "repos/$REPO/compare/$sources...$b?per_page=1" --jq .status); then
+      WHY="whether ${sources:0:12}, picked as ${R:0:12}, is on main could not be read"
+      return 2
+    fi
+    case $on in
+      ahead | identical) ;;
+      *)
+        WHY="${R:0:12} above the release commit is a cherry-pick of ${sources:0:12}, which is not on main$at"
+        return 1
+        ;;
+    esac
+    ABOVE+=("$sources")
+    R=$parents
+  done
+}
+
 # release_notes <version> <R> <out>: the notes for the GitHub release: the
 # `## [X.Y.Z]` section of CHANGELOG.md at R, read as data, an update line and
 # the compare link from the section below it. Sets WHY and returns 1 when there
@@ -759,12 +814,16 @@ homebrew() {
 }
 
 backmerge() {
-  local v=$1 dir=$2 b=$3 title="Release back-merge v$1 needs a hand" raw parents ahead mb work out sha url
+  local v=$1 dir=$2 b=$3 title="Release back-merge v$1 needs a hand" raw parents ahead mb work out sha url tag above
   [ -n "${APP_TOKEN:-}" ] || err "APP_TOKEN is not set"
   release_commit "$v" || needs_hand "$title" "$WHY"
+  tag=$R
+  # R steps down from the tag to the release commit. The picks above it are
+  # already on main (release_point checks each source is on B), so they need
+  # no back-merge: only the release commit is picked onto main.
+  release_point "$b" || needs_hand "$title" "$WHY"
   # R is one commit on top of main: its only parent is the merge base with B.
-  parents=$("$GH" api "repos/$REPO/git/commits/$R" --jq '[.parents[].sha] | join(" ")') ||
-    needs_hand "$title" "the release commit ${R:0:12} could not be read"
+  parents=$RPARENTS
   raw=$("$GH" api "repos/$REPO/compare/$b...$R" --jq '"\(.ahead_by) \(.merge_base_commit.sha)"') ||
     needs_hand "$title" "main could not be compared with ${R:0:12}"
   read -r ahead mb <<<"$raw"
@@ -780,8 +839,13 @@ backmerge() {
   out=$(tail -n 1 "$work/out")
   [[ "$out" =~ ^(COMMIT|REUSE)\ ([0-9a-f]{40})$ ]] || needs_hand "$title" "backmerge.ts printed no commit" "$work/err"
   sha=${BASH_REMATCH[2]}
-  printf 'Back-merges release v%s to main: the release commit %s (VERSION, the package versions, the changelogs and the fragments it removed), picked onto main, plus the agent release notes it shipped stamped %s.\n\nOpened by daily-release: %s\n' \
-    "$v" "$R" "$v" "$(run_url)" >"$work/body.md"
+  above=''
+  if [ "${#ABOVE[@]}" -gt 0 ]; then
+    above=$(printf ' Tag v%s is at %s, %s cherry-pick(s) of main above the release commit (%s); they are on main already, so they are not picked again.' \
+      "$v" "$tag" "${#ABOVE[@]}" "${ABOVE[*]}")
+  fi
+  printf 'Back-merges release v%s to main: the release commit %s (VERSION, the package versions, the changelogs and the fragments it removed), picked onto main, plus the agent release notes it shipped stamped %s.%s\n\nOpened by daily-release: %s\n' \
+    "$v" "$R" "$v" "$above" "$(run_url)" >"$work/body.md"
   url=$(GH_TOKEN=$APP_TOKEN "$GH" pr create --repo "$REPO" --base main --head "release-backmerge/v$v" \
     --title "chore(release): back-merge v$v" --body-file "$work/body.md" --label skip-changelog) ||
     needs_hand "$title" "release-backmerge/v$v is at ${sha:0:12}, but its pull request could not be opened"

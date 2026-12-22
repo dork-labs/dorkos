@@ -3,6 +3,8 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import type { CatalogEntry } from '@dorkos/shared/relay-schemas';
 import type { ConnectorCatalogService } from '@dorkos/shared/connector-resource-schemas';
 import {
+  forgetWaitingSignIn,
+  readWaitingSignIn,
   useConnectorAuthentication,
   useReconnectConnectorConnection,
   useResumeConnectorConnection,
@@ -102,6 +104,15 @@ export function ConnectionsPage() {
   // reloaded) is a "Connecting" row until it finishes or is cancelled.
   const flowId = search.request ? null : (search.flow ?? null);
   const flow = useConnectorAuthentication(flowId);
+  // The way back from a sign-in finished in the browser is plain Connections,
+  // without its id (DOR-5708): put back the one this browser is waiting on.
+  // Not while the person is picking an app to connect: that is a new sign-in.
+  useEffect(() => {
+    if (search.flow || search.request || search.review || connectService) return;
+    const waiting = readWaitingSignIn();
+    if (!waiting) return;
+    void navigate({ search: (previous) => ({ ...previous, flow: waiting }), replace: true });
+  }, [search.flow, search.request, search.review, connectService, navigate]);
   const flowState = flow.data?.state;
   const flowToolkit = flow.data?.toolkit;
   const pendingSignIn = useMemo<PendingSignIn | null>(
@@ -136,6 +147,8 @@ export function ConnectionsPage() {
   };
 
   const startAccount = (service: ConnectorCatalogService) => {
+    // A sign-in left in the address would open in place of this app.
+    setSearch({ flow: undefined });
     setConnectService(service);
     setConnectOpen(true);
   };
@@ -167,6 +180,7 @@ export function ConnectionsPage() {
         else resume.mutate({ connectionId: row.id, input: undefined });
         return;
       case 'cancel':
+        if (search.flow) forgetWaitingSignIn(search.flow);
         setSearch({ flow: undefined });
         return;
       case 'review':
@@ -334,7 +348,10 @@ export function ConnectionsPage() {
           key={search.flow ?? connectService?.serviceSlug ?? 'idle'}
           service={connectService}
           flowId={search.flow ?? null}
-          onFlowIdChange={(next) => setSearch({ flow: next ?? undefined })}
+          onFlowIdChange={(next) => {
+            if (!next && search.flow) forgetWaitingSignIn(search.flow);
+            setSearch({ flow: next ?? undefined });
+          }}
           onClose={() => {
             setConnectOpen(false);
             setConnectService(null);

@@ -151,23 +151,19 @@ describe('SessionSchema fleet fields', () => {
     const parsed = SessionSchema.parse(session);
     expect(parsed).not.toHaveProperty('accountId');
     expect(parsed).not.toHaveProperty('status');
-    expect(parsed).not.toHaveProperty('trackerItem');
+    expect(parsed).not.toHaveProperty('trackerItems');
   });
 
-  it('accepts accountId, status and trackerItem', () => {
+  it('accepts accountId and status', () => {
     const full = {
       ...session,
       accountId: 'claude3',
       status: { lifecycle: 'idle', limit },
-      trackerItem: { id: 'DOR-2380', stage: 'execute', runStatus: 'running' },
     };
     expect(SessionSchema.parse(full)).toEqual(full);
     expect(
       SessionSchema.parse({ ...session, status: { lifecycle: 'streaming', limit: null } }).status
     ).toEqual({ lifecycle: 'streaming', limit: null });
-    expect(SessionSchema.parse({ ...session, trackerItem: { id: 'DOR-1' } }).trackerItem).toEqual({
-      id: 'DOR-1',
-    });
   });
 
   it('refuses a status whose lifecycle is limited (a display state, not a lifecycle)', () => {

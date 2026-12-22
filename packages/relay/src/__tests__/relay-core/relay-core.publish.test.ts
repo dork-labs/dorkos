@@ -80,7 +80,7 @@ describe('publish - budget enforcement', () => {
 
     expect(result.deliveredTo).toBe(0);
 
-    const deadLetters = await h.relay.getDeadLetters({ endpointHash: info.hash });
+    const deadLetters = await h.relay.getDeadLetters({ endpointHash: info.subject });
     expect(deadLetters.length).toBeGreaterThanOrEqual(1);
     expect(deadLetters.some((dl) => dl.reason.includes('expired'))).toBe(true);
   });
@@ -190,7 +190,7 @@ describe('subscribe - dispatch', () => {
     // The message should have been moved to failed/
     const mailboxesDir = path.join(h.tmpDir, 'mailboxes');
     const store = new MaildirStore({ rootDir: mailboxesDir });
-    const failedMessages = await store.listFailed(info.hash);
+    const failedMessages = await store.listFailed(info.subject);
     expect(failedMessages.length).toBeGreaterThanOrEqual(1);
   });
 

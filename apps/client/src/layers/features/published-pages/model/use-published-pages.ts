@@ -9,6 +9,8 @@ import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   PageDetail,
+  PageListAddInput,
+  PageListAddOutput,
   PageOpensPage,
   PageRow,
   PageShareOutput,
@@ -109,8 +111,8 @@ export function useLinkUnavailable(): boolean {
  * @param change - The call.
  * @param describe - The sentence for a refusal.
  */
-function usePageChange<T>(
-  change: (page: PageRow) => Promise<T>,
+function usePageChange<T, A extends unknown[] = []>(
+  change: (page: PageRow, ...args: A) => Promise<T>,
   describe: (error: unknown) => string = refusalText
 ) {
   const queryClient = useQueryClient();
@@ -118,11 +120,11 @@ function usePageChange<T>(
   const [error, setError] = useState<string | null>(null);
 
   const run = useCallback(
-    async (page: PageRow): Promise<T | null> => {
+    async (page: PageRow, ...args: A): Promise<T | null> => {
       setIsPending(true);
       setError(null);
       try {
-        return await change(page);
+        return await change(page, ...args);
       } catch (err) {
         setError(describe(err));
         return null;
@@ -209,6 +211,20 @@ export function usePageShare(kind: ShareChange) {
       }
     },
     [transport, kind, queryClient]
+  );
+  return usePageChange(change, shareRefusalText);
+}
+
+/**
+ * Let one email address, or anyone at one domain, open a page. The server
+ * sends the page as it reads it, and reads it again once if it changed.
+ */
+export function useAddToPageList() {
+  const transport = useTransport();
+  const change = useCallback(
+    (page: PageRow, add: PageListAddInput['add']): Promise<PageListAddOutput> =>
+      transport.addToPageList({ pageId: page.pageId, add }),
+    [transport]
   );
   return usePageChange(change, shareRefusalText);
 }

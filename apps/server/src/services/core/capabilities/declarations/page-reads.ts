@@ -23,6 +23,7 @@ export const PAGE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'page.take_down': 'local',
   'page.share_password': 'local',
   'page.share_link': 'local',
+  'page.list_add': 'local',
   'page.new_password': 'local',
   'page.unshare': 'local',
   'publishing.key_status': 'local',

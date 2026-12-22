@@ -605,6 +605,7 @@
   "POST /api/owner-factors/passkeys/options": "ownerFactors.createPasskeysOptions",
   "POST /api/page-previews": "page.preview",
   "POST /api/pages": "page.publish",
+  "POST /api/pages/{pageId}/list-entries": "page.list_add",
   "POST /api/pages/{pageId}/new-password": "page.new_password",
   "POST /api/pages/{pageId}/password": "page.share_password",
   "POST /api/pages/{pageId}/shared-link": "page.share_link",

@@ -198,6 +198,7 @@ const PAGES_REFUSED: RefusedGroup = [
     'DELETE /api/pages/:pageId',
     'POST /api/pages/:pageId/password',
     'POST /api/pages/:pageId/shared-link',
+    'POST /api/pages/:pageId/list-entries',
     'POST /api/pages/:pageId/new-password',
     'POST /api/pages/:pageId/unshare',
   ],
