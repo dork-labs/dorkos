@@ -13,9 +13,6 @@ import { features, type Feature } from '../features';
 const KEBAB_CASE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const FRAMINGS: ComparisonFraming[] = ['competitor', 'runtime', 'adjacent', 'discontinued'];
 
-/** How stale a page's facts may get before marketing re-verifies them. */
-const MAX_VERIFICATION_AGE_DAYS = 120;
-
 const featureSlugs = new Set(features.map((f) => f.slug));
 
 describe('comparison catalog data integrity', () => {
@@ -183,16 +180,10 @@ describe('comparison catalog data integrity', () => {
       ).toBeLessThanOrEqual(now);
     }
   });
-
-  // How old a page's facts are is a job for marketing, not a reason to fail
-  // every PR that touches the site: the age check read the wall clock, so on
-  // 2026-12-21 the 2026-08-24 entries crossed 120 days and the suite went red
-  // with no code change. It moves to a scheduled check that asks
-  // @dorkos-marketing to re-verify the stale slugs. Do not bump lastVerified to
-  // quiet it: the page tells readers when we last checked.
-  it.todo(
-    `TODO(follow-up PR): a scheduled check flags entries verified more than ${MAX_VERIFICATION_AGE_DAYS} days ago`
-  );
+  // How old a page's facts are is marketing's to act on, not a reason to fail
+  // every PR: an age check here read the wall clock and went red in December
+  // 2026 with no code change. apps/site/scripts/comparison-freshness.mjs checks
+  // it on a schedule (daily-sweep.yml) instead.
 
   it('every page cites at least one https source and links the product’s own site', () => {
     for (const competitor of comparisons) {

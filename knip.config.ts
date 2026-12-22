@@ -344,7 +344,13 @@ const config: KnipConfig = {
       // fumadocs-mdx's createMDX, which compiles source.config.ts against the working
       // directory. From the repo root that failed and stopped the whole run, and with
       // absolute paths it rewrote apps/site/.source with empty collections (DOR-4629).
-      entry: ['src/components/ui/**/*.{ts,tsx}', 'next.config.ts!'],
+      // comparison-freshness.mjs is run by daily-sweep.yml and spawned by its test,
+      // never imported.
+      entry: [
+        'src/components/ui/**/*.{ts,tsx}',
+        'next.config.ts!',
+        'scripts/comparison-freshness.mjs!',
+      ],
       next: { config: [] },
       // Production source, as in the packages: test helpers and fixtures under `__tests__/`.
       // The env docs map is a build input: only tests read it (DOR-5715).

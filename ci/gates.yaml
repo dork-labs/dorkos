@@ -374,6 +374,9 @@ gates:
   - id: wf.daily-sweep.sweep
     source: .github/workflows/daily-sweep.yml
     purpose: Never gates a merge. Once a day, rewrites one issue per release window listing the PRs merged since the last release that the design-ok or qa-real-data rules flag, for QA's and the designer's batch review (DOR-5120).
+  - id: wf.daily-sweep.comparison-freshness
+    source: .github/workflows/daily-sweep.yml
+    purpose: Never gates a merge. Once a day, keeps one comparison-freshness issue listing the /compare pages last verified more than 120 days ago, for marketing to re-check, and closes it once none are stale (apps/site/scripts/comparison-freshness.mjs).
 
   # --- daily-release.yml ---
   - id: wf.daily-release.due

@@ -14,8 +14,9 @@ name: daily-sweep
 # forward, tick, and close it when every item is ticked. Nothing here gates a
 # merge or a release.
 #
-# Runs main's copy of its scripts. No secret. Writes only that issue and its
-# label. Public text only: PR numbers, titles, authors and file paths, never a
+# Runs main's copy of its scripts. No secret. Writes only that issue, the
+# comparison-freshness issue (the comparison-freshness job, below) and their
+# labels. Public text only: PR numbers, titles, authors and file paths, never a
 # finding (Security files those privately).
 
 # WHEN IT RUNS (ledger 261124-161126): once a day at 17:13 UTC,
@@ -168,3 +169,63 @@ jobs:
           path: ${{ runner.temp }}/slot.txt
           retention-days: 3
           if-no-files-found: error
+
+  # Which /compare pages state facts nobody has re-checked for more than 120
+  # days (ledger 261221-213000). This used to be a PR test that read the wall
+  # clock and failed every PR the day the dates aged out. Now one open issue,
+  # labelled comparison-freshness, lists the stale pages for marketing; it is
+  # rewritten each run and closed once none are stale. Same slot as the sweep.
+  comparison-freshness:
+    needs: due
+    if: >-
+      !cancelled() &&
+      (github.event_name == 'workflow_dispatch' || needs.due.outputs.due == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            apps/site/scripts/comparison-freshness.mjs
+            apps/site/src/layers/features/marketing/lib/comparisons.ts
+          sparse-checkout-cone-mode: false
+
+      - name: Update the re-verification issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          title="Comparison pages due for re-verification"
+          body=$(node apps/site/scripts/comparison-freshness.mjs)
+          n=$(gh api --paginate "repos/$REPO/issues?state=open&labels=comparison-freshness&per_page=100" \
+            --jq ".[] | select(.pull_request == null and .title == $(jq -Rn --arg t "$title" '$t')) | .number" | head -n 1)
+          if [ -z "$body" ]; then
+            if [ -n "$n" ]; then
+              gh api --method PATCH "repos/$REPO/issues/$n" -f state=closed -f state_reason=completed >/dev/null
+              echo "Every comparison page is fresh; closed #$n"
+            else
+              echo "Every comparison page is fresh"
+            fi
+            exit 0
+          fi
+          work=$(mktemp -d)
+          {
+            echo "$body"
+            echo
+            echo "Updated $(date -u +%Y-%m-%dT%H:%MZ) by daily-sweep.yml (apps/site/scripts/comparison-freshness.mjs). It closes itself once every page is fresh."
+          } >"$work/body.md"
+          gh api "repos/$REPO/labels/comparison-freshness" >/dev/null 2>&1 ||
+            gh api --method POST "repos/$REPO/labels" -f name=comparison-freshness -f color=fbca04 \
+              -f description="/compare pages whose facts are due for re-verification" >/dev/null || true
+          if [ -n "$n" ]; then
+            gh api --method PATCH "repos/$REPO/issues/$n" -F body=@"$work/body.md" >/dev/null
+            echo "Updated #$n"
+          else
+            n=$(gh api --method POST "repos/$REPO/issues" -f title="$title" -F body=@"$work/body.md" \
+              -f "labels[]=comparison-freshness" --jq .number)
+            echo "Opened #$n"
+          fi
+          cat "$work/body.md" >>"$GITHUB_STEP_SUMMARY"
