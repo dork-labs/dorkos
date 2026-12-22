@@ -15,7 +15,8 @@ check() { # name, expected, actual
 }
 
 # The stub answers each endpoint from a file in $FX. A URL matching the pattern
-# in $FX/broken fails, as GitHub would. The startup_failure list must be asked
+# in $FX/broken fails, as GitHub would. With $FX/short, the first runs-by-sha
+# read answers an empty list, as one did on Dec 22 (#5982). The startup_failure list must be asked
 # for with a created filter: without it the check reads every run ever made.
 cat >"$tmp/gh" <<'STUB'
 #!/usr/bin/env bash
@@ -36,7 +37,10 @@ case "$url" in
   */pulls/*) f=pr ;;
   */activity\?*) f=activity ;;
   */commits/*) f=commit ;;
-  *head_sha=*) s=${url#*head_sha=}; s=${s%%&*}; f=head-runs; [ -f "$fx/head-runs-$s.json" ] && f=head-runs-$s ;;
+  *branch=*) f=branch-runs ;;
+  *head_sha=*)
+    s=${url#*head_sha=}; s=${s%%&*}; f=head-runs; [ -f "$fx/head-runs-$s.json" ] && f=head-runs-$s
+    if [ -f "$fx/short" ] && [ ! -f "$fx/short-done" ]; then touch "$fx/short-done"; f=no-runs; fi ;;
   *) echo "unexpected $url" >&2; exit 1 ;;
 esac
 if [ -n "$jqexpr" ]; then jq -r "$jqexpr" "$fx/$f.json"; else cat "$fx/$f.json"; fi
@@ -56,6 +60,8 @@ reset() {
   mkdir -p "$tmp/fx"
   echo '{"workflow_runs": []}' >"$tmp/fx/failed.json"
   echo '{"workflow_runs": []}' >"$tmp/fx/queued.json"
+  echo '{"total_count": 0, "workflow_runs": []}' >"$tmp/fx/no-runs.json"
+  echo '{"total_count": 0, "workflow_runs": []}' >"$tmp/fx/branch-runs.json"
   echo "[{\"number\": 12, \"head\": {\"repo\": {\"full_name\": \"$REPO\"}}}]" >"$tmp/fx/pulls.json"
   echo "{\"head\": {\"sha\": \"$SHA\", \"ref\": \"fix/thing\"}, \"mergeable_state\": \"clean\"}" >"$tmp/fx/pr.json"
   pushed_at 30
@@ -64,9 +70,9 @@ reset() {
 }
 pushed_at() { echo "[{\"after\": \"$SHA\", \"timestamp\": \"$(at "$1")\"}]" >"$tmp/fx/activity.json"; }
 ran() { # names json array [, conclusion]
-  jq -n --argjson names "$1" --arg c "${2:-success}" '{workflow_runs: [$names[] | {name: ., conclusion: $c}]}' >"$tmp/fx/head-runs.json"
+  jq -n --argjson names "$1" --arg c "${2:-success}" '{total_count: ($names | length), workflow_runs: [$names[] | {name: ., conclusion: $c}]}' >"$tmp/fx/head-runs.json"
 }
-run() { out=$(FX=$tmp/fx GH=$tmp/gh NOW=${1:-$T0} bash "$alarm" "$REPO" 2>&1); rc=$?; }
+run() { out=$(FX=$tmp/fx GH=$tmp/gh NOW=${1:-$T0} RECHECK_SEC=0 bash "$alarm" "$REPO" 2>&1); rc=$?; }
 
 reset
 run
@@ -217,6 +223,41 @@ ran "$GATES" startup_failure
 run
 check 'the old head counts as alerted even with startup_failure runs; the new head only startup_failure: never ran, no heal' \
   '1|never ran: #12 at aaaaaaa has no run of pr-gates, not-held, release-window' "$rc|$out"
+
+# Short reads (Dec 22, #5982: at 14:17Z a read by sha saw none of the three
+# gates that had started at 13:34Z). A head that seems to miss a gate is read
+# again by sha and by branch; a gate any read saw counts; a cut-off list is exit 2.
+reset
+touch "$tmp/fx/short"
+run
+check 'a first read that comes back empty, then full: not named' '0|' "$rc|$out"
+
+reset
+ran '[]'
+jq -n --arg sha "$SHA" --argjson names "$GATES" \
+  '{total_count: 4, workflow_runs: ([$names[] | {name: ., head_sha: $sha, conclusion: "success"}]
+    + [{name: "pr-gates", head_sha: "other", conclusion: "success"}])}' >"$tmp/fx/branch-runs.json"
+run
+check 'reads by sha see nothing but the branch read sees every gate: not named' '0|' "$rc|$out"
+
+reset
+ran '[]'
+jq -n '{total_count: 3, workflow_runs: [{name: "pr-gates", head_sha: "other", conclusion: "success"}]}' >"$tmp/fx/branch-runs.json"
+run
+check 'the branch read sees gates only on another sha: still named' \
+  '1|never ran: #12 at aaaaaaa has no run of pr-gates, not-held, release-window' "$rc|$out"
+
+reset
+jq -n '{total_count: 5, workflow_runs: [{name: "pr-gates", conclusion: "success"}]}' >"$tmp/fx/head-runs.json"
+run
+never=no; [[ "$out" == *"never ran"* ]] && never=yes
+check 'a run list shorter than its total_count: exit 2, not never ran' '2|no' "$rc|$never"
+
+reset
+ran '["pr-gates"]'
+echo '*branch=*' >"$tmp/fx/broken"
+run
+check 'GitHub unreadable at the branch recheck: exit 2' 2 "$rc"
 
 for endpoint in '*status=startup_failure*' '*status=queued*' '*/pulls\?*' '*/pulls/12' '*/activity\?*' '*head_sha=*'; do
   reset
