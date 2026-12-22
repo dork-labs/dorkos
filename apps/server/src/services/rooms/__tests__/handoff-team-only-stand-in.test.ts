@@ -322,7 +322,8 @@ describe('a marked draft in a team-only room (fewer asks §8.1)', () => {
     const chat = 'bo-community-chat';
     setOwnRoomReplyCheck({
       allow: allowOwnRoomReply,
-      wouldAllow: (sessionId, roomId) => markNotFromRoom(sessionId, roomId) === undefined,
+      wouldAllow: (sessionId, agentPath, roomId) =>
+        markNotFromRoom(sessionId, roomId, agentPath) === undefined,
     });
     noteRoomOwnWords('community-turn', room.id);
     noteRoomTurnWords(chat, true);

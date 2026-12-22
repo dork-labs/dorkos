@@ -31,7 +31,11 @@ import {
   type TurnMarkedRow,
 } from '../../core/turn-power/mark-record/mark-record.js';
 import { noteReadMark } from '../../core/turn-power/live-outsider-turns.js';
-import { allowOwnRoomReply, markNotFromRoom } from '../../core/turn-power/marks-from.js';
+import {
+  allowOwnRoomReply,
+  markNotFromRoom,
+  setLetThroughReads,
+} from '../../core/turn-power/marks-from.js';
 import { carrySessionMarks } from '../../core/turn-power/seat-marks.js';
 import { noteOwnersCleanSend } from '../../core/turn-power/held-chat-mark.js';
 import { setOwnRoomReplyCheck } from '../limits/own-room-reply.js';
@@ -123,7 +127,8 @@ describe("a community room turn's reply into its own room (fewer asks §8.2.1)",
     // As startup wires it (`outside-text-wiring.ts`).
     setOwnRoomReplyCheck({
       allow: allowOwnRoomReply,
-      wouldAllow: (sessionId, roomId) => markNotFromRoom(sessionId, roomId) === undefined,
+      wouldAllow: (sessionId, agentPath, roomId) =>
+        markNotFromRoom(sessionId, roomId, agentPath) === undefined,
     });
     setTurnMarkedSink((row) => {
       marked.push(row);
@@ -224,6 +229,21 @@ describe("a community room turn's reply into its own room (fewer asks §8.2.1)",
     await expect(postInto(room)).rejects.toMatchObject({
       decision: { payload: { status: 'approval_required' } },
     });
+  });
+
+  it('asks when the Outside text switch let a read through without marking the turn', async () => {
+    await communityTurn(room.id, true);
+    // At Don't ask a page read leaves the known sources as the room alone; it still counts.
+    setLetThroughReads((sessionId, agentPath) => sessionId === seat && agentPath === '/agents/bo');
+    try {
+      await expect(postInto(room)).rejects.toMatchObject({
+        decision: { payload: { status: 'approval_required' } },
+      });
+      expect(postsIn(room)).toHaveLength(0);
+    } finally {
+      setLetThroughReads(undefined);
+    }
+    await expect(postInto(room)).resolves.toMatchObject({ posted: true });
   });
 
   it('asks when the rule was never wired, as before startup sets it', async () => {

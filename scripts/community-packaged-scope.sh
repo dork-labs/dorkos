@@ -65,6 +65,13 @@
 #     recovery/                          the local app, and #4833 (Dec 1) broke it
 #                                        from here ("replayed a historical
 #                                        Community entry into an agent turn")
+#   the marked room post hold:           a marked turn's room post asks first, and
+#     rooms/attachments/protected-file-  a community room turn's reply into its own
+#     checks.ts, rooms/handoff/seat-     room posts by the same-room reply rule; #5995
+#     stand-in.ts, rooms/limits/{context- carded the proof's attachment reply and went
+#     entries,own-room-reply}.ts, the    red on main only (#6015 reverted it), since
+#     core/capabilities hold files and   nothing here listed it
+#     the core/turn-power rule files
 #   pnpm-lock.yaml, pnpm-workspace.yaml  the image's install and the
 #                                        `deploy --prod` of the Community
 #   scripts/sweep-ephemeral-docker.sh    run.sh calls it before anything starts
@@ -149,6 +156,14 @@ SCOPE_PATTERNS=(
   '^packages/connector-providers/'
   '^packages/cli/scripts/build\.ts$'
   '^apps/server/src/services/runs/recovery/'
+  # The marked room post hold and its same-room reply rule: #5995 cards an agent's reply into a
+  # community room, and the proof's attachment reply went red on main (#6015 reverted it).
+  '^apps/server/src/services/rooms/attachments/protected-file-checks\.ts$'
+  '^apps/server/src/services/rooms/handoff/seat-stand-in\.ts$'
+  '^apps/server/src/services/rooms/limits/(context-entries|own-room-reply)\.ts$'
+  '^apps/server/src/services/core/capabilities/(marked-turn-holds|pre-gate-refusals|permission-enforcement)\.ts$'
+  '^apps/server/src/services/core/turn-power/(marks-from|carried-sources|seat-marks)\.ts$'
+  '^apps/server/src/services/core/turn-power/mark-record/own-room-words\.ts$'
   '^pnpm-lock\.yaml$'
   '^pnpm-workspace\.yaml$'
   '^scripts/sweep-ephemeral-docker\.sh$'
