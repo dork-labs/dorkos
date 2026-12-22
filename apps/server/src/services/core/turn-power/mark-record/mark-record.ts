@@ -83,7 +83,7 @@ const FIELD_PATTERNS = {
   verb: /^[a-z0-9._+-]{1,40}(?: [a-z0-9._-]{1,40})?$/i,
   host: /^[a-z0-9.-]{1,253}(?::\d{1,5})?$/i,
   repo: /^[\w.-]{1,100}\/[\w.-]{1,100}$/,
-  place: /^(?:temp|downloads|room-attachments)$/,
+  place: /^(?:temp|downloads|room-attachments|own-folder-in-temp)$/,
   startKind: /^(?:stranger|room-turn|relayed|task|heartbeat|handoff|restart|unknown)$/,
 } as const satisfies Record<string, RegExp>;
 

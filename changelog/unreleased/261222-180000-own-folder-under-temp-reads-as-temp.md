@@ -12,6 +12,7 @@ covers:
   - 'fix(turn-power): one walk allowance per call, more ways to open hidden names, and an own-folder-in-temp record only when the own folder alone marked (fewer asks)'
   - 'fix(turn-power): a repo-wide wildcard walks within its time, and the hidden-name check reads only settings (fewer asks)'
   - 'feat(runtimes): more hidden-name settings mark; a wildcard from above the own folder walks only toward it; a pathless search reads its own folder'
+  - 'fix(turn-power): the mark record keeps the own-folder-in-temp place, so those reads can be counted'
 ---
 
 ### Changed
