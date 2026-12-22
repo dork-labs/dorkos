@@ -79,14 +79,13 @@ import { wireProgramClaims } from '../../services/conversations/claims/program-c
 import { liveProgramIds } from '../../services/core/auth/programs/program-store.js';
 import { onProgramKeyVerified } from '../../services/core/auth/session-gate.js';
 import { recordAudit } from '../../services/record/audit/audit-trail.js';
-import { setOwnerMadeRecord } from '../../services/core/owner-made.js';
+import { wireOwnerMade } from './permissions/owner-made-wiring.js';
 import {
   setOnEveryAgentEnded,
   createEveryAgentEndedRecorder,
 } from '../../services/connectors/every-agent-activity.js';
 import {
   ArrivalRecord,
-  OwnerMadeRecord,
   PersonSetPermissions,
   PermissionObserver,
   readAgentPermissionsFromManifest,
@@ -353,17 +352,8 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     defaults: () => narrowingContext(configManager, refs.capabilityRegistry),
     held: (agentId) => arrivalRecord.isHeld(agentId),
   });
-  // Which agents the owner made, written only when a server creation path
-  // makes one, never read from a manifest (spec `fewer-asks` §7.3).
-  setOwnerMadeRecord(
-    new OwnerMadeRecord({
-      file: path.join(dorkHome, 'permissions', 'owner-made-agents.json'),
-      logger,
-      // Read per check: the mesh is built later in boot. No mesh, no agent counts.
-      agentAt: (folder) => refs.meshCore?.getByPath(folder),
-      audit: recordAudit,
-    })
-  );
+  // Which agents the owner made, and a person's marks (spec `fewer-asks` §7.3).
+  wireOwnerMade(refs, dorkHome, activityService);
   // The tasks and agents that said they read outside text, kept where no agent
   // can write: a file edited back to false never clears one (DOR-3969).
   setDeclaredReaders(

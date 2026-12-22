@@ -1,0 +1,120 @@
+/**
+ * The pieces every "Agents you made" row shares: the agent's name, truncated
+ * with its full text in a tooltip, the neutral chip saying where it came from,
+ * and the muted line under a DorkBot or moved agent.
+ *
+ * @module features/permissions/ui/OwnerMadeLabels
+ */
+import type { ReactElement } from 'react';
+import { Info } from 'lucide-react';
+import type { OwnerMadeOrigin } from '@dorkos/shared/permissions';
+import { Badge, Tooltip, TooltipContent, TooltipTrigger } from '@/layers/shared/ui';
+import { cn } from '@/layers/shared/lib';
+import { ownerMadeOriginLabel } from '../lib/owner-made-copy';
+import type { OwnerMadeSwitchState } from '../lib/owner-made-state';
+
+/** A name this long or longer may not fit a phone row, so it carries a tooltip. */
+const LONG_NAME_CHARS = 24;
+
+/**
+ * Wrap a truncated label in a tooltip with its full text, reachable by keyboard.
+ * A label that fits is drawn as is.
+ */
+function WithFullText({
+  full,
+  long,
+  children,
+}: {
+  full: string;
+  long: boolean;
+  children: ReactElement;
+}) {
+  if (!long) return children;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent>{full}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/**
+ * An agent's name, on one line, truncated when it does not fit; a long name
+ * shows in full in a tooltip on hover. Keyboard and screen-reader users get the
+ * full name from the control it labels.
+ *
+ * @param props.name - The agent's name.
+ * @param props.id - Set on the text, so a control can name itself by it.
+ * @param props.className - Extra classes.
+ */
+export function OwnerMadeAgentName({
+  name,
+  id,
+  className,
+}: {
+  name: string;
+  id?: string;
+  className?: string;
+}) {
+  const long = name.length >= LONG_NAME_CHARS;
+  return (
+    <WithFullText full={name} long={long}>
+      <span id={id} className={cn('min-w-0 truncate rounded-sm text-sm font-medium', className)}>
+        {name}
+      </span>
+    </WithFullText>
+  );
+}
+
+/**
+ * Where an agent came from, as a neutral chip: "Made in DorkOS", "From package:
+ * <name>", "Added from a folder", "Built in". A long package name
+ * truncates, with the full name in a tooltip.
+ *
+ * @param props.origin - The agent's origin.
+ * @param props.id - Set on the chip, so a control can be described by it.
+ */
+export function OwnerMadeOriginChip({ origin, id }: { origin: OwnerMadeOrigin; id?: string }) {
+  const full = ownerMadeOriginLabel(origin);
+  const short = ownerMadeOriginLabel(origin, true);
+  const long = short !== full;
+  return (
+    <WithFullText full={full} long={long}>
+      <Badge
+        id={id}
+        tone="neutral"
+        size="xs"
+        tabIndex={long ? 0 : undefined}
+        className="focus-ring max-w-full shrink-0"
+      >
+        {long ? (
+          <>
+            <span aria-hidden>{short}</span>
+            <span className="sr-only">{full}</span>
+          </>
+        ) : (
+          short
+        )}
+      </Badge>
+    </WithFullText>
+  );
+}
+
+/**
+ * The muted line under DorkBot or an agent whose folder moved. A moved agent's
+ * line leads with an info icon; neither is a warning. Nothing for other agents.
+ *
+ * @param props.state - The agent's switch state.
+ * @param props.id - Set on the line, so the switch can be described by it.
+ */
+export function OwnerMadeStateNote({ state, id }: { state: OwnerMadeSwitchState; id?: string }) {
+  if (!state.note) return null;
+  return (
+    <p id={id} className="text-muted-foreground flex items-start gap-1.5 text-xs">
+      {state.kind === 'moved' ? (
+        <Info aria-hidden className="mt-px size-(--size-icon-xs) shrink-0" />
+      ) : null}
+      <span>{state.note}</span>
+    </p>
+  );
+}

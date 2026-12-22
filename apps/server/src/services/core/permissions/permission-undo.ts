@@ -46,6 +46,7 @@ import {
 } from './permission-values.js';
 import { chatModeNow, setChatsBack } from './existing-chats-raise.js';
 import { autoMoveFlagNow, setAutoMoveFlagsBack } from './kept-from-auto-moves.js';
+import { ownerMadeNow, setOwnerMadeBack } from './owner-made-writes.js';
 
 /** What the service lends an Undo. */
 export interface UndoContext {
@@ -175,6 +176,9 @@ export async function undoPermissionChange(
   const currentOf = (change: PermissionChange): string | null | 'gone' => {
     if (change.key.kind === 'chat') return chatModeNow(change.key.sessionId);
     if (change.key.kind === 'account') return autoMoveFlagNow(change.key.accountId);
+    if (change.key.kind === 'owner-made') {
+      return change.target.kind === 'agent' ? ownerMadeNow(change.target.agentId) : 'gone';
+    }
     if (change.target.kind === 'default') {
       switch (change.key.kind) {
         case 'preset':
@@ -278,6 +282,7 @@ export async function undoPermissionChange(
   const agentNext = new Map<string, AgentPermissions>();
   const chatsBack: PermissionChange[] = [];
   const accountsBack: PermissionChange[] = [];
+  const ownerMadeBack: PermissionChange[] = [];
   const setKey = (
     record: Record<string, PermissionState>,
     key: string,
@@ -294,6 +299,10 @@ export async function undoPermissionChange(
       }
       if (change.key.kind === 'account') {
         accountsBack.push(change);
+        continue;
+      }
+      if (change.key.kind === 'owner-made') {
+        ownerMadeBack.push(change);
         continue;
       }
       if (change.target.kind === 'default') {
@@ -431,8 +440,9 @@ export async function undoPermissionChange(
   }
   const chats = await setChatsBack(chatsBack);
   const flags = setAutoMoveFlagsBack(accountsBack);
-  changes.push(...chats.made, ...flags.made);
-  skipped.push(...chats.skipped, ...flags.skipped);
+  const marks = setOwnerMadeBack(ownerMadeBack, writer);
+  changes.push(...chats.made, ...flags.made, ...marks.made);
+  skipped.push(...chats.skipped, ...flags.skipped, ...marks.skipped);
 
   await ctx.record({
     changes,

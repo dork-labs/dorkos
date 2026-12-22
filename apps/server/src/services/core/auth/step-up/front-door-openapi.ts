@@ -88,6 +88,9 @@ export const HELD_WRITES = new Set([
   'patch /api/permissions/defaults',
   'patch /api/agents/{agentId}/permissions',
   'post /api/permissions/history/{eventId}/reversal',
+  // Marking an agent as one the owner made; unmarking answers at once.
+  'put /api/agents/{agentId}/owner-made',
+  'post /api/permissions/owner-made/answer',
   'put /api/extensions/{id}/enabled',
   // Raising or removing the limit; lowering it answers at once.
   'put /api/community-connections/{ref}/teammate-spend',

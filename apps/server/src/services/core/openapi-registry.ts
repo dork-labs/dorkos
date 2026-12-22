@@ -218,6 +218,10 @@ import {
   UndoPermissionChangeResponseSchema,
   PermissionsResponseSchema,
   SetPermissionPresetBodySchema,
+  AnswerOwnerMadePromptBodySchema,
+  OwnerMadeListResponseSchema,
+  OwnerMadeWriteResponseSchema,
+  SetOwnerMadeBodySchema,
 } from '@dorkos/shared/permissions';
 import { z } from 'zod';
 import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
@@ -3532,6 +3536,82 @@ registry.registerPath({
       },
     },
     404: problemResponse('`agent_not_found`: no such agent'),
+    ...PERMISSION_WRITE_REFUSALS,
+  },
+});
+
+// Agents you made (spec `fewer-asks` §7.3). An Undo of a mark goes through
+// `POST /api/permissions/history/{eventId}/reversal`.
+registry.registerPath({
+  method: 'get',
+  path: '/api/permissions/owner-made',
+  operationId: 'permissions.list_owner_made',
+  tags: ['Permissions'],
+  summary: 'List the agents you made',
+  description:
+    'Every registered agent, where the server recorded it came from (made here, a package by ' +
+    'name, a folder, or DorkBot), whether it counts as made by the owner now, the person’s own ' +
+    'mark, and whether a mark stopped counting because the agent moved. `askPerson` says whether ' +
+    'to ask, once, which of them the person made.',
+  responses: {
+    200: {
+      description: 'Every agent, and whether to ask',
+      content: { 'application/json': { schema: OwnerMadeListResponseSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'put',
+  path: '/api/agents/{agentId}/owner-made',
+  operationId: 'agents.set_owner_made',
+  tags: ['Permissions'],
+  summary: 'Mark an agent as one you made, or not',
+  description:
+    '`made: true` marks the agent as one the owner made, tied to the folder it is in now: it ' +
+    'takes the owner’s global Outside text choice and trusted sources until it moves. ' +
+    '`made: false` stops it counting, and the agents it made with it. DorkBot can’t be ' +
+    'unmarked. Records one `permission.changed` event with an Undo, and one audit row. Marking is ' +
+    "refused from your network; elsewhere the owner confirms it's them first. Unmarking answers at " +
+    'once. Person-only; there is no MCP tool for it.',
+  request: {
+    params: z.object({ agentId: z.string() }),
+    body: { content: { 'application/json': { schema: SetOwnerMadeBodySchema } } },
+  },
+  responses: {
+    200: {
+      description: 'The change, and the agent after it',
+      content: { 'application/json': { schema: OwnerMadeWriteResponseSchema } },
+    },
+    404: problemResponse('`agent_not_found`: no such agent'),
+    409: problemResponse('`conflict`: DorkBot can’t be unmarked'),
+    503: problemResponse('`temporarily_unavailable`: the record can’t be written now'),
+    ...PERMISSION_WRITE_REFUSALS,
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/permissions/owner-made/answer',
+  operationId: 'permissions.answer_owner_made',
+  tags: ['Permissions'],
+  summary: 'Answer which agents you made',
+  description:
+    'Answers the one-time question after the update. `confirmed` marks each agent in `agentIds` ' +
+    'as one history line with one Undo, one audit row per agent, and one ' +
+    '`agent.owner_made_confirmed` audit row. `dismissed` marks nothing. Either stops the question. ' +
+    'A confirm that marks agents is refused from your network and confirmed first elsewhere. ' +
+    'Person-only.',
+  request: {
+    body: { content: { 'application/json': { schema: AnswerOwnerMadePromptBodySchema } } },
+  },
+  responses: {
+    200: {
+      description: 'The changes, and the ticked agents after them',
+      content: { 'application/json': { schema: OwnerMadeWriteResponseSchema } },
+    },
+    404: problemResponse('`agent_not_found`: a ticked agent isn’t registered'),
+    503: problemResponse('`temporarily_unavailable`: the record can’t be written now'),
     ...PERMISSION_WRITE_REFUSALS,
   },
 });

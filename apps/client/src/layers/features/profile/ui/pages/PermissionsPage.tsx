@@ -1,12 +1,14 @@
 /**
  * Permissions — what this agent may do, where it differs from everyone else
  * (spec `agent-permissions`). The same rows Settings → Permissions shows, at
- * this agent's layer, plus the history of changes that touched it.
+ * this agent's layer, plus the history of changes that touched it. "Made by you"
+ * sits on top (spec `fewer-asks`).
  *
  * @module features/profile/ui/pages/PermissionsPage
  */
 import { useCapabilitiesForRuntime } from '@/layers/entities/runtime';
 import {
+  OwnerMadeRow,
   PermissionHistory,
   PermissionList,
   RULES_DONT_HIDE_FOLDER_FILES,
@@ -22,6 +24,7 @@ export function PermissionsPage({ member }: ProfilePageContentProps) {
 
   return (
     <div className="space-y-6">
+      <OwnerMadeRow agentId={member.id} />
       {supportsDorkTools ? null : (
         <p className="text-muted-foreground text-sm">
           This agent can’t use DorkOS tools, so these don’t apply.

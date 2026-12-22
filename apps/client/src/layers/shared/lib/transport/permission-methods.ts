@@ -10,6 +10,10 @@
  */
 import type {
   AgentLevelResponse,
+  AnswerOwnerMadePromptBody,
+  OwnerMadeListResponse,
+  OwnerMadeWriteResponse,
+  SetOwnerMadeBody,
   AgentPermissionsResponse,
   PatchAgentPermissionsBody,
   PatchPermissionDefaultsBody,
@@ -97,6 +101,24 @@ export function createPermissionMethods(baseUrl: string) {
         path: { eventId },
         body,
       })) as UndoPermissionChangeResponse;
+    },
+
+    async listOwnerMade(): Promise<OwnerMadeListResponse> {
+      return (await api.call('permissions.list_owner_made', {})) as OwnerMadeListResponse;
+    },
+
+    // Marking is a raise: the hold's 428 is waited through by the window's `fetch`.
+    async setOwnerMade(agentId: string, body: SetOwnerMadeBody): Promise<OwnerMadeWriteResponse> {
+      return (await api.call('agents.set_owner_made', {
+        path: { agentId },
+        body,
+      })) as OwnerMadeWriteResponse;
+    },
+
+    async answerOwnerMadePrompt(body: AnswerOwnerMadePromptBody): Promise<OwnerMadeWriteResponse> {
+      return (await api.call('permissions.answer_owner_made', {
+        body,
+      })) as OwnerMadeWriteResponse;
     },
   };
 }

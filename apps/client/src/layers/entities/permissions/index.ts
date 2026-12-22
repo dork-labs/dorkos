@@ -18,6 +18,13 @@ export { useAgentLevel } from './model/use-agent-level';
 export { useOverridingAgents } from './model/use-overriding-agents';
 export { usePermissionHistory } from './model/use-permission-history';
 export { undoConflictsOf, useUndoPermission } from './model/use-undo-permission';
+export {
+  useOwnerMade,
+  useSetOwnerMade,
+  useAnswerOwnerMadePrompt,
+  type SetOwnerMadeInput,
+} from './model/use-owner-made';
+export { isOwnerMadeQuestionOpen, isOwnerMadeUndecided } from './model/owner-made-question';
 export { useAffectedAgentCount } from './model/use-affected-agent-count';
 export {
   useResetAgentPermission,

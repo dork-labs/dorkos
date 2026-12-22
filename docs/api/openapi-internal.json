@@ -24779,6 +24779,142 @@
         "x-stability": "internal"
       }
     },
+    "/api/permissions/owner-made": {
+      "get": {
+        "operationId": "permissions.list_owner_made",
+        "tags": [
+          "Permissions"
+        ],
+        "summary": "List the agents you made",
+        "description": "Every registered agent, where the server recorded it came from (made here, a package by name, a folder, or DorkBot), whether it counts as made by the owner now, the person’s own mark, and whether a mark stopped counting because the agent moved. `askPerson` says whether to ask, once, which of them the person made.",
+        "responses": {
+          "200": {
+            "description": "Every agent, and whether to ask",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerMadeListResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/permissions/owner-made/answer": {
+      "post": {
+        "operationId": "permissions.answer_owner_made",
+        "tags": [
+          "Permissions"
+        ],
+        "summary": "Answer which agents you made",
+        "description": "Answers the one-time question after the update. `confirmed` marks each agent in `agentIds` as one history line with one Undo, one audit row per agent, and one `agent.owner_made_confirmed` audit row. `dismissed` marks nothing. Either stops the question. A confirm that marks agents is refused from your network and confirmed first elsewhere. Person-only.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerOwnerMadePromptBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The changes, and the ticked agents after them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerMadeWriteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: an unknown area or action, an action with no area, or Allowed on a floor area",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: login is enabled and the caller is not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_network`: a raise from your network",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`agent_not_found`: a ticked agent isn’t registered",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: permissions changed while the person was choosing; look again",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the record can’t be written now",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
     "/api/profile/avatar": {
       "post": {
         "tags": [
@@ -45829,6 +45965,20 @@
                         "accountId",
                         "accountName"
                       ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "owner-made"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
                     }
                   ]
                 },
@@ -46033,6 +46183,20 @@
                       "accountId",
                       "accountName"
                     ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "owner-made"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ]
                   }
                 ]
               },
@@ -46115,6 +46279,49 @@
             "type": "boolean"
           }
         }
+      },
+      "OwnerMadeListResponse": {
+        "type": "object",
+        "properties": {
+          "agents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OwnerMadeAgent"
+            }
+          },
+          "askPerson": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "agents",
+          "askPerson"
+        ]
+      },
+      "AnswerOwnerMadePromptBody": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "dismissed"
+            ]
+          },
+          "agentIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 500,
+            "default": []
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "additionalProperties": false
       },
       "ProfileAvatarResponse": {
         "type": "object",
@@ -47106,6 +47313,20 @@
                             "kind",
                             "accountId",
                             "accountName"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "owner-made"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind"
                           ]
                         }
                       ]

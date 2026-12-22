@@ -30,7 +30,9 @@ export type PermissionErrorCode =
   | 'UNKNOWN_EVENT'
   | 'NOT_UNDOABLE'
   | 'PERMISSIONS_CHANGED'
-  | 'UNDO_CONFLICT';
+  | 'UNDO_CONFLICT'
+  | 'OWNER_MADE_LOCKED'
+  | 'OWNER_MADE_UNAVAILABLE';
 
 /** A permission write the service refused, with the HTTP status that fits it. */
 export class PermissionError extends Error {

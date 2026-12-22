@@ -1,0 +1,99 @@
+/**
+ * @vitest-environment jsdom
+ */
+/**
+ * The one-time "Which of these agents did you make?" question: it lists only
+ * agents nobody has decided on, ticks nothing, saves only what a person ticked,
+ * and Skip marks nothing.
+ */
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, screen, cleanup, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import '@testing-library/jest-dom/vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createMockTransport } from '@dorkos/test-utils/mock-factories';
+import type { OwnerMadeAgent } from '@dorkos/shared/permissions';
+import { TransportProvider } from '@/layers/shared/model';
+import { TooltipProvider } from '@/layers/shared/ui';
+import { OwnerMadePromptDialog } from '../ui/OwnerMadePromptDialog';
+
+afterEach(() => cleanup());
+
+function agent(id: string, name: string, overrides: Partial<OwnerMadeAgent> = {}): OwnerMadeAgent {
+  return {
+    id,
+    name,
+    origin: { kind: 'folder' },
+    ownerMade: false,
+    mark: null,
+    moved: false,
+    madeAgents: 0,
+    canUnmark: true,
+    ...overrides,
+  };
+}
+
+const AGENTS = [
+  agent('dorkbot', 'DorkBot', { origin: { kind: 'dorkos' }, ownerMade: true, canUnmark: false }),
+  agent('made', 'made-here-bot', { origin: { kind: 'made-here' }, ownerMade: true }),
+  agent('found', 'found-bot'),
+  agent('moved', 'moved-bot', { mark: 'marked', moved: true }),
+  agent('declined', 'declined-bot', { mark: 'unmarked' }),
+];
+
+function renderDialog() {
+  const transport = createMockTransport();
+  vi.mocked(transport.listOwnerMade).mockResolvedValue({ agents: AGENTS, askPerson: true });
+  const onOpenChange = vi.fn();
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <TransportProvider transport={transport}>
+        <TooltipProvider>
+          <OwnerMadePromptDialog open onOpenChange={onOpenChange} />
+        </TooltipProvider>
+      </TransportProvider>
+    </QueryClientProvider>
+  );
+  return { transport, onOpenChange };
+}
+
+describe('OwnerMadePromptDialog', () => {
+  it('lists only undecided agents, moved ones too, with nothing ticked and Save off', async () => {
+    renderDialog();
+    expect(await screen.findByText('found-bot')).toBeInTheDocument();
+    expect(screen.getByText('moved-bot')).toBeInTheDocument();
+    expect(screen.queryByText('declined-bot')).not.toBeInTheDocument();
+    expect(screen.queryByText('made-here-bot')).not.toBeInTheDocument();
+    for (const box of screen.getAllByRole('checkbox')) expect(box).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('saves only the ticked agents', async () => {
+    const user = userEvent.setup();
+    const { transport } = renderDialog();
+    await user.click(await screen.findByText('found-bot'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(transport.answerOwnerMadePrompt).toHaveBeenCalledWith({
+        answer: 'confirmed',
+        agentIds: ['found'],
+      })
+    );
+  });
+
+  it('Skip marks nothing', async () => {
+    const user = userEvent.setup();
+    const { transport } = renderDialog();
+    await screen.findByText('found-bot');
+    await user.click(screen.getByRole('button', { name: 'Skip' }));
+    await waitFor(() =>
+      expect(transport.answerOwnerMadePrompt).toHaveBeenCalledWith({
+        answer: 'dismissed',
+        agentIds: [],
+      })
+    );
+  });
+});
