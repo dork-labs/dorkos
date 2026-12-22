@@ -29,6 +29,7 @@ import type { SessionOriginResolvers } from '../../services/session/index.js';
 import { getSessionStartedByStore } from '../../services/conversations/chat-origin/session-started-by-store.js';
 import { getSessionTouchStore } from '../../services/conversations/chat-origin/session-touch-store.js';
 import * as heartbeats from '../../services/heartbeats/index.js';
+import { heartbeatTurnMarks } from './capability-wiring/heartbeat-turn-marks.js';
 import { localBirthGuard } from '../computers/agent-run-starts.js';
 import { handOverTurn, turnPort } from '../../services/runs/index.js';
 import { sessionListBroadcaster } from '../../services/session/catalog/session-list-broadcaster.js';
@@ -279,13 +280,11 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     getSessionStartedByStore()?.getMany(sessionIds) ?? new Map();
   origins.extensionNameOf = (extensionId: string) =>
     refs.extensionManager?.get(extensionId)?.manifest.name ?? extensionId;
-  // What you did in each chat (spec `your-activity-first` D5): the fourth
-  // overlay, a batched read of `session_touches`. Set before the broadcaster
-  // takes its resolvers, so the live stream carries it exactly as the routes do.
+  // What you did in each chat (spec `your-activity-first` D5), set before the broadcaster takes
+  // its resolvers, so the live stream carries it exactly as the routes do.
   origins.resolveTouches = (sessionIds: string[]) =>
     getSessionTouchStore()?.resolve(sessionIds) ?? new Map();
-  // Agents wake on a beat or an event (spec `heartbeats`); sets the beat-chat
-  // label resolver, so it runs before the broadcaster takes its resolvers.
+  // Agents wake on a beat or an event (spec `heartbeats`); sets the beat-chat label resolver.
   heartbeats.startHeartbeats({
     checkFreshChat: localBirthGuard(),
     origins,
@@ -298,6 +297,7 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     todoPromises: todoPromises.service,
     // A beat starts its turn through the turn port, and waits there for a free slot (T8).
     turnPort,
+    turnMarks: heartbeatTurnMarks,
   });
   sessionListBroadcaster.setOriginResolvers({ ...origins });
   // Who may read each session's transcript (spec `audit-trail` §3.4): an
