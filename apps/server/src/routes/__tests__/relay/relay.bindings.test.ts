@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
 import type { DeadLetterEntry, RelayCore } from '@dorkos/relay';
-import { buildConversations } from '../../relay.js';
+import { buildConversations } from '../../../services/relay/bus-doors/relay-exchanges.js';
 import {
   createMockAdapterManager,
   createMockRelayCore,

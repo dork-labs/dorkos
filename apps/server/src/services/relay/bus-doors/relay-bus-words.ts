@@ -1,0 +1,71 @@
+/**
+ * The fixed sentences Relay's message and connection doors refuse with, and the
+ * refusal table the capability mount answers them from (DOR-4978): the hand
+ * routes' (`routes/relay.ts`, `routes/relay-adapters.ts`) codes and sentences,
+ * kept. The setup reads' table (`../setup-reads/relay-setup-words.ts`) spreads
+ * this one in, so the mount's own table needs no line for it.
+ *
+ * Imports nothing but types, so the mount's refusal table can load it.
+ *
+ * @module services/relay/bus-doors/relay-bus-words
+ */
+import type { ProblemCode } from '@dorkos/shared/problem';
+
+/** Every sentence the doors refuse with, as the hand routes said it. */
+export const RELAY_BUS_SENTENCES = {
+  /**
+   * Relay is off or did not start: the `/api` 404's own sentence (`http/problems/api-not-found.ts`),
+   * kept word for word, as the paths answered with their hand routes unmounted.
+   */
+  relayOff: 'This server has no API route at that path.',
+  /** This server keeps no delivery traces. */
+  tracingOff: 'Delivery tracing is off here.',
+  noTrace: 'No trace for that message.',
+  noMessage: 'That message doesn’t exist.',
+  exchangesFailed: 'Couldn’t list message exchanges. Try again.',
+  reservedAddress: 'DorkOS manages that address. Use one outside its own prefixes.',
+  registerFailed: 'Couldn’t register that address. Check it, then try again.',
+  reloadFailed: 'Couldn’t reload connections. Try again.',
+  noConnection: 'That connection doesn’t exist.',
+  turnOffFailed: 'Couldn’t turn that connection off. Try again.',
+} as const;
+
+/** One refusal: its problem code, its fixed sentence and, for one, the fields it carries. */
+export interface RelayBusRefusal {
+  readonly code: ProblemCode;
+  readonly detail: string;
+  /** The refusal's own extension members, read from what the handler threw. */
+  readonly extensions?: (payload: unknown) => Readonly<Record<string, unknown>> | undefined;
+}
+
+const S = RELAY_BUS_SENTENCES;
+
+/**
+ * The prefixes a reserved address may not start with, as the handler threw them: the
+ * hand route sent them beside its sentence as `reservedPrefixes`.
+ *
+ * @param payload - What the handler threw.
+ */
+function reservedPrefixes(payload: unknown): Readonly<Record<string, unknown>> | undefined {
+  const prefixes = (payload as { reservedPrefixes?: unknown } | null)?.reservedPrefixes;
+  if (!Array.isArray(prefixes) || !prefixes.every((p) => typeof p === 'string')) return undefined;
+  return { reservedPrefixes: [...prefixes] };
+}
+
+/** The doors' tool codes, each with the hand route's problem code and sentence. */
+export const RELAY_BUS_TOOL_REFUSALS: Readonly<Record<string, RelayBusRefusal>> = {
+  RELAY_OFF: { code: 'not_found', detail: S.relayOff },
+  RELAY_TRACING_OFF: { code: 'not_found', detail: S.tracingOff },
+  RELAY_NO_TRACE: { code: 'not_found', detail: S.noTrace },
+  RELAY_MESSAGE_NOT_FOUND: { code: 'not_found', detail: S.noMessage },
+  RELAY_EXCHANGES_FAILED: { code: 'internal_error', detail: S.exchangesFailed },
+  RELAY_ADDRESS_RESERVED: {
+    code: 'reserved_subject',
+    detail: S.reservedAddress,
+    extensions: reservedPrefixes,
+  },
+  RELAY_REGISTER_FAILED: { code: 'invalid_request', detail: S.registerFailed },
+  RELAY_RELOAD_FAILED: { code: 'internal_error', detail: S.reloadFailed },
+  RELAY_TURN_OFF_NOT_FOUND: { code: 'not_found', detail: S.noConnection },
+  RELAY_TURN_OFF_FAILED: { code: 'internal_error', detail: S.turnOffFailed },
+};

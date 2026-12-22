@@ -1003,135 +1003,6 @@
           "config"
         ]
       },
-      "TraceSpan": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "messageId": {
-            "type": "string"
-          },
-          "traceId": {
-            "type": "string"
-          },
-          "subject": {
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/TraceSpanStatus"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/TraceKind"
-          },
-          "sentAt": {
-            "type": "string"
-          },
-          "deliveredAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "processedAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "errorMessage": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "metadata": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "messageId",
-          "traceId",
-          "subject",
-          "status",
-          "kind",
-          "sentAt",
-          "deliveredAt",
-          "processedAt",
-          "errorMessage",
-          "metadata"
-        ]
-      },
-      "TraceSpanStatus": {
-        "type": "string",
-        "enum": [
-          "sent",
-          "delivered",
-          "failed",
-          "timeout",
-          "no_subscriber"
-        ]
-      },
-      "TraceKind": {
-        "type": "string",
-        "enum": [
-          "delivery",
-          "lifecycle"
-        ]
-      },
-      "ObservedChatsResponse": {
-        "type": "object",
-        "properties": {
-          "chats": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ObservedChat"
-            }
-          }
-        },
-        "required": [
-          "chats"
-        ]
-      },
-      "ObservedChat": {
-        "type": "object",
-        "properties": {
-          "chatId": {
-            "type": "string"
-          },
-          "displayName": {
-            "type": "string"
-          },
-          "channelType": {
-            "$ref": "#/components/schemas/ChannelType"
-          },
-          "lastMessageAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "messageCount": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "chatId",
-          "lastMessageAt",
-          "messageCount"
-        ]
-      },
-      "ChannelType": {
-        "type": "string",
-        "enum": [
-          "dm",
-          "group",
-          "channel",
-          "thread"
-        ]
-      },
       "BindingTestResult": {
         "type": "object",
         "properties": {
@@ -2951,178 +2822,6 @@
           "shadowedBy"
         ],
         "additionalProperties": {}
-      },
-      "RelayConversation": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "direction": {
-            "type": "string",
-            "enum": [
-              "outbound",
-              "inbound"
-            ]
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "delivered",
-              "failed",
-              "pending"
-            ]
-          },
-          "from": {
-            "$ref": "#/components/schemas/SubjectLabel"
-          },
-          "to": {
-            "$ref": "#/components/schemas/SubjectLabel"
-          },
-          "preview": {
-            "type": "string"
-          },
-          "payload": {},
-          "responseCount": {
-            "type": "number"
-          },
-          "sentAt": {
-            "type": "string"
-          },
-          "completedAt": {
-            "type": "string"
-          },
-          "durationMs": {
-            "type": "number"
-          },
-          "subject": {
-            "type": "string"
-          },
-          "sessionId": {
-            "type": "string"
-          },
-          "clientId": {
-            "type": "string"
-          },
-          "traceId": {
-            "type": "string"
-          },
-          "failureReason": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "direction",
-          "status",
-          "from",
-          "to",
-          "preview",
-          "responseCount",
-          "sentAt",
-          "subject"
-        ]
-      },
-      "SubjectLabel": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "string"
-          },
-          "raw": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "label",
-          "raw"
-        ]
-      },
-      "DeliveryMetrics": {
-        "type": "object",
-        "properties": {
-          "totalMessages": {
-            "type": "integer"
-          },
-          "deliveredCount": {
-            "type": "integer"
-          },
-          "failedCount": {
-            "type": "integer"
-          },
-          "noSubscriberCount": {
-            "type": "integer"
-          },
-          "deadLetteredCount": {
-            "type": "integer"
-          },
-          "avgDeliveryLatencyMs": {
-            "type": [
-              "number",
-              "null"
-            ]
-          },
-          "p50DeliveryLatencyMs": {
-            "type": [
-              "number",
-              "null"
-            ]
-          },
-          "p95DeliveryLatencyMs": {
-            "type": [
-              "number",
-              "null"
-            ]
-          },
-          "p99DeliveryLatencyMs": {
-            "type": [
-              "number",
-              "null"
-            ]
-          },
-          "activeEndpoints": {
-            "type": "integer"
-          },
-          "budgetRejections": {
-            "$ref": "#/components/schemas/BudgetRejections"
-          }
-        },
-        "required": [
-          "totalMessages",
-          "deliveredCount",
-          "failedCount",
-          "noSubscriberCount",
-          "deadLetteredCount",
-          "avgDeliveryLatencyMs",
-          "p50DeliveryLatencyMs",
-          "p95DeliveryLatencyMs",
-          "p99DeliveryLatencyMs",
-          "activeEndpoints",
-          "budgetRejections"
-        ]
-      },
-      "BudgetRejections": {
-        "type": "object",
-        "properties": {
-          "hopLimit": {
-            "type": "integer"
-          },
-          "ttlExpired": {
-            "type": "integer"
-          },
-          "cycleDetected": {
-            "type": "integer"
-          },
-          "budgetExhausted": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "hopLimit",
-          "ttlExpired",
-          "cycleDetected",
-          "budgetExhausted"
-        ]
       },
       "DorkOsEvent": {
         "anyOf": [
@@ -15105,21 +14804,6 @@
           "from"
         ]
       },
-      "EndpointRegistration": {
-        "type": "object",
-        "properties": {
-          "subject": {
-            "type": "string",
-            "minLength": 1
-          },
-          "description": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "subject"
-        ]
-      },
       "InboxStatusFilter": {
         "type": "string",
         "enum": [
@@ -15130,82 +14814,6 @@
         ],
         "default": "pending",
         "description": "Filter messages by status. Defaults to \"pending\" (deliverable, unread messages) so budget-rejected failures never surface silently next to real deliverables. Pass \"failed\" to see budget-rejected/dead-lettered messages, \"delivered\" for already-read ones (metadata only — the payload is removed once a message completes), or \"all\" for every status."
-      },
-      "RelayEnvelope": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "ULID message ID"
-          },
-          "subject": {
-            "type": "string"
-          },
-          "from": {
-            "type": "string"
-          },
-          "replyTo": {
-            "type": "string"
-          },
-          "budget": {
-            "$ref": "#/components/schemas/RelayBudget"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "payload": {},
-          "dispatchId": {
-            "type": "string",
-            "description": "Opaque correlation id joining every hop of one dispatch"
-          }
-        },
-        "required": [
-          "id",
-          "subject",
-          "from",
-          "budget",
-          "createdAt"
-        ],
-        "description": "Null when it can’t be read"
-      },
-      "RelayBudget": {
-        "type": "object",
-        "properties": {
-          "hopCount": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "maxHops": {
-            "type": "integer",
-            "minimum": 1,
-            "default": 5
-          },
-          "ancestorChain": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "ttl": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Absolute expiry timestamp (ms since epoch)"
-          },
-          "callBudgetRemaining": {
-            "type": "integer",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "hopCount",
-          "ancestorChain",
-          "ttl",
-          "callBudgetRemaining"
-        ]
       },
       "ApplyShapeResult": {
         "type": "object",
@@ -15540,6 +15148,15 @@
           "agentId",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "ChannelType": {
+        "type": "string",
+        "enum": [
+          "dm",
+          "group",
+          "channel",
+          "thread"
         ]
       },
       "PlatformChatType": {
@@ -22133,6 +21750,389 @@
           "claimed",
           "ignored",
           "blocked"
+        ]
+      },
+      "TraceSpan": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "messageId": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TraceSpanStatus"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TraceKind"
+          },
+          "sentAt": {
+            "type": "string"
+          },
+          "deliveredAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "processedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "errorMessage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "metadata": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "messageId",
+          "traceId",
+          "subject",
+          "status",
+          "kind",
+          "sentAt",
+          "deliveredAt",
+          "processedAt",
+          "errorMessage",
+          "metadata"
+        ]
+      },
+      "TraceSpanStatus": {
+        "type": "string",
+        "enum": [
+          "sent",
+          "delivered",
+          "failed",
+          "timeout",
+          "no_subscriber"
+        ]
+      },
+      "TraceKind": {
+        "type": "string",
+        "enum": [
+          "delivery",
+          "lifecycle"
+        ]
+      },
+      "RelayConversation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "outbound",
+              "inbound"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "delivered",
+              "failed",
+              "pending"
+            ]
+          },
+          "from": {
+            "$ref": "#/components/schemas/SubjectLabel"
+          },
+          "to": {
+            "$ref": "#/components/schemas/SubjectLabel"
+          },
+          "preview": {
+            "type": "string"
+          },
+          "payload": {},
+          "responseCount": {
+            "type": "number"
+          },
+          "sentAt": {
+            "type": "string"
+          },
+          "completedAt": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": "number"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "clientId": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "failureReason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "direction",
+          "status",
+          "from",
+          "to",
+          "preview",
+          "responseCount",
+          "sentAt",
+          "subject"
+        ]
+      },
+      "SubjectLabel": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "raw": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "raw"
+        ]
+      },
+      "EndpointRegistration": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject"
+        ]
+      },
+      "RelayEnvelope": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ULID message ID"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "replyTo": {
+            "type": "string"
+          },
+          "budget": {
+            "$ref": "#/components/schemas/RelayBudget"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "payload": {},
+          "dispatchId": {
+            "type": "string",
+            "description": "Opaque correlation id joining every hop of one dispatch"
+          }
+        },
+        "required": [
+          "id",
+          "subject",
+          "from",
+          "budget",
+          "createdAt"
+        ],
+        "description": "Null when it can’t be read"
+      },
+      "RelayBudget": {
+        "type": "object",
+        "properties": {
+          "hopCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxHops": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 5
+          },
+          "ancestorChain": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ttl": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Absolute expiry timestamp (ms since epoch)"
+          },
+          "callBudgetRemaining": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "hopCount",
+          "ancestorChain",
+          "ttl",
+          "callBudgetRemaining"
+        ]
+      },
+      "DeliveryMetrics": {
+        "type": "object",
+        "properties": {
+          "totalMessages": {
+            "type": "integer"
+          },
+          "deliveredCount": {
+            "type": "integer"
+          },
+          "failedCount": {
+            "type": "integer"
+          },
+          "noSubscriberCount": {
+            "type": "integer"
+          },
+          "deadLetteredCount": {
+            "type": "integer"
+          },
+          "avgDeliveryLatencyMs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "p50DeliveryLatencyMs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "p95DeliveryLatencyMs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "p99DeliveryLatencyMs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "activeEndpoints": {
+            "type": "integer"
+          },
+          "budgetRejections": {
+            "$ref": "#/components/schemas/BudgetRejections"
+          }
+        },
+        "required": [
+          "totalMessages",
+          "deliveredCount",
+          "failedCount",
+          "noSubscriberCount",
+          "deadLetteredCount",
+          "avgDeliveryLatencyMs",
+          "p50DeliveryLatencyMs",
+          "p95DeliveryLatencyMs",
+          "p99DeliveryLatencyMs",
+          "activeEndpoints",
+          "budgetRejections"
+        ]
+      },
+      "BudgetRejections": {
+        "type": "object",
+        "properties": {
+          "hopLimit": {
+            "type": "integer"
+          },
+          "ttlExpired": {
+            "type": "integer"
+          },
+          "cycleDetected": {
+            "type": "integer"
+          },
+          "budgetExhausted": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hopLimit",
+          "ttlExpired",
+          "cycleDetected",
+          "budgetExhausted"
+        ]
+      },
+      "ObservedChatsResponse": {
+        "type": "object",
+        "properties": {
+          "chats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ObservedChat"
+            }
+          }
+        },
+        "required": [
+          "chats"
+        ]
+      },
+      "ObservedChat": {
+        "type": "object",
+        "properties": {
+          "chatId": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "channelType": {
+            "$ref": "#/components/schemas/ChannelType"
+          },
+          "lastMessageAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "messageCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "chatId",
+          "lastMessageAt",
+          "messageCount"
         ]
       },
       "TodoPromiseListItem": {
@@ -34860,206 +34860,6 @@
         "description": "**Preview.** This operation may change in any release."
       }
     },
-    "/api/relay/adapters/reloads": {
-      "post": {
-        "tags": [
-          "Relay"
-        ],
-        "summary": "Re-read the saved chat connections",
-        "description": "**Preview.** This operation may change in any release.\n\nReads the saved connections from disk again: ones removed or turned off stop, and newly turned on ones start. DorkOS also does this by itself when the file changes.",
-        "responses": {
-          "200": {
-            "description": "Done",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    }
-                  },
-                  "required": [
-                    "ok"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`not_from_network`: sent from a device on your network. Change who reaches your agents only at this computer.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: the connections could not be read again.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "relay.createAdaptersReloads",
-        "x-stability": "preview"
-      }
-    },
-    "/api/relay/adapters/{id}/enabled": {
-      "delete": {
-        "tags": [
-          "Relay"
-        ],
-        "summary": "Turn a chat connection off",
-        "description": "**Preview.** This operation may change in any release.\n\nStops the connection and keeps it saved. Turning it back on is `PUT` on the same path, which asks the owner to confirm.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The connection’s id."
-            },
-            "required": true,
-            "description": "The connection’s id.",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Done",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    }
-                  },
-                  "required": [
-                    "ok"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`not_from_network`: sent from a device on your network. Change who reaches your agents only at this computer.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no connection with that id.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: the connection could not be turned off.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "relay.deleteAdaptersEnabled",
-        "x-stability": "preview"
-      },
-      "put": {
-        "operationId": "relay.enable_adapter",
-        "tags": [
-          "Access"
-        ],
-        "summary": "Confirm a lasting access or account change",
-        "description": "**Preview.** This operation may change in any release.\n\nThe owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {}
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The action completed",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "403": {
-            "description": "This caller cannot change access here",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
-            "headers": {
-              "Cache-Control": {
-                "description": "Always `no-store`: the held action is for this request only.",
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "preview"
-      }
-    },
     "/api/relay/adapters/{id}/confirm-references": {
       "post": {
         "tags": [
@@ -35267,127 +35067,6 @@
             }
           }
         },
-        "x-stability": "preview"
-      }
-    },
-    "/api/relay/adapters/{id}/events": {
-      "get": {
-        "tags": [
-          "Relay"
-        ],
-        "summary": "Read a chat connection’s event log",
-        "description": "**Preview.** This operation may change in any release.\n\nThe connection’s recorded events, newest first: at most 500, which is all DorkOS keeps per connection. An id with no events answers an empty list.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The connection’s id."
-            },
-            "required": true,
-            "description": "The connection’s id.",
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "description": "How many to answer, newest first: 100 by default. Kept between 1 and 500; anything that is not a number reads as 100."
-            },
-            "required": false,
-            "description": "How many to answer, newest first: 100 by default. Kept between 1 and 500; anything that is not a number reads as 100.",
-            "name": "limit",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The events",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "events": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/TraceSpan"
-                      }
-                    }
-                  },
-                  "required": [
-                    "events"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: delivery tracing is off here, so there is nothing to read.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "relay.listAdaptersEvents",
-        "x-stability": "preview"
-      }
-    },
-    "/api/relay/adapters/{id}/chats": {
-      "get": {
-        "tags": [
-          "Relay"
-        ],
-        "summary": "List the chats a connection has seen",
-        "description": "**Preview.** This operation may change in any release.\n\nChats that messaged this connection recently, most recent first, read from delivery traces. A chat quiet for longer than the traces are kept drops off until it sends again. An id with no chats answers an empty list.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The connection’s id."
-            },
-            "required": true,
-            "description": "The connection’s id.",
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "description": "How many to answer, newest first: 100 by default. Kept between 1 and 500; anything that is not a number reads as 100."
-            },
-            "required": false,
-            "description": "How many to answer, newest first: 100 by default. Kept between 1 and 500; anything that is not a number reads as 100.",
-            "name": "limit",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The chats",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ObservedChatsResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: delivery tracing is off here, so there is nothing to read.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "relay.listAdaptersChats",
         "x-stability": "preview"
       }
     },
@@ -42073,118 +41752,6 @@
         "x-stability": "preview"
       }
     },
-    "/api/relay/conversations": {
-      "get": {
-        "tags": [
-          "Relay"
-        ],
-        "summary": "List message exchanges",
-        "description": "**Preview.** This operation may change in any release.\n\nThe latest 50 Relay messages, each request grouped with its replies and labelled with readable names. Every exchange listed today is `outbound`.",
-        "responses": {
-          "200": {
-            "description": "The exchanges, newest first",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "conversations": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/RelayConversation"
-                      }
-                    }
-                  },
-                  "required": [
-                    "conversations"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: the exchanges could not be listed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "relay.getConversations",
-        "x-stability": "preview"
-      }
-    },
-    "/api/relay/dead-letters/aggregated": {
-      "get": {
-        "tags": [
-          "Relay"
-        ],
-        "summary": "List dead letters grouped by sender and reason",
-        "description": "**Preview.** This operation may change in any release.\n\nEvery dead letter, grouped by sender and reason, with a count and one sample.",
-        "responses": {
-          "200": {
-            "description": "The groups",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "groups": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "source": {
-                            "type": "string",
-                            "description": "The sender, or `unknown` when the envelope could not be read."
-                          },
-                          "reason": {
-                            "type": "string",
-                            "description": "Why the messages were not delivered."
-                          },
-                          "count": {
-                            "type": "integer"
-                          },
-                          "firstSeen": {
-                            "type": "string",
-                            "description": "When the first of them failed (ISO 8601)."
-                          },
-                          "lastSeen": {
-                            "type": "string",
-                            "description": "When the latest of them failed (ISO 8601)."
-                          },
-                          "sample": {
-                            "description": "One of the group’s envelopes; null when it could not be read."
-                          }
-                        },
-                        "required": [
-                          "source",
-                          "reason",
-                          "count",
-                          "firstSeen",
-                          "lastSeen"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "groups"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalErrorProblem"
-          }
-        },
-        "operationId": "relay.getDeadLettersAggregated",
-        "x-stability": "preview"
-      }
-    },
     "/api/relay/dead-letters": {
       "delete": {
         "tags": [
@@ -42254,10 +41821,12 @@
         "x-stability": "preview"
       },
       "get": {
+        "operationId": "relay.list_dead_letters",
         "tags": [
           "Relay"
         ],
-        "summary": "List dead-letter messages",
+        "summary": "List dead letters",
+        "description": "**Preview.** This operation may change in any release.\n\nMessages Relay could not deliver, as a list; `endpointHash` keeps one endpoint’s.",
         "parameters": [
           {
             "schema": {
@@ -42273,7 +41842,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The dead letters, as a list",
+            "description": "List dead letters result",
             "content": {
               "application/json": {
                 "schema": {
@@ -42309,60 +41878,98 @@
               }
             }
           },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
-            "$ref": "#/components/responses/InternalErrorProblem"
-          }
-        },
-        "operationId": "relay.getDeadLetters",
-        "x-stability": "preview",
-        "description": "**Preview.** This operation may change in any release."
-      }
-    },
-    "/api/relay/messages/{messageId}/trace": {
-      "get": {
-        "tags": [
-          "Relay"
-        ],
-        "summary": "Read a message’s delivery trace",
-        "description": "**Preview.** This operation may change in any release.\n\nEvery step of the delivery the message belongs to.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "messageId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The trace",
+            "description": "`internal_error`: something went wrong running it",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "traceId": {
-                      "type": "string"
-                    },
-                    "spans": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/TraceSpan"
-                      }
-                    }
-                  },
-                  "required": [
-                    "traceId",
-                    "spans"
-                  ]
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
           },
-          "404": {
-            "description": "`not_found`: delivery tracing is off here. Or no trace for that message.",
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -42372,40 +41979,6 @@
             }
           }
         },
-        "operationId": "relay.getMessagesTrace",
-        "x-stability": "preview"
-      }
-    },
-    "/api/relay/trace/metrics": {
-      "get": {
-        "tags": [
-          "Relay"
-        ],
-        "summary": "Read delivery metrics",
-        "description": "**Preview.** This operation may change in any release.\n\nDelivery counts and times for the last 24 hours. Connections starting and stopping are not counted.",
-        "responses": {
-          "200": {
-            "description": "The metrics",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DeliveryMetrics"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: delivery tracing is off here.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "relay.getTraceMetrics",
         "x-stability": "preview"
       }
     },
@@ -50413,10 +49986,12 @@
         "x-stability": "preview"
       },
       "get": {
+        "operationId": "relay.list_messages",
         "tags": [
           "Relay"
         ],
-        "summary": "List relay messages",
+        "summary": "List Relay messages",
+        "description": "**Preview.** This operation may change in any release.\n\nRelay’s message index, newest first, filtered by subject, status or sender. Pass `nextCursor` back as `cursor` for the next page.",
         "parameters": [
           {
             "schema": {
@@ -50469,7 +50044,7 @@
         ],
         "responses": {
           "200": {
-            "description": "One page of index rows, and the cursor of the next page when there is one",
+            "description": "List Relay messages result",
             "content": {
               "application/json": {
                 "schema": {
@@ -50534,13 +50109,108 @@
               }
             }
           },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
-            "$ref": "#/components/responses/InternalErrorProblem"
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
-        "operationId": "relay.listMessages",
-        "x-stability": "preview",
-        "description": "**Preview.** This operation may change in any release."
+        "x-stability": "preview"
       }
     },
     "/api/relay/messages/{messageId}/status": {
@@ -50622,244 +50292,6 @@
         },
         "operationId": "relay.getMessagesStatus",
         "x-stability": "preview"
-      }
-    },
-    "/api/relay/messages/{messageId}": {
-      "get": {
-        "tags": [
-          "Relay"
-        ],
-        "summary": "Get a specific message",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "messageId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Message details with per-endpoint delivery breakdown",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "subject": {
-                      "type": "string"
-                    },
-                    "endpointHash": {
-                      "type": "string"
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "pending",
-                        "delivered",
-                        "failed"
-                      ]
-                    },
-                    "createdAt": {
-                      "type": "string"
-                    },
-                    "expiresAt": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "sender": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "deliveries": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "subject": {
-                            "type": "string"
-                          },
-                          "endpointHash": {
-                            "type": "string"
-                          },
-                          "status": {
-                            "type": "string",
-                            "enum": [
-                              "pending",
-                              "delivered",
-                              "failed"
-                            ]
-                          },
-                          "createdAt": {
-                            "type": "string"
-                          },
-                          "expiresAt": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "sender": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "subject",
-                          "endpointHash",
-                          "status",
-                          "createdAt",
-                          "expiresAt"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "subject",
-                    "endpointHash",
-                    "status",
-                    "createdAt",
-                    "expiresAt",
-                    "deliveries"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Message not found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "relay.getMessages",
-        "x-stability": "preview",
-        "description": "**Preview.** This operation may change in any release."
-      }
-    },
-    "/api/relay/endpoints": {
-      "get": {
-        "tags": [
-          "Relay"
-        ],
-        "summary": "List registered endpoints",
-        "responses": {
-          "200": {
-            "description": "Array of endpoints",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "subject": {
-                        "type": "string"
-                      },
-                      "description": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "subject"
-                    ]
-                  }
-                }
-              }
-            }
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalErrorProblem"
-          }
-        },
-        "operationId": "relay.listEndpoints",
-        "x-stability": "preview",
-        "description": "**Preview.** This operation may change in any release."
-      },
-      "post": {
-        "tags": [
-          "Relay"
-        ],
-        "summary": "Register an endpoint",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EndpointRegistration"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "The registered endpoint",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "subject": {
-                      "type": "string"
-                    },
-                    "hash": {
-                      "type": "string",
-                      "description": "The same value as `subject`, kept for older callers."
-                    },
-                    "maildirPath": {
-                      "type": "string"
-                    },
-                    "registeredAt": {
-                      "type": "string"
-                    },
-                    "owner": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "subject",
-                    "hash",
-                    "maildirPath",
-                    "registeredAt"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "relay.createEndpoints",
-        "x-stability": "preview",
-        "description": "**Preview.** This operation may change in any release."
       }
     },
     "/api/relay/endpoints/{subject}": {
@@ -51041,66 +50473,6 @@
         },
         "operationId": "relay.listEndpointsInbox",
         "x-stability": "preview"
-      }
-    },
-    "/api/relay/metrics": {
-      "get": {
-        "tags": [
-          "Relay"
-        ],
-        "summary": "Relay system metrics",
-        "responses": {
-          "200": {
-            "description": "Metrics data",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "totalMessages": {
-                      "type": "number"
-                    },
-                    "byStatus": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "number"
-                      }
-                    },
-                    "bySubject": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "subject": {
-                            "type": "string"
-                          },
-                          "count": {
-                            "type": "number"
-                          }
-                        },
-                        "required": [
-                          "subject",
-                          "count"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "totalMessages",
-                    "byStatus",
-                    "bySubject"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalErrorProblem"
-          }
-        },
-        "operationId": "relay.getMetrics",
-        "x-stability": "preview",
-        "description": "**Preview.** This operation may change in any release."
       }
     },
     "/api/mesh/agents/{id}": {
@@ -120267,6 +119639,1942 @@
           },
           "404": {
             "description": "`not_found`: that chat isn’t waiting to be claimed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/relay/messages/{messageId}": {
+      "get": {
+        "operationId": "relay.get_message",
+        "tags": [
+          "Relay"
+        ],
+        "summary": "Read a Relay message",
+        "description": "**Preview.** This operation may change in any release.\n\nOne message and its delivery to each endpoint. `404` when no message has that id.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The message’s id."
+            },
+            "required": true,
+            "description": "The message’s id.",
+            "name": "messageId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a Relay message result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "type": "string"
+                    },
+                    "endpointHash": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "delivered",
+                        "failed"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sender": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "deliveries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "subject": {
+                            "type": "string"
+                          },
+                          "endpointHash": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "delivered",
+                              "failed"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "expiresAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "sender": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "subject",
+                          "endpointHash",
+                          "status",
+                          "createdAt",
+                          "expiresAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "subject",
+                    "endpointHash",
+                    "status",
+                    "createdAt",
+                    "expiresAt",
+                    "deliveries"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no message has that id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/relay/messages/{messageId}/trace": {
+      "get": {
+        "operationId": "relay.get_message_trace",
+        "tags": [
+          "Relay"
+        ],
+        "summary": "Read a message’s delivery trace",
+        "description": "**Preview.** This operation may change in any release.\n\nEvery step of the delivery the message belongs to. `404` when tracing is off here or there is no trace for that message.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The message’s id."
+            },
+            "required": true,
+            "description": "The message’s id.",
+            "name": "messageId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a message’s delivery trace result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "traceId": {
+                      "type": "string"
+                    },
+                    "spans": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TraceSpan"
+                      }
+                    }
+                  },
+                  "required": [
+                    "traceId",
+                    "spans"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: delivery tracing is off here. Or no trace for that message.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/relay/conversations": {
+      "get": {
+        "operationId": "relay.list_exchanges",
+        "tags": [
+          "Relay"
+        ],
+        "summary": "List message exchanges",
+        "description": "**Preview.** This operation may change in any release.\n\nThe latest 50 Relay messages, each request grouped with its replies and labelled with readable names. Every exchange listed today is `outbound`.",
+        "responses": {
+          "200": {
+            "description": "List message exchanges result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "conversations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RelayConversation"
+                      }
+                    }
+                  },
+                  "required": [
+                    "conversations"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the exchanges could not be listed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/relay/endpoints": {
+      "get": {
+        "operationId": "relay.list_mailboxes",
+        "tags": [
+          "Relay"
+        ],
+        "summary": "List Relay mailboxes",
+        "description": "**Preview.** This operation may change in any release.\n\nEvery address with a mailbox on this computer’s Relay, as a list.",
+        "responses": {
+          "200": {
+            "description": "List Relay mailboxes result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "subject": {
+                        "type": "string"
+                      },
+                      "hash": {
+                        "type": "string",
+                        "description": "The same value as `subject`, kept for older callers."
+                      },
+                      "maildirPath": {
+                        "type": "string"
+                      },
+                      "registeredAt": {
+                        "type": "string"
+                      },
+                      "owner": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "subject",
+                      "hash",
+                      "maildirPath",
+                      "registeredAt"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      },
+      "post": {
+        "operationId": "relay.add_mailbox",
+        "tags": [
+          "Relay"
+        ],
+        "summary": "Add a Relay mailbox",
+        "description": "**Preview.** This operation may change in any release.\n\nGives an address a mailbox. An address under one of DorkOS’s own prefixes is refused (`403 reserved_subject`, with `reservedPrefixes`).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndpointRegistration"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Add a Relay mailbox result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "subject": {
+                      "type": "string"
+                    },
+                    "hash": {
+                      "type": "string",
+                      "description": "The same value as `subject`, kept for older callers."
+                    },
+                    "maildirPath": {
+                      "type": "string"
+                    },
+                    "registeredAt": {
+                      "type": "string"
+                    },
+                    "owner": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "subject",
+                    "hash",
+                    "maildirPath",
+                    "registeredAt"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the address could not be registered.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`reserved_subject`: DorkOS manages that address.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/relay/dead-letters/aggregated": {
+      "get": {
+        "operationId": "relay.group_dead_letters",
+        "tags": [
+          "Relay"
+        ],
+        "summary": "Group dead letters",
+        "description": "**Preview.** This operation may change in any release.\n\nEvery dead letter, grouped by sender and reason, with a count and one sample.",
+        "responses": {
+          "200": {
+            "description": "Group dead letters result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "source": {
+                            "type": "string",
+                            "description": "The sender, or `unknown` when the envelope could not be read."
+                          },
+                          "reason": {
+                            "type": "string",
+                            "description": "Why the messages were not delivered."
+                          },
+                          "count": {
+                            "type": "integer"
+                          },
+                          "firstSeen": {
+                            "type": "string",
+                            "description": "When the first of them failed (ISO 8601)."
+                          },
+                          "lastSeen": {
+                            "type": "string",
+                            "description": "When the latest of them failed (ISO 8601)."
+                          },
+                          "sample": {
+                            "description": "One of the group’s envelopes; null when it could not be read."
+                          }
+                        },
+                        "required": [
+                          "source",
+                          "reason",
+                          "count",
+                          "firstSeen",
+                          "lastSeen"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "groups"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/relay/metrics": {
+      "get": {
+        "operationId": "relay.get_bus_metrics",
+        "tags": [
+          "Relay"
+        ],
+        "summary": "Read Relay message counts",
+        "description": "**Preview.** This operation may change in any release.\n\nHow many messages Relay holds, by status and by subject.",
+        "responses": {
+          "200": {
+            "description": "Read Relay message counts result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "totalMessages": {
+                      "type": "number"
+                    },
+                    "byStatus": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "number"
+                      }
+                    },
+                    "bySubject": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "subject": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "subject",
+                          "count"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "totalMessages",
+                    "byStatus",
+                    "bySubject"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/relay/trace/metrics": {
+      "get": {
+        "operationId": "relay.get_delivery_metrics",
+        "tags": [
+          "Relay"
+        ],
+        "summary": "Read delivery metrics",
+        "description": "**Preview.** This operation may change in any release.\n\nDelivery counts and times for the last 24 hours. Connections starting and stopping are not counted. `404` when tracing is off here.",
+        "responses": {
+          "200": {
+            "description": "Read delivery metrics result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryMetrics"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: delivery tracing is off here.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/relay/adapters/reloads": {
+      "post": {
+        "operationId": "relay.reload_connections",
+        "tags": [
+          "Relay"
+        ],
+        "summary": "Re-read the saved chat connections",
+        "description": "**Preview.** This operation may change in any release.\n\nReads the saved connections from disk again: ones removed or turned off stop, and newly turned on ones start. DorkOS also does this by itself when the file changes.",
+        "responses": {
+          "200": {
+            "description": "Re-read the saved chat connections result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the connections could not be read again.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/relay/adapters/{id}/enabled": {
+      "delete": {
+        "operationId": "relay.turn_off_connection",
+        "tags": [
+          "Relay"
+        ],
+        "summary": "Turn a chat connection off",
+        "description": "**Preview.** This operation may change in any release.\n\nStops the connection and keeps it saved. Turning it back on is `PUT` on the same path, which asks the owner to confirm. `404` when no connection has that id.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The connection’s id."
+            },
+            "required": true,
+            "description": "The connection’s id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Turn a chat connection off result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no connection with that id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the connection could not be turned off.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      },
+      "put": {
+        "operationId": "relay.enable_adapter",
+        "tags": [
+          "Access"
+        ],
+        "summary": "Confirm a lasting access or account change",
+        "description": "**Preview.** This operation may change in any release.\n\nThe owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The action completed",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "This caller cannot change access here",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/relay/adapters/{id}/events": {
+      "get": {
+        "operationId": "relay.list_connection_events",
+        "tags": [
+          "Relay"
+        ],
+        "summary": "Read a chat connection’s event log",
+        "description": "**Preview.** This operation may change in any release.\n\nThe connection’s recorded events, newest first: at most 500, which is all DorkOS keeps per connection. An id with no events answers an empty list. `404` when tracing is off.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The connection’s id."
+            },
+            "required": true,
+            "description": "The connection’s id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ],
+              "description": "How many to answer, newest first: 100 by default; anything not a number reads 100."
+            },
+            "required": false,
+            "description": "How many to answer, newest first: 100 by default; anything not a number reads 100.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a chat connection’s event log result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TraceSpan"
+                      }
+                    }
+                  },
+                  "required": [
+                    "events"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: delivery tracing is off here, so there is nothing to read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/relay/adapters/{id}/chats": {
+      "get": {
+        "operationId": "relay.list_connection_chats",
+        "tags": [
+          "Relay"
+        ],
+        "summary": "List the chats a connection has seen",
+        "description": "**Preview.** This operation may change in any release.\n\nChats that messaged this connection recently, most recent first, read from delivery traces: at most 500. A chat quiet for longer than the traces are kept drops off until it sends again. An id with no chats answers an empty list. `404` when tracing is off.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The connection’s id."
+            },
+            "required": true,
+            "description": "The connection’s id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ],
+              "description": "How many to answer, newest first: 100 by default; anything not a number reads 100."
+            },
+            "required": false,
+            "description": "How many to answer, newest first: 100 by default; anything not a number reads 100.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the chats a connection has seen result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObservedChatsResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: delivery tracing is off here, so there is nothing to read.",
             "content": {
               "application/problem+json": {
                 "schema": {
