@@ -17,7 +17,7 @@ import { writeSkillFile } from '@dorkos/skills/writer';
 import { TaskStore } from '../../task-store.js';
 import type { TaskFileSync } from '../../sync/task-file-sync.js';
 import { runMarked, withRunMarks } from '../run-marks.js';
-import { toolTaskApproval } from '../task-approval-receipt.js';
+import { toolTaskApproval, trustedAgentReceiptColumns } from '../task-approval-receipt.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import {
   markRunningTurnOutsider,
@@ -130,5 +130,13 @@ describe('a schedule a marked turn made or an agent approved', () => {
       toolTaskApproval({ answeredByPerson: true, agentPath: undefined, agentName: null })
     );
     expect(store.getTask(byPerson)!.flaggedOrigin).toBeUndefined();
+  });
+
+  it('is kept when the trust setting approves a waiting schedule, and not a live one', () => {
+    expect(trustedAgentReceiptColumns(true)).toMatchObject({
+      approvedVia: 'trusted_agent',
+      flaggedOrigin: true,
+    });
+    expect(trustedAgentReceiptColumns(false)).not.toHaveProperty('flaggedOrigin');
   });
 });

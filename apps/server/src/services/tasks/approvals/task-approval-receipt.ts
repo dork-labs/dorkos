@@ -59,15 +59,13 @@ export function toolTaskApproval(options: {
 }
 
 /**
- * Serialize a receipt into the task row's three audit columns. An agent's approval, by its own
- * tool or its trust setting, also keeps the schedule off the "Outside text" switch for good
- * (`flagged_origin`, fewer asks §7.1): a person's later approval never clears that.
+ * Serialize a receipt into the task row's three audit columns. An agent's explicit approval also
+ * keeps the schedule off the "Outside text" switch for good (`flagged_origin`, fewer asks §7.1):
+ * a person's later approval never clears that. A trust-setting approval flags only a schedule
+ * that was waiting ({@link trustedAgentReceiptColumns}).
  */
 export function taskApprovalReceiptColumns(receipt: TaskApprovalReceipt) {
-  const byAgent =
-    receipt.approvedBy.kind === 'agent' ||
-    receipt.approvedVia === 'agent_tool' ||
-    receipt.approvedVia === 'trusted_agent';
+  const byAgent = receipt.approvedBy.kind === 'agent' || receipt.approvedVia === 'agent_tool';
   return {
     approvedAt: receipt.approvedAt,
     approvedBy: JSON.stringify(receipt.approvedBy),
@@ -90,12 +88,20 @@ export const CLEARED_APPROVAL_RECEIPT = {
 /**
  * The receipt for work the schedule's own trusted agent re-keyed while it
  * stays live: the agent's trust setting approved it, not the person whose
- * earlier yes covered different content.
+ * earlier yes covered different content. When the schedule was waiting for a
+ * person, that approval took the person's place, so it is flagged
+ * (`flagged_origin`, fewer asks §7.1, Security's ruling); a live schedule's
+ * edit from an unmarked turn is not.
+ *
+ * @param wasPending - Whether the schedule was waiting for approval just before.
  */
-export function trustedAgentReceiptColumns() {
-  return taskApprovalReceiptColumns(
-    completeTaskApproval({ approvedBy: { kind: 'policy' }, approvedVia: 'trusted_agent' })
-  );
+export function trustedAgentReceiptColumns(wasPending = false) {
+  return {
+    ...taskApprovalReceiptColumns(
+      completeTaskApproval({ approvedBy: { kind: 'policy' }, approvedVia: 'trusted_agent' })
+    ),
+    ...(wasPending ? { flaggedOrigin: true as const } : {}),
+  };
 }
 
 /** Receipt columns for a create, with policy/created as the safe default. */

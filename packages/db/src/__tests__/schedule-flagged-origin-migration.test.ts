@@ -98,7 +98,7 @@ describe('254 schedule flagged origin migration', () => {
     expect(flaggedOf('parked-marked')).toBe(1);
     expect(flaggedOf('outsider-writer')).toBe(1);
     expect(flaggedOf('agent-approved')).toBe(1);
-    expect(flaggedOf('trusted-agent-approved')).toBe(1);
+    expect(flaggedOf('trusted-agent-approved')).toBeNull();
     expect(flaggedOf('person-approved')).toBeNull();
     expect(flaggedOf('approver-unknown')).toBeNull();
     expect(flaggedOf('clean-writer')).toBeNull();

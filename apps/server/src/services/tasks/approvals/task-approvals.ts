@@ -448,7 +448,7 @@ export class TaskApprovals {
           previousApprovalKey: null,
           // The agent's trust approved this work, not the person whose earlier
           // yes covered different content (Security Should C-1).
-          ...trustedAgentReceiptColumns(),
+          ...trustedAgentReceiptColumns(parkedMidRequest),
           // Rules a person approved for the old work never carry to new work
           // nobody reviewed (DOR-3637), whichever way the sync race went.
           ...(substitutesWork ? CLEARED_RUN_GRANTS : {}),
