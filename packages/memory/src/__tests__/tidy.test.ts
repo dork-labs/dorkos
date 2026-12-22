@@ -165,6 +165,11 @@ describe('checkTidyPlan', () => {
     ],
     ['a move to the inbox', plan({ op: 'move', id: 'm7', note: 'inbox' }), /names the inbox/],
     [
+      'a move to the pending edits',
+      plan({ op: 'move', id: 'm7', note: 'pending-edits' }),
+      /names the pending edits/,
+    ],
+    [
       'a move description shaped like a stamp',
       plan({ op: 'move', id: 'm7', note: 'steps', description: 'steps (noted in #ops' }),
       /move of m7: the description: the text carries a stamp/,

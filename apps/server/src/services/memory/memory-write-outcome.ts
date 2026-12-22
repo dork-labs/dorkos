@@ -31,6 +31,12 @@ export const MemoryWriteOutcomeSchema = z.object({
   tidyQueued: z.boolean().optional(),
   /** A DorkOS-written line about the save, such as how full memory is. */
   notice: z.string().optional(),
+  /**
+   * True when the edit was not saved but waits for the agent's next clean turn (spec
+   * `fewer-asks` §8.3); `pendingId` names it for `apply` or `drop`.
+   */
+  pending: z.boolean().optional(),
+  pendingId: z.string().optional(),
   /** Present when `saved` is false. Plain language, addressed to the caller. */
   error: z.string().optional(),
   /** Which kind of refusal, so a caller can tell a fixable one from a fact. */
@@ -45,6 +51,8 @@ export const MemoryWriteOutcomeSchema = z.object({
       'too-big',
       'io',
       'outsider-held',
+      'pending',
+      'reserved-note',
       'needs-description',
       'no-such-note',
       'notes-unsupported',

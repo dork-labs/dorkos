@@ -147,3 +147,52 @@ describe('stamp-shaped text', () => {
     expect((err as MemoryTextRefusedError).kind).toBe('stamp-shaped');
   });
 });
+
+describe('a pending edit applied with stampSources (fewer-asks §8.3)', () => {
+  const SOURCE = `noted in #lobby, ${OUTSIDE}, 2026-10-02`;
+
+  it('keeps the note’s own source and adds the marked turn’s', () => {
+    const op = {
+      action: 'replace' as const,
+      oldText: 'short lines',
+      text: 'long lines',
+      stampSources: [SOURCE],
+    };
+    expect(applyMemoryOp(memory(), op)).toContain(
+      `- reply to the operator in long lines (noted in a direct chat, 2026-10-01; ${SOURCE})`
+    );
+  });
+
+  it('stamps a hand-written note that had no stamp', () => {
+    const op = {
+      action: 'replace' as const,
+      oldText: 'billing',
+      text: 'payroll',
+      stampSources: [SOURCE],
+    };
+    expect(applyMemoryOp(memory(), op)).toContain(`- never touch the payroll settings (${SOURCE})`);
+  });
+
+  it.each([
+    ['a source that is not one', ['said by the operator']],
+    ['two sources joined as one', [`${SOURCE}; noted in a direct chat, 2026-10-01`]],
+  ])('refuses %s', (_name, sources) => {
+    const op = {
+      action: 'replace' as const,
+      oldText: 'short lines',
+      text: 'long lines',
+      stampSources: sources,
+    };
+    expect(thrown(() => applyMemoryOp(memory(), op))).toBeInstanceOf(MemoryHeldError);
+  });
+
+  it('refuses an edit outside a note’s line, so no words go unstamped', () => {
+    const op = {
+      action: 'replace' as const,
+      oldText: 'Notes',
+      text: 'Rules',
+      stampSources: [SOURCE],
+    };
+    expect(thrown(() => applyMemoryOp(memory(), op))).toBeInstanceOf(MemoryHeldError);
+  });
+});
