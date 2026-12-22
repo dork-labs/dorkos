@@ -90,7 +90,11 @@ import {
 
 import { turnReadOutsideWords } from '../turn-power/outsider-turn.js';
 import { choseFullAutonomy, recordMarkedFullAction } from '../turn-power/full-autonomy.js';
-import { HELD_IN_A_MARKED_TURN, markedTurnCardArea } from './marked-turn-holds.js';
+import {
+  HELD_IN_A_MARKED_TURN,
+  heldInMarkedTurn,
+  markedTurnCardArea,
+} from './marked-turn-holds.js';
 import { connectorWriteAnswer, type ConnectorGateFacts } from '../prompts/should-ask.js';
 export { connectorGateFacts } from '../prompts/connector-gate-facts.js';
 import type { PermissionStop } from '@dorkos/shared/agent-runtime';
@@ -590,7 +594,7 @@ export async function resolveCallPermission(
       };
     }
   }
-
+  const heldMarked = heldInMarkedTurn(action.id, { marked, strangerTurn }, request);
   const [own, ...reached] = areas.map((area, index) =>
     resolvePermission({
       area,
@@ -606,16 +610,14 @@ export async function resolveCallPermission(
             action.permissionDirectionForInput?.(request.input) !== 'narrow') ||
           isAlwaysAskingExtensionTool(action) ||
           action.alwaysAsksForInput?.(request.input) === true ||
-          (strangerTurn && HELD_IN_A_MARKED_TURN.has(action.id)))) ||
+          heldMarked)) ||
       index > 0
         ? { alwaysAsks: true }
         : {}),
       tier: action.tier,
       ...(action.consent ? { consent: action.consent } : {}),
-      // No identity: the defaults decide (spec D11), but a destructive action
-      // or a change to permissions still asks, because trust by default is for
-      // our own agents. A turn that read a stranger's words is held the same
-      // way: trust never extends to strangers.
+      // No identity: the defaults decide (spec D11), but a destructive action or a change to
+      // permissions still asks; so does a stranger's turn: trust is for our own agents.
       ...(identity ? {} : { unidentified: true }),
       ...(strangerTurn ? { strangerTurn: true } : {}),
       config,
@@ -624,9 +626,7 @@ export async function resolveCallPermission(
     })
   );
   const resolved: CallPermission = reached.reduce(stricter, own!);
-  if (resolved.state === 'ask' && strangerTurn && HELD_IN_A_MARKED_TURN.has(action.id)) {
-    resolved.forOutsideWords = true;
-  }
+  if (resolved.state === 'ask' && heldMarked) resolved.forOutsideWords = true;
   if (resolved.state === 'ask' && action.permissionDirectionForInput?.(request.input) === 'narrow')
     resolved.state = 'allowed';
   noteIfUnasked(resolved.state);

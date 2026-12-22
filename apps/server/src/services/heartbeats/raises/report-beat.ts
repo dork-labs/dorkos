@@ -89,7 +89,7 @@ export async function runReportBeat(
     triage: JSON.stringify({ rung: 'none', verdict: 'report' }),
   };
   const reader = deps.managerOf(agent.id);
-  const { mine, all, turns } = reportMaterial(deps.raises, {
+  const { mine, all, turns, beatIds } = reportMaterial(deps.raises, {
     agentId: agent.id,
     reader,
     lastReportAt: deps.store.getState(agent.id)?.lastReportAt ?? null,
@@ -130,6 +130,7 @@ export async function runReportBeat(
     },
     settle: (sessionId, ended) =>
       settleReport(deps, { agent, beatId, sessionId, reader, mine, others: all }, ended),
+    beatIds,
   };
   return runTurn(deps, ctx, track);
 }

@@ -84,7 +84,7 @@ export interface HeartbeatsWiringDeps extends DeliveryDeps {
   /** The turn port's space face a beat starts its turn through; `undefined` before startup wired it. */
   turnPort: () => SpaceTurnPort | undefined;
   /** How a beat's mark is read and a refusal it causes recorded, for its room raises. */
-  turnMarks: Pick<MarkedRaisePort, 'readOutsideWords' | 'refused'>;
+  turnMarks: Pick<MarkedRaisePort, 'readOutsideWords' | 'refused' | 'beatStartSources'>;
 }
 
 /** What the composition root keeps. */
@@ -245,7 +245,7 @@ export function startHeartbeats(deps: HeartbeatsWiringDeps): HeartbeatsHandle {
     hoursFor: () => hours(),
     gatherers: gatherersFor(db, deps.todoPromises, openWork.reader),
     todoPromises: deps.todoPromises,
-    launcher: createBeatTurnLauncher(deps.turnPort),
+    launcher: createBeatTurnLauncher(deps.turnPort, deps.turnMarks.beatStartSources),
     outbox,
     reports: { raises, managerOf, isAgent, presenceOf, nameOf },
     ownTurnRunning: (agentId) => ownTurnRunning(port, agentId),

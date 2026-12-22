@@ -94,6 +94,26 @@ export function markedTurnCardArea(
 }
 
 /**
+ * Whether a marked turn's call of an action with an area asks a person every time: a held action
+ * below Full, or, at any level, one its domain holds for these arguments (`relay_notify_user` to
+ * a chat that is not the owner's own, spec `fewer-asks` §8.2.1).
+ *
+ * @param actionId - The action's id.
+ * @param marks - Whether the turn is marked, and marked below Full.
+ * @param marks.marked - The turn read outside words.
+ * @param marks.strangerTurn - It did, in a chat not set to Full.
+ * @param call - The call's arguments and caller.
+ */
+export function heldInMarkedTurn(
+  actionId: string,
+  marks: { marked: boolean; strangerTurn: boolean },
+  call: Parameters<typeof markedHoldByInput>[1]
+): boolean {
+  if (marks.strangerTurn && HELD_IN_A_MARKED_TURN.has(actionId)) return true;
+  return marks.marked && markedHoldByInput(actionId, call) !== undefined;
+}
+
+/**
  * The chat and agent a turn-bound runtime principal names, as the spread the permission resolver
  * takes, so a call that arrives with the principal alone (the connector loopback) is read as the
  * turn it belongs to. Empty for any other caller.

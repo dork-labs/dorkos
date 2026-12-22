@@ -88,6 +88,12 @@ export const heartbeatBeats = sqliteTable(
     summary: text('summary'),
     /** The `heartbeat.beat` audit row's seq, once written. */
     auditSeq: integer('audit_seq'),
+    /**
+     * 1 when its turn read words DorkOS can't vouch for, 0 when it did not (spec `fewer-asks`
+     * §8.2.1): what it raised keeps the mark, and a later beat that reads it starts marked. NULL on
+     * a beat from before this was recorded, which counts as unknown, never as clean.
+     */
+    marked: integer('marked'),
   },
   (table) => [
     index('heartbeat_beats_agent_started_idx').on(table.agentId, table.startedAt),

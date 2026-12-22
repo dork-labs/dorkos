@@ -44,6 +44,8 @@ export interface OpenRaise {
   key: string;
   /** What it said, in one line. */
   text: string;
+  /** The beat that raised it, whose mark it keeps (spec `fewer-asks` §8.2.1). */
+  beatId: string;
 }
 
 /** What a beat prompt is built from. */

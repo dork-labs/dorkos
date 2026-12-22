@@ -252,8 +252,10 @@ function answerFor(outcome: RelayDeliveryOutcome | undefined, channel: string | 
     case 'RELAY_DISABLED':
     case 'BINDINGS_DISABLED':
     case 'NOT_OPTED_IN':
+    case 'NOT_OWNER_ALONE':
       // Unreachable from this tool: relay and bindings are checked before the
-      // pipeline is called, and `agent.note` is declared `always`, never opt-in.
+      // pipeline is called, `agent.note` is declared `always`, never opt-in, and
+      // the tool never asks for the owner's chat alone (its gate does that).
       // Answered rather than thrown, because a refusal an agent cannot parse is
       // worse than one that is merely uninformative.
       return jsonContent(

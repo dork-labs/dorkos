@@ -16,7 +16,7 @@
  *
  * @module services/notifications/channels/relay
  */
-import { resolveNotifyTarget } from '../../relay/notify-target.js';
+import { resolveNotifyTarget, targetIsOwnerAlone } from '../../relay/notify-target.js';
 import type {
   NotifyTargetBindingStore,
   NotifyTargetBindingRouter,
@@ -81,6 +81,11 @@ export interface RelayDeliveryRequest {
   fromSessionId?: string;
   /** Relay-pipeline budget for the publish itself. */
   publishBudget?: { maxHops?: number; ttl?: number; callBudgetRemaining?: number };
+  /**
+   * Send only to the owner's own one-to-one chat (`relay/notify-target.ts`), as a turn that
+   * read outside words may; any other chat answers `NOT_OWNER_ALONE` and nothing is sent.
+   */
+  onlyOwnerAlone?: boolean;
 }
 
 /** Where a notification went, or why it could not go anywhere. */
@@ -102,6 +107,7 @@ export type RelayDeliveryOutcome =
   | { ok: false; reason: 'NO_BINDING'; availableChannels: string[] }
   | { ok: false; reason: 'NO_ACTIVE_SESSIONS'; availableAdapters: string[] }
   | { ok: false; reason: 'INITIATE_NOT_ALLOWED'; bindingId: string; adapterId: string }
+  | { ok: false; reason: 'NOT_OWNER_ALONE'; adapterId: string }
   | { ok: false; reason: 'SEND_FAILED'; error: string };
 
 /**
@@ -177,6 +183,13 @@ export async function deliverOverRelay(
     return target.reason === 'NO_BINDING'
       ? { ok: false, reason: 'NO_BINDING', availableChannels: target.availableChannels }
       : { ok: false, reason: 'NO_ACTIVE_SESSIONS', availableAdapters: target.availableAdapters };
+  }
+
+  if (
+    request.onlyOwnerAlone &&
+    !targetIsOwnerAlone(target, { ...deps, bindingStore, bindingRouter })
+  ) {
+    return { ok: false, reason: 'NOT_OWNER_ALONE', adapterId: target.adapterId };
   }
 
   // The opt-in gate, asked before anything is spent: a success the operator did

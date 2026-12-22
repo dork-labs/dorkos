@@ -24,6 +24,7 @@
  * @module services/relay/notify-target
  */
 import type { AdapterBinding } from '@dorkos/shared/relay-schemas';
+import { mayApprove } from '@dorkos/relay/approver-allowlist';
 import { bindingStillBridges } from './chat-bridge/bound-subject.js';
 import { bindingAllowsInitiate } from './initiate-consent.js';
 
@@ -303,4 +304,50 @@ export function resolveNotifyTarget(agentId: string, deps: NotifyTargetDeps): No
     notifyOnTaskComplete: best.binding.notifyOnTaskComplete,
     bridged: best.bridged,
   };
+}
+
+/** The adapter list, read for each adapter's Approvers list as well as its type. */
+interface ApproverAdapters {
+  listAdapters(): Array<{ config: { id: string; type: string; config?: unknown } }>;
+}
+
+/** What the owner-alone check reads: the target's own lookups, with the Approvers lists. */
+export type OwnerAloneDeps = Omit<NotifyTargetDeps, 'adapterManager'> & {
+  adapterManager?: ApproverAdapters;
+};
+
+/**
+ * Whether a resolved target is the owner's own one-to-one chat (spec `fewer-asks` §8.2.1): a turn
+ * that read outside words may send a proactive message there unasked, and nowhere else. That is a
+ * chat its binding knows is one-to-one (`platformChatType: 'private'`), not bridged into a room,
+ * whose other end is on the connection's Approvers list (a Telegram private chat's id is the
+ * person's own). Anything not shown counts as not the owner: a group, a binding with no chat
+ * type, a Slack DM (its id names the conversation, not the person).
+ *
+ * @param target - The chat a proactive message would go to.
+ * @param deps - The bindings and adapters it was resolved from.
+ */
+export function targetIsOwnerAlone(
+  target: Extract<NotifyTarget, { ok: true }>,
+  deps: OwnerAloneDeps
+): boolean {
+  if (target.bridged) return false;
+  const binding = deps.bindingStore.getAll().find((one) => one.id === target.bindingId);
+  if (binding?.platformChatType !== 'private') return false;
+  const adapter = deps.adapterManager?.listAdapters().find((a) => a.config.id === target.adapterId);
+  const settings = adapter?.config.config as { approverAllowlist?: unknown } | undefined;
+  return mayApprove(settings?.approverAllowlist, target.chatId);
+}
+
+/**
+ * Whether a proactive message from an agent would land with the owner alone: their own chat, or,
+ * when no chat resolves, their DorkOS DM or nowhere.
+ *
+ * @param agentId - The agent sending.
+ * @param deps - The bindings and adapters, and an optional channel the call names.
+ */
+export function notifyLandsWithOwnerAlone(agentId: string, deps: OwnerAloneDeps): boolean {
+  const target = resolveNotifyTarget(agentId, deps);
+  if (!target.ok) return true;
+  return targetIsOwnerAlone(target, deps);
 }

@@ -2,48 +2,34 @@
  * Manners: how a beat's raise reaches its reader (spec `heartbeats` §9, the
  * PR 3 items).
  *
- * - **Rungs** (§9.1). `room` posts now, as the agent, through the rooms
- *   service's agent path, so room etiquette applies in full — unless the post
- *   reaches a person directly (a DM room, or a message that names a person),
- *   which waits for their hours like a `dm`. A refused room post becomes a held
- *   `dm` to the manager. `dm` goes to the agent's in-app DM with the person.
- *   `note` goes the way `relay_notify_user` goes: a bound Telegram or Slack
- *   chat, else the in-app DM. `report` joins the agent's report queue (§9.3),
- *   whoever reads it. Two words, kept apart: the *raise* rung `report` means
- *   "save it for my report"; the *delivery* rung `report` on a held row means
- *   "a chat message to another agent" (a raise to an agent, or a report whose
- *   reader is one).
- * - **Raise once, away, de-duplication** (§9.2, PR 4): a raise to a person meets
+ * - **Rungs** (§9.1). `room` posts now, as the agent, unless it reaches a
+ *   person directly (a DM room, or a named person): then it waits for their
+ *   hours like a `dm`. A refused room post becomes a held `dm` to the manager.
+ *   `dm` is the agent's in-app DM; `note` goes as `relay_notify_user` does.
+ *   The *raise* rung `report` joins the report queue (§9.3); the *delivery*
+ *   rung `report` on a held row is a chat message to another agent.
+ * - **Raise once, away, de-duplication** (§9.2): a raise to a person meets
  *   `raise-manners.ts` first, and may be moved to the report or dropped as
- *   already raised. Stepping up past an away person is not wired yet: one person
- *   per server has nobody above them (`personAbove`, DOR-2743). Each is recorded.
+ *   already raised, each recorded (stepping up past an away person: DOR-2743).
  * - **Agents have no quiet hours.** A raise whose reader is an agent (any rung
  *   but `room` and `report`) becomes a `report`-kind chat message to it at
  *   once, held as a row due now so a failed send is retried like any other.
- * - **Hours** (§9.2). A message to a person outside their working hours, or
- *   while they are away, waits for the next start of their hours unless it is
- *   `urgent`. That is the agent's own judgment carried out, not a cap: urgent
- *   goes now (P6), and every urgent raise is recorded with its text. The one
- *   ceiling is per person across all agents and every rung, room posts
- *   included: at most {@link URGENT_PER_PERSON_PER_HOUR} urgent raises reach
- *   them in any hour (`urgent-ceiling.ts`), the rest held to the first moment
- *   one fits and recorded.
- * - **Batching per agent.** When a person's held raises come due, everything
- *   due to them from one agent goes as one message. Several agents' messages
- *   due at once arrive in the same minute, one per agent; a roll-up across
- *   agents is a follow-up and nothing here claims it. A raise re-sent while its
- *   earlier version is still held replaces it — only the same raise to the same
- *   reader on the same rung, into the same room, so a DM's words never land in
- *   a channel.
- * - **Open raises** are the ones delivered to people and not yet resolved, for
- *   14 days; every beat prompt lists them (§7.2), read from the raise store
- *   (`raises/raise-store.ts`), the one place that says what is open. A report
- *   and a message to an agent are never open. `end_beat.resolved` closes them.
- * - **Delivery** runs on a one-minute tick that reads due rows only, and only
- *   while heartbeats are on. A failed delivery is retried at 1, 5, 15 and 60
- *   minutes, then dropped with a record line. Delivery is at-least-once: a row
- *   is closed after its send succeeds, so a crash between the two can send it
- *   again after a restart; within one process a row is never sent twice.
+ * - **Hours** (§9.2). A message to a person outside their hours, or while they
+ *   are away, waits for their next start unless `urgent` (P6, recorded with its
+ *   text). Per person across agents and rungs, at most
+ *   {@link URGENT_PER_PERSON_PER_HOUR} urgent raises reach them in an hour
+ *   (`urgent-ceiling.ts`); the rest wait for the first moment one fits.
+ * - **Batching per agent.** A person's due raises from one agent go as one
+ *   message, one per agent. A raise re-sent while held replaces the same raise
+ *   to the same reader on the same rung and room.
+ * - **Open raises** are delivered to people and not yet resolved, for 14 days;
+ *   every beat prompt lists them (§7.2, `raises/raise-store.ts`).
+ * - **Marks** (spec `fewer-asks` §8.2.1). A held `room` or `note` row from a
+ *   beat that read outside words is judged again when it sends.
+ * - **Delivery** runs on a one-minute tick, only while heartbeats are on. A
+ *   failed delivery is retried at 1, 5, 15 and 60 minutes, then dropped with a
+ *   record line; a final refusal is dropped at once. At-least-once: a crash
+ *   after a send and before its close can send it again after a restart.
  *
  * @module services/heartbeats/outbox
  */
@@ -65,6 +51,7 @@ import {
 } from './raises/raise-store.js';
 import { settleReports } from './raises/report-delivery.js';
 import { deliveryTime, raiseKey, type PersonPresence } from './raises/delivery-time.js';
+import type { DeliverNote, DeliveryResult, PostToRoom } from './raises/delivery-ways.js';
 
 export { deliveryTime, raiseKey, type PersonPresence };
 
@@ -79,8 +66,7 @@ const BATCH_SEPARATOR = '\n\n';
 /** When a failed delivery is tried again, by attempt; the next failure drops it. */
 export const DELIVERY_BACKOFF_MS = [1, 5, 15, 60].map((minutes) => minutes * 60_000);
 
-/** Where a delivered message landed. */
-export type DeliveryResult = { ok: true; entryId?: string } | { ok: false; reason: string };
+export type { DeliveryResult };
 
 /** What the outbox is built from. */
 export interface OutboxDeps extends Pick<MannersDeps, 'personAbove'> {
@@ -98,12 +84,12 @@ export interface OutboxDeps extends Pick<MannersDeps, 'personAbove'> {
   presenceOf(personAccountId: string): PersonPresence;
   /** Whether a post in this room reaches a person directly: a DM, or a person named. */
   roomReachesPerson(roomId: string, text: string): boolean;
-  /** Post in a room now, as the agent. */
-  postToRoom(agent: BeatAgent, roomId: string, text: string, chatSessionId: string): DeliveryResult;
+  /** Post in a room now, as the agent (`raises/delivery-ways.ts`). */
+  postToRoom: PostToRoom;
   /** The agent's in-app DM with the person. */
   deliverDm(agent: BeatAgent, to: string, text: string): Promise<DeliveryResult>;
   /** `relay_notify_user`'s way: a bound chat, else the in-app DM. */
-  deliverNote(agent: BeatAgent, to: string, text: string): Promise<DeliveryResult>;
+  deliverNote: DeliverNote;
   /** A `report`-kind chat message to another agent. */
   sendToAgent(
     agent: BeatAgent,
@@ -609,7 +595,7 @@ export class BeatOutbox implements BeatOutboxPort {
       });
       return;
     }
-    this.retryOrDrop(agent, rows, now, result.reason);
+    this.retryOrDrop(agent, rows, now, result.reason, result.final);
   }
 
   /** Send rows by their rung. Never throws. */
@@ -620,8 +606,9 @@ export class BeatOutbox implements BeatOutboxPort {
   ): Promise<DeliveryResult> {
     const text = rows.map((row) => row.text).join(BATCH_SEPARATOR);
     try {
+      const marked = this.deps.store.beatsMark(rows.map((row) => row.beatId)) !== 'clean';
       if (first.rung === 'room' && first.roomId) {
-        return this.deps.postToRoom(agent, first.roomId, text, '');
+        return this.deps.postToRoom(agent, first.roomId, text, '', marked);
       }
       if (first.rung === 'report') {
         // From the beat chat that raised it; after a restart, today's beat chat.
@@ -630,23 +617,24 @@ export class BeatOutbox implements BeatOutboxPort {
         return await this.deps.sendToAgent(agent, chat, first.toAccount, text);
       }
       return first.rung === 'note'
-        ? await this.deps.deliverNote(agent, first.toAccount, text)
+        ? await this.deps.deliverNote(agent, first.toAccount, text, marked)
         : await this.deps.deliverDm(agent, first.toAccount, text);
     } catch (err) {
       return { ok: false, reason: err instanceof Error ? err.message : String(err) };
     }
   }
 
-  /** A failed delivery: try again later, or drop it after the last try. */
+  /** A failed delivery: try again later, or drop it after the last try or a final refusal. */
   private retryOrDrop(
     agent: BeatAgent,
     rows: HeartbeatOutboxRow[],
     now: number,
-    reason: string
+    reason: string,
+    final?: true
   ): void {
     const ids = rows.map((row) => row.id);
     const attempt = Math.max(...rows.map((row) => row.attempts)) + 1;
-    const backoff = DELIVERY_BACKOFF_MS[attempt - 1];
+    const backoff = final ? undefined : DELIVERY_BACKOFF_MS[attempt - 1];
     if (backoff !== undefined) {
       this.deps.store.failedAttempt(ids, new Date(now + backoff).toISOString());
       return;

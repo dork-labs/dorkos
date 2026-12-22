@@ -21,6 +21,7 @@ import { REPORT_KEY_PREFIX } from './raises/raise-store.js';
 import { reserveBeatChat, type CheckFreshBeatChat } from './beat-birth.js';
 import type { BeatChat } from './beat-chat.js';
 import { storedSpellings, storedSpellingsOf } from './renamed-keys.js';
+import { beatsMark, markBeat, type BeatsMark } from './raises/beat-marks.js';
 
 /** A patch to one agent's state row. */
 export type HeartbeatStatePatch = Partial<Omit<HeartbeatStateRow, 'agentId'>>;
@@ -119,12 +120,15 @@ export class HeartbeatStore {
   }
 
   /**
-   * Open a beat row.
+   * Open a beat row, unmarked until its turn or what it queued is found to be marked.
    *
    * @param beat - The new beat.
    */
   insertBeat(beat: NewBeat): void {
-    this.db.insert(heartbeatBeats).values(beat).run();
+    this.db
+      .insert(heartbeatBeats)
+      .values({ marked: 0, ...beat })
+      .run();
   }
 
   /**
@@ -135,6 +139,24 @@ export class HeartbeatStore {
    */
   finishBeat(id: string, finish: BeatFinish): void {
     this.db.update(heartbeatBeats).set(finish).where(eq(heartbeatBeats.id, id)).run();
+  }
+
+  /**
+   * Record that a beat's turn read outside words (`raises/beat-marks.ts`).
+   *
+   * @param id - The beat.
+   */
+  markBeat(id: string): void {
+    markBeat(this.db, id);
+  }
+
+  /**
+   * What these beats' turns read, together (`raises/beat-marks.ts`).
+   *
+   * @param ids - Beat ids.
+   */
+  beatsMark(ids: readonly string[]): BeatsMark {
+    return beatsMark(this.db, ids);
   }
 
   /**
