@@ -45,7 +45,10 @@ export function holdMarkedRoomRaises(
   port: MarkedRaisePort | undefined
 ): { input: EndBeatInput; leftOut: number } {
   if (!input.raises?.some((raise) => raise.rung === 'room')) return { input, leftOut: 0 };
-  if (port && !port.readOutsideWords(turn.sessionId, turn.agentPath)) return { input, leftOut: 0 };
+  // A beat with no chat to read the mark from counts as marked: unknown is never clean.
+  const clean =
+    port && turn.sessionId !== '' && !port.readOutsideWords(turn.sessionId, turn.agentPath);
+  if (clean) return { input, leftOut: 0 };
   const raises = input.raises.filter(
     (raise) => raise.rung !== 'room' || teamOnlyRoom(raise.roomId, port)
   );

@@ -90,6 +90,15 @@ describe("a marked beat's room raises (fewer asks §8.2.1)", () => {
     }
   });
 
+  it('counts a beat with no chat to read the mark from as marked', () => {
+    const held = holdMarkedRoomRaises(INPUT, { sessionId: '', agentPath: AGENT }, PORT);
+    expect(held.input.raises).toEqual([
+      { text: 'Team news.', rung: 'room', roomId: 'r-team' },
+      { text: 'For the report.', rung: 'report' },
+    ]);
+    expect(held.leftOut).toBe(1);
+  });
+
   it('leaves a clean beat’s raises as they were', async () => {
     capture();
     await beat('beat-clean', false);

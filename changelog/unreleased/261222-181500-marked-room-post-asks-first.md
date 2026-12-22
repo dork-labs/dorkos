@@ -4,6 +4,7 @@ covers:
   - "fix(heartbeats): a marked beat's room raise to a room with outsiders goes to its next report (fewer asks)"
   - "fix(heartbeats): a marked beat's room raise to a room with outsiders is left out, not moved (fewer asks)"
   - 'fix(heartbeats): a left-out room raise is recorded once end_beat is accepted, and not counted (fewer asks)'
+  - 'fix(heartbeats): a beat with no chat to read its mark from counts as marked (fewer asks)'
 ---
 
 ### Changed
