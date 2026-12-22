@@ -462,6 +462,19 @@ export default function TelemetryPage() {
         </section>
 
         <section className="space-y-4">
+          <h2 className="text-charcoal font-mono text-xl font-semibold">Deleting what was sent</h2>
+          <p className="text-warm-gray leading-relaxed">
+            Settings › Privacy & data has a <strong>Forget this install</strong> button. It gives
+            this install a new random id and asks us to delete the usage data sent under the old
+            one: its usage events, daily pings and install counts. It never deletes feedback you
+            sent, and it does not cover crash reports. It sends only the old id, only to dorkos.ai,
+            and only when you press it. Deleting can take several days or more. It is not available
+            yet for a computer that is or was linked to a DorkOS account; deleting the account
+            removes that data.
+          </p>
+        </section>
+
+        <section className="space-y-4">
           <h2 className="text-charcoal font-mono text-xl font-semibold">
             Requests that are not telemetry
           </h2>
