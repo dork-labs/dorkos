@@ -2,6 +2,7 @@
 covers:
   - 'feat(permissions): the Inbox says when a move stops your "Made by you" mark counting'
   - 'feat(permissions): confirming a mark again names each moved agent and the folder it is in now'
+  - "fix(permissions): the Now in line keeps the folder's own name whole, at the meta size"
 ---
 
 ### Added

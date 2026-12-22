@@ -5,7 +5,7 @@
  * @module features/permissions/lib/owner-made-copy
  */
 import type { OwnerMadeOrigin } from '@dorkos/shared/permissions';
-import { shortenHomePath, truncateMiddle } from '@/layers/shared/lib';
+import { shortenHomePath } from '@/layers/shared/lib';
 
 /** The switch's label on an agent's page. */
 export const OWNER_MADE_LABEL = 'Made by you';
@@ -181,13 +181,19 @@ export function ownerMadeMovedBody(count: number): string {
 }
 
 /**
- * The muted line naming where a moved agent is now: home as `~`, a long path cut
- * in the middle. {@link ownerMadeNowInFull} is its tooltip and accessible name.
+ * The muted line naming where a moved agent is now: home as `~`, and a long path
+ * cut from the middle so the folder's own name always shows whole, as
+ * `~/…/harbor-operations` (the part the person recognises). Only a name too long
+ * on its own is cut at its end, by the line's CSS. {@link ownerMadeNowInFull} is
+ * its tooltip and accessible name.
  *
  * @param folder - The agent's folder, an absolute path.
  */
 export function ownerMadeNowIn(folder: string): string {
-  return `Now in ${truncateMiddle(shortenHomePath(folder), OWNER_MADE_FOLDER_CHARS)}`;
+  const short = shortenHomePath(folder);
+  if (short.length <= OWNER_MADE_FOLDER_CHARS) return `Now in ${short}`;
+  const leaf = short.split('/').filter(Boolean).at(-1) ?? short;
+  return `Now in ${short.startsWith('~') ? '~' : ''}/…/${leaf}`;
 }
 
 /**

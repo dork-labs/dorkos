@@ -159,10 +159,7 @@ export function OwnerMadeFolderLine({ folder, className }: { folder: string; cla
     // A span, not a paragraph: the line also sits inside a tick box's label.
     <span
       title={full}
-      className={cn(
-        'text-muted-foreground text-2xs block max-w-full truncate font-mono',
-        className
-      )}
+      className={cn('text-muted-foreground block max-w-full truncate font-mono text-xs', className)}
     >
       <span aria-hidden>{ownerMadeNowIn(folder)}</span>
       <span className="sr-only">{full}</span>
