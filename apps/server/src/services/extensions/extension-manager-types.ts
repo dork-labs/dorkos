@@ -20,6 +20,7 @@ import {
 } from './extension-load-policy.js';
 import type { IsolatedExtensionHost } from './isolation/isolated-host.js';
 import { allowedPlacesOf } from './isolation/place-grace.js';
+import { calledAppsView } from './isolation/called-apps.js';
 import { awaitsNextScan } from './pin/extension-content-pin.js';
 import type { RunningExtensionTools } from './agent-tools/tool-binding.js';
 
@@ -172,15 +173,20 @@ export interface TestExtensionResult {
  *   I/O.
  * @param tools - Where each declared tool stands right now
  *   (`ExtensionServerLifecycle.toolStatuses`), when it declares any.
+ * @param records - DorkOS's records of the other apps, by id: given, the
+ *   record names the apps it calls as its approval card does, so a yes from
+ *   Settings echoes what `declaredSet` compares.
  */
 export function toPublic(
   record: ExtensionRecord,
   approvals: ExtensionApprovals,
-  tools?: ExtensionToolStatus[]
+  tools?: ExtensionToolStatus[],
+  records?: Pick<ReadonlyMap<string, ExtensionRecord>, 'get'>
 ): ExtensionRecordPublic {
   const screensPaused = isScreenHalfWithheld(record, approvals);
   // The places a person allowed, plus any an old approval keeps (DOR-4282).
   const allowedSlots = allowedPlacesOf(record, approvals);
+  const calledApps = records ? calledAppsView(record, (id) => records.get(id)) : [];
   return {
     id: record.id,
     manifest: record.manifest,
@@ -208,5 +214,6 @@ export function toPublic(
     ...(tools ? { tools } : {}),
     isolation: record.isolation ?? null,
     ...(record.skillChecks ? { skills: record.skillChecks.map((skill) => ({ ...skill })) } : {}),
+    ...(calledApps.length > 0 ? { calledApps } : {}),
   };
 }
