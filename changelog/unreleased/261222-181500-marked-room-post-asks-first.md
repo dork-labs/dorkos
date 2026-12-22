@@ -6,6 +6,7 @@ covers:
   - 'fix(heartbeats): a left-out room raise is recorded once end_beat is accepted, and not counted (fewer asks)'
   - 'fix(heartbeats): a beat with no chat to read its mark from counts as marked (fewer asks)'
   - "fix(rooms): a community room turn's reply into its own room posts without a card (fewer asks)"
+  - 'fix(rooms): a moved room seat keeps what its old chat read, and a stand-in records its reply once posted (fewer asks)'
 ---
 
 ### Changed

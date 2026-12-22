@@ -175,8 +175,8 @@ function teamOnlyNow(core: RoomCore, roomId: string): boolean {
 /**
  * Whether a marked draft may still be posted for its busy room chat in a room with people outside
  * the team: by the same-room reply rule the seat's own post gets (spec `fewer-asks` §8.2.1), judged
- * on the drafting chat, now. Asked at acceptance and again when the stand-in is due; only the
- * second, which posts, writes the `own-room-reply` row.
+ * on the drafting chat, now. Asked at acceptance and again when the stand-in is due, read only;
+ * asked once more with `posting` after the post landed, to write the `own-room-reply` row.
  */
 function ownRoomDraft(handoff: RoomHandoff, posting = true): boolean {
   const { callerSessionId, agentPath } = handoff.admission;
@@ -296,7 +296,8 @@ export function postForBusySeat(
     if (paused(handoff)) return { posted: false, reason: 'it is paused.' };
     if (!owner.targetCurrent()) return { posted: false, reason: GONE };
     // Somebody outside the team joined since acceptance: the room chat alone may post it now.
-    if (scope.marked && !roomIsTeamOnly(core, handoff.roomId) && !ownRoomDraft(handoff)) {
+    const ownRoom = scope.marked === true && !roomIsTeamOnly(core, handoff.roomId);
+    if (ownRoom && !ownRoomDraft(handoff, false)) {
       recordStandInRefused(handoff);
       return { kept: true, outsideMember: true };
     }
@@ -338,6 +339,8 @@ export function postForBusySeat(
         outbox.postedBinder(handoff.id, dispatchId, entryId, owner.postedNotice)(tx, seq);
       }
     );
+    // Posted by the same-room reply rule: on the record once it landed, never before.
+    if (ownRoom) ownRoomDraft(handoff);
     postedFor.set(entry.id, handoff.admission.callerSessionId);
     if (postedFor.size > POSTED_FOR_MAX) postedFor.delete(postedFor.keys().next().value!);
     return { posted: true, entryId: entry.id };
