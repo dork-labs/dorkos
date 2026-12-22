@@ -293,6 +293,8 @@ export type PublishLimits = z.infer<typeof PublishLimitsSchema>;
  *
  * - From the blob upload: `digest_mismatch` (the bytes' sha256 is not the one
  *   named), `size_mismatch`, `hash_not_in_upload`.
+ * - From commit: `blobs_missing` (the upload lists files whose bytes were
+ *   never sent; send them, then commit again).
  * - From set-ways: `one_way_per_call` (exactly one of `password` or `link`),
  *   `password_on` (asked to turn the password on while it is on; the
  *   new-password call makes a new one), `link_on` (asked to turn the password
@@ -308,6 +310,7 @@ export const PublishMalformedReasonSchema = z
     'digest_mismatch',
     'size_mismatch',
     'hash_not_in_upload',
+    'blobs_missing',
     'one_way_per_call',
     'password_on',
     'link_on',
@@ -682,8 +685,9 @@ export const PUBLISH_BLOB_CONTENT_TYPE = 'application/octet-stream' as const;
  * same case, while sharing is switched off, it answers `501` `sharing_off`
  * ({@link PUBLISH_SHARING_OFF}); an update to a page with no way in still
  * works. `expectDigest` is {@link publishListDigest} of step one's list; when the
- * upload's files no longer match it, the commit answers `source_changed`. An
- * update carries `expect`.
+ * upload's files no longer match it, the commit answers `source_changed`. When
+ * a listed file's bytes were never sent, it answers `malformed_request`
+ * `blobs_missing`. An update carries `expect`.
  */
 export const PublishCommitRequestSchema = z
   .object({
