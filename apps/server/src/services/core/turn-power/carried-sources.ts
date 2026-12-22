@@ -23,8 +23,9 @@
  * In memory only. A restart forgets every set and every verdict, which reads as unrecorded.
  *
  * Not here yet: a sender that read only trusted sources giving no hold (part c, after the trusted
- * sources core), and DorkOS reads passing on the sources of what they return (§8.2.1). Both add
- * sources or trust at two seams: `sendingChatSources` and {@link startSourcesOf}.
+ * sources core), at two seams: `sendingChatSources` and {@link startSourcesOf}. DorkOS reads of a
+ * chat pass on the sources of what they return (§8.2.1, `chatReadSources`), so a chat that read
+ * another chat carries that chat's sources here, not an unknown one.
  *
  * @module services/core/turn-power/carried-sources
  */

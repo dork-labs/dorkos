@@ -7,6 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
+import { sessionMetadata, type Db } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
@@ -33,7 +34,16 @@ const ANA = {
 } as AgentIdentity;
 
 let counter = 0;
-const fresh = () => `chat-read-marks-${(counter += 1)}`;
+let db: Db;
+
+/** A chat born now, with the stored row every new chat gets, so its history reads as all seen. */
+function fresh(): string {
+  const sessionId = `chat-read-marks-${(counter += 1)}`;
+  db.insert(sessionMetadata)
+    .values({ sessionId, runtime: null, createdAt: new Date().toISOString() })
+    .run();
+  return sessionId;
+}
 
 /** Run one turn in a chat set to Full autonomy, so its level is recorded. */
 async function ranAtFull(sessionId: string) {
@@ -58,7 +68,7 @@ describe('chat_read marks the reader when the chat it read held outside words', 
   beforeEach(() => {
     resetChosenTurns();
     resetLiveOutsiderTurns();
-    const db = createTestDb();
+    db = createTestDb();
     setContinuationHoldDb(db);
     const read: ChatReadDeps = {
       store: new ChatMessageStore(db),

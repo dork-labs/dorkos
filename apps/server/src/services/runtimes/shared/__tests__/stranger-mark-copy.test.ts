@@ -39,8 +39,10 @@ describe('marked-turn copy (DOR-3858)', () => {
         "Other outside text, such as chat apps, other files and command output, mostly isn't " +
         'tracked, so treat it as untrusted and ask before you send. Listing your accounts and the ' +
         'actions each allows does not mark a turn, and neither does a scheduled run whose chat ' +
-        'never read anything from outside, or a canvas document you wrote in a clean turn. Start ' +
-        'new work in a fresh chat: it carries no earlier marks.'
+        'never read anything from outside, or a canvas document you wrote in a clean turn. ' +
+        'Reading another chat, or a list of chat titles, marks a turn only by what that chat ' +
+        "read, judged the same way, so a chat of your team's own words marks nothing and one " +
+        'DorkOS has no record of marks. Start new work in a fresh chat: it carries no earlier marks.'
     );
   });
 

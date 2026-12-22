@@ -26,15 +26,18 @@ import {
   bridgedSenderVouched,
   chatHeldStrangerWords,
   chatLaunchedByBinding,
+  chatRanBefore,
   chatRecordKnown,
   lastTurnHeld,
 } from './continuation-hold.js';
 import {
   chatEverReadOutsideText,
+  chatEverTookOutsideWords,
   everSourcesOf,
   type ReadMarkSource,
 } from './live-outsider-turns.js';
 import { startSourcesOf } from './carried-sources.js';
+import { UNKNOWN_READ_SOURCE } from './mark-record/mark-source.js';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { outsideWordsDbReady, readRoomTurnWords } from './outside-words.js';
 import { marksOf } from './turn-levels.js';
@@ -83,6 +86,15 @@ export function readChatOutsideWords(
   if (marksOf(sessionId, agentPath).outsider === true) return true;
   const noted = readRoomTurnWords(sessionId);
   if (noted !== false) return noted;
+  return launchOriginWords(sessionId, markStrangerTurns);
+}
+
+/**
+ * Whether a chat's launch origin says its words are a stranger's: an outside agent's, a connected
+ * app's event, or a bridge whose sender is not vouched for; `'unreadable'` when the stored origin
+ * cannot be read once the store is wired.
+ */
+function launchOriginWords(sessionId: string, markStrangerTurns: boolean): boolean | 'unreadable' {
   try {
     const origin = runtimeRegistry.getSessionLaunchOrigin(sessionId) ?? '';
     if (origin === BRIDGED_LAUNCH_ORIGIN)
@@ -155,4 +167,32 @@ export function sendingChatSources(sessionId: string): readonly ReadMarkSource[]
     return undefined;
   }
   return sources;
+}
+
+/**
+ * The sources a read of this chat's words passes on to the reader (spec `fewer-asks` §8.2.1,
+ * option 2): a read inside DorkOS is not untrusted in its own right, it carries where the read
+ * chat's words came from. A chat that holds outside words, or took some in any earlier turn this
+ * process (a read, a stranger's message, a carried hold), passes on its ever-read set, or an
+ * unknown source when that set was not recorded (a restart, a start it cannot explain). It adds an
+ * unknown source too when it holds them for a reason no read names: a stranger on its bridge, a
+ * stranger's launch, or a stored origin that cannot be read. A chat that holds none passes on its
+ * whole ever-read set, unknown sources included: what it read from sources the owner trusts, and
+ * history this process never saw (a turn before a restart). With no set at all, a chat that ran
+ * before passes on unknown, by the evidence `openEverSources` uses. Empty only for a chat born
+ * this process whose words came from the team alone.
+ *
+ * @param chatId - The chat read, by any id it answers to.
+ */
+export function chatReadSources(chatId: string): readonly ReadMarkSource[] {
+  if (chatHoldsOutsideText(chatId) || chatEverTookOutsideWords(primaryOf(chatId))) {
+    const sources = sendingChatSources(chatId);
+    const unnamed =
+      sources === undefined ||
+      chatHeldStrangerWords(chatId) ||
+      launchOriginWords(chatId, env.DORKOS_MARK_STRANGER_TURNS) !== false;
+    return unnamed ? [...(sources ?? []), UNKNOWN_READ_SOURCE] : sources;
+  }
+  // History this process never saw is unknown, by the evidence `openEverSources` uses.
+  return everSourcesOf(primaryOf(chatId)) ?? (chatRanBefore(chatId) ? [UNKNOWN_READ_SOURCE] : []);
 }
