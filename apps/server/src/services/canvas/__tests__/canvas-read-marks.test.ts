@@ -256,6 +256,39 @@ describe('rooms.read_canvas', () => {
     expect(await readAs(await chat('reader'), document.id)).toBe(true);
   });
 
+  /** Ana puts a markdown document on the room's table through the real write path. */
+  async function writeThroughControl(writerChat: string) {
+    const written = (await registry.invoke(
+      'ui.control',
+      {
+        action: 'open_canvas',
+        content: { type: 'markdown', content: 'Plant the beans.', title: 'plan' },
+        target: { roomId },
+      },
+      asAgent(writerChat)
+    )) as { documentId: string };
+    return written.documentId;
+  }
+
+  it('reads clean after the agent wrote it through the real write path from a clean chat', async () => {
+    const documentId = await writeThroughControl(await chat('writer'));
+    expect(await readAs(await chat('reader'), documentId)).toBe(false);
+  });
+
+  it('marks once a person edits the agent’s clean document', async () => {
+    const documentId = await writeThroughControl(await chat('writer'));
+    harness.service.canvas.update(roomId, harness.human, documentId, {
+      type: 'markdown',
+      content: 'Plant the beans, then the peas.',
+    });
+    expect(await readAs(await chat('reader'), documentId)).toBe(true);
+  });
+
+  it('marks the agent’s document written through the real path from a marked chat', async () => {
+    const documentId = await writeThroughControl(await chat('writer', true));
+    expect(await readAs(await chat('reader'), documentId)).toBe(true);
+  });
+
   it('marks its own document when the boot handed in no writer check', async () => {
     setCanvasWriterHolds(undefined);
     const document = put(ana, await chat('writer'));

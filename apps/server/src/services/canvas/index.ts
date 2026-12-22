@@ -26,6 +26,7 @@ import { onDurableSessionRekey } from '../session/turn-identity/durable-rekey.js
 import { logger } from '../../lib/logger.js';
 import { CanvasService } from './canvas-service.js';
 import { sessionScope } from './scopes.js';
+import { forgetCanvasWrite } from './canvas-read-marks.js';
 
 export {
   CanvasDocumentStore,
@@ -100,6 +101,8 @@ let active: CanvasService | null = null;
  */
 export function setCanvasService(service: CanvasService): void {
   active = service;
+  // Every way a document leaves the table (a person's close, eviction) forgets its clean write.
+  service.onRemoved((scope, documentId) => forgetCanvasWrite(scope, documentId));
 }
 
 /**

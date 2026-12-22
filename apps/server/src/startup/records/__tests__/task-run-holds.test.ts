@@ -77,12 +77,46 @@ describe('a scheduled run, by its own turns', () => {
     expect(taskRunHoldsOutsideText(runAround('chat-marked', at))).toBe(true);
   });
 
-  it('keeps holding after a later clean turn in the same chat, which reads clean alone', () => {
+  it('keeps a marked run holding after a later clean turn in the same chat', () => {
     const marked = endedTurn('chat-sticky', MARKED);
-    // The next run of a sticky schedule, or a person's own message, an hour later.
-    const later = endedTurn('chat-sticky', CLEAN, NOW + 3_600_000);
+    // A person's own clean message, an hour later, never clears it.
+    endedTurn('chat-sticky', CLEAN, NOW + 3_600_000);
     expect(taskRunHoldsOutsideText(runAround('chat-sticky', marked))).toBe(true);
-    expect(taskRunHoldsOutsideText(runAround('chat-sticky', later))).toBe(false);
+  });
+
+  it("holds a sticky schedule's clean next run, whose context still has the earlier run's read", () => {
+    endedTurn('chat-sticky-next', MARKED);
+    const next = endedTurn('chat-sticky-next', CLEAN, NOW + 3_600_000);
+    expect(taskRunHoldsOutsideText(runAround('chat-sticky-next', next))).toBe(true);
+  });
+
+  it('reads a later run clean when every turn of its chat so far ended clean', () => {
+    endedTurn('chat-all-clean', CLEAN);
+    const next = endedTurn('chat-all-clean', CLEAN, NOW + 3_600_000);
+    expect(taskRunHoldsOutsideText(runAround('chat-all-clean', next))).toBe(false);
+  });
+
+  it('holds when a marked first turn was recorded just before the run row started', () => {
+    const first = endedTurn('chat-early', MARKED, NOW - 2_000);
+    const later = endedTurn('chat-early', CLEAN, NOW + 5_000);
+    // The run row's own start lands after its first turn's record.
+    const run = {
+      sessionId: 'chat-early',
+      startedAt: new Date(NOW).toISOString(),
+      finishedAt: later,
+    };
+    expect(Date.parse(first)).toBeLessThan(Date.parse(run.startedAt));
+    expect(taskRunHoldsOutsideText(run)).toBe(true);
+  });
+
+  it('compares times, not strings, so a run row in another ISO form still finds its turns', () => {
+    const at = endedTurn('chat-form', MARKED);
+    const run = {
+      sessionId: 'chat-form',
+      startedAt: new Date(Date.parse(at) - 1_000).toISOString().replace('Z', '+00:00'),
+      finishedAt: new Date(Date.parse(at) + 1_000).toISOString().replace('Z', '+00:00'),
+    };
+    expect(taskRunHoldsOutsideText(run)).toBe(true);
   });
 
   it.each([

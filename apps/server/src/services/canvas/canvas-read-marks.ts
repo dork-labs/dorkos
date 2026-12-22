@@ -91,6 +91,16 @@ export function noteCanvasWrite(write: {
   else cleanWrites.set(key, { writer: write.writer, rev: write.rev });
 }
 
+/**
+ * Forget a document's recorded write, when it leaves the table by any path.
+ *
+ * @param scope - The document's canvas scope.
+ * @param documentId - The document.
+ */
+export function forgetCanvasWrite(scope: string, documentId: string): void {
+  cleanWrites.delete(keyOf(scope, documentId));
+}
+
 /** Whether content shows something from a web address. */
 function showsRemote(content: UiCanvasContent): boolean {
   if (PAGE_KINDS.has(content.type)) return true;

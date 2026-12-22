@@ -294,10 +294,12 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'marketplace.prune_cache': 'local',
   'marketplace.review_held_back': 'local',
   'connectors.list_granted_connections': 'local',
-  // DorkOS's own pinned operation revisions and their input schemas, from stored rows, and its own
-  // error text (fewer-asks §6). Its field set is pinned in `operations-list-marks.test.ts`: a field that
-  // carries an account's content (a label, a workspace, an item) must mark again.
-  'connectors.list_granted_operations': 'local',
+  // DorkOS's own pinned operation revisions, from stored rows, with each input schema reduced to
+  // its structure so no publisher's words remain, and its own error text (fewer-asks §6). It marks
+  // itself when a name or enum value could still carry words
+  // (`connectors/execution/operations-list/structural-schema.ts`). Its field set is pinned in
+  // `operations-list-marks.test.ts`: a field that carries an account's content must mark again.
+  'connectors.list_granted_operations': 'self',
   'connectors.request_connection': 'local',
   'connectors.get_connection_request': 'local',
   'connectors.narrow_own_access': 'local',

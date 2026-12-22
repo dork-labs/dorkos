@@ -71,8 +71,8 @@ const OUTSIDE_READS =
  */
 const OWN_WORDS =
   ' Listing your accounts and the actions each allows does not mark a turn, and neither does a ' +
-  'run that read nothing from outside or a canvas document you wrote in a clean turn. Start new ' +
-  'work in a fresh chat: it carries no earlier marks.';
+  'scheduled run whose chat never read anything from outside, or a canvas document you wrote in a ' +
+  'clean turn. Start new work in a fresh chat: it carries no earlier marks.';
 
 /**
  * What a connected-app write or destructive call's agent is told (DOR-3683), as
