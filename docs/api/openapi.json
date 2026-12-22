@@ -101629,7 +101629,7 @@
           "Page"
         ],
         "summary": "Let an email address or domain open a published page",
-        "description": "**Preview.** This operation may change in any release.\n\nLet one email address, or anyone with mail at one domain, open a published page. They sign in with that address. Stop with page_unshare.",
+        "description": "**Preview.** This operation may change in any release.\n\nLet one email address, or anyone with mail at one domain, open a published page. They sign in with that address. Nothing takes one entry off yet: page_unshare stops every way in at once.",
         "parameters": [
           {
             "schema": {

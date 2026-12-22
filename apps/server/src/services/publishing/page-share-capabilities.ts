@@ -293,14 +293,17 @@ export const pageShareLinkCapability = defineCapability({
 /**
  * `page.list_add`: let one email address, or anyone at one domain, open the
  * page. The row names the kind added, never the address: an agent reads the
- * audit log, and a page's list is answered only to a person.
+ * audit log, and a page's list is answered only to a person. The card in a
+ * marked turn does name the address, because who gets in is the person's
+ * decision; it is the one entry the asking turn already holds.
  */
 export const pageListAddCapability = defineCapability({
   id: 'page.list_add',
   title: 'Let an email address or domain open a published page',
   description:
     'Let one email address, or anyone with mail at one domain, open a published page. ' +
-    'They sign in with that address. Stop with page_unshare.',
+    'They sign in with that address. Nothing takes one entry off yet: page_unshare ' +
+    'stops every way in at once.',
   tier: 'act',
   area: 'pages',
   input: PageListAddInputSchema,
@@ -316,18 +319,24 @@ export const pageListAddCapability = defineCapability({
   invoke: async (deps, { pageId, add }, context) => {
     const publishing = publishingDepsOf(deps);
     mayShare(publishing, context);
+    // How long the list was as last read, so an entry already on it leaves no row.
+    let before = 0;
     const answer = await withPublishClient(
       publishing,
       (client) =>
-        againstFreshPage(client, pageId, (page) =>
-          client.addListEntry(pageId, add, publishExpectOf(page))
-        ),
+        againstFreshPage(client, pageId, (page) => {
+          before = page.list.length;
+          return client.addListEntry(pageId, add, publishExpectOf(page));
+        }),
       'pages:share'
     );
     // The service keeps an entry in lower case; answer it as kept.
     const added = answer.page.list.find(
       (entry) => entry.kind === add.kind && entry.value === add.value.toLowerCase()
     ) ?? { kind: add.kind, value: add.value.toLowerCase() };
+    if (answer.page.list.length === before) {
+      return { page: pageRowOf(answer.page), added };
+    }
     recordPageAudit(publishing, context, {
       action: 'page.shared',
       operation: 'modify',

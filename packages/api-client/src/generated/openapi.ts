@@ -5544,7 +5544,7 @@ export interface paths {
          * Let an email address or domain open a published page
          * @description **Preview.** This operation may change in any release.
          *
-         *     Let one email address, or anyone with mail at one domain, open a published page. They sign in with that address. Stop with page_unshare.
+         *     Let one email address, or anyone with mail at one domain, open a published page. They sign in with that address. Nothing takes one entry off yet: page_unshare stops every way in at once.
          */
         post: operations["page.list_add"];
         delete?: never;

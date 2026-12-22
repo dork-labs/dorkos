@@ -64,7 +64,8 @@ export const PUBLISHING_SENTENCES = {
   publicSuffix: 'That’s a whole web ending, not one domain. Name the domain itself.',
   publicMailProvider: 'That’s a public email service. Add one address there instead.',
   domainRefused: 'That domain can’t go on a list. Add one address there instead.',
-  listFull: 'This page’s list is full. Take someone off it first.',
+  listFull: 'This page’s list is full. Nobody more can be added.',
+  listDomainsFull: 'This page has all the domains it can hold. Add single addresses instead.',
 } as const;
 
 /** How long a caller waits after DorkOS Publish did not answer. */
@@ -126,7 +127,7 @@ export const PUBLISHING_TOOL_REFUSALS: Readonly<Record<string, PublishingToolRef
   PAGE_PUBLISH_LIMIT: {
     code: 'publish_limit',
     detail: PUBLISHING_SENTENCES.publishLimit,
-    alsoSays: [PUBLISHING_SENTENCES.listFull],
+    alsoSays: [PUBLISHING_SENTENCES.listFull, PUBLISHING_SENTENCES.listDomainsFull],
     extensions: membersBy(PublishLimitProblemSchema),
   },
   PUBLISHING_UNREACHABLE: {
@@ -365,12 +366,13 @@ export function serviceRefusal(error: unknown): unknown {
     case 'not_publishable':
       return notPublishable(reason ?? 'refused', path);
     case 'publish_limit': {
-      const full = limit === 'list_entries' || limit === 'list_domains';
-      return refuse(
-        'PAGE_PUBLISH_LIMIT',
-        full ? PUBLISHING_SENTENCES.listFull : PUBLISHING_SENTENCES.publishLimit,
-        { limit: limit ?? 'unknown', max: max ?? 0 }
-      );
+      const sentence =
+        limit === 'list_entries'
+          ? PUBLISHING_SENTENCES.listFull
+          : limit === 'list_domains'
+            ? PUBLISHING_SENTENCES.listDomainsFull
+            : PUBLISHING_SENTENCES.publishLimit;
+      return refuse('PAGE_PUBLISH_LIMIT', sentence, { limit: limit ?? 'unknown', max: max ?? 0 });
     }
     case 'malformed_request': {
       // The reasons a person can act on; the rest are this app's own mistakes.

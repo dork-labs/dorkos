@@ -38,7 +38,8 @@ function When({ at }: { at: string }) {
 
 /**
  * One page in full (step 5, level with the account site): its link, who can
- * open it, the addresses on its list and a way to add one, its versions, and who opened it. A link
+ * open it, the addresses on its list and a way to add one, its versions, and
+ * who opened it. A link
  * or password opener is never named. Read only while the dialog is open.
  */
 export function PageDetailsDialog({ page, open, onOpenChange }: PageDetailsDialogProps) {

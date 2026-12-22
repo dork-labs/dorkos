@@ -106,6 +106,14 @@ describe('adding someone to a page`s list', () => {
     expect(added).toMatchObject({ added: ACME, notice: 'anyone_at_domain' });
   });
 
+  it('records nothing for an entry already on the list', async () => {
+    const pageId = await aPage();
+    ran(await h.call('page.list_add', { pageId, add: ACME }, AS_MAYA));
+    const again = ran(await h.call('page.list_add', { pageId, add: ACME }, AS_MAYA));
+    expect(again.added).toEqual(ACME);
+    expect(h.audits.filter((a) => a.input.action === 'page.shared')).toHaveLength(1);
+  });
+
   it('reads the page again and sends once more when it changed meanwhile, but not twice', async () => {
     const pageId = await aPage();
     changesBeforeAdd = 1;
@@ -154,14 +162,23 @@ describe('the refusals, in a person`s words', () => {
     expect(toolRefusalProblem(payload)).toMatchObject({ code: 'invalid_request', detail });
   });
 
-  it('says a full list is full', async () => {
-    h.build({ limits: { listEntries: 1 } });
+  it('says a full list is full, and a list with all its domains says so', async () => {
+    h.build({ limits: { listEntries: 2, listDomains: 1 } });
     const pageId = await aPage();
-    ran(await h.call('page.list_add', { pageId, add: ROBIN }, AS_MAYA));
-    const payload = refused(await h.call('page.list_add', { pageId, add: ACME }, AS_MAYA));
-    expect(toolRefusalProblem(payload)).toMatchObject({
+    ran(await h.call('page.list_add', { pageId, add: ACME }, AS_MAYA));
+    const other = { kind: 'domain', value: 'other.example' };
+    const domains = refused(await h.call('page.list_add', { pageId, add: other }, AS_MAYA));
+    expect(toolRefusalProblem(domains)).toMatchObject({
       code: 'publish_limit',
-      detail: 'This page’s list is full. Take someone off it first.',
+      detail: 'This page has all the domains it can hold. Add single addresses instead.',
+      limit: 'list_domains',
+    });
+    ran(await h.call('page.list_add', { pageId, add: ROBIN }, AS_MAYA));
+    const sam = { kind: 'address', value: 'sam@other.example' };
+    const full = refused(await h.call('page.list_add', { pageId, add: sam }, AS_MAYA));
+    expect(toolRefusalProblem(full)).toMatchObject({
+      code: 'publish_limit',
+      detail: 'This page’s list is full. Nobody more can be added.',
       limit: 'list_entries',
     });
   });

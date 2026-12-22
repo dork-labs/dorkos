@@ -73,7 +73,9 @@ describe('adding someone to a page`s list', () => {
     setup(vi.fn().mockRejectedValue(refusal));
     await user.type(screen.getByLabelText('Add someone'), 'mail.example');
     await user.click(screen.getByRole('button', { name: 'Add' }));
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'That’s a public email service. Add one address there instead.'
+    );
     expect(screen.getByLabelText('Add someone')).toHaveValue('mail.example');
   });
 
