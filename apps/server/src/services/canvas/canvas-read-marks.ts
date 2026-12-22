@@ -66,6 +66,7 @@ export function setCanvasWriterHolds(next: ((sessionId: string) => boolean) | un
  * @param write.rev - The version the write produced.
  * @param write.writer - The writing author id, as the document records it.
  * @param write.sessionId - The writing chat, from the verified caller.
+ * @param write.action - The canvas verb: a close forgets the document.
  */
 export function noteCanvasWrite(write: {
   scope: string;
@@ -73,8 +74,13 @@ export function noteCanvasWrite(write: {
   rev: number;
   writer: string;
   sessionId: string;
+  action: string;
 }): void {
   const key = keyOf(write.scope, write.documentId);
+  if (write.action === 'close_canvas') {
+    cleanWrites.delete(key);
+    return;
+  }
   let holds: boolean;
   try {
     holds = writerHolds === undefined || writerHolds(write.sessionId);

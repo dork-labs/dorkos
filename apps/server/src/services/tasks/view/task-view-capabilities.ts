@@ -61,7 +61,7 @@ import {
   pageInOwnOrder,
 } from '../../../lib/paging/keyset-page.js';
 import { CapabilityToolError } from '../../core/capabilities/mcp-envelope.js';
-import { withRunReadMark } from '../history/run-read-marks.js';
+import { withRunReadMark, type RunTimes } from '../history/run-read-marks.js';
 
 /** What the task reads ask, over the running Tasks service (`routes/task-view-reader.ts`). */
 export interface TaskViewReader {
@@ -91,8 +91,8 @@ export interface TaskViewReader {
   templates(): Promise<TaskTemplate[]>;
   /** What each of a schedule's connector read requests matches now, or `null` for no schedule. */
   connectorReads(taskId: string): Promise<TaskConnectorRead[] | null>;
-  /** Whether a run's words may hold outside words, by its own chat; absent, every run read marks. */
-  runHoldsOutsideText?(sessionId: string | null | undefined): boolean;
+  /** Whether a run's words may hold outside words, by its own turns; absent, every run read marks. */
+  runHoldsOutsideText?(run: RunTimes): boolean;
 }
 
 /** Set when Tasks starts; absent, the reads say Tasks is not running. */

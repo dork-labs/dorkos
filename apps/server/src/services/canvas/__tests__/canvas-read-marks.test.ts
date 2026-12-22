@@ -54,7 +54,6 @@ import {
   chatHoldsOutsideText,
   sendingChatHolds,
 } from '../../core/turn-power/chat-outside-words.js';
-import { READ_MARK } from '../../core/capabilities/dorkos-tool-reads.js';
 
 const ANA = '/agents/ana';
 const BEN = '/agents/ben';
@@ -217,6 +216,7 @@ describe('rooms.read_canvas', () => {
         rev: document.rev,
         writer: author,
         sessionId: writerChat,
+        action: 'open_canvas',
       });
     }
     return document;
@@ -261,9 +261,4 @@ describe('rooms.read_canvas', () => {
     const document = put(ana, await chat('writer'));
     expect(await readAs(await chat('reader'), document.id)).toBe(true);
   });
-});
-
-it('tags answers under the key the registry reads', () => {
-  // The canvas and tasks domains cannot import the registry's key, so they register the same one.
-  expect(READ_MARK).toBe(Symbol.for('dorkos.readMark'));
 });

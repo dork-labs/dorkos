@@ -60,7 +60,7 @@ export type DorkosToolRead = 'outside' | 'self' | 'answer' | 'local' | ReturnsOu
  * mark nothing. A registered symbol, so it never reaches the wire, and a domain that cannot import
  * this module tags its answer with the same key (`Symbol.for`).
  */
-export const READ_MARK: unique symbol = Symbol.for('dorkos.readMark') as never;
+const READ_MARK: unique symbol = Symbol.for('dorkos.readMark') as never;
 
 /** Whether any entry in `list` under `key` came from a package someone outside the team published. */
 const anyFromPackage =

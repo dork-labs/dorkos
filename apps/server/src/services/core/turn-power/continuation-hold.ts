@@ -470,35 +470,6 @@ export function lastTurnHeld(sessionId: string): boolean {
 }
 
 /**
- * A chat's stored turn hold, telling none apart from clean (fewer-asks §6): `true` when its latest
- * recorded turn was held or the record cannot be read, `false` when it ran clean, and `null` when no
- * turn is recorded or there is no database. {@link lastTurnHeld} reads none as clean on purpose
- * (DOR-3203); a reader that must fail closed on an unknown chat reads this.
- *
- * @param sessionId - The chat.
- */
-export function storedTurnHold(sessionId: string): boolean | null {
-  const key = primaryOf(sessionId);
-  const cached = written.get(key);
-  if (cached !== undefined) return cached;
-  if (!db) return null;
-  try {
-    const row = db
-      .select({ held: sessionMetadata.lastTurnHeld })
-      .from(sessionMetadata)
-      .where(eq(sessionMetadata.sessionId, key))
-      .get();
-    return row?.held ?? null;
-  } catch (err) {
-    logger.warn('[continuation-hold] could not read the stored turn hold; holding', {
-      sessionId: key,
-      err: err instanceof Error ? err.message : String(err),
-    });
-    return true;
-  }
-}
-
-/**
  * The ceiling a turn that picks a chat up on its own carries, as the spread a
  * dispatch takes: the runtime's default when the chat's latest turn was held,
  * nothing otherwise. The hold is named as a continuation's

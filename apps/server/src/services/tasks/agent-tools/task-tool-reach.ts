@@ -33,6 +33,7 @@ import type {
   resolveScheduleParkPayload,
 } from '../../notifications/emitters/schedule-park.js';
 import type { raiseStanding } from '../../notifications/standing-events.js';
+import type { RunTimes } from '../history/run-read-marks.js';
 
 /** The helpers the tasks tools call in other domains, each with its own signature. */
 export interface TaskToolReach {
@@ -67,10 +68,10 @@ export interface TaskToolReach {
   /** What a notice calls an agent DorkOS cannot name. */
   unnamedProposer: string;
   /**
-   * Whether a run's words may hold outside words, by its own chat (fewer-asks §6). Absent, every
+   * Whether a run's words may hold outside words, by its own turns (fewer-asks §6). Absent, every
    * run read marks.
    */
-  runHoldsOutsideText?: (sessionId: string | null | undefined) => boolean;
+  runHoldsOutsideText?: (run: RunTimes) => boolean;
 }
 
 /**

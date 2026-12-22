@@ -1,7 +1,8 @@
 /**
  * The run reads mark the reader only when a run they hand back may hold outside words
- * (fewer-asks §6): a clean run's summary is the team's own, a marked run's can quote what it read,
- * and a run with no stored hold, or no chat at all, fails closed and marks.
+ * (fewer-asks §6). The boot hands in the check (`startup/records/task-run-holds.ts`, tested there);
+ * here a stand-in check says which runs hold, so what is under test is that each read asks it and
+ * the registry marks from the answer. With no check handed in, every read marks.
  *
  * @vitest-environment node
  */
@@ -20,14 +21,8 @@ import {
   resetPermissionGate,
 } from '../../../core/capabilities/index.js';
 import { initPermissionGate } from '../../../core/capabilities/permission-enforcement.js';
-import { runHoldsOutsideText } from '../../../core/turn-power/chat-outside-words.js';
-import {
-  markRunningTurnOutsider,
-  marksOf,
-  recordTurnLevels,
-} from '../../../core/turn-power/turn-levels.js';
+import { marksOf, recordTurnLevels } from '../../../core/turn-power/turn-levels.js';
 import { marksHold } from '../../../core/turn-power/turn-marks.js';
-import { setContinuationHoldDb } from '../../../core/turn-power/continuation-hold.js';
 import { resetChosenTurns } from '../../../core/turn-power/full-autonomy.js';
 import { resetLiveOutsiderTurns } from '../../../core/turn-power/live-outsider-turns.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
@@ -42,6 +37,7 @@ import {
   taskViewDomain,
   type TaskViewReader,
 } from '../../view/task-view-capabilities.js';
+import type { RunTimes } from '../run-read-marks.js';
 
 const ANA_HOME = '/agents/ana';
 const ANA = { agentPath: ANA_HOME, displayName: 'Ana', createdAt: '2026-11-17T12:00:00.000Z' };
@@ -50,7 +46,10 @@ let counter = 0;
 const fresh = (name: string) => `run-read-marks-${name}-${(counter += 1)}`;
 const held = (chat: string) => marksHold(marksOf(chat, ANA_HOME));
 
-/** Run one turn in a chat set to Full autonomy, so its level and hold are recorded. */
+/** The stand-in check: a run holds when its chat's name says so. */
+const holds = (run: RunTimes) => run.sessionId?.includes('marked') ?? true;
+
+/** Run one turn in a chat set to Full autonomy, so its level is recorded. */
 async function ranAtFull(sessionId: string) {
   const runtime = recordTurnLevels(
     {
@@ -67,40 +66,33 @@ async function ranAtFull(sessionId: string) {
   }
 }
 
-/** A run of a global schedule whose own turn ran in `sessionId`. */
-function runIn(sessionId: string | null): TaskRun {
+/** A reader chat whose turn ran clean. */
+async function reader() {
+  const chat = fresh('reader');
+  await ranAtFull(chat);
+  return chat;
+}
+
+/** A run of a global schedule whose own turn ran in a chat called `chat`. */
+function runIn(chat: string): TaskRun {
   return {
     id: fresh('run'),
     scheduleId: 's-global',
     status: 'completed',
     startedAt: '2026-11-25T00:00:00.000Z',
-    finishedAt: null,
-    durationMs: null,
+    finishedAt: '2026-11-25T00:01:00.000Z',
+    durationMs: 60_000,
     outputSummary: 'Watered the garden.',
     error: null,
-    sessionId,
+    sessionId: fresh(chat),
     trigger: 'scheduled',
   } as TaskRun;
-}
-
-/** A run whose turn ran clean, and one whose turn read outside words. */
-async function cleanRun() {
-  const chat = fresh('clean');
-  await ranAtFull(chat);
-  return runIn(chat);
-}
-async function markedRun() {
-  const chat = fresh('marked');
-  await ranAtFull(chat);
-  markRunningTurnOutsider(chat, ANA_HOME, { kind: 'web', tool: 'WebFetch' });
-  return runIn(chat);
 }
 
 beforeEach(() => {
   registerEveryFolderAsHome();
   resetChosenTurns();
   resetLiveOutsiderTurns();
-  setContinuationHoldDb(createTestDb());
   vi.spyOn(eventFanOut, 'broadcast').mockImplementation(() => {});
   initCapabilityTierGate({ approvals: new ApprovalService(createTestDb()) });
   initPermissionGate({
@@ -114,7 +106,6 @@ afterEach(() => {
   resetPermissionGate();
   vi.restoreAllMocks();
   setTaskViewReader(undefined);
-  setContinuationHoldDb(undefined);
   resetChosenTurns();
   resetLiveOutsiderTurns();
   clearTestHomes();
@@ -130,76 +121,58 @@ describe('tasks.view_runs and tasks.view_run', () => {
       getRun: (id) => runs.find((run) => run.id === id) ?? null,
       agentIdOfHome: () => undefined,
       templates: async () => [],
-      // As the boot wires it (`routes/task-view-reader.ts`).
-      ...(withCheck ? { runHoldsOutsideText } : {}),
+      ...(withCheck ? { runHoldsOutsideText: holds } : {}),
     };
   }
 
   /** Read through the registry, which marks from what the answer says. */
-  async function read(id: string, input: object, reader: string) {
+  async function read(id: string, input: object) {
+    const chat = await reader();
     const registry = composeRegistry([taskViewDomain], {
       logger: { debug() {}, info() {}, warn() {}, error() {} },
     });
     await registry.invoke(id, input, {
       identity: ANA,
-      sessionId: reader,
+      sessionId: chat,
       mcpServer: 'in-session',
       retryChannel: 'mcp-argument',
     });
-    return held(reader);
+    return held(chat);
   }
 
-  it('mark every read when no run check was handed in', async () => {
-    setTaskViewReader(readerOf([await cleanRun()], false));
-    const reader = fresh('reader');
-    await ranAtFull(reader);
-    expect(await read('tasks.view_runs', {}, reader)).toBe(true);
-  });
-
   it('leave a reader unmarked after reading only clean runs', async () => {
-    const runs = [await cleanRun(), await cleanRun()];
+    const runs = [runIn('clean'), runIn('clean')];
     setTaskViewReader(readerOf(runs));
-    const reader = fresh('reader');
-    await ranAtFull(reader);
-    expect(await read('tasks.view_runs', {}, reader)).toBe(false);
-    expect(await read('tasks.view_run', { id: runs[0]!.id }, reader)).toBe(false);
+    expect(await read('tasks.view_runs', {})).toBe(false);
+    expect(await read('tasks.view_run', { id: runs[0]!.id })).toBe(false);
   });
 
-  it('mark a reader that read a marked run', async () => {
-    const runs = [await cleanRun(), await markedRun()];
+  it('mark a reader that read a run that held outside words', async () => {
+    const runs = [runIn('clean'), runIn('marked')];
     setTaskViewReader(readerOf(runs));
-    const reader = fresh('reader');
-    await ranAtFull(reader);
-    expect(await read('tasks.view_runs', {}, reader)).toBe(true);
-    const one = fresh('reader');
-    await ranAtFull(one);
-    expect(await read('tasks.view_run', { id: runs[1]!.id }, one)).toBe(true);
+    expect(await read('tasks.view_runs', {})).toBe(true);
+    expect(await read('tasks.view_run', { id: runs[1]!.id })).toBe(true);
   });
 
-  it.each([
-    ['no stored hold', () => runIn(fresh('never-ran'))],
-    ['no chat', () => runIn(null)],
-  ])('mark a reader that read a run with %s', async (_label, make) => {
-    const run = make();
-    setTaskViewReader(readerOf([run]));
-    const reader = fresh('reader');
-    await ranAtFull(reader);
-    expect(await read('tasks.view_run', { id: run.id }, reader)).toBe(true);
+  it('mark every read when no run check was handed in', async () => {
+    setTaskViewReader(readerOf([runIn('clean')], false));
+    expect(await read('tasks.view_runs', {})).toBe(true);
   });
 });
 
 describe('tasks_get_run_history', () => {
-  async function history(runs: TaskRun[], reader: string) {
+  async function history(runs: TaskRun[]) {
+    const chat = await reader();
     const deps = {
       taskStore: { listRuns: () => runs, getTask: () => ({ id: 's-global', agentId: null }) },
-      tasksReach: createTaskToolReach(),
+      tasksReach: { ...createTaskToolReach(), runHoldsOutsideText: holds },
       defaultCwd: '/tmp/test',
       dorkHome: '/tmp/test-dork-home',
     } as unknown as AgentToolDeps;
     const live = {
       eventQueue: [],
       cwd: ANA_HOME,
-      sdkSessionId: reader,
+      sdkSessionId: chat,
       permissionMode: 'bypassPermissions',
     };
     const server = composeDorkOsToolServer(deps, live);
@@ -209,21 +182,14 @@ describe('tasks_get_run_history', () => {
       }
     )._registeredTools.tasks_get_run_history!;
     await tool.handler({ schedule_id: 's-global' }, {});
-    return held(reader);
+    return held(chat);
   }
 
   it('leaves a reader unmarked after reading only clean runs', async () => {
-    const reader = fresh('reader');
-    await ranAtFull(reader);
-    expect(await history([await cleanRun()], reader)).toBe(false);
+    expect(await history([runIn('clean')])).toBe(false);
   });
 
-  it('marks a reader that read a marked run, or one with no stored hold', async () => {
-    const marked = fresh('reader');
-    await ranAtFull(marked);
-    expect(await history([await cleanRun(), await markedRun()], marked)).toBe(true);
-    const unknown = fresh('reader');
-    await ranAtFull(unknown);
-    expect(await history([runIn(fresh('never-ran'))], unknown)).toBe(true);
+  it('marks a reader that read a run that held outside words', async () => {
+    expect(await history([runIn('clean'), runIn('marked')])).toBe(true);
   });
 });

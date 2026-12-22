@@ -344,6 +344,7 @@ export async function controlUi(
       rev: applied.rev,
       writer: roomTurn.authorId,
       sessionId,
+      action: shared.action,
     });
     emitToSession(sessionId, {
       type: 'ui_command',
@@ -388,6 +389,7 @@ export async function controlUi(
         rev: applied.rev,
         writer: SESSION_AGENT_AUTHOR,
         sessionId,
+        action: command.action,
       });
       emitToSession(sessionId, { type: 'ui_command', command } as RawSessionEvent);
       return {
@@ -761,6 +763,7 @@ async function applyToTargetedRoom(input: {
       rev: applied.rev,
       writer: authorId,
       sessionId,
+      action: command.action,
     });
     // No `ui_command` event: the document went to a room, and this session's own
     // window has nothing to reveal. Every viewer of that room learns about it on
