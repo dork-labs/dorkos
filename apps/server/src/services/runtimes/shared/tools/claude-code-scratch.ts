@@ -1,16 +1,59 @@
 /**
  * Claude Code's own temp folder for a project (DOR-5236): `<temp>/claude-<uid>/<project>/`, where
- * the CLI keeps each session's background task output (`tasks/`) and scratch files
- * (`scratchpad/`). `<temp>` is `CLAUDE_CODE_TMPDIR` when set, else the system temp folder, and
- * `<project>` is the working folder with every character but a letter or digit turned into `-`.
+ * the CLI keeps each session's background task output (`<session>/tasks/<task>.output`) and
+ * scratch files (`<session>/scratchpad/`). `<temp>` is `CLAUDE_CODE_TMPDIR` when set, else the
+ * system temp folder, and `<project>` is the working folder with every character but a letter or
+ * digit turned into `-`.
  *
- * Reading a file there does not mark a turn: it is the agent's own output, and the call that made
- * it was judged when it ran.
+ * Only a task output file read there does not mark a turn (spec `fewer-asks` §8.2.1): it is the
+ * output of a call the agent ran, which was judged when it ran. The shape must match exactly; any
+ * other file in the folder, a scratch file among them, is anyone's words and stays a source, as
+ * the rest of the temp folder does. Every spelling of a path is tested, the resolved one too, so a
+ * link or a `..` out of the folder still marks.
  *
  * @module services/runtimes/shared/tools/claude-code-scratch
  */
+import { lstatSync, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+
+/** A Claude Code session id, the folder each session's files are kept under. */
+const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A background task's output file, as the CLI names it. */
+const TASK_OUTPUT = /^[A-Za-z0-9_-]{1,64}\.output$/;
+
+/**
+ * Whether an absolute path is a background task's output file in this project folder, by the
+ * CLI's exact shape: `<project>/<session id>/tasks/<task id>.output`, nothing deeper or beside it.
+ *
+ * @param absolute - The path, resolved (no `..` left in it).
+ * @param projectFolder - One of {@link claudeCodeScratchFolders}.
+ */
+export function isClaudeCodeTaskOutput(absolute: string, projectFolder: string): boolean {
+  if (!hasTaskOutputShape(absolute, projectFolder)) return false;
+  // Matched only once the path resolves: a file that is not there, or is a link, stays a source,
+  // and so does one whose folders lead elsewhere.
+  try {
+    if (!lstatSync(absolute).isFile()) return false;
+    return hasTaskOutputShape(realpathSync.native(absolute), realpathSync.native(projectFolder));
+  } catch {
+    return false;
+  }
+}
+
+/** Whether a path has the task output file's shape below a project folder, by name alone. */
+function hasTaskOutputShape(absolute: string, projectFolder: string): boolean {
+  const relative = path.relative(projectFolder, absolute);
+  if (relative === '' || path.isAbsolute(relative)) return false;
+  const parts = relative.split(path.sep);
+  return (
+    parts.length === 3 &&
+    SESSION_ID.test(parts[0]!) &&
+    parts[1] === 'tasks' &&
+    TASK_OUTPUT.test(parts[2]!)
+  );
+}
 
 /** How the CLI names a project's folder: the working folder, with non-alphanumerics as `-`. */
 function projectSlug(cwd: string): string {
