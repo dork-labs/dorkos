@@ -34,7 +34,6 @@ function createMockRelayCore(): RelayCore {
     listEndpoints: vi.fn().mockReturnValue([]),
     registerEndpoint: vi.fn().mockResolvedValue({
       subject: 'relay.test.endpoint',
-      hash: 'abc123',
       maildirPath: '/tmp/maildir/abc123',
     }),
     unregisterEndpoint: vi.fn().mockResolvedValue(true),

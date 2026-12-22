@@ -61,10 +61,6 @@ const buttonVariants = cva(
       variant: {
         primary: PRIMARY,
         secondary: SECONDARY,
-        /** @deprecated since 0.135, remove in 0.160. Use `primary`. */
-        default: PRIMARY,
-        /** @deprecated since 0.135, remove in 0.160. Use `secondary`. */
-        outline: SECONDARY,
         destructive:
           'bg-dui-destructive-fill text-dui-destructive-foreground hover:bg-dui-destructive-fill-hover aria-disabled:hover:bg-dui-destructive-fill',
         ghost:
@@ -90,9 +86,6 @@ const buttonVariants = cva(
     },
   }
 );
-
-/** The names that are on their way out, and the name each one now means. */
-const VARIANT_ALIASES = { default: 'primary', outline: 'secondary' } as const;
 
 /**
  * The button's size steps: an ordinal scale, plus a square one for icon-only.
@@ -228,7 +221,6 @@ function Button({
   ...props
 }: ButtonProps) {
   const Comp = asChild ? Slot.Root : 'button';
-  const resolvedVariant = VARIANT_ALIASES[variant as keyof typeof VARIANT_ALIASES] ?? variant;
   const resolvedSize = size ?? 'md';
   const iconOnly = resolvedSize.startsWith('icon');
   // `aria-disabled`, not `disabled`: a native disabled button drops focus to the
@@ -238,7 +230,7 @@ function Button({
   const button = (
     <Comp
       data-slot="button"
-      data-variant={resolvedVariant}
+      data-variant={variant}
       data-size={resolvedSize}
       // A real `<button>` inside a `<form>` is a SUBMIT button unless it says
       // otherwise, so `<Button onClick={…}>Cancel</Button>` in a form used to
