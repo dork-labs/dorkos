@@ -25,6 +25,12 @@ import { honoGroupListener } from './hono-group-listener.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { NETWORK_RAISE_REFUSAL } from '../../services/core/auth/sessions/network-raise-guard.js';
 import {
+  addTrustedSource,
+  configTrustedSourceStore,
+  setTrustedSourceWrites,
+} from '../../services/core/permissions/trusted-source-writes.js';
+import { personWriter } from '../../services/core/permissions/permission-history.js';
+import {
   TWO_AGENTS,
   createPermissionWorld,
 } from '../../services/core/permissions/__tests__/permission-fixtures.js';
@@ -75,7 +81,7 @@ function networkApp() {
 }
 
 describe('network-reachable hand routes', () => {
-  it('are exactly the sixteen Security ruled on (DOR-5267, DOR-4832)', () => {
+  it('are exactly the eighteen Security ruled on (DOR-5267, DOR-4832, fewer-asks 4a)', () => {
     const reachable = HAND_ROUTE_ALLOWLIST.filter(
       (entry) => entry.category === 'network-reachable'
     ).map((entry) => `${entry.method} ${entry.path}`);
@@ -102,6 +108,10 @@ describe('network-reachable hand routes', () => {
         'DELETE /api/canvas/docs/:id/routes/:routeId/grant',
         'POST /api/canvas/docs/:id/work/:batchId/replay',
         'PATCH /api/canvas/docs/:id/work/:batchId',
+        // The owner's trusted sources (fewer-asks §7.2): adding one is a raise, refused by the
+        // route from the network; removing one lowers (Security reads it at the PR's head).
+        'POST /api/permissions/trusted-sources',
+        'DELETE /api/permissions/trusted-sources/:entryId',
       ].sort()
     );
   });
@@ -131,6 +141,37 @@ describe('network-reachable hand routes', () => {
       .patch(path)
       .send({ areas: { rooms: 'blocked' }, surface: 'agent-page' });
     expect(lower.status).toBe(200);
+  });
+});
+
+describe('the trusted-source routes from the network', () => {
+  afterAll(() => setTrustedSourceWrites(undefined));
+
+  it('refuse adding a source with not_from_network, and take a removal', async () => {
+    let section: Record<string, unknown> = {};
+    setTrustedSourceWrites({
+      store: configTrustedSourceStore({
+        get: () => section,
+        set: (_key, value) => {
+          section = value as Record<string, unknown>;
+        },
+      }),
+    });
+    const app = networkApp();
+    const add = await request(app)
+      .post('/api/permissions/trusted-sources')
+      .send({ entry: { kind: 'host', host: 'docs.example.com' } });
+    expect(add.status).toBe(403);
+    expect(add.body).toMatchObject({ code: 'not_from_network', detail: NETWORK_RAISE_REFUSAL });
+
+    const { trustedSources } = await addTrustedSource(
+      { kind: 'host', host: 'docs.example.com' },
+      personWriter('local-trust')
+    );
+    const remove = await request(app).delete(
+      `/api/permissions/trusted-sources/${trustedSources[0]!.id}`
+    );
+    expect(remove.status).toBe(200);
   });
 });
 

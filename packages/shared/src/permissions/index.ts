@@ -5,10 +5,12 @@
  * @module shared/permissions
  */
 export * from './permission-schemas.js';
+export * from './trusted-source-shape.js';
 export * from './permission-areas.js';
 export * from './permission-presets.js';
 export * from './resolve-permission.js';
 export * from './permission-api-schemas.js';
+export * from './trusted-source-api-schemas.js';
 export * from './affected-agents.js';
 export * from './trust-posture.js';
 export * from './member-check.js';

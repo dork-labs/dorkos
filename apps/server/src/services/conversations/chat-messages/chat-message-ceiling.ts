@@ -68,8 +68,13 @@ function storedSource(source: ReadMarkSource): { kind: string; connectionId?: st
 /** The hold a row stores: with the sender's sources when they were recorded and fit. */
 function carriedHoldOf(sessionId: string): object {
   const sources = sendingChatSources(sessionId);
-  if (sources === undefined || sources.length > MAX_CARRIED_SOURCES) return CARRIED_HOLD;
-  return { ...CARRIED_HOLD, sources: sources.map(storedSource) };
+  if (sources === undefined) return CARRIED_HOLD;
+  // As a row stores them: seventy hosts read are one `web` source, never a bare hold.
+  const stored = [
+    ...new Map(sources.map(storedSource).map((one) => [JSON.stringify(one), one])).values(),
+  ];
+  if (stored.length > MAX_CARRIED_SOURCES) return CARRIED_HOLD;
+  return { ...CARRIED_HOLD, sources: stored };
 }
 
 /**

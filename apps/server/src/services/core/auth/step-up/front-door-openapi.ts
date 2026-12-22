@@ -88,6 +88,8 @@ export const HELD_WRITES = new Set([
   'patch /api/permissions/defaults',
   'patch /api/agents/{agentId}/permissions',
   'post /api/permissions/history/{eventId}/reversal',
+  // Trusting a source; removing one answers at once.
+  'post /api/permissions/trusted-sources',
   'put /api/extensions/{id}/enabled',
   // Raising or removing the limit; lowering it answers at once.
   'put /api/community-connections/{ref}/teammate-spend',

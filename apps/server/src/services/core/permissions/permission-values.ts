@@ -30,7 +30,11 @@ export type PermissionErrorCode =
   | 'UNKNOWN_EVENT'
   | 'NOT_UNDOABLE'
   | 'PERMISSIONS_CHANGED'
-  | 'UNDO_CONFLICT';
+  | 'UNDO_CONFLICT'
+  | 'UNKNOWN_TRUSTED_SOURCE'
+  | 'TOO_MANY_TRUSTED_SOURCES'
+  | 'TRUSTED_SOURCE_NEVER_MATCHES'
+  | 'TRUSTED_SOURCE_NOT_YET';
 
 /** A permission write the service refused, with the HTTP status that fits it. */
 export class PermissionError extends Error {

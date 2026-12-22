@@ -59,6 +59,7 @@ import * as turnStarts from './turn-start-marks.js';
 import {
   endReadMark,
   noteReadMark,
+  noteTrustedRead,
   noteUnsourcedMark,
   sessionReadOutsideText,
   startTurnReadSources,
@@ -66,7 +67,8 @@ import {
 } from './live-outsider-turns.js';
 
 import { advanceTurnSerial, aliasTurnSerial } from './turn-serials.js';
-import { recordTurnStartMarks } from './mark-record/mark-record.js';
+import { recordTurnMarked, recordTurnStartMarks } from './mark-record/mark-record.js';
+import { trustedSourceFor } from './mark-record/trusted-sources.js';
 import { noteCarriedStart } from './carried-sources.js';
 // What a launch's carried hold read from, which this seam reads at the turn's start (Fewer asks §8.2).
 export { noteCarriedLaunch } from './carried-sources.js';
@@ -379,6 +381,12 @@ export function markRunningTurn(sessionId: string, read: TurnMarks): void {
  *   agent (`live-outsider-turns`);
  * - the chat's stored hold, so a turn that picks the chat up on its own after a restart is held.
  *
+ * A read from a source the owner trusts (spec `fewer-asks` §7.2, `trusted-sources.ts`) marks
+ * nothing: it writes its `turn.marked` row with `effect: 'trusted'` and the entry that covered it,
+ * so the read still shows, and joins the chat's ever-read history, where the carried-hold check
+ * judges it against the list at that time. Each read is judged alone, so a turn that also read an
+ * untrusted source is marked by that one.
+ *
  * @param sessionId - The conversation, from the verified caller.
  * @param agentPath - The calling agent's home, from its verified identity.
  * @param source - Where the text came from, kept in memory with the read record (DOR-4794).
@@ -388,6 +396,12 @@ export function markRunningTurnOutsider(
   agentPath?: string,
   source?: ReadMarkSource
 ): void {
+  const trusted = source ? trustedSourceFor(source, { agentPath }) : undefined;
+  if (source && trusted) {
+    recordTurnMarked(primaryOf(sessionId), agentPath, source, 'trusted', trusted);
+    noteTrustedRead(primaryOf(sessionId), source);
+    return;
+  }
   const marks: TurnMarks = { outsider: true };
   for (const id of new Set([sessionId, primaryOf(sessionId)])) {
     const record = turnLevels.get(id);

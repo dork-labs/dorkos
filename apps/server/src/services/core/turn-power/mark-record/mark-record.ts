@@ -23,13 +23,47 @@
  * @module services/core/turn-power/mark-record/mark-record
  */
 import type { MessageOpts, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
+import type { TrustedSource } from '@dorkos/shared/permissions';
 import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
 import { logger } from '../../../../lib/logger.js';
 import { turnSerialOf } from '../turn-serials.js';
 import type { MarkRecordSource, MarkStartKind } from './mark-source.js';
 
-/** What a mark did: it gates today; later phases add `record-only`, `off` and `trusted`. */
-export type MarkEffect = 'gates';
+/**
+ * What a mark did: `gates` holds what the turn does next; `trusted` is a read from a source the
+ * owner trusts (spec `fewer-asks` §7.2), which did not mark the turn. Later phases add
+ * `record-only` and `off`.
+ */
+export type MarkEffect = 'gates' | 'trusted';
+
+/**
+ * The trusted source a `trusted` row names: its id and kind, and the place it matched by name (a
+ * connection, a host and its `owner/name`, a server). Never a local path.
+ */
+interface TrustedEntryFields {
+  trustedEntry: string;
+  trustedKind: TrustedSource['kind'];
+  trustedMatch?: string;
+}
+
+/** The fields a `trusted` row names its entry by. */
+function trustedEntryFields(entry: TrustedSource): TrustedEntryFields {
+  const match =
+    entry.kind === 'connection'
+      ? entry.connectionId
+      : entry.kind === 'host'
+        ? entry.path
+          ? `${entry.host}/${entry.path}`
+          : entry.host
+        : entry.kind === 'mcp-server'
+          ? entry.server
+          : undefined;
+  return {
+    trustedEntry: entry.id,
+    trustedKind: entry.kind,
+    ...(match !== undefined ? { trustedMatch: match } : {}),
+  };
+}
 
 /** How many turns' sources are remembered; the oldest is forgotten first. */
 const MEMORY = 10_000;
@@ -76,8 +110,11 @@ export interface TurnMarkedRow {
   place?: Pick<MessageOpts, 'cwd' | 'forAgent' | 'roomTurn'>;
   /** `<first session id>#<serial>`, or `null` when this process sent no turn on it. */
   turnId: string | null;
-  /** The source's checked fields, the turn id and what the mark did. */
-  markSource: MarkSourceFields & { turnId: string | null; effect: MarkEffect };
+  /** The source's checked fields, the turn id, what the mark did, and a trusted row's entry. */
+  markSource: MarkSourceFields & {
+    turnId: string | null;
+    effect: MarkEffect;
+  } & Partial<TrustedEntryFields>;
   /** One plain line saying what marked the turn. */
   summary: string;
 }
@@ -105,7 +142,10 @@ export function setTurnMarkedSink(next: TurnMarkedSink | undefined): void {
  * Session (first id) → the turn its kept keys belong to, the keys already written, and the ids of
  * the rows stored for that turn, oldest first.
  */
-const written = new Map<string, { turnId: string | null; keys: Set<string>; ids: string[] }>();
+const written = new Map<
+  string,
+  { turnId: string | null; keys: Set<string>; ids: string[]; trusted: number }
+>();
 
 /** A turn's serial → the session (first id) its rows are kept under. */
 const sessionOfSerial = new Map<string, string>();
@@ -185,8 +225,8 @@ const PLACE_WORDS: Record<string, string> = {
   'room-attachments': "a room's attachments",
 };
 
-/** One plain line saying what marked the turn. */
-function summaryOf(fields: MarkSourceFields): string {
+/** One plain line saying what marked the turn, or what a trusted read read. */
+function summaryOf(fields: MarkSourceFields, effect: MarkEffect = 'gates'): string {
   const what = ((): string => {
     switch (fields.kind) {
       case 'connector':
@@ -223,6 +263,7 @@ function summaryOf(fields: MarkSourceFields): string {
         return 'read words from a source DorkOS could not name';
     }
   })();
+  if (effect === 'trusted') return `A turn ${what}, a source you trust, so it stays unmarked.`;
   return `A turn ${what}, so DorkOS can't vouch for what it says next.`;
 }
 
@@ -234,15 +275,20 @@ function writeRow(
   sessionId: string,
   agent: RowAgent,
   source: MarkRecordSource,
-  effect: MarkEffect
+  effect: MarkEffect,
+  trusted?: TrustedSource
 ): void {
   const turnId = turnIdOf(sessionId);
   const fields = markSourceFields(source);
-  const key = recordKey(fields);
+  // A trusted read and a marking one from the same place are two rows: what each did differs.
+  const key = `${recordKey(fields)}${effect === 'trusted' ? `|trusted:${trusted?.id ?? ''}` : ''}`;
   let kept = written.get(sessionId);
-  if (!kept || kept.turnId !== turnId) kept = { turnId, keys: new Set(), ids: [] };
-  if (kept.keys.has(key) || kept.keys.size >= MAX_SOURCES_PER_TURN) return;
+  if (!kept || kept.turnId !== turnId) kept = { turnId, keys: new Set(), ids: [], trusted: 0 };
+  // Trusted reads have their own budget, so many of them never crowd out the row of one that marks.
+  const used = effect === 'trusted' ? kept.trusted : kept.keys.size - kept.trusted;
+  if (kept.keys.has(key) || used >= MAX_SOURCES_PER_TURN) return;
   kept.keys.add(key);
+  if (effect === 'trusted') kept.trusted += 1;
   remember(written, sessionId, kept);
   const serial = turnSerialOf(sessionId);
   if (serial !== undefined) remember(sessionOfSerial, String(serial), sessionId);
@@ -250,10 +296,16 @@ function writeRow(
     sessionId,
     ...agent,
     turnId,
-    markSource: { ...fields, turnId, effect },
-    summary: summaryOf(fields),
+    markSource: {
+      ...fields,
+      turnId,
+      effect,
+      ...(effect === 'trusted' && trusted ? trustedEntryFields(trusted) : {}),
+    },
+    summary: summaryOf(fields, effect),
   });
-  if (id !== undefined) kept.ids.push(id);
+  // Cards and refusals link to what marked the turn; a trusted read marked nothing.
+  if (id !== undefined && effect !== 'trusted') kept.ids.push(id);
 }
 
 /**
@@ -290,15 +342,17 @@ export function markEventsOf(sessionId: string | null | undefined): string[] {
  * @param agentPath - The agent the turn acts as, from its verified identity, when known.
  * @param source - What marked it.
  * @param effect - What the mark did.
+ * @param trusted - For a `trusted` row, the entry that covered the read.
  */
 export function recordTurnMarked(
   sessionId: string,
   agentPath: string | undefined,
   source: MarkRecordSource,
-  effect: MarkEffect = 'gates'
+  effect: MarkEffect = 'gates',
+  trusted?: TrustedSource
 ): void {
   try {
-    writeRow(sessionId, agentPath ? { agentPath } : {}, source, effect);
+    writeRow(sessionId, agentPath ? { agentPath } : {}, source, effect, trusted);
   } catch (err) {
     // The record never costs the mark: it is placed already, and stands.
     logger.debug('[mark-record] could not record a mark source', { err: String(err) });

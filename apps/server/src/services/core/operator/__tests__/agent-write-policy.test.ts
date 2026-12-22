@@ -89,6 +89,8 @@ describe('AGENT_WRITE_POLICY drift guard', () => {
         'enabledToolGroups',
         'permissions',
         'tierCeiling',
+        // Which sources stop marking its turns (spec `fewer-asks` §7.3): a person's call.
+        'trustedSources',
         // The slug every other agent addresses this one by.
         'name',
         // Which other agents this one can reach.
@@ -153,6 +155,12 @@ describe('findOperatorOnlyAgentPaths', () => {
       'permissions',
     ]);
     expect(findOperatorOnlyAgentPaths({ permissions: {} })).toEqual(['permissions']);
+  });
+
+  it('refuses trusted sources by name: a person sets them, never the agent (spec `fewer-asks` §7.3)', () => {
+    expect(
+      findOperatorOnlyAgentPaths({ trustedSources: [{ kind: 'host', host: 'x.example' }] })
+    ).toEqual(['trustedSources']);
   });
 
   it('refuses the two retired permission fields by name, whatever they carry', () => {

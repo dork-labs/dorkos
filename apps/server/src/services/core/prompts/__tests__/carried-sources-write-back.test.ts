@@ -13,7 +13,12 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import { resolveCallPermission } from '../../capabilities/permission-enforcement.js';
 import { resetChosenTurns } from '../../turn-power/full-autonomy.js';
-import { openEverSources, resetLiveOutsiderTurns } from '../../turn-power/live-outsider-turns.js';
+import {
+  everSourcesOf,
+  openEverSources,
+  resetLiveOutsiderTurns,
+} from '../../turn-power/live-outsider-turns.js';
+import { setTrustedSourcesPort } from '../../turn-power/mark-record/trusted-sources.js';
 import {
   lastTurnLevelOf,
   markRunningTurnOutsider,
@@ -184,6 +189,77 @@ describe('a carried hold that names its sources', () => {
     const worker = fresh('worker');
     await deliver(worker, [sentRow(sender)]);
     expect(await writeAsks(worker, D)).toBe(true);
+  });
+
+  // Spec `fewer-asks` §8.2.1 option 1 (M5): a trusted read joins the set as itself, and only the
+  // check decides its trust; 5b builds the pass. Here H is carried and is not C, so C still asks.
+  it('carries a trusted read as itself, so a write back to C still asks', async () => {
+    setTrustedSourcesPort({
+      list: () => [
+        {
+          kind: 'host',
+          host: 'docs.example.com',
+          id: 'ts_aaaaaaaa01',
+          addedAt: '2026-12-21T12:00:00.000Z',
+        },
+      ],
+      ownerMadeAt: (agentPath) => agentPath === LEAD.agentPath,
+    });
+    try {
+      const trustedRead = {
+        kind: 'shell-network',
+        tool: 'Bash',
+        verb: 'git clone',
+        host: 'docs.example.com',
+        soleHost: true,
+      } as const;
+      const sender = await senderThatRead(trustedRead, { kind: 'connector', connectionId: C });
+      expect(everSourcesOf(sender)).toEqual(expect.arrayContaining([trustedRead]));
+      const worker = fresh('worker');
+      await deliver(worker, [sentRow(sender)]);
+      expect(await writeAsks(worker)).toBe(true);
+    } finally {
+      setTrustedSourcesPort(undefined);
+    }
+  });
+
+  it('stores seventy hosts as one web source beside C, never a bare hold (S9)', async () => {
+    const hosts = Array.from({ length: 70 }, (_, i) => ({
+      kind: 'web' as const,
+      tool: 'WebFetch',
+      host: `site-${i}.example.com`,
+    }));
+    const sender = await senderThatRead(...hosts, { kind: 'connector', connectionId: C });
+    const bounds = [JSON.parse(sentRow(sender).ceilingJson)].flat() as {
+      carriedOutsider?: true;
+      sources?: unknown;
+    }[];
+    expect(bounds.find((bound) => bound.carriedOutsider)?.sources).toEqual(
+      expect.arrayContaining([{ kind: 'web' }, { kind: 'connector', connectionId: C }])
+    );
+    expect(
+      (bounds.find((bound) => bound.carriedOutsider)?.sources as unknown[]).filter(
+        (one) => (one as { kind: string }).kind === 'web'
+      )
+    ).toHaveLength(1);
+  });
+
+  it('keys a source by what trust reads, and holds an unknown one past the cap (S8)', async () => {
+    const sender = await senderThatRead(
+      { kind: 'web', tool: 'WebFetch', host: 'one.example.com' },
+      { kind: 'web', tool: 'web_fetch', host: 'one.example.com' }
+    );
+    expect(everSourcesOf(sender)?.filter((one) => one.kind === 'web')).toHaveLength(1);
+
+    const many = Array.from({ length: 300 }, (_, i) => ({
+      kind: 'web' as const,
+      host: `site-${i}.example.com`,
+    }));
+    const busy = await senderThatRead(...many);
+    const kept = everSourcesOf(busy) ?? [];
+    expect(kept.length).toBeLessThanOrEqual(257);
+    expect(kept.some((one) => one.kind === 'unknown')).toBe(true);
+    expect(kept).toEqual(expect.arrayContaining([many[0]]));
   });
 
   it('writes one carried row naming the sources, and nothing that was read', async () => {
