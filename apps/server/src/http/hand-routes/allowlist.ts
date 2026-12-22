@@ -626,19 +626,9 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     reason:
       'a confirm is a raise, refused from the network (network-raise-guard); waits for A5, DOR-5267',
   },
-  // The Outside text switch (fewer-asks §7.1), held with the other permission writes.
-  {
-    method: 'PUT',
-    path: '/api/permissions/outside-text',
-    category: 'network-reachable',
-    reason: 'network-reachable to tighten only, network-raise-guard; waits for A5, DOR-5267',
-  },
-  {
-    method: 'PUT',
-    path: '/api/agents/:agentId/permissions/outside-text',
-    category: 'network-reachable',
-    reason: 'network-reachable to tighten only, network-raise-guard; waits for A5, DOR-5267',
-  },
+  // The Outside text switch (fewer-asks §7.1): reachable to tighten only (network-raise-guard).
+  networkReachable('PUT', '/api/permissions/outside-text'),
+  networkReachable('PUT', '/api/agents/:agentId/permissions/outside-text'),
   networkReachable('POST', '/api/mesh/agents/:id/heartbeat'),
   networkReachable('POST', '/api/agents/lookups'),
   networkReachable('PATCH', '/api/agents/current'),
