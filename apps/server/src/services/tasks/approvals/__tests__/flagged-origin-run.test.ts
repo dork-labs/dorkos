@@ -19,7 +19,7 @@ import { TaskStore } from '../../task-store.js';
 import { taskWorkOf } from '../../schedule-permission-clamp.js';
 import type { TaskFileSync } from '../../sync/task-file-sync.js';
 import { runMarked, withRunMarks } from '../run-marks.js';
-import { toolTaskApproval, trustedAgentReceiptColumns } from '../task-approval-receipt.js';
+import { toolTaskApproval } from '../task-approval-receipt.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import {
   markRunningTurnOutsider,
@@ -136,15 +136,7 @@ describe('a schedule a marked turn made or an agent approved', () => {
     expect(store.getTask(byPerson)!.flaggedOrigin).toBeUndefined();
   });
 
-  it('is kept when the trust setting approves a waiting schedule, and not a live one', () => {
-    expect(trustedAgentReceiptColumns(true)).toMatchObject({
-      approvedVia: 'trusted_agent',
-      flaggedOrigin: true,
-    });
-    expect(trustedAgentReceiptColumns(false)).not.toHaveProperty('flaggedOrigin');
-  });
-
-  it('is kept when the trust setting re-arms a schedule a sync parked mid-request, end to end', async () => {
+  it('stays plain when the trust setting re-arms its own agent’s unmarked live edit, end to end', async () => {
     const id = await schedule('mid-request');
     store.approvals.recordApproval(id);
     db.update(pulseSchedules).set({ status: 'active' }).where(eq(pulseSchedules.id, id)).run();
@@ -172,8 +164,8 @@ describe('a schedule a marked turn made or an agent approved', () => {
     const settled = store.getTask(id)!;
     expect(settled.status).toBe('active');
     expect(settled.approvedVia).toBe('trusted_agent');
-    expect(settled.flaggedOrigin).toBe(true);
-    expect(await runReadsAPage(id)).toBe(true);
+    expect(settled.flaggedOrigin).toBeUndefined();
+    expect(await runReadsAPage(id)).toBe(false);
   });
 
   it('stays parked and kept after a marked edit, through a later clean edit', async () => {

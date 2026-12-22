@@ -6,6 +6,7 @@ covers:
   - 'feat(permissions): Off runs through the one carried-hold check; flagged schedules and outside-room posts stay kept (fewer asks 3, part B)'
   - 'feat(permissions): flag existing schedules a marked turn or an agent touched, and new agent approvals (fewer asks 3, part B)'
   - 'feat(permissions): a trust-setting approval flags a schedule only when it was waiting (fewer asks 3, part B)'
+  - 'feat(permissions): a trust-setting approval never flags a schedule (fewer asks 3, part B)'
 ---
 
 ### Added
