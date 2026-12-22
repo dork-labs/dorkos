@@ -139,9 +139,17 @@ export async function listPendingEdits(ref: AgentMemoryRef): Promise<PendingEdit
   const provider = getMemoryProvider();
   if (provider.info.id !== BUILTIN_MEMORY_PROVIDER_ID) return [];
   const snapshot = await provider.readNote(ref, MEMORY_PENDING_EDITS_NOTE);
-  if (snapshot.status !== 'present') return [];
+  return snapshot.status === 'present' ? parsePendingEdits(snapshot.content) : [];
+}
+
+/**
+ * The pending edits a `pending-edits` notes file holds, oldest first.
+ *
+ * @param content - The file as read.
+ */
+export function parsePendingEdits(content: string): PendingEdit[] {
   const edits: PendingEdit[] = [];
-  for (const line of snapshot.content.split('\n')) {
+  for (const line of content.split('\n')) {
     const parsed = parseNoteLine(line);
     // Only a line whose every source says outside words counts, whatever wrote it: applying it
     // adds those sources, so a clean one would launder the edit (condition 1).
