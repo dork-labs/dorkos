@@ -52,7 +52,10 @@ export const OWNER_MADE_PROMPT_FOOTER = 'Change this anytime in Settings › Per
 export const OWNER_MADE_PROMPT_OPEN = 'Choose';
 
 /** The chip when the server couldn't check whether a package installed the agent. */
-export const OWNER_MADE_ORIGIN_UNKNOWN = 'Couldn’t check where this came from';
+export const OWNER_MADE_ORIGIN_UNKNOWN = 'Origin unknown';
+
+/** That chip's tooltip and accessible name. */
+export const OWNER_MADE_ORIGIN_UNKNOWN_DETAIL = 'DorkOS couldn’t check where this agent came from.';
 
 /** The longest package name a chip shows before it truncates. */
 export const OWNER_MADE_PACKAGE_CHARS = 24;
@@ -88,8 +91,8 @@ export function ownerMadeAlreadyCount(dorkBot: boolean, others: number): string 
 
 /**
  * Where an agent came from, as its chip says it: "Made in DorkOS", "From
- * package: <name>", "Added from a folder", "Built in", or "Couldn't check where
- * this came from" when the server's package lookup failed.
+ * package: <name>", "Added from a folder", "Built in", or "Origin unknown"
+ * when the server's package lookup failed.
  *
  * @param origin - The agent's origin, as the server recorded it.
  * @param short - Truncate a package name at {@link OWNER_MADE_PACKAGE_CHARS}.

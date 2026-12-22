@@ -40,10 +40,11 @@ function OwnerMadeListRow({
   const visual = resolveAgentVisual({ id: agent.id, ...face });
   return (
     <li
-      className="flex min-h-12 items-center gap-3 py-2 max-md:min-h-15"
+      className="flex min-h-12 items-start gap-3 py-2 max-md:min-h-15 sm:items-center"
       data-testid={`owner-made-${agent.id}`}
     >
-      <AgentAvatar color={visual.color} emoji={visual.emoji} size="xs" />
+      {/* On a phone the chip wraps under the name: the avatar stays by the name. */}
+      <AgentAvatar color={visual.color} emoji={visual.emoji} size="xs" className="max-sm:mt-0.5" />
       <div className="min-w-0 flex-1">
         {/* Chip under the name on a phone, beside it from `sm` up. */}
         <div className="flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">

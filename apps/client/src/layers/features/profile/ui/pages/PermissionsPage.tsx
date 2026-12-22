@@ -2,7 +2,7 @@
  * Permissions — what this agent may do, where it differs from everyone else
  * (spec `agent-permissions`). The same rows Settings → Permissions shows, at
  * this agent's layer, plus the history of changes that touched it. "Made by you"
- * sits on top (spec `fewer-asks`).
+ * comes first, after any note that the rows don't apply (spec `fewer-asks`).
  *
  * @module features/profile/ui/pages/PermissionsPage
  */
@@ -24,12 +24,14 @@ export function PermissionsPage({ member }: ProfilePageContentProps) {
 
   return (
     <div className="space-y-6">
-      <OwnerMadeRow agentId={member.id} />
+      {/* The note leads, so it never reads as cancelling the switch below it. */}
       {supportsDorkTools ? null : (
         <p className="text-muted-foreground text-sm">
           This agent can’t use DorkOS tools, so these don’t apply.
         </p>
       )}
+      <OwnerMadeRow agentId={member.id} />
+
       <PermissionList scope={{ kind: 'agent', agentId: member.id }} />
       <p className="text-muted-foreground text-sm">
         {RULES_DONT_HIDE_FOLDER_FILES[0]} {RULES_DONT_HIDE_FOLDER_FILES[1]}

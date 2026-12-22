@@ -10,7 +10,7 @@ import { Info } from 'lucide-react';
 import type { OwnerMadeOrigin } from '@dorkos/shared/permissions';
 import { Badge, Tooltip, TooltipContent, TooltipTrigger } from '@/layers/shared/ui';
 import { cn } from '@/layers/shared/lib';
-import { ownerMadeOriginLabel } from '../lib/owner-made-copy';
+import { OWNER_MADE_ORIGIN_UNKNOWN_DETAIL, ownerMadeOriginLabel } from '../lib/owner-made-copy';
 import type { OwnerMadeSwitchState } from '../lib/owner-made-state';
 
 /** A name this long or longer may not fit a phone row, so it carries a tooltip. */
@@ -68,14 +68,17 @@ export function OwnerMadeAgentName({
 
 /**
  * Where an agent came from, as a neutral chip: "Made in DorkOS", "From package:
- * <name>", "Added from a folder", "Built in". A long package name
- * truncates, with the full name in a tooltip.
+ * <name>", "Added from a folder", "Built in", "Origin unknown". A long package
+ * name truncates, with the full name in a tooltip; "Origin unknown" shows its
+ * reason the same way.
  *
  * @param props.origin - The agent's origin.
  * @param props.id - Set on the chip, so a control can be described by it.
  */
 export function OwnerMadeOriginChip({ origin, id }: { origin: OwnerMadeOrigin; id?: string }) {
-  const full = ownerMadeOriginLabel(origin);
+  // "Origin unknown" always carries its reason, in a tooltip and to screen readers.
+  const full =
+    origin.kind === 'unknown' ? OWNER_MADE_ORIGIN_UNKNOWN_DETAIL : ownerMadeOriginLabel(origin);
   const short = ownerMadeOriginLabel(origin, true);
   const long = short !== full;
   return (
