@@ -6,13 +6,15 @@
  * message) never clears it. Handed to the tasks reads by the boot, which may import every domain.
  *
  * Unknown is not clean: a run with no chat, one still running, one whose window holds no turn of
- * its own, a turn with no frozen marks, and a record that cannot be read all hold.
+ * its own, a turn with no frozen marks, a chat older than its first recorded turn or with no record
+ * of when it was made, and a record that cannot be read all hold.
  *
  * @module startup/records/task-run-holds
  */
 import type { TurnMarks } from '../../services/core/turn-power/turn-marks.js';
 import { marksHold } from '../../services/core/turn-power/turn-marks.js';
 import { getRunRecord } from '../../services/runs/index.js';
+import { chatCreatedAt } from '../../services/core/turn-power/continuation-hold.js';
 
 /**
  * How long before its row's start a run's first turn may be recorded (Security's Should): the turn
@@ -49,6 +51,11 @@ export function taskRunHoldsOutsideText(run: TaskRunTimes): boolean {
     });
     const own = turns.filter((turn) => Date.parse(turn.createdAt) >= from);
     if (own.length === 0) return true;
+    // A chat older than its first recorded turn ran turns nobody recorded (an older sticky
+    // schedule's chat, from before the run record): what those read is unknown, so it holds.
+    const made = Date.parse(chatCreatedAt(sessionId) ?? '');
+    const firstTurn = Date.parse(turns[0]!.createdAt);
+    if (Number.isNaN(made) || made < firstTurn - EARLY_TURN_MS) return true;
     return turns.some((turn) => {
       const frozen = store.frozen.of(turn.id)?.frozenMarks;
       return !frozen || marksHold(JSON.parse(frozen) as TurnMarks);

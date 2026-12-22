@@ -5,7 +5,8 @@
  * @vitest-environment node
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { eq, turnRuns, type Db } from '@dorkos/db';
+import { eq, sessionMetadata, turnRuns, type Db } from '@dorkos/db';
+import { setContinuationHoldDb } from '../../../services/core/turn-power/continuation-hold.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import {
   installRunRecord,
@@ -27,8 +28,17 @@ let db: Db;
 let store: RunStore;
 let next: FrozenTurnLevel | undefined;
 
+/** Record when `chat` was made, as its first launch does. */
+function chatMade(chat: string, at: number) {
+  db.insert(sessionMetadata)
+    .values({ sessionId: chat, createdAt: new Date(at).toISOString() })
+    .onConflictDoNothing()
+    .run();
+}
+
 /** One turn of `chat` that ran and ended with `level` frozen, created at `at`. */
 function endedTurn(chat: string, level: FrozenTurnLevel | undefined, at = NOW): string {
+  chatMade(chat, at);
   next = level;
   const run = store.create({ chatKey: chat, status: 'queued', openedBy: 'caller', origin: null });
   const createdAt = new Date(at).toISOString();
@@ -56,6 +66,7 @@ const runAround = (sessionId: string, at: string) => ({
 
 beforeEach(() => {
   db = createTestDb();
+  setContinuationHoldDb(db);
   store = installRunRecord(db, {
     epoch: EPOCH,
     ownerHolds: () => true,
@@ -64,9 +75,25 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => uninstallRunRecord());
+afterEach(() => {
+  uninstallRunRecord();
+  setContinuationHoldDb(undefined);
+});
 
 describe('a scheduled run, by its own turns', () => {
+  it('holds a chat made before its first recorded turn: its early turns went unrecorded', () => {
+    // An older sticky schedule's chat, from before the run record kept turns.
+    chatMade('chat-old', NOW - 30 * 24 * 3_600_000);
+    const at = endedTurn('chat-old', CLEAN);
+    expect(taskRunHoldsOutsideText(runAround('chat-old', at))).toBe(true);
+  });
+
+  it('holds a chat with no record of when it was made', () => {
+    const at = endedTurn('chat-unmade', CLEAN);
+    db.delete(sessionMetadata).where(eq(sessionMetadata.sessionId, 'chat-unmade')).run();
+    expect(taskRunHoldsOutsideText(runAround('chat-unmade', at))).toBe(true);
+  });
+
   it('reads clean when every turn it ran ended clean', () => {
     const at = endedTurn('chat-clean', CLEAN);
     expect(taskRunHoldsOutsideText(runAround('chat-clean', at))).toBe(false);
