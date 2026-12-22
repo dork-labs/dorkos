@@ -138,10 +138,47 @@ describe("a wildcard over an agent's own folder under the home", () => {
       symlinkSync(path.join(project, 'store', 'pkg'), path.join(project, 'node_modules', `p${at}`));
     }
     expect(marks('cat **/*.md')).toBe(false);
-    symlinkSync(path.join(HOME, 'Downloads', 'dropped'), path.join(project, '.dl'));
+    mkdirSync(path.join(project, '.cache', 'dl'), { recursive: true });
     expect(marks('cat */x')).toBe(false);
-    expect(marks('cat .*/x')).toBe(true);
-    expect(marks('shopt -s dotglob; cat */x')).toBe(true);
+    // A word that only names an option sets nothing.
+    expect(marks('rg dotglob src')).toBe(false);
+    for (const command of ['shopt -s dotglob; cat */x', 'GLOBIGNORE=q; cat */x']) {
+      expect(marks(command)).toBe(true);
+    }
+    // A hidden link is judged too: a person's shell may be set to open hidden names.
+    symlinkSync(path.join(HOME, 'Downloads', 'dropped'), path.join(project, '.dl'));
+    expect(marks('cat */x')).toBe(true);
+  });
+
+  it('marks a link inside the own folder that leads into a folder of outside words in it', () => {
+    const attachments = path.join(project, '.dork', '.temp', 'room-attachments', 'r1');
+    mkdirSync(attachments, { recursive: true });
+    writeFileSync(path.join(attachments, 'x'), 'their words');
+    symlinkSync(attachments, path.join(project, 'files'));
+    expect(marks('cat */x')).toBe(true);
+    // An own folder that is the whole home, holding Downloads.
+    const nested = path.join(HOME, 'projects', `made-up-a-${path.basename(project)}`);
+    mkdirSync(nested);
+    try {
+      symlinkSync(path.join(HOME, 'Downloads', 'dropped'), path.join(nested, 'dl'));
+      const asHome = (command: string) =>
+        toolReadsOutsideText('claude-code', 'Bash', { command }, { cwd: HOME, agentHome: HOME });
+      expect(asHome(`cat projects/${path.basename(nested)}/*/x`)).toBe(true);
+    } finally {
+      rmSync(nested, { recursive: true, force: true });
+    }
+  });
+
+  it('marks zsh ***, which follows links all the way down, and a walk past its time', () => {
+    expect(marks('cat ***/x')).toBe(true);
+    const now = Date.now();
+    let calls = 0;
+    vi.spyOn(Date, 'now').mockImplementation(() => now + (calls++ > 2 ? 10_000 : 0));
+    try {
+      expect(marks('cat */x')).toBe(true);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it('marks a link that leads nowhere it can resolve', () => {

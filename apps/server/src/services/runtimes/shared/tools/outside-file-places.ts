@@ -5,10 +5,9 @@
  * (`outside-text-tools.ts`).
  *
  * Kept small on purpose. A read inside the agent's own folder or the turn's working folder does not
- * mark when that folder sits below one of these (a throwaway project under the temp folder stays
- * clean), but a Downloads folder inside a working folder of the whole home still marks. Under a
- * temp folder, where anyone can make files, that holds only for a path this user alone could have
- * written (`temp-writers.ts`). Room
+ * mark when that folder sits below one of these (a project kept under Downloads stays clean), but a
+ * Downloads folder inside a working folder of the whole home still marks. A temp folder is the
+ * exception: anyone can make files there, so an own folder under one reads as temp does. Room
  * attachments copied into an agent's tree (`PROJECTED_ATTACHMENTS_ROOT`) always mark: they are a
  * room's files wherever they land, and a search marks when such a folder is on disk below its root:
  * in the root, in the tree whose `.dork` the root is, or in an own folder. A search by `rg`,
@@ -42,7 +41,6 @@ import {
 import { linksReach, newLinkWalk } from './outside-file-links.js';
 import { pathExists } from '../../claude-code/shell-guard/shell-command.js';
 import { readScript } from './shell-script-files.js';
-import { tempRootOf, writtenOnlyByThisUser } from './temp-writers.js';
 import { wildcardLinksLeadOut } from './wildcard-links.js';
 import { physicalPaths } from './dot-dot-paths.js';
 
@@ -140,9 +138,6 @@ export function globsKeepIgnores(globs: readonly string[]): boolean {
 
 /** The fixed temp folders on a Unix-like system, in both spellings macOS uses. */
 const UNIX_TEMP_FOLDERS = ['/tmp', '/var/tmp', '/private/tmp', '/private/var/tmp'];
-
-/** How many paths under a temp folder one call checks for who wrote them; past it they mark. */
-const MAX_WRITER_CHECKS = 64;
 
 /** How many paths one call may resolve on disk; past it the call counts as reading outside words. */
 const MAX_RESOLVED = 512;
@@ -256,6 +251,7 @@ export function outsideFileTests(
   made: (folder: string) => boolean = () => false
 ): OutsideFileTests {
   const folders = outsideFileFolders();
+  const temp = new Set([os.tmpdir(), ...UNIX_TEMP_FOLDERS].flatMap(spellings));
   const ownFolders = [place.cwd, place.agentHome].filter(
     (folder): folder is string => !!folder && path.isAbsolute(folder)
   );
@@ -313,40 +309,16 @@ export function outsideFileTests(
     return out;
   };
 
-  /**
-   * Whether only this user could have written a path under a temp folder, looked up once per call
-   * and per place on disk, whichever spelling names it. `tree`: a folder is read with all below it.
-   */
-  const written = new Map<string, boolean>();
-  const ownWritten = (absolute: string, tree: boolean): boolean => {
-    const key = `${tree ? 'tree' : 'one'}\0${resolvedOnDisk(absolute) ?? absolute}`;
-    let only = written.get(key);
-    if (only === undefined) {
-      // Each look can walk a whole folder: past the cap, a path counts as someone else's.
-      only = written.size < MAX_WRITER_CHECKS && writtenOnlyByThisUser(absolute, tree);
-      written.set(key, only);
-    }
-    return only;
-  };
-
-  /**
-   * Whether one absolute spelling of a path lies in a folder of outside files. `tree`: a folder
-   * is read with everything below it (a search's root, a wildcard's base), not only named.
-   */
-  const spelledInside = (absolute: string, tree = false): boolean => {
+  /** Whether one absolute spelling of a path lies in a folder of outside files. */
+  const spelledInside = (absolute: string): boolean => {
     if (inProjectedAttachments(absolute)) return true;
     if (scratch.some((folder) => isClaudeCodeTaskOutput(absolute, folder))) return false;
     return folders.some(
       (folder) =>
         isInside(absolute, folder) &&
-        // The agent's own tree counts as its own only when it sits below this folder, and, under a
-        // temp folder, only for a path no one else could have written (`temp-writers.ts`).
-        !own.some(
-          (mine) =>
-            isBelow(mine, folder) &&
-            isInside(absolute, mine) &&
-            (tempRootOf(mine) === undefined || ownWritten(absolute, tree))
-        )
+        // The agent's own tree counts as its own only when it sits below this folder, and never
+        // below a temp folder, where anyone can make files.
+        (temp.has(folder) || !own.some((mine) => isBelow(mine, folder) && isInside(absolute, mine)))
     );
   };
 
@@ -377,16 +349,11 @@ export function outsideFileTests(
     !(walk.ignoreFiles && entry.tree !== undefined && projectionIgnored(entry.tree));
 
   /** Whether any spelling holds outside words, or, for a search, has a folder of them below. */
-  const reaches = (
-    spelled: string[] | null,
-    asRoot: boolean,
-    walk: SearchWalk,
-    tree = asRoot
-  ): boolean =>
+  const reaches = (spelled: string[] | null, asRoot: boolean, walk: SearchWalk): boolean =>
     spelled === null ||
     spelled.some(
       (absolute) =>
-        spelledInside(absolute, tree) ||
+        spelledInside(absolute) ||
         (asRoot &&
           foldersBelow(absolute).some(
             (entry) =>
@@ -446,8 +413,7 @@ export function outsideFileTests(
     if (fixed === -1) return asRoot ? rootReaches(pattern, walk) : holdsPath(pattern, true);
     // The part before the first wildcard is a real folder: where it resolves counts too.
     const base = parts.slice(0, fixed).join(path.sep) || path.sep;
-    // Read as a tree: the pattern may open anything below it.
-    if (reaches(spellingsOf(base, true), false, ENTERS_ALL, true)) return true;
+    if (holdsPath(base, true)) return true;
     const rest = parts.slice(fixed);
     const bases = spellingsOf(base, true);
     if (bases === null) return true;
@@ -461,16 +427,11 @@ export function outsideFileTests(
               patternReachesFolder(rest, path.relative(spelled, mine).split(path.sep), true)))
       )
     );
-    const stays = (real: string) => own.some((mine) => isInside(real, mine));
-    if (
-      ownReached &&
-      wildcardLinksLeadOut(base, rest, {
-        leadsOut: (real) => spelledInside(real, true),
-        stays,
-      })
-    ) {
-      return true;
-    }
+    const tests = {
+      leadsOut: spelledInside,
+      stays: (real: string) => own.some((mine) => isInside(real, mine)),
+    };
+    if (ownReached && wildcardLinksLeadOut(base, rest, tests)) return true;
     return bases.some((spelled) =>
       (asRoot ? foldersBelow(spelled) : folders.map((folder) => ({ folder }))).some((entry) => {
         if (!isBelow(entry.folder, spelled)) return false;

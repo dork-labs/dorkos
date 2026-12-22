@@ -5,6 +5,9 @@
  *
  * @vitest-environment node
  */
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { outsideTextSourceOf, shellOutsideSource } from '../outside-text-source.js';
 
@@ -48,6 +51,29 @@ describe('outsideTextSourceOf', () => {
     ['a helper OpenCode starts', 'opencode', 'task', {}, { kind: 'unknown', tool: 'task' }],
   ])('names %s', (_what, runtime, tool, input, expected) => {
     expect(outsideTextSourceOf(runtime, tool, input)).toEqual(expected);
+  });
+
+  it("names a read of the agent's own folder in a temp folder apart from other temp reads", () => {
+    const own = mkdtempSync(path.join(os.tmpdir(), 'made-up-own-'));
+    try {
+      writeFileSync(path.join(own, 'notes.md'), 'own words');
+      const read = { file_path: path.join(own, 'notes.md') };
+      expect(outsideTextSourceOf('claude-code', 'Read', read, own)).toMatchObject({
+        kind: 'file-place',
+        place: 'own-folder-in-temp',
+      });
+      expect(outsideTextSourceOf('claude-code', 'Bash', { command: 'cat notes.md' }, own)).toEqual({
+        kind: 'file-place',
+        tool: 'Bash',
+        place: 'own-folder-in-temp',
+      });
+      // A temp file outside the own folder is still a temp read.
+      expect(
+        outsideTextSourceOf('claude-code', 'Read', { file_path: '/tmp/salary-review.txt' }, own)
+      ).toMatchObject({ place: 'temp' });
+    } finally {
+      rmSync(own, { recursive: true, force: true });
+    }
   });
 
   it('names a shell command that reached the network by its first words, host and repo', () => {

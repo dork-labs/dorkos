@@ -17,7 +17,6 @@
 import { lstatSync, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { onlyThisUserWrote } from './temp-writers.js';
 
 /** A Claude Code session id, the folder each session's files are kept under. */
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,12 +39,31 @@ export function isClaudeCodeTaskOutput(absolute: string, projectFolder: string):
     if (!lstatSync(absolute).isFile()) return false;
     const real = realpathSync.native(absolute);
     const realProject = realpathSync.native(projectFolder);
-    // In a shared temp folder anyone can make `claude-<uid>` first, so the file and every folder
-    // from `claude-<uid>` down to it must be this user's alone.
-    const base = path.dirname(path.dirname(realProject));
-    return hasTaskOutputShape(real, realProject) && onlyThisUserWrote(real, base);
+    return hasTaskOutputShape(real, realProject) && onlyThisUserWrote(real, realProject);
   } catch {
     return false;
+  }
+}
+
+/**
+ * Whether only this user could have put the file there: the file and every folder from
+ * `claude-<uid>` down to it belong to this user, no folder lets anyone else write in it, and the
+ * file has no second name (a hard link to a file from elsewhere). In a shared temp folder anyone
+ * can make `claude-<uid>` first, so the name alone proves nothing.
+ *
+ * @param real - The task output file, resolved.
+ * @param realProject - The project folder it is below, resolved.
+ */
+function onlyThisUserWrote(real: string, realProject: string): boolean {
+  const uid = process.getuid?.();
+  if (uid === undefined) return false;
+  const file = lstatSync(real);
+  if (file.uid !== uid || file.nlink !== 1) return false;
+  const top = path.dirname(realProject);
+  for (let folder = path.dirname(real); ; folder = path.dirname(folder)) {
+    const stat = lstatSync(folder);
+    if (!stat.isDirectory() || stat.uid !== uid || (stat.mode & 0o022) !== 0) return false;
+    if (folder === top) return true;
   }
 }
 

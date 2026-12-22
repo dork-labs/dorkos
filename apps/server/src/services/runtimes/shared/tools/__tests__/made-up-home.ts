@@ -27,3 +27,14 @@ export function madeUpHome(folders: readonly string[] = []): { home: string; rem
   for (const folder of folders) mkdirSync(path.join(home, folder), { recursive: true });
   return { home, remove: () => rmSync(home, { recursive: true, force: true }) };
 }
+
+/**
+ * Make a project folder for a test, outside the temp folder, where an agent's own folder would
+ * read as temp does.
+ *
+ * @param prefix - The start of its name.
+ */
+export function madeUpProject(prefix: string): string {
+  mkdirSync(BASE, { recursive: true });
+  return mkdtempSync(path.join(BASE, prefix));
+}

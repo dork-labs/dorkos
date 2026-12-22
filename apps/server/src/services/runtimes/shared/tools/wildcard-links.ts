@@ -1,12 +1,12 @@
 /**
  * The links a wildcard reads through (spec `fewer-asks` §8.2.1). The shell opens `*` through a
- * link as if it were a folder, so `cat *` and its deeper forms in an agent's own folder read where a link there
- * leads. A link is judged by where it leads, part by part at the pattern's own depth; a search
- * that does not follow links never reads through one, and one that does is judged by
+ * link as if it were a folder, so `cat *` and its deeper forms in an agent's own folder read where
+ * a link there leads. A link is judged by where it leads, part by part at the pattern's own depth;
+ * a search that does not follow links never reads through one, and one that does is judged by
  * `outside-file-links.ts`.
  *
  * Errs toward marking: a name that may match counts, a link that cannot be resolved marks, and so
- * does a walk past its caps.
+ * does a walk past its caps or its time.
  *
  * @module services/runtimes/shared/tools/wildcard-links
  */
@@ -16,21 +16,25 @@ import { partMatches } from './outside-file-patterns.js';
 
 /** How many links out of the own folder one wildcard follows before it marks. */
 const MAX_LINKS = 2000;
-/** How many names one wildcard is matched against before it counts as reaching outside words. */
+/** How many names one wildcard is matched against before it marks. */
 const MAX_NAMES = 100_000;
+/** How long one wildcard's walk may take before it marks, in ms: it runs on the server's thread. */
+const MAX_WALK_MS = 250;
 
 /** How a wildcard's links are judged. */
 export interface WildcardLinkTests {
   /** Whether a resolved path holds outside words. */
   leadsOut: (real: string) => boolean;
-  /** Whether a resolved path stays inside the agent's own folder: a link there leads nowhere new. */
+  /** Whether a resolved path stays inside the agent's own folder: below it, nothing new is judged. */
   stays: (real: string) => boolean;
 }
 
 /**
  * Whether a wildcard reads through a link that leads somewhere `leadsOut` says holds outside
- * words. As both shells do, `*` and `[…]` skip names that start with a dot unless the part spells
- * it, and `**` does not recurse into a link. A link that stays in the own folder leads nowhere new.
+ * words. Every link it may open is judged by where it leads, a hidden one included, since a
+ * person's shell may be set to open hidden names; the walk goes into a hidden folder only when the
+ * pattern spells its dot. `**` does not recurse into a link but opens it once, as `*` would; zsh's
+ * `***`, which recurses through links, marks.
  *
  * @param base - The folder before the pattern's first wildcard, as written.
  * @param rest - The pattern's parts from its first wildcard on.
@@ -42,6 +46,8 @@ export function wildcardLinksLeadOut(
   tests: WildcardLinkTests
 ): boolean {
   const { leadsOut, stays } = tests;
+  if (rest.some((part) => /\*{3}/.test(part))) return true;
+  const deadline = Date.now() + MAX_WALK_MS;
   let links = 0;
   let names = 0;
   const seen = new Set<string>();
@@ -62,26 +68,27 @@ export function wildcardLinksLeadOut(
       const deep = part === '**';
       if (deep) queue.push({ folder, at: at + 1, through });
       for (const dirent of entriesIn(folder)) {
-        const name = dirent.name;
         names += 1;
-        if (names > MAX_NAMES) return true;
-        if (name.startsWith('.') && !part.startsWith('.')) continue;
+        if (names > MAX_NAMES || Date.now() > deadline) return true;
+        const name = dirent.name;
+        const hidden = name.startsWith('.') && !part.startsWith('.');
+        const link = dirent.isSymbolicLink();
+        if (hidden && !link) continue;
         // A `[…]` is not read here (classes, a leading `]`, negation): it may match any name.
         if (!deep && !part.includes('[') && !partMatches(part, name)) continue;
         let entry = path.join(folder, name);
         let isFolder = dirent.isDirectory();
         let out = false;
-        const link = dirent.isSymbolicLink();
         if (link) {
           entry = realpathSync.native(entry);
-          isFolder = statSync(entry).isDirectory();
+          if (leadsOut(entry)) return true;
           out = !stays(entry);
-          if (out) {
-            links += 1;
-            if (links > MAX_LINKS) return true;
-          }
+          if (out && (links += 1) > MAX_LINKS) return true;
+          if (hidden) continue;
+          isFolder = statSync(entry).isDirectory();
+        } else if (through && leadsOut(entry)) {
+          return true;
         }
-        if ((out || through) && leadsOut(entry)) return true;
         if (!isFolder) continue;
         // `**` does not recurse into a link: it opens it once, as `*` (bash without globstar) does.
         queue.push({ folder: entry, at: deep && !link ? at : at + 1, through: through || out });

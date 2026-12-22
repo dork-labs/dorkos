@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commandReadsOutsideText, shellCommandOf } from '../shell-outside-text.js';
 import { outsideFileTests } from '../outside-file-places.js';
 import { toolReadsOutsideText } from '../outside-text-tools.js';
+import { madeUpProject } from './made-up-home.js';
 
 const AGENT = '/agents/wren';
 const PLACE = { cwd: AGENT, agentHome: AGENT };
@@ -136,13 +137,12 @@ describe('commands that name a file in a folder of outside files mark', () => {
     expect(commandReadsOutsideText(command, PLACE)).toBe(true);
   });
 
-  it('a file inside a working folder that is itself in the temp folder does not', () => {
-    // Made on disk: under a temp folder only a folder this user alone can write counts as its own.
+  it('a file inside a working folder that is itself in the temp folder reads as temp does', () => {
     const cwd = mkdtempSync(path.join(TEMP, 'made-up-project-'));
     try {
       const place = { cwd, agentHome: cwd };
-      expect(commandReadsOutsideText(`cat ${path.join(cwd, 'notes.md')}`, place)).toBe(false);
-      expect(commandReadsOutsideText('cat notes.md', place)).toBe(false);
+      expect(commandReadsOutsideText(`cat ${path.join(cwd, 'notes.md')}`, place)).toBe(true);
+      expect(commandReadsOutsideText('cat notes.md', place)).toBe(true);
       expect(commandReadsOutsideText(`cat ${path.join(TEMP, 'other.txt')}`, place)).toBe(true);
     } finally {
       rmSync(cwd, { recursive: true, force: true });
@@ -194,12 +194,15 @@ describe('each runtime marks its shell and file tools by their input', () => {
 
   it("reads Codex's own folder for the command", () => {
     const cwd = mkdtempSync(path.join(TEMP, 'made-up-checkout-'));
+    const checkout = madeUpProject('made-up-checkout-');
     try {
       const input = { command: 'cat notes.md', cwd };
       expect(toolReadsOutsideText('codex', 'Shell', input, { agentHome: AGENT })).toBe(true);
-      expect(toolReadsOutsideText('codex', 'Shell', input, { cwd, agentHome: cwd })).toBe(false);
+      const own = { command: 'cat notes.md', cwd: checkout };
+      expect(toolReadsOutsideText('codex', 'Shell', own, { agentHome: AGENT })).toBe(false);
     } finally {
       rmSync(cwd, { recursive: true, force: true });
+      rmSync(checkout, { recursive: true, force: true });
     }
   });
 

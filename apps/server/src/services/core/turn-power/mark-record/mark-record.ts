@@ -236,6 +236,7 @@ const START_WORDS: Record<MarkStartKind, string> = {
 /** How a place reads to a person. */
 const PLACE_WORDS: Record<string, string> = {
   temp: 'a temp folder',
+  'own-folder-in-temp': 'its own folder, which is in a temp folder',
   downloads: 'the Downloads folder',
   'room-attachments': "a room's attachments",
 };

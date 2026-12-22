@@ -36,6 +36,10 @@ import { MAX_SCRIPT_FILES, scriptFileFetches } from './shell-script-files.js';
 import { projectScriptOf } from './project-scripts.js';
 import { searchesOutsideFiles } from './shell-tree-searches.js';
 
+/** A line that sets the shell to open hidden names (`GLOBIGNORE` sets `dotglob` in bash). */
+const OPENS_HIDDEN =
+  /\bGLOBIGNORE\b|\b(?:shopt|setopt|set|bash|zsh|sh)\b[^;&|\n]*?(?:\bdotglob\b|\bglob_?dots\b)/i;
+
 /** A command longer than this is not read; it marks, since what it does is unknown. */
 const MAX_COMMAND = 100_000;
 
@@ -322,8 +326,9 @@ function lineReadsOutsideText(
   besidesFetches = false
 ): boolean {
   if (command.length > MAX_COMMAND) return true;
-  // A wildcard is read as skipping hidden names (`wildcard-links.ts`); a line that opens them marks.
-  if (/dotglob|glob_?dots/i.test(command)) return true;
+  // A wildcard is read as going into hidden folders only when it spells the dot
+  // (`wildcard-links.ts`); a line that sets the shell to open them marks.
+  if (OPENS_HIDDEN.test(command)) return true;
   const home = expandTilde('~');
   // With no working folder known, a relative path names nothing outside.
   const cwd = place.cwd ?? place.agentHome ?? path.join(path.sep, '\0no-working-folder');
