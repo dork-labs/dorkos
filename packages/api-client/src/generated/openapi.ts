@@ -16725,6 +16725,7 @@ export interface components {
             consequence?: string;
             summary: string;
             requestedBy?: string;
+            requestedVia?: string;
             hasAgentPath: boolean;
             /** @enum {string|null} */
             area: "rooms" | "tasks" | "agents" | "messages" | "connections" | "packages" | "extensions" | "own_chat" | "todos" | "pages" | "settings" | "safety" | "permissions" | "reach" | null;

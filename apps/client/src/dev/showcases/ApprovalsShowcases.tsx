@@ -1,5 +1,6 @@
 import { PackageReviewCards, LargePackageReviewCard } from './PackageReviewCards';
 import { RemoteApprovalSection } from './RemoteApprovalShowcase';
+import { ComputerApprovalCards } from './ComputerApprovalCards';
 import type { PendingApproval } from '@dorkos/shared/approval-schemas';
 import { PlaygroundSection } from '../PlaygroundSection';
 import { ShowcaseLabel } from '../ShowcaseLabel';
@@ -172,6 +173,7 @@ export function ApprovalCardShowcase() {
       <LargePackageReviewCard sample={sample} />
 
       <RemoteApprovalSection />
+      <ComputerApprovalCards sample={sample} />
 
       <ShowcaseLabel>The three answers, and the floor line</ShowcaseLabel>
       <ShowcaseDemo responsive>

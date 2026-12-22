@@ -122,6 +122,19 @@ export function wireComputerReads(db: Db) {
 }
 
 /**
+ * The name this home recorded for the computer a `dork:host:` reference names, for an approval
+ * card from an agent computer (DOR-5711): `undefined` when it keeps no records, has no record of
+ * it, or the computer was unlinked. Read when the card is read, so a rename shows at once.
+ *
+ * @param hostRef - The computer record's `dork:host:` reference.
+ */
+export function computerNameOfRef(hostRef: string): string | undefined {
+  const id = hostIdOfRef(hostRef);
+  const record = id === null ? undefined : spaceComputerStore()?.get(id);
+  return record && record.unlinkedAt === null ? record.name : undefined;
+}
+
+/**
  * An install's one-way hash, as provenance lines sign it.
  *
  * @param installId - The install's id.
