@@ -28,6 +28,7 @@ import {
 import {
   OWNER_MADE_MOVED_LIST_BODY,
   OWNER_MADE_MOVED_LIST_CANCEL,
+  OWNER_MADE_MOVED_LIST_SAVE,
   OWNER_MADE_MOVED_LIST_UNTICKED,
   OWNER_MADE_MOVED_LIST_TITLE,
   OWNER_MADE_PROMPT_BODY,
@@ -215,7 +216,7 @@ export function OwnerMadePromptDialog({
               disabled={pending || chosen.length === 0}
               onClick={() => send('confirmed')}
             >
-              {OWNER_MADE_PROMPT_SAVE}
+              {mode === 'moved' ? OWNER_MADE_MOVED_LIST_SAVE : OWNER_MADE_PROMPT_SAVE}
             </Button>
           </div>
         </ResponsiveDialogFooter>

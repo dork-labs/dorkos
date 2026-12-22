@@ -85,16 +85,16 @@ export const OWNER_MADE_MOVED_MARK = 'Mark again';
 export const OWNER_MADE_MOVED_LEAVE = 'Leave it';
 
 /** The moved notice's primary button, for two or more agents: opens the list. */
-export const OWNER_MADE_MOVED_CHOOSE = 'Choose';
+export const OWNER_MADE_MOVED_CHOOSE = 'Choose agents';
 
 /** The moved notice's secondary button, for two or more agents. */
 export const OWNER_MADE_MOVED_LEAVE_ALL = 'Leave them';
 
+/** The moved list's primary button: the same words as the one-agent row's. */
+export const OWNER_MADE_MOVED_LIST_SAVE = 'Mark again';
+
 /** The toast's action that takes the marks back. */
 export const OWNER_MADE_UNDO = 'Undo';
-
-/** The longest folder path the "Now in" line shows before it cuts the middle. */
-const OWNER_MADE_FOLDER_CHARS = 40;
 
 /** The longest package name a chip shows before it truncates. */
 const OWNER_MADE_PACKAGE_CHARS = 24;
@@ -176,25 +176,39 @@ export function ownerMadeMovedTitle(agents: readonly { name: string }[]): string
  */
 export function ownerMadeMovedBody(count: number): string {
   return count === 1
-    ? 'Its folder changed. Mark it again if it’s still yours.'
-    : 'Their folders changed. Mark them again if they’re still yours.';
+    ? 'Mark it again if it’s still yours.'
+    : 'Mark them again if they’re still yours.';
 }
 
 /**
- * The muted line naming where a moved agent is now: home as `~`, and a long path
- * cut from the middle so the folder's own name always shows whole, as
- * `~/…/harbor-operations` (the part the person recognises). Only a name too long
- * on its own is cut at its end, by the line's CSS. {@link ownerMadeNowInFull} is
- * its tooltip and accessible name.
+ * The grouped row's muted line naming the moved agents: "Harbor and Atlas",
+ * "Harbor, Atlas and Nova", or "Harbor, Atlas and 2 more" past three.
+ *
+ * @param names - The moved agents' names; two or more.
+ */
+export function ownerMadeMovedNames(names: readonly string[]): string {
+  if (names.length <= 2) return names.join(' and ');
+  if (names.length === 3) return `${names[0]}, ${names[1]} and ${names[2]}`;
+  return `${names[0]}, ${names[1]} and ${names.length - 2} more`;
+}
+
+/**
+ * Where a moved agent is now, split for the "Now in" line: the parent path (home
+ * as `~`), which the line cuts first, and the folder's own name, the part the
+ * person recognises, which it keeps whole unless it alone is too long.
+ * {@link ownerMadeNowInFull} is the line's tooltip and accessible name.
  *
  * @param folder - The agent's folder, an absolute path.
  */
-export function ownerMadeNowIn(folder: string): string {
+export function ownerMadeFolderParts(folder: string): { parent: string; leaf: string } {
   const short = shortenHomePath(folder);
-  if (short.length <= OWNER_MADE_FOLDER_CHARS) return `Now in ${short}`;
-  const leaf = short.split('/').filter(Boolean).at(-1) ?? short;
-  return `Now in ${short.startsWith('~') ? '~' : ''}/…/${leaf}`;
+  const cut = short.lastIndexOf('/');
+  if (cut < 0) return { parent: '', leaf: short };
+  return { parent: short.slice(0, cut + 1), leaf: short.slice(cut + 1) };
 }
+
+/** What the "Now in" line starts with, before the folder. */
+export const OWNER_MADE_NOW_IN = 'Now in';
 
 /**
  * The "Now in" line with the whole path.
@@ -202,7 +216,7 @@ export function ownerMadeNowIn(folder: string): string {
  * @param folder - The agent's folder, an absolute path.
  */
 export function ownerMadeNowInFull(folder: string): string {
-  return `Now in ${folder}`;
+  return `${OWNER_MADE_NOW_IN} ${folder}`;
 }
 
 /**

@@ -18,6 +18,7 @@ import {
   OWNER_MADE_MOVED_MARK,
   OwnerMadeFolderLine,
   ownerMadeMovedBody,
+  ownerMadeMovedNames,
   ownerMadeMovedTitle,
   useAnswerMovedNotice,
 } from '@/layers/features/permissions';
@@ -89,7 +90,15 @@ export function OwnerMadeMovedItem({ agents, onChoose }: OwnerMadeMovedItemProps
             icon={icon}
             title={ownerMadeMovedTitle(agents)}
             why={ownerMadeMovedBody(agents.length)}
-            details={one ? <OwnerMadeFolderLine folder={one.folder} /> : undefined}
+            details={
+              one ? (
+                <OwnerMadeFolderLine folder={one.folder} />
+              ) : (
+                <span className="text-muted-foreground block truncate text-xs">
+                  {ownerMadeMovedNames(agents.map((agent) => agent.name))}
+                </span>
+              )
+            }
             actions={actions}
             pending={isPending ? 'approve' : null}
           />

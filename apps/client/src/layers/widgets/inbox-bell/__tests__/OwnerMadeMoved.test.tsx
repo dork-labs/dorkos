@@ -83,10 +83,8 @@ describe('OwnerMadeMovedItem', () => {
     expect(
       await screen.findByText('Scout moved, so your mark stopped counting')
     ).toBeInTheDocument();
-    expect(
-      screen.getByText('Its folder changed. Mark it again if it’s still yours.')
-    ).toBeInTheDocument();
-    expect(screen.getByText('Now in ~/agents/scout')).toBeInTheDocument();
+    expect(screen.getByText('Mark it again if it’s still yours.')).toBeInTheDocument();
+    expect(screen.getByTitle(/^Now in .*agents\/scout$/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Mark again' }));
     await waitFor(() =>
@@ -132,7 +130,7 @@ describe('OwnerMadeMovedItem', () => {
       await screen.findByText('2 agents moved, so your marks stopped counting')
     ).toBeInTheDocument();
     expect(screen.getAllByTestId('owner-made-moved')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Choose' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Choose agents' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Leave them' }));
     await waitFor(() =>

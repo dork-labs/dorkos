@@ -41,5 +41,6 @@ export {
   OWNER_MADE_SECTION_DESCRIPTION,
   OWNER_MADE_SECTION_TITLE,
   ownerMadeMovedBody,
+  ownerMadeMovedNames,
   ownerMadeMovedTitle,
 } from './lib/owner-made-copy';

@@ -14,7 +14,8 @@ import {
   OWNER_MADE_FOLDER_MOVED,
   OWNER_MADE_FOLDER_MOVED_DETAIL,
   OWNER_MADE_ORIGIN_UNKNOWN_DETAIL,
-  ownerMadeNowIn,
+  OWNER_MADE_NOW_IN,
+  ownerMadeFolderParts,
   ownerMadeNowInFull,
   ownerMadeOriginLabel,
 } from '../lib/owner-made-copy';
@@ -145,23 +146,32 @@ export function OwnerMadeStateNote({ state, id }: { state: OwnerMadeSwitchState;
 }
 
 /**
- * One muted monospace line saying where a moved agent is now: "Now in
- * ~/…/agent", home as `~` and a long path cut in the middle, then truncated to
- * its row. The whole path shows on hover, the way the Inbox's source lines do,
- * and is what a screen reader reads.
+ * One muted monospace line saying where a moved agent is now: "Now in", then the
+ * parent path (home as `~`), then the folder's own name. When the row is too
+ * narrow the parent path gives way first, so the name the person recognises stays
+ * whole; only a name too long on its own is cut at its end. The whole path shows
+ * on hover, the way the Inbox's source lines do, and is what a screen reader reads.
  *
  * @param props.folder - The agent's folder, an absolute path.
  * @param props.className - Extra classes.
  */
 export function OwnerMadeFolderLine({ folder, className }: { folder: string; className?: string }) {
   const full = ownerMadeNowInFull(folder);
+  const { parent, leaf } = ownerMadeFolderParts(folder);
   return (
     // A span, not a paragraph: the line also sits inside a tick box's label.
     <span
       title={full}
-      className={cn('text-muted-foreground block max-w-full truncate font-mono text-xs', className)}
+      className={cn('text-muted-foreground flex max-w-full font-mono text-xs', className)}
     >
-      <span aria-hidden>{ownerMadeNowIn(folder)}</span>
+      <span aria-hidden className="shrink-0 whitespace-pre">{`${OWNER_MADE_NOW_IN} `}</span>
+      {/* The parent shrinks a thousand times faster than the name, so it goes first. */}
+      <span aria-hidden className="min-w-0 shrink-[1000] truncate">
+        {parent}
+      </span>
+      <span aria-hidden className="min-w-0 truncate">
+        {leaf}
+      </span>
       <span className="sr-only">{full}</span>
     </span>
   );

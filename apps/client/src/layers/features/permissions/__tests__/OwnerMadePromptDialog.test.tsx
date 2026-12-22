@@ -120,13 +120,13 @@ describe('OwnerMadePromptDialog', () => {
     const user = userEvent.setup();
     const { transport } = renderDialog('moved');
     expect(await screen.findByText('moved-bot')).toBeInTheDocument();
-    expect(screen.getByText('Now in ~/agents/moved')).toBeInTheDocument();
+    expect(screen.getByTitle(/^Now in .*agents\/moved$/)).toBeInTheDocument();
     // Undecided, but never marked: not on this list.
     expect(screen.queryByText('found-bot')).not.toBeInTheDocument();
     for (const box of screen.getAllByRole('checkbox')) expect(box).not.toBeChecked();
 
     await user.click(screen.getByText('moved-bot'));
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Mark again' }));
     await waitFor(() =>
       expect(transport.answerOwnerMadeMoved).toHaveBeenCalledWith({ marked: ['moved'], left: [] })
     );
