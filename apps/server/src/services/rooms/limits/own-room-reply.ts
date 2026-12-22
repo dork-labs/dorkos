@@ -14,7 +14,7 @@ export interface OwnRoomReplyCheck {
   /** Whether the post may go without a card; writes the `own-room-reply` row when it may. */
   allow(sessionId: string, agentPath: string | undefined, roomId: string): boolean;
   /** The same answer, read only: for a decision made before anything posts. */
-  wouldAllow(sessionId: string, roomId: string): boolean;
+  wouldAllow(sessionId: string, agentPath: string | undefined, roomId: string): boolean;
 }
 
 let check: OwnRoomReplyCheck | undefined;
@@ -46,7 +46,7 @@ export function ownRoomReplyAllowed(
   try {
     return posting
       ? check.allow(sessionId, agentPath, roomId)
-      : check.wouldAllow(sessionId, roomId);
+      : check.wouldAllow(sessionId, agentPath, roomId);
   } catch {
     return false;
   }

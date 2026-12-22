@@ -6,7 +6,7 @@
  * seam, registry, permission gate and tier gate; only the turn runner and the model stand in.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RoomWithRoster } from '@dorkos/shared/room-schemas';
@@ -14,6 +14,8 @@ import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { mockInterruptReceipt } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
+import { sessionMetadata, type Db } from '@dorkos/db';
+import { setContinuationHoldDb } from '../../core/turn-power/continuation-hold.js';
 import {
   initPermissionGate,
   resetPermissionGate,
@@ -30,16 +32,31 @@ import {
   setTurnMarkedSink,
   type TurnMarkedRow,
 } from '../../core/turn-power/mark-record/mark-record.js';
-import { noteReadMark } from '../../core/turn-power/live-outsider-turns.js';
-import { allowOwnRoomReply, markNotFromRoom } from '../../core/turn-power/marks-from.js';
+import { noteReadMark, resetLiveOutsiderTurns } from '../../core/turn-power/live-outsider-turns.js';
+import { resetCarriedSources } from '../../core/turn-power/carried-sources.js';
+import { resetOwnRoomWords } from '../../core/turn-power/mark-record/own-room-words.js';
+import {
+  allowOwnRoomReply,
+  markNotFromRoom,
+  setLetThroughReads,
+} from '../../core/turn-power/marks-from.js';
 import { carrySessionMarks } from '../../core/turn-power/seat-marks.js';
 import { noteOwnersCleanSend } from '../../core/turn-power/held-chat-mark.js';
 import { setOwnRoomReplyCheck } from '../limits/own-room-reply.js';
 import { noteRoomOwnWords, recordTurnLevels } from '../../core/turn-power/turn-levels.js';
-import { noteRoomTurnWords } from '../../core/turn-power/outside-words.js';
+import { noteRoomTurnWords, setOutsideWordsDb } from '../../core/turn-power/outside-words.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
 import { roomsDomain } from '../room-capabilities.js';
 import { resetFreshnessForTests } from '../messages/room-freshness.js';
+import { LocalRoomAttachmentStore } from '../attachments/local-room-attachment-store.js';
+import { setRoomAttachmentStores } from '../attachments/attachment-stores.js';
+import { roomWorktreeSlug } from '../../core/room-worktree-name/room-worktree-name.js';
+import { registerClaudeCodeFacts } from '../../../startup/register-claude-code-facts.js';
+import { initConfigManager } from '../../core/config-manager.js';
+import { initBoundary } from '../../../lib/boundary.js';
+
+// What startup registers: unregistered, the protected-path policy refuses every path (DOR-4928).
+registerClaudeCodeFacts();
 import {
   agentLookupFor,
   createRoomHarness,
@@ -123,7 +140,8 @@ describe("a community room turn's reply into its own room (fewer asks §8.2.1)",
     // As startup wires it (`outside-text-wiring.ts`).
     setOwnRoomReplyCheck({
       allow: allowOwnRoomReply,
-      wouldAllow: (sessionId, roomId) => markNotFromRoom(sessionId, roomId) === undefined,
+      wouldAllow: (sessionId, agentPath, roomId) =>
+        markNotFromRoom(sessionId, roomId, agentPath) === undefined,
     });
     setTurnMarkedSink((row) => {
       marked.push(row);
@@ -226,6 +244,59 @@ describe("a community room turn's reply into its own room (fewer asks §8.2.1)",
     });
   });
 
+  it('asks when the Outside text switch let a read through without marking the turn', async () => {
+    await communityTurn(room.id, true);
+    // At Don't ask a page read leaves the known sources as the room alone; it still counts.
+    setLetThroughReads((sessionId, agentPath) => sessionId === seat && agentPath === '/agents/bo');
+    try {
+      await expect(postInto(room)).rejects.toMatchObject({
+        decision: { payload: { status: 'approval_required' } },
+      });
+      expect(postsIn(room)).toHaveLength(0);
+    } finally {
+      setLetThroughReads(undefined);
+    }
+    await expect(postInto(room)).resolves.toMatchObject({ posted: true });
+  });
+
+  it('refuses a file from another room’s folder, even where the reply itself may post', async () => {
+    setRoomAttachmentStores({
+      attachments: new LocalRoomAttachmentStore(join(temporaryHome, 'bytes')),
+      rows: harness.attachments,
+    });
+    initConfigManager(temporaryHome);
+    const home = realpathSync(temporaryHome);
+    await initBoundary(home);
+    const cwd = join(home, 'bo-home');
+    mkdirSync(cwd, { recursive: true });
+    // Bo's own copy of the OTHER room's files: R2's words, which must never reach R.
+    const otherCopy = join(
+      home,
+      'rooms',
+      otherRoom.id,
+      'worktrees',
+      roomWorktreeSlug('Bo', '/agents/bo')
+    );
+    mkdirSync(otherCopy, { recursive: true });
+    writeFileSync(join(otherCopy, 'plan.txt'), 'the other room’s plan');
+    await communityTurn(room.id, true);
+    await expect(
+      registry.invoke(
+        'rooms.post',
+        {
+          roomId: room.id,
+          text: 'From the other room.',
+          confirm: true,
+          attachments: [join(otherCopy, 'plan.txt')],
+        },
+        { identity: BO, sessionId: seat, cwd, retryChannel: 'mcp-argument' } as Parameters<
+          CapabilityRegistry['invoke']
+        >[2]
+      )
+    ).rejects.toMatchObject({ payload: { code: 'ATTACHMENT_PATH_REFUSED' } });
+    expect(postsIn(room)).toHaveLength(0);
+  });
+
   it('asks when the rule was never wired, as before startup sets it', async () => {
     setOwnRoomReplyCheck(undefined);
     await communityTurn(room.id, true);
@@ -265,6 +336,62 @@ describe("a community room turn's reply into its own room (fewer asks §8.2.1)",
     seat = fresh;
     await communityTurn(room.id, true);
     expect(markNotFromRoom(fresh, room.id)).toBeUndefined();
+  });
+
+  describe('across a restart', () => {
+    let db: Db;
+
+    /**
+     * What a restart forgets: every in-memory set, start and record. The database stays, and the
+     * seat's chat row now predates the process, so the chat reads as one that ran before it.
+     */
+    function restart(): void {
+      resetLiveOutsiderTurns();
+      resetCarriedSources();
+      resetOwnRoomWords();
+      setContinuationHoldDb(db);
+      db.insert(sessionMetadata)
+        .values({ sessionId: seat, runtime: null, createdAt: '2026-01-01T00:00:00.000Z' })
+        .onConflictDoNothing()
+        .run();
+    }
+
+    beforeEach(() => {
+      db = createTestDb();
+      setOutsideWordsDb(db);
+    });
+    afterEach(() => {
+      setContinuationHoldDb(undefined);
+      setOutsideWordsDb(undefined);
+    });
+
+    it('posts the next reply from a seat that took only its room’s words', async () => {
+      await communityTurn(room.id, true);
+      restart();
+      await communityTurn(room.id, true);
+      await expect(postInto(room)).resolves.toMatchObject({ posted: true });
+    });
+
+    it('asks after a restart once the seat read a page before it', async () => {
+      await communityTurn(room.id, true);
+      noteReadMark(seat, '/agents/bo', { kind: 'web', host: 'example.test' });
+      restart();
+      await communityTurn(room.id, true);
+      await expect(postInto(room)).rejects.toMatchObject({
+        decision: { payload: { status: 'approval_required' } },
+      });
+    });
+
+    it('asks after a restart when nothing was saved', async () => {
+      await communityTurn(room.id, true);
+      db = createTestDb();
+      setOutsideWordsDb(db);
+      restart();
+      await communityTurn(room.id, true);
+      await expect(postInto(room)).rejects.toMatchObject({
+        decision: { payload: { status: 'approval_required' } },
+      });
+    });
   });
 
   it('asks when an earlier turn on the same chat took words from another room', async () => {

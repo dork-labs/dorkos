@@ -49,6 +49,7 @@ describe('a handed-off post read through the rooms tools', () => {
       chatId: 'chat-spin-1',
       link: '/r/dork:chat:chat-spin-1',
       runtime: 'claude-code',
+      findTitle: expect.stringContaining('chat_read shows it, by chat id, if you may read'),
       passReplyOn: expect.stringContaining('chat_send, to chat-spin-1'),
     });
   });
@@ -75,6 +76,7 @@ describe('a handed-off post in an agent turn context', () => {
     } as const;
     const own = entryLabels(handedOffPost(task), 'author-bo').sharedFrom;
     expect(own).toContain('your scheduled task run (chat run-9 on claude-code)');
+    expect(own).toContain('Its title is not kept here. The tool whose name ends in chat_read');
     expect(own).toContain('No chat message reaches that chat');
     const other = entryLabels(handedOffPost(task), 'author-kai').sharedFrom;
     expect(other).toBe(

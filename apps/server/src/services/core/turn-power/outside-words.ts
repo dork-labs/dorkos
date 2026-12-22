@@ -14,6 +14,7 @@
  */
 import { eq, sessionOutsideWords, type Db } from '@dorkos/db';
 import { logger } from '../../../lib/logger.js';
+import { setOwnRoomDb } from './mark-record/own-room-words.js';
 
 // What a mark cost, on the record (spec `fewer-asks` §5.3): a gate that reads the note here
 // writes its refusal through this.
@@ -47,6 +48,8 @@ export function setOutsideWordsDb(handle: Db | undefined): void {
   db = handle;
   chats.clear();
   unsaved.clear();
+  // Whether a room seat took only its own room's words is saved beside the note (§8.2.1).
+  setOwnRoomDb(handle);
 }
 
 /** Whether the note's database is wired, so a failed read is a failure and not early boot. */

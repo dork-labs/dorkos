@@ -1,5 +1,6 @@
 ---
 covers:
+  - 'feat(rooms): re-apply the marked room post hold from #5995 (fewer asks)'
   - 'feat(rooms): a post into a room with people outside the team asks first after outside words (fewer asks)'
   - "fix(heartbeats): a marked beat's room raise to a room with outsiders goes to its next report (fewer asks)"
   - "fix(heartbeats): a marked beat's room raise to a room with outsiders is left out, not moved (fewer asks)"
@@ -7,6 +8,8 @@ covers:
   - 'fix(heartbeats): a beat with no chat to read its mark from counts as marked (fewer asks)'
   - "fix(rooms): a community room turn's reply into its own room posts without a card (fewer asks)"
   - 'fix(rooms): a moved room seat keeps what its old chat read, and a stand-in records its reply once posted (fewer asks)'
+  - 'fix(rooms): a read the Outside text switch lets through keeps a same-room reply carded, and the packaged proof runs for the room post hold (fewer asks)'
+  - "fix(rooms): a community room seat that took only its room's words still replies there after a restart (fewer asks)"
 ---
 
 ### Changed

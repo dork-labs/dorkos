@@ -14,6 +14,8 @@
  *
  * @module services/core/turn-power/mark-record/own-room-words
  */
+import { eq, sessionOwnRoom, type Db } from '@dorkos/db';
+import { logger } from '../../../../lib/logger.js';
 import type { ReadMarkSource } from './mark-source.js';
 
 /** How many verdicts are remembered; the oldest is forgotten first. */
@@ -69,11 +71,131 @@ export function isOwnRoomSource(source: ReadMarkSource, roomId: string): boolean
   return source.kind === 'room' && source.roomId === roomId;
 }
 
+// ── What survives a restart ─────────────────────────────────────────────────────────────────
+//
+// A chat's ever-read set lives in memory, and a chat that ran before this process opens it as
+// unknown, which keeps the card. So a community room seat whose every outside word so far was
+// its own room's would card its first reply after a restart. `session_own_room` keeps that one
+// fact: the room, while it is still true; `NULL` once the chat took any other words, for good;
+// no row when nothing was recorded. Fails closed: a row that cannot be read reads as none.
+
+/** A chat's saved record: its one room, `null` once it took other words, or `'none'`. */
+type OwnRoomRow = string | null | 'none';
+
+let db: Db | undefined;
+
+/** What this process last wrote or read per chat (first id). */
+const rows = new Map<string, OwnRoomRow>();
+
 /**
- * Forget every verdict.
+ * Hand over (or clear) the database the record is saved in. Forgets what this process
+ * remembered, as a restart does.
+ *
+ * @param handle - The consolidated database; `undefined` clears it.
+ */
+export function setOwnRoomDb(handle: Db | undefined): void {
+  db = handle;
+  rows.clear();
+}
+
+/** A chat's saved record; `'none'` when there is none, no database, or it cannot be read. */
+function rowOf(chat: string): OwnRoomRow {
+  const known = rows.get(chat);
+  if (known !== undefined) return known;
+  if (!db) return 'none';
+  try {
+    const row = db
+      .select({ roomId: sessionOwnRoom.roomId })
+      .from(sessionOwnRoom)
+      .where(eq(sessionOwnRoom.sessionId, chat))
+      .get();
+    const value: OwnRoomRow = row === undefined ? 'none' : row.roomId;
+    remember(chat, value);
+    return value;
+  } catch (err) {
+    logger.warn('[own-room-words] could not read whether a chat took only its room’s words', {
+      sessionId: chat,
+      err: err instanceof Error ? err.message : String(err),
+    });
+    return 'none';
+  }
+}
+
+/** Remember a chat's record, newest last, dropping the oldest past {@link MEMORY}. */
+function remember(chat: string, value: OwnRoomRow): void {
+  rows.delete(chat);
+  rows.set(chat, value);
+  while (rows.size > MEMORY) rows.delete(rows.keys().next().value!);
+}
+
+/** Save a chat's record. A failed write that would have cleared it deletes the row instead. */
+function save(chat: string, roomId: string | null): void {
+  remember(chat, roomId);
+  if (!db) return;
+  try {
+    db.insert(sessionOwnRoom)
+      .values({ sessionId: chat, roomId, notedAt: new Date().toISOString() })
+      .onConflictDoUpdate({ target: sessionOwnRoom.sessionId, set: { roomId } })
+      .run();
+  } catch (err) {
+    logger.warn('[own-room-words] could not save whether a chat took only its room’s words', {
+      sessionId: chat,
+      err: err instanceof Error ? err.message : String(err),
+    });
+    // No row reads as unknown after a restart, which keeps the card too.
+    if (roomId === null) {
+      try {
+        db.delete(sessionOwnRoom).where(eq(sessionOwnRoom.sessionId, chat)).run();
+      } catch {
+        // Memory still holds `null`, so this process stays strict.
+      }
+    }
+  }
+}
+
+/**
+ * Keep a chat's saved record in step with its ever-read set, each time the set gains a source
+ * (`live-outsider-turns.ts`): the room while every source is that one room's own words, and
+ * `null` for good the moment any other source joins. A set that holds anything else from the
+ * start never gets a row.
+ *
+ * @param chat - The chat, by its first id.
+ * @param sources - Its whole ever-read set, after the change.
+ */
+export function keepOwnRoomRecord(chat: string, sources: readonly ReadMarkSource[]): void {
+  const first = sources[0];
+  const only =
+    first?.kind === 'room' &&
+    first.roomId !== undefined &&
+    sources.every((s) => isOwnRoomSource(s, first.roomId!))
+      ? first.roomId
+      : undefined;
+  const row = rowOf(chat);
+  if (only !== undefined) {
+    if (row === 'none') save(chat, only);
+    else if (row !== only) save(chat, null);
+    return;
+  }
+  if (row !== 'none' && row !== null) save(chat, null);
+}
+
+/**
+ * The room a chat that ran before this process took only the words of, from its saved record, or
+ * `undefined`: what its ever-read set opens with instead of an unknown source.
+ *
+ * @param chat - The chat, by its first id.
+ */
+export function savedOwnRoom(chat: string): string | undefined {
+  const row = rowOf(chat);
+  return row === 'none' || row === null ? undefined : row;
+}
+
+/**
+ * Forget every verdict and every remembered record.
  *
  * @internal Exported for testing only — the record outlives one test.
  */
 export function resetOwnRoomWords(): void {
   pending.clear();
+  rows.clear();
 }

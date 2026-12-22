@@ -76,6 +76,7 @@ export function wireOutsideText(wiring: OutsideTextWiring): void {
   // were all it took. The rooms layer asks it here, so it imports no turn-power code.
   setOwnRoomReplyCheck({
     allow: allowOwnRoomReply,
-    wouldAllow: (sessionId, roomId) => markNotFromRoom(sessionId, roomId) === undefined,
+    wouldAllow: (sessionId, agentPath, roomId) =>
+      markNotFromRoom(sessionId, roomId, agentPath) === undefined,
   });
 }
