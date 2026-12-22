@@ -108,7 +108,8 @@ export function registerRoomWriteHolds(ports: Partial<RoomWriteHoldPorts> = {}):
   // file or picture it shows is copied into the room. Other actions never reach a room.
   registerMarkedHoldByInput('ui.control', AREA, (input, caller) => {
     const parsed = UiCommandSchema.safeParse(input);
-    if (!parsed.success) return undefined;
+    // A command that can't be read can't be judged, so it holds.
+    if (!parsed.success) return AREA;
     const command = parsed.data;
     if (!CANVAS_VERBS.has(command.action) || command.action === 'close_canvas') return undefined;
     const target = 'target' in command ? command.target?.roomId : undefined;

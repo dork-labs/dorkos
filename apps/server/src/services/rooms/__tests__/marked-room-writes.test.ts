@@ -264,6 +264,10 @@ describe("a marked turn's other room writes (fewer asks §8.1)", () => {
     const open = { action: 'open_canvas', content: { type: 'markdown', content: 'The plan' } };
     expect(await permission('ui.control', open)).toMatchObject({ state: 'ask' });
     expect(await permission('ui.control', { action: 'close_canvas' })).toBeNull();
+    // A command that can't be read can't be judged: it holds.
+    expect(await permission('ui.control', { action: 'not_an_action' })).toMatchObject({
+      state: 'ask',
+    });
     const own = { documentId: 'doc-own', eventId: EVENT_ID, type: 'plan.updated', payload: {} };
     expect(await permission('ui.send_canvas_event', own)).toBeNull();
   });
