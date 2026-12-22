@@ -17,6 +17,7 @@ import { writeSkillFile } from '@dorkos/skills/writer';
 import { TaskStore } from '../../task-store.js';
 import type { TaskFileSync } from '../../sync/task-file-sync.js';
 import { runMarked, withRunMarks } from '../run-marks.js';
+import { toolTaskApproval } from '../task-approval-receipt.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import {
   markRunningTurnOutsider,
@@ -97,7 +98,7 @@ afterEach(async () => {
   await fs.rm(root, { recursive: true, force: true });
 });
 
-describe('a schedule a marked turn made', () => {
+describe('a schedule a marked turn made or an agent approved', () => {
   it('keeps that past the approval, and its run at Off marks a read', async () => {
     const id = await schedule('digest');
     expect(store.approvals.markOrigin(id, { outsider: true })).toBe(true);
@@ -112,5 +113,22 @@ describe('a schedule a marked turn made', () => {
     const id = await schedule('summary');
     expect(store.getTask(id)!.flaggedOrigin).toBeUndefined();
     expect(await runReadsAPage(id)).toBe(false);
+  });
+
+  it('is also kept for a schedule an agent approved, and never for a person’s approval', async () => {
+    const byAgent = await schedule('agent-approved');
+    store.approvals.recordApproval(
+      byAgent,
+      toolTaskApproval({ answeredByPerson: false, agentPath: WREN, agentName: 'wren' })
+    );
+    expect(store.getTask(byAgent)!.flaggedOrigin).toBe(true);
+    expect(await runReadsAPage(byAgent)).toBe(true);
+
+    const byPerson = await schedule('person-approved');
+    store.approvals.recordApproval(
+      byPerson,
+      toolTaskApproval({ answeredByPerson: true, agentPath: undefined, agentName: null })
+    );
+    expect(store.getTask(byPerson)!.flaggedOrigin).toBeUndefined();
   });
 });

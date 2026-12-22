@@ -58,12 +58,21 @@ export function toolTaskApproval(options: {
       };
 }
 
-/** Serialize a receipt into the task row's three audit columns. */
+/**
+ * Serialize a receipt into the task row's three audit columns. An agent's approval, by its own
+ * tool or its trust setting, also keeps the schedule off the "Outside text" switch for good
+ * (`flagged_origin`, fewer asks §7.1): a person's later approval never clears that.
+ */
 export function taskApprovalReceiptColumns(receipt: TaskApprovalReceipt) {
+  const byAgent =
+    receipt.approvedBy.kind === 'agent' ||
+    receipt.approvedVia === 'agent_tool' ||
+    receipt.approvedVia === 'trusted_agent';
   return {
     approvedAt: receipt.approvedAt,
     approvedBy: JSON.stringify(receipt.approvedBy),
     approvedVia: receipt.approvedVia,
+    ...(byAgent ? { flaggedOrigin: true as const } : {}),
   };
 }
 
