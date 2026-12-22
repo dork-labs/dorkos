@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(permissions): the Inbox says when a move stops your "Made by you" mark counting'
+  - 'feat(permissions): confirming a mark again names each moved agent and the folder it is in now'
 ---
 
 ### Added

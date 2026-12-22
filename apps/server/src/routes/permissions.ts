@@ -72,6 +72,7 @@ import {
   addTrustedSource,
   answerOwnerMadeMoved,
   answerOwnerMadePrompt,
+  ownerMadeMovedReason,
   PermissionError,
   type PermissionErrorCode,
   personWriter,
@@ -395,9 +396,8 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
 
   // GET /api/permissions/owner-made is `permissions.list_owner_made` on the capability mount.
 
-  // One owner-made write. "I made this agent" gives it the owner's global choices (the Outside
-  // text switch, trusted sources), so a write that marks is a raise: refused from the network
-  // and confirmed first. One that only unmarks, or leaves things as they are, answers at once.
+  // One owner-made write. A mark hands the agent the owner's global choices, so a write that marks
+  // is a raise: refused from the network, confirmed first. Anything else answers at once.
   const ownerMadeRoute =
     <T>(
       schema: z.ZodType<T>,
@@ -450,7 +450,8 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
     )
   );
 
-  // The Inbox notice for marked agents that moved: mark some again, leave the rest.
+  // The Inbox notice for marked agents that moved: mark some again, leave the rest. Its card names
+  // each agent and the folder it is in now, since that folder is what the yes counts for.
   router.post(
     '/permissions/owner-made/moved',
     ownerMadeRoute(
@@ -458,7 +459,7 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
       (b) => ({
         raises: b.marked.length > 0,
         target: 'owner-made',
-        reason: 'Mark agents as ones you made.',
+        reason: ownerMadeMovedReason(b.marked),
       }),
       (b, writer) => answerOwnerMadeMoved(b.marked, b.left, writer)
     )

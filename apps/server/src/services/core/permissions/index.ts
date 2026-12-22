@@ -63,6 +63,7 @@ export { OwnerMadeRecord } from './owner-made-record.js';
 export {
   answerOwnerMadeMoved,
   answerOwnerMadePrompt,
+  ownerMadeMovedReason,
   setOwnerMade,
   setOwnerMadeWrites,
 } from './owner-made-writes.js';

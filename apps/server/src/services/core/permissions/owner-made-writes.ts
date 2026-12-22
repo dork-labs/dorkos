@@ -423,3 +423,21 @@ export function answerOwnerMadeMoved(
     return { changes, agents, eventId: eventId ?? null };
   });
 }
+
+/**
+ * What the confirm card says for marking moved agents again: each agent that is
+ * moved now, and the folder it is in now, which is what the person's yes counts for.
+ *
+ * @param marked - The agents the person asked to mark again.
+ * @returns The card's sentence.
+ */
+export function ownerMadeMovedReason(marked: readonly string[]): string {
+  const d = deps;
+  const wanted = new Set(marked);
+  const named = (d?.agents() ?? [])
+    .filter((agent) => wanted.has(agent.id) && isMoved(d!, agent))
+    .map((agent) => `${agent.name} (now in ${agent.projectPath})`);
+  return named.length === 0
+    ? 'Mark agents as ones you made.'
+    : `Mark ${named.join(', ')} as made by you.`;
+}
