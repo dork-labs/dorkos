@@ -4,7 +4,15 @@
  *
  * @vitest-environment node
  */
-import { chmodSync, linkSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -72,6 +80,48 @@ describe.skipIf(process.getuid === undefined)("an agent's own folder under a tem
       chmodSync(project, 0o775);
       expect(reads(project, 'notes.md')).toBe(true);
       expect(reads(project, 'not-yet.md')).toBe(true);
+    } finally {
+      remove();
+    }
+  });
+
+  it('a file others may write marks', () => {
+    const { project, remove } = makeProject(os.tmpdir());
+    try {
+      writeFileSync(path.join(project, 'open.md'), 'their words');
+      chmodSync(path.join(project, 'open.md'), 0o666);
+      expect(reads(project, 'open.md')).toBe(true);
+    } finally {
+      remove();
+    }
+  });
+
+  it('a link that leads nowhere yet marks', () => {
+    const { project, remove } = makeProject(os.tmpdir());
+    try {
+      symlinkSync(path.join(os.tmpdir(), `made-up-later-${process.pid}`), path.join(project, 'l'));
+      expect(reads(project, 'l')).toBe(true);
+    } finally {
+      remove();
+    }
+  });
+
+  it('a search or wildcard over a tree with anyone else’s file in it marks', () => {
+    const { project, remove } = makeProject(os.tmpdir());
+    const place = { cwd: project, agentHome: project };
+    const tool = (name: string, input: object) =>
+      toolReadsOutsideText('claude-code', name, input, place);
+    try {
+      expect(tool('Grep', { pattern: 'x' })).toBe(true);
+      expect(tool('Grep', { pattern: 'x', path: project })).toBe(true);
+      expect(tool('Bash', { command: 'rg x' })).toBe(true);
+      expect(tool('Bash', { command: `cat ${project}/*/notes.md` })).toBe(true);
+      // The same searches over a tree only this user wrote stay clean.
+      rmSync(path.join(project, 'shared'), { recursive: true, force: true });
+      rmSync(path.join(project, 'linked.md'), { force: true });
+      expect(tool('Grep', { pattern: 'x' })).toBe(false);
+      expect(tool('Bash', { command: 'rg x' })).toBe(false);
+      expect(tool('Bash', { command: `cat ${project}/*/notes.md` })).toBe(false);
     } finally {
       remove();
     }

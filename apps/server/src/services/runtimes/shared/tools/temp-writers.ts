@@ -2,23 +2,37 @@
  * Who could have written a path under a temp folder (spec `fewer-asks` §8.2.1). Anyone may make a
  * file or folder in a shared temp folder, so a name there proves nothing about whose words it
  * holds. A path below one reads as ours only when this user owns it and every folder above it up
- * to the temp folder, no such folder lets anyone else write, and a file has no second name (a hard
- * link to a file from elsewhere). A path not there yet is judged by the folder it would be made
- * in. Anything else, a failed look-up among them, counts as someone else's.
+ * to the temp folder, none of them lets anyone else write, and a file has no second name (a hard
+ * link to a file from elsewhere). A folder is judged with everything below it, as a search or a
+ * wildcard reads it; a tree too big to look through counts as someone else's, and a link inside
+ * it is judged by where it leads when a search follows it.
+ * A path not there yet is judged by the folder it would be made in, unless a link stands there.
+ * Anything else, a failed look-up among them, counts as someone else's.
+ *
+ * Only permission bits and owners are read; an access list on top of them can only be added by
+ * the owner.
  *
  * @module services/runtimes/shared/tools/temp-writers
  */
-import { lstatSync, realpathSync } from 'node:fs';
+import { lstatSync, readdirSync, realpathSync, type Stats } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
 /** Write bits for the group and everyone else. */
 const OTHERS_WRITE = 0o022;
 
+/** How many entries below a folder are looked at before it counts as someone else's. */
+const MAX_TREE_ENTRIES = 2000;
+
+let rootsKey: string | undefined;
+let rootsCache: string[] = [];
+
 /** The temp folders a path is judged against, as written and as the filesystem resolves them. */
 function tempRoots(): string[] {
   // eslint-disable-next-line no-restricted-syntax -- CLAUDE_CODE_TMPDIR is the Claude Code CLI's own variable, mirrored here, not a DorkOS setting env.ts models
   const cliTemp = process.env.CLAUDE_CODE_TMPDIR;
+  const key = `${os.tmpdir()}\0${cliTemp ?? ''}`;
+  if (key === rootsKey) return rootsCache;
   const roots = [
     os.tmpdir(),
     ...(cliTemp && path.isAbsolute(cliTemp) ? [cliTemp] : []),
@@ -29,7 +43,9 @@ function tempRoots(): string[] {
     '/var/folders',
     '/private/var/folders',
   ];
-  return [...new Set(roots.flatMap(withResolved))];
+  rootsKey = key;
+  rootsCache = [...new Set(roots.flatMap(withResolved))];
+  return rootsCache;
 }
 
 /** A folder as written and, when it is there, as the filesystem resolves it. */
@@ -68,6 +84,13 @@ export function tempRootOf(target: string): string | undefined {
   return nearest;
 }
 
+/** Whether one entry, looked at without following a link, is this user's alone. */
+function entryIsOwn(stat: Stats, uid: number): boolean {
+  if (stat.uid !== uid || (stat.mode & OTHERS_WRITE) !== 0) return false;
+  if (stat.isFile()) return stat.nlink === 1;
+  return stat.isDirectory();
+}
+
 /**
  * Whether only this user could have written a path that is already resolved: the path and each
  * folder above it, up to but not including `stopAt`, belong to this user and let no one else
@@ -79,43 +102,75 @@ export function tempRootOf(target: string): string | undefined {
 export function onlyThisUserWrote(real: string, stopAt: string): boolean {
   const uid = process.getuid?.();
   if (uid === undefined || !isBelow(real, stopAt)) return false;
-  const own = lstatSync(real);
-  if (own.uid !== uid) return false;
-  if (own.isFile()) {
-    if (own.nlink !== 1) return false;
-  } else if (!own.isDirectory() || (own.mode & OTHERS_WRITE) !== 0) {
-    return false;
-  }
+  if (!entryIsOwn(lstatSync(real), uid)) return false;
   for (let folder = path.dirname(real); folder !== stopAt; folder = path.dirname(folder)) {
     const stat = lstatSync(folder);
-    if (!stat.isDirectory() || stat.uid !== uid || (stat.mode & OTHERS_WRITE) !== 0) return false;
+    if (!stat.isDirectory() || !entryIsOwn(stat, uid)) return false;
+  }
+  return true;
+}
+
+/** Whether everything below a resolved folder is this user's alone, within the entry cap. */
+function treeIsOwn(folder: string, uid: number): boolean {
+  const queue = [folder];
+  let seen = 0;
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    for (const name of readdirSync(current)) {
+      seen += 1;
+      if (seen > MAX_TREE_ENTRIES) return false;
+      const entry = path.join(current, name);
+      const stat = lstatSync(entry);
+      // A link is judged where a search follows it (`outside-file-links.ts`), by where it leads.
+      if (stat.isSymbolicLink()) continue;
+      if (!entryIsOwn(stat, uid)) return false;
+      if (stat.isDirectory()) queue.push(entry);
+    }
   }
   return true;
 }
 
 /**
  * Whether a path below a temp folder could only have been written by this user (see the module
- * note). Judged where the filesystem resolves it. A path that is not there yet is judged by the
- * nearest folder above it that is: only someone who can write in that folder could make it. Any
- * other failed look-up answers no.
+ * note). Judged where the filesystem resolves it; a folder with everything below it. A path that
+ * is not there yet is judged by the nearest folder above it that is: only someone who can write in
+ * that folder could make it. Any other failed look-up answers no.
  *
  * @param target - An absolute path.
  */
 export function writtenOnlyByThisUser(target: string): boolean {
   try {
     let named = path.resolve(target);
+    // A folder that stands in for a path not there yet is judged alone: the path is made in it.
+    let climbed = false;
     for (;;) {
+      let real: string;
       try {
-        const real = realpathSync.native(named);
-        const root = tempRootOf(real);
-        return root !== undefined && onlyThisUserWrote(real, root);
+        real = realpathSync.native(named);
       } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return false;
+        // A link that leads nowhere yet: whoever makes its target decides what it reads.
+        if (lstatSyncOrNull(named) !== null) return false;
         const above = path.dirname(named);
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || above === named) return false;
+        if (above === named) return false;
         named = above;
+        climbed = true;
+        continue;
       }
+      const root = tempRootOf(real);
+      if (root === undefined || !onlyThisUserWrote(real, root)) return false;
+      return climbed || !lstatSync(real).isDirectory() || treeIsOwn(real, process.getuid!());
     }
   } catch {
     return false;
+  }
+}
+
+/** A path's own entry, without following a link, or `null` when nothing is there. */
+function lstatSyncOrNull(target: string): Stats | null {
+  try {
+    return lstatSync(target);
+  } catch {
+    return null;
   }
 }
