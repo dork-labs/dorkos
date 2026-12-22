@@ -94,6 +94,13 @@ describe('a scheduled run, by its own turns', () => {
     expect(taskRunHoldsOutsideText(runAround('chat-unmade', at))).toBe(true);
   });
 
+  it("holds when its chat's first recorded turn has a time that can't be read", () => {
+    const first = endedTurn('chat-unread', CLEAN, NOW - 2_000);
+    const at = endedTurn('chat-unread', CLEAN);
+    db.update(turnRuns).set({ createdAt: 'not-a-time' }).where(eq(turnRuns.createdAt, first)).run();
+    expect(taskRunHoldsOutsideText(runAround('chat-unread', at))).toBe(true);
+  });
+
   it('reads clean when every turn it ran ended clean', () => {
     const at = endedTurn('chat-clean', CLEAN);
     expect(taskRunHoldsOutsideText(runAround('chat-clean', at))).toBe(false);

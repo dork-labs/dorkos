@@ -55,7 +55,9 @@ export function taskRunHoldsOutsideText(run: TaskRunTimes): boolean {
     // schedule's chat, from before the run record): what those read is unknown, so it holds.
     const made = Date.parse(chatCreatedAt(sessionId) ?? '');
     const firstTurn = Date.parse(turns[0]!.createdAt);
-    if (Number.isNaN(made) || made < firstTurn - EARLY_TURN_MS) return true;
+    if (Number.isNaN(made) || Number.isNaN(firstTurn) || made < firstTurn - EARLY_TURN_MS) {
+      return true;
+    }
     return turns.some((turn) => {
       const frozen = store.frozen.of(turn.id)?.frozenMarks;
       return !frozen || marksHold(JSON.parse(frozen) as TurnMarks);

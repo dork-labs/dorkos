@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(marks): a plain toolkit version only, and an older run chat holds'
+  - 'fix(marks): an unreadable first turn time holds a scheduled run'
 ---
 
 ### Fixed
