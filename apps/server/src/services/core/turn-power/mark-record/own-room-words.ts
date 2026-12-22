@@ -98,7 +98,11 @@ export function setOwnRoomDb(handle: Db | undefined): void {
   rows.clear();
 }
 
-/** A chat's saved record; `'none'` when there is none, no database, or it cannot be read. */
+/**
+ * A chat's saved record; `'none'` when there is none or no database. A record that cannot be read
+ * reads as `null`, the final answer: it never lets the room through, and nothing writes a room
+ * over it.
+ */
 function rowOf(chat: string): OwnRoomRow {
   const known = rows.get(chat);
   if (known !== undefined) return known;
@@ -117,7 +121,8 @@ function rowOf(chat: string): OwnRoomRow {
       sessionId: chat,
       err: err instanceof Error ? err.message : String(err),
     });
-    return 'none';
+    remember(chat, null);
+    return null;
   }
 }
 
