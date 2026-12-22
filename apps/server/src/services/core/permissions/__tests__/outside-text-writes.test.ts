@@ -172,11 +172,11 @@ describe('writes', () => {
       agentsSetDifferently: 0,
     });
     expect(world.events).toHaveLength(1);
-    expect(world.events[0]!.summary).toBe('Outside text set to Record only for everyone');
+    expect(world.events[0]!.summary).toBe('Outside text set to Flag only for everyone');
     expect(state.audits).toEqual([
       {
         action: 'permissions.outside_text_changed',
-        summary: 'Outside text set to Record only',
+        summary: 'Outside text set to Flag only',
       },
     ]);
 
@@ -201,7 +201,7 @@ describe('writes', () => {
       outsideText: 'off',
     });
     expect(readOutsideTextOverview().agentsSetDifferently).toBe(1);
-    expect(world.events.at(-1)!.summary).toBe('ana: Outside text Off');
+    expect(world.events.at(-1)!.summary).toBe('ana: Outside text Don’t ask');
 
     const reset = await setAgentOutsideText('a-own', null, LOCAL);
     expect(reset.changes[0]).toMatchObject({ before: 'off', after: null });
@@ -231,8 +231,8 @@ describe('Undo', () => {
     ]);
     expect(state.everyone).toBe('ask');
     expect(state.audits.map((a) => a.summary)).toEqual([
-      'Outside text set to Off',
-      'Undo: Outside text set to Ask',
+      'Outside text set to Don’t ask',
+      'Undo: Outside text set to Ask first',
     ]);
   });
 
