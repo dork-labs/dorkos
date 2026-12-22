@@ -126,8 +126,8 @@ check 'at the slot, nothing done: due, with the day marker' 'DUE timed-slot-dail
 check 'it looks for that marker by name' yes "$(has "$(calls)" 'actions/artifacts?name=timed-slot-daily-release-2026-11-24')"
 check 'and counts failed runs since the slot' yes "$(has "$(calls)" 'actions/workflows/daily-release.yml/runs?created=%3E%3D2026-11-24T15:07:00Z&status=failure')"
 reset
-due 2026-11-24T23:59:59Z daily-sweep.yml 17:13
-check 'late the same day: still due, named for the workflow' 'DUE timed-slot-daily-sweep-2026-11-24' "$out"
+due 2026-11-24T23:59:59Z review-daily-sweep.yml 17:13
+check 'late the same day: still due, named for the workflow' 'DUE timed-slot-review-daily-sweep-2026-11-24' "$out"
 reset
 due 2026-11-25T00:30:00Z
 check 'after midnight it is the next day, before its slot' "NOT_DUE before today's 15:07 UTC slot" "$out"
@@ -291,7 +291,7 @@ wired() {
   check "$wf: the marker is the name due printed" yes "$(grep -qF -e 'name: ${{ needs.due.outputs.marker }}' -e 'MARKER: ${{ needs.due.outputs.marker }}' <<<"$text" && echo yes || echo no)"
 }
 wired daily-release.yml 7 12
-wired daily-sweep.yml 13 17
+wired review-daily-sweep.yml 13 17
 rr=$(cat "$repo_root/.github/workflows/review-redispatch.yml")
 check 'review-redispatch ticks on the same backstop' yes "$(grep -A3 '^  workflow_run:' <<<"$rr" | tr -d ' \n' | grep -F 'workflows:[CLISmokeTest]types:[completed]branches:[main]' >/dev/null && echo yes || echo no)"
 check 'and its scan keeps one concurrency group, so ticks collapse' yes "$(grep -A1 '^    concurrency:' <<<"$rr" | grep -F 'group: review-redispatch' >/dev/null && echo yes || echo no)"

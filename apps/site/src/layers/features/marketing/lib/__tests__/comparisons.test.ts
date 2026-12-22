@@ -183,7 +183,7 @@ describe('comparison catalog data integrity', () => {
   // How old a page's facts are is marketing's to act on, not a reason to fail
   // every PR: an age check here read the wall clock and went red in December
   // 2026 with no code change. apps/site/scripts/comparison-freshness.mjs checks
-  // it on a schedule (daily-sweep.yml) instead.
+  // it on a schedule (review-daily-sweep.yml) instead.
 
   it('every page cites at least one https source and links the product’s own site', () => {
     for (const competitor of comparisons) {

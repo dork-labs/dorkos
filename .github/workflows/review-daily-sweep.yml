@@ -1,4 +1,4 @@
-name: daily-sweep
+name: review-daily-sweep
 
 # The day's merges, for QA's, the designer's and Security's batch review
 # (DOR-5120, under DOR-5098; Dorian, Nov 23: no local agent reviews an open PR,
@@ -80,7 +80,7 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          answer=$(bash scripts/timed-slot.sh due daily-sweep.yml 17:13)
+          answer=$(bash scripts/timed-slot.sh due review-daily-sweep.yml 17:13)
           echo "$answer"
           read -r verdict marker _ <<<"$answer"
           if [ "$verdict" = DUE ]; then
@@ -144,7 +144,7 @@ jobs:
           bash scripts/daily-sweep.sh render "$work/sweep" "$tag" "$work/prev.md" >"$work/body.md"
           {
             echo
-            echo "Updated $(date -u +%Y-%m-%dT%H:%MZ) by daily-sweep.yml. Close this issue when every item is ticked."
+            echo "Updated $(date -u +%Y-%m-%dT%H:%MZ) by review-daily-sweep.yml. Close this issue when every item is ticked."
           } >>"$work/body.md"
           if [ -n "$n" ]; then
             gh api --method PATCH "repos/$REPO/issues/$n" -F body=@"$work/body.md" >/dev/null
@@ -215,7 +215,7 @@ jobs:
           {
             echo "$body"
             echo
-            echo "Updated $(date -u +%Y-%m-%dT%H:%MZ) by daily-sweep.yml (apps/site/scripts/comparison-freshness.mjs). It closes itself once every page is fresh."
+            echo "Updated $(date -u +%Y-%m-%dT%H:%MZ) by review-daily-sweep.yml (apps/site/scripts/comparison-freshness.mjs). It closes itself once every page is fresh."
           } >"$work/body.md"
           gh api "repos/$REPO/labels/comparison-freshness" >/dev/null 2>&1 ||
             gh api --method POST "repos/$REPO/labels" -f name=comparison-freshness -f color=fbca04 \

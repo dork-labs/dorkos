@@ -8,8 +8,8 @@ gates:
   - wf.daily-release.due
   - wf.daily-release.plan
   - wf.daily-release.slot-done
-  - wf.daily-sweep.due
-  - wf.daily-sweep.sweep
+  - wf.review-daily-sweep.due
+  - wf.review-daily-sweep.sweep
   - wf.review-redispatch.redispatch
   - wf.release-window-refresh.refresh
 prs: [4286]

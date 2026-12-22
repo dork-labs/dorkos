@@ -5,7 +5,7 @@ kind: hygiene
 status: proposed
 actor: agent
 gates:
-  - wf.daily-sweep.comparison-freshness
+  - wf.review-daily-sweep.comparison-freshness
 prs: []
 ratchet-release: []
 field-changes: []

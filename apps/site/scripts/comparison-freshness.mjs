@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 // Which /compare pages state facts we have not re-checked in a while. The PR
 // suite must not read the wall clock (a test that goes red on a date fails
 // every PR with no code change), so the age check lives here and runs on a
-// schedule: daily-sweep.yml keeps one issue listing the stale pages for
+// schedule: review-daily-sweep.yml keeps one issue listing the stale pages for
 // marketing to re-verify. Never bump lastVerified to quiet it; the page tells
 // readers when we last checked.
 //
