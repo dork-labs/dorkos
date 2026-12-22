@@ -23,7 +23,7 @@
  * @module services/core/turn-power/mark-record/mark-record
  */
 import type { MessageOpts, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
-import type { TrustedSource } from '@dorkos/shared/permissions';
+import { outsideTextWord, type TrustedSource } from '@dorkos/shared/permissions';
 import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
 import { logger } from '../../../../lib/logger.js';
 import { turnSerialOf } from '../turn-serials.js';
@@ -284,8 +284,10 @@ function summaryOf(fields: MarkSourceFields, effect: MarkEffect = 'gates'): stri
     }
   })();
   if (effect === 'trusted') return `A turn ${what}, a source you trust, so it stays unmarked.`;
-  if (effect === 'record-only') return `A turn ${what}. Outside text is Record only: nothing held.`;
-  if (effect === 'off') return `A turn ${what}. Outside text is Off: nothing held.`;
+  // The stop in the words the app's control and history use.
+  if (effect === 'record-only' || effect === 'off') {
+    return `A turn ${what}. Outside text is ${outsideTextWord(effect)}: nothing held.`;
+  }
   return `A turn ${what}, so DorkOS can't vouch for what it says next.`;
 }
 

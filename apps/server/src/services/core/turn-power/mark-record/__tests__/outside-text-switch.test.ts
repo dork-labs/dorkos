@@ -168,7 +168,7 @@ describe.each([
     const rows = markedRows();
     expect(rows).toHaveLength(1);
     expect(rows[0]!.markSource).toMatchObject({ kind: read.kind, effect: 'off' });
-    expect(rows[0]!.summary).toMatch(/Outside text is Off: nothing held\.$/);
+    expect(rows[0]!.summary).toMatch(/Outside text is Don’t ask: nothing held\.$/);
     // Nothing a card or refusal links to: the read held nothing.
     expect(markEventsOf(chat)).toEqual([]);
     // The history keeps every source; the hold check decides (§8.2.1, option 1).
@@ -185,7 +185,7 @@ describe('Record only', () => {
 
     expect(marksOf(chat, WREN).outsider).not.toBe(true);
     expect(markedRows()[0]!.markSource.effect).toBe('record-only');
-    expect(markedRows()[0]!.summary).toMatch(/Outside text is Record only: nothing held\.$/);
+    expect(markedRows()[0]!.summary).toMatch(/Outside text is Flag only: nothing held\.$/);
     expect(sendingChatHolds(chat, true)).toBe(true);
     expect(everSourcesOf(chat)).toContainEqual(WEB_READ);
     // At check time a Record only sender's source still blocks.

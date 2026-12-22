@@ -3,7 +3,7 @@
  *
  * @module features/permissions/lib/outside-text-copy
  */
-import type { OutsideTextStop } from '@dorkos/shared/permissions';
+import { outsideTextWord, type OutsideTextStop } from '@dorkos/shared/permissions';
 
 /** The row's name. */
 export const OUTSIDE_TEXT_LABEL = 'Outside text';
@@ -12,11 +12,14 @@ export const OUTSIDE_TEXT_LABEL = 'Outside text';
 export const OUTSIDE_TEXT_DESCRIPTION =
   'Text from web pages, connected apps and other tools DorkOS can’t vouch for.';
 
-/** Each stop's label, in the control's order. */
+/**
+ * Each stop's label, in the control's order: the same words history, Activity, the CLI and the
+ * audit summaries use (`outsideTextWord`), so they can't drift.
+ */
 export const OUTSIDE_TEXT_STOP_LABEL: Readonly<Record<OutsideTextStop, string>> = {
-  ask: 'Ask first',
-  'record-only': 'Flag only',
-  off: 'Don’t ask',
+  ask: outsideTextWord('ask'),
+  'record-only': outsideTextWord('record-only'),
+  off: outsideTextWord('off'),
 };
 
 /** What each stop does, shown under the control. */
