@@ -61,6 +61,7 @@ import {
   pageInOwnOrder,
 } from '../../../lib/paging/keyset-page.js';
 import { CapabilityToolError } from '../../core/capabilities/mcp-envelope.js';
+import { withRunReadMark, type RunTimes } from '../history/run-read-marks.js';
 
 /** What the task reads ask, over the running Tasks service (`routes/task-view-reader.ts`). */
 export interface TaskViewReader {
@@ -90,6 +91,8 @@ export interface TaskViewReader {
   templates(): Promise<TaskTemplate[]>;
   /** What each of a schedule's connector read requests matches now, or `null` for no schedule. */
   connectorReads(taskId: string): Promise<TaskConnectorRead[] | null>;
+  /** Whether a run's words may hold outside words, by its own turns; absent, every run read marks. */
+  runHoldsOutsideText?(run: RunTimes): boolean;
 }
 
 /** Set when Tasks starts; absent, the reads say Tasks is not running. */
@@ -160,6 +163,11 @@ function asRead(run: TaskRun, context: CapabilityHandlerContext): TaskRun {
   return { ...rest, outputSummary: null };
 }
 
+/** The reader's run check, bound to it, or `undefined` when it has none. */
+function holdsOf(view: TaskViewReader) {
+  return view.runHoldsOutsideText?.bind(view);
+}
+
 /** Why these reads sit in the Tasks area. */
 const AREA_NOTE = 'reads schedules and runs, as the agents’ own tasks_ tools do';
 
@@ -214,7 +222,12 @@ export const taskViewDomain: CapabilityDomain = {
         const sealedFor = callerReaderKey(context);
         const after =
           cursor === undefined ? undefined : openPageCursor(list, cursor, invalidCursor, sealedFor);
-        const none = { runs: [], nextCursor: null };
+        const none = withRunReadMark(
+          { runs: [], nextCursor: null },
+          [],
+          holdsOf(view),
+          'tasks.view_runs'
+        );
         const readable = readableSchedules(view, context);
         if (readable && scheduleId !== undefined && !readable.has(scheduleId)) return none;
         if (readable && readable.size === 0) return none;
@@ -227,13 +240,14 @@ export const taskViewDomain: CapabilityDomain = {
         });
         const page = runs.slice(0, limit);
         const last = page.at(-1);
-        return {
+        const answer = {
           runs: page.map((run) => asRead(run, context)),
           nextCursor:
             runs.length > limit && last
               ? encodePageCursor(list, [last.createdAt, last.id], sealedFor)
               : null,
         };
+        return withRunReadMark(answer, page, holdsOf(view), 'tasks.view_runs');
       },
     }),
     defineCapability({
@@ -253,7 +267,7 @@ export const taskViewDomain: CapabilityDomain = {
         if (!run || (readable && !readable.has(run.scheduleId))) {
           throw new CapabilityToolError(RUN_NOT_FOUND);
         }
-        return asRead(run, context);
+        return withRunReadMark(asRead(run, context), [run], holdsOf(view), 'tasks.view_run');
       },
     }),
     defineCapability({

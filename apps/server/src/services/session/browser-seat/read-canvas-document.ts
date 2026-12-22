@@ -10,11 +10,14 @@
  *
  * @module services/session/browser-seat/read-canvas-document
  */
+import type { CanvasDocument } from '@dorkos/shared/room-schemas';
 import {
+  SESSION_AGENT_AUTHOR,
   canvasSourcePath,
   peekCanvasService,
   readCanvasFileText,
   sessionScope,
+  withCanvasReadMark,
 } from '../../canvas/index.js';
 import {
   bridgeKeyFor,
@@ -30,6 +33,9 @@ import {
  * The same shape the DevTools reads use, and for the same reason: a tool that
  * reads a live window must not pretend to succeed where there is none.
  */
+/** The tool a mark from this read names. */
+const TOOL = 'ui.read_canvas_document';
+
 const SESSIONLESS_UI_ERROR =
   'read_canvas_document reads the canvas of the session you are talking through. ' +
   'This surface has no session attached, so there is no canvas to read.';
@@ -56,6 +62,9 @@ const UNTRUSTED_NOTE =
  * time it served that page (`bridge`), and why not, so an agent building a page
  * knows why `window.dorkos.channel` and the DevTools reads are missing.
  *
+ * Its answer says where its words came from (fewer-asks §6): a document reads clean only when it
+ * is this session's agent's own words, written clean (`canvas/canvas-read-marks.ts`).
+ *
  * @param documentId - The document, from `get_ui_state`.
  * @param context - Who is calling: `sessionId`, and `cwd` for a page's folder.
  * @returns The document's metadata and, where there is one, its content.
@@ -65,17 +74,41 @@ export async function readSessionCanvasDocument(
   context: { sessionId?: string; cwd?: string }
 ): Promise<unknown> {
   const sessionId = context.sessionId;
-  if (sessionId === undefined) return { error: SESSIONLESS_UI_ERROR };
+  // DorkOS's own refusals carry nobody's words.
+  const own = (answer: object) => withCanvasReadMark(answer, [], SESSION_AGENT_AUTHOR, TOOL);
+  if (sessionId === undefined) return own({ error: SESSIONLESS_UI_ERROR });
   const canvas = peekCanvasService();
-  if (!canvas) return { error: SESSIONLESS_UI_ERROR };
+  if (!canvas) return own({ error: SESSIONLESS_UI_ERROR });
 
   const scope = sessionScope(sessionId);
   const document = canvas.get(scope, documentId);
   if (!document) {
-    return {
+    return own({
       error: 'There is nothing on your canvas with that id. Call get_ui_state to see what is open.',
-    };
+    });
   }
+  return withCanvasReadMark(
+    await answerFor(canvas, document, scope, context.cwd),
+    [document],
+    SESSION_AGENT_AUTHOR,
+    TOOL
+  );
+}
+
+/**
+ * One document's answer: its metadata and, where there is one, its content.
+ *
+ * @param canvas - The canvas service.
+ * @param document - The document, found on this session's canvas.
+ * @param scope - This session's canvas scope.
+ * @param callerCwd - The calling session's folder, for a page's folder.
+ */
+async function answerFor(
+  canvas: NonNullable<ReturnType<typeof peekCanvasService>>,
+  document: CanvasDocument,
+  scope: string,
+  callerCwd: string | undefined
+): Promise<object> {
   const metadata = {
     documentId: document.id,
     type: document.contentType,
@@ -111,7 +144,7 @@ export async function readSessionCanvasDocument(
     // the same boundary checks as the sign and serve routes against it, so this
     // can name only a file the session could already have served, and it reads
     // nothing but the recorded decision.
-    const cwd = canvas.resolvedTreeOf(scope, document.id) ?? context.cwd ?? null;
+    const cwd = canvas.resolvedTreeOf(scope, document.id) ?? callerCwd ?? null;
     const bridge = await describeFrameBridge(content.url, cwd);
     return { note: UNTRUSTED_NOTE, ...metadata, content, ...(bridge ? { bridge } : {}) };
   }

@@ -27,6 +27,7 @@ import {
   chatReadOutsideWords,
   recordMarkRefused,
 } from '../../services/core/turn-power/chat-outside-words.js';
+import { taskRunHoldsOutsideText } from '../records/task-run-holds.js';
 import { isFullLevel } from '../../services/core/turn-power/full-autonomy.js';
 import { capabilitiesForTaskRuntime } from '../../services/tasks/scheduled-run-power.js';
 
@@ -75,5 +76,6 @@ export function createTaskToolReach(): TaskToolReach {
     raiseStanding: ((...args: Parameters<typeof standingEvents.raiseStanding>) =>
       standingEvents.raiseStanding(...args)) as typeof standingEvents.raiseStanding,
     unnamedProposer: schedulePark.UNNAMED_PROPOSER,
+    runHoldsOutsideText: (run) => taskRunHoldsOutsideText(run),
   };
 }
