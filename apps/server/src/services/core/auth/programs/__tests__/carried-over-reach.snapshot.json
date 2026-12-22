@@ -48,6 +48,7 @@
   "extensions.list_step_up_risks GET /api/extensions/step-up-risks (observe)",
   "extensions.list_trusted_sources GET /api/extensions/trusted-sources (observe)",
   "extensions.rescan POST /api/extensions/rescans (act)",
+  "feedback.list_mine GET /api/feedback/mine (observe)",
   "files.copy POST /api/files/copies (act)",
   "files.list GET /api/files (observe)",
   "files.list_tree GET /api/files/tree (observe)",

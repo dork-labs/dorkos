@@ -61,6 +61,7 @@ import { notificationReadDomain } from '../../notifications/reads/notification-r
 import { pushDoorDomain } from '../../notifications/doors/push-door-capabilities.js';
 import { continueOptionsDomain } from '../../core/runtime-doors/continue-options-capability.js';
 import { clientErrorDomain } from '../../telemetry/reporters/client-error-capability.js';
+import { feedbackHistoryDomain } from '../../telemetry/reporters/feedback-history-capability.js';
 import { workbenchPortCheckDomain } from '../runtime-doors/port-check-capability.js';
 import { terminalCloseDomain } from '../runtime-doors/terminal-close-capability.js';
 import { profileDoorDomain } from '../../identity/doors/profile-capabilities.js';
@@ -419,6 +420,8 @@ export function composeDorkOsCapabilityRegistry(
   // agent, each where its hand route answered (DOR-4978); the template list reads the data
   // directory the template routes write.
   if (deps.clientErrorDeps) domains.push(clientErrorDomain);
+  // This install's own feedback reports, where the feedback routes were mounted: every server.
+  if (deps.feedbackHistoryDeps) domains.push(feedbackHistoryDomain);
   if (deps.portCheckDeps) domains.push(workbenchPortCheckDomain);
   if (deps.terminalCloseDeps) domains.push(terminalCloseDomain);
   if (deps.defaultAgentDeps) domains.push(defaultAgentDomain);
@@ -571,6 +574,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     homeSkillDomain,
     shapeListDomain,
     clientErrorDomain,
+    feedbackHistoryDomain,
     workbenchPortCheckDomain,
     terminalCloseDomain,
   ];
@@ -594,6 +598,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     pushDoorDeps: {} as CapabilityDeps['pushDoorDeps'],
     continueOptionsDeps: {} as CapabilityDeps['continueOptionsDeps'],
     clientErrorDeps: {} as CapabilityDeps['clientErrorDeps'],
+    feedbackHistoryDeps: {} as CapabilityDeps['feedbackHistoryDeps'],
     portCheckDeps: {} as CapabilityDeps['portCheckDeps'],
     terminalCloseDeps: {} as CapabilityDeps['terminalCloseDeps'],
     profileDoorDeps: {} as CapabilityDeps['profileDoorDeps'],

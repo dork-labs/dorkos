@@ -357,6 +357,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The crash-report intake and the port check (DOR-4978): `ok`, or a yes or no about a port.
   'errors.report': 'local',
   'workbench.check_port': 'local',
+  // This install's own feedback reports (DOR-4978): the person's own words and a status each.
+  // Local only while `POST /api/feedback` refuses agent callers; if it ever takes words from a
+  // room guest or a bridged sender, this becomes `outside`.
+  'feedback.list_mine': 'local',
   // Closing a terminal (DOR-4978): it answers nothing.
   'terminal.close': 'local',
   // A canvas document's receipt, routes, waiting work and save evidence (DOR-5595): ids, statuses

@@ -117,7 +117,6 @@
     "GET /api/extensions/:id/rooms/:roomId/unread",
     "GET /api/extensions/:id/secrets",
     "GET /api/extensions/:id/settings",
-    "GET /api/feedback/mine",
     "GET /api/hub/computers",
     "GET /api/hub/computers/:computerId/agents/:agentId/chats",
     "GET /api/local-browser/capabilities",

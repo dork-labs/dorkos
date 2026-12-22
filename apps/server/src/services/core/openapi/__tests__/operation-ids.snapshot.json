@@ -231,7 +231,7 @@
   "GET /api/extensions/{id}/rooms/{roomId}/unread": "extensions.getRoomsUnread",
   "GET /api/extensions/{id}/secrets": "extensions.listSecrets",
   "GET /api/extensions/{id}/settings": "extensions.listSettings",
-  "GET /api/feedback/mine": "feedback.getMine",
+  "GET /api/feedback/mine": "feedback.list_mine",
   "GET /api/feedback/room-transcript": "feedback.getRoomTranscript",
   "GET /api/files": "files.list",
   "GET /api/files/content": "files.read_text",

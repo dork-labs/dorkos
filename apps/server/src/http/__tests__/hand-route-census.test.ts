@@ -47,7 +47,8 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 397 -> 393: four room-caller routes stay hand routes, allowlisted as caller-shape-held (DOR-4978).
 // 393 -> 392: DorkBot's first-run welcome moved onto the capability mount (DOR-4978).
 // 392 -> 390: the docs index and lookup moved onto the capability mount (DOR-4978).
-const PENDING_CEILING = 390;
+// 390 -> 389: this install's feedback reports moved onto the capability mount (DOR-4978).
+const PENDING_CEILING = 389;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

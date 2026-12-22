@@ -11884,26 +11884,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/feedback/mine": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the reports this install sent
-         * @description This install’s own reports and where each stands, newest first, read from the DorkOS feedback site for the app. The site answers at most 200.
-         */
-        get: operations["feedback.getMine"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/feedback/room-transcript": {
         parameters: {
             query?: never;
@@ -13818,6 +13798,26 @@ export interface paths {
          * @description Relay a crash the app caught (`name`, `message`, `stack`) to DorkOS’s crash reports, when the person turned them on. The server rebuilds and scrubs the report and never sends the message. Always answers 202 with `{ ok: true }`, sent or not: a body outside the bounds is dropped, never refused.
          */
         post: operations["errors.report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/feedback/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the reports this install sent
+         * @description This install’s own reports and where each stands, newest first, read from the DorkOS feedback site for the app. The site answers at most 200. A site that could not be read answers `502 upstream_unavailable`.
+         */
+        get: operations["feedback.list_mine"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -22252,22 +22252,6 @@ export interface components {
             /** @description One line a person can act on. It never holds the key. */
             message: string;
         };
-        FeedbackListItem: {
-            /** @description The report’s id, also its public tracking page’s. */
-            id: string;
-            /** @enum {string} */
-            kind: "feedback" | "bug" | "idea";
-            /** @description The words the reporter sent. */
-            message: string;
-            /** @enum {string} */
-            status: "received" | "triaged" | "in_progress" | "shipped" | "closed";
-            /** @description When it arrived, ISO 8601. */
-            createdAt: string;
-            /** @description The DorkOS version it shipped in, once `status` is `shipped`. */
-            shippedVersion?: string;
-            hasScreenshot: boolean;
-            hasTranscript: boolean;
-        };
         SessionTriggerResponse: {
             /** @description Canonical session id; differs from the request id for a new session */
             sessionId: string;
@@ -23398,6 +23382,22 @@ export interface components {
             path: string;
             entries: components["schemas"]["DirectoryEntry"][];
             parent: string | null;
+        };
+        FeedbackListItem: {
+            /** @description The report’s id, also its public tracking page’s. */
+            id: string;
+            /** @enum {string} */
+            kind: "feedback" | "bug" | "idea";
+            /** @description The words the reporter sent. */
+            message: string;
+            /** @enum {string} */
+            status: "received" | "triaged" | "in_progress" | "shipped" | "closed";
+            /** @description When it arrived, ISO 8601. */
+            createdAt: string;
+            /** @description The DorkOS version it shipped in, once `status` is `shipped`. */
+            shippedVersion?: string;
+            hasScreenshot: boolean;
+            hasTranscript: boolean;
         };
         WorkbenchProbeResponse: {
             listening: boolean;
@@ -94404,35 +94404,6 @@ export interface operations {
             };
         };
     };
-    "feedback.getMine": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description This install’s reports */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FeedbackListItem"][];
-                };
-            };
-            /** @description `upstream_unavailable`: the feedback site could not be read */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "feedback.getRoomTranscript": {
         parameters: {
             query: {
@@ -105331,6 +105302,116 @@ export interface operations {
                         /** @enum {boolean} */
                         ok: true;
                     };
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "feedback.list_mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List the reports this install sent result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackListItem"][];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
                 };
             };
             /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
