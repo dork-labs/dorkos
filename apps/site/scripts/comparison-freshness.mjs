@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 // readers when we last checked.
 //
 // Plain Node with no install: the scheduled job checks out only this file and
-// comparisons.ts, so it reads the data as text. comparisons.test.ts pins what
-// `--json` reads here to the real catalog, so a reshaped file fails a PR rather
+// comparisons.ts, so it reads the data as text. __tests__/comparison-freshness.test.ts
+// pins what `--json` reads here to the real catalog, so a reshaped file fails a PR rather
 // than silently listing nothing.
 //
 //   node comparison-freshness.mjs [--today YYYY-MM-DD] [--json]
@@ -46,7 +46,8 @@ function arg(name) {
 
 const today = arg('--today') ?? new Date().toISOString().slice(0, 10);
 const now = Date.parse(`${today}T00:00:00Z`);
-if (!/^\d{4}-\d{2}-\d{2}$/.test(today) || Number.isNaN(now)) {
+// Round-trip: Date.parse rolls 2026-02-30 over to March 2 instead of refusing it.
+if (Number.isNaN(now) || new Date(now).toISOString().slice(0, 10) !== today) {
   console.error(`--today must be YYYY-MM-DD, got "${today}"`);
   process.exit(2);
 }
@@ -64,7 +65,7 @@ if (process.argv.includes('--json')) {
     console.log(
       [
         `These /compare pages were last verified more than ${MAX_VERIFICATION_AGE_DAYS} days ago (as of ${today}).`,
-        'For @dorkos-marketing: re-check each page against its sources, fix what changed, then set its',
+        'For the DorkOS marketing agent: re-check each page against its sources, fix what changed, then set its',
         '`lastVerified` in `apps/site/src/layers/features/marketing/lib/comparisons.ts` to the day you checked.',
         'Do not change the date without re-checking: the page tells readers when we last checked.',
         '',

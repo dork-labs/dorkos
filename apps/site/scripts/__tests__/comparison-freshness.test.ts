@@ -42,12 +42,12 @@ describe('comparison-freshness.mjs', () => {
     for (const { slug } of comparisons) {
       expect(body).toContain(`- \`${slug}\`: last verified`);
     }
-    expect(body).toContain('@dorkos-marketing');
+    expect(body).toContain('marketing');
   });
 
-  it('refuses a date it cannot read rather than guessing', () => {
+  it.each(['yesterday', '2026-02-30'])('refuses %s rather than guessing a date', (today) => {
     expect(() =>
-      execFileSync(process.execPath, [script, '--today', 'yesterday'], { stdio: 'pipe' })
+      execFileSync(process.execPath, [script, '--today', today], { stdio: 'pipe' })
     ).toThrow(/YYYY-MM-DD/);
   });
 });
