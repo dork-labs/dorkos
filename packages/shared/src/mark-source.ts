@@ -70,8 +70,8 @@ export type ReadMarkSource =
   /**
    * Room messages: read through a tool, which names no room, or, with `roomId`, the words a room
    * turn was started with, all posted in that one room by its own authors (spec `fewer-asks`
-   * §8.2.1, set server-side only). Never stored or carried with its room: elsewhere it is a room
-   * read that names none.
+   * §8.2.1, set server-side only). A stored row drops the room, so it reads back as a room read
+   * that names none; in memory, a DorkOS read of the chat passes it on as itself.
    */
   | { readonly kind: 'room'; readonly tool?: string; readonly roomId?: string }
   /** A read nobody could name. */

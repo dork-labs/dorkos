@@ -32,6 +32,8 @@ import {
 } from '../../core/turn-power/mark-record/mark-record.js';
 import { noteReadMark } from '../../core/turn-power/live-outsider-turns.js';
 import { allowOwnRoomReply, markNotFromRoom } from '../../core/turn-power/marks-from.js';
+import { carrySessionMarks } from '../../core/turn-power/seat-marks.js';
+import { noteOwnersCleanSend } from '../../core/turn-power/held-chat-mark.js';
 import { setOwnRoomReplyCheck } from '../limits/own-room-reply.js';
 import { noteRoomOwnWords, recordTurnLevels } from '../../core/turn-power/turn-levels.js';
 import { noteRoomTurnWords } from '../../core/turn-power/outside-words.js';
@@ -72,14 +74,16 @@ describe("a community room turn's reply into its own room (fewer asks §8.2.1)",
    * Run a real marked room turn on the seat, started by a community member's words in `roomId`;
    * with `ownWords`, the runner found every outside word it was shown to be that room's own.
    */
-  async function communityTurn(roomId: string, ownWords: boolean): Promise<void> {
+  async function communityTurn(roomId: string | null, ownWords: boolean): Promise<void> {
     const turnId = `room-turn-${seats}-${roomId}`;
-    if (ownWords) noteRoomOwnWords(turnId, roomId);
-    noteRoomTurnWords(seat, true);
-    const opts: MessageOpts = {
-      carriedMarks: { outsider: true },
-      roomTurn: { roomId, authorId: bo, turnId },
-    };
+    if (roomId !== null && ownWords) noteRoomOwnWords(turnId, roomId);
+    noteRoomTurnWords(seat, roomId !== null);
+    // `null`: the owner's own clean turn on the chat, which clears its level and read mark.
+    if (roomId === null) noteOwnersCleanSend(turnId, seat);
+    const opts: MessageOpts =
+      roomId === null
+        ? { messageId: turnId }
+        : { carriedMarks: { outsider: true }, roomTurn: { roomId, authorId: bo, turnId } };
     const runtime = recordTurnLevels(
       {
         type: 'claude-code',
@@ -246,6 +250,21 @@ describe("a community room turn's reply into its own room (fewer asks §8.2.1)",
     await expect(postInto(room)).rejects.toMatchObject({
       decision: { payload: { status: 'approval_required' } },
     });
+  });
+
+  it('asks after the seat moves, when the chat it replaced read a page', async () => {
+    await communityTurn(room.id, true);
+    noteReadMark(seat, '/agents/bo', { kind: 'web', host: 'example.test' });
+    const [moved, fresh] = [`${seat}-moved`, `${seat}-fresh`];
+    await communityTurn(null, false);
+    carrySessionMarks(seat, moved);
+    seat = moved;
+    await communityTurn(room.id, true);
+    // The moved chat still holds the page; a chat that only ever took this room's words passes.
+    expect(markNotFromRoom(moved, room.id)).toBe('other-source:unknown');
+    seat = fresh;
+    await communityTurn(room.id, true);
+    expect(markNotFromRoom(fresh, room.id)).toBeUndefined();
   });
 
   it('asks when an earlier turn on the same chat took words from another room', async () => {

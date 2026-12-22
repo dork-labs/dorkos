@@ -281,7 +281,7 @@ function summaryOf(fields: MarkSourceFields, effect: MarkEffect = 'gates'): stri
   })();
   if (effect === 'trusted') return `A turn ${what}, a source you trust, so it stays unmarked.`;
   if (effect === 'own-room-reply') {
-    return 'A turn replied in the room whose own words were all it read, so it posted without asking.';
+    return "A turn's reply into the room whose own words were all it read was let through without asking.";
   }
   return `A turn ${what}, so DorkOS can't vouch for what it says next.`;
 }
