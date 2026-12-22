@@ -455,7 +455,7 @@ async function* recordDuring(
   runtime: AgentRuntime,
   sessionId: string,
   opts: MessageOpts | undefined,
-  source: AsyncGenerator<StreamEvent>
+  source: AsyncIterable<StreamEvent>
 ): AsyncGenerator<StreamEvent> {
   /**
    * Calls seen and not yet settled. `inputDone` says the runtime finished
@@ -584,13 +584,45 @@ async function* recordDuring(
   }
 }
 
+/** Where a turn stood and whom it acted for: what a turn the agent starts on its own is read by. */
+type TurnPlace = Pick<MessageOpts, 'cwd' | 'forAgent'>;
+
+/** Sessions whose latest sent turn's place is remembered, as `turn-marks.ts` remembers them. */
+const MAX_REMEMBERED_PLACES = 10_000;
+
 /**
- * Wrap a runtime so every tool call in its turns is recorded in the audit log.
+ * Wrap a runtime so every tool call in its turns is recorded in the audit log: the turns sent to
+ * it, and the turns it starts on its own (`onRuntimeTurn`: a wake after background work, a
+ * helper's report), which are watched for reads of outside text the same way (DOR-5747).
  *
  * @param runtime - The runtime to wrap.
  * @returns A proxy over the runtime that watches its tool events.
  */
 export function recordToolUse(runtime: AgentRuntime): AgentRuntime {
+  // Where each session's latest sent turn stood, so a turn its agent starts later is recorded as,
+  // and marked against, the same agent. Per wrapper: the registry wraps one per runtime type.
+  // A turn under an id no sent turn used reads its folder from the runtime instead; the mark
+  // itself lands on the chat whichever id it comes under (`markRunningTurnOutsider`).
+  const places = new Map<string, TurnPlace>();
+  const remember = (sessionId: string, opts: MessageOpts | undefined): void => {
+    const cwd = opts?.cwd ?? opts?.roomTurn?.cwd;
+    const forAgent = turnAgentOf(opts);
+    places.delete(sessionId);
+    if (!cwd && !forAgent) return;
+    places.set(sessionId, { ...(cwd ? { cwd } : {}), ...(forAgent ? { forAgent } : {}) });
+    if (places.size > MAX_REMEMBERED_PLACES) places.delete(places.keys().next().value!);
+  };
+  const placeOf = (target: AgentRuntime, sessionId: string): TurnPlace => {
+    const place = places.get(sessionId) ?? {};
+    if (place.cwd) return place;
+    try {
+      const cwd = target.getSessionCwd?.(sessionId);
+      return cwd ? { ...place, cwd } : place;
+    } catch {
+      // An unknown folder names no agent by itself: the agent the turn was for, if any, still does.
+      return place;
+    }
+  };
   return new Proxy(runtime, {
     get(target, prop) {
       if (prop === 'sendMessage') {
@@ -598,8 +630,22 @@ export function recordToolUse(runtime: AgentRuntime): AgentRuntime {
           sessionId: string,
           content: string,
           opts?: MessageOpts
-        ): AsyncGenerator<StreamEvent> =>
-          recordDuring(target, sessionId, opts, target.sendMessage(sessionId, content, opts));
+        ): AsyncGenerator<StreamEvent> => {
+          remember(sessionId, opts);
+          return recordDuring(
+            target,
+            sessionId,
+            opts,
+            target.sendMessage(sessionId, content, opts)
+          );
+        };
+      }
+      if (prop === 'onRuntimeTurn' && typeof target.onRuntimeTurn === 'function') {
+        const subscribe = target.onRuntimeTurn.bind(target);
+        return (listener: (sessionId: string, events: AsyncIterable<StreamEvent>) => void) =>
+          subscribe((sessionId, events) =>
+            listener(sessionId, recordDuring(target, sessionId, placeOf(target, sessionId), events))
+          );
       }
       // The real target, not the proxy, so methods touching private fields resolve on their owner.
       const value = Reflect.get(target, prop, target);
