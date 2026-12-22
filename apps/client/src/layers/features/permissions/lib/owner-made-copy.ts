@@ -48,7 +48,10 @@ export const OWNER_MADE_PROMPT_SAVE = 'Save';
 export const OWNER_MADE_PROMPT_SKIP = 'Skip';
 
 /** Where the answer can be changed later. */
-export const OWNER_MADE_PROMPT_FOOTER = 'Change this anytime in Settings › Permissions.';
+export const OWNER_MADE_PROMPT_FOOTER = 'Change this anytime in';
+
+/** Where the footer points, kept on one line so it never breaks after "›". */
+export const OWNER_MADE_PROMPT_FOOTER_PLACE = 'Settings › Permissions.';
 
 /** The Needs you row's button that opens the question. */
 export const OWNER_MADE_PROMPT_OPEN = 'Choose';

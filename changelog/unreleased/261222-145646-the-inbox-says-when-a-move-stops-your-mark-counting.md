@@ -4,6 +4,7 @@ covers:
   - 'feat(permissions): confirming a mark again names each moved agent and the folder it is in now'
   - "fix(permissions): the Now in line keeps the folder's own name whole, at the meta size"
   - "fix(permissions): the moved notice names its agents, keeps a folder's name, and says Mark again"
+  - 'fix(permissions): the Now in line keeps ~/… beside a long name, moved names read A–Z, and the footer keeps its place whole'
 ---
 
 ### Added

@@ -165,8 +165,9 @@ export function OwnerMadeFolderLine({ folder, className }: { folder: string; cla
       className={cn('text-muted-foreground flex max-w-full font-mono text-xs', className)}
     >
       <span aria-hidden className="shrink-0 whitespace-pre">{`${OWNER_MADE_NOW_IN} `}</span>
-      {/* The parent shrinks a thousand times faster than the name, so it goes first. */}
-      <span aria-hidden className="min-w-0 shrink-[1000] truncate">
+      {/* The parent shrinks a thousand times faster than the name, so it goes first, but
+          never below "~/…": where the folder is stays legible even when its name is cut. */}
+      <span aria-hidden className="min-w-[4ch] shrink-[1000] truncate">
         {parent}
       </span>
       <span aria-hidden className="min-w-0 truncate">

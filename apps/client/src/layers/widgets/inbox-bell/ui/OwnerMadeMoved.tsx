@@ -95,7 +95,12 @@ export function OwnerMadeMovedItem({ agents, onChoose }: OwnerMadeMovedItemProps
                 <OwnerMadeFolderLine folder={one.folder} />
               ) : (
                 <span className="text-muted-foreground block truncate text-xs">
-                  {ownerMadeMovedNames(agents.map((agent) => agent.name))}
+                  {/* A–Z, the order the list Choose agents opens shows them in. */}
+                  {ownerMadeMovedNames(
+                    agents
+                      .map((agent) => agent.name)
+                      .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+                  )}
                 </span>
               )
             }

@@ -33,6 +33,7 @@ import {
   OWNER_MADE_MOVED_LIST_TITLE,
   OWNER_MADE_PROMPT_BODY,
   OWNER_MADE_PROMPT_FOOTER,
+  OWNER_MADE_PROMPT_FOOTER_PLACE,
   OWNER_MADE_PROMPT_SAVE,
   OWNER_MADE_PROMPT_SKIP,
   OWNER_MADE_PROMPT_TITLE,
@@ -201,7 +202,10 @@ export function OwnerMadePromptDialog({
           {already ? <p className="text-muted-foreground mt-2 px-1 text-xs">{already}</p> : null}
         </ResponsiveDialogBody>
         <ResponsiveDialogFooter className="flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-muted-foreground text-xs">{OWNER_MADE_PROMPT_FOOTER}</p>
+          <p className="text-muted-foreground text-xs">
+            {OWNER_MADE_PROMPT_FOOTER}{' '}
+            <span className="whitespace-nowrap">{OWNER_MADE_PROMPT_FOOTER_PLACE}</span>
+          </p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button
               variant="ghost"
