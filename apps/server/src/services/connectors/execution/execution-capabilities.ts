@@ -405,7 +405,11 @@ function structuralOperations(
   // Rebuilt from named fields, so a field the access query adds later never passes unclassed.
   const operations = listed.operations.map((operation) => {
     const reduced = structuralSchema(operation.inputSchema);
-    odd ||= reduced.odd || !isOneWord(operation.operationSlug) || !isOneWord(operation.toolkit);
+    odd ||=
+      reduced.odd ||
+      !isOneWord(operation.operationSlug) ||
+      !isOneWord(operation.toolkit) ||
+      !isOneWord(operation.toolkitVersion);
     return {
       operationRevisionId: operation.operationRevisionId,
       toolkit: operation.toolkit,
