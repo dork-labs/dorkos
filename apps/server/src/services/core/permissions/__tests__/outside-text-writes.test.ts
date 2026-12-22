@@ -11,7 +11,6 @@ import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { AgentPermissions, OutsideTextStop } from '@dorkos/shared/permissions';
 import {
-  outsideTextStopAt,
   readAgentOutsideText,
   readOutsideTextOverview,
   setAgentOutsideText,
@@ -75,6 +74,8 @@ function install(
 
 afterEach(() => setOutsideTextWrites(undefined));
 
+const stopOf = (agentId: string): OutsideTextStop => readAgentOutsideText(agentId).stop;
+
 describe('the stop an agent follows', () => {
   let ownHome: string;
   let adoptedHome: string;
@@ -83,10 +84,9 @@ describe('the stop an agent follows', () => {
     adoptedHome = home(`adopted-${Math.random()}`);
   });
 
-  it('is Ask on a fresh install, and before anything is wired', () => {
-    expect(outsideTextStopAt(ownHome)).toBe('ask');
+  it('is Ask on a fresh install', () => {
     install({ agents: [{ id: 'a-own', name: 'ana', projectPath: ownHome, ownerMade: true }] });
-    expect(outsideTextStopAt(ownHome)).toBe('ask');
+    expect(stopOf('a-own')).toBe('ask');
   });
 
   it('follows everyone’s stop for an agent the owner made', () => {
@@ -94,7 +94,7 @@ describe('the stop an agent follows', () => {
       everyone: 'off',
       agents: [{ id: 'a-own', name: 'ana', projectPath: ownHome, ownerMade: true }],
     });
-    expect(outsideTextStopAt(ownHome)).toBe('off');
+    expect(stopOf('a-own')).toBe('off');
   });
 
   it('keeps an agent the owner didn’t make at Ask, whatever everyone has (§7.3)', () => {
@@ -102,7 +102,6 @@ describe('the stop an agent follows', () => {
       everyone: 'off',
       agents: [{ id: 'a-adopted', name: 'bo', projectPath: adoptedHome, ownerMade: false }],
     });
-    expect(outsideTextStopAt(adoptedHome)).toBe('ask');
     expect(readAgentOutsideText('a-adopted')).toMatchObject({
       stop: 'ask',
       own: null,
@@ -121,7 +120,7 @@ describe('the stop an agent follows', () => {
       everyone: 'off',
       agents: [{ id: 'a-forged', name: 'cy', projectPath: forged, ownerMade: false }],
     });
-    expect(outsideTextStopAt(forged)).toBe('ask');
+    expect(stopOf('a-forged')).toBe('ask');
   });
 
   it('lets a person set Off on that agent’s own page, which then stands', async () => {
@@ -130,7 +129,7 @@ describe('the stop an agent follows', () => {
       agents: [{ id: 'a-adopted', name: 'bo', projectPath: adoptedHome, ownerMade: false }],
     });
     await setAgentOutsideText('a-adopted', 'off', LOCAL);
-    expect(outsideTextStopAt(adoptedHome)).toBe('off');
+    expect(stopOf('a-adopted')).toBe('off');
   });
 
   it('lets an agent’s own file tighten what a person set, never loosen it', async () => {
@@ -144,14 +143,14 @@ describe('the stop an agent follows', () => {
       ],
     });
     state.personSet.set('a-tight', { outsideText: 'off' });
-    expect(outsideTextStopAt(tightened)).toBe('ask');
+    expect(stopOf('a-tight')).toBe('ask');
     // No person set Off: the file's own Off never stands.
-    expect(outsideTextStopAt(loosened)).toBe('record-only');
+    expect(stopOf('a-loose')).toBe('record-only');
   });
 
-  it('answers Ask for a folder that is no registered agent', () => {
+  it('refuses an agent nobody registered', () => {
     install({ everyone: 'off' });
-    expect(outsideTextStopAt(path.join(root, 'nobody'))).toBe('ask');
+    expect(() => readAgentOutsideText('nobody')).toThrow(/No agent/);
   });
 });
 

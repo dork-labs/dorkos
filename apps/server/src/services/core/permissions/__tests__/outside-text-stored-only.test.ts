@@ -21,7 +21,7 @@ import {
   registerTestHomes,
 } from '../../agent-identity/__tests__/agent-home-fixture.js';
 import {
-  outsideTextStopAt,
+  readAgentOutsideText,
   setEveryoneOutsideText,
   setOutsideTextWrites,
 } from '../outside-text-writes.js';
@@ -73,7 +73,7 @@ afterEach(() => {
 describe('Outside text, stored only', () => {
   it('stores Off, and a read still marks the turn', async () => {
     await setEveryoneOutsideText('off', personWriter('local-trust'));
-    expect(outsideTextStopAt(WREN)).toBe('off');
+    expect(readAgentOutsideText('a-wren').stop).toBe('off');
 
     await turn('stored-only-1');
     markRunningTurnOutsider('stored-only-1', WREN, {

@@ -133,33 +133,10 @@ function ownStop(d: OutsideTextDeps, agent: OutsideTextAgent): OutsideTextStop |
   return person ?? (file === 'ask' ? file : undefined);
 }
 
-function agentAt(d: OutsideTextDeps, agentPath: string): OutsideTextAgent | undefined {
-  const resolved = path.resolve(agentPath);
-  return d.agents().find((a) => path.resolve(a.projectPath) === resolved);
-}
-
 function agentById(d: OutsideTextDeps, agentId: string): OutsideTextAgent {
   const agent = d.agents().find((a) => a.id === agentId);
   if (!agent) throw new PermissionError('UNKNOWN_AGENT', `No agent with id "${agentId}".`, 404);
   return agent;
-}
-
-/**
- * The stop the agent at this home follows now: its own, else what it inherits. Ask for a folder
- * that is no registered agent, before boot, or on any failure. Synchronous, so the mark can read it
- * per read; nothing reads it yet.
- *
- * @param agentPath - The agent's home, from its verified identity.
- */
-export function outsideTextStopAt(agentPath: string): OutsideTextStop {
-  if (!deps) return 'ask';
-  const agent = agentAt(deps, agentPath);
-  if (!agent) return 'ask';
-  return resolveOutsideText({
-    global: everyone(deps),
-    own: ownStop(deps, agent),
-    ownerMade: deps.ownerMade(agent.id),
-  });
 }
 
 function agentName(agent: OutsideTextAgent): string {
@@ -181,14 +158,13 @@ export function readOutsideTextOverview(): OutsideTextResponse {
 export function readAgentOutsideText(agentId: string): AgentOutsideTextResponse {
   const d = needDeps();
   const agent = agentById(d, agentId);
-  const own = ownStop(d, agent) ?? null;
+  const own = ownStop(d, agent);
   const ownerMade = d.ownerMade(agent.id);
   const global = everyone(d);
-  const inherited = inheritedOutsideText(global, ownerMade);
   return {
-    stop: own ?? inherited,
-    own,
-    inherited,
+    stop: resolveOutsideText({ global, own, ownerMade }),
+    own: own ?? null,
+    inherited: inheritedOutsideText(global, ownerMade),
     everyone: global,
     ownerMade,
     strangerTurns: 'ask',
