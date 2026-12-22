@@ -14,13 +14,12 @@ pinned:
   release-publish.yml: npm trusted publishing is pinned to this file and the npm-release environment.
   publish-community.yml: Shipped CLIs verify community release assets with --signer-workflow naming this path.
   claude-code-review.yml: The review action refuses any PR that changes this file, so a rename gets no automated review and waits on Security's signed review; its name already equals its stem.
+  claude.yml: The twin of claude-code-review.yml, which names this file (in a message people see, too) and can change only with Security's signed review; its name already equals its stem.
 
 pending:
   - browser-native-release-artifact.yml
-  - claude.yml
   - cli-smoke-test.yml
   - daily-release.yml
-  - daily-sweep.yml
   - desktop-release.yml
   - publish-community.yml
   - publish-docker.yml

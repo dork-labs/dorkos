@@ -259,7 +259,7 @@ Others see the same: [GitHub community discussion #201738](https://github.com/or
 
 So a once-a-day workflow here does four things (ledger `261124-161126`, `261217-220709`):
 
-1. **Its cron sits off minute 0**, the busiest minute: `daily-release.yml` at 12:07 UTC (06:07 Chicago in winter, 07:07 in summer), `daily-sweep.yml` at 17:13 UTC. The release slot is early so a late start usually still leaves the working day to tag and publish.
+1. **Its cron sits off minute 0**, the busiest minute: `daily-release.yml` at 12:07 UTC (06:07 Chicago in winter, 07:07 in summer), `review-daily-sweep.yml` at 17:13 UTC. The release slot is early so a late start usually still leaves the working day to tag and publish.
 2. **Backstops** run the same file after every `CLI Smoke Test` on `main`, after the release's own workflows, and after four other scheduled workflows (see "The daily release, end to end"), so any one of them starts the day's slot when the cron did not.
 3. **A `due` job** (`scripts/timed-slot.sh`) lets a run go on only once today's slot has passed and no run has done it yet. So the cron and the backstop never do the slot twice.
 4. **A hand dispatch** still works at any time. A dispatched cut takes the day's slot. The day is the UTC day, so a cut by hand after 00:00 UTC (18:00 Chicago in winter) uses up the next day's slot.
