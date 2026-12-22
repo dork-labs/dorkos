@@ -22,6 +22,10 @@ import {
   resetCapabilityTierGate,
 } from '../../core/capabilities/tier-enforcement.js';
 import { composeRegistry, type CapabilityRegistry } from '../../core/capabilities/index.js';
+import {
+  markedHoldByInput,
+  registerMarkedHoldByInput,
+} from '../../core/capabilities/pre-gate-refusals.js';
 import { ApprovalService } from '../../core/approvals/index.js';
 import { eventFanOut } from '../../core/event-fan-out.js';
 import type { AgentIdentity } from '../../core/agent-identity/index.js';
@@ -206,6 +210,35 @@ describe("a marked turn's own room post (fewer asks §8.2.1)", () => {
     expect(rows).toEqual([
       expect.objectContaining({ kind: 'refusal', action: 'rooms.post', gate: 'unattended' }),
     ]);
+  });
+
+  it('asks in a chat set to Full too, since the post reaches outside the team', async () => {
+    outsiders[0]![1]();
+    await recordTurn(SEAT, true);
+    noteChosenTurn(SEAT, { asks: 'never', reach: 'everything' }, false);
+    await expect(post()).rejects.toMatchObject({
+      decision: { payload: { status: 'approval_required' } },
+    });
+    expect(posts()).toHaveLength(0);
+  });
+
+  it('holds a room it cannot judge, a caller with no chat, and a check that fails', () => {
+    outsiders[0]![1]();
+    const call = (input: object, sessionId?: string) =>
+      markedHoldByInput('rooms.post', {
+        input,
+        identity: BO,
+        ...(sessionId !== undefined ? { sessionId } : {}),
+      });
+    expect(call({})).toBe('rooms');
+    expect(call({ roomId: room.id })).toBe('rooms');
+    expect(call({ roomId: room.id }, SEAT)).toBe('rooms');
+    // Another chat of the agent hands the draft to its seat, which posts it under the mark.
+    expect(call({ roomId: room.id }, 'bo-other-chat')).toBeUndefined();
+    registerMarkedHoldByInput('made-up.action', 'settings', () => {
+      throw new Error('could not read');
+    });
+    expect(markedHoldByInput('made-up.action', { input: {} })).toBe('settings');
   });
 
   it('posts in a team-only room as before', async () => {

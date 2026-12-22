@@ -49,7 +49,7 @@ describe('marked-turn copy (DOR-3858)', () => {
         'by what the chats behind its posts read, and by any post from a mini app or someone ' +
         'outside the team; an archived room, or one with anyone else in it, marks as before. ' +
         'In a marked turn, a post into a room with anyone outside your team in it asks a ' +
-        'person first. ' +
+        'person first, or is refused when nobody can answer. ' +
         'Start new work in a fresh chat: it carries no earlier marks.'
     );
   });

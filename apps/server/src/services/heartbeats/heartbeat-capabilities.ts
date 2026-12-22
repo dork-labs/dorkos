@@ -42,6 +42,7 @@ import { heartbeatStatusCapability } from './measures/status-capability.js';
 import { heartbeatPageCapability } from './measures/page-capability.js';
 import { wakersOffCapability } from './wakers-off/wakers-off-capability.js';
 import { chooseTriageCreditsCapability } from './triage/triage-credits-capability.js';
+import { holdMarkedRoomRaises, type MarkedRaisePort } from './raises/marked-room-raises.js';
 
 /** The MCP tool name, exported so prose that names it reads it from here. */
 export const END_BEAT_TOOL = 'end_beat';
@@ -68,6 +69,18 @@ let recipientCheck: RecipientCheck | undefined;
  */
 export function setRaiseRecipientCheck(check: RecipientCheck | undefined): void {
   recipientCheck = check;
+}
+
+/** Set by the running server; absent, every beat counts as marked (`marked-room-raises.ts`). */
+let markedRaisePort: MarkedRaisePort | undefined;
+
+/**
+ * Teach `end_beat` how to judge a marked beat's room raises.
+ *
+ * @param port - How the mark and the rooms are read, or undefined to stop.
+ */
+export function setMarkedRaisePort(port: MarkedRaisePort | undefined): void {
+  markedRaisePort = port;
 }
 
 /**
@@ -141,7 +154,12 @@ export const heartbeatDomain: CapabilityDomain = {
         }
         const checked = resolveRecipients(input);
         if ('ok' in checked) return checked;
-        const ended = endBeatTurn(context.sessionId, checked);
+        const held = holdMarkedRoomRaises(
+          checked,
+          { sessionId: context.sessionId ?? '', agentPath: context.identity?.agentPath },
+          markedRaisePort
+        );
+        const ended = endBeatTurn(context.sessionId, held);
         if (!ended.ok) {
           return { ok: false as const, code: ended.code, error: REFUSALS[ended.code] };
         }
