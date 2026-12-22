@@ -194,6 +194,10 @@ async function sendOtherLines(deps: ReportBeatDeps, report: ReportDelivery): Pro
     if (item.toAccount === null || item.toAccount === report.reader) continue;
     byReader.set(item.toAccount, [...(byReader.get(item.toAccount) ?? []), item]);
   }
+  // Lines from a beat that read outside words, or has no record of it, keep that mark on the
+  // message that carries them, whichever chat sends it (spec `fewer-asks` §8.2.1).
+  const passedOn = [...byReader.values()].flat().flatMap((line) => line.beatId ?? []);
+  if (deps.store.beatsMark(passedOn) !== 'clean') deps.store.markBeat(report.beatId);
   let sent = 0;
   for (const [to, lines] of byReader) {
     await deps.outbox.deliverReport({

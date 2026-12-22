@@ -22,11 +22,10 @@ export interface BeatTurnRef {
   agentPath?: string;
 }
 
-/** How a held raise from a marked beat was dealt with when it came due. */
+/** A held raise from a marked beat that was refused when it came due. */
 export interface HeldRaiseOutcome {
-  /** `room` raises are refused; a `note` goes to the owner's DorkOS DM instead. */
+  /** A room no longer team-only, or a note to a chat that is not the owner's own. */
   rung: 'room' | 'note';
-  outcome: 'refused' | 'rerouted';
 }
 
 /** What a marked beat's room raises are judged by. */

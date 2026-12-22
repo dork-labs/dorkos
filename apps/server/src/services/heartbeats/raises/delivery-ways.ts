@@ -31,3 +31,15 @@ export type DeliverNote = (
   text: string,
   marked?: boolean
 ) => Promise<DeliveryResult>;
+
+/**
+ * A `report`-kind chat message to another agent. `marked`: its lines came from a beat that read
+ * outside words, or has no record of whether it did, so the message holds its receiver.
+ */
+export type SendToAgent = (
+  agent: BeatAgent,
+  chatSessionId: string,
+  toAgentId: string,
+  text: string,
+  marked?: boolean
+) => Promise<DeliveryResult>;

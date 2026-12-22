@@ -25,7 +25,7 @@ export const heartbeatTurnMarks: Pick<
           turn,
           'heartbeat.outbox',
           held.rung === 'note' ? 'beat-note' : 'room-raise',
-          held.outcome
+          'refused'
         )
       : recordMarkRefused(turn, 'heartbeat.end_beat', 'room-raise', 'refused'),
   beatStartSources: (sessionId, sources) => noteBeatStartSources(primaryOf(sessionId), sources),

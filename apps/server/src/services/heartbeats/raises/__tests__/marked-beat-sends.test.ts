@@ -130,7 +130,7 @@ describe('a held room raise, judged again when it sends', () => {
     beat('b-marked', 1);
     await raiseThenGuest('b-marked');
     expect(postFromTool).not.toHaveBeenCalled();
-    expect(refused).toHaveBeenCalledWith(expect.anything(), { rung: 'room', outcome: 'refused' });
+    expect(refused).toHaveBeenCalledWith(expect.anything(), { rung: 'room' });
     // Dropped at once: no retry posts it later.
     vi.setSystemTime(TUESDAY_9AM + 2 * 60 * 60_000);
     expect(store.dueOutbox(new Date(Date.now()).toISOString())).toEqual([]);
@@ -215,12 +215,10 @@ describe("a marked beat's note", () => {
     await clean.sent;
     expect(clean.publish).toHaveBeenCalledTimes(1);
     const marked = note('group', true, true);
-    await marked.sent;
+    // Refused for good, never moved to another chat a later reader would take as clean.
+    expect(await marked.sent).toMatchObject({ ok: false, final: true });
     expect(marked.publish).not.toHaveBeenCalled();
-    expect(marked.refused).toHaveBeenCalledWith(expect.anything(), {
-      rung: 'note',
-      outcome: 'rerouted',
-    });
+    expect(marked.refused).toHaveBeenCalledWith(expect.anything(), { rung: 'note' });
   });
 
   it("goes to the owner's own one-to-one chat, and to no one else's", async () => {

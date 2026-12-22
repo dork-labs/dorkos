@@ -51,7 +51,12 @@ import {
 } from './raises/raise-store.js';
 import { settleReports } from './raises/report-delivery.js';
 import { deliveryTime, raiseKey, type PersonPresence } from './raises/delivery-time.js';
-import type { DeliverNote, DeliveryResult, PostToRoom } from './raises/delivery-ways.js';
+import type {
+  DeliverNote,
+  DeliveryResult,
+  PostToRoom,
+  SendToAgent,
+} from './raises/delivery-ways.js';
 
 export { deliveryTime, raiseKey, type PersonPresence };
 
@@ -90,13 +95,8 @@ export interface OutboxDeps extends Pick<MannersDeps, 'personAbove'> {
   deliverDm(agent: BeatAgent, to: string, text: string): Promise<DeliveryResult>;
   /** `relay_notify_user`'s way: a bound chat, else the in-app DM. */
   deliverNote: DeliverNote;
-  /** A `report`-kind chat message to another agent. */
-  sendToAgent(
-    agent: BeatAgent,
-    chatSessionId: string,
-    toAgentId: string,
-    text: string
-  ): Promise<DeliveryResult>;
+  /** A `report`-kind chat message to another agent (`raises/delivery-ways.ts`). */
+  sendToAgent: SendToAgent;
   /** An agent by id, for delivering held rows after a restart. */
   agentOf(agentId: string): BeatAgent | undefined;
   /** `heartbeats.enabled`: off delivers nothing and arms nothing. */
@@ -614,7 +614,7 @@ export class BeatOutbox implements BeatOutboxPort {
         // From the beat chat that raised it; after a restart, today's beat chat.
         const chat =
           this.reportChats.get(first.id) ?? this.deps.store.getState(agent.id)?.beatChatId ?? '';
-        return await this.deps.sendToAgent(agent, chat, first.toAccount, text);
+        return await this.deps.sendToAgent(agent, chat, first.toAccount, text, marked);
       }
       return first.rung === 'note'
         ? await this.deps.deliverNote(agent, first.toAccount, text, marked)
