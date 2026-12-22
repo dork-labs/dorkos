@@ -61,15 +61,22 @@ const launcher: BeatTurnLauncher = {
   rename: async () => undefined,
 };
 
-/** One beat with work to do, start to finish. */
-async function beat(): Promise<void> {
+/** A triage that puts every change in the next report: the beat runs no turn. */
+const queueAll = {
+  triage: async () => ({ decision: 'queue' as const, why: 'It can wait.', record: '{}' }),
+  queue: () => undefined,
+};
+
+/** One beat with work to do, start to finish; `queued` triages it into the next report. */
+async function beat(work: Change = WORK, queued = false): Promise<void> {
   const runner = new BeatRunner({
     store,
     agents: { list: () => [juno], get: (id) => (id === juno.id ? juno : undefined) },
     runtimeRegistered: () => true,
     enabled: () => true,
     hoursFor: () => HOURS,
-    gatherers: { addressed: async () => [WORK] },
+    gatherers: { addressed: async () => [work] },
+    ...(queued ? { triage: queueAll } : {}),
     todoPromises: { list: () => [] },
     launcher,
     outbox,
@@ -153,5 +160,18 @@ describe('a beat that reads what an earlier beat raised', () => {
     await beat();
     expect(launched[0]?.carriedMarks).toBeUndefined();
     expect(launched[0]?.startSources).toBeUndefined();
+  });
+});
+
+describe('a beat that queues what it gathered for the next report', () => {
+  it('is marked when a change it queued was written by a marked turn', async () => {
+    await beat({ ...WORK, marks: { outsider: true } }, true);
+    expect(launched).toEqual([]);
+    expect(thisBeat()?.marked).toBe(1);
+  });
+
+  it('stays unmarked when what it queued was clean', async () => {
+    await beat(WORK, true);
+    expect(thisBeat()?.marked).toBe(0);
   });
 });

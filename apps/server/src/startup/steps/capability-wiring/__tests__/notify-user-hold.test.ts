@@ -8,6 +8,19 @@ import type { AgentToolDeps } from '../../../../services/core/agent-tool-kit/age
 import { markedHoldByInput } from '../../../../services/core/capabilities/pre-gate-refusals.js';
 import { heldInMarkedTurn } from '../../../../services/core/capabilities/marked-turn-holds.js';
 import { setTrustedSourcesPort } from '../../../../services/core/turn-power/mark-record/trusted-sources.js';
+import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
+import type { StreamEvent } from '@dorkos/shared/types';
+import { CARRIED_OUTSIDER_LEVEL } from '@dorkos/shared/permission-semantics';
+import { CLAUDE_CODE_CAPABILITIES } from '../../../../services/runtimes/claude-code/runtime-constants.js';
+import { recordTurnLevels } from '../../../../services/core/turn-power/turn-levels.js';
+import { resetLiveOutsiderTurns } from '../../../../services/core/turn-power/live-outsider-turns.js';
+import { composeCapabilityRegistryForDocs } from '../../../../services/core/self-description/dorkos-registry.js';
+import { gateViewOf } from '../../../../services/core/capabilities/declarations/gate-action.js';
+import {
+  initPermissionGate,
+  resetPermissionGate,
+  resolveCallPermission,
+} from '../../../../services/core/capabilities/permission-enforcement.js';
 import { registerNotifyUserHold } from '../notify-user-hold.js';
 import {
   checkedNotifyTargetLabel,
@@ -105,7 +118,61 @@ describe("a marked turn's note to a person", () => {
       heldInMarkedTurn('relay_notify_user', { marked: false, strangerTurn: false }, call)
     ).toBe(false);
   });
+
+  it('asks in a marked turn in a chat set to Full, through the real gate', async () => {
+    resetLiveOutsiderTurns();
+    initPermissionGate({
+      readConfig: () => ({ preset: 'trusted', defaults: { areas: {}, actions: {} } }),
+      readAgentPermissions: async () => undefined,
+    });
+    try {
+      const action = composeCapabilityRegistryForDocs()
+        .capabilities.map((capability) => gateViewOf(capability))
+        .find((view) => (view.id as string) === 'relay_notify_user')!;
+      const decide = async (chat: Parameters<typeof deps>[0], sessionId: string) => {
+        registerNotifyUserHold(() => deps(chat));
+        const identity = { agentPath: AGENT, displayName: 'Juno', createdAt: 'x' };
+        const input = { message: 'Invoices are late.' };
+        return resolveCallPermission({ action, identity, sessionId, input });
+      };
+      const atFull = 'chat-juno-full';
+      await fullTurn(atFull, true);
+      expect(await decide({ kind: 'group', approver: true }, atFull)).toMatchObject({
+        state: 'ask',
+      });
+      // The owner's own chat takes it unasked, and a clean turn at Full is not held.
+      expect(await decide({ kind: 'private', approver: true }, atFull)).not.toMatchObject({
+        state: 'ask',
+      });
+      const clean = 'chat-juno-clean';
+      await fullTurn(clean, false);
+      expect(await decide({ kind: 'group', approver: true }, clean)).not.toMatchObject({
+        state: 'ask',
+      });
+    } finally {
+      resetPermissionGate();
+      resetLiveOutsiderTurns();
+    }
+  });
 });
+
+/** Run one turn in a chat set to Full, carrying outside words when `marked`. */
+async function fullTurn(sessionId: string, marked: boolean): Promise<void> {
+  const runtime = recordTurnLevels(
+    {
+      type: 'claude-code',
+      getCapabilities: () => CLAUDE_CODE_CAPABILITIES,
+      async *sendMessage(): AsyncGenerator<StreamEvent> {
+        yield { type: 'done', data: {} } as StreamEvent;
+      },
+    } as unknown as AgentRuntime,
+    () => 'bypassPermissions'
+  );
+  const opts = marked ? { permissionCeiling: CARRIED_OUTSIDER_LEVEL } : undefined;
+  for await (const _event of runtime.sendMessage(sessionId, 'hi', opts)) {
+    // drain
+  }
+}
 
 describe("the chat a marked turn's note was checked against", () => {
   const chats = {
