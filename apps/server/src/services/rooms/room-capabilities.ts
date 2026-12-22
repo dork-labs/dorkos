@@ -293,7 +293,7 @@ registerRoomPreGateChecks();
  */
 export const roomsDomain: CapabilityDomain = {
   name: 'rooms',
-  assertDeps: registerRoomPreGateChecks,
+  assertDeps: requireRoomDeps,
   capabilities: [
     defineCapability({
       id: 'rooms.post',
