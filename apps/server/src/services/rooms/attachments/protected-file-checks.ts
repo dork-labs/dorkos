@@ -7,15 +7,32 @@
  * The handlers ask the same rules again when they read (`readOwnFile`,
  * `readCanvasFileText`); this is the answer that comes first.
  *
+ * It also registers the hold a marked turn's `post_to_room` gets when the room
+ * is not team-only (`registerMarkedHoldByInput`), read from the same arguments.
+ *
  * @module services/rooms/attachments/protected-file-checks
  */
 import { canvasSourcePath } from '../../canvas/index.js';
-import { registerPreGateRefusal } from '../../core/capabilities/pre-gate-refusals.js';
+import {
+  registerMarkedHoldByInput,
+  registerPreGateRefusal,
+} from '../../core/capabilities/pre-gate-refusals.js';
 import { protectedSourceRefusal } from '../../core/protected-paths/protected-file-guard.js';
 import { getRoomService } from '../index.js';
 import { authorRoomViewer } from '../../core/member-checks/member-gate.js';
 import { roomAuthorFacts } from '../service/room-author-facts.js';
 import { roomWorkSpace } from '../service/room-work-space.js';
+import { requireRoomDeps } from '../service/room-capability-answers.js';
+import type { CapabilityDeps } from '../../core/capabilities/index.js';
+
+/** The running server's rooms service, or `undefined` before one is set. */
+function activeRooms(): ReturnType<typeof getRoomService> | undefined {
+  try {
+    return getRoomService();
+  } catch {
+    return undefined;
+  }
+}
 
 /** A string field off an unknown input, or `undefined`. */
 function field(input: unknown, name: string): unknown {
@@ -24,8 +41,36 @@ function field(input: unknown, name: string): unknown {
     : undefined;
 }
 
-/** Register the rooms domain's early checks. Idempotent. */
-export function registerRoomPreGateChecks(): void {
+/**
+ * Register the rooms domain's early checks. Idempotent. Also the domain's dependency check: given
+ * the registry's dependencies, it asserts the rooms service is there and judges room posts with
+ * that service; with none (at load), with the active one.
+ *
+ * @param deps - The registry's dependencies, when it is being composed.
+ */
+export function registerRoomPreGateChecks(deps?: CapabilityDeps): void {
+  const service = deps === undefined ? undefined : requireRoomDeps(deps);
+  // A marked turn's post into a room with anyone outside the team in it, or one that cannot be
+  // judged (archived, missing, bridged, in a shared space, with a guest), asks a person first,
+  // or is refused when nobody can answer (spec `fewer-asks` §8.2.1). A team-only room posts as
+  // before; a clean turn never reaches this. A draft handed to the agent's seat in the room is
+  // not a post: the seat posts it in a turn that carries the mark, and is held there.
+  registerMarkedHoldByInput('rooms.post', 'rooms', (input, caller) => {
+    const roomId = field(input, 'roomId');
+    if (typeof roomId !== 'string') return 'rooms';
+    // The running server's rooms first: a registry composed later never swaps them out.
+    const rooms = activeRooms() ?? service ?? getRoomService();
+    if (rooms.teamForReads(roomId) !== null) return undefined;
+    const { sessionId, agentPath } = caller;
+    if (sessionId === undefined || agentPath === undefined) return 'rooms';
+    const authors = rooms.authorRegistry.agentRowsAt(agentPath);
+    // Not the seat under any of the agent's names: the call hands off, or is refused.
+    const handsOff =
+      authors.length > 0 &&
+      authors.every((author) => !rooms.handoffs.isSeat(roomId, author.id, sessionId));
+    return handsOff ? undefined : 'rooms';
+  });
+
   registerPreGateRefusal('rooms.post', (input, caller) => {
     const attachments = field(input, 'attachments');
     if (!Array.isArray(attachments) || caller.cwd === undefined) return null;
