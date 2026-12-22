@@ -14,6 +14,8 @@
 import { sourceKey } from './live-outsider-turns.js';
 import { sourceBlocksWriteTo } from './mark-record/source-blocks.js';
 import { roomTurnReadOutsideWords } from './outside-words.js';
+import { recordTurnMarked, rowSessionOf } from './mark-record/mark-record.js';
+import { isOwnRoomSource, ownRoomSource } from './mark-record/own-room-words.js';
 import { turnReadOutsideWords } from './outsider-turn.js';
 import { lastTurnLevelOf } from './turn-levels.js';
 import {
@@ -72,6 +74,48 @@ export function markNotFrom(
       : sourceBlocksWriteTo(source, connectionId, trustFor)
   );
   return other ? `other-source:${other.kind}` : undefined;
+}
+
+/**
+ * Why a marked turn's post into room R still asks, or `undefined` when every source it ever took
+ * outside words from is R's own words (spec `fewer-asks` §8.2.1, the same-room reply rule): its
+ * level is its own, and the chat's whole ever-read set, its carried sources and its earlier turns
+ * among them, names R and nothing else. An unrecorded or empty set, an unknown source, a room read
+ * that names no room, another room, a page, an attachment, a temp file, a command or a connector
+ * each keep the card. Judged at the call, from what the server recorded.
+ *
+ * @param sessionId - The posting chat.
+ * @param roomId - The room R the post goes to.
+ */
+export function markNotFromRoom(sessionId: string, roomId: string): string | undefined {
+  if (lastTurnLevelOf(sessionId) === undefined) return 'no-level';
+  const sources = chatEverSources(sessionId);
+  if (sources === undefined) return 'unrecorded';
+  if (sources.length === 0) return 'marked-by-another-chat';
+  const other = [...sources, ...chatReadSources(sessionId)].find(
+    (source) => !isOwnRoomSource(source, roomId)
+  );
+  return other ? `other-source:${other.kind}` : undefined;
+}
+
+/**
+ * Whether a marked turn's post into room R may go without a card by the same-room reply rule
+ * ({@link markNotFromRoom}), writing the `turn.marked` row with effect `own-room-reply` when it may
+ * (spec `fewer-asks` §5.1). For the seat's own post and the stand-in that posts a hand-off for a
+ * busy seat alike; nothing else asks it.
+ *
+ * @param sessionId - The chat whose words the post carries.
+ * @param agentPath - The posting agent's home, from its verified identity.
+ * @param roomId - The room R the post goes to.
+ */
+export function allowOwnRoomReply(
+  sessionId: string,
+  agentPath: string | undefined,
+  roomId: string
+): boolean {
+  if (markNotFromRoom(sessionId, roomId) !== undefined) return false;
+  recordTurnMarked(rowSessionOf(sessionId), agentPath, ownRoomSource(roomId), 'own-room-reply');
+  return true;
 }
 
 /**

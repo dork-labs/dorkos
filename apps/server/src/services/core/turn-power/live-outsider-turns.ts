@@ -273,6 +273,8 @@ const EVER_KEY_FIELDS = [
   'server',
   'place',
   'path',
+  // Two rooms' words are two sources, and neither is a room read that names no room.
+  'roomId',
 ] as const;
 
 /** The most sources one chat's ever-read set keeps; past it, the set holds an unknown one. */

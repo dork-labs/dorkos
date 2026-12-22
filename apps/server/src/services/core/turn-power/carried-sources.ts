@@ -44,6 +44,7 @@ import {
 import { addInheritedAtStart } from './mark-record/mark-record.js';
 import { carriedSourceKey, UNKNOWN_READ_SOURCE } from './mark-record/mark-source.js';
 import { readRoomTurnWords } from './outside-words.js';
+import { isOwnRoomSource, ownRoomSource, takeRoomOwnWords } from './mark-record/own-room-words.js';
 import { trustedEntryNow } from './mark-record/source-blocks.js';
 
 /** How many launch verdicts and chats are remembered; the oldest is forgotten first. */
@@ -163,6 +164,41 @@ function explainStart(
 }
 
 /**
+ * The room whose own words alone started this room turn (`own-room-words.ts`), or `undefined`.
+ * Takes the runner's verdict on every start, so one never outlives the launch it was found for. A
+ * continuation, a stranger's message from outside the room, or staged words leave it unexplained.
+ */
+function ownRoomStart(opts: MessageOpts | undefined): string | undefined {
+  const roomTurn = opts?.roomTurn;
+  const roomId = takeRoomOwnWords(roomTurn?.turnId);
+  if (roomTurn === undefined || roomId === undefined || roomId !== roomTurn.roomId)
+    return undefined;
+  if (opts?.continuationHold === true || OUTSIDE_STARTERS.has(opts?.turnStarter ?? '')) {
+    return undefined;
+  }
+  if (opts?.additionalContext?.some((entry) => entry.kind === 'staged_context')) return undefined;
+  return roomId;
+}
+
+/**
+ * A marked room turn's start explained by its own room's words alone: only when no carried hold
+ * marks it too, and, for a held chat, its last turn's start was the same room's words.
+ */
+function explainOwnRoomStart(
+  chat: string,
+  roomId: string | undefined,
+  carried: boolean
+): readonly ReadMarkSource[] | null {
+  if (roomId === undefined || carried) return null;
+  if (lastTurnHeld(chat)) {
+    const before = startSources.get(chat);
+    if (!before || before.length === 0) return null;
+    if (!before.every((source) => isOwnRoomSource(source, roomId))) return null;
+  }
+  return [ownRoomSource(roomId)];
+}
+
+/**
  * The carried row's names: each source's key, and for each key every source under it passed as
  * trusted for the receiving agent at the start, `<key>=<entry id>` (§8.2, condition 4). Names and
  * ids only, never what was read.
@@ -200,6 +236,7 @@ export function noteCarriedStart(
   level: TurnPermissionLevel
 ): void {
   openEverSources(chat, chatRanBefore(sessionId));
+  const ownRoom = ownRoomStart(opts);
   const messageId = opts?.messageId;
   const launch = messageId === undefined ? undefined : launches.get(messageId);
   if (messageId !== undefined) launches.delete(messageId);
@@ -214,13 +251,18 @@ export function noteCarriedStart(
     // Outside words that reached it unheld (a sender's words with no hold, a room's) name no
     // source: the chat's set holds an unknown one for good, so what it says next never passes for
     // one app's words. Every writer of the note writes it before the turn it stamps starts.
+    // A room turn's note is its own room's words when the runner found them so.
     const staged = opts?.additionalContext?.some((entry) => entry.kind === 'staged_context');
-    if (readRoomTurnWords(sessionId) !== false || staged === true) {
-      addEverSources(chat, [UNKNOWN_READ_SOURCE]);
+    const noted = readRoomTurnWords(sessionId);
+    if (noted !== false || staged === true) {
+      const own = noted === true && ownRoom !== undefined && carried === undefined;
+      addEverSources(chat, [own ? ownRoomSource(ownRoom) : UNKNOWN_READ_SOURCE]);
     }
     return;
   }
-  const explained = explainStart(chat, opts, carried?.sources ?? null);
+  const explained =
+    explainStart(chat, opts, carried?.sources ?? null) ??
+    explainOwnRoomStart(chat, ownRoom, carried !== undefined);
   remember(startSources, chat, explained);
   addEverSources(chat, explained ?? [UNKNOWN_READ_SOURCE]);
 }
