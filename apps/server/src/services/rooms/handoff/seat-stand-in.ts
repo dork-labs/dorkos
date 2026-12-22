@@ -35,6 +35,7 @@ import {
   recordMarkRefused,
   type TurnMarks,
 } from '../../core/turn-power/turn-marks.js';
+import { draftReadThroughSwitch } from './seat-carry.js';
 import { agentPause } from '../../mesh/pause/agent-pause.js';
 import { chatSeenThroughSeq } from '../messages/room-freshness.js';
 import type { RoomPosting } from '../messages/room-posting.js';
@@ -172,7 +173,11 @@ export function standInFor(
 ): HandoffStandIn {
   // Conservative evidence marks a chat as outside-marked because nothing was recorded; say that.
   if (handoff.admission.wordEvidence !== 'recorded') return { refused: 'unconfirmed' };
-  const marked = marksOfCarry(handoff.carried).outsider === true;
+  // A read the "Outside text" switch let through counts too: a post for a room with someone
+  // outside the team in it is an outside send, which the switch never lifts (fewer asks D9).
+  const marked =
+    marksOfCarry(handoff.carried).outsider === true ||
+    draftReadThroughSwitch(handoff.admission.callerSessionId, handoff.admission.agentPath);
   if (marked && !roomIsTeamOnly(core, handoff.roomId)) {
     recordStandInRefused(handoff);
     return { refused: 'outside-words' };

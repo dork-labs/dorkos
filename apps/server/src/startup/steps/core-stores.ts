@@ -73,6 +73,7 @@ import { chatFolderById } from '../../services/core/agent-identity/session-agent
 import { setContinuationHoldDb } from '../../services/core/turn-power/continuation-hold.js';
 import { ceilingForCarryOn } from '../../services/core/turn-power/carry-on-ceiling.js';
 import { setOutsideWordsDb } from '../../services/core/turn-power/outside-words.js';
+import { setSwitchReadsDb } from '../../services/core/turn-power/mark-record/switch-reads.js';
 import {
   createChatRiseFacts,
   setChatRiseFacts,
@@ -388,6 +389,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   setContinuationHoldDb(db);
   // Whether each chat's latest turn read outside words, so a restart cannot clear it (DOR-4148).
   setOutsideWordsDb(db);
+  // Reads the "Outside text" switch let through, so a restart cannot clear them (fewer asks §7.1).
+  setSwitchReadsDb(db);
   // Whether each chat may follow its agent's level up at a turn's start (DOR-3175).
   setChatRiseFacts(createChatRiseFacts(db));
 

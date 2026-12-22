@@ -52,7 +52,7 @@ export function turnReadOutsideWords(
  * @param sessionId - The calling chat, from the verified caller.
  * @param agentPath - The calling agent's home, from its verified identity.
  */
-export function outsideWordsHold(
+function outsideWordsHold(
   sessionId: string | null | undefined,
   agentPath: string | undefined
 ): 'mark' | 'note' | undefined {

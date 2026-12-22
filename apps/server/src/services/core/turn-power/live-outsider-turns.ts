@@ -43,6 +43,7 @@ import {
   type ReadMarkSource,
 } from './mark-record/mark-source.js';
 import { noteInheritedAtStart, recordTurnMarked } from './mark-record/mark-record.js';
+import { endSwitchReads, resetSwitchReads } from './mark-record/switch-reads.js';
 
 /** The key a turn whose agent could not be resolved is counted under. */
 const UNPLACED = '';
@@ -241,89 +242,6 @@ export function noteTrustedRead(sessionId: string, source: ReadMarkSource): void
   noteEverSource(sessionId, source);
 }
 
-/**
- * Chats (by first id) whose current turn read outside text the "Outside text" switch let through
- * at Record only (spec `fewer-asks` §7.1): the turn holds nothing, but what it sends on carries the
- * words as a marked turn's would. Ends with the read record ({@link endReadMark}).
- */
-const recordOnlyReads = new Set<string>();
-
-/**
- * Note that a chat's current turn read outside text at Record only.
- *
- * @param sessionId - The chat, by its first id.
- */
-export function noteRecordOnlyRead(sessionId: string): void {
-  recordOnlyReads.delete(sessionId);
-  recordOnlyReads.add(sessionId);
-  if (recordOnlyReads.size > UNSOURCED_MAX) {
-    recordOnlyReads.delete(recordOnlyReads.values().next().value as string);
-  }
-}
-
-/**
- * Whether a chat's current turn read outside text at Record only, so what it sends on carries it.
- *
- * @param sessionId - The chat, by its first id.
- */
-export function recordOnlyReadInTurn(sessionId: string): boolean {
-  return recordOnlyReads.has(sessionId);
-}
-
-/**
- * Chats (by first id) whose current turn read outside text the switch let through at Record only
- * or Off, with the agent home each counted under (`null` when none resolved). Nothing here holds
- * the turn: it says only that the turn is not clean, for what must never trust such a turn (an
- * agent it creates is not owner-made, spec `fewer-asks` §7.3; a memory note it writes is stamped).
- * Ends with the read record ({@link endReadMark}), and is never forgotten early: a forgotten entry
- * would read as clean.
- */
-const switchReads = new Map<string, string | null>();
-
-/** Agent home → how many of its chats are in {@link switchReads}. */
-const switchReadAgents = new Map<string, number>();
-
-/**
- * Note that the "Outside text" switch let a read through in a chat's current turn.
- *
- * @param sessionId - The chat, by its first id.
- * @param agentPath - The agent's home, from its verified identity.
- */
-export function noteSwitchRead(sessionId: string, agentPath: string | undefined): void {
-  if (switchReads.has(sessionId)) return;
-  const key = agentPath !== undefined ? (homeKey(agentPath) ?? path.resolve(agentPath)) : null;
-  switchReads.set(sessionId, key);
-  if (key !== null) switchReadAgents.set(key, (switchReadAgents.get(key) ?? 0) + 1);
-}
-
-/**
- * Whether the switch let a read through in this chat's current turn, or, with no chat named, in
- * any of the agent's current turns.
- *
- * @param sessionId - The chat, by its first id, when known.
- * @param agentPath - The agent's home, from its verified identity.
- */
-export function switchLetReadThrough(
-  sessionId: string | undefined,
-  agentPath: string | undefined
-): boolean {
-  if (sessionId !== undefined && switchReads.has(sessionId)) return true;
-  if (agentPath === undefined) return false;
-  const key = homeKey(agentPath) ?? path.resolve(agentPath);
-  return (switchReadAgents.get(key) ?? 0) > 0;
-}
-
-/** End a chat's switch-read entry. */
-function endSwitchRead(sessionId: string): void {
-  if (!switchReads.has(sessionId)) return;
-  const key = switchReads.get(sessionId)!;
-  switchReads.delete(sessionId);
-  if (key === null) return;
-  const left = (switchReadAgents.get(key) ?? 1) - 1;
-  if (left > 0) switchReadAgents.set(key, left);
-  else switchReadAgents.delete(key);
-}
-
 /** The most chats remembered as having read outside text; the oldest is forgotten first. */
 const EVER_READ_MAX = 20_000;
 
@@ -455,8 +373,7 @@ export function endReadMark(sessionId: string): void {
   readMarks.delete(sessionId);
   readSources.delete(sessionId);
   unsourced.delete(sessionId);
-  recordOnlyReads.delete(sessionId);
-  endSwitchRead(sessionId);
+  endSwitchReads(sessionId);
   if (!entry) return;
   // The read-marked turn is over: path trust asks whether one ran since a moment, not only now.
   noteEnded(entry.key, entry.token.marks);
@@ -503,9 +420,7 @@ export function resetLiveOutsiderTurns(): void {
   readMarks.clear();
   readSources.clear();
   unsourced.clear();
-  recordOnlyReads.clear();
-  switchReads.clear();
-  switchReadAgents.clear();
+  resetSwitchReads();
   everRead.clear();
   everSources.clear();
 }

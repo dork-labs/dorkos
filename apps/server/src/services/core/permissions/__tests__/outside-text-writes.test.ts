@@ -11,6 +11,7 @@ import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { AgentPermissions, OutsideTextStop } from '@dorkos/shared/permissions';
 import {
+  outsideTextStopAt,
   readAgentOutsideText,
   readOutsideTextOverview,
   setAgentOutsideText,
@@ -146,6 +147,20 @@ describe('the stop an agent follows', () => {
     expect(stopOf('a-tight')).toBe('ask');
     // No person set Off: the file's own Off never stands.
     expect(stopOf('a-loose')).toBe('record-only');
+  });
+
+  it('reads the same stop by the agent’s home, which the mark asks', () => {
+    expect(outsideTextStopAt(ownHome)).toBe('ask');
+    install({
+      everyone: 'off',
+      agents: [
+        { id: 'a-own', name: 'ana', projectPath: ownHome, ownerMade: true },
+        { id: 'a-adopted', name: 'bo', projectPath: adoptedHome, ownerMade: false },
+      ],
+    });
+    expect(outsideTextStopAt(ownHome)).toBe('off');
+    expect(outsideTextStopAt(adoptedHome)).toBe('ask');
+    expect(outsideTextStopAt(path.join(root, 'nobody'))).toBe('ask');
   });
 
   it('refuses an agent nobody registered', () => {

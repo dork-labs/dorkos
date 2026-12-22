@@ -22,12 +22,17 @@ export function PermissionsPage({ member }: ProfilePageContentProps) {
 
   return (
     <div className="space-y-6">
-      {supportsDorkTools ? null : (
-        <p className="text-muted-foreground text-sm">
-          This agent can’t use DorkOS tools, so these don’t apply.
-        </p>
-      )}
-      <PermissionList scope={{ kind: 'agent', agentId: member.id }} />
+      <PermissionList
+        scope={{ kind: 'agent', agentId: member.id }}
+        // Under Outside text, which still applies: the agent reads outside text with its own tools.
+        agentNote={
+          supportsDorkTools ? undefined : (
+            <p className="text-muted-foreground text-sm">
+              This agent can’t use DorkOS tools, so these don’t apply.
+            </p>
+          )
+        }
+      />
       <p className="text-muted-foreground text-sm">
         {RULES_DONT_HIDE_FOLDER_FILES[0]} {RULES_DONT_HIDE_FOLDER_FILES[1]}
       </p>

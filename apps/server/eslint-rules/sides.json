@@ -294,6 +294,7 @@
       "sessionMessageAcceptanceReceipts",
       "sessionOutsideWords",
       "sessionStartedBy",
+      "sessionSwitchReads",
       "sessionTouches",
       "spaceComputerAgents",
       "spaceComputers",

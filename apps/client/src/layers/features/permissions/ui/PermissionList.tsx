@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   describeAffectedAgents,
   type AgentPermissionsResponse,
@@ -30,6 +30,11 @@ import { AgentOutsideTextRow } from './OutsideTextRow';
 export interface PermissionListProps {
   /** Which layer the list shows and writes: everyone, or one agent. */
   scope: PermissionScope;
+  /**
+   * A note shown under an agent's Outside text row, above the rows it speaks for: one that says
+   * DorkOS tools don't apply must not read as covering Outside text, which still does.
+   */
+  agentNote?: ReactNode;
 }
 
 /**
@@ -195,7 +200,7 @@ function AgentAreaRow({
  *
  * @param props - See {@link PermissionListProps}.
  */
-export function PermissionList({ scope }: PermissionListProps) {
+export function PermissionList({ scope, agentNote }: PermissionListProps) {
   const overview = usePermissions();
   const agent = useAgentPermissions(scope.kind === 'agent' ? scope.agentId : undefined);
 
@@ -220,6 +225,7 @@ export function PermissionList({ scope }: PermissionListProps) {
   return (
     <div className="divide-border divide-y" data-testid="permission-list-agent">
       <AgentOutsideTextRow agentId={scope.agentId} />
+      {agentNote ? <div className="py-3">{agentNote}</div> : null}
       <AgentFilesAndCommandsRow
         agentId={scope.agentId}
         agentName={agent.data.agentName}

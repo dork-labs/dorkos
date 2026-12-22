@@ -8,7 +8,10 @@
 import type { TurnPermissionBound, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import type { Room, RoomEntry } from '@dorkos/shared/room-schemas';
 import { marksOf } from '../../core/turn-power/turn-levels.js';
-import { chatCarriesOutsideWords } from '../../core/turn-power/chat-outside-words.js';
+import {
+  chatCarriesOutsideWords,
+  turnLetOutsideTextThrough,
+} from '../../core/turn-power/chat-outside-words.js';
 import {
   ceilingCarrying,
   marksHold,
@@ -106,6 +109,17 @@ export function carryFrom(sessionId: string, agentPath: string, atTurnEnd?: Turn
     ...(marksHold(marks) ? { outsider: true } : {}),
     ...(chatCarriesOutsideWords(sessionId, agentPath) ? { outsideWords: true } : {}),
   };
+}
+
+/**
+ * Whether the "Outside text" switch let a read through in the chat a draft came from: a check the
+ * switch never lifts asks it (fewer asks D9), so such a read counts as marked there.
+ *
+ * @param sessionId - The drafting chat.
+ * @param agentPath - Its agent's home.
+ */
+export function draftReadThroughSwitch(sessionId: string, agentPath: string | undefined): boolean {
+  return turnLetOutsideTextThrough(sessionId, agentPath);
 }
 
 /** Two ceilings as one: every bound of each holds, so the runtime keeps the strictest. */

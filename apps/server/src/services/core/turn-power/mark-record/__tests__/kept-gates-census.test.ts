@@ -48,6 +48,8 @@ const KEPT: Record<string, string> = {
   'services/publishing/page-write-capabilities.ts': 'outside sends (through publishing-deps)',
   'services/session/local-browser/outside-turn.ts': 'outside sends (the agent browser)',
   'services/connectors/access/turn-gate.ts': "another agent's access",
+  'services/rooms/handoff/seat-stand-in.ts':
+    'outside sends (a post for a busy room chat, in a room with someone outside the team)',
 };
 
 /** Where a KEPT gate's check is wired in rather than called in the gate's own file. */
@@ -58,6 +60,7 @@ const WIRED_IN: Record<string, string> = {
     'startup/agent-tool-reach/builder-tool-reach.ts',
   'services/publishing/page-write-capabilities.ts':
     'startup/steps/capability-wiring/publishing-deps.ts',
+  'services/rooms/handoff/seat-stand-in.ts': 'services/rooms/handoff/seat-carry.ts',
 };
 
 /** Gates that follow the switch, and why each is not D9's. */
@@ -69,7 +72,6 @@ const FOLLOWS: Record<string, string> = {
   'services/conversations/chat-messages/spin-off/session-start-preflight.ts': 'a spin-off start',
   'services/rooms/room-trigger/aside.ts': 'a room reply',
   'services/todos/todo-promise-capabilities.ts': 'to-do promises',
-  'services/rooms/handoff/seat-stand-in.ts': 'a room stand-in post',
   'services/todos/todo-capabilities.ts': 'to-dos',
 };
 

@@ -32,10 +32,9 @@ import {
 import {
   chatEverReadOutsideText,
   everSourcesOf,
-  recordOnlyReadInTurn,
-  switchLetReadThrough,
   type ReadMarkSource,
 } from './live-outsider-turns.js';
+import { recordOnlyReadInTurn, switchLetReadThrough } from './mark-record/switch-reads.js';
 import { startSourcesOf } from './carried-sources.js';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { outsideWordsDbReady, readRoomTurnWords } from './outside-words.js';

@@ -1,0 +1,202 @@
+/**
+ * Chats whose read record holds outside text the "Outside text" switch let through at Record only
+ * or Off (spec `fewer-asks` §7.1). Nothing here holds the turn itself. It says the turn is not
+ * clean, for the checks the switch never lifts (D9, `outsider-turn.ts`) and for what must never
+ * trust such a turn (an agent it creates is not owner-made, §7.3; a memory note it writes is
+ * stamped); and, at Record only, that what the turn sends on carries the words.
+ *
+ * Saved with the chat (`session_switch_reads`), so a restart cannot make such a chat read as
+ * clean: the read made no mark and set no hold, so nothing else on the chat's row remembers it.
+ * Memory keeps every entry until the read record ends ({@link endSwitchReads}), never dropping one
+ * early: a dropped entry would read as clean. A saved row this process has not read is read once
+ * per chat; this module is the table's only writer, so what it remembers stays true. A record that
+ * cannot be read may hold one, so it does.
+ *
+ * @module services/core/turn-power/mark-record/switch-reads
+ */
+import path from 'node:path';
+import { eq, isNull, or, sessionSwitchReads, type Db } from '@dorkos/db';
+import type { OutsideTextStop } from '@dorkos/shared/permissions';
+import { logger } from '../../../../lib/logger.js';
+
+/** A stop that lets a read through. */
+type LettingStop = Exclude<OutsideTextStop, 'ask'>;
+
+/** One chat's entry: the strictest stop that let a read through, and the agent it counts for. */
+interface SwitchRead {
+  readonly stop: LettingStop;
+  /** The agent's home key; `null` when none resolved, which counts for every agent. */
+  readonly agent: string | null;
+}
+
+let db: Db | undefined;
+
+/** Chats (by first id) with an entry, noted here or read back from the table. */
+const reads = new Map<string, SwitchRead>();
+
+/** Chats (by first id) this process knows have no saved row. */
+const noRow = new Set<string>();
+
+/** How many chats {@link noRow} remembers; forgetting one only costs a read. */
+const NO_ROW_MAX = 10_000;
+
+/**
+ * Hand over (or clear) the database entries are saved in. Forgets what this process remembered,
+ * as a restart does.
+ *
+ * @param handle - The consolidated database; `undefined` clears it.
+ */
+export function setSwitchReadsDb(handle: Db | undefined): void {
+  db = handle;
+  reads.clear();
+  noRow.clear();
+}
+
+/** The agent's home as both sides hand it: from its verified identity, so already its home. */
+function agentKey(agentPath: string | undefined): string | null {
+  return agentPath === undefined ? null : path.resolve(agentPath);
+}
+
+function warn(message: string, sessionId: string, err: unknown): void {
+  logger.warn(`[switch-reads] ${message}`, {
+    sessionId,
+    err: err instanceof Error ? err.message : String(err),
+  });
+}
+
+/**
+ * Note that the switch let a read through in a chat's current turn. Record only outranks Off: it
+ * still carries.
+ *
+ * @param sessionId - The chat, by its first id.
+ * @param agentPath - The agent's home, from its verified identity.
+ * @param stop - The stop that let it through.
+ */
+export function noteSwitchRead(
+  sessionId: string,
+  agentPath: string | undefined,
+  stop: LettingStop
+): void {
+  const had = reads.get(sessionId);
+  if (had && (had.stop === 'record-only' || had.stop === stop)) return;
+  const entry: SwitchRead = { stop, agent: had?.agent ?? agentKey(agentPath) };
+  reads.set(sessionId, entry);
+  noRow.delete(sessionId);
+  if (!db) return;
+  try {
+    db.insert(sessionSwitchReads)
+      .values({
+        sessionId,
+        agentPath: entry.agent,
+        stop,
+        notedAt: new Date().toISOString(),
+      })
+      .onConflictDoUpdate({ target: sessionSwitchReads.sessionId, set: { stop } })
+      .run();
+  } catch (err) {
+    // Memory still holds it, so this process stays strict; a restart may not.
+    warn('could not save a read the switch let through', sessionId, err);
+  }
+}
+
+/** A chat's entry, from memory or its saved row; `'unreadable'` when the row cannot be read. */
+function entryOf(sessionId: string): SwitchRead | undefined | 'unreadable' {
+  const known = reads.get(sessionId);
+  if (known || !db || noRow.has(sessionId)) return known;
+  try {
+    const row = db
+      .select({ stop: sessionSwitchReads.stop, agent: sessionSwitchReads.agentPath })
+      .from(sessionSwitchReads)
+      .where(eq(sessionSwitchReads.sessionId, sessionId))
+      .get();
+    if (!row) {
+      noRow.add(sessionId);
+      if (noRow.size > NO_ROW_MAX) noRow.delete(noRow.values().next().value!);
+      return undefined;
+    }
+    const entry: SwitchRead = { stop: row.stop, agent: row.agent };
+    reads.set(sessionId, entry);
+    return entry;
+  } catch (err) {
+    warn('could not read whether the switch let a read through; counting one', sessionId, err);
+    return 'unreadable';
+  }
+}
+
+/**
+ * Whether the switch let a read through in this chat's current read record, or, with no chat
+ * named, in any of the agent's (a row no agent was resolved for counts for every agent). `true`
+ * when the record cannot be read.
+ *
+ * @param sessionId - The chat, by its first id, when known.
+ * @param agentPath - The agent's home, from its verified identity.
+ */
+export function switchLetReadThrough(
+  sessionId: string | undefined,
+  agentPath: string | undefined
+): boolean {
+  if (sessionId !== undefined && entryOf(sessionId) !== undefined) return true;
+  if (agentPath === undefined) return false;
+  return agentHasSwitchRead(path.resolve(agentPath));
+}
+
+function agentHasSwitchRead(key: string): boolean {
+  for (const entry of reads.values()) {
+    if (entry.agent === key || entry.agent === null) return true;
+  }
+  if (!db) return false;
+  try {
+    const row = db
+      .select({ id: sessionSwitchReads.sessionId })
+      .from(sessionSwitchReads)
+      .where(or(eq(sessionSwitchReads.agentPath, key), isNull(sessionSwitchReads.agentPath)))
+      .get();
+    return row !== undefined;
+  } catch (err) {
+    warn('could not read whether an agent has a read the switch let through', key, err);
+    return true;
+  }
+}
+
+/**
+ * Whether a chat's current read record holds a read let through at Record only, so what it sends
+ * on carries it. `true` when the record cannot be read.
+ *
+ * @param sessionId - The chat, by its first id.
+ */
+export function recordOnlyReadInTurn(sessionId: string): boolean {
+  const entry = entryOf(sessionId);
+  return entry === 'unreadable' || entry?.stop === 'record-only';
+}
+
+/**
+ * End a chat's entry, with its read record: the owner's own clean turn, or a room turn, which
+ * works out its own marks. A failed delete is kept in memory, so this process stays strict.
+ *
+ * @param sessionId - The chat, by its first id.
+ */
+export function endSwitchReads(sessionId: string): void {
+  if (!db) {
+    reads.delete(sessionId);
+    return;
+  }
+  if (noRow.has(sessionId) && !reads.has(sessionId)) return;
+  try {
+    db.delete(sessionSwitchReads).where(eq(sessionSwitchReads.sessionId, sessionId)).run();
+    reads.delete(sessionId);
+    noRow.add(sessionId);
+    if (noRow.size > NO_ROW_MAX) noRow.delete(noRow.values().next().value!);
+  } catch (err) {
+    warn('could not end a read the switch let through; keeping it', sessionId, err);
+  }
+}
+
+/**
+ * Forget what this process remembers, as a restart does; the saved rows stay.
+ *
+ * @internal Exported for testing.
+ */
+export function resetSwitchReads(): void {
+  reads.clear();
+  noRow.clear();
+}

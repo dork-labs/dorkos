@@ -4,8 +4,9 @@
  *
  * - A read from a source the owner trusts (`trusted-sources.ts`), in any turn.
  * - Any other read when the agent's "Outside text" switch is Record only or Off
- *   (`outside-text-switch.ts`), except in a turn a stranger started, which marks as it always did:
- *   that turn has its own row, "Turns a stranger starts".
+ *   (`outside-text-switch.ts`), only in a turn whose start this process can place as not a
+ *   stranger's (`startTakesOutsideTextSwitch`). A turn a stranger started marks as it always did:
+ *   it has its own row, "Turns a stranger starts". So does one nobody can place.
  *
  * Such a read still writes its `turn.marked` row, with what let it through as its effect, and
  * joins the chat's ever-read set as itself, where the carried-hold check judges it at check time
@@ -14,16 +15,12 @@
  *
  * @module services/core/turn-power/mark-record/unmarked-reads
  */
-import {
-  noteRecordOnlyRead,
-  noteSwitchRead,
-  noteTrustedRead,
-  type ReadMarkSource,
-} from '../live-outsider-turns.js';
+import { noteTrustedRead, type ReadMarkSource } from '../live-outsider-turns.js';
 import { recordTurnMarked } from './mark-record.js';
 import { outsideTextStopFor } from './outside-text-switch.js';
+import { noteSwitchRead } from './switch-reads.js';
 import { trustedSourceFor } from './trusted-sources.js';
-import { chainOriginOf } from '../turn-start-marks.js';
+import { startTakesOutsideTextSwitch } from '../turn-start-marks.js';
 
 /**
  * Record a read that leaves the turn unmarked, and say so; `false` when the read marks the turn,
@@ -46,15 +43,16 @@ export function readLeavesTurnUnmarked(
     noteTrustedRead(chat, source);
     return true;
   }
-  // A stranger's turn follows its own row, never this switch (spec `fewer-asks` §7.1, bar 3).
-  if (chainOriginOf(sessionId) === 'stranger') return false;
+  // A stranger's turn follows its own row, never this switch (spec `fewer-asks` §7.1, bar 3), and
+  // so does one this process can't place: after a restart, or an id nobody linked.
+  if (!startTakesOutsideTextSwitch(sessionId)) return false;
   const stop = outsideTextStopFor(agentPath);
   if (stop === 'ask') return false;
   recordTurnMarked(chat, agentPath, source, stop);
   noteTrustedRead(chat, source);
-  // Not a clean turn either way: what must never trust one asks `turnLetOutsideTextThrough`.
-  noteSwitchRead(chat, agentPath);
-  // Record only holds nothing here, but what the turn sends on still carries it.
-  if (stop === 'record-only') noteRecordOnlyRead(chat);
+  // Not a clean turn either way, and saved so a restart can't make it one: the kept gates and
+  // what must never trust such a turn ask `turnLetOutsideTextThrough`. At Record only, what the
+  // turn sends on still carries it.
+  noteSwitchRead(chat, agentPath, stop);
   return true;
 }
