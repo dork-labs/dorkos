@@ -16,7 +16,7 @@
 const SETTLED_MEMORY = 500;
 
 /** Why a hand-off has not ended yet. */
-export type HandoffWaiting = 'queued' | 'seat_busy' | 'running' | 'room_moved';
+export type HandoffWaiting = 'queued' | 'seat_busy' | 'running' | 'room_moved' | 'outside_member';
 
 /** How a hand-off stands, as its sender reads it. */
 export type HandoffStatus =
@@ -32,6 +32,10 @@ const WAITING_REASON: Record<HandoffWaiting, string> = {
   running: 'The room chat has it and is taking its turn.',
   room_moved:
     'The room moved on since this was written, so it was not posted for the busy room chat. ' +
+    'That chat re-reads the room when it is free, then posts it or says why not.',
+  outside_member:
+    'Someone outside your team is in the room now, and this chat read words from outside your ' +
+    'team, so it was not posted for the busy room chat. ' +
     'That chat re-reads the room when it is free, then posts it or says why not.',
 };
 

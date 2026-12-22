@@ -15,6 +15,7 @@ export const POST_TO_ROOM_DESCRIPTION =
   'Only your own chat in a room posts there: from any other chat, the post goes to that chat, which re-reads the room, then posts it or says why not. ' +
   'If that chat is busy, DorkOS posts your draft as written after two minutes, but only when ' +
   'this chat read the room first and nothing new has been said there since it did: read it before you send. ' +
+  'If this chat read words from outside your team, that happens only in a room where everyone is your team. ' +
   'An eligible recorded Claude Code server failure may let a new hand-off use one ' +
   'fresh room chat, only when the original account, configuration folder, inference ' +
   'source, billing and permission bounds can be kept and current checks allow it. ' +

@@ -19,8 +19,10 @@
  * the agent's own room chat included. Otherwise the draft stays with the room chat, which re-reads
  * the room when it is free and posts it or says why not (the 0.126.4 rule: a second chat of one
  * agent must not bring back a plan the room has moved past). Three drafts never get a stand-in, and
- * the receipt says so at once: one whose chat read words from outside the team (scenario E), one
- * whose chat's reads DorkOS could not confirm, and one whose chat never read the room.
+ * the receipt says so at once: one whose chat read words from outside the team (scenario E), in a
+ * room where anyone is outside the team (spec `fewer-asks` §8.1); one whose chat's reads DorkOS
+ * could not confirm; and one whose chat never read the room. A marked draft in a team-only room
+ * stays with the room chat if somebody outside the team joins before its stand-in is due.
  *
  * @module server/services/rooms/handoff/seat-stand-in
  */
@@ -40,7 +42,12 @@ import { RoomError } from '../room-errors.js';
 import type { AsideCarry } from '../room-trigger/aside.js';
 import type { RoomCore } from '../service/room-core.js';
 import { authorRoomViewer } from '../../core/member-checks/member-gate.js';
-import { roomAuthorFactsById, roomWorkSpace } from '../service/room-author-facts.js';
+import { authorOrigin, type AuthorRecord } from '../author-registry.js';
+import {
+  roomAuthorFacts,
+  roomAuthorFactsById,
+  roomWorkSpace,
+} from '../service/room-author-facts.js';
 import { sharedFromIn } from './handoff-presentation.js';
 import {
   renderPostedHandoff,
@@ -66,8 +73,11 @@ interface StandInOwner {
   postedNotice: string;
 }
 
-/** How a stand-in ended: posted, declined with a reason, or kept for the room chat. */
-export type StandInResult = HandoffOutcome | { kept: true };
+/**
+ * How a stand-in ended: posted, declined with a reason, or kept for the room chat, with
+ * `outsideMember` when it was kept because somebody outside the team is in the room now.
+ */
+export type StandInResult = HandoffOutcome | { kept: true; outsideMember?: true };
 
 const GONE = 'it is no longer in that room, or its room chat changed.';
 const NOT_POSTED = "it couldn't be posted while its room chat was busy. Send it again.";
@@ -98,23 +108,73 @@ function marksOfCarry(carried: AsideCarry): TurnMarks {
   );
 }
 
+/** Whether one member is the owner or an agent the owner made (spec `fewer-asks` §7.3). */
+function isTeamMember(core: RoomCore, record: AuthorRecord | undefined): boolean {
+  if (record === undefined || authorOrigin(record.naturalKey) !== 'local') return false;
+  // A person is the team only as the Owner member, the one viewer that operates.
+  if (record.kind === 'human') {
+    return authorRoomViewer(roomAuthorFacts(record), roomWorkSpace()).operates;
+  }
+  if (record.kind !== 'agent') return false;
+  // The record checks the agent still lives where it was made, so a row minted for an earlier
+  // occupant of a folder, or a legacy row with no agent id, is outside.
+  const agentId = record.mintedForManifestId;
+  return agentId !== null && core.isOwnerMadeAgent(agentId);
+}
+
 /**
- * Whether this hand-off may ever be posted for its room chat, decided once at acceptance.
+ * Whether everyone in a room is the team, read now (spec `fewer-asks` §8.1): no Telegram or Slack
+ * bridge, not a copy of a shared space's channel, and every member the owner or an agent the owner
+ * made, judged up its whole chain by the owner-made record. A guest, a person on a bridged
+ * platform, a marketplace agent, another person's agent, or a member nobody can resolve is outside.
+ * Never cached, since a member can join between two decisions; any failed lookup answers `false`.
  *
+ * @param core - The room service's shared state.
+ * @param roomId - The room.
+ */
+export function roomIsTeamOnly(core: RoomCore, roomId: string): boolean {
+  try {
+    if (core.store.getRoom(roomId) === null) return false;
+    if (core.bridges.findBridgeByRoom(roomId) !== null) return false;
+    if (core.triggers.deps.isSpaceRoom?.(roomId) === true) return false;
+    const members = core.store.listMembers(roomId);
+    if (members.length === 0) return false;
+    const records = core.authors.getMany(members.map((member) => member.authorId));
+    return members.every((member) => isTeamMember(core, records.get(member.authorId)));
+  } catch {
+    return false;
+  }
+}
+
+/** Record that a marked draft went to the room chat alone, never posted for it (spec §5.3). */
+function recordStandInRefused(handoff: RoomHandoff): void {
+  const turn = {
+    sessionId: handoff.admission.callerSessionId,
+    agentPath: handoff.admission.agentPath,
+  };
+  recordMarkRefused(turn, 'rooms.post', 'room-stand-in', 'rerouted');
+}
+
+/**
+ * Whether this hand-off may ever be posted for its room chat, decided at acceptance. A draft from
+ * a chat that read outside words may be, in a room where everyone is the team (spec `fewer-asks`
+ * §8.1); {@link postForBusySeat} asks that again when the stand-in is due.
+ *
+ * @param core - The room service's shared state, to read who is in the room now.
  * @param handoff - The hand-off just admitted.
  * @param acceptedAt - When it was accepted; the room chat's wait counts from here.
  * @returns The stand-in's window and the room as the drafting chat had read it, or why none.
  */
-export function standInFor(handoff: RoomHandoff, acceptedAt: number): HandoffStandIn {
+export function standInFor(
+  core: RoomCore,
+  handoff: RoomHandoff,
+  acceptedAt: number
+): HandoffStandIn {
   // Conservative evidence marks a chat as outside-marked because nothing was recorded; say that.
   if (handoff.admission.wordEvidence !== 'recorded') return { refused: 'unconfirmed' };
-  if (marksOfCarry(handoff.carried).outsider === true) {
-    // The post goes to the room chat alone, never posted for it: on the record (spec §5.3).
-    const turn = {
-      sessionId: handoff.admission.callerSessionId,
-      agentPath: handoff.admission.agentPath,
-    };
-    recordMarkRefused(turn, 'rooms.post', 'room-stand-in', 'rerouted');
+  const marked = marksOfCarry(handoff.carried).outsider === true;
+  if (marked && !roomIsTeamOnly(core, handoff.roomId)) {
+    recordStandInRefused(handoff);
     return { refused: 'outside-words' };
   }
   const freshThroughSeq = chatSeenThroughSeq(handoff.admission.callerSessionId, handoff.roomId);
@@ -122,6 +182,7 @@ export function standInFor(handoff: RoomHandoff, acceptedAt: number): HandoffSta
   return {
     until: Math.min(acceptedAt + HANDOFF_SEAT_WAIT_MS, handoff.waitDeadlineAt),
     freshThroughSeq,
+    ...(marked ? { marked: true as const } : {}),
   };
 }
 
@@ -197,6 +258,11 @@ export function postForBusySeat(
     // A pause holds every turn of the agent's, and this post speaks for one (M2).
     if (paused(handoff)) return { posted: false, reason: 'it is paused.' };
     if (!owner.targetCurrent()) return { posted: false, reason: GONE };
+    // Somebody outside the team joined since acceptance: the room chat alone may post it now.
+    if (scope.marked && !roomIsTeamOnly(core, handoff.roomId)) {
+      recordStandInRefused(handoff);
+      return { kept: true, outsideMember: true };
+    }
     if (roomMovedOn(core, handoff, scope.freshThroughSeq)) return { kept: true };
     const now = Date.now();
     const row = outbox.readOwned(handoff.id, handoff.authorId);
