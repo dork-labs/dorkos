@@ -20,4 +20,6 @@ export const permissionKeys = {
   level: (agentId: string) => [...PERMISSIONS_KEY, 'level', agentId] as const,
   /** `GET /api/permissions/history`, optionally for one agent. */
   history: (agentId?: string) => [...PERMISSIONS_KEY, 'history', agentId ?? 'all'] as const,
+  /** `GET /api/permissions/owner-made`: the agents a person made. */
+  ownerMade: () => [...PERMISSIONS_KEY, 'owner-made'] as const,
 };
