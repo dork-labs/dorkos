@@ -9,7 +9,9 @@
  * - **in an agent's folder:** the files it runs from (its snapshot when it has
  *   one, its folder with every link resolved otherwise) lie inside a
  *   registered agent's folder, or the folder an approval names as its author;
- * - **changed:** its files no longer match what a person approved.
+ * - **changed:** its files no longer match what a person approved. A copy
+ *   from a source the person trusts outright (`extensions.trustedSources`)
+ *   never counts: it runs on that trust, not on a per-file yes.
  *
  * The extension keeps loading either way; only the step-up is refused. The
  * person fixes it in Settings → Extensions.
@@ -31,7 +33,11 @@ import type { ExtensionRecord } from '@dorkos/extension-api';
 import type { ExtensionApprovedSource } from '@dorkos/shared/config-schema';
 import type { StepUpExtensionRisk } from '@dorkos/shared/step-up';
 
-import { type ExtensionApprovals, mayLoadClientHalf } from '../extension-load-policy.js';
+import {
+  type ExtensionApprovals,
+  isFromTrustedSource,
+  mayLoadClientHalf,
+} from '../extension-load-policy.js';
 import { isInsideFolder } from '../pin/extension-path-trust.js';
 import { stepUpRiskLedger } from './step-up-risk-ledger.js';
 
@@ -81,11 +87,14 @@ function runsFrom(record: ExtensionRecord): string {
 }
 
 /** Whether this copy's files differ from the ones a person approved. */
-function isChanged(
-  record: ExtensionRecord,
-  approval: ExtensionApprovedSource | undefined
-): boolean {
+function isChanged(record: ExtensionRecord, extensions: ExtensionApprovals): boolean {
   if (record.originProblem === 'changed') return true;
+  // A copy from a source the person trusts outright runs on that trust, not on
+  // a per-file yes, so an older yes for its id says nothing about it. Counting
+  // it kept step-up off with no Allow anywhere to clear it: every update of a
+  // trusted plugin changes its files.
+  if (isFromTrustedSource(record, extensions)) return false;
+  const approval: ExtensionApprovedSource | undefined = extensions.approvedSources?.[record.id];
   if (!approval?.digest || !record.currentDigest) return false;
   return record.currentDigest !== approval.digest;
 }
@@ -118,7 +127,7 @@ export function stepUpExtensionRisks(inputs: StepUpExtensionRiskInputs): StepUpE
     const agent = realFolders.find((folder) => isInsideFolder(where, folder.real));
     if (agent) {
       risks.push({ id: record.id, name, reason: 'agent-folder', agentName: agent.name });
-    } else if (isChanged(record, approvals[record.id])) {
+    } else if (isChanged(record, inputs.extensions)) {
       risks.push({ id: record.id, name, reason: 'changed' });
     }
   }

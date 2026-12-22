@@ -121,6 +121,12 @@ export const V1_ROUTES = {
    * key and ends the machine's one before (`publish-credential.ts`).
    */
   instancesPublishCredential: '/v1/instances/publish-credential',
+  /**
+   * `POST` from a linked machine, with its instance key, to forget its own
+   * install's analytics (`InstanceAnalyticsForgetRequestSchema`). Answered 202
+   * with `InstanceAnalyticsForgetResponseSchema`; a machine forgets only itself.
+   */
+  instancesAnalyticsForget: '/v1/instances/analytics/forget',
   /** DorkOS Publish: the key the request carried (`PublishKeySchema`). Any working key. */
   publishKey: '/v1/publish/key',
   /** DorkOS Publish, step one: send a file list (`PublishUploadRequestSchema`). */

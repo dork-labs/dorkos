@@ -241,7 +241,7 @@ A run still going waits. **A failed `release-qa` run means REFUSE.** It is never
 
 Nothing in the release path. The cut, the Chromium check, QA's rows, the tag, every publish, the back-merge, the post-publish check and the 24-hour watch all run on GitHub, and a release needs no one's computer on. What stays local is outside the path:
 
-- **QA's real-data upgrade run on a pull request.** A PR that touches config, migration or upgrade-floor paths needs QA's `qa-real-data` label, added after the head (`scripts/qa-real-data.sh`). The label gates that PR's merge, not a release. This guide does not say where QA runs that check, only that the gate is label-based.
+- **QA's real-data upgrade run on a merged change.** `scripts/qa-real-data.sh` names the PRs that touch config, migration or upgrade-floor paths. QA's `qa-real-data` label on them is a note, not a merge gate: `pr-gates` prints it, and QA checks those PRs in its daily sweep of merges (see "Merging").
 - **Hand dispatches** (`gh workflow run daily-release.yml ...`) for a rollback or a manual cut. A person can start them from anywhere.
 - **The release lead's human parts**: the notes, the blog post and the feedback sweep (`/system-release`).
 

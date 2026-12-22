@@ -528,6 +528,16 @@ test.describe("DorkBot's one quiet suggestion @smoke", () => {
     // quiet line has to start from an operator who has already seen it.
     await teamRoomApi.markAllNotificationsRead();
 
+    // A FOURTH: the one-time "which agents did you make?" question is a Needs you
+    // item until a person answers it (spec `fewer-asks` §7.3), so this server's
+    // person answers it first, as anyone settling in would.
+    const answered = await request.post('/api/permissions/owner-made/answer', {
+      data: { answer: 'dismissed', agentIds: [] },
+    });
+    expect(answered.ok(), `answering the one-time question answered ${answered.status()}`).toBe(
+      true
+    );
+
     // The suggestion has to be EARNED — the registry's own rules decide, and the
     // one that can qualify here wants more than one agent in the mesh. Seeded
     // rather than hoped for: every other test in this file puts its agents away

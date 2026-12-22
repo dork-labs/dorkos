@@ -503,21 +503,31 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
               )}
             </>
           )}
-          <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-2">
+          {/* One shape per width, never per name (DOR-5711): on a phone, who asked
+          on one line and the time under it; from md up, one line, where only
+          who asked is cut and the time stays. */}
+          <div
+            data-slot="approval-requester-row"
+            className="mt-1.5 flex min-w-0 flex-col items-start gap-1 md:flex-row md:items-center md:gap-2"
+          >
             <RequestingAgent
+              className="max-w-full"
               requestedBy={approval.requestedBy}
               hasAgentPath={approval.hasAgentPath}
               origin={approval.origin}
+              via={approval.requestedVia}
             />
-            <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-              {approvalTimeLeft(approval.expiresAt, now)}
+            <span className="flex shrink-0 flex-wrap items-center gap-2">
+              <span className="text-muted-foreground text-xs tabular-nums">
+                {approvalTimeLeft(approval.expiresAt, now)}
+              </span>
+              {inChat && !decision && (
+                <span className="text-muted-foreground text-xs">Waiting for your yes</span>
+              )}
+              {(approval.answerNeedsStepUp || awaitingSheet) && approval.requestCode && (
+                <RequestCode code={approval.requestCode} />
+              )}
             </span>
-            {inChat && !decision && (
-              <span className="text-muted-foreground text-xs">Waiting for your yes</span>
-            )}
-            {(approval.answerNeedsStepUp || awaitingSheet) && approval.requestCode && (
-              <RequestCode code={approval.requestCode} />
-            )}
           </div>
         </div>
 

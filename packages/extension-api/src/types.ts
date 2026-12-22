@@ -365,6 +365,25 @@ export interface ExtensionRecordPublic {
    * (DOR-2685). Absent when its manifest declares none.
    */
   skills?: ExtensionSkillStatus[];
+  /**
+   * The other apps it calls, as its approval card names them: DorkOS's name
+   * for each, what that app shares with it (from that app's own exports), and
+   * whether it opens that app's pages. A yes from Settings echoes them, so the
+   * server's check against what the person saw holds. Absent when it calls none.
+   */
+  calledApps?: ExtensionCalledAppPublic[];
+}
+
+/** One app an extension calls, as {@link ExtensionRecordPublic.calledApps} lists it. */
+export interface ExtensionCalledAppPublic {
+  /** The other app's id, as the caller declares it. */
+  id: string;
+  /** DorkOS's name for it; `null` when it is not installed or not on. */
+  name: string | null;
+  /** What it shares with the caller; `null` when it shares nothing or is not on. */
+  access: 'reads' | 'changes' | 'both' | null;
+  /** Whether the caller may open its pages (its own `navigate: true`). */
+  opens?: boolean;
 }
 
 /** The interface an extension module must export. */

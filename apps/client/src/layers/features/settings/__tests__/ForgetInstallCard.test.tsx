@@ -95,10 +95,9 @@ describe('ForgetInstallCard', () => {
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveAccessibleName('Forget this install?');
     expect(
-      screen.getByText(
-        'You get a new anonymous id. dorkos.ai deletes past usage data within about 9 days.'
-      )
+      screen.getByText('You get a new anonymous id. dorkos.ai deletes past usage data.')
     ).toBeInTheDocument();
+    expect(screen.getByText('Deleting can take several days or more.')).toBeInTheDocument();
     expect(
       screen.getByText('Your chats and the usage history on this computer stay.')
     ).toBeVisible();
@@ -125,7 +124,9 @@ describe('ForgetInstallCard', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
     expect(toast.success).toHaveBeenCalledWith('This install is forgotten.');
     expect(
-      await screen.findByText('Forgotten on Dec 18. Old data is deleted within about 9 days.')
+      await screen.findByText(
+        'Forgotten on Dec 18. Old data can take several days or more to delete.'
+      )
     ).toBeInTheDocument();
   });
 
@@ -142,6 +143,20 @@ describe('ForgetInstallCard', () => {
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     expect(toast.success).not.toHaveBeenCalled();
     expect(screen.queryByText(/Forgotten on/)).not.toBeInTheDocument();
+  });
+
+  it('says dorkos.ai cannot forget yet, not that it was unreachable, when it answers unavailable', async () => {
+    renderCard(ON, {
+      forgetTelemetryInstall: vi.fn().mockResolvedValue({ ok: false, reason: 'unavailable' }),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Forget…' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Forget this install' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'dorkos.ai can’t forget this install right now. Nothing changed. Try again later.'
+    );
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it('drops the deleting promise once 9 days have passed', async () => {

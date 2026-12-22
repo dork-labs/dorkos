@@ -33,6 +33,7 @@ import {
 import { useAskShortcut, useAskTrayRequest } from '@/layers/features/ask';
 import { useScheduleApprovalCards } from '@/layers/features/schedule-approval';
 import { InboxList } from '@/layers/features/inbox';
+import { OwnerMadeQuestionHost, OwnerMadeQuestionItem } from './OwnerMadeQuestion';
 import { BrowserHandoffInboxItem, useBrowserHandoff } from '@/layers/features/browser-handoff';
 import {
   ApprovalsUnavailable,
@@ -118,6 +119,7 @@ export function InboxBell() {
     pausedConnections,
     browserHandoffId,
     securityUpdates = [],
+    ownerMadeQuestion,
     items: waitingItems,
     isError,
     retry,
@@ -262,6 +264,7 @@ export function InboxBell() {
     pausedCount: pausedConnections.length,
     securityCount: securityUpdates.length,
     browserHandoff: !!browserHandoffId,
+    ownerMadeQuestion,
     settlingCount: settling.length,
     unreadable,
     unreadCount,
@@ -275,6 +278,7 @@ export function InboxBell() {
         the region has to already be there when the count arrives. Empty in the
         quiet state, which costs no layout (`sr-only`) and no pixels.
       */}
+      <OwnerMadeQuestionHost />
       <span role="status" aria-live="polite" className="sr-only">
         {quiet ? '' : pill.label}
       </span>
@@ -350,6 +354,7 @@ export function InboxBell() {
                           pausedConnections,
                           browserHandoffId,
                           securityUpdates,
+                          ownerMadeQuestion,
                         })}
                       </p>
                     ))}
@@ -419,6 +424,7 @@ export function InboxBell() {
                   {/* An agent's stopped until a person answers (DOR-3218). The card
                       carries its buttons, so it works with the chat closed. */}
                   <BrowserHandoffInboxItem />
+                  <OwnerMadeQuestionItem open={ownerMadeQuestion} onAnswer={() => setOpen(false)} />
                 </div>
               )}
 
