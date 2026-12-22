@@ -9,7 +9,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { auditEvents, type Db } from '@dorkos/db';
+import { auditEvents, sessionMetadata, type Db } from '@dorkos/db';
 import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { TrustedSource } from '@dorkos/shared/permissions';
 import type { RunningChatsResponse } from '@dorkos/shared/running-chats';
@@ -243,6 +243,17 @@ describe('history this process never saw passes on unknown', () => {
     chatRead(reader, read);
     expect(marksOf(reader, WREN).outsider).toBe(true);
     expect(rowsOf(reader)).toEqual([expect.objectContaining({ kind: 'unknown', effect: 'gates' })]);
+  });
+
+  it('a chat whose stored row was born this process and never held passes on nothing', async () => {
+    const db = createTestDb();
+    setContinuationHoldDb(db);
+    const read = fresh();
+    db.insert(sessionMetadata)
+      .values({ sessionId: read, runtime: null, createdAt: new Date().toISOString() })
+      .run();
+    await turn(read);
+    expect(chatReadSources(read)).toEqual([]);
   });
 
   it('a chat born this process that read nothing passes on nothing', async () => {

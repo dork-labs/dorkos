@@ -27,6 +27,7 @@ import type { ReseatOptions } from '@dorkos/shared/room-schemas';
 import { RoomSeatMessages } from './handoff/seat-messages.js';
 import type { RoomSeatMessageFactory } from './handoff/seat-message-types.js';
 import type { RoomHandoffs } from './handoff/room-handoff.js';
+import { roomTeamOf } from './handoff/seat-stand-in.js';
 import type { RoomTurnControl } from './manage/room-turn-control.js';
 import type { DbTransaction } from '@dorkos/db';
 import type { ResponseMode } from '@dorkos/shared/mesh-schemas';
@@ -181,10 +182,9 @@ export class RoomService {
   readonly authorRegistry: AuthorRegistry;
 
   /**
-   * The name an AGENT is told for an author: the stored label, except the
-   * install's owner, who is named by their profile name or "the operator" —
-   * never the registry's `'You'`, which an agent reads as itself (DOR-2458).
-   * `null` when no author row carries the id.
+   * The name an AGENT is told for an author: the stored label, except the install's owner, who is
+   * named by their profile name or "the operator" — never the registry's `'You'`, which an agent
+   * reads as itself (DOR-2458). `null` when no author row carries the id.
    *
    * @param authorId - The author to name.
    */
@@ -192,20 +192,15 @@ export class RoomService {
     return nameForAgents(this.parts.core, authorId);
   }
   /**
-   * The room's shared canvas — the table, and the single writer that changes it.
-   *
-   * Reachable from the front door because the one coalesced entry a turn writes
-   * is a room entry, and this class owns the single write path into a room's log
-   * (spec `room-canvas` §3).
+   * The room's shared canvas — the table, and the single writer that changes it. Reachable from
+   * the front door because the one coalesced entry a turn writes is a room entry, and this class
+   * owns the single write path into a room's log (spec `room-canvas` §3).
    */
   readonly canvas: RoomCanvasService;
 
   /**
-   * Who is following whose browser in this room right now (spec
-   * `canvas-agent-seat` §6).
-   *
-   * Live, memory-only state with no store behind it — the one part of a room
-   * that is deliberately forgotten on restart.
+   * Who is following whose browser in this room right now (spec `canvas-agent-seat` §6). Live,
+   * memory-only state with no store behind it — the one part of a room forgotten on restart.
    */
   readonly follow: RoomFollowService;
   /** Each agent's seat per room, and the hand-off between them. See {@link RoomHandoffs}. */
@@ -522,6 +517,11 @@ export class RoomService {
   /** Whether a room mirrors a Community's. See {@link RoomStore.isRemoteTimelineRoom}. */
   isMirroredRoom(roomId: string): boolean {
     return this.parts.core.store.isRemoteTimelineRoom(roomId);
+  }
+  /** Who is the team, for a team-only room not archived (see `roomTeamOf`); else `null`. */
+  teamForReads(roomId: string): ((authorId: string) => boolean) | null {
+    const archived = this.parts.core.store.getRoom(roomId)?.archived !== false;
+    return archived ? null : roomTeamOf(this.parts.core, roomId);
   }
   /** One entry by id, for a member. See {@link RoomReads.readEntry}. */
   readEntry(roomId: string, viewer: RoomViewer, entryId: string): RoomEntry | null {

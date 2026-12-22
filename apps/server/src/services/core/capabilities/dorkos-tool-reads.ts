@@ -11,10 +11,11 @@
  * - `outside`: what it returns may hold words from outside the team (a page, a package's README,
  *   another server's answer, a transcript). Marks on every call that returns. Each entry says why
  *   (`declarations/outside-reads.ts`).
- * - `self`: the tool marks the turn itself, only when what it returned holds outside words: a room
- *   read that returned a stranger's or a mini app's post, a connected app's read (every one). A
- *   read of chats (a chat's words, a received message, chat titles) passes on the sources of what
- *   those chats read, each judged against the trusted list (fewer-asks §8.2.1).
+ * - `self`: the tool marks the turn itself, only when what it returned holds outside words: a
+ *   connected app's read (every one). A read of chats (a chat's words, a received message, chat
+ *   titles) or of a room's posts passes on the sources of what it returned, each judged against
+ *   the trusted list: a room with anyone outside the team passes on its stranger source, a
+ *   team-only room the sources of the chats that wrote its posts (fewer-asks §8.2.1).
  * - `answer`: the tool's answer says where its words came from, under {@link READ_MARK}: a source
  *   marks with that source, `null` marks nothing, and an answer that says nothing marks. A run read
  *   of a run whose turn was marked says so, and so does a canvas document that is not the reader's

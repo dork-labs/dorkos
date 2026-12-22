@@ -81,7 +81,10 @@ const OWN_WORDS =
   'scheduled run whose chat never read anything from outside, or a canvas document you wrote in a ' +
   'clean turn. Reading another chat, or a list of chat titles, marks a turn only by what that ' +
   "chat read, judged the same way, so a chat of your team's own words marks nothing and one " +
-  'DorkOS has no record of marks. Start new work in a fresh chat: it carries no earlier marks.';
+  'DorkOS has no record of marks. Reading a room where everyone is your team marks a turn by what ' +
+  'the chats behind its posts read, and by any post from a mini app or someone outside the team; ' +
+  'an archived room, or one with anyone else in it, marks as before. ' +
+  'Start new work in a fresh chat: it carries no earlier marks.';
 
 /**
  * What a connected-app write or destructive call's agent is told (DOR-3683), as

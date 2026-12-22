@@ -201,6 +201,19 @@ export function answersOutsideWords(
 }
 
 /**
+ * Whether a post's outside words are its writer chats' alone, by its own record: the note kept as
+ * it was written, or the outsider mark kept with it, and no hold for who was calling, which no
+ * writer chat explains (spec `fewer-asks` §8.2.1).
+ *
+ * @param entryId - The post.
+ * @param roomId - The room, to read the post's kept marks.
+ */
+export function postCarriesWriterWords(entryId: string, roomId: string): boolean {
+  if (entryHeldToDefault(entryId, roomId)) return false;
+  return roomPostCarriesOutsideWords(entryId) || entryMarksOf(entryId, roomId)?.outsider === true;
+}
+
+/**
  * Whether any message a turn answers was written by anyone but a person on this machine: anything
  * from outside the team ({@link answersOutsideWords}), or another agent's post. Not about level: it
  * keeps the runtime from running those words as a command or expanding a file reference in them.
