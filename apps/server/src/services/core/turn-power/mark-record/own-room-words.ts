@@ -10,11 +10,13 @@
  * ever-read set name the room ({@link ownRoomSource}) instead of an unknown source. No
  * `MessageOpts` field carries it, so nothing a task, a tool, a route or a relay passes can claim it.
  *
- * In memory only: a restart forgets every verdict, which reads as unknown and keeps the card.
+ * The launch verdicts live in memory only: a restart forgets them, which reads as unknown and keeps
+ * the card. What a chat took is saved ({@link keepOwnRoomRecord}), and so is each reply the rule
+ * let through from a seat's own chat ({@link noteOwnRoomPost}).
  *
  * @module services/core/turn-power/mark-record/own-room-words
  */
-import { eq, sessionOwnRoom, type Db } from '@dorkos/db';
+import { eq, roomOwnReply, sessionOwnRoom, type Db } from '@dorkos/db';
 import { logger } from '../../../../lib/logger.js';
 import type { ReadMarkSource } from './mark-source.js';
 
@@ -96,6 +98,7 @@ const rows = new Map<string, OwnRoomRow>();
 export function setOwnRoomDb(handle: Db | undefined): void {
   db = handle;
   rows.clear();
+  ownPosts.clear();
 }
 
 /**
@@ -232,6 +235,77 @@ export function takeOwnRoomReply(
   return reply;
 }
 
+// ── The seat's own replies ──────────────────────────────────────────────────────────────────
+//
+// A seat's earlier reply carries its chat's outsider mark, so the next turn shown it would read a
+// second source and card every reply after the first. The runner skips it only when it is on
+// record here: the rule let it through from that same seat chat, which judged the chat's every
+// source to be this room's. A post the agent made from another chat under the seat's name, or
+// one that was carded, never gets a row. Fails closed: a row that cannot be read is not there.
+
+/** Post → the room and seat chat the rule let it through for, as this process wrote or read it. */
+const ownPosts = new Map<string, { roomId: string; sessionId: string } | null>();
+
+/**
+ * Keep a reply the same-room rule let through from the seat chat the post names as its own.
+ *
+ * @param entryId - The post.
+ * @param roomId - Its room.
+ * @param sessionId - The seat chat that made the call.
+ */
+export function noteOwnRoomPost(entryId: string, roomId: string, sessionId: string): void {
+  rememberPost(entryId, { roomId, sessionId });
+  if (!db) return;
+  try {
+    db.insert(roomOwnReply)
+      .values({ entryId, roomId, sessionId, notedAt: new Date().toISOString() })
+      .onConflictDoNothing()
+      .run();
+  } catch (err) {
+    // Kept in memory; after a restart the post reads as a second source, which keeps the card.
+    logger.warn('[own-room-words] could not save a same-room reply', {
+      entryId,
+      err: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
+/**
+ * Whether a post is a reply the same-room rule let through from this seat chat into this room.
+ *
+ * @param entryId - The post.
+ * @param roomId - The room the turn runs in.
+ * @param sessionId - The seat chat taking the turn.
+ */
+export function isOwnRoomPost(entryId: string, roomId: string, sessionId: string): boolean {
+  let known = ownPosts.get(entryId);
+  if (known === undefined) {
+    known = null;
+    try {
+      const row = db
+        ?.select({ roomId: roomOwnReply.roomId, sessionId: roomOwnReply.sessionId })
+        .from(roomOwnReply)
+        .where(eq(roomOwnReply.entryId, entryId))
+        .get();
+      if (row !== undefined) known = row;
+    } catch (err) {
+      logger.warn('[own-room-words] could not read a same-room reply', {
+        entryId,
+        err: err instanceof Error ? err.message : String(err),
+      });
+    }
+    rememberPost(entryId, known);
+  }
+  return known !== null && known.roomId === roomId && known.sessionId === sessionId;
+}
+
+/** Remember a post's record, newest last, dropping the oldest past {@link MEMORY}. */
+function rememberPost(entryId: string, value: { roomId: string; sessionId: string } | null): void {
+  ownPosts.delete(entryId);
+  ownPosts.set(entryId, value);
+  while (ownPosts.size > MEMORY) ownPosts.delete(ownPosts.keys().next().value!);
+}
+
 /**
  * Forget every verdict and every remembered record.
  *
@@ -241,4 +315,5 @@ export function resetOwnRoomWords(): void {
   pending.clear();
   rows.clear();
   letThrough.clear();
+  ownPosts.clear();
 }

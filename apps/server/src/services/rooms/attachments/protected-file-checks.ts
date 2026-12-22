@@ -95,6 +95,9 @@ export function registerRoomPreGateChecks(deps?: CapabilityDeps): void {
   });
 
   registerPreGateRefusal('rooms.post', (input, caller) => {
+    // Every post call starts with no let-through note: only the hold for this call may set one,
+    // so a note from an earlier call that never posted is never taken by a later post.
+    if (caller.sessionId !== undefined) forgetOwnRoomReply(caller.sessionId);
     const attachments = field(input, 'attachments');
     // What the hold above reads for this same call: it is not handed the caller's folder.
     if (typeof input === 'object' && input !== null) {

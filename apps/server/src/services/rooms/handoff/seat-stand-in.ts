@@ -289,14 +289,15 @@ export function postForBusySeat(
   if (scope === undefined || 'refused' in scope) return { kept: true };
   const outbox = core.store.handoffOutbox;
   const dispatchId = newDispatchId();
+  // Somebody outside the team joined since acceptance: the room chat alone may post it now.
+  let ownRoom = false;
   try {
     const room = core.store.getRoom(handoff.roomId);
     if (room === null || room.archived) return { posted: false, reason: 'the room is archived.' };
     // A pause holds every turn of the agent's, and this post speaks for one (M2).
     if (paused(handoff)) return { posted: false, reason: 'it is paused.' };
     if (!owner.targetCurrent()) return { posted: false, reason: GONE };
-    // Somebody outside the team joined since acceptance: the room chat alone may post it now.
-    const ownRoom = scope.marked === true && !roomIsTeamOnly(core, handoff.roomId);
+    ownRoom = scope.marked === true && !roomIsTeamOnly(core, handoff.roomId);
     // Let through by the same-room reply rule: noted here, on the record once the post lands,
     // forgotten on every way out that does not post.
     if (ownRoom && !ownRoomDraft(handoff)) {
@@ -356,7 +357,7 @@ export function postForBusySeat(
       cause:
         error instanceof RoomError ? error.code : error instanceof Error ? error.name : 'unknown',
     });
-    forgetOwnRoomReply(handoff.admission.callerSessionId);
+    if (ownRoom) forgetOwnRoomReply(handoff.admission.callerSessionId);
     return refusalOf(error);
   }
 }

@@ -24,6 +24,7 @@ import { ownerMadeRecord } from '../../../services/core/owner-made.js';
 import {
   allowOwnRoomReply,
   forgetOwnRoomReply,
+  isOwnRoomPost,
   markNotFromRoom,
 } from '../../../services/core/turn-power/marks-from.js';
 import { setOwnRoomReplyCheck } from '../../../services/rooms/limits/own-room-reply.js';
@@ -80,5 +81,6 @@ export function wireOutsideText(wiring: OutsideTextWiring): void {
     wouldAllow: (sessionId, agentPath, roomId) =>
       markNotFromRoom(sessionId, roomId, agentPath) === undefined,
     forget: forgetOwnRoomReply,
+    isOwnPost: isOwnRoomPost,
   });
 }

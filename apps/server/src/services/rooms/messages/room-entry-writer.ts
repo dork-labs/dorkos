@@ -487,7 +487,7 @@ export class RoomEntryWriter {
       else noteEntryMarks(entry.id, { outsider: true }, roomId);
     } else if (!held) noteEntryLevel(entry.id, kept as TurnPermissionLevel | undefined, roomId);
     if (opts?.carryWordsFrom) {
-      carryRoomPostWords(entry.id, opts.carryWordsFrom, (id) => chatReadOutsideWords(id));
+      carryRoomPostWords(entry.id, opts.carryWordsFrom, (id) => chatReadOutsideWords(id), entry);
     }
     carryWriterChats(
       entry.id,

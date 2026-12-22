@@ -329,6 +329,7 @@ describe('a marked draft in a team-only room (fewer asks §8.1)', () => {
       wouldAllow: (sessionId, agentPath, roomId) =>
         markNotFromRoom(sessionId, roomId, agentPath) === undefined,
       forget: forgetOwnRoomReply,
+      isOwnPost: () => false,
     });
     noteRoomOwnWords('community-turn', room.id);
     noteRoomTurnWords(chat, true);

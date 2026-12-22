@@ -9,6 +9,7 @@ import type { RoomEntry, RoomEntryReaction } from '@dorkos/shared/room-schemas';
 import type { AuthorRegistry } from '../author-registry.js';
 import type { ChainOrigin } from '@dorkos/shared/turn-start-carries';
 import { chainOriginForEntries, roomOpenToOutsiders, type RoomReachDeps } from './chain-origin.js';
+import { isOwnRoomReplyPost } from './own-room-reply.js';
 import {
   answersOutsideWords,
   entriesHoldOutsideWords,
@@ -160,9 +161,10 @@ export function marksForShown(
  * posted here is this room's words; what a post brought in from elsewhere is not (spec
  * `fewer-asks` §8.2.1, the same-room reply rule).
  *
- * One exception: the agent's own post written by this very seat chat. Its mark came from that
- * chat's own sources, which the rule judges whole when the reply is posted, so it is not a second
- * source here. The agent's post from any other chat still counts.
+ * One exception: a reply the rule let through from this very seat chat into this room, on record
+ * when it posted (`own-room-reply.ts`). The rule judged that chat's every source to be this room's
+ * then, so its mark is not a second source here. Any other post still counts: the agent's post
+ * from another chat (even one the room names as the seat's), a carded one, or one not on record.
  *
  * @param deps - See {@link ShownMarkDeps}.
  * @param roomId - The room the turn runs in.
@@ -186,7 +188,8 @@ export function shownWordsAllFromRoom(
       (entry) =>
         self.sessionId === undefined ||
         entry.authorId !== self.authorId ||
-        entry.sessionId !== self.sessionId
+        entry.sessionId !== self.sessionId ||
+        !isOwnRoomReplyPost(entry.id, roomId, self.sessionId)
     );
   return !entriesHoldOutsideWords([...answered, ...shown], roomId);
 }

@@ -34,7 +34,10 @@ import {
 } from '../../core/turn-power/mark-record/mark-record.js';
 import { noteReadMark, resetLiveOutsiderTurns } from '../../core/turn-power/live-outsider-turns.js';
 import { resetCarriedSources } from '../../core/turn-power/carried-sources.js';
-import { resetOwnRoomWords } from '../../core/turn-power/mark-record/own-room-words.js';
+import {
+  isOwnRoomPost,
+  resetOwnRoomWords,
+} from '../../core/turn-power/mark-record/own-room-words.js';
 import {
   allowOwnRoomReply,
   forgetOwnRoomReply,
@@ -145,6 +148,7 @@ describe("a community room turn's reply into its own room (fewer asks §8.2.1)",
       wouldAllow: (sessionId, agentPath, roomId) =>
         markNotFromRoom(sessionId, roomId, agentPath) === undefined,
       forget: forgetOwnRoomReply,
+      isOwnPost: isOwnRoomPost,
     });
     setTurnMarkedSink((row) => {
       marked.push(row);
@@ -334,6 +338,17 @@ describe("a community room turn's reply into its own room (fewer asks §8.2.1)",
         decision: { payload: { status: 'approval_required' } },
       });
       expect(ownRoomRows()).toEqual([]);
+    });
+
+    it('records nothing when a later post into the same room skips the check', async () => {
+      mkdirSync(join(cwd, 'a-folder'));
+      await expect(postWith(['a-folder'])).rejects.toThrow();
+      // The owner's clean turn on the chat: its post never reaches the hold.
+      await communityTurn(null, false);
+      await expect(postInto(room)).resolves.toMatchObject({ posted: true });
+      expect(ownRoomRows()).toEqual([]);
+      const [landed] = postsIn(room);
+      expect(isOwnRoomPost(landed!.id, room.id, seat)).toBe(false);
     });
   });
 

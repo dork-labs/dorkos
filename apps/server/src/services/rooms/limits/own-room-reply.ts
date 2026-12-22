@@ -25,6 +25,8 @@ export interface OwnRoomReplyCheck {
   wouldAllow(sessionId: string, agentPath: string | undefined, roomId: string): boolean;
   /** Forget a reply let through whose post did not land, so no row says it posted. */
   forget(sessionId: string): void;
+  /** Whether a post is a reply the rule let through from this seat chat into this room. */
+  isOwnPost(entryId: string, roomId: string, sessionId: string): boolean;
 }
 
 let check: OwnRoomReplyCheck | undefined;
@@ -72,6 +74,23 @@ export function forgetOwnRoomReply(sessionId: string): void {
     check?.forget(sessionId);
   } catch {
     // Nothing was noted, or nothing can be: no row is written either way.
+  }
+}
+
+/**
+ * Whether a post the seat chat is shown is its own same-room reply: one the rule let through from
+ * that very chat into this room, so its mark came from this room's words alone. `false` until
+ * startup sets the rule, and whenever it throws.
+ *
+ * @param entryId - The post.
+ * @param roomId - The room the turn runs in.
+ * @param sessionId - The seat chat taking the turn.
+ */
+export function isOwnRoomReplyPost(entryId: string, roomId: string, sessionId: string): boolean {
+  try {
+    return check?.isOwnPost(entryId, roomId, sessionId) ?? false;
+  } catch {
+    return false;
   }
 }
 

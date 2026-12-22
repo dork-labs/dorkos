@@ -43,4 +43,26 @@ describe('the session_own_room migration', () => {
     insert.run('chat-made-up', 'room-one', '2026-12-22T00:00:00.000Z');
     expect(() => insert.run('chat-made-up', null, '2026-12-22T00:00:01.000Z')).toThrow(/UNIQUE/);
   });
+
+  it('makes room_own_reply: one row per post, every column required', () => {
+    const db = migrated();
+    const columns = db.$client.prepare('PRAGMA table_info(room_own_reply)').all() as {
+      name: string;
+      notnull: number;
+      pk: number;
+    }[];
+    expect(columns.map(({ name, notnull, pk }) => ({ name, notnull, pk }))).toEqual([
+      { name: 'entry_id', notnull: 1, pk: 1 },
+      { name: 'room_id', notnull: 1, pk: 0 },
+      { name: 'session_id', notnull: 1, pk: 0 },
+      { name: 'noted_at', notnull: 1, pk: 0 },
+    ]);
+    const insert = db.$client.prepare(
+      'INSERT INTO room_own_reply (entry_id, room_id, session_id, noted_at) VALUES (?, ?, ?, ?)'
+    );
+    insert.run('post-made-up', 'room-one', 'chat-made-up', '2026-12-22T00:00:00.000Z');
+    expect(() =>
+      insert.run('post-made-up', 'room-two', 'chat-made-up', '2026-12-22T00:00:01.000Z')
+    ).toThrow(/UNIQUE/);
+  });
 });

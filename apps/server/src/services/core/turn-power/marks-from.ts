@@ -7,14 +7,14 @@
  * Fails closed: sources live in memory beside the read record only (`live-outsider-turns.ts`). A
  * mark a turn started with (a carried mark, a continuation, a network hold, a stranger's message)
  * has no source, a restart forgets every source, and a read that named no source is unknown. Each
- * of those asks.
+ * of those asks. The one exception is the same-room reply rule, whose one fact survives a restart
+ * in `session_own_room` (`mark-record/own-room-words.ts`).
  *
  * @module services/core/turn-power/marks-from
  */
 import { sourceKey } from './live-outsider-turns.js';
 import { sourceBlocksWriteTo } from './mark-record/source-blocks.js';
 import { roomTurnReadOutsideWords } from './outside-words.js';
-
 import { isOwnRoomSource, noteOwnRoomReply } from './mark-record/own-room-words.js';
 import { turnReadOutsideWords } from './outsider-turn.js';
 import { lastTurnLevelOf } from './turn-levels.js';
@@ -160,6 +160,8 @@ export function allowOwnRoomReply(
 export function forgetOwnRoomReply(sessionId: string): void {
   noteOwnRoomReply(sessionId, undefined, undefined);
 }
+
+export { isOwnRoomPost } from './mark-record/own-room-words.js';
 
 /**
  * Whether every outsider mark on one turn is explained by a recorded read of connection C

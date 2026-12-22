@@ -13,8 +13,9 @@ covers:
   - 'fix(rooms): a same-room reply that attaches a file not its own still asks, and is recorded only once it posts (fewer asks)'
   - "fix(rooms): a community seat's own earlier reply does not stop its next one posting (fewer asks)"
   - 'fix(rooms): the saved only-this-room record reads as final when it cannot be read, with tests for how it narrows (fewer asks)'
+  - "fix(rooms): only a same-room reply the seat chat itself posted counts as its room's words next turn (fewer asks)"
 ---
 
 ### Changed
 
-- When an agent has read words from outside your team in a turn, posting from that turn into a room with anyone outside the team in it (a guest, a Telegram or Slack bridge, or a shared space) now asks you first. If nobody can answer, the post is refused. One exception: when the only outside words the agent took were posted in that same room, such as a community member asking it a question there, its reply into that room posts without asking, and the record says why. A heartbeat that read outside words doesn't post such a room message, and the skipped message is on the record. Rooms where everyone is your team work as before.
+- When an agent has read words from outside your team in a turn, the agent's posts from that turn into a room with anyone outside the team in it (a guest, a Telegram or Slack bridge, or a shared space) now ask you first. If nobody can answer, the post is refused. One exception: when the only outside words the agent took were posted in that same room, such as a community member asking it a question there, its reply into that room posts without asking, and the Activity page shows why. An agent checking in after reading outside words leaves out a message like that, and the Activity page shows it. Rooms where everyone is your team work as before.
