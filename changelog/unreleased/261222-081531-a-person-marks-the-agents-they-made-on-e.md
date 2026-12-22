@@ -3,6 +3,7 @@ covers:
   - "feat(permissions): a person marks the agents they made, on each agent's page and in one list"
   - 'fix(permissions): a failed package lookup says so instead of hiding a package'
   - 'fix(permissions): Made by you sits after the no-tools note, and Origin unknown says why'
+  - 'fix(permissions): a moved agent in the question says Folder moved, and the footer reads in one row'
 ---
 
 ### Added

@@ -39,7 +39,7 @@ export function OwnerMadeRow({ agentId }: OwnerMadeRowProps) {
 
   return (
     <div className="@container" data-testid="owner-made-row">
-      <div className="flex items-start justify-between gap-4 py-3 @lg:gap-6">
+      <div className="flex items-start justify-between gap-4 pt-3 @lg:gap-6">
         <div className="min-w-0 space-y-1">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <Label htmlFor={switchId} className="text-sm font-medium">

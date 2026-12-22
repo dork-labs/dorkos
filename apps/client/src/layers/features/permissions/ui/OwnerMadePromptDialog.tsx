@@ -32,7 +32,7 @@ import {
 } from '../lib/owner-made-copy';
 import { sortOwnerMadeAgents } from '../lib/owner-made-state';
 import { reportPermissionFailure } from '../lib/report-failure';
-import { OwnerMadeAgentName, OwnerMadeOriginChip } from './OwnerMadeLabels';
+import { OwnerMadeAgentName, OwnerMadeMovedChip, OwnerMadeOriginChip } from './OwnerMadeLabels';
 
 /** Props for {@link OwnerMadePromptDialog}. */
 export interface OwnerMadePromptDialogProps {
@@ -112,7 +112,10 @@ export function OwnerMadePromptDialog({
                   >
                     <span className="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
                       <OwnerMadeAgentName name={agent.name} className="max-w-full font-normal" />
-                      <OwnerMadeOriginChip origin={agent.origin} />
+                      <span className="flex flex-wrap items-center gap-1">
+                        <OwnerMadeOriginChip origin={agent.origin} />
+                        {agent.moved ? <OwnerMadeMovedChip /> : null}
+                      </span>
                     </span>
                     <Checkbox
                       id={boxId}
@@ -125,10 +128,10 @@ export function OwnerMadePromptDialog({
               );
             })}
           </ul>
+          {/* Full width under the list, on the rows' left edge. */}
+          {already ? <p className="text-muted-foreground mt-2 px-1 text-xs">{already}</p> : null}
         </ResponsiveDialogBody>
-        <ResponsiveDialogFooter className="flex-col items-stretch gap-3 sm:items-stretch">
-          {/* Under the list, on the footer's edge so both muted lines line up. */}
-          {already ? <p className="text-muted-foreground text-xs">{already}</p> : null}
+        <ResponsiveDialogFooter className="flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-muted-foreground text-xs">{OWNER_MADE_PROMPT_FOOTER}</p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button

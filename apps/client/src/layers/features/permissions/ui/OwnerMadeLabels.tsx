@@ -10,7 +10,12 @@ import { Info } from 'lucide-react';
 import type { OwnerMadeOrigin } from '@dorkos/shared/permissions';
 import { Badge, Tooltip, TooltipContent, TooltipTrigger } from '@/layers/shared/ui';
 import { cn } from '@/layers/shared/lib';
-import { OWNER_MADE_ORIGIN_UNKNOWN_DETAIL, ownerMadeOriginLabel } from '../lib/owner-made-copy';
+import {
+  OWNER_MADE_FOLDER_MOVED,
+  OWNER_MADE_FOLDER_MOVED_DETAIL,
+  OWNER_MADE_ORIGIN_UNKNOWN_DETAIL,
+  ownerMadeOriginLabel,
+} from '../lib/owner-made-copy';
 import type { OwnerMadeSwitchState } from '../lib/owner-made-state';
 
 /** A name this long or longer may not fit a phone row, so it carries a tooltip. */
@@ -98,6 +103,21 @@ export function OwnerMadeOriginChip({ origin, id }: { origin: OwnerMadeOrigin; i
         ) : (
           short
         )}
+      </Badge>
+    </WithFullText>
+  );
+}
+
+/**
+ * The muted "Folder moved" chip after the origin chip, on an agent marked
+ * before its folder moved. Its reason shows in a tooltip and to screen readers.
+ */
+export function OwnerMadeMovedChip() {
+  return (
+    <WithFullText full={OWNER_MADE_FOLDER_MOVED_DETAIL} long>
+      <Badge tone="neutral" size="xs" tabIndex={0} className="focus-ring max-w-full shrink-0">
+        <span aria-hidden>{OWNER_MADE_FOLDER_MOVED}</span>
+        <span className="sr-only">{OWNER_MADE_FOLDER_MOVED_DETAIL}</span>
       </Badge>
     </WithFullText>
   );

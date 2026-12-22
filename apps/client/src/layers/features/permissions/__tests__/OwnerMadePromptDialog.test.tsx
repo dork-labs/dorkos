@@ -78,6 +78,8 @@ describe('OwnerMadePromptDialog', () => {
     expect(
       screen.getByText('DorkOS couldn’t check where this agent came from.')
     ).toBeInTheDocument();
+    // The moved agent says so, so it never reads as one that already counts.
+    expect(screen.getByText('Folder moved')).toBeInTheDocument();
     // DorkBot plus the one agent made in DorkOS: nothing is called "made in DorkOS" by count.
     expect(screen.getByText('DorkBot and 1 other agent already count.')).toBeInTheDocument();
   });

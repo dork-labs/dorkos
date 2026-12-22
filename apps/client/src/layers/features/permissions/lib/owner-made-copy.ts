@@ -57,6 +57,13 @@ export const OWNER_MADE_ORIGIN_UNKNOWN = 'Origin unknown';
 /** That chip's tooltip and accessible name. */
 export const OWNER_MADE_ORIGIN_UNKNOWN_DETAIL = 'DorkOS couldn’t check where this agent came from.';
 
+/** The second chip on an undecided agent whose marked folder moved. */
+export const OWNER_MADE_FOLDER_MOVED = 'Folder moved';
+
+/** That chip's tooltip and accessible name. */
+export const OWNER_MADE_FOLDER_MOVED_DETAIL =
+  'Its folder moved, so it asks first until you tick it.';
+
 /** The longest package name a chip shows before it truncates. */
 export const OWNER_MADE_PACKAGE_CHARS = 24;
 
