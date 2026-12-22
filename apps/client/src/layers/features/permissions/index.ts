@@ -19,7 +19,9 @@ export {
 export { PermissionWhy } from './ui/PermissionWhy';
 export { OwnerMadeRow } from './ui/OwnerMadeRow';
 export { OwnerMadeList } from './ui/OwnerMadeList';
-export { OwnerMadePromptDialog } from './ui/OwnerMadePromptDialog';
+export { OwnerMadePromptDialog, type OwnerMadePromptMode } from './ui/OwnerMadePromptDialog';
+export { OwnerMadeFolderLine } from './ui/OwnerMadeLabels';
+export { useAnswerMovedNotice } from './model/use-answer-moved-notice';
 export { AgentCanDo } from './ui/AgentCanDo';
 export {
   BLOCKED_IS_NOT_A_SANDBOX,
@@ -29,9 +31,15 @@ export {
 } from './lib/permission-copy';
 export { filesWhy, stateWhy } from './lib/permission-why';
 export {
+  OWNER_MADE_MOVED_CHOOSE,
+  OWNER_MADE_MOVED_LEAVE,
+  OWNER_MADE_MOVED_LEAVE_ALL,
+  OWNER_MADE_MOVED_MARK,
   OWNER_MADE_PROMPT_BODY,
   OWNER_MADE_PROMPT_OPEN,
   OWNER_MADE_PROMPT_TITLE,
   OWNER_MADE_SECTION_DESCRIPTION,
   OWNER_MADE_SECTION_TITLE,
+  ownerMadeMovedBody,
+  ownerMadeMovedTitle,
 } from './lib/owner-made-copy';

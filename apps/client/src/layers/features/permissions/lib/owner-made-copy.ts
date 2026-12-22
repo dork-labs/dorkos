@@ -5,6 +5,7 @@
  * @module features/permissions/lib/owner-made-copy
  */
 import type { OwnerMadeOrigin } from '@dorkos/shared/permissions';
+import { shortenHomePath, truncateMiddle } from '@/layers/shared/lib';
 
 /** The switch's label on an agent's page. */
 export const OWNER_MADE_LABEL = 'Made by you';
@@ -14,7 +15,8 @@ export const OWNER_MADE_EFFECT =
   'Uses your Outside text and trusted sources choices instead of asking.';
 
 /** A marked agent whose folder moved, so its mark no longer counts. */
-export const OWNER_MADE_MOVED = 'Its folder moved, so it asks first again. Turn on if you made it.';
+export const OWNER_MADE_MOVED =
+  'Its folder moved, so your mark stopped counting. Turn on if you made it.';
 
 /** DorkBot, which always counts. */
 export const OWNER_MADE_DORKBOT = 'DorkBot is part of DorkOS, so it always counts.';
@@ -62,7 +64,37 @@ export const OWNER_MADE_FOLDER_MOVED = 'Folder moved';
 
 /** That chip's tooltip and accessible name. */
 export const OWNER_MADE_FOLDER_MOVED_DETAIL =
-  'Its folder moved, so it asks first until you tick it.';
+  'Its folder moved, so your mark stopped counting until you tick it.';
+
+/** The list's title when it opens from the moved notice. */
+export const OWNER_MADE_MOVED_LIST_TITLE = 'Which of these are still yours?';
+
+/** The list's body when it opens from the moved notice. */
+export const OWNER_MADE_MOVED_LIST_BODY = 'Their folders changed. Tick the ones you made.';
+
+/** Under the moved list: what Save does with the agents left unticked. */
+export const OWNER_MADE_MOVED_LIST_UNTICKED = 'Unticked agents stay unmarked.';
+
+/** The moved list's close button: it decides nothing, so the Inbox row stays. */
+export const OWNER_MADE_MOVED_LIST_CANCEL = 'Cancel';
+
+/** The moved notice's primary button, for one agent. */
+export const OWNER_MADE_MOVED_MARK = 'Mark again';
+
+/** The moved notice's secondary button, for one agent. */
+export const OWNER_MADE_MOVED_LEAVE = 'Leave it';
+
+/** The moved notice's primary button, for two or more agents: opens the list. */
+export const OWNER_MADE_MOVED_CHOOSE = 'Choose';
+
+/** The moved notice's secondary button, for two or more agents. */
+export const OWNER_MADE_MOVED_LEAVE_ALL = 'Leave them';
+
+/** The toast's action that takes the marks back. */
+export const OWNER_MADE_UNDO = 'Undo';
+
+/** The longest folder path the "Now in" line shows before it cuts the middle. */
+const OWNER_MADE_FOLDER_CHARS = 40;
 
 /** The longest package name a chip shows before it truncates. */
 const OWNER_MADE_PACKAGE_CHARS = 24;
@@ -124,4 +156,55 @@ export function ownerMadeOriginLabel(origin: OwnerMadeOrigin, short = false): st
     case 'unknown':
       return OWNER_MADE_ORIGIN_UNKNOWN;
   }
+}
+
+/**
+ * The moved notice's title in the Inbox: one agent by name, or how many.
+ *
+ * @param agents - The marked agents that moved; at least one.
+ */
+export function ownerMadeMovedTitle(agents: readonly { name: string }[]): string {
+  return agents.length === 1
+    ? `${agents[0]!.name} moved, so your mark stopped counting`
+    : `${agents.length} agents moved, so your marks stopped counting`;
+}
+
+/**
+ * The moved notice's body.
+ *
+ * @param count - How many marked agents moved; at least one.
+ */
+export function ownerMadeMovedBody(count: number): string {
+  return count === 1
+    ? 'Its folder changed. Mark it again if it’s still yours.'
+    : 'Their folders changed. Mark them again if they’re still yours.';
+}
+
+/**
+ * The muted line naming where a moved agent is now: home as `~`, a long path cut
+ * in the middle. {@link ownerMadeNowInFull} is its tooltip and accessible name.
+ *
+ * @param folder - The agent's folder, an absolute path.
+ */
+export function ownerMadeNowIn(folder: string): string {
+  return `Now in ${truncateMiddle(shortenHomePath(folder), OWNER_MADE_FOLDER_CHARS)}`;
+}
+
+/**
+ * The "Now in" line with the whole path.
+ *
+ * @param folder - The agent's folder, an absolute path.
+ */
+export function ownerMadeNowInFull(folder: string): string {
+  return `Now in ${folder}`;
+}
+
+/**
+ * The toast once moved agents are marked again.
+ *
+ * @param names - The names of the agents marked again; at least one.
+ */
+export function ownerMadeMarkedAgain(names: readonly string[]): string {
+  const subject = names.length === 1 ? `${names[0]} is` : `${names.length} agents are`;
+  return `${subject} marked as made by you again.`;
 }

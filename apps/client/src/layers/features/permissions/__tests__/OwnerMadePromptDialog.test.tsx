@@ -27,6 +27,8 @@ function agent(id: string, name: string, overrides: Partial<OwnerMadeAgent> = {}
     ownerMade: false,
     mark: null,
     moved: false,
+    movedNotice: false,
+    folder: `/Users/test/agents/${id}`,
     madeAgents: 0,
     canUnmark: true,
     ...overrides,
@@ -37,12 +39,12 @@ const AGENTS = [
   agent('dorkbot', 'DorkBot', { origin: { kind: 'dorkos' }, ownerMade: true, canUnmark: false }),
   agent('made', 'made-here-bot', { origin: { kind: 'made-here' }, ownerMade: true }),
   agent('found', 'found-bot'),
-  agent('moved', 'moved-bot', { mark: 'marked', moved: true }),
+  agent('moved', 'moved-bot', { mark: 'marked', moved: true, movedNotice: true }),
   agent('declined', 'declined-bot', { mark: 'unmarked' }),
   agent('unchecked', 'unchecked-bot', { origin: { kind: 'unknown' } }),
 ];
 
-function renderDialog() {
+function renderDialog(mode?: 'question' | 'moved') {
   const transport = createMockTransport();
   vi.mocked(transport.listOwnerMade).mockResolvedValue({
     agents: AGENTS,
@@ -57,7 +59,7 @@ function renderDialog() {
     <QueryClientProvider client={queryClient}>
       <TransportProvider transport={transport}>
         <TooltipProvider>
-          <OwnerMadePromptDialog open onOpenChange={onOpenChange} />
+          <OwnerMadePromptDialog open onOpenChange={onOpenChange} mode={mode} />
         </TooltipProvider>
       </TransportProvider>
     </QueryClientProvider>
@@ -112,5 +114,22 @@ describe('OwnerMadePromptDialog', () => {
         agentIds: [],
       })
     );
+  });
+
+  it('in moved mode lists only the moved agents with where they are now, and saves the moved answer', async () => {
+    const user = userEvent.setup();
+    const { transport } = renderDialog('moved');
+    expect(await screen.findByText('moved-bot')).toBeInTheDocument();
+    expect(screen.getByText('Now in ~/agents/moved')).toBeInTheDocument();
+    // Undecided, but never marked: not on this list.
+    expect(screen.queryByText('found-bot')).not.toBeInTheDocument();
+    for (const box of screen.getAllByRole('checkbox')) expect(box).not.toBeChecked();
+
+    await user.click(screen.getByText('moved-bot'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(transport.answerOwnerMadeMoved).toHaveBeenCalledWith({ marked: ['moved'], left: [] })
+    );
+    expect(transport.answerOwnerMadePrompt).not.toHaveBeenCalled();
   });
 });

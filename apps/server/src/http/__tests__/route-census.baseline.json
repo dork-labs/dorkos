@@ -687,6 +687,7 @@
     "POST /api/pages/:pageId/versions",
     "POST /api/permissions/history/:eventId/reversal",
     "POST /api/permissions/owner-made/answer",
+    "POST /api/permissions/owner-made/moved",
     "POST /api/permissions/trusted-sources",
     "POST /api/person-session",
     "POST /api/profile/avatar",

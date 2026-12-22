@@ -60,7 +60,12 @@ export { createAlwaysSuggestion } from './always-suggestion.js';
 export { ArrivalRecord } from './arrival-record.js';
 export { PersonSetPermissions } from './person-set-permissions.js';
 export { OwnerMadeRecord } from './owner-made-record.js';
-export { answerOwnerMadePrompt, setOwnerMade, setOwnerMadeWrites } from './owner-made-writes.js';
+export {
+  answerOwnerMadeMoved,
+  answerOwnerMadePrompt,
+  setOwnerMade,
+  setOwnerMadeWrites,
+} from './owner-made-writes.js';
 export {
   addTrustedSource,
   configTrustedSourceStore,

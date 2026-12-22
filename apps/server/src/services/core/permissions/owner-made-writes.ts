@@ -25,6 +25,7 @@
 import type {
   OwnerMadeAgent,
   OwnerMadeListResponse,
+  OwnerMadeMovedResponse,
   OwnerMadeOrigin,
   OwnerMadeWriteResponse,
   PermissionChange,
@@ -36,6 +37,9 @@ import type { ActivityService } from '../../record/activity/activity-service.js'
 import { recordPermissionChange, type PermissionWriter } from './permission-history.js';
 import { PermissionError } from './permission-values.js';
 import type { OwnerMadeMarkState, OwnerMadeRecord } from './owner-made-record.js';
+
+/** An `owner-made` change's value: a mark, a mark that moved, or none. */
+type OwnerMadeHistoryValue = OwnerMadeMarkState | 'moved' | null;
 
 /** One registered agent, as the writes need it. */
 interface OwnerMadeAgentRef {
@@ -57,6 +61,8 @@ export interface OwnerMadeWriteDeps {
     | 'setMark'
     | 'promptAnswer'
     | 'answerPrompt'
+    | 'movedLeftIn'
+    | 'leaveMoved'
   >;
   /** Every registered agent, read per call. */
   agents: () => OwnerMadeAgentRef[];
@@ -118,16 +124,33 @@ async function originOf(d: OwnerMadeWriteDeps, agent: OwnerMadeAgentRef): Promis
   return { kind: 'folder' };
 }
 
+/** A person marked it, and the registry has it in another folder now, so the mark no longer counts. */
+function isMoved(d: OwnerMadeWriteDeps, agent: OwnerMadeAgentRef): boolean {
+  const mark = d.record.markOf(agent.id);
+  return mark?.state === 'marked' && mark.folder !== agent.projectPath;
+}
+
+/**
+ * The mark as the history records it: `'moved'` for a mark whose agent has left
+ * the folder it was tied to, so it no longer counts.
+ */
+function markNow(d: OwnerMadeWriteDeps, agent: OwnerMadeAgentRef): OwnerMadeHistoryValue {
+  return isMoved(d, agent) ? 'moved' : (d.record.markOf(agent.id)?.state ?? null);
+}
+
 /** One agent as the list shows it. */
 async function viewOf(d: OwnerMadeWriteDeps, agent: OwnerMadeAgentRef): Promise<OwnerMadeAgent> {
   const mark = d.record.markOf(agent.id);
+  const moved = isMoved(d, agent);
   return {
     id: agent.id,
     name: agent.name,
     origin: await originOf(d, agent),
     ownerMade: d.record.isOwnerMade(agent.id),
     mark: mark?.state ?? null,
-    moved: mark?.state === 'marked' && mark.folder !== agent.projectPath,
+    moved,
+    movedNotice: moved && d.record.movedLeftIn(agent.id) !== agent.projectPath,
+    folder: agent.projectPath,
     madeAgents: d.record.madeCountOf(agent.id),
     canUnmark: !d.isSystemAgent(agent),
   };
@@ -199,7 +222,9 @@ function writeMark(
   }
   const next = nextMark(d, agent, made);
   if (next === undefined) return undefined;
-  const before = d.record.markOf(agent.id)?.state ?? null;
+  const before = markNow(d, agent);
+  // A mark that moved: the Undo needs the folder it was tied to, to put it back there.
+  const fromFolder = before === 'moved' ? d.record.markOf(agent.id)!.folder : undefined;
   if (!d.record.setMark(agent.id, next, agent.projectPath)) {
     throw new PermissionError(
       'OWNER_MADE_UNAVAILABLE',
@@ -207,7 +232,10 @@ function writeMark(
       503
     );
   }
-  return { target: targetOf(agent), key: { kind: 'owner-made' }, before, after: next };
+  const key = fromFolder
+    ? { kind: 'owner-made' as const, fromFolder }
+    : { kind: 'owner-made' as const };
+  return { target: targetOf(agent), key, before, after: next };
 }
 
 function findAgent(d: OwnerMadeWriteDeps, agentId: string): OwnerMadeAgentRef {
@@ -279,8 +307,9 @@ export function answerOwnerMadePrompt(
  * @param agentId - The agent.
  */
 export function ownerMadeNow(agentId: string): string | null | 'gone' {
-  if (!deps || !deps.agents().some((a) => a.id === agentId)) return 'gone';
-  return deps.record.markOf(agentId)?.state ?? null;
+  const agent = deps?.agents().find((a) => a.id === agentId);
+  if (!deps || !agent) return 'gone';
+  return markNow(deps, agent);
 }
 
 /**
@@ -308,9 +337,26 @@ export function setOwnerMadeBack(
       skipped.push({ change, current: null, reason: 'gone' });
       continue;
     }
-    const now = deps.record.markOf(agent.id)?.state ?? null;
-    const back = change.before as OwnerMadeMarkState | null;
+    const now = markNow(deps, agent);
+    const back = change.before as OwnerMadeHistoryValue;
     if (now === back) continue;
+    // A mark that moved goes back to the folder it was tied to, which the agent has left, so it
+    // stops counting again. Never for an agent's writer, and never while the agent is back in
+    // that folder, where the mark would count again.
+    if (back === 'moved') {
+      const folder = change.key.fromFolder;
+      if (
+        agentWriter ||
+        folder === undefined ||
+        folder === agent.projectPath ||
+        !deps.record.setMark(agent.id, 'marked', folder)
+      ) {
+        skipped.push({ change, current: now, reason: 'changed-since' });
+        continue;
+      }
+      made.push({ ...change, target: targetOf(agent), before: now, after: back });
+      continue;
+    }
     if (back === 'marked' && (agentWriter || agent.projectPath !== target.agentPath)) {
       skipped.push({ change, current: now, reason: 'changed-since' });
       continue;
@@ -323,4 +369,57 @@ export function setOwnerMadeBack(
     made.push({ ...change, target: targetOf(agent), before: now, after: back });
   }
   return { made, skipped };
+}
+
+/**
+ * Answer the Inbox notice for agents a person marked that have since moved: mark
+ * some again in the folder each is in now, and leave the rest as they are. Only
+ * an agent that is moved now is acted on; any other id is passed over, so this
+ * can never mark an agent nobody marked, or undo a person's "I didn't make
+ * this". The marks are one history line with one Undo, and one audit row per
+ * agent. Leaving one changes no mark: its notice stays away until it moves again.
+ *
+ * @param marked - The agents to mark again.
+ * @param left - The agents to leave as they are.
+ * @param writer - The person.
+ */
+export function answerOwnerMadeMoved(
+  marked: readonly string[],
+  left: readonly string[],
+  writer: PermissionWriter
+): Promise<OwnerMadeMovedResponse> {
+  return exclusive(async () => {
+    const d = needDeps();
+    const movedNow = (ids: readonly string[]) =>
+      [...new Set(ids)].map((id) => findAgent(d, id)).filter((agent) => isMoved(d, agent));
+    const toMark = movedNow(marked);
+    const toLeave = movedNow(left).filter((agent) => !toMark.some((m) => m.id === agent.id));
+    for (const agent of toLeave) {
+      if (!d.record.leaveMoved(agent.id, agent.projectPath)) {
+        throw new PermissionError(
+          'OWNER_MADE_UNAVAILABLE',
+          'The record of which agents you made could not be written.',
+          503
+        );
+      }
+    }
+    const changes: PermissionChange[] = [];
+    try {
+      for (const agent of toMark) {
+        const change = writeMark(d, agent, true);
+        if (change) changes.push(change);
+      }
+    } catch (err) {
+      // The marks already written keep their history line, so each can still be undone.
+      await recordPermissionChange(d.activity, { changes, surface: 'settings', writer });
+      throw err;
+    }
+    const eventId = await recordPermissionChange(d.activity, {
+      changes,
+      surface: 'settings',
+      writer,
+    });
+    const agents = await Promise.all([...toMark, ...toLeave].map((agent) => viewOf(d, agent)));
+    return { changes, agents, eventId: eventId ?? null };
+  });
 }

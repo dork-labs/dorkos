@@ -1,7 +1,7 @@
 /**
  * The pieces every "Agents you made" row shares: the agent's name, truncated
  * with its full text in a tooltip, the neutral chip saying where it came from,
- * and the muted line under a DorkBot or moved agent.
+ * the muted line under a DorkBot or moved agent, and where a moved agent is now.
  *
  * @module features/permissions/ui/OwnerMadeLabels
  */
@@ -14,6 +14,8 @@ import {
   OWNER_MADE_FOLDER_MOVED,
   OWNER_MADE_FOLDER_MOVED_DETAIL,
   OWNER_MADE_ORIGIN_UNKNOWN_DETAIL,
+  ownerMadeNowIn,
+  ownerMadeNowInFull,
   ownerMadeOriginLabel,
 } from '../lib/owner-made-copy';
 import type { OwnerMadeSwitchState } from '../lib/owner-made-state';
@@ -139,5 +141,31 @@ export function OwnerMadeStateNote({ state, id }: { state: OwnerMadeSwitchState;
       ) : null}
       <span>{state.note}</span>
     </p>
+  );
+}
+
+/**
+ * One muted monospace line saying where a moved agent is now: "Now in
+ * ~/…/agent", home as `~` and a long path cut in the middle, then truncated to
+ * its row. The whole path shows on hover, the way the Inbox's source lines do,
+ * and is what a screen reader reads.
+ *
+ * @param props.folder - The agent's folder, an absolute path.
+ * @param props.className - Extra classes.
+ */
+export function OwnerMadeFolderLine({ folder, className }: { folder: string; className?: string }) {
+  const full = ownerMadeNowInFull(folder);
+  return (
+    // A span, not a paragraph: the line also sits inside a tick box's label.
+    <span
+      title={full}
+      className={cn(
+        'text-muted-foreground text-2xs block max-w-full truncate font-mono',
+        className
+      )}
+    >
+      <span aria-hidden>{ownerMadeNowIn(folder)}</span>
+      <span className="sr-only">{full}</span>
+    </span>
   );
 }

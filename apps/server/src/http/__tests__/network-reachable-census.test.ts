@@ -81,7 +81,7 @@ function networkApp() {
 }
 
 describe('network-reachable hand routes', () => {
-  it('are exactly the twenty Security ruled on (DOR-5267, DOR-4832, fewer-asks 4a, 3d)', () => {
+  it('are exactly the twenty-one Security ruled on (DOR-5267, DOR-4832, fewer-asks 4a, 3d, 10)', () => {
     const reachable = HAND_ROUTE_ALLOWLIST.filter(
       (entry) => entry.category === 'network-reachable'
     ).map((entry) => `${entry.method} ${entry.path}`);
@@ -116,6 +116,7 @@ describe('network-reachable hand routes', () => {
         // from the network; unmarking lowers (Security reads it at the PR's head).
         'PUT /api/agents/:agentId/owner-made',
         'POST /api/permissions/owner-made/answer',
+        'POST /api/permissions/owner-made/moved',
       ].sort()
     );
   });

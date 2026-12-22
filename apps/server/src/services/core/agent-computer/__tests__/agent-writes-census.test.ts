@@ -505,6 +505,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'DELETE /api/permissions/trusted-sources/:entryId',
       'PUT /api/agents/:agentId/owner-made',
       'POST /api/permissions/owner-made/answer',
+      'POST /api/permissions/owner-made/moved',
       // Undo of an agent's standing yes on a global MCP server (DOR-4118).
       'DELETE /api/mcp-servers/:name/allows',
       'PUT /api/permissions/preset',

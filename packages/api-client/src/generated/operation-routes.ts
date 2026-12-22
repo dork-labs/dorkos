@@ -475,6 +475,7 @@ export const OPERATION_ROUTES = {
   "page.update": { method: "POST", path: "/pages/{pageId}/versions" },
   "permissions.add_trusted_source": { method: "POST", path: "/permissions/trusted-sources" },
   "permissions.answer_owner_made": { method: "POST", path: "/permissions/owner-made/answer" },
+  "permissions.answer_owner_made_moved": { method: "POST", path: "/permissions/owner-made/moved" },
   "permissions.get": { method: "GET", path: "/permissions" },
   "permissions.list_owner_made": { method: "GET", path: "/permissions/owner-made" },
   "permissions.remove_trusted_source": { method: "DELETE", path: "/permissions/trusted-sources/{entryId}" },

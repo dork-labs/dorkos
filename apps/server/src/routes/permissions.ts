@@ -29,8 +29,10 @@
  * @module routes/permissions
  */
 import { Hono, type Context } from 'hono';
+import type { z } from 'zod';
 import {
   AddTrustedSourceBodySchema,
+  AnswerOwnerMadeMovedBodySchema,
   AnswerOwnerMadePromptBodySchema,
   PatchAgentPermissionsBodySchema,
   PatchPermissionDefaultsBodySchema,
@@ -68,6 +70,7 @@ import { resolveAnswererName } from '../services/identity/operator-profile.js';
 import type { RequestUser } from '../services/core/auth/session-gate.js';
 import {
   addTrustedSource,
+  answerOwnerMadeMoved,
   answerOwnerMadePrompt,
   PermissionError,
   type PermissionErrorCode,
@@ -392,59 +395,74 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
 
   // GET /api/permissions/owner-made is `permissions.list_owner_made` on the capability mount.
 
-  // "I made this agent" gives it the owner's global choices (the Outside text switch, trusted
-  // sources), so marking is a raise: refused from the network, and confirmed first. "I didn't"
-  // tightens, and answers at once.
-  router.put('/agents/:agentId/owner-made', async (c) => {
-    const caller = person(c);
-    if ('refusal' in caller) return caller.refusal;
-    const body = SetOwnerMadeBodySchema.safeParse(readJsonBody(c));
-    if (!body.success) return validationProblem(c, body.error);
-    if (fromNetwork(c) && body.data.made) {
-      return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
-    }
-    const id = c.req.param('agentId');
-    const run = async () => {
-      try {
-        return c.json(await setOwnerMade(id, body.data.made, caller.writer, body.data.surface));
-      } catch (err) {
-        return sendPermissionError(c, err);
+  // One owner-made write. "I made this agent" gives it the owner's global choices (the Outside
+  // text switch, trusted sources), so a write that marks is a raise: refused from the network
+  // and confirmed first. One that only unmarks, or leaves things as they are, answers at once.
+  const ownerMadeRoute =
+    <T>(
+      schema: z.ZodType<T>,
+      plan: (body: T, c: Context<ApiEnv>) => { raises: boolean; target: string; reason: string },
+      write: (body: T, writer: PermissionWriter, c: Context<ApiEnv>) => Promise<unknown>
+    ) =>
+    async (c: Context<ApiEnv>): Promise<Response> => {
+      const caller = person(c);
+      if ('refusal' in caller) return caller.refusal;
+      const body = schema.safeParse(readJsonBody(c));
+      if (!body.success) return validationProblem(c, body.error);
+      const { raises, target, reason } = plan(body.data, c);
+      if (fromNetwork(c) && raises) {
+        return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
       }
+      const run = async () => {
+        try {
+          return c.json(await write(body.data, caller.writer, c));
+        } catch (err) {
+          return sendPermissionError(c, err);
+        }
+      };
+      return raiseOrRun(c, raises, { target, input: body.data, reason }, run);
     };
-    return raiseOrRun(
-      c,
-      body.data.made,
-      { target: id, input: body.data, reason: 'Mark an agent as one you made.' },
-      run
-    );
-  });
+
+  router.put(
+    '/agents/:agentId/owner-made',
+    ownerMadeRoute(
+      SetOwnerMadeBodySchema,
+      (b, c) => ({
+        raises: b.made,
+        target: c.req.param('agentId') ?? '',
+        reason: 'Mark an agent as one you made.',
+      }),
+      (b, writer, c) => setOwnerMade(c.req.param('agentId') ?? '', b.made, writer, b.surface)
+    )
+  );
 
   // The one-time question after the update: which of these agents did you make?
-  router.post('/permissions/owner-made/answer', async (c) => {
-    const caller = person(c);
-    if ('refusal' in caller) return caller.refusal;
-    const body = AnswerOwnerMadePromptBodySchema.safeParse(readJsonBody(c));
-    if (!body.success) return validationProblem(c, body.error);
-    const raises = body.data.answer === 'confirmed' && body.data.agentIds.length > 0;
-    if (fromNetwork(c) && raises) {
-      return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
-    }
-    const run = async () => {
-      try {
-        return c.json(
-          await answerOwnerMadePrompt(body.data.answer, body.data.agentIds, caller.writer)
-        );
-      } catch (err) {
-        return sendPermissionError(c, err);
-      }
-    };
-    return raiseOrRun(
-      c,
-      raises,
-      { target: 'owner-made', input: body.data, reason: 'Mark agents as ones you made.' },
-      run
-    );
-  });
+  router.post(
+    '/permissions/owner-made/answer',
+    ownerMadeRoute(
+      AnswerOwnerMadePromptBodySchema,
+      (b) => ({
+        raises: b.answer === 'confirmed' && b.agentIds.length > 0,
+        target: 'owner-made',
+        reason: 'Mark agents as ones you made.',
+      }),
+      (b, writer) => answerOwnerMadePrompt(b.answer, b.agentIds, writer)
+    )
+  );
+
+  // The Inbox notice for marked agents that moved: mark some again, leave the rest.
+  router.post(
+    '/permissions/owner-made/moved',
+    ownerMadeRoute(
+      AnswerOwnerMadeMovedBodySchema,
+      (b) => ({
+        raises: b.marked.length > 0,
+        target: 'owner-made',
+        reason: 'Mark agents as ones you made.',
+      }),
+      (b, writer) => answerOwnerMadeMoved(b.marked, b.left, writer)
+    )
+  );
 
   router.patch('/agents/:agentId/permissions', async (c) => {
     const caller = person(c);

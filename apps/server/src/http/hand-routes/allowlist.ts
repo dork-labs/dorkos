@@ -626,6 +626,12 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     reason:
       'a confirm is a raise, refused from the network (network-raise-guard); waits for A5, DOR-5267',
   },
+  {
+    method: 'POST',
+    path: '/api/permissions/owner-made/moved',
+    category: 'network-reachable',
+    reason: 'leaving changes no mark; marking is a raise the guard refuses; A5, DOR-5267',
+  },
   networkReachable('POST', '/api/mesh/agents/:id/heartbeat'),
   networkReachable('POST', '/api/agents/lookups'),
   networkReachable('PATCH', '/api/agents/current'),

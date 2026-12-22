@@ -91,6 +91,7 @@ export const HELD_WRITES = new Set([
   // Marking an agent as one the owner made; unmarking answers at once.
   'put /api/agents/{agentId}/owner-made',
   'post /api/permissions/owner-made/answer',
+  'post /api/permissions/owner-made/moved',
   // Trusting a source; removing one answers at once.
   'post /api/permissions/trusted-sources',
   'put /api/extensions/{id}/enabled',

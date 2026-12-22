@@ -282,6 +282,7 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       // Marking an agent as one you made is a raise, refused; unmarking lowers (fewer-asks §7.3).
       'PUT /api/agents/:agentId/owner-made',
       'POST /api/permissions/owner-made/answer',
+      'POST /api/permissions/owner-made/moved',
     ],
   'Settings: front-door settings refused by the route; a looser Files & commands stop too (DOR-3037)':
     ['PATCH /api/config'],
