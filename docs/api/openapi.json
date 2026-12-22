@@ -101621,6 +101621,220 @@
         }
       }
     },
+    "/api/pages/{pageId}/list-entries": {
+      "post": {
+        "operationId": "page.list_add",
+        "x-stability": "preview",
+        "tags": [
+          "Page"
+        ],
+        "summary": "Let an email address or domain open a published page",
+        "description": "**Preview.** This operation may change in any release.\n\nLet one email address, or anyone with mail at one domain, open a published page. They sign in with that address. Nothing takes one entry off yet: page_unshare stops every way in at once.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "description": "A published page`s id on DorkOS Publish; the id in `dork:page:<id>`."
+            },
+            "required": true,
+            "description": "A published page`s id on DorkOS Publish; the id in `dork:page:<id>`.",
+            "name": "pageId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "add": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "address",
+                          "domain"
+                        ],
+                        "description": "A single mailbox, or every mailbox at a domain."
+                      },
+                      "value": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 254,
+                        "description": "The address, or the domain written without `@`. A domain matches exactly; each subdomain is its own entry."
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ],
+                    "description": "One entry on a page`s list. A domain lets in anyone who can receive mail there, through groups, aliases and forwards too."
+                  }
+                },
+                "required": [
+                  "add"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Let an email address or domain open a published page result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "page": {
+                      "$ref": "#/components/schemas/PublishedPage"
+                    },
+                    "added": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "address",
+                            "domain"
+                          ],
+                          "description": "A single mailbox, or every mailbox at a domain."
+                        },
+                        "value": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 254,
+                          "description": "The address, or the domain written without `@`. A domain matches exactly; each subdomain is its own entry."
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value"
+                      ],
+                      "description": "One entry on a page`s list. A domain lets in anyone who can receive mail there, through groups, aliases and forwards too."
+                    },
+                    "notice": {
+                      "type": "string",
+                      "enum": [
+                        "anyone_at_domain"
+                      ],
+                      "description": "For a domain: anyone who can receive mail there can now open the page."
+                    }
+                  },
+                  "required": [
+                    "page",
+                    "added"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/pages/{pageId}/unshare": {
       "post": {
         "operationId": "page.unshare",

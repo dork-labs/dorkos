@@ -19,6 +19,7 @@ import {
   pageUpdateCapability,
 } from './page-write-capabilities.js';
 import {
+  pageListAddCapability,
   pageNewPasswordCapability,
   pageShareLinkCapability,
   pageSharePasswordCapability,
@@ -49,6 +50,7 @@ export const pageDomain: CapabilityDomain = {
     pageSharePasswordCapability,
     pageShareLinkCapability,
     pageNewPasswordCapability,
+    pageListAddCapability,
     pageUnshareCapability,
   ],
 };

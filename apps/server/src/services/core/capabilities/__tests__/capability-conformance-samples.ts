@@ -138,6 +138,7 @@ export function conformanceSampleInputs(
     'page.take_down': { pageId: 'conformance-page' },
     'page.share_password': { pageId: 'conformance-page' },
     'page.share_link': { pageId: 'conformance-page' },
+    'page.list_add': { pageId: 'conformance-page', add: { kind: 'domain', value: 'example.com' } },
     'page.opens': { pageId: 'conformance-page' },
     'page.new_password': { pageId: 'conformance-page' },
     'page.unshare': { pageId: 'conformance-page' },

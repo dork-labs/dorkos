@@ -13,6 +13,7 @@ import {
 } from '@/layers/shared/ui';
 import { openerText, refusalText, whoCanOpen } from '../lib/page-copy';
 import { usePageOpens, usePublishedPage } from '../model/use-published-pages';
+import { ListAddForm } from './ListAddForm';
 
 /** Props for {@link PageDetailsDialog}. */
 export interface PageDetailsDialogProps {
@@ -37,7 +38,8 @@ function When({ at }: { at: string }) {
 
 /**
  * One page in full (step 5, level with the account site): its link, who can
- * open it, the addresses on its list, its versions, and who opened it. A link
+ * open it, the addresses on its list and a way to add one, its versions, and
+ * who opened it. A link
  * or password opener is never named. Read only while the dialog is open.
  */
 export function PageDetailsDialog({ page, open, onOpenChange }: PageDetailsDialogProps) {
@@ -53,21 +55,24 @@ export function PageDetailsDialog({ page, open, onOpenChange }: PageDetailsDialo
         </ResponsiveDialogHeader>
         <ResponsiveDialogBody alignWithHeader className="space-y-5">
           <p className="text-muted-foreground font-mono text-xs break-all">{page.link}</p>
-          {list.length > 0 && (
-            <section className="space-y-1.5">
-              <h3 className="text-sm font-medium">On its list</h3>
-              <ul className="text-muted-foreground space-y-0.5 text-sm">
-                {list.map((entry) => (
-                  <li key={`${entry.kind}:${entry.value}`} className="break-all">
-                    {entry.kind === 'domain' ? `Anyone at ${entry.value}` : entry.value}
-                  </li>
-                ))}
-              </ul>
-              {page.waysIn.link && (
-                <p className="text-muted-foreground text-xs">Not used while the link is on.</p>
-              )}
-            </section>
-          )}
+          <section className="space-y-3">
+            {list.length > 0 && (
+              <div className="space-y-1.5">
+                <h3 className="text-sm font-medium">On its list</h3>
+                <ul className="text-muted-foreground space-y-0.5 text-sm">
+                  {list.map((entry) => (
+                    <li key={`${entry.kind}:${entry.value}`} className="break-all">
+                      {entry.kind === 'domain' ? `Anyone at ${entry.value}` : entry.value}
+                    </li>
+                  ))}
+                </ul>
+                {page.waysIn.link && (
+                  <p className="text-muted-foreground text-xs">Not used while the link is on.</p>
+                )}
+              </div>
+            )}
+            <ListAddForm page={page} />
+          </section>
           <section className="space-y-1.5">
             <h3 className="text-sm font-medium">Versions</h3>
             {detail.isPending ? (

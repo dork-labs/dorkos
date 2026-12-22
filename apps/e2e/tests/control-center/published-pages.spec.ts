@@ -30,9 +30,16 @@ const ROW = {
 };
 const VERSION = { files: 1, bytes: 10, publishedBy: 'laptop', savedBy: null, chat: null };
 
-/** Answer the app's page calls; `linkCalls` counts the share-by-link attempts. */
-async function servePages(page: Page): Promise<{ linkCalls: () => number }> {
+/**
+ * Answer the app's page calls; `linkCalls` counts the share-by-link attempts,
+ * and `listAdds` the bodies of each list add (DOR-5714).
+ */
+async function servePages(
+  page: Page
+): Promise<{ linkCalls: () => number; listAdds: () => unknown[] }> {
   let linkCalls = 0;
+  const listAdds: unknown[] = [];
+  const list: { kind: string; value: string }[] = [{ kind: 'domain', value: 'example.org' }];
   const json = (route: Route, status: number, body: unknown) =>
     route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
   await page.route('**/api/pages**', async (route) => {
@@ -59,6 +66,16 @@ async function servePages(page: Page): Promise<{ linkCalls: () => number }> {
         detail: 'Sharing by link isn’t available yet. A password still works.',
       });
     }
+    if (path === `/api/pages/${PAGE_ID}/list-entries`) {
+      const body = route.request().postDataJSON() as { add: { kind: string; value: string } };
+      listAdds.push(body);
+      list.push(body.add);
+      return json(route, 200, {
+        page: { ...ROW, waysIn: { ...ROW.waysIn, list: true } },
+        added: body.add,
+        ...(body.add.kind === 'domain' ? { notice: 'anyone_at_domain' } : {}),
+      });
+    }
     if (path === `/api/pages/${PAGE_ID}`) {
       return json(route, 200, {
         page: ROW,
@@ -68,12 +85,12 @@ async function servePages(page: Page): Promise<{ linkCalls: () => number }> {
         ].map((v) => ({ ...v, readOutsideWords: false })),
         shownFiles: [],
         source: null,
-        list: [{ kind: 'domain', value: 'example.org' }],
+        list: [...list],
       });
     }
     return route.continue();
   });
-  return { linkCalls: () => linkCalls };
+  return { linkCalls: () => linkCalls, listAdds: () => listAdds };
 }
 
 test('the Published pages list shows a page in full and says plainly that link sharing is off', async ({
@@ -98,6 +115,16 @@ test('the Published pages list shows a page in full and says plainly that link s
   await expect(details.getByText('Anyone at example.org')).toBeVisible();
   await expect(details.getByText('Version 1')).toBeVisible();
   await details.screenshot({ path: testInfo.outputPath('page-details.png') });
+
+  // Add a whole domain to its list: the app sends a domain, says who that lets in, and lists it.
+  await details.getByLabel('Add someone').fill('acme.example');
+  await details.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(
+    details.getByText('Added. Anyone with email at acme.example can open it.')
+  ).toBeVisible();
+  await expect(details.getByText('Anyone at acme.example')).toBeVisible();
+  expect(served.listAdds()).toEqual([{ add: { kind: 'domain', value: 'acme.example' } }]);
+  await details.screenshot({ path: testInfo.outputPath('page-list-added.png') });
   await page.keyboard.press('Escape');
   await expect(details).toBeHidden();
 
