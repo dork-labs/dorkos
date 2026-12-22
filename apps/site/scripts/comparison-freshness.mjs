@@ -71,7 +71,7 @@ if (process.argv.includes('--json')) {
         '',
         ...stale.map(
           (e) =>
-            `- \`${e.slug}\`: last verified ${e.lastVerified} (${e.ageDays} days) — https://dorkos.ai/compare/${e.slug}`
+            `- \`${e.slug}\`: last verified ${e.lastVerified} (${e.ageDays} days), page /compare/${e.slug}`
         ),
       ].join('\n')
     );
