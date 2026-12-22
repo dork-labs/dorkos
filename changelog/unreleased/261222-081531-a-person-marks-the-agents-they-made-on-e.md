@@ -1,6 +1,7 @@
 ---
 covers:
   - "feat(permissions): a person marks the agents they made, on each agent's page and in one list"
+  - 'fix(permissions): a failed package lookup says so instead of hiding a package'
 ---
 
 ### Added

@@ -18,11 +18,13 @@ extendZodWithOpenApiOnce();
  * - `made-here`: a person, or an agent that passes the same test, made it in DorkOS;
  * - `package`: a marketplace package installed it (`packageName` names it);
  * - `folder`: it was added from a folder on this computer, by hand or by a scan;
- * - `dorkos`: DorkBot, which DorkOS itself made.
+ * - `dorkos`: DorkBot, which DorkOS itself made;
+ * - `unknown`: the package lookup failed, so whether it came from a package
+ *   can't be said. Never read as "made here".
  */
 export const OwnerMadeOriginSchema = z
   .object({
-    kind: z.enum(['made-here', 'package', 'folder', 'dorkos']),
+    kind: z.enum(['made-here', 'package', 'folder', 'dorkos', 'unknown']),
     packageName: z.string().optional(),
   })
   .openapi('OwnerMadeOrigin');

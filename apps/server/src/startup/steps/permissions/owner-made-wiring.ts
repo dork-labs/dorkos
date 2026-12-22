@@ -28,7 +28,8 @@ import type { ServerRefs } from '../../server-refs.js';
  */
 async function packageOf(dorkHome: string, projectPath: string): Promise<string | undefined> {
   const folder = path.resolve(projectPath);
-  const installs = await readProjectInstalls(dorkHome).catch(() => []);
+  // An unreadable index throws: the caller shows "couldn't check", never "not a package".
+  const installs = await readProjectInstalls(dorkHome);
   const recorded = installs.find((install) => path.resolve(install.installRoot) === folder);
   if (recorded) return recorded.name;
   const record = await readInstalledFiles(folder);

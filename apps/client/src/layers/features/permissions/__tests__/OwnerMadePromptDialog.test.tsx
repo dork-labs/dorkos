@@ -39,6 +39,7 @@ const AGENTS = [
   agent('found', 'found-bot'),
   agent('moved', 'moved-bot', { mark: 'marked', moved: true }),
   agent('declined', 'declined-bot', { mark: 'unmarked' }),
+  agent('unchecked', 'unchecked-bot', { origin: { kind: 'unknown' } }),
 ];
 
 function renderDialog() {
@@ -69,6 +70,13 @@ describe('OwnerMadePromptDialog', () => {
     expect(screen.queryByText('made-here-bot')).not.toBeInTheDocument();
     for (const box of screen.getAllByRole('checkbox')) expect(box).not.toBeChecked();
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it("says when it couldn't check where an agent came from, and counts the rest truly", async () => {
+    renderDialog();
+    expect(await screen.findByText('Couldn’t check where this came from')).toBeInTheDocument();
+    // DorkBot plus the one agent made in DorkOS: nothing is called "made in DorkOS" by count.
+    expect(screen.getByText('DorkBot and 1 other agent already count.')).toBeInTheDocument();
   });
 
   it('saves only the ticked agents', async () => {

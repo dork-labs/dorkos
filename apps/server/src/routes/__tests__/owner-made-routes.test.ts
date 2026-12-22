@@ -83,7 +83,10 @@ describe('owner-made routes', () => {
       agents: () =>
         [...registry].map(([id, projectPath]) => ({ id, name: `Agent ${id}`, projectPath })),
       isSystemAgent: (agent) => agent.id === 'dorkbot',
-      packageOf: async (folder) => (folder === '/home/agents/packaged' ? 'helper-pack' : undefined),
+      packageOf: async (folder) => {
+        if (folder === '/work/unreadable') throw new Error('the install index is unreadable');
+        return folder === '/home/agents/packaged' ? 'helper-pack' : undefined;
+      },
       activity: world.activity,
     });
     const built = honoGroupListener(
@@ -198,6 +201,15 @@ describe('owner-made routes', () => {
     const list = await request(app).get('/api/permissions/owner-made');
     const found = list.body.agents.find((a: { id: string }) => a.id === 'found');
     expect(found).toMatchObject({ ownerMade: false, mark: 'marked', moved: true });
+  });
+
+  it("says it couldn't check when the package lookup fails, never made-here or a folder", async () => {
+    record.recordCreation('unchecked', { kind: 'person' }, '/work/unreadable');
+    registry.set('unchecked', '/work/unreadable');
+    const { app } = build();
+    const list = await request(app).get('/api/permissions/owner-made');
+    const unchecked = list.body.agents.find((a: { id: string }) => a.id === 'unchecked');
+    expect(unchecked.origin).toEqual({ kind: 'unknown' });
   });
 
   it('lists where each agent came from, a package first', async () => {

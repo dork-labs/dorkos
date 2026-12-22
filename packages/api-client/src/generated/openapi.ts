@@ -18362,11 +18362,12 @@ export interface components {
             /** @enum {string|null} */
             mark: "marked" | "unmarked" | null;
             moved: boolean;
+            madeAgents: number;
             canUnmark: boolean;
         };
         OwnerMadeOrigin: {
             /** @enum {string} */
-            kind: "made-here" | "package" | "folder" | "dorkos";
+            kind: "made-here" | "package" | "folder" | "dorkos" | "unknown";
             packageName?: string;
         };
         OwnerMadeWriteResponse: {

@@ -62,7 +62,7 @@ export interface OwnerMadeWriteDeps {
   agents: () => OwnerMadeAgentRef[];
   /** Whether this is DorkBot, DorkOS's own agent: once it counts, it can't be unmarked. */
   isSystemAgent: (agent: OwnerMadeAgentRef) => boolean;
-  /** The marketplace package that installed the agent in this folder, if any. */
+  /** The marketplace package that installed the agent in this folder, if any; throws when it can't tell. */
   packageOf: (projectPath: string) => Promise<string | undefined>;
   /** The Activity writer the permission history uses. */
   activity?: Pick<ActivityService, 'emit'>;
@@ -103,7 +103,14 @@ function needDeps(): OwnerMadeWriteDeps {
 /** Where an agent came from, as only the server recorded it. Package first, so a package always shows as one. */
 async function originOf(d: OwnerMadeWriteDeps, agent: OwnerMadeAgentRef): Promise<OwnerMadeOrigin> {
   if (d.isSystemAgent(agent)) return { kind: 'dorkos' };
-  const packageName = await d.packageOf(agent.projectPath).catch(() => undefined);
+  // A lookup that fails can't rule a package out, so it never falls through
+  // to "made here" or "from a folder": a package always shows as one.
+  let packageName: string | undefined;
+  try {
+    packageName = await d.packageOf(agent.projectPath);
+  } catch {
+    return { kind: 'unknown' };
+  }
   if (packageName) return { kind: 'package', packageName };
   const madeBy = d.record.madeByOf(agent.id);
   if (madeBy === 'dorkos') return { kind: 'dorkos' };

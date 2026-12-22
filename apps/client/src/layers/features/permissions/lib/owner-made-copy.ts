@@ -51,6 +51,9 @@ export const OWNER_MADE_PROMPT_FOOTER = 'Change this anytime in Settings › Per
 /** The Needs you row's button that opens the question. */
 export const OWNER_MADE_PROMPT_OPEN = 'Choose';
 
+/** The chip when the server couldn't check whether a package installed the agent. */
+export const OWNER_MADE_ORIGIN_UNKNOWN = 'Couldn’t check where this came from';
+
 /** The longest package name a chip shows before it truncates. */
 export const OWNER_MADE_PACKAGE_CHARS = 24;
 
@@ -76,8 +79,8 @@ export function ownerMadeAlreadyCount(dorkBot: boolean, others: number): string 
   if (dorkBot) {
     if (others === 0) return 'DorkBot already counts.';
     return others === 1
-      ? 'DorkBot and 1 agent made in DorkOS already counts.'
-      : `DorkBot and ${others} agents made in DorkOS already count.`;
+      ? 'DorkBot and 1 other agent already count.'
+      : `DorkBot and ${others} other agents already count.`;
   }
   if (others === 0) return '';
   return others === 1 ? '1 agent already counts.' : `${others} agents already count.`;
@@ -85,7 +88,8 @@ export function ownerMadeAlreadyCount(dorkBot: boolean, others: number): string 
 
 /**
  * Where an agent came from, as its chip says it: "Made in DorkOS", "From
- * package: <name>", "Added from a folder", "Built in".
+ * package: <name>", "Added from a folder", "Built in", or "Couldn't check where
+ * this came from" when the server's package lookup failed.
  *
  * @param origin - The agent's origin, as the server recorded it.
  * @param short - Truncate a package name at {@link OWNER_MADE_PACKAGE_CHARS}.
@@ -107,5 +111,7 @@ export function ownerMadeOriginLabel(origin: OwnerMadeOrigin, short = false): st
       return 'Added from a folder';
     case 'dorkos':
       return 'Built in';
+    case 'unknown':
+      return OWNER_MADE_ORIGIN_UNKNOWN;
   }
 }

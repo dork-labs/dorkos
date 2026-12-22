@@ -108,7 +108,7 @@ export function OwnerMadePromptDialog({
                   {/* The whole row is the box's target: 44px on touch. */}
                   <label
                     htmlFor={boxId}
-                    className="hover:bg-accent/50 flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-md px-1 md:min-h-9"
+                    className="hover:bg-accent/50 has-[:focus-visible]:ring-ring flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-md px-1 py-2 has-[:focus-visible]:ring-2 md:min-h-9 md:py-0"
                   >
                     <span className="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
                       <OwnerMadeAgentName name={agent.name} className="max-w-full font-normal" />
@@ -125,9 +125,10 @@ export function OwnerMadePromptDialog({
               );
             })}
           </ul>
-          {already ? <p className="text-muted-foreground mt-2 text-xs">{already}</p> : null}
         </ResponsiveDialogBody>
         <ResponsiveDialogFooter className="flex-col items-stretch gap-3 sm:items-stretch">
+          {/* Under the list, on the footer's edge so both muted lines line up. */}
+          {already ? <p className="text-muted-foreground text-xs">{already}</p> : null}
           <p className="text-muted-foreground text-xs">{OWNER_MADE_PROMPT_FOOTER}</p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button

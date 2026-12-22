@@ -16020,6 +16020,10 @@
           "moved": {
             "type": "boolean"
           },
+          "madeAgents": {
+            "type": "integer",
+            "minimum": 0
+          },
           "canUnmark": {
             "type": "boolean"
           }
@@ -16031,6 +16035,7 @@
           "ownerMade",
           "mark",
           "moved",
+          "madeAgents",
           "canUnmark"
         ]
       },
@@ -16043,7 +16048,8 @@
               "made-here",
               "package",
               "folder",
-              "dorkos"
+              "dorkos",
+              "unknown"
             ]
           },
           "packageName": {
