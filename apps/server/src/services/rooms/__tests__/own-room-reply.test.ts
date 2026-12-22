@@ -6,7 +6,7 @@
  * seam, registry, permission gate and tier gate; only the turn runner and the model stand in.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RoomWithRoster } from '@dorkos/shared/room-schemas';
@@ -48,6 +48,15 @@ import { noteRoomTurnWords, setOutsideWordsDb } from '../../core/turn-power/outs
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
 import { roomsDomain } from '../room-capabilities.js';
 import { resetFreshnessForTests } from '../messages/room-freshness.js';
+import { LocalRoomAttachmentStore } from '../attachments/local-room-attachment-store.js';
+import { setRoomAttachmentStores } from '../attachments/attachment-stores.js';
+import { roomWorktreeSlug } from '../../core/room-worktree-name/room-worktree-name.js';
+import { registerClaudeCodeFacts } from '../../../startup/register-claude-code-facts.js';
+import { initConfigManager } from '../../core/config-manager.js';
+import { initBoundary } from '../../../lib/boundary.js';
+
+// What startup registers: unregistered, the protected-path policy refuses every path (DOR-4928).
+registerClaudeCodeFacts();
 import {
   agentLookupFor,
   createRoomHarness,
@@ -248,6 +257,44 @@ describe("a community room turn's reply into its own room (fewer asks §8.2.1)",
       setLetThroughReads(undefined);
     }
     await expect(postInto(room)).resolves.toMatchObject({ posted: true });
+  });
+
+  it('refuses a file from another room’s folder, even where the reply itself may post', async () => {
+    setRoomAttachmentStores({
+      attachments: new LocalRoomAttachmentStore(join(temporaryHome, 'bytes')),
+      rows: harness.attachments,
+    });
+    initConfigManager(temporaryHome);
+    const home = realpathSync(temporaryHome);
+    await initBoundary(home);
+    const cwd = join(home, 'bo-home');
+    mkdirSync(cwd, { recursive: true });
+    // Bo's own copy of the OTHER room's files: R2's words, which must never reach R.
+    const otherCopy = join(
+      home,
+      'rooms',
+      otherRoom.id,
+      'worktrees',
+      roomWorktreeSlug('Bo', '/agents/bo')
+    );
+    mkdirSync(otherCopy, { recursive: true });
+    writeFileSync(join(otherCopy, 'plan.txt'), 'the other room’s plan');
+    await communityTurn(room.id, true);
+    await expect(
+      registry.invoke(
+        'rooms.post',
+        {
+          roomId: room.id,
+          text: 'From the other room.',
+          confirm: true,
+          attachments: [join(otherCopy, 'plan.txt')],
+        },
+        { identity: BO, sessionId: seat, cwd, retryChannel: 'mcp-argument' } as Parameters<
+          CapabilityRegistry['invoke']
+        >[2]
+      )
+    ).rejects.toMatchObject({ payload: { code: 'ATTACHMENT_PATH_REFUSED' } });
+    expect(postsIn(room)).toHaveLength(0);
   });
 
   it('asks when the rule was never wired, as before startup sets it', async () => {
