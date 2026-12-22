@@ -11,6 +11,7 @@
 import {
   PERMISSION_AREA_IDS,
   resolvePermission,
+  stricterOutsideText,
   type AgentPermissions,
   type PermissionAreaId,
   type PermissionChange,
@@ -116,7 +117,13 @@ export function narrowArrivedPermissions(
     else dropped.push({ key: { kind: 'files' }, before: stored.filesAndCommands });
   }
 
-  const empty = !kept.areas && !kept.actions && !kept.filesAndCommands;
+  // Ask is the strictest Outside text stop, so it is the only one an arriving file may keep: any
+  // other could loosen an agent that inherits Ask (spec `fewer-asks` §7.3).
+  if (stored.outsideText === 'ask') kept.outsideText = 'ask';
+  else if (stored.outsideText)
+    dropped.push({ key: { kind: 'outside-text' }, before: stored.outsideText });
+
+  const empty = !kept.areas && !kept.actions && !kept.filesAndCommands && !kept.outsideText;
   return { kept: empty ? undefined : kept, dropped, droppedUnknown };
 }
 
@@ -219,6 +226,17 @@ export function stricterPermissions(
   }
   if (files) out.filesAndCommands = files;
 
-  const empty = !out.areas && !out.actions && !out.filesAndCommands;
+  // Outside text (spec `fewer-asks` §7.1): what a person set stands, and the file can only tighten
+  // it. The file's own value alone stands only at Ask, the one stop surely no looser than what
+  // the agent inherits.
+  const ownText = file?.outsideText;
+  const personText = floor?.outsideText;
+  const text =
+    ownText && personText
+      ? stricterOutsideText(ownText, personText)
+      : (personText ?? (ownText === 'ask' ? ownText : undefined));
+  if (text) out.outsideText = text;
+
+  const empty = !out.areas && !out.actions && !out.filesAndCommands && !out.outsideText;
   return empty ? undefined : out;
 }

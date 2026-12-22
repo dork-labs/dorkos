@@ -94,6 +94,9 @@ export const HELD_WRITES = new Set([
   'post /api/permissions/owner-made/moved',
   // Trusting a source; removing one answers at once.
   'post /api/permissions/trusted-sources',
+  // A looser Outside text stop; a stricter one answers at once.
+  'put /api/permissions/outside-text',
+  'put /api/agents/{agentId}/permissions/outside-text',
   'put /api/extensions/{id}/enabled',
   // Raising or removing the limit; lowering it answers at once.
   'put /api/community-connections/{ref}/teammate-spend',

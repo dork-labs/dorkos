@@ -83,6 +83,7 @@ export function compact(permissions: AgentPermissions): AgentPermissions | undef
     ...(areas ? { areas: permissions.areas } : {}),
     ...(actions ? { actions: permissions.actions } : {}),
     ...(permissions.filesAndCommands ? { filesAndCommands: permissions.filesAndCommands } : {}),
+    ...(permissions.outsideText ? { outsideText: permissions.outsideText } : {}),
   };
   return Object.keys(next).length === 0 ? undefined : next;
 }

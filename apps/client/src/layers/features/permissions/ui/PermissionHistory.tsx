@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   autoMoveWord,
+  outsideTextWord,
   trustedSourceWord,
   chatModeWord,
   ownerMadeWord,
@@ -37,6 +38,7 @@ function valueWord(value: string | null, change: PermissionUndoSkip['change']): 
   if (change.key.kind === 'account') return autoMoveWord(value);
   if (change.key.kind === 'owner-made') return ownerMadeWord(value);
   if (change.key.kind === 'trusted-source') return trustedSourceWord(value);
+  if (change.key.kind === 'outside-text') return outsideTextWord(value);
   if (value === null) return change.target.kind === 'agent' ? 'the default' : 'the preset';
   switch (change.key.kind) {
     case 'files':

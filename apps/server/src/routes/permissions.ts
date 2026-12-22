@@ -29,14 +29,13 @@
  * @module routes/permissions
  */
 import { Hono, type Context } from 'hono';
-import type { z } from 'zod';
 import {
   AddTrustedSourceBodySchema,
-  AnswerOwnerMadeMovedBodySchema,
-  AnswerOwnerMadePromptBodySchema,
+  OUTSIDE_TEXT_RANK,
   PatchAgentPermissionsBodySchema,
+  SetAgentOutsideTextBodySchema,
+  SetOutsideTextBodySchema,
   PatchPermissionDefaultsBodySchema,
-  SetOwnerMadeBodySchema,
   SetPermissionPresetBodySchema,
   UndoPermissionChangeBodySchema,
 } from '@dorkos/shared/permissions';
@@ -52,6 +51,7 @@ import {
 import type { Problem, ProblemCode } from '@dorkos/shared/problem';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
+import { registerOwnerMadeRoutes } from './permissions-owner-made.js';
 import {
   resolveDecisionAuthority,
   type LoginEnabledLookup,
@@ -70,14 +70,14 @@ import { resolveAnswererName } from '../services/identity/operator-profile.js';
 import type { RequestUser } from '../services/core/auth/session-gate.js';
 import {
   addTrustedSource,
-  answerOwnerMadeMoved,
-  answerOwnerMadePrompt,
-  ownerMadeMovedReason,
   PermissionError,
   type PermissionErrorCode,
   personWriter,
+  readAgentOutsideText,
+  readOutsideTextOverview,
   removeTrustedSource,
-  setOwnerMade,
+  setAgentOutsideText,
+  setEveryoneOutsideText,
   type PermissionService,
   type PermissionWriter,
 } from '../services/core/permissions/index.js';
@@ -396,74 +396,74 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
 
   // GET /api/permissions/owner-made is `permissions.list_owner_made` on the capability mount.
 
-  // One owner-made write. A mark hands the agent the owner's global choices, so a write that marks
-  // is a raise: refused from the network, confirmed first. Anything else answers at once.
-  const ownerMadeRoute =
-    <T>(
-      schema: z.ZodType<T>,
-      plan: (body: T, c: Context<ApiEnv>) => { raises: boolean; target: string; reason: string },
-      write: (body: T, writer: PermissionWriter, c: Context<ApiEnv>) => Promise<unknown>
-    ) =>
-    async (c: Context<ApiEnv>): Promise<Response> => {
-      const caller = person(c);
-      if ('refusal' in caller) return caller.refusal;
-      const body = schema.safeParse(readJsonBody(c));
-      if (!body.success) return validationProblem(c, body.error);
-      const { raises, target, reason } = plan(body.data, c);
-      if (fromNetwork(c) && raises) {
-        return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
+  // The "agents you made" writes (spec `fewer-asks` §7.3), behind the same bars.
+  registerOwnerMadeRoutes(router, { person, fromNetwork, raiseOrRun, sendPermissionError });
+
+  // Outside text for everyone (spec `fewer-asks` §7.1): a looser stop lets reads through
+  // unmarked, so it is a raise, refused from the network and confirmed first. A stricter one
+  // answers at once.
+  router.put('/permissions/outside-text', async (c) => {
+    const caller = person(c);
+    if ('refusal' in caller) return caller.refusal;
+    const body = SetOutsideTextBodySchema.safeParse(readJsonBody(c));
+    if (!body.success) return validationProblem(c, body.error);
+    const raises =
+      OUTSIDE_TEXT_RANK[body.data.stop] < OUTSIDE_TEXT_RANK[readOutsideTextOverview().stop];
+    if (fromNetwork(c) && raises) {
+      return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
+    }
+    const run = async () =>
+      c.json(await setEveryoneOutsideText(body.data.stop, caller.writer, body.data.surface));
+    return raiseOrRun(
+      c,
+      raises,
+      {
+        target: 'outside-text',
+        input: body.data,
+        reason: 'Let agents’ reads of outside text through without holding them.',
+      },
+      run
+    );
+  });
+
+  // One agent's Outside text (spec `fewer-asks` §7.1, §7.3): judged against the stop it follows
+  // now, so a reset that would inherit a looser stop is a raise too.
+  router.put('/agents/:agentId/permissions/outside-text', async (c) => {
+    const caller = person(c);
+    if ('refusal' in caller) return caller.refusal;
+    const body = SetAgentOutsideTextBodySchema.safeParse(readJsonBody(c));
+    if (!body.success) return validationProblem(c, body.error);
+    const id = c.req.param('agentId');
+    let raises: boolean;
+    try {
+      const now = readAgentOutsideText(id);
+      raises = OUTSIDE_TEXT_RANK[body.data.stop ?? now.inherited] < OUTSIDE_TEXT_RANK[now.stop];
+    } catch (err) {
+      return sendPermissionError(c, err);
+    }
+    if (fromNetwork(c) && raises) {
+      return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
+    }
+    const run = async () => {
+      try {
+        return c.json(
+          await setAgentOutsideText(id, body.data.stop, caller.writer, body.data.surface)
+        );
+      } catch (err) {
+        return sendPermissionError(c, err);
       }
-      const run = async () => {
-        try {
-          return c.json(await write(body.data, caller.writer, c));
-        } catch (err) {
-          return sendPermissionError(c, err);
-        }
-      };
-      return raiseOrRun(c, raises, { target, input: body.data, reason }, run);
     };
-
-  router.put(
-    '/agents/:agentId/owner-made',
-    ownerMadeRoute(
-      SetOwnerMadeBodySchema,
-      (b, c) => ({
-        raises: b.made,
-        target: c.req.param('agentId') ?? '',
-        reason: 'Mark an agent as one you made.',
-      }),
-      (b, writer, c) => setOwnerMade(c.req.param('agentId') ?? '', b.made, writer, b.surface)
-    )
-  );
-
-  // The one-time question after the update: which of these agents did you make?
-  router.post(
-    '/permissions/owner-made/answer',
-    ownerMadeRoute(
-      AnswerOwnerMadePromptBodySchema,
-      (b) => ({
-        raises: b.answer === 'confirmed' && b.agentIds.length > 0,
-        target: 'owner-made',
-        reason: 'Mark agents as ones you made.',
-      }),
-      (b, writer) => answerOwnerMadePrompt(b.answer, b.agentIds, writer)
-    )
-  );
-
-  // The Inbox notice for marked agents that moved: mark some again, leave the rest. Its card names
-  // each agent and the folder it is in now, since that folder is what the yes counts for.
-  router.post(
-    '/permissions/owner-made/moved',
-    ownerMadeRoute(
-      AnswerOwnerMadeMovedBodySchema,
-      (b) => ({
-        raises: b.marked.length > 0,
-        target: 'owner-made',
-        reason: ownerMadeMovedReason(b.marked),
-      }),
-      (b, writer) => answerOwnerMadeMoved(b.marked, b.left, writer)
-    )
-  );
+    return raiseOrRun(
+      c,
+      raises,
+      {
+        target: id,
+        input: body.data,
+        reason: 'Let this agent’s reads of outside text through without holding them.',
+      },
+      run
+    );
+  });
 
   router.patch('/agents/:agentId/permissions', async (c) => {
     const caller = person(c);

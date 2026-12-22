@@ -94,3 +94,27 @@ export function seedTrustedSources(store: {
   if ('trustedSources' in section) return;
   store.set('permissions', { ...section, trustedSources: [] });
 }
+
+/**
+ * Give the stored `permissions` section its "Outside text" stops (spec `fewer-asks` §7.1):
+ * `outsideText` and `strangerTurns`, both `'ask'`, today's behaviour, so nothing changes until a
+ * person picks another stop. `permissions` is a section every stored config already has, so
+ * conf's defaults merge never adds the new members: this body is what writes them. A value
+ * already there is kept, and a section that is not an object is left for the schema to fill.
+ * Running it twice changes nothing.
+ *
+ * @param store - The config store conf hands each migration.
+ */
+export function seedOutsideText(store: {
+  get: (key: string) => unknown;
+  set: (key: string, value: unknown) => void;
+}): void {
+  const section = store.get('permissions');
+  if (section === null || typeof section !== 'object' || Array.isArray(section)) return;
+  if ('outsideText' in section && 'strangerTurns' in section) return;
+  store.set('permissions', {
+    ...section,
+    ...('outsideText' in section ? {} : { outsideText: 'ask' }),
+    ...('strangerTurns' in section ? {} : { strangerTurns: 'ask' }),
+  });
+}
