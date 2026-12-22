@@ -331,6 +331,48 @@ export default function CloudPrivacyPage() {
             </P>
           </Sub>
 
+          <Sub title="Usage statistics">
+            <P>
+              Our servers send <strong>PostHog</strong> a short note when certain things happen in
+              your account, so we can see which parts of DorkOS Cloud people use. The notes come
+              from our servers, not from your browser, and are linked to your account by its account
+              number, a code we make up, not your email address.
+            </P>
+            <P>
+              A note says what happened and a few broad facts about it: your account was created,
+              you linked a computer, you made a space, you invited someone to an organization, a
+              plan started, changed or ended, you allowed a managed connection, or you opened a chat
+              on your computer from your hub. The facts are kinds and ranges: the plan, a range of
+              seats, members or agents rather than the exact number, a price range rather than the
+              price, which app a connection is for and what it may do, and the month an organization
+              was made. Your organization and each space are counted under a scrambled code we make
+              from their ids with a secret key, different for each organization, so PostHog cannot
+              tell which ones they are.
+            </P>
+            <P>
+              The notes never hold your name or email address, anything you or your agents write or
+              say, card or payment details or our payment company’s references for your billing, or
+              the names or addresses of your spaces or computers. PostHog stores no IP address with
+              them.
+            </P>
+            <P>
+              There is no setting to turn these notes off while you have an account. Deleting your
+              account stops them, and we ask PostHog to delete them (below).
+            </P>
+          </Sub>
+
+          <Sub title="Error reports">
+            <P>
+              When something goes wrong in DorkOS Cloud or on these account pages, we send a report
+              of the error to PostHog. A report holds the kind of error, its message and where in
+              our code it happened, with addresses, keys, codes and other identifiers taken out. It
+              also holds the page or API path, without anything after the “?”, and a request number
+              you can quote to us. It holds no IP address of yours, no account id, name or email,
+              and it isn’t linked to your usage statistics. PostHog deletes error reports after 90
+              days.
+            </P>
+          </Sub>
+
           <Sub title="Cookies">
             <P>
               The DorkOS Cloud account pages use cookies only to sign you in, keep you signed in,
@@ -357,9 +399,10 @@ export default function CloudPrivacyPage() {
             We use a small number of companies to run DorkOS Cloud: to host the servers and
             database, send email, take payments, run AI models and run managed connections. This
             notice names the ones you deal with most: Fly.io runs our servers, Stripe takes
-            payments, Resend sends email, and Composio runs managed connections. Each one handles
-            your data only to provide its service to us. Write to us at <Support /> for the full
-            list, what each one handles and where.
+            payments, Resend sends email, Composio runs managed connections, and PostHog keeps our
+            usage statistics and error reports. Each one handles your data only to provide its
+            service to us. Write to us at <Support /> for the full list, what each one handles and
+            where.
           </P>
           <P>
             We also share information when the law requires it, for example to answer a valid legal
@@ -411,6 +454,10 @@ export default function CloudPrivacyPage() {
                   keep the ledger and billing records for at least 7 years. The ledger stops naming
                   you. Copies of Stripe’s messages about past payments carry the details they were
                   sent with until those details are removed, 90 days after each message arrived;
+                </li>
+                <li>
+                  ask PostHog to delete your usage statistics, and ask again a little later to catch
+                  any still on their way;
                 </li>
                 <li>keep the log of actions on your account, by id only, for 1 year.</li>
               </ul>
