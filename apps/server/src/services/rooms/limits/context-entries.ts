@@ -11,6 +11,7 @@ import type { ChainOrigin } from '@dorkos/shared/turn-start-carries';
 import { chainOriginForEntries, roomOpenToOutsiders, type RoomReachDeps } from './chain-origin.js';
 import {
   answersOutsideWords,
+  entriesHoldOutsideWords,
   isEntryAuthorExternal,
   strangerMarkForEntries,
   type ReadEntry,
@@ -150,6 +151,31 @@ export function marksForShown(
       ? { outsideWords: true as const }
       : {}),
   };
+}
+
+/**
+ * Whether every outside word a room turn answers or was shown is this room's own: no message, its
+ * agent's own recent posts included, carries a mark from anywhere else (a post whose writer had
+ * read outside text, a mini app's post or forward, a post held to the default). What a stranger
+ * posted here is this room's words; what a post brought in from elsewhere is not (spec
+ * `fewer-asks` §8.2.1, the same-room reply rule).
+ *
+ * @param deps - See {@link ShownMarkDeps}.
+ * @param roomId - The room the turn runs in.
+ * @param answered - The messages the turn answers.
+ * @param context - The context built for this turn.
+ */
+export function shownWordsAllFromRoom(
+  deps: Pick<ShownMarkDeps, 'store'>,
+  roomId: string,
+  answered: readonly AnsweredEntry[],
+  context: RoomContextData
+): boolean {
+  const shown = deps.store.listEntriesByIds(roomId, [
+    ...contextEntryIds(context),
+    ...context.ownRecent.map((entry) => entry.id),
+  ]);
+  return !entriesHoldOutsideWords([...answered, ...shown], roomId);
 }
 
 /**

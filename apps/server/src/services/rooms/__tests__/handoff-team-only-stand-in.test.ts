@@ -23,7 +23,11 @@ import {
   setMarkOutcomeSink,
   type MarkOutcomeRow,
 } from '../../core/turn-power/mark-record/mark-outcomes.js';
-import { recordTurnLevels } from '../../core/turn-power/turn-levels.js';
+import { noteRoomOwnWords, recordTurnLevels } from '../../core/turn-power/turn-levels.js';
+import { noteReadMark } from '../../core/turn-power/live-outsider-turns.js';
+import { allowOwnRoomReply, markNotFromRoom } from '../../core/turn-power/marks-from.js';
+import { setOwnRoomReplyCheck } from '../limits/own-room-reply.js';
+import { noteRoomTurnWords } from '../../core/turn-power/outside-words.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
 import { roomsDomain } from '../room-capabilities.js';
 import { resetFreshnessForTests } from '../messages/room-freshness.js';
@@ -50,8 +54,8 @@ const BO: AgentIdentity = {
 };
 
 /** Record a real marked turn for the drafting chat; only the model stream is replaced. */
-async function recordMarkedTurn(sessionId: string): Promise<void> {
-  const opts: MessageOpts = { carriedMarks: { outsider: true } };
+async function recordMarkedTurn(sessionId: string, more: MessageOpts = {}): Promise<void> {
+  const opts: MessageOpts = { carriedMarks: { outsider: true }, ...more };
   const runtime = recordTurnLevels(
     {
       type: 'claude-code',
@@ -311,6 +315,39 @@ describe('a marked draft in a team-only room (fewer asks §8.1)', () => {
     await vi.advanceTimersByTimeAsync(SEAT_WAIT_MS * 2);
     expect(bosPosts()).toHaveLength(0);
     expect(await statusOf(id)).toMatchObject({ status: 'pending', waiting: 'outside_member' });
+  });
+
+  it('keeps a draft whose chat took this room’s words and read a page, in a shared space', async () => {
+    // The drafting chat's turn started on this room's own words (§8.2.1), then read a page.
+    const chat = 'bo-community-chat';
+    setOwnRoomReplyCheck({
+      allow: allowOwnRoomReply,
+      wouldAllow: (sessionId, roomId) => markNotFromRoom(sessionId, roomId) === undefined,
+    });
+    noteRoomOwnWords('community-turn', room.id);
+    noteRoomTurnWords(chat, true);
+    await recordMarkedTurn(chat, {
+      roomTurn: { roomId: room.id, authorId: bo, turnId: 'community-turn' },
+    });
+    noteReadMark(chat, '/agents/bo', { kind: 'web', host: 'example.test' });
+    harness.service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: '@bo please run the long job',
+    });
+    await reached(() => claimed() > 0, 'the long room turn holds its claim');
+    await invoke('rooms.read_history', { roomId: room.id, limit: 20 }, chat);
+    const { recordFixturePublicSource } = await import('./durable-handoff-fixture.js');
+    await recordFixturePublicSource(harness, chat, '/agents/bo', room.id);
+    const result = await invoke('rooms.post', { roomId: room.id, text: 'From a page.' }, chat);
+    expect(result).toMatchObject({ posted: false, handedOff: true });
+    mirrored = true;
+
+    await vi.advanceTimersByTimeAsync(SEAT_WAIT_MS * 2);
+    expect(bosPosts()).toHaveLength(0);
+    expect(refusals('room-stand-in')).toEqual([
+      expect.objectContaining({ sessionId: chat, outcome: 'rerouted' }),
+    ]);
+    setOwnRoomReplyCheck(undefined);
   });
 
   it('decides when the stand-in is due: a guest who joins after the draft stops it', async () => {

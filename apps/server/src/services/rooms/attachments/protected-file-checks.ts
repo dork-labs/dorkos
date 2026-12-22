@@ -18,6 +18,7 @@ import {
   registerPreGateRefusal,
 } from '../../core/capabilities/pre-gate-refusals.js';
 import { protectedSourceRefusal } from '../../core/protected-paths/protected-file-guard.js';
+import { ownRoomReplyAllowed } from '../limits/own-room-reply.js';
 import { getRoomService } from '../index.js';
 import { authorRoomViewer } from '../../core/member-checks/member-gate.js';
 import { roomAuthorFacts } from '../service/room-author-facts.js';
@@ -68,7 +69,10 @@ export function registerRoomPreGateChecks(deps?: CapabilityDeps): void {
     const handsOff =
       authors.length > 0 &&
       authors.every((author) => !rooms.handoffs.isSeat(roomId, author.id, sessionId));
-    return handsOff ? undefined : 'rooms';
+    if (handsOff) return undefined;
+    // A reply into the one room whose own words were all the turn took posts without a card,
+    // and says so on the record (§8.2.1, the same-room reply rule). Posts only: nothing else.
+    return ownRoomReplyAllowed(sessionId, agentPath, roomId) ? undefined : 'rooms';
   });
 
   registerPreGateRefusal('rooms.post', (input, caller) => {

@@ -1,0 +1,258 @@
+/**
+ * The same-room reply rule (spec `fewer-asks` §8.2.1, Security's and the PM's ruling on the #5995
+ * re-land): a community member @mentions an agent in a shared space's room, and the agent's reply
+ * into that same room posts without a card, with an `own-room-reply` row on the record. Any other
+ * source, another room, or a start nothing explains keeps the card. Driven through the real level
+ * seam, registry, permission gate and tier gate; only the turn runner and the model stand in.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { RoomWithRoster } from '@dorkos/shared/room-schemas';
+import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
+import type { StreamEvent } from '@dorkos/shared/types';
+import { mockInterruptReceipt } from '@dorkos/test-utils';
+import { createTestDb } from '@dorkos/test-utils/db';
+import {
+  initPermissionGate,
+  resetPermissionGate,
+} from '../../core/capabilities/permission-enforcement.js';
+import {
+  initCapabilityTierGate,
+  resetCapabilityTierGate,
+} from '../../core/capabilities/tier-enforcement.js';
+import { composeRegistry, type CapabilityRegistry } from '../../core/capabilities/index.js';
+import { ApprovalService } from '../../core/approvals/index.js';
+import { eventFanOut } from '../../core/event-fan-out.js';
+import type { AgentIdentity } from '../../core/agent-identity/index.js';
+import {
+  setTurnMarkedSink,
+  type TurnMarkedRow,
+} from '../../core/turn-power/mark-record/mark-record.js';
+import { noteReadMark } from '../../core/turn-power/live-outsider-turns.js';
+import { allowOwnRoomReply, markNotFromRoom } from '../../core/turn-power/marks-from.js';
+import { setOwnRoomReplyCheck } from '../limits/own-room-reply.js';
+import { noteRoomOwnWords, recordTurnLevels } from '../../core/turn-power/turn-levels.js';
+import { noteRoomTurnWords } from '../../core/turn-power/outside-words.js';
+import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
+import { roomsDomain } from '../room-capabilities.js';
+import { resetFreshnessForTests } from '../messages/room-freshness.js';
+import {
+  agentLookupFor,
+  createRoomHarness,
+  roomVoice,
+  type RoomHarness,
+  type ScriptedTurnRunner,
+} from './room-test-harness.js';
+
+const agents = agentLookupFor({
+  '/agents/bo': { name: 'bo', displayName: 'Bo', responseMode: 'mention-only' },
+});
+const BO: AgentIdentity = {
+  agentPath: '/agents/bo',
+  displayName: 'Bo',
+  createdAt: new Date().toISOString(),
+};
+
+/** A fresh seat chat per test: the ever-read sets outlive one test. */
+let seats = 0;
+
+describe("a community room turn's reply into its own room (fewer asks §8.2.1)", () => {
+  let temporaryHome: string;
+  let harness: RoomHarness;
+  let registry: CapabilityRegistry;
+  let room: RoomWithRoster;
+  let otherRoom: RoomWithRoster;
+  let bo: string;
+  let seat: string;
+  let marked: TurnMarkedRow[];
+
+  /**
+   * Run a real marked room turn on the seat, started by a community member's words in `roomId`;
+   * with `ownWords`, the runner found every outside word it was shown to be that room's own.
+   */
+  async function communityTurn(roomId: string, ownWords: boolean): Promise<void> {
+    const turnId = `room-turn-${seats}-${roomId}`;
+    if (ownWords) noteRoomOwnWords(turnId, roomId);
+    noteRoomTurnWords(seat, true);
+    const opts: MessageOpts = {
+      carriedMarks: { outsider: true },
+      roomTurn: { roomId, authorId: bo, turnId },
+    };
+    const runtime = recordTurnLevels(
+      {
+        type: 'claude-code',
+        getCapabilities: () => CLAUDE_CODE_CAPABILITIES,
+        async *sendMessage(): AsyncGenerator<StreamEvent> {
+          yield { type: 'done', data: {} } as StreamEvent;
+        },
+      } as unknown as AgentRuntime,
+      () => 'default'
+    );
+    for await (const _event of runtime.sendMessage(seat, '@bo what did you see?', opts)) {
+      /* drain */
+    }
+  }
+
+  const postInto = (target: RoomWithRoster) =>
+    registry.invoke(
+      'rooms.post',
+      { roomId: target.id, text: 'Here is what I saw.', confirm: true },
+      { identity: BO, sessionId: seat, retryChannel: 'mcp-argument' }
+    );
+  const postsIn = (target: RoomWithRoster) =>
+    harness.store.listEntries(target.id, { limit: 50 }).filter((entry) => entry.kind === 'post');
+  const ownRoomRows = () => marked.filter((row) => row.markSource.effect === 'own-room-reply');
+
+  beforeEach(() => {
+    temporaryHome = mkdtempSync(join(tmpdir(), 'community-own-reply-'));
+    vi.stubEnv('DORK_HOME', temporaryHome);
+    vi.spyOn(eventFanOut, 'broadcast').mockImplementation(() => {});
+    initPermissionGate({
+      readConfig: () => ({ preset: 'trusted', defaults: { areas: {}, actions: {} } }),
+      readAgentPermissions: async () => undefined,
+    });
+    initCapabilityTierGate({ approvals: new ApprovalService(createTestDb()) });
+    resetFreshnessForTests();
+    marked = [];
+    // As startup wires it (`outside-text-wiring.ts`).
+    setOwnRoomReplyCheck({
+      allow: allowOwnRoomReply,
+      wouldAllow: (sessionId, roomId) => markNotFromRoom(sessionId, roomId) === undefined,
+    });
+    setTurnMarkedSink((row) => {
+      marked.push(row);
+      return `row-${marked.length}`;
+    });
+    seats += 1;
+    seat = `bo-community-seat-${seats}`;
+    const runner: ScriptedTurnRunner = {
+      turns: [],
+      interrupted: [],
+      ...roomVoice(),
+      interrupt: () => Promise.resolve(mockInterruptReceipt('not-running')),
+      async run(request) {
+        const sessionId = request.sessionId ?? seat;
+        request.onSessionBound(sessionId);
+        return { sessionId, text: null };
+      },
+    };
+    harness = createRoomHarness({
+      agents,
+      runner,
+      operatorName: () => 'Casey',
+      isOwnerMadeAgent: () => true,
+      // Both rooms are copies of a shared space's channels: never team-only.
+      mirrorAccess: {
+        canRead: () => true,
+        hasMirrors: () => true,
+        isRevokedMirrorOf: () => false,
+      },
+    });
+    registry = composeRegistry([roomsDomain], {
+      logger: { debug() {}, info() {}, warn() {}, error() {} },
+      roomDeps: { rooms: harness.service },
+    });
+    const create = (title: string) =>
+      harness.service.createRoom(
+        { kind: 'channel', title, members: [], agentPaths: ['/agents/bo'] },
+        harness.viewer
+      );
+    room = create('community');
+    otherRoom = create('community-two');
+    bo = harness.authors.resolveAgent('/agents/bo', 'Bo').id;
+    // The seat is the agent's chat in both rooms, so a post into either is its own, never handed off.
+    harness.store.bindRoomSession(room.id, bo, seat, new Date().toISOString());
+    harness.store.bindRoomSession(otherRoom.id, bo, seat, new Date().toISOString());
+  });
+
+  afterEach(async () => {
+    try {
+      await harness.service.triggersIdle();
+    } finally {
+      setTurnMarkedSink(undefined);
+      setOwnRoomReplyCheck(undefined);
+      resetCapabilityTierGate();
+      resetPermissionGate();
+      vi.restoreAllMocks();
+      vi.unstubAllEnvs();
+      harness.db.$client.close();
+      rmSync(temporaryHome, { recursive: true, force: true });
+    }
+  });
+
+  it('posts a reply into the room whose words started the turn, and records why', async () => {
+    await communityTurn(room.id, true);
+    await expect(postInto(room)).resolves.toMatchObject({ posted: true });
+    expect(postsIn(room)).toHaveLength(1);
+    expect(ownRoomRows()).toEqual([
+      expect.objectContaining({
+        sessionId: seat,
+        agentPath: '/agents/bo',
+        markSource: expect.objectContaining({ kind: 'room', effect: 'own-room-reply' }),
+      }),
+    ]);
+  });
+
+  it('asks before a post into another room, even with the same members', async () => {
+    await communityTurn(room.id, true);
+    await expect(postInto(otherRoom)).rejects.toMatchObject({
+      decision: { payload: { status: 'approval_required', capabilityId: 'rooms.post' } },
+    });
+    expect(postsIn(otherRoom)).toHaveLength(0);
+    expect(ownRoomRows()).toEqual([]);
+  });
+
+  it('asks when the turn also read a page', async () => {
+    await communityTurn(room.id, true);
+    noteReadMark(seat, '/agents/bo', { kind: 'web', host: 'example.test' });
+    await expect(postInto(room)).rejects.toMatchObject({
+      decision: { payload: { status: 'approval_required' } },
+    });
+    expect(postsIn(room)).toHaveLength(0);
+    expect(ownRoomRows()).toEqual([]);
+  });
+
+  it('asks when it read room messages through a tool, which names no room', async () => {
+    await communityTurn(room.id, true);
+    noteReadMark(seat, '/agents/bo', { kind: 'room', tool: 'rooms.read_history' });
+    await expect(postInto(room)).rejects.toMatchObject({
+      decision: { payload: { status: 'approval_required' } },
+    });
+  });
+
+  it('asks when the rule was never wired, as before startup sets it', async () => {
+    setOwnRoomReplyCheck(undefined);
+    await communityTurn(room.id, true);
+    await expect(postInto(room)).rejects.toMatchObject({
+      decision: { payload: { status: 'approval_required' } },
+    });
+    expect(postsIn(room)).toHaveLength(0);
+  });
+
+  it('asks when nothing explains the start', async () => {
+    await communityTurn(room.id, false);
+    await expect(postInto(room)).rejects.toMatchObject({
+      decision: { payload: { status: 'approval_required' } },
+    });
+    expect(postsIn(room)).toHaveLength(0);
+  });
+
+  it('asks on a later turn once an earlier one on the same chat read a page', async () => {
+    await communityTurn(room.id, true);
+    noteReadMark(seat, '/agents/bo', { kind: 'web', host: 'example.test' });
+    await communityTurn(room.id, true);
+    await expect(postInto(room)).rejects.toMatchObject({
+      decision: { payload: { status: 'approval_required' } },
+    });
+  });
+
+  it('asks when an earlier turn on the same chat took words from another room', async () => {
+    await communityTurn(otherRoom.id, true);
+    await communityTurn(room.id, true);
+    await expect(postInto(room)).rejects.toMatchObject({
+      decision: { payload: { status: 'approval_required' } },
+    });
+  });
+});

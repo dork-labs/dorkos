@@ -5,8 +5,9 @@ covers:
   - "fix(heartbeats): a marked beat's room raise to a room with outsiders is left out, not moved (fewer asks)"
   - 'fix(heartbeats): a left-out room raise is recorded once end_beat is accepted, and not counted (fewer asks)'
   - 'fix(heartbeats): a beat with no chat to read its mark from counts as marked (fewer asks)'
+  - "fix(rooms): a community room turn's reply into its own room posts without a card (fewer asks)"
 ---
 
 ### Changed
 
-- When an agent has read words from outside your team in a turn, posting from that turn into a room with anyone outside the team in it (a guest, a Telegram or Slack bridge, or a shared space) now asks you first. If nobody can answer, the post is refused. A heartbeat that read outside words doesn't post such a room message, and the skipped message is on the record. Rooms where everyone is your team work as before.
+- When an agent has read words from outside your team in a turn, posting from that turn into a room with anyone outside the team in it (a guest, a Telegram or Slack bridge, or a shared space) now asks you first. If nobody can answer, the post is refused. One exception: when the only outside words the agent took were posted in that same room, such as a community member asking it a question there, its reply into that room posts without asking, and the record says why. A heartbeat that read outside words doesn't post such a room message, and the skipped message is on the record. Rooms where everyone is your team work as before.
