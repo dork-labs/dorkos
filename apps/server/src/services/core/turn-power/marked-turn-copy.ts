@@ -79,8 +79,8 @@ const TRUSTED_READS =
 const OWN_WORDS =
   ' Listing your accounts and the actions each allows does not mark a turn, and neither does a ' +
   'scheduled run whose chat never read anything from outside, a canvas document you wrote in a ' +
-  'clean turn, a file in your own working folder, or the output file of a background task you ' +
-  'ran. Reading another chat, or a list of chat titles, marks a turn only by what that ' +
+  'clean turn, a file in your own working folder, or, in Claude Code, the output file of a ' +
+  'background task you ran. Reading another chat, or a list of chat titles, marks a turn only by what that ' +
   "chat read, judged the same way, so a chat of your team's own words marks nothing and one " +
   'DorkOS has no record of marks. Reading a room where everyone is your team marks a turn by what ' +
   'the chats behind its posts read, and by any post from a mini app or someone outside the team; ' +

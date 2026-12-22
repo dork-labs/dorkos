@@ -5,7 +5,16 @@
  *
  * @vitest-environment node
  */
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -202,6 +211,46 @@ describe.skipIf(process.getuid === undefined)("Claude Code's own temp folder", (
       writeFileSync(path.join(tasks, 'b3.output'), 'own output');
       expect(reads(path.join(tasks, 'b2.output'))).toEqual([true, true]);
       expect(reads(path.join(tasks, 'b3.output'))).toEqual([false, false]);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  it('a task output file anyone else could have put there marks', () => {
+    const base = mkdtempSync(path.join(os.tmpdir(), 'made-up-cli-temp-'));
+    try {
+      vi.stubEnv('CLAUDE_CODE_TMPDIR', base);
+      const top = path.join(base, `claude-${uid}`);
+      const tasks = path.join(top, '-agents-wren', session, 'tasks');
+      mkdirSync(tasks, { recursive: true });
+      const output = path.join(tasks, 'b1.output');
+      writeFileSync(output, 'own output');
+      expect(reads(output)).toEqual([false, false]);
+      // A second name for a file from elsewhere.
+      const dropped = path.join(base, 'dropped.txt');
+      writeFileSync(dropped, 'made-up words');
+      linkSync(dropped, path.join(tasks, 'b2.output'));
+      expect(reads(path.join(tasks, 'b2.output'))).toEqual([true, true]);
+      // A folder on the way that others may write in.
+      chmodSync(top, 0o777);
+      expect(reads(output)).toEqual([true, true]);
+      chmodSync(top, 0o700);
+      chmodSync(tasks, 0o775);
+      expect(reads(output)).toEqual([true, true]);
+      chmodSync(tasks, 0o755);
+      expect(reads(output)).toEqual([false, false]);
+      // A folder with the file's name, and a session folder that is a link elsewhere.
+      mkdirSync(path.join(tasks, 'b3.output'));
+      expect(reads(path.join(tasks, 'b3.output'))).toEqual([true, true]);
+      const away = path.join(base, 'away', 'tasks');
+      mkdirSync(away, { recursive: true });
+      writeFileSync(path.join(away, 'b4.output'), 'made-up words');
+      const linked = '1b2c3d4e-5f60-4718-9a0b-1c2d3e4f5a6b';
+      symlinkSync(path.dirname(away), path.join(top, '-agents-wren', linked));
+      expect(reads(path.join(top, '-agents-wren', linked, 'tasks', 'b4.output'))).toEqual([
+        true,
+        true,
+      ]);
     } finally {
       rmSync(base, { recursive: true, force: true });
     }

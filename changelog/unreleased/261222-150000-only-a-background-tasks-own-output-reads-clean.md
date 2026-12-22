@@ -1,6 +1,7 @@
 ---
 covers:
   - "feat(turn-power): only a background task's own output file reads as clean in the temp folder (fewer asks 5d-3)"
+  - 'fix(turn-power): a task output file reads clean only if no one else could have put it there (fewer asks 5d-3)'
 ---
 
 ### Changed

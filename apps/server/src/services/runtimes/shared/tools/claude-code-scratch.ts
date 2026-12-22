@@ -9,7 +9,8 @@
  * output of a call the agent ran, which was judged when it ran. The shape must match exactly; any
  * other file in the folder, a scratch file among them, is anyone's words and stays a source, as
  * the rest of the temp folder does. Every spelling of a path is tested, the resolved one too, so a
- * link or a `..` out of the folder still marks.
+ * link or a `..` out of the folder still marks, and so does a file someone else could have put
+ * there or a second name for a file from elsewhere.
  *
  * @module services/runtimes/shared/tools/claude-code-scratch
  */
@@ -36,9 +37,33 @@ export function isClaudeCodeTaskOutput(absolute: string, projectFolder: string):
   // and so does one whose folders lead elsewhere.
   try {
     if (!lstatSync(absolute).isFile()) return false;
-    return hasTaskOutputShape(realpathSync.native(absolute), realpathSync.native(projectFolder));
+    const real = realpathSync.native(absolute);
+    const realProject = realpathSync.native(projectFolder);
+    return hasTaskOutputShape(real, realProject) && onlyThisUserWrote(real, realProject);
   } catch {
     return false;
+  }
+}
+
+/**
+ * Whether only this user could have put the file there: the file and every folder from
+ * `claude-<uid>` down to it belong to this user, no folder lets anyone else write in it, and the
+ * file has no second name (a hard link to a file from elsewhere). In a shared temp folder anyone
+ * can make `claude-<uid>` first, so the name alone proves nothing.
+ *
+ * @param real - The task output file, resolved.
+ * @param realProject - The project folder it is below, resolved.
+ */
+function onlyThisUserWrote(real: string, realProject: string): boolean {
+  const uid = process.getuid?.();
+  if (uid === undefined) return false;
+  const file = lstatSync(real);
+  if (file.uid !== uid || file.nlink !== 1) return false;
+  const top = path.dirname(realProject);
+  for (let folder = path.dirname(real); ; folder = path.dirname(folder)) {
+    const stat = lstatSync(folder);
+    if (!stat.isDirectory() || stat.uid !== uid || (stat.mode & 0o022) !== 0) return false;
+    if (folder === top) return true;
   }
 }
 
