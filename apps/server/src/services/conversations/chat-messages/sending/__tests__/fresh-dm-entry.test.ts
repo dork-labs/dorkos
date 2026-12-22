@@ -49,7 +49,7 @@ import { disposeProjector } from '../../../../session/session-state-projector.js
 import { passedOnLevelOf } from '../../../../core/turn-power/turn-levels.js';
 import { chatCallerOf } from '../../chat-capabilities.js';
 import { chatClientId } from '@dorkos/shared/chat-client-id';
-import { rowsCarryHold, rowsCarryWords } from '../../chat-message-ceiling.js';
+import { rowsCarryWords, rowsHoldOf } from '../../chat-message-ceiling.js';
 import { ChatMessageService, type ChatCaller } from '../../chat-message-service.js';
 import { ChatMessageStore } from '../../chat-message-store.js';
 import {
@@ -147,7 +147,7 @@ function open(migrate: boolean) {
     steerInto: steerChatTurn,
   });
   setQueuedChatCeilingResolver((id) => service.ceilingForQueuedMessage(id));
-  setQueuedChatHoldResolver((id) => rowsCarryHold(store.listByQueueMessage(id)));
+  setQueuedChatHoldResolver((id) => rowsHoldOf(store.listByQueueMessage(id)));
   setQueuedChatWordsResolver((id) => rowsCarryWords(store.listByQueueMessage(id)));
   opened = true;
 }

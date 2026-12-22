@@ -154,6 +154,7 @@ export function noteUnsourcedMark(sessionId: string): void {
   unsourced.add(sessionId);
   if (unsourced.size > UNSOURCED_MAX) unsourced.delete(unsourced.values().next().value as string);
   noteReadSource(sessionId, UNKNOWN_READ_SOURCE);
+  noteEverSource(sessionId, UNKNOWN_READ_SOURCE);
   recordTurnMarked(sessionId, undefined, { kind: 'carried' });
 }
 
@@ -206,6 +207,7 @@ export function noteReadMark(
   noteEverRead(sessionId);
   // Every read adds its source, the first and each later one, before the early return below.
   noteReadSource(sessionId, source);
+  noteEverSource(sessionId, source);
   // And writes it to the audit log once per turn (spec `fewer-asks` §5.1).
   recordTurnMarked(sessionId, agentPath, source);
   const existing = readMarks.get(sessionId);
@@ -234,6 +236,58 @@ function noteEverRead(sessionId: string): void {
   everRead.delete(sessionId);
   everRead.add(sessionId);
   if (everRead.size > EVER_READ_MAX) everRead.delete(everRead.values().next().value as string);
+}
+
+/**
+ * Chat (by its first id) → every distinct source it ever took outside text from, this process
+ * (spec `fewer-asks` §8.2, condition 1): its reads, and what each of its turns started with. A
+ * message it sends carries this set with its hold. Bounded like {@link everRead}; a chat with no
+ * entry (a restart, the oldest forgotten) has no recorded set, which never passes for clean.
+ */
+const everSources = new Map<string, ReadMarkSource[]>();
+
+/** Add a source to a chat's ever-read set, once; a chat with no set starts one that is unknown. */
+function noteEverSource(sessionId: string, source: ReadMarkSource): void {
+  const sources = everSources.get(sessionId) ?? [UNKNOWN_READ_SOURCE];
+  if (!sources.some((kept) => sourceKey(kept) === sourceKey(source))) sources.push(source);
+  everSources.delete(sessionId);
+  everSources.set(sessionId, sources);
+  if (everSources.size > EVER_READ_MAX) everSources.delete(everSources.keys().next().value!);
+}
+
+/**
+ * Open a chat's ever-read set as one of its turns starts, when it has none: empty only for a chat
+ * that never ran a turn before; one that did (before a restart, or forgotten) starts unknown,
+ * since what its earlier turns read is lost.
+ *
+ * @param sessionId - The chat, by its first id.
+ * @param ranBefore - Whether the chat ran a turn this set never saw.
+ */
+export function openEverSources(sessionId: string, ranBefore: boolean): void {
+  if (everSources.has(sessionId)) return;
+  everSources.set(sessionId, ranBefore ? [UNKNOWN_READ_SOURCE] : []);
+  if (everSources.size > EVER_READ_MAX) everSources.delete(everSources.keys().next().value!);
+}
+
+/**
+ * Add what a chat's turn started with to its ever-read set: the sources a carried hold named, or
+ * unknown for a start nothing names.
+ *
+ * @param sessionId - The chat, by its first id.
+ * @param sources - The start's sources.
+ */
+export function addEverSources(sessionId: string, sources: readonly ReadMarkSource[]): void {
+  for (const source of sources) noteEverSource(sessionId, source);
+}
+
+/**
+ * Every source a chat ever took outside text from, this process, or `undefined` when its set was
+ * not recorded (spec `fewer-asks` §8.2). Empty for a chat that read nothing.
+ *
+ * @param sessionId - The chat, by its first id.
+ */
+export function everSourcesOf(sessionId: string): readonly ReadMarkSource[] | undefined {
+  return everSources.get(sessionId);
 }
 
 /**
@@ -316,4 +370,5 @@ export function resetLiveOutsiderTurns(): void {
   readSources.clear();
   unsourced.clear();
   everRead.clear();
+  everSources.clear();
 }

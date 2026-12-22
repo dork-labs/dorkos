@@ -1,0 +1,361 @@
+/**
+ * A hold another chat's message carries names its sources (spec `fewer-asks` §8.2, Must 3 part b,
+ * regression item 8): a write back skips its card only when every source, the receiver's own and
+ * the carried ones, is the connection written to. Driven end to end through the real seam: the
+ * sender's row as `chat_send` stores it, the rows as the dispatcher reads them, the receiving turn
+ * through the level seam, and the gate.
+ *
+ * @vitest-environment node
+ */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
+import type { StreamEvent } from '@dorkos/shared/types';
+import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
+import { resolveCallPermission } from '../../capabilities/permission-enforcement.js';
+import { resetChosenTurns } from '../../turn-power/full-autonomy.js';
+import { openEverSources, resetLiveOutsiderTurns } from '../../turn-power/live-outsider-turns.js';
+import {
+  lastTurnLevelOf,
+  markRunningTurnOutsider,
+  recordTurnLevels,
+} from '../../turn-power/turn-levels.js';
+import {
+  noteCarriedLaunch,
+  noteWordsJoinedTurn,
+  resetCarriedSources,
+} from '../../turn-power/carried-sources.js';
+import {
+  resetMarkRecord,
+  setTurnMarkedSink,
+  type TurnMarkedRow,
+} from '../../turn-power/mark-record/mark-record.js';
+import {
+  rowsHoldOf,
+  senderCeilingJson,
+} from '../../../conversations/chat-messages/chat-message-ceiling.js';
+import {
+  clearTestHomes,
+  registerTestHomes,
+} from '../../agent-identity/__tests__/agent-home-fixture.js';
+import { setShouldAskActivity } from '../should-ask.js';
+import { noteRoomTurnWords } from '../../turn-power/outside-words.js';
+import { noteOwnersCleanSend } from '../../turn-power/held-chat-mark.js';
+import { unmarkedOrMarkedOnlyFrom } from '../../turn-power/marks-from.js';
+import { noteCarryJoinedTurn, noteWordsWithoutSource } from '../../turn-power/turn-start-marks.js';
+
+const LEAD = { agentPath: '/agents/lead', displayName: 'Lead', createdAt: '2026-11-19T12:00:00Z' };
+const WORKER = {
+  agentPath: '/agents/worker',
+  displayName: 'Worker',
+  createdAt: '2026-11-19T12:00:00Z',
+};
+const C = 'connection-c';
+const D = 'connection-d';
+const WRITE = { id: 'connectors.execute_write', tier: 'act', area: null } as const;
+let counter = 0;
+const fresh = (what: string) => `carried-${what}-${(counter += 1)}`;
+const rows: TurnMarkedRow[] = [];
+
+async function turn(sessionId: string, opts?: MessageOpts) {
+  const runtime = recordTurnLevels(
+    {
+      type: 'claude-code',
+      getCapabilities: () => CLAUDE_CODE_CAPABILITIES,
+      async *sendMessage(): AsyncGenerator<StreamEvent> {
+        yield { type: 'done', data: {} } as StreamEvent;
+      },
+    } as unknown as AgentRuntime,
+    () => 'acceptEdits'
+  );
+  for await (const _event of runtime.sendMessage(sessionId, 'hi', opts)) {
+    // drain
+  }
+}
+
+/** The row the sender's `chat_send` stores now. */
+function sentRow(sender: string) {
+  return {
+    ceilingJson: senderCeilingJson(
+      { turnLevelOf: lastTurnLevelOf },
+      { sessionId: sender, agentPath: LEAD.agentPath }
+    ),
+  };
+}
+
+/** Launch the receiving turn as the dispatcher does for a message carrying these rows. */
+async function deliver(
+  receiver: string,
+  carriedRows: { ceilingJson: string }[],
+  besideHold = false
+) {
+  const messageId = fresh('msg');
+  noteCarriedLaunch(messageId, receiver, rowsHoldOf(carriedRows), besideHold);
+  await turn(receiver, {
+    messageId,
+    turnStarter: 'agent-message',
+    carriedMarks: { outsider: true },
+  });
+}
+
+/** Whether the receiver's write back to a connection raises a card. */
+async function writeAsks(receiver: string, connectionId = C) {
+  const answer = await resolveCallPermission({
+    action: WRITE,
+    identity: WORKER,
+    sessionId: receiver,
+    sameSource: {
+      connectionId,
+      toolkit: 'linear',
+      classification: 'write',
+      writesBackUnasked: true,
+    },
+  });
+  return answer?.state === 'ask';
+}
+
+/** A sender chat whose one turn read these sources. */
+async function senderThatRead(...sources: Parameters<typeof markRunningTurnOutsider>[2][]) {
+  const sender = fresh('lead');
+  await turn(sender);
+  for (const source of sources) markRunningTurnOutsider(sender, LEAD.agentPath, source);
+  return sender;
+}
+
+function reset() {
+  rows.length = 0;
+  resetLiveOutsiderTurns();
+  resetCarriedSources();
+  resetMarkRecord();
+  resetChosenTurns();
+}
+
+beforeEach(() => {
+  reset();
+  registerTestHomes([LEAD.agentPath, WORKER.agentPath]);
+  setTurnMarkedSink((row) => {
+    rows.push(row);
+    return `row-${rows.length}`;
+  });
+  setShouldAskActivity({ emit: async () => {} });
+});
+afterEach(() => {
+  setTurnMarkedSink(undefined);
+  setShouldAskActivity(undefined);
+  reset();
+  clearTestHomes();
+});
+
+describe('a carried hold that names its sources', () => {
+  it('lets the receiver write back to C when the sender read only C', async () => {
+    const sender = await senderThatRead({ kind: 'connector', connectionId: C });
+    const worker = fresh('worker');
+    await deliver(worker, [sentRow(sender)]);
+    expect(await writeAsks(worker)).toBe(false);
+  });
+
+  it('lets the receiver write back to C when both chats read only C', async () => {
+    const sender = await senderThatRead({ kind: 'connector', connectionId: C });
+    const worker = fresh('worker');
+    await deliver(worker, [sentRow(sender)]);
+    markRunningTurnOutsider(worker, WORKER.agentPath, { kind: 'connector', connectionId: C });
+    expect(await writeAsks(worker)).toBe(false);
+  });
+
+  it('still asks when the sender read C and anything else', async () => {
+    const sender = await senderThatRead(
+      { kind: 'connector', connectionId: C },
+      { kind: 'web', host: 'example.com' }
+    );
+    const worker = fresh('worker');
+    await deliver(worker, [sentRow(sender)]);
+    expect(await writeAsks(worker)).toBe(true);
+  });
+
+  it('still asks when the receiver read another source itself', async () => {
+    const sender = await senderThatRead({ kind: 'connector', connectionId: C });
+    const worker = fresh('worker');
+    await deliver(worker, [sentRow(sender)]);
+    markRunningTurnOutsider(worker, WORKER.agentPath, { kind: 'connector', connectionId: D });
+    expect(await writeAsks(worker)).toBe(true);
+  });
+
+  it('still asks for a write to a connection the carried set does not name', async () => {
+    const sender = await senderThatRead({ kind: 'connector', connectionId: C });
+    const worker = fresh('worker');
+    await deliver(worker, [sentRow(sender)]);
+    expect(await writeAsks(worker, D)).toBe(true);
+  });
+
+  it('writes one carried row naming the sources, and nothing that was read', async () => {
+    const sender = await senderThatRead({ kind: 'connector', connectionId: C, tool: 'LIST' });
+    const worker = fresh('worker');
+    await deliver(worker, [sentRow(sender)]);
+    const carried = rows.filter(
+      (row) => row.sessionId === worker && row.markSource.kind === 'carried'
+    );
+    expect(carried).toHaveLength(1);
+    expect(carried[0]!.markSource.sources).toEqual([`connector:${C}`]);
+  });
+});
+
+describe('fails closed', () => {
+  it('holds on an old message that stored no set', async () => {
+    const worker = fresh('worker');
+    await deliver(worker, [{ ceilingJson: JSON.stringify([{ carriedOutsider: true }]) }]);
+    expect(await writeAsks(worker)).toBe(true);
+    const carried = rows.find(
+      (row) => row.sessionId === worker && row.markSource.kind === 'carried'
+    );
+    expect(carried?.markSource.sources).toBeUndefined();
+  });
+
+  it('holds when the sender set was lost (a restart)', async () => {
+    const sender = await senderThatRead({ kind: 'connector', connectionId: C });
+    resetLiveOutsiderTurns();
+    markRunningTurnOutsider(sender, LEAD.agentPath, { kind: 'connector', connectionId: C });
+    const worker = fresh('worker');
+    await deliver(worker, [sentRow(sender)]);
+    expect(await writeAsks(worker)).toBe(true);
+  });
+
+  it('holds when the sender ran turns its set never saw', async () => {
+    const sender = fresh('lead');
+    openEverSources(sender, true);
+    await turn(sender);
+    markRunningTurnOutsider(sender, LEAD.agentPath, { kind: 'connector', connectionId: C });
+    const worker = fresh('worker');
+    await deliver(worker, [sentRow(sender)]);
+    expect(await writeAsks(worker)).toBe(true);
+  });
+
+  it('holds on an empty or unreadable stored set', async () => {
+    for (const sources of [[], [{ kind: 'connector' }], [{ kind: 'secret' }], 'C']) {
+      const worker = fresh('worker');
+      await deliver(worker, [
+        { ceilingJson: JSON.stringify([{ carriedOutsider: true, sources }]) },
+      ]);
+      expect(await writeAsks(worker), JSON.stringify(sources)).toBe(true);
+    }
+  });
+
+  it('holds when one of the rows behind the message carries no set', async () => {
+    const sender = await senderThatRead({ kind: 'connector', connectionId: C });
+    const worker = fresh('worker');
+    await deliver(worker, [
+      sentRow(sender),
+      { ceilingJson: JSON.stringify([{ carriedWords: true }]) },
+    ]);
+    expect(await writeAsks(worker)).toBe(true);
+  });
+
+  it('holds when something else marks the same launch', async () => {
+    const sender = await senderThatRead({ kind: 'connector', connectionId: C });
+    const worker = fresh('worker');
+    await deliver(worker, [sentRow(sender)], true);
+    expect(await writeAsks(worker)).toBe(true);
+  });
+
+  it('holds once other words join the running turn', async () => {
+    const sender = await senderThatRead({ kind: 'connector', connectionId: C });
+    const worker = fresh('worker');
+    await deliver(worker, [sentRow(sender)]);
+    noteWordsJoinedTurn(worker);
+    expect(await writeAsks(worker)).toBe(true);
+  });
+
+  it('holds a stranger-held start, whatever the message carried', async () => {
+    const sender = await senderThatRead({ kind: 'connector', connectionId: C });
+    const worker = fresh('worker');
+    const messageId = fresh('msg');
+    noteCarriedLaunch(messageId, worker, rowsHoldOf([sentRow(sender)]), false);
+    await turn(worker, {
+      messageId,
+      turnStarter: 'telegram',
+      carriedMarks: { outsider: true },
+    });
+    expect(await writeAsks(worker)).toBe(true);
+  });
+
+  it('passes the hold on: a receiver that read nothing new sends the carried set on', async () => {
+    const lead = await senderThatRead({ kind: 'connector', connectionId: C });
+    const worker = fresh('worker');
+    await deliver(worker, [sentRow(lead)]);
+    const helper = fresh('helper');
+    await deliver(helper, [
+      {
+        ceilingJson: senderCeilingJson(
+          { turnLevelOf: lastTurnLevelOf },
+          { sessionId: worker, agentPath: WORKER.agentPath }
+        ),
+      },
+    ]);
+    expect(await writeAsks(helper)).toBe(false);
+    expect(await writeAsks(helper, D)).toBe(true);
+  });
+
+  it('holds when an earlier turn took outside words with no hold', async () => {
+    const lead = await senderThatRead({ kind: 'connector', connectionId: C });
+    const worker = fresh('worker');
+    // Turn one: a sender's words with no hold, as a launch notes them.
+    noteRoomTurnWords(worker, true);
+    await turn(worker, { turnStarter: 'agent-message' });
+    await deliver(worker, [sentRow(lead)]);
+    expect(await writeAsks(worker)).toBe(true);
+  });
+
+  it('holds when an earlier turn read another source, even after the owner spoke', async () => {
+    const lead = await senderThatRead({ kind: 'connector', connectionId: C });
+    const worker = fresh('worker');
+    await turn(worker);
+    markRunningTurnOutsider(worker, WORKER.agentPath, { kind: 'web', host: 'example.com' });
+    const ownersSend = fresh('msg');
+    noteOwnersCleanSend(ownersSend, worker);
+    await turn(worker, { messageId: ownersSend, turnStarter: 'person' });
+    await deliver(worker, [sentRow(lead)]);
+    expect(await writeAsks(worker)).toBe(true);
+  });
+
+  it('leaves the Linear allowance to clean starts', async () => {
+    const lead = await senderThatRead({ kind: 'connector', connectionId: C });
+    const worker = fresh('worker');
+    await deliver(worker, [sentRow(lead)]);
+    expect(await writeAsks(worker)).toBe(false);
+    expect(unmarkedOrMarkedOnlyFrom(worker, WORKER.agentPath, C)).toBe(false);
+  });
+
+  it('holds once a record of outside words lands mid-turn, and passes the unknown on', async () => {
+    const lead = await senderThatRead({ kind: 'connector', connectionId: C });
+    const worker = fresh('worker');
+    await deliver(worker, [sentRow(lead)]);
+    noteWordsWithoutSource(worker);
+    expect(await writeAsks(worker)).toBe(true);
+    const helper = fresh('helper');
+    await deliver(helper, [
+      {
+        ceilingJson: senderCeilingJson(
+          { turnLevelOf: lastTurnLevelOf },
+          { sessionId: worker, agentPath: WORKER.agentPath }
+        ),
+      },
+    ]);
+    expect(await writeAsks(helper)).toBe(true);
+  });
+
+  it('passes on what a held sender steered into a turn that started clean', async () => {
+    const webSender = await senderThatRead({ kind: 'web', host: 'example.com' });
+    const worker = fresh('worker');
+    await turn(worker);
+    markRunningTurnOutsider(worker, WORKER.agentPath, { kind: 'connector', connectionId: C });
+    noteCarryJoinedTurn(worker, rowsHoldOf([sentRow(webSender)]), true);
+    const helper = fresh('helper');
+    await deliver(helper, [
+      {
+        ceilingJson: senderCeilingJson(
+          { turnLevelOf: lastTurnLevelOf },
+          { sessionId: worker, agentPath: WORKER.agentPath }
+        ),
+      },
+    ]);
+    expect(await writeAsks(helper)).toBe(true);
+  });
+});

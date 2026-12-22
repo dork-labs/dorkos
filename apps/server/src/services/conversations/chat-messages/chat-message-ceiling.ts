@@ -23,15 +23,54 @@ import {
   chatReadOutsideWords,
   readChatOutsideWords,
   sendingChatHolds,
+  sendingChatSources,
 } from '../../core/turn-power/chat-outside-words.js';
+import type { CarriedHoldRead, ReadMarkSource } from '@dorkos/shared/computer-records';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import type { TurnOrigin } from '../../session/origin/turn-origin.js';
 
 /** What a row stores when its sender's turn carried no teammate's chain. */
 const NO_BOUND = 'none';
 
-/** The bound a row stores beside its teammate's chain when its sender's turn held a network hold. */
+/**
+ * The bound a row stores beside its teammate's chain when its sender's turn held a network hold.
+ * It names the sources the sending chat ever read when they were recorded (spec `fewer-asks` §8.2,
+ * condition 1): a connection by its id, any other source by its kind, never what was read.
+ */
 const CARRIED_HOLD = { carriedOutsider: true } as const;
+
+/** The most sources one row stores; a sender past it stores none, which keeps the hold. */
+const MAX_CARRIED_SOURCES = 64;
+
+/** A connection id, as a row may store it. */
+const CONNECTION_ID = /^[\w:.-]{1,200}$/;
+
+/** A source kind a row may store, besides a connector. */
+const STORED_KINDS: ReadonlySet<string> = new Set([
+  'shell-network',
+  'web',
+  'mcp',
+  'file-place',
+  'room',
+  'chat',
+  'memory',
+  'dorkos-tool',
+  'unknown',
+]);
+
+/** A source as a row stores it: its kind, and a connector's connection id. */
+function storedSource(source: ReadMarkSource): { kind: string; connectionId?: string } {
+  return source.kind === 'connector'
+    ? { kind: 'connector', connectionId: source.connectionId }
+    : { kind: source.kind };
+}
+
+/** The hold a row stores: with the sender's sources when they were recorded and fit. */
+function carriedHoldOf(sessionId: string): object {
+  const sources = sendingChatSources(sessionId);
+  if (sources === undefined || sources.length > MAX_CARRIED_SOURCES) return CARRIED_HOLD;
+  return { ...CARRIED_HOLD, sources: sources.map(storedSource) };
+}
 
 /**
  * The bound a row stores when its sender's chat had read outside words (DOR-4029): the turn it
@@ -75,7 +114,7 @@ export function senderCeilingJson(
     level !== undefined || deps.turnLevelOf(primaryOf(caller.sessionId)) !== undefined;
   const held = sendingChatHolds(caller.sessionId, levelKnown) || marksHold(atTurnEnd);
   const flag = held
-    ? CARRIED_HOLD
+    ? carriedHoldOf(caller.sessionId)
     : caller.outsideWordsAtTurnEnd === true || chatReadOutsideWords(caller.sessionId)
       ? CARRIED_WORDS
       : undefined;
@@ -96,6 +135,64 @@ function storedFlag(json: string, key: 'carriedOutsider' | 'carriedWords'): bool
   } catch {
     return false;
   }
+}
+
+/** A stored source back as a source, or `undefined` for anything a row could not have stored. */
+function parsedSource(value: unknown): ReadMarkSource | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { kind, connectionId } = value as { kind?: unknown; connectionId?: unknown };
+  if (kind === 'connector') {
+    return typeof connectionId === 'string' && CONNECTION_ID.test(connectionId)
+      ? { kind: 'connector', connectionId }
+      : undefined;
+  }
+  return typeof kind === 'string' && STORED_KINDS.has(kind)
+    ? ({ kind } as ReadMarkSource)
+    : undefined;
+}
+
+/**
+ * The sources a stored hold names, or `undefined` when it names none that can be read: a row from
+ * before they were stored, a sender whose set was not recorded, an empty set, or any entry that
+ * does not parse (spec `fewer-asks` §8.2, condition 2).
+ */
+function storedSources(json: string): readonly ReadMarkSource[] | undefined {
+  try {
+    const value = JSON.parse(json) as unknown;
+    const hold = (Array.isArray(value) ? value : [value]).find(
+      (bound) =>
+        typeof bound === 'object' &&
+        bound !== null &&
+        (bound as Record<string, unknown>).carriedOutsider === true
+    ) as { sources?: unknown } | undefined;
+    const stored = hold?.sources;
+    if (!Array.isArray(stored) || stored.length === 0 || stored.length > MAX_CARRIED_SOURCES) {
+      return undefined;
+    }
+    const sources = stored.map(parsedSource);
+    return sources.every((source) => source !== undefined) ? sources : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * What the sending rows behind a queue row carried (spec `fewer-asks` §8.2): no hold, a hold with
+ * no recorded set, or a hold and every source the carrying rows named. A row that carries its
+ * sender's hold or outside words without a set leaves the whole launch unrecorded.
+ *
+ * @param rows - The chat message rows joined behind the queue row.
+ */
+export function rowsHoldOf(rows: readonly { ceilingJson: string }[]): CarriedHoldRead {
+  if (!rowsCarryHold(rows)) return false;
+  const sources: ReadMarkSource[] = [];
+  for (const row of rows) {
+    if (!parseCarriedWords(row.ceilingJson)) continue;
+    const stored = parseCarriedHold(row.ceilingJson) ? storedSources(row.ceilingJson) : undefined;
+    if (stored === undefined) return true;
+    sources.push(...stored);
+  }
+  return { sources };
 }
 
 /**
@@ -167,7 +264,7 @@ export function rowsCeiling(
  *
  * @param rows - The chat message rows joined behind the queue row.
  */
-export function rowsCarryHold(rows: readonly { ceilingJson: string }[]): boolean {
+function rowsCarryHold(rows: readonly { ceilingJson: string }[]): boolean {
   return rows.some((row) => parseCarriedHold(row.ceilingJson));
 }
 
