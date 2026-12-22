@@ -40,7 +40,7 @@ import { z } from 'zod';
 import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js';
 import { jsonContent } from '../../core/agent-tool-kit/agent-tool-kit.js';
 import type { RelayDeliveryOutcome } from '../../notifications/channels/relay.js';
-import { notifyTurnMarked, takeCheckedNotifyTarget } from '../notify-target.js';
+import { noteNotifyRefused, notifyTurnMarked, takeCheckedNotifyTarget } from '../notify-target.js';
 
 /** Sender identity on a surface with no session (the external `/mcp` server). */
 const EXTERNAL_MCP_SENDER = 'relay.external.mcp';
@@ -326,6 +326,7 @@ export function createRelayNotifyUserHandler(deps: AgentToolDeps, identity: Send
     // A later check found another chat, or a marked call's check is gone (an identical call took
     // it, or it was dropped): nothing says where this may go, so it goes nowhere.
     if (checked === 'changed' || (checked === undefined && notifyTurnMarked(callingSession))) {
+      noteNotifyRefused(callingSession);
       return targetChanged('TARGET_CHANGED');
     }
 

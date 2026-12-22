@@ -11,7 +11,7 @@ import { setTrustedSourcesPort } from '../../../../services/core/turn-power/mark
 import { registerNotifyUserHold } from '../notify-user-hold.js';
 import {
   checkedNotifyTargetLabel,
-  setNotifyTurnMarked,
+  setNotifyTurnMarks,
 } from '../../../../services/relay/notify-target.js';
 import { createRelayNotifyUserHandler } from '../../../../services/relay/agent-tools/relay-message-tools.js';
 import { deliverOverRelay } from '../../../../services/notifications/channels/relay.js';
@@ -138,7 +138,12 @@ describe("the chat a marked turn's note was checked against", () => {
   }
   const note = { message: 'Invoices are late.' };
   /** The tool's own send, from Juno's chat, with `latest` the most recent chat by then. */
-  const send = async (latest: Chat, publish: Publish) => {
+  const send = async (
+    latest: Chat,
+    publish: Publish,
+    chat: string | null = 'chat-juno',
+    handlerFor = createRelayNotifyUserHandler
+  ) => {
     const toolDeps = {
       ...all(latest),
       relayCore: { publish },
@@ -153,9 +158,9 @@ describe("the chat a marked turn's note was checked against", () => {
     const identity = {
       subject: 'relay.agent.juno',
       agentId: 'agent-juno',
-      sessionId: () => 'chat-juno',
+      sessionId: () => chat ?? undefined,
     };
-    const answer = await createRelayNotifyUserHandler(toolDeps, identity)(note);
+    const answer = await handlerFor(toolDeps, identity)(note);
     return JSON.parse(answer.content[0]!.text) as { sent: boolean; code?: string };
   };
   /** The gate's check of Juno's note, as the call (or its retry with a yes) runs it. */
@@ -204,15 +209,29 @@ describe("the chat a marked turn's note was checked against", () => {
   it('refuses a marked call whose check is gone, as when two identical calls share one', async () => {
     check('owner');
     check('owner');
-    setNotifyTurnMarked(() => true);
+    const refused = vi.fn();
+    setNotifyTurnMarks({ marked: () => true, refused });
     const first = vi.fn<Publish>(async () => ({ deliveredTo: 1 }));
     expect(await send('owner', first)).toMatchObject({ sent: true });
     const second = vi.fn<Publish>(async () => ({ deliveredTo: 1 }));
     expect(await send('group', second)).toMatchObject({ sent: false, code: 'TARGET_CHANGED' });
     expect(second).not.toHaveBeenCalled();
+    expect(refused).toHaveBeenCalledWith('chat-juno');
     // A clean turn has no check to keep, and sends as before.
-    setNotifyTurnMarked(() => false);
+    setNotifyTurnMarks({ marked: () => false, refused });
     expect(await send('group', second)).toMatchObject({ sent: true });
+    // A call with no chat has no mark to read: unknown is never clean.
+    expect(await send('group', second, null)).toMatchObject({ code: 'TARGET_CHANGED' });
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses every send when nothing wired how to read a chat’s mark', async () => {
+    vi.resetModules();
+    const fresh = await import('../../../../services/relay/agent-tools/relay-message-tools.js');
+    const publish = vi.fn<Publish>(async () => ({ deliveredTo: 1 }));
+    const answer = await send('owner', publish, 'chat-juno', fresh.createRelayNotifyUserHandler);
+    expect(answer).toMatchObject({ sent: false, code: 'TARGET_CHANGED' });
+    expect(publish).not.toHaveBeenCalled();
   });
 });
 

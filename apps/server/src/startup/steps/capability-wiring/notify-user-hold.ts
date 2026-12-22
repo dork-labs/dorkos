@@ -14,9 +14,12 @@ import { registerMarkedHoldByInput } from '../../../services/core/capabilities/p
 import {
   checkNotifyTarget,
   noteCheckedNotifyTarget,
-  setNotifyTurnMarked,
+  setNotifyTurnMarks,
 } from '../../../services/relay/notify-target.js';
-import { turnReadOutsideWords } from '../../../services/core/turn-power/outsider-turn.js';
+import {
+  recordMarkRefused,
+  turnReadOutsideWords,
+} from '../../../services/core/turn-power/outsider-turn.js';
 import { senderIdentityOf } from '../../../services/relay/agent-tools/relay-message-tools.js';
 
 /**
@@ -26,7 +29,11 @@ import { senderIdentityOf } from '../../../services/relay/agent-tools/relay-mess
  */
 export function registerNotifyUserHold(read: () => AgentToolDeps | undefined): void {
   // The send refuses a marked call whose check is gone, so it reads the chat's mark too.
-  setNotifyTurnMarked((sessionId) => turnReadOutsideWords(sessionId, undefined));
+  setNotifyTurnMarks({
+    marked: (sessionId) => turnReadOutsideWords(sessionId, undefined),
+    refused: (sessionId) =>
+      recordMarkRefused({ sessionId }, 'relay_notify_user', 'notify-target', 'refused'),
+  });
   registerMarkedHoldByInput('relay_notify_user', 'messages', (input, caller) => {
     const deps = read();
     // Nothing to send through: the tool itself refuses, and sends nothing.

@@ -37,6 +37,7 @@ import { createWidens } from '../../../../lib/relay/chat-route-widening.js';
 import { BINDING_TOOL_NAMES } from '../../../core/tool-names/tool-names.js';
 import { relayMessageAgentToolsDomain } from '../relay-message-capabilities.js';
 import { senderIdentityOf } from '../relay-message-tools.js';
+import { setNotifyTurnMarks } from '../../notify-target.js';
 
 const NAMES = [...RELAY_MESSAGE_TOOL_NAMES, ...BINDING_TOOL_NAMES] as const;
 type Name = (typeof NAMES)[number];
@@ -227,7 +228,11 @@ const capabilityOf = (name: string) =>
 const inSession = registered(composeDorkOsToolServer(deps()).instance);
 const external = registered(createExternalMcpServer(deps()));
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  // A clean turn's note: the mark's own cases are in `notify-user-hold.test.ts`.
+  setNotifyTurnMarks({ marked: () => false, refused: () => {} });
+});
 
 describe.each(NAMES)('%s (D4)', (name) => {
   const capability = capabilityOf(name);

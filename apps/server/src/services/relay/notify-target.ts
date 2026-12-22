@@ -433,25 +433,43 @@ export function takeCheckedNotifyTarget(
   return entry.changed ? 'changed' : entry.target;
 }
 
-/** Whether a chat's turn read outside words: wired at startup, so relay imports no turn code. */
-let turnMarked: (sessionId: string) => boolean = () => false;
+/** How the send reads a calling chat's mark and records what the mark refused. */
+export interface NotifyTurnMarks {
+  /** Whether the chat's turn read outside words. */
+  marked(sessionId: string): boolean;
+  /** Record that a marked call was refused because nothing says where it may go. */
+  refused(sessionId: string): void;
+}
+
+/** Wired at startup, so relay imports no turn code. Unwired, every chat counts as marked. */
+let turnMarks: NotifyTurnMarks = { marked: () => true, refused: () => {} };
 
 /**
  * Wire how the send reads a calling chat's mark, so a marked call whose check is gone is refused.
  *
- * @param read - Whether the chat's turn read outside words.
+ * @param marks - The mark reader and refusal record.
  */
-export function setNotifyTurnMarked(read: (sessionId: string) => boolean): void {
-  turnMarked = read;
+export function setNotifyTurnMarks(marks: NotifyTurnMarks): void {
+  turnMarks = marks;
 }
 
 /**
- * Whether a calling chat's turn read outside words, as wired by {@link setNotifyTurnMarked}.
+ * Record that a calling chat's marked call was refused at the send.
+ *
+ * @param sessionId - The calling chat.
+ */
+export function noteNotifyRefused(sessionId: string | undefined): void {
+  if (sessionId) turnMarks.refused(sessionId);
+}
+
+/**
+ * Whether a calling chat's turn read outside words, as wired by {@link setNotifyTurnMarks}. A call
+ * with no chat has no mark to read, and unknown is never clean, so it counts as marked.
  *
  * @param sessionId - The calling chat.
  */
 export function notifyTurnMarked(sessionId: string | undefined): boolean {
-  return sessionId !== undefined && sessionId !== '' && turnMarked(sessionId);
+  return sessionId === undefined || sessionId === '' || turnMarks.marked(sessionId);
 }
 
 /**

@@ -23,6 +23,7 @@ import { EventWakes } from '../../heartbeats/event-wakes.js';
 import { systemClock } from '../../heartbeats/beat-scheduler.js';
 import { createRelayNotifyUserHandler } from '../../relay/agent-tools/relay-message-tools.js';
 import { createRelayToolReach } from '../../../startup/agent-tool-reach/relay-tool-reach.js';
+import { setNotifyTurnMarks } from '../../relay/notify-target.js';
 import {
   clearTestHomes,
   registerEveryFolderAsHome,
@@ -31,6 +32,8 @@ import {
 // Every scratch folder counts as a registered home here, so this suite's
 // mocked mesh decides who is an agent, as it did before homes (DOR-2355).
 beforeEach(() => registerEveryFolderAsHome());
+// The notes here come from a clean turn: the mark's own cases are in `notify-user-hold.test.ts`.
+beforeEach(() => setNotifyTurnMarks({ marked: () => false, refused: () => {} }));
 afterEach(() => clearTestHomes());
 
 vi.mock('../../relay/relay-state.js', () => ({ isRelayEnabled: vi.fn(() => true) }));
@@ -222,6 +225,7 @@ describe('an agent that talks a lot', () => {
     return createRelayNotifyUserHandler(deps, {
       subject: 'relay.agent.ns.agent-1',
       agentId: 'agent-1',
+      sessionId: () => 'chat-made-up',
     });
   }
 
@@ -269,6 +273,7 @@ describe('an agent that talks a lot', () => {
     const handler = createRelayNotifyUserHandler(deps, {
       subject: 'relay.agent.ns.agent-1',
       agentId: 'agent-1',
+      sessionId: () => 'chat-made-up',
     });
 
     const result = await handler({ message: 'let me in' });

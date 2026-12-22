@@ -33,6 +33,7 @@ export type MarkGate =
   | 'room-stand-in'
   | 'room-raise'
   | 'beat-note'
+  | 'notify-target'
   | 'room-seat-decline'
   | 'held-folders'
   | 'cross-agent-schedule'

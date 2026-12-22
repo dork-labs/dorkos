@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { createDb, notifications, runMigrations } from '@dorkos/db';
 import { NotificationStore } from '../../../notifications/notification-store.js';
 import {
@@ -9,11 +9,19 @@ import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.
 import { AdapterBindingSchema } from '@dorkos/shared/relay-schemas';
 import { createRelayNotifyUserHandler, type SenderIdentity } from '../relay-message-tools.js';
 import { createRelayToolReach } from '../../../../startup/agent-tool-reach/relay-tool-reach.js';
+import { setNotifyTurnMarks } from '../../notify-target.js';
 
 vi.mock('../../relay-state.js', () => ({ isRelayEnabled: vi.fn(() => true) }));
 
 /** Server-injected identity for a registered agent (replaces the removed agentId arg). */
-const NOTIFY: SenderIdentity = { subject: 'relay.agent.ns.agent-1', agentId: 'agent-1' };
+const NOTIFY: SenderIdentity = {
+  subject: 'relay.agent.ns.agent-1',
+  agentId: 'agent-1',
+  sessionId: () => 'chat-made-up',
+};
+
+// These notes come from a clean turn: the mark's own cases are in `notify-user-hold.test.ts`.
+beforeEach(() => setNotifyTurnMarks({ marked: () => false, refused: () => {} }));
 
 /** A binding; `canInitiate: true` by default, the gate itself is tested below (DOR-239). */
 function makeBinding(overrides: Record<string, unknown> = {}) {
@@ -300,7 +308,7 @@ describe('relay_notify_user', () => {
       expect(notifyDm.rooms.post).toHaveBeenCalledWith(
         'room-dm-1',
         expect.objectContaining({ authorId: 'author-ana' }),
-        { authorId: 'author-ana', text: 'Deploy finished.' }
+        { authorId: 'author-ana', text: 'Deploy finished.', sessionId: 'chat-made-up' }
       );
       // Nothing was published to the bus: there was no channel to publish to.
       expect(deps.relayCore!.publish).not.toHaveBeenCalled();
