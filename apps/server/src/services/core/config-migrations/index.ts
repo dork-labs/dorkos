@@ -81,6 +81,7 @@ import {
 } from './v0-90-onward.js';
 import {
   seedTelemetryDestinations,
+  seedTrustedSources,
   settlePublishingLimits,
   turnOnPublishedPages,
 } from './v0-147-onward.js';
@@ -1256,4 +1257,12 @@ export const CONFIG_MIGRATIONS = {
   // from here. A stored false a person chose reads the same, so it is turned on
   // too. See `turnOnPublishedPages`.
   '0.153.2': turnOnPublishedPages,
+  // 0.158.1 is the newest tag, so this opens 0.159.0. Frozen from merge;
+  // anything further opens '0.160.0'.
+  //
+  // Gives the stored `permissions` section an empty `trustedSources` list
+  // (spec `fewer-asks` §7.2): a new member of a section every config has, so
+  // conf's merge never adds it. A list already there is kept. See
+  // `seedTrustedSources`.
+  '0.159.0': seedTrustedSources,
 } as const;

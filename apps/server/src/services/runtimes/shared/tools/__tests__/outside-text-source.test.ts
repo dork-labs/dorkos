@@ -1,6 +1,7 @@
 /**
  * What a runtime's own tool call that reads outside text read (spec `fewer-asks` §5.1): names
- * only, never arguments, file names or full addresses.
+ * only, never arguments, file names or full addresses. With no folder known a command is never sole;
+ * `soleHost` and `soleRepo` are tested in `outside-text-source-trust.test.ts`.
  *
  * @vitest-environment node
  */
@@ -14,7 +15,7 @@ describe('outsideTextSourceOf', () => {
       'claude-code',
       'WebFetch',
       { url: 'https://docs.example.com/private/page?token=abc' },
-      { kind: 'web', tool: 'WebFetch', host: 'docs.example.com' },
+      { kind: 'web', tool: 'WebFetch', host: 'docs.example.com', soleHost: true },
     ],
     [
       "another server's tool, by its server",

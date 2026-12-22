@@ -237,6 +237,9 @@ export const REFUSED_OFF_WIRE_AGENT_PATHS: readonly string[] = [
   'permissions',
   'enabledToolGroups',
   'tierCeiling',
+  // Which sources stop marking this agent's turns (spec `fewer-asks` §7.2, §7.3): a person sets
+  // them, never the agent, so a patch naming them is told so rather than stripped.
+  'trustedSources',
 ];
 
 /** Paths from {@link AGENT_WRITE_POLICY} carrying one verdict. */
@@ -390,7 +393,7 @@ export const AGENT_OPERATOR_ONLY_STAKES: readonly {
     description: "An agent's billing account is set by a person, in the agent's Runs on settings",
   },
   {
-    paths: ['permissions', 'enabledToolGroups', 'tierCeiling'],
+    paths: ['permissions', 'enabledToolGroups', 'tierCeiling', 'trustedSources'],
     description:
       "What an agent is allowed to do is set by a person, on the agent's Permissions page",
   },

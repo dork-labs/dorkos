@@ -4,7 +4,13 @@
  *
  * @module commands/permission-undo-rows
  */
-import { autoMoveWord, chatModeWord, type PermissionUndoSkip } from '@dorkos/shared/permissions';
+import {
+  autoMoveWord,
+  chatModeWord,
+  trustedSourceLabel,
+  trustedSourceWord,
+  type PermissionUndoSkip,
+} from '@dorkos/shared/permissions';
 
 /** The words a recorded value is read with, by what its key is. */
 export interface UndoRowLabels {
@@ -27,6 +33,7 @@ function valueText(
 ): string {
   if (key.kind === 'chat') return chatModeWord(value);
   if (key.kind === 'account') return autoMoveWord(value);
+  if (key.kind === 'trusted-source') return trustedSourceWord(value);
   if (value === null) return 'not set';
   const words =
     key.kind === 'files' ? labels.stop : key.kind === 'preset' ? labels.preset : labels.state;
@@ -46,6 +53,8 @@ function settingText(key: PermissionUndoSkip['change']['key']): string {
       return `chat ${key.sessionId.slice(0, 8)}`;
     case 'account':
       return `account ${key.accountName}`;
+    case 'trusted-source':
+      return `trusted source ${trustedSourceLabel(key.entry)}`;
     case 'preset':
       return 'preset';
   }

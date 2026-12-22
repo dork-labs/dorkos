@@ -15,6 +15,7 @@ import {
   PERMISSION_PRESETS,
   PERMISSION_STATES,
 } from './permissions/permission-ids.js';
+import { TrustedSourcesSchema } from './permissions/trusted-source-shape.js';
 
 /** A permission state as the config file stores it. */
 const PermissionConfigStateSchema = z.enum(PERMISSION_STATES);
@@ -100,6 +101,14 @@ export const PermissionsSettingsSchema = z
      * digests to them.
      */
     approvedFolderAllowRules: z.record(z.string(), z.array(z.string())).default(() => ({})),
+    /**
+     * The owner's trusted sources (spec `fewer-asks` §7.2): places only the team can write to, so
+     * a read from one does not mark the turn. Starts empty, so nothing changes until the owner
+     * adds one. Written only by the person-only permission routes, each change a history line
+     * with an Undo (`services/core/permissions/trusted-source-writes.ts`); an agent the owner did
+     * not make never takes them (§7.3).
+     */
+    trustedSources: TrustedSourcesSchema.default(() => []),
   })
   .default(() => ({
     preset: 'trusted' as const,
@@ -111,4 +120,5 @@ export const PermissionsSettingsSchema = z
     approvedFolderAllows: [],
     refusedFolderAllows: [],
     approvedFolderAllowRules: {},
+    trustedSources: [],
   }));

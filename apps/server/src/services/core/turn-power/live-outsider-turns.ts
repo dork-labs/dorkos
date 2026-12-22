@@ -223,6 +223,18 @@ export function noteReadMark(
   readMarks.set(sessionId, { key, token });
 }
 
+/**
+ * Record a read from a source the owner trusts (spec `fewer-asks` §7.2): it does not mark the
+ * current turn, but the chat still read it, so it joins the chat's ever-read history. Whether it
+ * blocks what the chat sends later is decided when that hold is checked, against the trusted
+ * list then (§8.2.1, option 1), never here.
+ *
+ * @param sessionId - The chat, by its first id.
+ */
+export function noteTrustedRead(sessionId: string): void {
+  noteEverRead(sessionId);
+}
+
 /** The most chats remembered as having read outside text; the oldest is forgotten first. */
 const EVER_READ_MAX = 20_000;
 

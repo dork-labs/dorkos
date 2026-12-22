@@ -186,6 +186,7 @@ describe('CONFIG_WRITE_POLICY drift guard', () => {
       'permissions.refusedFolderAllows',
       'permissions.sharedAppsAppliedAt',
       'permissions.sharedAtUpgrade',
+      'permissions.trustedSources[]',
       'permissions.trustedStoresAppliedAt',
       'permissions.upgradeSweptVersion',
       // The record of WHO wrote the display name, not the name itself — which

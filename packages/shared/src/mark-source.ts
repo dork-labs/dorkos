@@ -35,13 +35,34 @@ export type ReadMarkSource =
       readonly verb?: string;
       readonly host?: string;
       readonly repo?: string;
+      /**
+       * For the trusted-source check only (spec `fewer-asks` §7.2), never recorded: every part of
+       * the command that fetches reached this one host and nothing else did.
+       */
+      readonly soleHost?: true;
+      /** As `soleHost`, for the repo: every part that fetches named this one repo. */
+      readonly soleRepo?: true;
     }
   /** A web page or a web search, and the page's host when the call names one. */
-  | { readonly kind: 'web'; readonly tool?: string; readonly host?: string }
+  | {
+      readonly kind: 'web';
+      readonly tool?: string;
+      readonly host?: string;
+      readonly soleHost?: true;
+    }
   /** Another MCP server's tool. */
   | { readonly kind: 'mcp'; readonly tool?: string; readonly server?: string }
   /** A file read, or a search, in a folder of outside files. */
-  | { readonly kind: 'file-place'; readonly tool?: string; readonly place?: OutsideFilePlace }
+  | {
+      readonly kind: 'file-place';
+      readonly tool?: string;
+      readonly place?: OutsideFilePlace;
+      /**
+       * The real path the read named, symlinks resolved, for the trusted-source check only. Never
+       * written to a row, and a computer's records never carry it.
+       */
+      readonly path?: string;
+    }
   /** One of DorkOS's own tools that returned outside text. */
   | { readonly kind: 'room' | 'chat' | 'memory' | 'dorkos-tool'; readonly tool?: string }
   /** A read nobody could name. */

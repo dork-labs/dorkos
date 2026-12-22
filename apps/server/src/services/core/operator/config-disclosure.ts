@@ -614,6 +614,9 @@ export const CONFIG_DISCLOSURE = {
   'permissions.refusedFolderAllows': 'expose',
   // The rules behind each yes. Not secret, but nothing an agent needs to read.
   'permissions.approvedFolderAllowRules': 'withhold',
+  // The owner's trusted sources (spec `fewer-asks` §7.2): which places stop marking a turn. Not
+  // secret, but a list of what agents may read unmarked is nothing an agent needs to be handed.
+  'permissions.trustedSources[]': 'withhold',
 
   'cloud.instanceToken': 'withhold',
   'cloud.instanceName': 'expose',
