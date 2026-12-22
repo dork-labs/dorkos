@@ -54,6 +54,36 @@ describe("a wildcard over an agent's own folder under the home", () => {
     expect(marks('rg x')).toBe(false);
   });
 
+  it('marks a link to a folder above a folder of outside files, read on below it', () => {
+    symlinkSync(HOME, path.join(project, 'h'));
+    expect(marks('cat */Downloads/dropped/x')).toBe(true);
+    expect(marks('cat h/*/dropped/x')).toBe(true);
+  });
+
+  it('marks through a link to the folder above, into another folder there', () => {
+    const sibling = mkdtempSync(path.join(HOME, 'projects', 'made-up-sibling-'));
+    try {
+      symlinkSync(path.join(HOME, 'Downloads', 'dropped'), path.join(sibling, 'dl'));
+      symlinkSync(path.dirname(project), path.join(project, 'up'));
+      expect(marks('cat */*/dl/x')).toBe(true);
+    } finally {
+      rmSync(sibling, { recursive: true, force: true });
+    }
+  });
+
+  it('marks a bracket pattern that may match the link', () => {
+    symlinkSync(path.join(HOME, 'Downloads', 'dropped'), path.join(project, 'dl'));
+    symlinkSync(path.join(HOME, 'Downloads', 'dropped'), path.join(project, 'd'));
+    expect(marks('cat [[:alpha:]]*/x')).toBe(true);
+    expect(marks('cat [!]x]/x')).toBe(true);
+  });
+
+  it('marks a wildcard that starts above the own folder and opens into it', () => {
+    symlinkSync(path.join(HOME, 'Downloads', 'dropped'), path.join(project, 'dl'));
+    const name = path.basename(project);
+    expect(marks(`cat ${path.dirname(project)}/${name.slice(0, -1)}?/dl/x`)).toBe(true);
+  });
+
   it('marks a link that leads nowhere it can resolve', () => {
     symlinkSync('missing-target', path.join(project, 'gone.md'));
     expect(marks('cat *.md')).toBe(true);

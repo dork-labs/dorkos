@@ -422,9 +422,17 @@ export function outsideFileTests(
     const rest = parts.slice(fixed);
     const bases = spellingsOf(base, true);
     if (bases === null) return true;
-    // In the agent's own folder, the shell opens the pattern through any link there.
-    const ownBase = bases.some((spelled) => own.some((mine) => isInside(spelled, mine)));
-    if (ownBase && wildcardLinksLeadOut(base, rest, spelledInside)) return true;
+    // In, or on the way into, the agent's own folder, the shell opens the pattern through any link.
+    const ownReached = bases.some((spelled) =>
+      own.some(
+        (mine) =>
+          isInside(spelled, mine) ||
+          (isBelow(mine, spelled) &&
+            (rest.some((part) => part.includes('[')) ||
+              patternReachesFolder(rest, path.relative(spelled, mine).split(path.sep), true)))
+      )
+    );
+    if (ownReached && wildcardLinksLeadOut(base, rest, spelledInside)) return true;
     return bases.some((spelled) =>
       (asRoot ? foldersBelow(spelled) : folders.map((folder) => ({ folder }))).some((entry) => {
         if (!isBelow(entry.folder, spelled)) return false;

@@ -5,6 +5,7 @@ covers:
   - 'fix(turn-power): a link inside an own folder under temp is judged by where it leads (fewer asks)'
   - 'fix(turn-power): a temp folder and the folders above it must be ones no one else can swap (fewer asks)'
   - "fix(turn-power): a wildcard over an agent's own folder is judged by where its links lead (fewer asks)"
+  - 'fix(turn-power): a wildcard through a link is judged all the way down, from any base that reaches an own folder (fewer asks)'
 ---
 
 ### Changed

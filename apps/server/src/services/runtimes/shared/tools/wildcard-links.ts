@@ -35,36 +35,54 @@ export function wildcardLinksLeadOut(
   let links = 0;
   let names = 0;
   const seen = new Set<string>();
-  const queue: Array<{ folder: string; at: number }> = [{ folder: base, at: 0 }];
+  // `through`: reached through a link, so every name below is judged where it is, not only links.
+  const queue: Array<{ folder: string; at: number; through: boolean }> = [];
   try {
+    // A base reached through a link is judged like a link's target, from its first name on.
+    const realBase = resolvedOrNull(base);
+    if (realBase === null) return false;
+    queue.push({ folder: realBase, at: 0, through: realBase !== path.resolve(base) });
     for (let next = 0; next < queue.length; next += 1) {
-      const { folder, at } = queue[next]!;
-      const key = `${at}\0${folder}`;
+      const { folder, at, through } = queue[next]!;
+      const key = `${at}\0${through}\0${folder}`;
       if (at >= rest.length || seen.has(key)) continue;
       seen.add(key);
       const part = rest[at]!;
-      if (part === '**') queue.push({ folder, at: at + 1 });
+      if (part === '**') queue.push({ folder, at: at + 1, through });
       const entries = namesIn(folder);
       for (const name of entries) {
         names += 1;
         if (names > MAX_NAMES) return true;
-        if (part !== '**' && !partMatches(part, name)) continue;
+        // A `[…]` is not read here (classes, a leading `]`, negation): it may match any name.
+        if (part !== '**' && !part.includes('[') && !partMatches(part, name)) continue;
         let entry = path.join(folder, name);
         let stat: Stats = lstatSync(entry);
-        if (stat.isSymbolicLink()) {
+        const link = stat.isSymbolicLink();
+        if (link) {
           links += 1;
           if (links > MAX_LINKS) return true;
           entry = realpathSync.native(entry);
-          if (leadsOut(entry)) return true;
           stat = lstatSync(entry);
         }
+        if ((link || through) && leadsOut(entry)) return true;
         if (!stat.isDirectory()) continue;
-        queue.push({ folder: entry, at: part === '**' ? at : at + 1 });
+        queue.push({ folder: entry, at: part === '**' ? at : at + 1, through: through || link });
       }
     }
     return false;
   } catch {
     return true;
+  }
+}
+
+/** Where a folder resolves, or `null` when it is not there: a wildcard then opens to nothing. */
+function resolvedOrNull(folder: string): string | null {
+  try {
+    return realpathSync.native(folder);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT' || code === 'ENOTDIR') return null;
+    throw error;
   }
 }
 
