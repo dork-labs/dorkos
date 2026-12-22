@@ -43,11 +43,13 @@ interface BrowserBodyProps {
  * @param error - What the resolve cascade concluded.
  * @param target - The classified target, so a message can name the address the
  *   user typed rather than a normalized one they never wrote.
+ * @param title - The document's title, which names a missing room page.
  * @returns The sentence to show.
  */
 function explainResolveError(
   error: ResolveError,
-  target: ReturnType<typeof classifyBrowserTarget>
+  target: ReturnType<typeof classifyBrowserTarget>,
+  title: string
 ): string {
   switch (error.kind) {
     case 'no-session':
@@ -56,6 +58,11 @@ function explainResolveError(
       return 'Local previews aren’t available in this environment.';
     case 'failed':
       return 'Couldn’t load this preview. Reload, or open the app in your browser.';
+    case 'file-gone':
+      // A page an agent put on a room's canvas, whose copy is no longer there.
+      return `${title || 'This page'} isn’t in the room’s files. Ask whoever shared it to share it again.`;
+    case 'unreachable':
+      return 'Couldn’t open this page. Check your connection, then reload.';
     case 'tunnel':
       return 'Dev server previews don’t work remotely. Open DorkOS on the computer running it.';
     case 'no-port':
@@ -96,7 +103,7 @@ export function BrowserBody({
   if (resolveError !== null) {
     return (
       <BrowserMessage>
-        <p>{explainResolveError(resolveError, target)}</p>
+        <p>{explainResolveError(resolveError, target, title)}</p>
         {resolveError.kind !== 'no-session' && resolveError.kind !== 'unsupported' && (
           <button type="button" onClick={onReload} className="text-foreground mt-3 hover:underline">
             Reload
@@ -183,6 +190,14 @@ function PreviewFrame({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {showEmbedFallback && (
+        // Honest escape hatch: some external sites refuse framing, and that
+        // can't be detected cross-origin. Above the frame, because a note under
+        // a blank frame reads as "still loading".
+        <FrameBanner onOpenExternally={onOpenExternally}>
+          If this stays blank, its site doesn’t allow showing it here.
+        </FrameBanner>
+      )}
       {pastDeadline && !loaded && (
         <FrameBanner onOpenExternally={onOpenExternally} onReload={onReload}>
           This preview is slow to load.
@@ -205,20 +220,6 @@ function PreviewFrame({
         className="min-h-0 w-full flex-1 border-0"
         title={title}
       />
-      {showEmbedFallback && (
-        // Honest escape hatch: some external sites refuse framing, and that
-        // can't be reliably detected cross-origin — so always offer this.
-        <div className="text-muted-foreground border-border/60 flex items-center justify-between gap-2 border-t px-3 py-1.5 text-xs">
-          <span>This site can’t always be embedded here.</span>
-          <button
-            type="button"
-            onClick={onOpenExternally}
-            className="text-foreground hover:underline"
-          >
-            Open in your browser
-          </button>
-        </div>
-      )}
     </div>
   );
 }
