@@ -137,13 +137,28 @@ describe('stepUpExtensionRisks', () => {
   it('names a served mini app whose files changed since a person approved them', () => {
     const notes = path.join(dorkHome, 'extensions', 'notes');
     const risks = stepUpExtensionRisks({
-      records: [fromKit('notes', notes, { currentDigest: 'sha256:new' })],
+      records: [record('notes', notes, { currentDigest: 'sha256:new' })],
       extensions: extensions({
         notes: { path: notes, digest: 'sha256:approved' } as ExtensionApprovedSource,
       }),
       agents: AGENTS(),
+      served: 'notes',
     });
     expect(risks).toEqual([{ id: 'notes', name: 'Notes', reason: 'changed' }]);
+  });
+
+  it('passes an update from a trusted source, however old the yes for its id', () => {
+    // Updating a trusted plugin changes its files; it runs on the source's
+    // trust, and Settings offers no Allow that could clear an older yes.
+    const notes = path.join(dorkHome, 'extensions', 'notes');
+    const risks = stepUpExtensionRisks({
+      records: [fromKit('notes', notes, { currentDigest: 'sha256:updated' })],
+      extensions: extensions({
+        notes: { path: notes, digest: 'sha256:older-version' } as ExtensionApprovedSource,
+      }),
+      agents: AGENTS(),
+    });
+    expect(risks).toEqual([]);
   });
 
   it('names a served copy whose plugin folder no longer holds what was installed', () => {
