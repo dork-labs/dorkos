@@ -160,21 +160,34 @@ export function marksForShown(
  * posted here is this room's words; what a post brought in from elsewhere is not (spec
  * `fewer-asks` §8.2.1, the same-room reply rule).
  *
+ * One exception: the agent's own post written by this very seat chat. Its mark came from that
+ * chat's own sources, which the rule judges whole when the reply is posted, so it is not a second
+ * source here. The agent's post from any other chat still counts.
+ *
  * @param deps - See {@link ShownMarkDeps}.
  * @param roomId - The room the turn runs in.
  * @param answered - The messages the turn answers.
  * @param context - The context built for this turn.
+ * @param self - The agent taking the turn, by its author id here, and its seat chat when known.
  */
 export function shownWordsAllFromRoom(
   deps: Pick<ShownMarkDeps, 'store'>,
   roomId: string,
   answered: readonly AnsweredEntry[],
-  context: RoomContextData
+  context: RoomContextData,
+  self: { authorId: string; sessionId?: string | undefined }
 ): boolean {
-  const shown = deps.store.listEntriesByIds(roomId, [
-    ...contextEntryIds(context),
-    ...context.ownRecent.map((entry) => entry.id),
-  ]);
+  const shown = deps.store
+    .listEntriesByIds(roomId, [
+      ...contextEntryIds(context),
+      ...context.ownRecent.map((entry) => entry.id),
+    ])
+    .filter(
+      (entry) =>
+        self.sessionId === undefined ||
+        entry.authorId !== self.authorId ||
+        entry.sessionId !== self.sessionId
+    );
   return !entriesHoldOutsideWords([...answered, ...shown], roomId);
 }
 

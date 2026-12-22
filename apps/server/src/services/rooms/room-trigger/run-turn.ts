@@ -171,7 +171,10 @@ export async function runOneInDispatch(
       // Whether those outside words were all this room's own, on a seat that did not move: what a
       // reply into this room alone may post on without a card (spec `fewer-asks` §8.2.1).
       ...(Object.keys(launch).length === 0 &&
-      shownWordsAllFromRoom(self.deps, room.id, answered, turnContext.context)
+      shownWordsAllFromRoom(self.deps, room.id, answered, turnContext.context, {
+        authorId: target.authorId,
+        sessionId: target.sessionId,
+      })
         ? { ownRoomWords: true as const }
         : {}),
       ...(answersUntrustedText(self.deps.authors, answered, room.id)
