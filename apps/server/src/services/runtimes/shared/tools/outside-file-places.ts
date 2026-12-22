@@ -441,6 +441,7 @@ export function outsideFileTests(
     const tests = {
       leadsOut: spelledInside,
       stays: (real: string) => own.some((mine) => isInside(real, mine)),
+      enters: (real: string) => own.some((mine) => isInside(real, mine) || isInside(mine, real)),
       budget: walkBudget,
     };
     if (ownReached && wildcardLinksLeadOut(base, rest, tests)) return true;

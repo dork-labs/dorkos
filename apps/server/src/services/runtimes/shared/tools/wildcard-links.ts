@@ -50,6 +50,11 @@ export interface WildcardLinkTests {
   stays: (real: string) => boolean;
   /** The call's shared allowance; absent, this pattern gets its own. */
   budget?: WalkBudget;
+  /**
+   * Whether a real folder is in an own folder or on the way down to one: from a base above the
+   * own folder, the walk goes no wider (another repo's links are not the agent's). Absent, all.
+   */
+  enters?: (real: string) => boolean;
 }
 
 /**
@@ -134,6 +139,8 @@ function walk(
           return true;
         }
         if (!isFolder) continue;
+        // Not into a sibling of the own folder, unless a link out brought the walk here.
+        if (!link && !through && tests.enters && !tests.enters(entry)) continue;
         // `**` does not recurse into a link: it opens it once, as `*` (bash without globstar) does.
         queue.push({ folder: entry, at: deep && !link ? at : at + 1, through: through || out });
       }

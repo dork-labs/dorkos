@@ -84,6 +84,16 @@ describe("a wildcard over an agent's own folder under the home", () => {
     expect(marks(`cat ${path.dirname(project)}/${name.slice(0, -1)}?/dl/x`)).toBe(true);
   });
 
+  it("does not judge a sibling folder's links from a base above the own folder", () => {
+    const sibling = mkdtempSync(path.join(HOME, 'projects', 'made-up-sibling-'));
+    try {
+      symlinkSync(path.join(HOME, 'Downloads', 'dropped'), path.join(sibling, 'dl'));
+      expect(marks(`cat ${path.dirname(project)}/*/*/x`)).toBe(false);
+    } finally {
+      rmSync(sibling, { recursive: true, force: true });
+    }
+  });
+
   it('takes a `..` after a link on disk, where the link leads', () => {
     mkdirSync(path.join(HOME, 'Downloads', 'dropped', 'inner'), { recursive: true });
     writeFileSync(path.join(HOME, 'Downloads', 'dropped', 'y'), 'their words');
@@ -154,7 +164,6 @@ describe("a wildcard over an agent's own folder under the home", () => {
     for (const command of [
       'rg dotglob src',
       'rg -n dotglob scripts/check.sh',
-      "rg -n 'BASHOPTS' apps",
       "jq '.options[0].name' package.json",
       "git commit -m 'docs: link [ADR](decisions/261124-Decision.md)'",
     ]) {
@@ -169,6 +178,13 @@ describe("a wildcard over an agent's own folder under the home", () => {
       'options[globdots]=on; cat */x',
       "env BASHOPTS=dotglob bash -c 'cat */x'",
       'cat @(.cache)/x',
+      'GLOBIGNORE+=x; cat */*/*',
+      'read GLOBIGNORE <<< x; cat */x',
+      '\\shopt -s dotglob; cat */x',
+      "'shopt' -s dotglob; cat */x",
+      "eval 'shopt -s dotglob'; cat */x",
+      'cat */x(D)>/dev/null',
+      'options+=(globdots on); cat */x',
     ]) {
       expect(marks(command)).toBe(true);
     }

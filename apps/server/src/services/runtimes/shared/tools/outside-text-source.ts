@@ -253,7 +253,10 @@ function realPathOf(named: string | undefined): string | undefined {
  */
 function fileSource(toolName: string, input: unknown, cwd: string | undefined): ReadMarkSource {
   const paths = (FILE_TOOLS[toolName] ?? []).map((name) => field(input, name));
-  const named = paths.filter((entry) => entry !== undefined);
+  const search = /grep|search/i.test(toolName);
+  // A search with no path reads where it stands, as the decision reads it.
+  const given = paths.filter((entry) => entry !== undefined);
+  const named = search && given.length === 0 ? ['.'] : given;
   const real = named.length === 1 ? realPathOf(expandTilde(named[0]!)) : undefined;
   const own = ownFolderInTemp(cwd);
   const namedPlace = paths.map((one) => (one ? outsideFilePlaceIn(one) : undefined)).find(Boolean);
@@ -267,7 +270,7 @@ function fileSource(toolName: string, input: unknown, cwd: string | undefined): 
     named.every((one) => {
       const tests = outsideFileTests({ cwd: cwd!, agentHome: cwd!, ownInTempIsOwn: true });
       // A search reads below its root: what it may reach there counts, not only the root.
-      return /grep|search/i.test(toolName) ? !tests.searchReaches(one) : !tests.holds(one);
+      return search ? !tests.searchReaches(one) : !tests.holds(one);
     });
   const place = room ? 'room-attachments' : onlyOwn ? OWN_IN_TEMP : namedPlace;
   // A link into a room's attachments is read as the attachments it reaches.

@@ -43,15 +43,17 @@ import { searchesOutsideFiles } from './shell-tree-searches.js';
  * names the option (`rg dotglob src`) sets nothing.
  */
 function opensHidden(command: string): boolean {
-  // Set, not named: `GLOBIGNORE=…`, `BASHOPTS=…`, `options[…]=…`; an extended glob spelling a dot;
-  // a zsh glob flag group with `D` that ends a glob word (a link's `](…)` holds a `/`).
+  // Any mention of `GLOBIGNORE` or `BASHOPTS` but a plain read of it (`$NAME`, `${NAME}`) may set
+  // it: `=`, `+=`, `read`, `printf -v`, `export`. A zsh `options[…]` assignment. An extended glob
+  // spelling a dot. A zsh glob flag group with `D` ending a glob word (a link's `](…)` holds a `/`).
   const flagOrSetting =
-    /\b(?:GLOBIGNORE|BASHOPTS)=|\boptions\[[^\]]*\]\s*=|[@!+?*]\(\.|[*?][^\s()]*\([^\s()/]*D[^\s()/]*\)(?=$|[\s;&|)])/;
+    /(?<![$\w{])(?:GLOBIGNORE|BASHOPTS)\b|\$\{(?:GLOBIGNORE|BASHOPTS):?=|\boptions\[[^\]]*\]\s*\+?=|\boptions\+?=\(|[@!+?*]\(\.|[*?\]][^\s()]*\([^\s()/]*D[^\s()/]*\)(?=$|[\s;&|)<>`])/;
   if (flagOrSetting.test(command)) return true;
-  // A command word that sets options, never a file's `.sh` ending.
-  const setter = /(?:^|[\s;&|(`])(?:shopt|setopt|unsetopt|set|bash|zsh|sh|emulate)(?=\s)/.test(
-    command
-  );
+  // A command word that sets options, quoted or escaped as the shell allows, never a `.sh` ending.
+  const setter =
+    /(?:^|[\s;&|(`])["'\\]?(?:shopt|setopt|unsetopt|set|bash|zsh|sh|emulate|eval)["']?(?=\s)/.test(
+      command
+    );
   return setter && /dotglob|globdots/i.test(command.replace(/_/g, ''));
 }
 

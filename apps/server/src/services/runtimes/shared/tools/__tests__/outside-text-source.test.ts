@@ -75,6 +75,11 @@ describe('outsideTextSourceOf', () => {
       expect(
         outsideTextSourceOf('claude-code', 'Bash', { command: 'cat ~/Downloads/x.pdf' }, own)
       ).toMatchObject({ place: 'downloads' });
+      // A search with no path searches the own folder.
+      const search = { pattern: 'x' };
+      expect(outsideTextSourceOf('claude-code', 'Grep', search, own)).toMatchObject({
+        place: 'own-folder-in-temp',
+      });
       // A link in the own folder into a room's attachments is the room's.
       const attachments = path.join(own, '.dork', '.temp', 'room-attachments', 'r1');
       mkdirSync(attachments, { recursive: true });
@@ -88,6 +93,9 @@ describe('outsideTextSourceOf', () => {
       expect(
         outsideTextSourceOf('claude-code', 'Grep', { pattern: 'x', path: own }, own)
       ).not.toMatchObject({ place: 'own-folder-in-temp' });
+      expect(outsideTextSourceOf('claude-code', 'Grep', search, own)).not.toMatchObject({
+        place: 'own-folder-in-temp',
+      });
     } finally {
       rmSync(own, { recursive: true, force: true });
     }
