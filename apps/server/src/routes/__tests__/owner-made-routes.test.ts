@@ -260,6 +260,16 @@ describe('owner-made routes', () => {
     expect((await listed()).body.askPerson).toBe(false);
   });
 
+  it('a real home with no answer on record asks the question; only the browser suite seeds one', async () => {
+    build();
+    expect(record.promptAnswer()).toBeUndefined();
+    expect((await listed()).body.askPerson).toBe(true);
+    expect(fs.existsSync(path.join(dir, 'owner-made-agents.json'))).toBe(true);
+    expect(
+      JSON.parse(fs.readFileSync(path.join(dir, 'owner-made-agents.json'), 'utf-8')).prompt
+    ).toBeUndefined();
+  });
+
   it('dismissing the question marks nothing and stops asking', async () => {
     const { app } = build();
     const res = await request(app)
