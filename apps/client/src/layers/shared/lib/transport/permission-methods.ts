@@ -103,8 +103,18 @@ export function createPermissionMethods(baseUrl: string) {
       })) as UndoPermissionChangeResponse;
     },
 
+    // Every page, joined: the list, its order and the one-time question want every agent.
     async listOwnerMade(): Promise<OwnerMadeListResponse> {
-      return (await api.call('permissions.list_owner_made', {})) as OwnerMadeListResponse;
+      const agents: OwnerMadeListResponse['agents'] = [];
+      let cursor: string | undefined;
+      for (;;) {
+        const page = (await api.call('permissions.list_owner_made', {
+          query: { limit: 200, ...(cursor ? { cursor } : {}) },
+        })) as OwnerMadeListResponse;
+        agents.push(...page.agents);
+        if (page.nextCursor === null) return { ...page, agents };
+        cursor = page.nextCursor;
+      }
     },
 
     // Marking is a raise: the hold's 428 is waited through by the window's `fetch`.

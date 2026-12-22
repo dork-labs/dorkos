@@ -24786,14 +24786,61 @@
           "Permissions"
         ],
         "summary": "List the agents you made",
-        "description": "Every registered agent, where the server recorded it came from (made here, a package by name, a folder, or DorkBot), whether it counts as made by the owner now, the person’s own mark, and whether a mark stopped counting because the agent moved. `askPerson` says whether to ask, once, which of them the person made.",
+        "description": "Every registered agent, where the server recorded it came from (made here, a package by name, a folder, or DorkBot), whether it counts as made by the owner now, the person’s own mark, and whether a mark stopped counting because the agent moved. `askPerson` says whether to ask, once, which of them the person made (judged over every agent, not one page). Paged by agent id.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Every agent, and whether to ask",
+            "description": "One page of agents, and whether to ask",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OwnerMadeListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: a cursor or limit that is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: login is enabled and the caller is not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -46825,11 +46872,19 @@
           },
           "askPerson": {
             "type": "boolean"
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `cursor` for the next page; null on the last one."
           }
         },
         "required": [
           "agents",
-          "askPerson"
+          "askPerson",
+          "nextCursor"
         ]
       },
       "AnswerOwnerMadePromptBody": {

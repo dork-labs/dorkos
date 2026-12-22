@@ -16,7 +16,7 @@ import { reportPermissionFailure } from '../lib/report-failure';
 import { OwnerMadeAgentName, OwnerMadeOriginChip, OwnerMadeStateNote } from './OwnerMadeLabels';
 
 /** The list grows a filter once it holds this many agents. */
-export const OWNER_MADE_FILTER_AT = 12;
+const OWNER_MADE_FILTER_AT = 12;
 
 /** A stored face, from the registry, when it knows the agent. */
 type Face = { color?: string | null; icon?: string | null };

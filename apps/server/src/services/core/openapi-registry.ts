@@ -3554,12 +3554,16 @@ registry.registerPath({
     'Every registered agent, where the server recorded it came from (made here, a package by ' +
     'name, a folder, or DorkBot), whether it counts as made by the owner now, the person’s own ' +
     'mark, and whether a mark stopped counting because the agent moved. `askPerson` says whether ' +
-    'to ask, once, which of them the person made.',
+    'to ask, once, which of them the person made (judged over every agent, not one page). ' +
+    'Paged by agent id.',
+  request: { query: PageQuerySchema },
   responses: {
     200: {
-      description: 'Every agent, and whether to ask',
+      description: 'One page of agents, and whether to ask',
       content: { 'application/json': { schema: OwnerMadeListResponseSchema } },
     },
+    400: problemResponse('`invalid_request`: a cursor or limit that is not valid'),
+    401: problemResponse('`unauthenticated`: login is enabled and the caller is not signed in'),
   },
 });
 

@@ -4,6 +4,7 @@ covers:
   - 'fix(permissions): a failed package lookup says so instead of hiding a package'
   - 'fix(permissions): Made by you sits after the no-tools note, and Origin unknown says why'
   - 'fix(permissions): a moved agent in the question says Folder moved, and the footer reads in one row'
+  - 'fix(permissions): Agents you made pages its list, and the CLI and checks know the new mark'
 ---
 
 ### Added

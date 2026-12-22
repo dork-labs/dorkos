@@ -52,7 +52,7 @@ export const OWNER_MADE_PROMPT_FOOTER = 'Change this anytime in Settings › Per
 export const OWNER_MADE_PROMPT_OPEN = 'Choose';
 
 /** The chip when the server couldn't check whether a package installed the agent. */
-export const OWNER_MADE_ORIGIN_UNKNOWN = 'Origin unknown';
+const OWNER_MADE_ORIGIN_UNKNOWN = 'Origin unknown';
 
 /** That chip's tooltip and accessible name. */
 export const OWNER_MADE_ORIGIN_UNKNOWN_DETAIL = 'DorkOS couldn’t check where this agent came from.';
@@ -65,7 +65,7 @@ export const OWNER_MADE_FOLDER_MOVED_DETAIL =
   'Its folder moved, so it asks first until you tick it.';
 
 /** The longest package name a chip shows before it truncates. */
-export const OWNER_MADE_PACKAGE_CHARS = 24;
+const OWNER_MADE_PACKAGE_CHARS = 24;
 
 /**
  * The second line on an agent's page when it made other agents.

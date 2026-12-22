@@ -12257,7 +12257,7 @@ export interface paths {
         };
         /**
          * List the agents you made
-         * @description Every registered agent, where the server recorded it came from (made here, a package by name, a folder, or DorkBot), whether it counts as made by the owner now, the person’s own mark, and whether a mark stopped counting because the agent moved. `askPerson` says whether to ask, once, which of them the person made.
+         * @description Every registered agent, where the server recorded it came from (made here, a package by name, a folder, or DorkBot), whether it counts as made by the owner now, the person’s own mark, and whether a mark stopped counting because the agent moved. `askPerson` says whether to ask, once, which of them the person made (judged over every agent, not one page). Paged by agent id.
          */
         get: operations["permissions.list_owner_made"];
         put?: never;
@@ -22462,6 +22462,8 @@ export interface components {
         OwnerMadeListResponse: {
             agents: components["schemas"]["OwnerMadeAgent"][];
             askPerson: boolean;
+            /** @description Pass as `cursor` for the next page; null on the last one. */
+            nextCursor: string | null;
         };
         AnswerOwnerMadePromptBody: {
             /** @enum {string} */
@@ -95036,20 +95038,43 @@ export interface operations {
     };
     "permissions.list_owner_made": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Every agent, and whether to ask */
+            /** @description One page of agents, and whether to ask */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["OwnerMadeListResponse"];
+                };
+            };
+            /** @description `invalid_request`: a cursor or limit that is not valid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unauthenticated`: login is enabled and the caller is not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };

@@ -14,7 +14,10 @@ import { createMockTransport } from '@dorkos/test-utils/mock-factories';
 import type { OwnerMadeAgent } from '@dorkos/shared/permissions';
 import { TransportProvider } from '@/layers/shared/model';
 import { TooltipProvider } from '@/layers/shared/ui';
-import { OwnerMadeList, OWNER_MADE_FILTER_AT } from '../ui/OwnerMadeList';
+import { OwnerMadeList } from '../ui/OwnerMadeList';
+
+/** The list shows its filter from this many agents (designer, Dec 22). */
+const OWNER_MADE_FILTER_AT = 12;
 
 afterEach(() => cleanup());
 
@@ -40,7 +43,11 @@ const DORKBOT = agent('dorkbot', 'DorkBot', {
 
 function renderList(agents: OwnerMadeAgent[]) {
   const transport = createMockTransport();
-  vi.mocked(transport.listOwnerMade).mockResolvedValue({ agents, askPerson: false });
+  vi.mocked(transport.listOwnerMade).mockResolvedValue({
+    agents,
+    askPerson: false,
+    nextCursor: null,
+  });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });

@@ -38,6 +38,7 @@ import {
   SetPermissionPresetBodySchema,
   UndoPermissionChangeBodySchema,
 } from '@dorkos/shared/permissions';
+import { PageQuerySchema } from '@dorkos/shared/paging';
 import { readCallerAuthority, requireOperatorCookieUnderLogin } from '../lib/caller-authority.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import {
@@ -393,7 +394,11 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
 
   // Agents you made (spec `fewer-asks` §7.3): every agent, where it came from, and whether it
   // counts. A read, so it answers whoever may read permissions.
-  router.get('/permissions/owner-made', async (c) => c.json(await listOwnerMade()));
+  router.get('/permissions/owner-made', async (c) => {
+    const page = PageQuerySchema.safeParse(c.req.query());
+    if (!page.success) return validationProblem(c, page.error);
+    return c.json(await listOwnerMade(page.data));
+  });
 
   // "I made this agent" gives it the owner's global choices (the Outside text switch, trusted
   // sources), so marking is a raise: refused from the network, and confirmed first. "I didn't"

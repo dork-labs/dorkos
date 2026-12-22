@@ -212,6 +212,22 @@ describe('owner-made routes', () => {
     expect(unchecked.origin).toEqual({ kind: 'unknown' });
   });
 
+  it('pages the list by agent id, and asks over every agent, not one page', async () => {
+    const { app } = build();
+    const first = await request(app).get('/api/permissions/owner-made?limit=2');
+    expect(first.body.agents.map((a: { id: string }) => a.id)).toEqual(['dorkbot', 'found']);
+    expect(first.body.nextCursor).toBe('found');
+    expect(first.body.askPerson).toBe(true);
+    const rest = await request(app).get('/api/permissions/owner-made?limit=10&cursor=found');
+    expect(rest.body.agents.map((a: { id: string }) => a.id)).toEqual([
+      'lead',
+      'packaged',
+      'worker',
+    ]);
+    expect(rest.body.nextCursor).toBeNull();
+    expect((await request(app).get('/api/permissions/owner-made?limit=0')).status).toBe(400);
+  });
+
   it('lists where each agent came from, a package first', async () => {
     const { app } = build();
     const list = await request(app).get('/api/permissions/owner-made');

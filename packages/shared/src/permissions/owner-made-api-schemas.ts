@@ -8,6 +8,7 @@
  */
 import { z } from 'zod';
 import { extendZodWithOpenApiOnce } from '../zod-openapi.js';
+import { nextCursorOutput } from '../paging.js';
 import { PermissionChangeSchema } from './permission-schemas.js';
 
 extendZodWithOpenApiOnce();
@@ -66,6 +67,7 @@ export const OwnerMadeListResponseSchema = z
      * person confirms or dismisses it, while any agent does not count yet.
      */
     askPerson: z.boolean(),
+    nextCursor: nextCursorOutput,
   })
   .openapi('OwnerMadeListResponse');
 

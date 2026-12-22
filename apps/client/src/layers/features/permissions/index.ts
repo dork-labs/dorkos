@@ -17,9 +17,9 @@ export {
   type DefaultFilesAndCommandsRowProps,
 } from './ui/FilesAndCommandsRow';
 export { PermissionWhy } from './ui/PermissionWhy';
-export { OwnerMadeRow, type OwnerMadeRowProps } from './ui/OwnerMadeRow';
-export { OwnerMadeList, OWNER_MADE_FILTER_AT } from './ui/OwnerMadeList';
-export { OwnerMadePromptDialog, type OwnerMadePromptDialogProps } from './ui/OwnerMadePromptDialog';
+export { OwnerMadeRow } from './ui/OwnerMadeRow';
+export { OwnerMadeList } from './ui/OwnerMadeList';
+export { OwnerMadePromptDialog } from './ui/OwnerMadePromptDialog';
 export { AgentCanDo } from './ui/AgentCanDo';
 export {
   BLOCKED_IS_NOT_A_SANDBOX,

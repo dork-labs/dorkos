@@ -44,7 +44,11 @@ const AGENTS = [
 
 function renderDialog() {
   const transport = createMockTransport();
-  vi.mocked(transport.listOwnerMade).mockResolvedValue({ agents: AGENTS, askPerson: true });
+  vi.mocked(transport.listOwnerMade).mockResolvedValue({
+    agents: AGENTS,
+    askPerson: true,
+    nextCursor: null,
+  });
   const onOpenChange = vi.fn();
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },

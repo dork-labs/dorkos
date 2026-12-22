@@ -14,7 +14,7 @@ type OwnerMadeMethods = 'listOwnerMade' | 'setOwnerMade' | 'answerOwnerMadePromp
 /** An empty "Agents you made" list where every write succeeds. */
 export function createMockOwnerMadeTransport(): Pick<Transport, OwnerMadeMethods> {
   return {
-    listOwnerMade: vi.fn().mockResolvedValue({ agents: [], askPerson: false }),
+    listOwnerMade: vi.fn().mockResolvedValue({ agents: [], askPerson: false, nextCursor: null }),
     setOwnerMade: vi.fn().mockResolvedValue({ changes: [], agents: [] }),
     answerOwnerMadePrompt: vi.fn().mockResolvedValue({ changes: [], agents: [] }),
   };

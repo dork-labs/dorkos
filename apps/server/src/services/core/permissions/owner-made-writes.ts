@@ -38,7 +38,7 @@ import { PermissionError } from './permission-values.js';
 import type { OwnerMadeMarkState, OwnerMadeRecord } from './owner-made-record.js';
 
 /** One registered agent, as the writes need it. */
-export interface OwnerMadeAgentRef {
+interface OwnerMadeAgentRef {
   id: string;
   name: string;
   /** The folder the registry has it in now. */
@@ -134,16 +134,26 @@ async function viewOf(d: OwnerMadeWriteDeps, agent: OwnerMadeAgentRef): Promise<
 }
 
 /**
- * Every registered agent with where it came from and whether it counts, and
- * whether to ask the one-time question.
+ * One page of the registered agents, by id, with where each came from and
+ * whether it counts, and whether to ask the one-time question (judged over
+ * every agent, not just this page).
+ *
+ * @param page - The last id of the page before, and how many this page holds.
  */
-export async function listOwnerMade(): Promise<OwnerMadeListResponse> {
-  if (!deps) return { agents: [], askPerson: false };
+export async function listOwnerMade(page: {
+  cursor?: string;
+  limit: number;
+}): Promise<OwnerMadeListResponse> {
+  if (!deps) return { agents: [], askPerson: false, nextCursor: null };
   const d = deps;
-  const agents = await Promise.all(d.agents().map((agent) => viewOf(d, agent)));
+  const all = [...d.agents()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const after = page.cursor === undefined ? all : all.filter((a) => a.id > page.cursor!);
+  const shown = after.slice(0, page.limit);
   return {
-    agents,
-    askPerson: d.record.promptAnswer() === undefined && agents.some((a) => !a.ownerMade),
+    agents: await Promise.all(shown.map((agent) => viewOf(d, agent))),
+    askPerson:
+      d.record.promptAnswer() === undefined && all.some((a) => !d.record.isOwnerMade(a.id)),
+    nextCursor: after.length > page.limit ? shown.at(-1)!.id : null,
   };
 }
 

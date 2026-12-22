@@ -16,7 +16,8 @@ import type {
 export interface OwnerMadeTransport {
   /**
    * Every agent, where it came from, whether it counts as made by the owner,
-   * and whether to ask the one-time question (`GET /api/permissions/owner-made`).
+   * and whether to ask the one-time question (`GET /api/permissions/owner-made`,
+   * every page joined; `nextCursor` is always null).
    */
   listOwnerMade(): Promise<OwnerMadeListResponse>;
 
