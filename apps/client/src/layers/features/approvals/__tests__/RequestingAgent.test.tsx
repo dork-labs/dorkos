@@ -144,3 +144,32 @@ describe('an unattributed request says what IS known (DOR-1929)', () => {
     expect(avatarIn(container)).toBeNull();
   });
 });
+
+describe('a request from an agent computer names the computer (DOR-5711)', () => {
+  it('says which computer beside the agent, whole on hover', () => {
+    const { container } = render(
+      <RequestingAgent requestedBy="/repo/ana" hasAgentPath via="Basement build box" />
+    );
+
+    expect(screen.getByText('ana')).toBeInTheDocument();
+    const computer = container.querySelector('[data-slot="requesting-agent-computer"]');
+    expect(computer).toHaveTextContent('on Basement build box');
+    expect(computer).toHaveAttribute('title', 'Basement build box');
+    expect(computer).toHaveClass('truncate');
+    // A long computer name is cut, never the agent's own name.
+    expect(container.querySelector('[data-slot="requesting-agent-name"]')).toHaveClass('shrink-0');
+  });
+
+  it('says nothing about a computer when the request came from this one', () => {
+    const { container } = render(<RequestingAgent requestedBy="/repo/ana" hasAgentPath />);
+
+    expect(container.querySelector('[data-slot="requesting-agent-computer"]')).toBeNull();
+    expect(container).not.toHaveTextContent(/\bon\b/);
+  });
+
+  it('names the computer when nothing named the agent', () => {
+    render(<RequestingAgent hasAgentPath={false} origin="session" via="Basement build box" />);
+
+    expect(screen.getByText('Asked from Basement build box')).toBeInTheDocument();
+  });
+});

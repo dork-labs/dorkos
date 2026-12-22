@@ -22,12 +22,14 @@
  * 2. Look the id up in the persons API. A person with more than one distinct id
  *    is merged (an install linked to an account, say), and an identified person
  *    is an account: stop, so one anonymous request can never erase someone's
- *    account data. An install's own person is never identified.
+ *    account data. An install's own person is never identified. A person with
+ *    any property beyond PostHog's own and the job's marker is account-side
+ *    (`is_account`, a linked install's snapshot fields): stop too.
  * 3. No person yet (events sent without a person profile): send one `$set`
  *    carrying nothing, so PostHog makes a person the delete can name, then poll
  *    until it shows up.
- * 4. Look up once more right before deleting, and stop if it is merged or
- *    identified now.
+ * 4. Look up once more right before deleting, and stop if it is merged,
+ *    identified or account-side now.
  * 5. Delete this site's stored rows for the id, then `bulk_delete` that one id
  *    with its events.
  *
@@ -50,6 +52,9 @@ import { batchCaptureUrl, POSTHOG_TIMEOUT_MS } from '@/lib/posthog-server';
 
 /** The one fixed property the `$set` stub gives the person it creates, only to be deleted. */
 const FORGET_MARKER_PROPERTY = 'dorkos_forget_requested';
+
+/** PostHog's `$` person properties that name someone: never on an install's own person. */
+const ACCOUNT_IDENTITY_PROPERTIES = new Set(['$email', '$name', '$user_id']);
 
 /** Wait before the first lookup, in ms, so just-sent events finish ingesting. */
 const FORGET_INGEST_WAIT_MS = 10_000;
@@ -75,6 +80,7 @@ export type ForgetOutcome =
   | 'unconfigured'
   | 'merged_skip'
   | 'identified_skip'
+  | 'account_props_skip'
   | 'deleted_queued'
   | 'no_person'
   | 'create_failed'
@@ -103,7 +109,28 @@ export interface ForgetOptions {
 }
 
 /** What a persons lookup found for one id. */
-type PersonState = 'none' | 'single' | 'merged' | 'identified' | 'failed';
+type PersonState = 'none' | 'single' | 'merged' | 'identified' | 'account_props' | 'failed';
+
+/**
+ * Whether a person carries only what an unlinked install's person can carry:
+ * PostHog's own `$` properties and the job's own marker. Anything else (the
+ * site's `is_account`, a linked install's `workspace_snapshot` fields, or any
+ * property added later) belongs to an account side, so the job stops. This is
+ * an allowlist on purpose: a new account property is refused without a change
+ * here. Missing or unreadable properties count as account-side, and so do
+ * PostHog's identity keys ({@link ACCOUNT_IDENTITY_PROPERTIES}): the ingest
+ * refuses them today, and this guard must not depend on it.
+ */
+function hasOnlyInstallProperties(properties: unknown): boolean {
+  if (typeof properties !== 'object' || properties === null || Array.isArray(properties)) {
+    return false;
+  }
+  return Object.keys(properties).every(
+    (key) =>
+      (key.startsWith('$') && !ACCOUNT_IDENTITY_PROPERTIES.has(key)) ||
+      key === FORGET_MARKER_PROPERTY
+  );
+}
 
 interface ForgetConfig {
   apiKey: string;
@@ -142,7 +169,7 @@ export function isForgetConfigured(): boolean {
   return forgetConfig() !== null && Boolean(env.POSTHOG_PROJECT_KEY);
 }
 
-/** Look one id up and say whether it has no person, its own person, or a merged one. */
+/** Look one id up and say whether it has no person, its own person, or one an account owns. */
 async function lookupPerson(config: ForgetConfig, distinctId: string): Promise<PersonState> {
   const res = await fetch(`${config.personsBase}/?distinct_id=${encodeURIComponent(distinctId)}`, {
     headers: { authorization: `Bearer ${config.apiKey}` },
@@ -150,7 +177,7 @@ async function lookupPerson(config: ForgetConfig, distinctId: string): Promise<P
   });
   if (!res.ok) return 'failed';
   const body = (await res.json()) as {
-    results?: Array<{ distinct_ids?: unknown; is_identified?: unknown }>;
+    results?: Array<{ distinct_ids?: unknown; is_identified?: unknown; properties?: unknown }>;
   };
   const results = Array.isArray(body.results) ? body.results : [];
   if (results.length === 0) return 'none';
@@ -163,7 +190,10 @@ async function lookupPerson(config: ForgetConfig, distinctId: string): Promise<P
   if (merged) return 'merged';
   // An identified person is an account, even with one id. An install's own
   // person never is: the `$set` stub below does not identify.
-  return results.some((person) => person.is_identified === true) ? 'identified' : 'single';
+  if (results.some((person) => person.is_identified === true)) return 'identified';
+  return results.every((person) => hasOnlyInstallProperties(person.properties))
+    ? 'single'
+    : 'account_props';
 }
 
 /**
@@ -243,6 +273,7 @@ async function waitForPerson(ctx: JobContext, distinctId: string): Promise<Perso
 function stopOutcome(state: Exclude<PersonState, 'single'>): ForgetOutcome {
   if (state === 'merged') return 'merged_skip';
   if (state === 'identified') return 'identified_skip';
+  if (state === 'account_props') return 'account_props_skip';
   if (state === 'failed') return 'lookup_failed';
   return 'no_person';
 }

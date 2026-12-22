@@ -1,5 +1,5 @@
 import { listWaitingKinds } from '@/layers/shared/lib';
-import { BROWSER_HANDOFF_WAITING } from '@/layers/entities/attention';
+import { BROWSER_HANDOFF_WAITING, OWNER_MADE_WAITING } from '@/layers/entities/attention';
 import type { InboxBellGlyph } from '../ui/InboxBellPill';
 
 /**
@@ -124,6 +124,25 @@ interface PillState {
   label: string;
 }
 
+/** Every number the pill could report, plus the read failure. */
+interface PillCounts {
+  waitingCount: number;
+  approvalCount: number;
+  scheduleCount: number;
+  askCount: number;
+  extensionCount: number;
+  decisionCount: number;
+  pausedCount: number;
+  /** Security fixes on offer (DOR-3069); counted in `waitingCount`. */
+  securityCount?: number;
+  browserHandoff?: boolean;
+  /** The one-time "Which of these agents did you make?" question; counted in `waitingCount`. */
+  ownerMadeQuestion?: boolean;
+  settlingCount: number;
+  unreadable: boolean;
+  unreadCount: number;
+}
+
 /**
  * Which of the four things the pill is saying this frame.
  *
@@ -141,41 +160,43 @@ interface PillState {
  *
  * @param counts - Every number the pill could report, plus the read failure.
  */
-export function resolvePill(counts: {
-  waitingCount: number;
-  approvalCount: number;
-  scheduleCount: number;
-  askCount: number;
-  extensionCount: number;
-  decisionCount: number;
-  pausedCount: number;
-  /** Security fixes on offer (DOR-3069); counted in `waitingCount`. */
-  securityCount?: number;
-  browserHandoff?: boolean;
-  settlingCount: number;
-  unreadable: boolean;
-  unreadCount: number;
-}): PillState {
+export function resolvePill(counts: PillCounts): PillState {
   if (counts.waitingCount > 0) {
+    // The owner-made question rides along as one sentence; the rest is said
+    // as if it were not there.
+    const question = counts.ownerMadeQuestion ? 1 : 0;
+    const rest = { ...counts, waitingCount: counts.waitingCount - question };
     return {
       tone: 'waiting',
       glyph: 'waiting',
       count: counts.waitingCount,
       text: 'waiting on you',
       label:
-        counts.browserHandoff && counts.waitingCount === 1
-          ? `${BROWSER_HANDOFF_WAITING} Open to answer it.`
-          : (securityLabel(counts) ??
-            `${waitingLabel(
-              counts.approvalCount,
-              counts.scheduleCount,
-              counts.askCount,
-              counts.extensionCount,
-              counts.decisionCount,
-              counts.pausedCount
-            )}${securitySuffix(counts.securityCount)}${counts.browserHandoff ? ` ${BROWSER_HANDOFF_WAITING}` : ''}`),
+        rest.waitingCount === 0
+          ? `${OWNER_MADE_WAITING} Open to answer it.`
+          : `${restLabel(rest)}${question ? ` ${OWNER_MADE_WAITING}` : ''}`,
     };
   }
+  return quietPill(counts);
+}
+
+/** The label for everything waiting but the owner-made question. */
+function restLabel(counts: PillCounts): string {
+  return counts.browserHandoff && counts.waitingCount === 1
+    ? `${BROWSER_HANDOFF_WAITING} Open to answer it.`
+    : (securityLabel(counts) ??
+        `${waitingLabel(
+          counts.approvalCount,
+          counts.scheduleCount,
+          counts.askCount,
+          counts.extensionCount,
+          counts.decisionCount,
+          counts.pausedCount
+        )}${securitySuffix(counts.securityCount)}${counts.browserHandoff ? ` ${BROWSER_HANDOFF_WAITING}` : ''}`);
+}
+
+/** The pill when nothing waits: a receipt, a failed read, unread news, or quiet. */
+function quietPill(counts: PillCounts): PillState {
   if (counts.settlingCount > 0) {
     // Never a zero here: the pill stays mounted for the second a receipt is
     // still being said, and "0 waiting on you" is a sentence about nothing.

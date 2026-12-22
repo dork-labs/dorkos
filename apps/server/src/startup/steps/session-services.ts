@@ -79,7 +79,8 @@ import { wireProgramClaims } from '../../services/conversations/claims/program-c
 import { liveProgramIds } from '../../services/core/auth/programs/program-store.js';
 import { onProgramKeyVerified } from '../../services/core/auth/session-gate.js';
 import { recordAudit } from '../../services/record/audit/audit-trail.js';
-import { ownerMadeRecord, setOwnerMadeRecord } from '../../services/core/owner-made.js';
+import { wireOwnerMade } from './permissions/owner-made-wiring.js';
+import { ownerMadeRecord } from '../../services/core/owner-made.js';
 import { setTrustedSourcesPort } from '../../services/core/turn-power/mark-record/trusted-sources.js';
 import {
   setOnEveryAgentEnded,
@@ -88,7 +89,6 @@ import {
 import {
   ArrivalRecord,
   listTrustedSources,
-  OwnerMadeRecord,
   PersonSetPermissions,
   PermissionObserver,
   readAgentPermissionsFromManifest,
@@ -355,17 +355,8 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     defaults: () => narrowingContext(configManager, refs.capabilityRegistry),
     held: (agentId) => arrivalRecord.isHeld(agentId),
   });
-  // Which agents the owner made, written only when a server creation path
-  // makes one, never read from a manifest (spec `fewer-asks` §7.3).
-  setOwnerMadeRecord(
-    new OwnerMadeRecord({
-      file: path.join(dorkHome, 'permissions', 'owner-made-agents.json'),
-      logger,
-      // Read per check: the mesh is built later in boot. No mesh, no agent counts.
-      agentAt: (folder) => refs.meshCore?.getByPath(folder),
-      audit: recordAudit,
-    })
-  );
+  // Which agents the owner made, and a person's marks (spec `fewer-asks` §7.3).
+  wireOwnerMade(refs, dorkHome, activityService);
   // The owner's trusted sources (spec `fewer-asks` §7.2), read fresh at every check; only an agent
   // the owner made takes them (§7.3). No mesh or no record: no agent does.
   setTrustedSourcesPort({

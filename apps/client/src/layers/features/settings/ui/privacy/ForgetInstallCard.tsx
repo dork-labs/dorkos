@@ -19,7 +19,7 @@ import {
   useTelemetryForgetStatus,
 } from '../../model/use-telemetry-forget';
 
-/** How long dorkos.ai takes, at most, to delete what the old id sent. */
+/** How long the "can take several days or more" line stays after a forget. PostHog names no fixed time. */
 const DELETE_WINDOW_MS = 9 * 24 * 60 * 60 * 1000;
 
 /** `Dec 18`: the forget's date in this computer's time. */
@@ -63,7 +63,7 @@ export function ForgetInstallCard() {
               {forgottenAt && (
                 <span className="mt-1 block">
                   {stillDeleting(forgottenAt)
-                    ? `Forgotten on ${shortDate(forgottenAt)}. Old data is deleted within about 9 days.`
+                    ? `Forgotten on ${shortDate(forgottenAt)}. Old data can take several days or more to delete.`
                     : `Forgotten on ${shortDate(forgottenAt)}.`}
                 </span>
               )}
@@ -101,6 +101,8 @@ function ForgetInstallDialog({ onClose }: { onClose: () => void }) {
   const forget = useForgetTelemetryInstall();
   const pending = forget.isPending;
   const failed = forget.isError || forget.data?.ok === false;
+  // dorkos.ai answered but can't delete yet: "couldn't reach" would be untrue.
+  const notYet = forget.data?.ok === false && forget.data.reason === 'unavailable';
 
   const confirm = () => {
     forget.mutate(undefined, {
@@ -124,9 +126,8 @@ function ForgetInstallDialog({ onClose }: { onClose: () => void }) {
           <AlertDialogTitle>Forget this install?</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="space-y-2">
-              <p>
-                You get a new anonymous id. dorkos.ai deletes past usage data within about 9 days.
-              </p>
+              <p>You get a new anonymous id. dorkos.ai deletes past usage data.</p>
+              <p>Deleting can take several days or more.</p>
               <p>Your chats and the usage history on this computer stay.</p>
               <p>Your sharing switches stay as they are. To stop sending, turn them off.</p>
             </div>
@@ -134,7 +135,9 @@ function ForgetInstallDialog({ onClose }: { onClose: () => void }) {
         </AlertDialogHeader>
         {failed && !pending && (
           <p role="alert" className="text-destructive text-sm">
-            Couldn’t reach dorkos.ai. Nothing changed. Try again.
+            {notYet
+              ? 'dorkos.ai can’t forget this install right now. Nothing changed. Try again later.'
+              : 'Couldn’t reach dorkos.ai. Nothing changed. Try again.'}
           </p>
         )}
         <AlertDialogFooter>

@@ -47,6 +47,12 @@ export interface RequestingAgentProps {
    * (DOR-4337).
    */
   name?: string;
+  /**
+   * The agent computer the request came from, by the name this DorkOS
+   * recorded for it (`PendingApproval.requestedVia`, DOR-5711). Absent for a
+   * request made on this computer.
+   */
+  via?: string;
   className?: string;
 }
 
@@ -131,12 +137,18 @@ export function RequestingAgent({
   origin,
   attributedToAgent,
   name,
+  via,
   className,
 }: RequestingAgentProps) {
   if (!requestedBy) {
+    // A computer is the most specific true thing an unnamed card can say.
+    const said = via ? `Asked from ${via}` : unnamedAskerLabel(attributedToAgent === true, origin);
     return (
-      <span className={cn('text-muted-foreground text-xs', className)}>
-        {unnamedAskerLabel(attributedToAgent === true, origin)}
+      <span
+        title={via ? said : undefined}
+        className={cn('text-muted-foreground text-xs', via && 'min-w-0 truncate', className)}
+      >
+        {said}
       </span>
     );
   }
@@ -155,10 +167,24 @@ export function RequestingAgent({
       />
       <span
         data-slot="requesting-agent-name"
-        className="text-muted-foreground min-w-0 truncate text-xs"
+        // Beside a computer the agent's name keeps its room, up to half the line.
+        className={cn(
+          'text-muted-foreground truncate text-xs',
+          via ? 'max-w-1/2 shrink-0' : 'min-w-0'
+        )}
       >
         {label}
       </span>
+      {/* Cut at the end like the name; the whole name shows on hover. */}
+      {via && (
+        <span
+          data-slot="requesting-agent-computer"
+          title={via}
+          className="text-muted-foreground min-w-0 truncate text-xs"
+        >
+          on {via}
+        </span>
+      )}
     </span>
   );
 }

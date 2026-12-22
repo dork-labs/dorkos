@@ -171,6 +171,7 @@ export type {
   ExtensionStatus,
   ExtensionRecord,
   ExtensionRecordPublic,
+  ExtensionCalledAppPublic,
   ExtensionModule,
   ExtensionOrigin,
   ExtensionToolCheckSummary,
