@@ -38,7 +38,10 @@ import {
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
 import { memoryDomain } from '../memory-capabilities.js';
 import { getMemoryProvider, resetMemoryProvider } from '../index.js';
-import { MAX_PENDING_EDITS, listPendingEdits, renderPendingEditsLine } from '../pending-edits.js';
+import { listPendingEdits, renderPendingEditsLine } from '../pending-edits.js';
+
+/** How many edits may wait at once (`pending-edits.ts`). */
+const MAX_PENDING_EDITS = 10;
 
 const OUT = "while reading words DorkOS can't vouch for";
 const CLEAN = '- the operator ships on Fridays (noted in a direct chat, 2026-12-01)';

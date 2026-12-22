@@ -41,10 +41,10 @@ const PENDING_EDITS_DESCRIPTION =
   "Memory edits from turns that read words DorkOS can't vouch for, waiting for a clean turn.";
 
 /** How many edits may wait at once; past it, the edit is refused as before. */
-export const MAX_PENDING_EDITS = 10;
+const MAX_PENDING_EDITS = 10;
 
 /** How big the pending file may grow, in characters; past it, the edit is refused as before. */
-export const PENDING_EDITS_MAX_CHARS = 12_000;
+const PENDING_EDITS_MAX_CHARS = 12_000;
 
 /** A pending edit's id: `pe-` and eight hex digits. */
 export const PendingEditIdSchema = z.string().regex(/^pe-[0-9a-f]{8}$/);
@@ -105,13 +105,13 @@ export interface PendingEditTurn {
 }
 
 /** What the agent hears when its edit waits. */
-export const PENDING_EDIT_NOTICE =
+const PENDING_EDIT_NOTICE =
   "This turn read words DorkOS can't vouch for, so this edit was not saved yet. It is waiting " +
   'as a pending edit. In your next turn that has read nothing like that, your memory lists it: ' +
   'apply it or drop it then. Once applied, the note keeps the stamp of this turn.';
 
 /** What an `apply` in a marked turn hears. */
-export const PENDING_APPLY_HELD_MESSAGE =
+const PENDING_APPLY_HELD_MESSAGE =
   "This turn read words DorkOS can't vouch for, so it can't apply a pending edit. Nothing was " +
   'changed. Apply it in a turn that has read nothing like that.';
 
@@ -250,7 +250,7 @@ async function forget(ref: AgentMemoryRef, id: string): Promise<void> {
 }
 
 /** Writes an edit through the normal memory write, as `memory_write` would. */
-export type PendingEditWriter = (edit: PendingEdit) => Promise<MemoryWriteOutcome>;
+type PendingEditWriter = (edit: PendingEdit) => Promise<MemoryWriteOutcome>;
 
 /** What applying or dropping a pending edit needs. */
 export interface SettlePendingEdit {
