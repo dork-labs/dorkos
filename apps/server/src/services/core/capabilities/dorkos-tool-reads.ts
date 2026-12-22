@@ -487,7 +487,6 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'permissions.view_agent_level': 'local',
   // The history: DorkOS's own summaries of each change, and who made it (DOR-4982).
   'permissions.view_history': 'local',
-  'permissions.list_owner_made': 'local',
   'heartbeat.end_beat': 'local',
   'heartbeat.status': 'local',
   'heartbeat.wakers_off': 'local',

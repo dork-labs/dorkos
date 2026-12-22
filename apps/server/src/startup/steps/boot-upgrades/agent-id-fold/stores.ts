@@ -453,7 +453,7 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
   },
   'owner-made-agents.json': {
     outcome: 'kept',
-    why: "which agents the owner made (spec fewer-asks §7.3): creation entries are keyed by minted ids, which a fold never changes; a person's mark may name any id, and a mark left under a folded agent's old id simply stops counting, so it fails closed and the person marks the agent again",
+    why: 'which agents the owner made (spec fewer-asks §7.3): keyed only by ids the creation pipeline minted, which a fold never changes; a folded agent never had an entry, so it and anything it made stay not owner-made',
   },
 
   // Not keyed by agent id.

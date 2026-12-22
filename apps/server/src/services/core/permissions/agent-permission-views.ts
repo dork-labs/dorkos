@@ -3,8 +3,7 @@
  * mount serves on `GET /api/agents/{agentId}/permissions` and
  * `GET /api/agents/{agentId}/level` (DOR-4978, ADR 261125-114705), the
  * permission history on `GET /api/permissions/history`, a page at a time
- * (DOR-4982), the default layer on `GET /api/permissions`, and the agents you
- * made on `GET /api/permissions/owner-made` (spec `fewer-asks` §7.3).
+ * (DOR-4982), and the default layer on `GET /api/permissions`.
  *
  * All four are reads, `observe` with no permission area, like `list_my_permissions`:
  * a switch that blocked them would hide an agent's own settings from it and
@@ -23,7 +22,6 @@ import { z } from 'zod';
 import {
   AgentLevelResponseSchema,
   AgentPermissionsResponseSchema,
-  OwnerMadeListResponseSchema,
   PermissionHistoryQuerySchema,
   PermissionsResponseSchema,
   PermissionHistoryResponseSchema,
@@ -37,9 +35,7 @@ import {
 } from '../capabilities/capability-definition.js';
 import { encodePageCursor, openPageCursor } from '../../../lib/paging/keyset-page.js';
 import type { ActivityService } from '../../record/activity/activity-service.js';
-import { PageQuerySchema } from '@dorkos/shared/paging';
 import { listPermissionHistory } from './permission-history.js';
-import { listOwnerMade } from './owner-made-writes.js';
 import { PermissionError, type PermissionService } from './permission-service.js';
 
 /** What the running server teaches these reads to read from. */
@@ -175,38 +171,6 @@ const viewPermissionHistoryCapability = defineCapability({
   },
 });
 
-/** The list the owner-made list's cursors are bound to. */
-const OWNER_MADE_LIST = 'owner-made-agents';
-
-/** `permissions.list_owner_made`: the agents you made (spec `fewer-asks` §7.3), a page at a time. */
-const listOwnerMadeCapability = defineCapability({
-  id: 'permissions.list_owner_made',
-  title: 'List the agents you made',
-  description:
-    'Every registered agent by id, where the server recorded it came from (made here, a ' +
-    'package by name, a folder, or DorkBot), whether it counts as made by the owner now, the ' +
-    'person’s own mark, and whether a mark stopped counting because the agent moved. ' +
-    'askPerson says whether to ask, once, which of them the person made, judged over every ' +
-    'agent. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor; ' +
-    'nextCursor is null on the last one. Only a person changes a mark.',
-  tier: 'observe',
-  area: null,
-  areaNote: READ_NOTE,
-  input: PageQuerySchema,
-  output: OwnerMadeListResponseSchema,
-  surfaces: { http: { method: 'get', path: '/api/permissions/owner-made' } },
-  invoke: async (_deps, { cursor, limit }) => {
-    const after = cursor && openPageCursor(OWNER_MADE_LIST, cursor, invalidCursor);
-    // The list is keyed by agent id alone, carried in both halves of the key.
-    const page = await listOwnerMade({ limit, ...(after ? { cursor: after[1] } : {}) });
-    const next = page.nextCursor;
-    return {
-      ...page,
-      nextCursor: next ? encodePageCursor(OWNER_MADE_LIST, [next, next]) : null,
-    };
-  },
-});
-
 /** `permissions.get`: what agents may do by default, and who is set differently. */
 const viewPermissionsCapability = defineCapability({
   id: 'permissions.get',
@@ -231,6 +195,5 @@ export const permissionViewsDomain: CapabilityDomain = {
     viewAgentPermissionsCapability,
     viewAgentLevelCapability,
     viewPermissionHistoryCapability,
-    listOwnerMadeCapability,
   ],
 };

@@ -211,13 +211,6 @@ export const PermissionChangeKeySchema = z.discriminatedUnion('kind', [
     accountName: z.string(),
   }),
   /**
-   * A person's mark on whether they made one agent (spec `fewer-asks` §7.3):
-   * `before` and `after` are `'marked'`, `'unmarked'` or `null` (no mark, so
-   * the creation record decides). Recorded under the agent; only the
-   * person-only owner-made routes write it, and its Undo sets the mark back.
-   */
-  z.object({ kind: z.literal('owner-made') }),
-  /**
    * One trusted source (spec `fewer-asks` §7.2): `before` and `after` are `'trusted'` (on the
    * list) or `null` (not on it). The entry is kept whole, so the Undo of a removal puts the same
    * entry back.
@@ -416,15 +409,4 @@ export function autoMoveWord(value: string | null): string {
   return value === KEPT_FROM_AUTO_MOVES
     ? 'Move agents here automatically turned off'
     : 'Move agents here automatically turned on';
-}
-
-/**
- * An `owner-made` change's value as the permission history says it.
- *
- * @param value - `'marked'`, `'unmarked'`, or `null` for no mark.
- */
-export function ownerMadeWord(value: string | null): string {
-  if (value === 'marked') return 'marked as made by you';
-  if (value === 'unmarked') return 'marked as not made by you';
-  return 'mark cleared';
 }

@@ -20,19 +20,12 @@ export type WaitingQueueCounts = Pick<
   Partial<
     Pick<
       WaitingQueueState,
-      | 'pausedConnections'
-      | 'browserHandoffId'
-      | 'failingSchedules'
-      | 'securityUpdates'
-      | 'ownerMadeQuestion'
+      'pausedConnections' | 'browserHandoffId' | 'failingSchedules' | 'securityUpdates'
     >
   >;
 
 /** The sentence for an open Agent browser handoff, added to whatever else is waiting. */
 export const BROWSER_HANDOFF_WAITING = 'A site wants a person to continue.';
-
-/** The one-time "Which of these agents did you make?" question, as one waiting item (spec `fewer-asks`). */
-export const OWNER_MADE_WAITING = 'Which agents did you make?';
 
 /**
  * The mini apps waiting on a person, by what they wait for: a new one to be
@@ -104,19 +97,9 @@ export function describeWaitingQueue(queue: WaitingQueueCounts): string {
   ]
     .filter(Boolean)
     .join(' ');
-  const withQuestion = withOwnerMadeQuestion(combined, queue.ownerMadeQuestion);
-  if (!queue.browserHandoffId) return withQuestion;
+  if (!queue.browserHandoffId) return combined;
   // Alone, the card right under this line already says it.
-  return withQuestion ? `${withQuestion} ${BROWSER_HANDOFF_WAITING}` : '';
-}
-
-/**
- * Add the owner-made question to the sentence. Alone, it adds nothing: the row
- * right under the line already asks it.
- */
-function withOwnerMadeQuestion(combined: string, open = false): string {
-  if (!open || !combined) return combined;
-  return `${combined} ${OWNER_MADE_WAITING}`;
+  return combined ? `${combined} ${BROWSER_HANDOFF_WAITING}` : '';
 }
 
 function describeOtherWaiting(queue: WaitingQueueCounts): string {
