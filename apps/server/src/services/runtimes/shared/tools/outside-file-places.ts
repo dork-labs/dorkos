@@ -297,6 +297,17 @@ export function outsideFileTests(
     return spellingsOf(path.resolve(place.cwd ?? path.sep, named), onDisk);
   };
 
+  /** Whether only this user could have written a path under a temp folder, looked up once per call. */
+  const written = new Map<string, boolean>();
+  const ownWritten = (absolute: string): boolean => {
+    let only = written.get(absolute);
+    if (only === undefined) {
+      only = writtenOnlyByThisUser(absolute);
+      written.set(absolute, only);
+    }
+    return only;
+  };
+
   /** Whether one absolute spelling of a path lies in a folder of outside files. */
   const spelledInside = (absolute: string): boolean => {
     if (inProjectedAttachments(absolute)) return true;
@@ -310,7 +321,7 @@ export function outsideFileTests(
           (mine) =>
             isBelow(mine, folder) &&
             isInside(absolute, mine) &&
-            (tempRootOf(mine) === undefined || writtenOnlyByThisUser(absolute))
+            (tempRootOf(mine) === undefined || ownWritten(absolute))
         )
     );
   };

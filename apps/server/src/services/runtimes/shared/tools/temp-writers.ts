@@ -5,7 +5,8 @@
  * to the temp folder, none of them lets anyone else write, and a file has no second name (a hard
  * link to a file from elsewhere). A folder is judged with everything below it, as a search or a
  * wildcard reads it; a tree too big to look through counts as someone else's, and a link inside
- * it is judged by where it leads when a search follows it.
+ * it is judged by where it leads. The temp folder itself must be one others cannot swap things
+ * in: this user's or the system's, or sticky.
  * A path not there yet is judged by the folder it would be made in, unless a link stands there.
  * Anything else, a failed look-up among them, counts as someone else's.
  *
@@ -110,24 +111,43 @@ export function onlyThisUserWrote(real: string, stopAt: string): boolean {
   return true;
 }
 
-/** Whether everything below a resolved folder is this user's alone, within the entry cap. */
+/**
+ * Whether everything below a resolved folder is this user's alone, within the entry cap. A link
+ * is judged by where it leads, since a wildcard reads through it: that place must be under a temp
+ * folder and this user's alone too, and a folder it leads to is looked through the same way.
+ */
 function treeIsOwn(folder: string, uid: number): boolean {
   const queue = [folder];
+  const visited = new Set(queue);
   let seen = 0;
   while (queue.length > 0) {
     const current = queue.shift()!;
     for (const name of readdirSync(current)) {
       seen += 1;
       if (seen > MAX_TREE_ENTRIES) return false;
-      const entry = path.join(current, name);
-      const stat = lstatSync(entry);
-      // A link is judged where a search follows it (`outside-file-links.ts`), by where it leads.
-      if (stat.isSymbolicLink()) continue;
-      if (!entryIsOwn(stat, uid)) return false;
-      if (stat.isDirectory()) queue.push(entry);
+      let entry = path.join(current, name);
+      let stat = lstatSync(entry);
+      if (stat.isSymbolicLink()) {
+        entry = realpathSync.native(entry);
+        const root = tempRootOf(entry);
+        if (root === undefined || !onlyThisUserWrote(entry, root)) return false;
+        stat = lstatSync(entry);
+      } else if (!entryIsOwn(stat, uid)) {
+        return false;
+      }
+      if (stat.isDirectory() && !visited.has(entry)) {
+        visited.add(entry);
+        queue.push(entry);
+      }
     }
   }
   return true;
+}
+
+/** Whether a temp folder keeps others from swapping what is in it: theirs or root's, or sticky. */
+function rootHoldsStill(root: string, uid: number): boolean {
+  const stat = lstatSync(root);
+  return stat.uid === uid || stat.uid === 0 || (stat.mode & 0o1000) !== 0;
 }
 
 /**
@@ -159,7 +179,9 @@ export function writtenOnlyByThisUser(target: string): boolean {
       }
       const root = tempRootOf(real);
       if (root === undefined || !onlyThisUserWrote(real, root)) return false;
-      return climbed || !lstatSync(real).isDirectory() || treeIsOwn(real, process.getuid!());
+      const uid = process.getuid!();
+      if (!rootHoldsStill(root, uid)) return false;
+      return climbed || !lstatSync(real).isDirectory() || treeIsOwn(real, uid);
     }
   } catch {
     return false;

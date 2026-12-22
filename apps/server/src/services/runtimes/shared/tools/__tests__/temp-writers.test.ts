@@ -127,6 +127,56 @@ describe.skipIf(process.getuid === undefined)("an agent's own folder under a tem
     }
   });
 
+  it('a wildcard through a link to anyone else’s file or folder marks', () => {
+    const { project, remove } = makeProject(os.tmpdir());
+    const theirs = mkdtempSync(path.join(os.tmpdir(), 'made-up-theirs-'));
+    const tool = (command: string) =>
+      toolReadsOutsideText(
+        'claude-code',
+        'Bash',
+        { command },
+        { cwd: project, agentHome: project }
+      );
+    try {
+      rmSync(path.join(project, 'shared'), { recursive: true, force: true });
+      rmSync(path.join(project, 'linked.md'), { force: true });
+      writeFileSync(path.join(theirs, 'x'), 'their words');
+      symlinkSync(theirs, path.join(project, 'dl'));
+      // Theirs to write in: a link to it, or to a file in it, is someone else's words.
+      chmodSync(theirs, 0o777);
+      expect(tool('cat */x')).toBe(true);
+      chmodSync(theirs, 0o700);
+      expect(tool('cat */x')).toBe(false);
+      writeFileSync(path.join(theirs, 'open'), 'their words');
+      chmodSync(path.join(theirs, 'open'), 0o666);
+      symlinkSync(path.join(theirs, 'open'), path.join(project, 'fl'));
+      expect(tool('cat f*')).toBe(true);
+    } finally {
+      remove();
+      rmSync(theirs, { recursive: true, force: true });
+    }
+  });
+
+  it('a tree too big to look through marks', () => {
+    const { project, remove } = makeProject(os.tmpdir());
+    try {
+      rmSync(path.join(project, 'shared'), { recursive: true, force: true });
+      rmSync(path.join(project, 'linked.md'), { force: true });
+      const rg = () =>
+        toolReadsOutsideText(
+          'claude-code',
+          'Bash',
+          { command: 'rg x' },
+          { cwd: project, agentHome: project }
+        );
+      expect(rg()).toBe(false);
+      for (let at = 0; at <= 2000; at += 1) writeFileSync(path.join(project, `f${at}`), '');
+      expect(rg()).toBe(true);
+    } finally {
+      remove();
+    }
+  });
+
   it('a folder another user owns marks', () => {
     const { project, remove } = makeProject(os.tmpdir());
     try {
