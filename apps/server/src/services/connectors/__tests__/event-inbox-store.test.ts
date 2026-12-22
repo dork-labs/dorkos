@@ -334,3 +334,30 @@ it('terminates after eight pre-dispatch attempts instead of retrying until the r
   });
   db.$client.close();
 });
+
+describe('metadata sweep and open private-message receipts', () => {
+  it('never sweeps an event a private-message receipt still holds open', () => {
+    const { db } = openFixture();
+    const store = new ConnectorEventInboxStore({ db });
+    const { id } = enqueue(store);
+    db.$client
+      .prepare(
+        "UPDATE connector_event_inbox SET normalized_payload = '', state = 'failed', received_at = '2000-01-01T00:00:00.000Z', expires_at = '2000-01-02T00:00:00.000Z' WHERE id = ?"
+      )
+      .run(id);
+    db.$client
+      .prepare(
+        `INSERT INTO session_message_acceptance_receipts (id, source_kind, source_id, source_generation,
+         queue_message_id, session_id, agent_id, origin_runtime, origin_agent_path, origin_authority_digest,
+         state, accepted_at) VALUES ('receipt-1', 'connector_event', ?, 'g1', 'queue-1', 'session-1',
+         'agent-a', 'claude-code', '/agents/a', 'sha256:a', 'dispatching', ?)`
+      )
+      .run(id, BASE);
+    // The next boot settles that receipt against this row: deleting it once stopped every later start.
+    expect(store.sweepMetadata('2026-12-20T00:00:00.000Z')).toBe(0);
+    expect(
+      db.select().from(connectorEventInbox).where(eq(connectorEventInbox.id, id)).get()
+    ).toBeDefined();
+    db.$client.close();
+  });
+});

@@ -24,8 +24,8 @@ review loop cheap.
 
 A local fresh-context review runs **against a pushed branch, before a PR exists**,
 but only for a `review:deep` PR or one that touches a Security path
-(`security-gate.yml`). Every other PR opens without one and CI judges. Opening the
-PR is still the last step, not the first:
+(`.github/scripts/fixtures/security-path-pattern.regex`). Every other PR opens
+without one and CI judges. Opening the PR is still the last step, not the first:
 
 1. Build in an isolated worktree. Locally only the fast pre-commit and pre-push
    hooks run.
@@ -247,7 +247,7 @@ scripts/open-pr.sh --title "<type>(<scope>): <summary>" --body-file <file> \
 
 It runs the open-PR cap (30 non-draft PRs into `main`, DOR-3341; at the cap keep
 building locally, or pass a P0 or CI fix with `--p0`), computes `review:light` or
-`review:deep` (the security-gate path list), `skip-changelog` and `needs-design`
+`review:deep` (the Security path list), `skip-changelog` and `needs-design`
 from the diff, appends the provenance line if the body has none, and opens the PR
 with every label at creation. `--hold` adds `hold` and posts `hold: <reason>`; a
 hold with no reason is never applied. The reason names a working owner and a

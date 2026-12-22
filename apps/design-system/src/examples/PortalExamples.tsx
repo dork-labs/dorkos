@@ -47,7 +47,7 @@ function ThemeIsland({ theme }: { theme: 'light' | 'dark' }) {
         <div className="flex flex-wrap gap-3">
           <Popover>
             <PopoverTrigger asChild>
-              <Button variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal">
+              <Button variant="secondary" className="h-auto min-h-11 max-w-full whitespace-normal">
                 Open {theme} popover
               </Button>
             </PopoverTrigger>
@@ -59,7 +59,7 @@ function ThemeIsland({ theme }: { theme: 'light' | 'dark' }) {
               <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     className="h-auto min-h-11 max-w-full whitespace-normal"
                   >
                     {theme} nested menu
@@ -92,7 +92,7 @@ function ThemeIsland({ theme }: { theme: 'light' | 'dark' }) {
                   </DialogHeader>
                   <DialogClose asChild>
                     <Button
-                      variant="outline"
+                      variant="secondary"
                       className="h-auto min-h-11 max-w-full whitespace-normal"
                     >
                       Return to {theme} popover
@@ -104,7 +104,7 @@ function ThemeIsland({ theme }: { theme: 'light' | 'dark' }) {
           </Popover>
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal">
+              <Button variant="secondary" className="h-auto min-h-11 max-w-full whitespace-normal">
                 Open {theme} alert dialog
               </Button>
             </AlertDialogTrigger>
@@ -117,7 +117,7 @@ function ThemeIsland({ theme }: { theme: 'light' | 'dark' }) {
           </AlertDialog>
           <Sheet>
             <SheetTrigger asChild>
-              <Button variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal">
+              <Button variant="secondary" className="h-auto min-h-11 max-w-full whitespace-normal">
                 Open {theme} sheet
               </Button>
             </SheetTrigger>
@@ -153,7 +153,7 @@ export function PortalExamples() {
       <UiProvider portalContainer={null}>
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal">
+            <Button variant="secondary" className="h-auto min-h-11 max-w-full whitespace-normal">
               Open document popover
             </Button>
           </PopoverTrigger>

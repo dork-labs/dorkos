@@ -97,7 +97,7 @@ export function OfflineAgentDetailSheet({ open, onClose }: OfflineAgentDetailShe
         </ScrollArea>
 
         <SheetFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             Close
           </Button>
         </SheetFooter>

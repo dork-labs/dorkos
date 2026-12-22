@@ -156,7 +156,7 @@ export function CommonStates({ state, onRetry }: { state: EmailLinkState; onRetr
         <Notice role="alert" tone="error" className="mb-4">
           {state.message}
         </Notice>
-        <Button variant="outline" type="button" onClick={onRetry}>
+        <Button variant="secondary" type="button" onClick={onRetry}>
           Try again
         </Button>
       </>

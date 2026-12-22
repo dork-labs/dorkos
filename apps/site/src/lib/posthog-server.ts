@@ -33,7 +33,7 @@ import { env } from '@/env';
 import { deriveUiHost } from '@/lib/posthog-host';
 
 /** The batch-capture endpoint on the region ingest host (`<host>/batch/`). */
-function batchCaptureUrl(): string {
+export function batchCaptureUrl(): string {
   return `${env.NEXT_PUBLIC_POSTHOG_HOST.replace(/\/+$/, '')}/batch/`;
 }
 
@@ -42,9 +42,10 @@ function batchCaptureUrl(): string {
  * latency-sensitive auth flows (the `/device/token` after-hook and the
  * account-deletion `afterDelete` hook), so a hanging PostHog must abort fast
  * rather than eat the Vercel function's time budget — the surrounding catch
- * absorbs the resulting AbortError like any other failure.
+ * absorbs the resulting AbortError like any other failure. The forget job
+ * (`lib/telemetry/forget.ts`) uses the same cap per call.
  */
-const POSTHOG_TIMEOUT_MS = 3000;
+export const POSTHOG_TIMEOUT_MS = 3000;
 
 /**
  * Merge an app instance's anonymous telemetry history into an account person by

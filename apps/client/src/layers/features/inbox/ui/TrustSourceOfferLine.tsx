@@ -42,7 +42,7 @@ export function TrustSourceOfferLine({ offer }: TrustSourceOfferLineProps) {
       </p>
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         size="xs"
         responsive={false}
         disabled={busy}

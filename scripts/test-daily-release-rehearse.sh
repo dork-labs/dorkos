@@ -283,7 +283,7 @@ check 'cut skips on a rehearsal' "    if: >-
 check 'advance skips on a rehearsal' "    if: >-
       !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live == 'true' &&
       !inputs.rehearse &&
-      contains(fromJSON('[\"tag\",\"publish\",\"surfaces\",\"homebrew\",\"backmerge\",\"rebackmerge\"]'), needs.plan.outputs.step)" "$(key "$(job advance)" if)"
+      contains(fromJSON('[\"qa\",\"tag\",\"publish\",\"surfaces\",\"homebrew\",\"backmerge\",\"rebackmerge\"]'), needs.plan.outputs.step)" "$(key "$(job advance)" if)"
 check 'qa-ask skips on a rehearsal: it would open an issue' "    if: >-
       !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live == 'true' &&
       !inputs.rehearse && needs.plan.outputs.qa_go != ''" "$(key "$(job qa-ask)" if)"
@@ -295,9 +295,9 @@ check 'hold, cut and advance run past a skipped due' 3 \
   "$(for j in hold cut advance; do key "$(job $j)" if | tr -d '\n' | grep -c "!cancelled() && needs.plan.result == 'success'"; done | paste -sd+ - | bc)"
 # slot-done never runs on a rehearsal (t1g), whatever due says.
 check 'slot-done skips on a rehearsal' "    if: >-
-      !cancelled() && !inputs.rehearse && needs.plan.result == 'success' &&
-      ((needs.due.outputs.due == 'true' && needs.cut.result != 'failure' && needs.advance.result != 'failure') ||
-      (github.event_name == 'workflow_dispatch' && needs.plan.outputs.step == 'cut' && needs.cut.result == 'success'))" "$(key "$(job slot-done)" if)"
+      !cancelled() && !inputs.rehearse && needs.plan.result == 'success' && needs.plan.outputs.step == 'cut' &&
+      ((needs.due.outputs.due == 'true' && needs.cut.result != 'failure') ||
+      (github.event_name == 'workflow_dispatch' && needs.cut.result == 'success'))" "$(key "$(job slot-done)" if)"
 check 'inputs.rehearse: the five skips, the rehearse job, the run group and two env lines' 9 "$(count 'inputs\.rehearse' "$(grep -v '^ *#' "$wf")")"
 check 'a rehearsal run has its own run group' $'concurrency:\n  group: daily-release${{ inputs.rehearse && \'-rehearsal\' || \'\' }}\n  cancel-in-progress: false' \
   "$(awk '/^concurrency:$/ {on = 1} on && /^$/ {exit} on' "$wf")"

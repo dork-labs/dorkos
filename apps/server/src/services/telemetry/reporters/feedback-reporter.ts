@@ -57,7 +57,7 @@ import {
 } from '@dorkos/shared/telemetry-events';
 
 import { env } from '../../../env.js';
-import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
+import { getOrCreateTelemetryId, trackTelemetrySend } from '../../../lib/identity/telemetry-id.js';
 import { logger, logError } from '../../../lib/logger.js';
 import { getUserById } from '../../core/auth/index.js';
 
@@ -182,7 +182,7 @@ export async function sendFeedback(options: SendFeedbackOptions): Promise<{ ok: 
 
   let instanceId: string;
   try {
-    instanceId = await getOrCreateInstanceId(dorkHome);
+    instanceId = await getOrCreateTelemetryId(dorkHome);
   } catch (err) {
     // Neither post can proceed without an instance id — report honestly
     // rather than sending a payload with no identity at all.
@@ -202,14 +202,9 @@ export async function sendFeedback(options: SendFeedbackOptions): Promise<{ ok: 
   // Best-effort metrics continuity — fired for its side effect only. Its
   // outcome (success, non-OK response, or thrown error) never changes the
   // `ok` this function returns; the durable post above is the guarantee.
-  await postMetricsFeedback({
-    submission,
-    instanceId,
-    dorkosVersion,
-    identity,
-    endpoint: metricsEndpoint,
-    fetchImpl,
-  });
+  const metricsArgs = { submission, instanceId, dorkosVersion, identity, fetchImpl };
+  // Tracked, so a forget waits for it before asking dorkos.ai to delete.
+  await trackTelemetrySend(postMetricsFeedback({ ...metricsArgs, endpoint: metricsEndpoint }));
 
   return { ok: durableOk };
 }
@@ -753,7 +748,7 @@ export async function listMyFeedback(options: ListMyFeedbackOptions): Promise<Fe
   const cloudUrl = (options.cloudUrl ?? env.DORKOS_CLOUD_URL).replace(/\/+$/, '');
   const fetchImpl = options.fetchImpl ?? fetch;
 
-  const instanceId = await getOrCreateInstanceId(options.dorkHome);
+  const instanceId = await getOrCreateTelemetryId(options.dorkHome);
   const url = `${cloudUrl}/api/feedback/mine?instanceId=${encodeURIComponent(instanceId)}`;
 
   const res = await fetchImpl(url, { signal: AbortSignal.timeout(FEEDBACK_MINE_TIMEOUT_MS) });

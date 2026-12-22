@@ -84,7 +84,7 @@ export function LoginConnect({
           <>
             <Button
               size="sm"
-              variant={asOtherWay ? 'outline' : 'default'}
+              variant={asOtherWay ? 'secondary' : 'primary'}
               className="w-full"
               onClick={login.login}
             >
@@ -114,7 +114,7 @@ export function LoginConnect({
       ) : asOtherWay ? (
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           className="w-full"
           onClick={() => setShowKey(true)}
           data-testid={`login-connect-use-key-${type}`}
@@ -257,7 +257,7 @@ function PasteKeyForm({
           >
             Test key
           </Button>
-          <Button type="submit" size="sm" variant="outline" disabled={!hasKey || busy}>
+          <Button type="submit" size="sm" variant="secondary" disabled={!hasKey || busy}>
             Save key
           </Button>
         </div>

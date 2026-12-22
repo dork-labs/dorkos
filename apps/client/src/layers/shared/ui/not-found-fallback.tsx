@@ -12,7 +12,7 @@ export function NotFoundFallback() {
         <h2 className="text-foreground text-lg font-semibold">Page not found</h2>
         <p className="text-muted-foreground max-w-md text-sm">This page doesn’t exist.</p>
       </div>
-      <Button variant="outline" size="sm" asChild>
+      <Button variant="secondary" size="sm" asChild>
         <Link {...appRoutes.home()}>Back to home</Link>
       </Button>
     </div>

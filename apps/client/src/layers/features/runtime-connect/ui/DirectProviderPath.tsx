@@ -387,7 +387,7 @@ function DirectProviderForm({
           <Button
             type="button"
             size="sm"
-            variant="outline"
+            variant="secondary"
             disabled={!canTest || busy}
             data-testid="direct-provider-test"
             onClick={() => {

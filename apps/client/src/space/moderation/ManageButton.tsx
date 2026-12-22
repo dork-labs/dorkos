@@ -17,7 +17,7 @@ export function ManageButton({
   const count = useOpenReportCount(memberRole === 'owner' || memberRole === 'admin');
   return (
     <Button
-      variant="outline"
+      variant="secondary"
       aria-label={count > 0 ? `Manage, ${openReportLabel(count)} flagged` : 'Manage'}
       onClick={onOpen}
     >

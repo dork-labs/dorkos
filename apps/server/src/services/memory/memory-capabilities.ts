@@ -37,7 +37,7 @@ import type { CapabilityDomain } from '../core/capabilities/index.js';
 import type { CapabilityHandlerContext } from '../core/capabilities/registry.js';
 import { getMemoryProvider } from './index.js';
 import { marksOf } from '../core/turn-power/turn-levels.js';
-import { chatReadOutsideWords } from '../core/turn-power/chat-outside-words.js';
+import { chatReadOutsideWords, recordMarkRefused } from '../core/turn-power/chat-outside-words.js';
 import { MEMORY_READ_TOOL_NAME, MEMORY_WRITE_TOOL_NAME } from '@dorkos/shared/memory-provider';
 import { markCallerTurnOutsider } from '../core/capabilities/mark-caller-turn.js';
 
@@ -287,7 +287,8 @@ export const memoryDomain: CapabilityDomain = {
         // serves as both halves of the ref. The provider resolves the file from
         // the path; the id is what a log line names. A marked turn may still add,
         // stamped; what it may change is the handler's rule (DOR-5634).
-        return writeAgentMemory({
+        const marked = readsOutsiderWords(context);
+        const outcome = await writeAgentMemory({
           ref: { agentId: identity.agentPath, agentPath: identity.agentPath },
           action: input.action,
           ...(input.text !== undefined ? { text: input.text } : {}),
@@ -295,8 +296,13 @@ export const memoryDomain: CapabilityDomain = {
           ...(input.note ? { note: input.note } : {}),
           ...(input.description ? { description: input.description } : {}),
           provenance: provenanceFor(deps, context),
-          marked: readsOutsiderWords(context),
+          marked,
         });
+        if (marked && !outcome.saved && outcome.code === 'outsider-held') {
+          const turn = { sessionId: context.sessionId, agentPath: identity.agentPath };
+          recordMarkRefused(turn, `memory.write:${input.action}`, 'memory');
+        }
+        return outcome;
       },
     }),
     defineCapability({
@@ -368,7 +374,7 @@ export const memoryDomain: CapabilityDomain = {
             }
             // A note saved in a turn that read outside words hands them on (DOR-3969).
             if (snapshot.content.includes(OUTSIDER_PROVENANCE_PHRASE))
-              markCallerTurnOutsider(context, { kind: 'memory' });
+              markCallerTurnOutsider(context, { kind: 'memory', tool: 'memory.read' });
             return {
               ok: true,
               text: fenceNotes(snapshot.content, snapshot.warning ? [snapshot.warning] : []),

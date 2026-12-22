@@ -16,7 +16,7 @@ import type { TelemetryEventInput } from '@dorkos/shared/telemetry-events';
 import { FakeConnectorProvider } from '@dorkos/test-utils';
 import { ConnectorAuthenticationFlowService } from '../resources/authentication-flow-service.js';
 import { ConnectorLifecycleService } from '../resources/lifecycle-service.js';
-import { recordAccessLevel } from '../execution/access-levels.js';
+import { recordAccessLevel, type AccessLevelSubject } from '../execution/access-levels.js';
 import { ConnectorRegistry } from '../registry.js';
 import { setProductEventSink } from '../../../lib/telemetry-events/product-events.js';
 
@@ -51,12 +51,16 @@ describe('connection usage events', () => {
       .run();
   }
 
-  /** Set every agent's level on a connection, as a grant change does. */
-  async function setLevel(connectionId: string, level: ConnectorAccessLevel | undefined) {
+  /** Set one subject's level on a connection (every agent by default), as a grant change does. */
+  async function setLevel(
+    connectionId: string,
+    level: ConnectorAccessLevel | undefined,
+    subject: AccessLevelSubject = { kind: 'every_agent' }
+  ) {
     db.transaction((tx) =>
       recordAccessLevel(tx, {
         connectionId,
-        subject: { kind: 'every_agent' },
+        subject,
         level,
         createdBy: 'owner-a',
         now: NOW,
@@ -111,6 +115,20 @@ describe('connection usage events', () => {
       ).toThrow('a later step failed');
       await Promise.resolve();
       expect(events).toEqual([]);
+    });
+
+    // DOR-5723: only a level counts. Every grant writer goes through
+    // recordAccessLevel, and a choice of exact actions arrives as no level, so
+    // this pins the one place a grant is reported.
+    it('reports a level given to one agent, but not exact actions', async () => {
+      const agent = { kind: 'agent', agentId: 'agent-a' } as const;
+      await setLevel(GITHUB, undefined, agent);
+      expect(events).toEqual([]);
+
+      await setLevel(GITHUB, 'read', agent);
+      expect(events).toEqual([
+        { event: 'connection_granted', properties: { app: 'github', level: 'read' } },
+      ]);
     });
 
     it('names an app off the fixed list as other', async () => {

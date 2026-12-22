@@ -316,7 +316,7 @@ function executionCapability(
         // A write's answer is that app's text too (DOR-5646): the connection the preflight
         // verified, never the one the arguments name. A destructive call keeps its generic mark.
         if (classification !== 'destructive') {
-          markCallerTurnOutsider(context, { kind: 'connector', connectionId });
+          markCallerTurnOutsider(context, { kind: 'connector', connectionId, tool: id });
         }
       }
     },
@@ -371,16 +371,19 @@ const listGrantedOperations = defineCapability({
       const listed = withOperationSpending(
         await connectorDeps.access.listRuntimeOperations(principal, input.connectionId)
       );
-      markListedOperations(context, input.connectionId, listed.connectionId);
       // An empty list is refused above, so the first action names the app.
       const toolkit = listed.operations[0]?.toolkit;
+      markListedOperations(context, input.connectionId, listed.connectionId, toolkit);
       if (!toolkit) return listed;
       const note =
         connectorDeps.operationsNote?.(principal.claims.agentId, input.connectionId, toolkit) ??
         outsideLevelsListNote(toolkit, false);
       return { ...listed, note };
     } catch (error) {
-      markCallerTurnOutsider(context, { kind: 'dorkos-tool' });
+      markCallerTurnOutsider(context, {
+        kind: 'dorkos-tool',
+        tool: 'connectors.list_granted_operations',
+      });
       return accessError(error);
     }
   },
@@ -394,11 +397,15 @@ const listGrantedOperations = defineCapability({
 function markListedOperations(
   context: Parameters<typeof markCallerTurnOutsider>[0],
   asked: string,
-  answered: string
+  answered: string,
+  toolkit: string | undefined
 ): void {
+  const tool = 'connectors.list_granted_operations';
   markCallerTurnOutsider(
     context,
-    answered === asked ? { kind: 'connector', connectionId: answered } : { kind: 'dorkos-tool' }
+    answered === asked
+      ? { kind: 'connector', connectionId: answered, tool, ...(toolkit ? { toolkit } : {}) }
+      : { kind: 'dorkos-tool', tool }
   );
 }
 
@@ -494,7 +501,12 @@ export const connectorExecutionDomain: CapabilityDomain = {
     defineCapability(
       linearQueryCapabilitySpec({
         markRead: (context, connectionId) =>
-          markCallerTurnOutsider(context, { kind: 'connector', connectionId }),
+          markCallerTurnOutsider(context, {
+            kind: 'connector',
+            connectionId,
+            toolkit: 'linear',
+            tool: 'linear-query',
+          }),
       })
     ),
   ],

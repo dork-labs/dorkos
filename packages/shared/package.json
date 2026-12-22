@@ -157,6 +157,10 @@
       "types": "./src/error-report.ts",
       "default": "./dist/error-report.js"
     },
+    "./error-rate-limit": {
+      "types": "./src/error-rate-limit.ts",
+      "default": "./dist/error-rate-limit.js"
+    },
     "./chat-links": {
       "types": "./src/chat-links.ts",
       "default": "./dist/chat-links.js"
@@ -225,6 +229,18 @@
       "types": "./src/telemetry-destinations.ts",
       "default": "./dist/telemetry-destinations.js"
     },
+    "./telemetry-drop-record": {
+      "types": "./src/telemetry-drop-record.ts",
+      "default": "./dist/telemetry-drop-record.js"
+    },
+    "./telemetry-forget": {
+      "types": "./src/telemetry-forget.ts",
+      "default": "./dist/telemetry-forget.js"
+    },
+    "./telemetry-account-link": {
+      "types": "./src/telemetry-account-link.ts",
+      "default": "./dist/telemetry-account-link.js"
+    },
     "./telemetry-registry": {
       "types": "./src/telemetry-registry.ts",
       "default": "./dist/telemetry-registry.js"
@@ -232,6 +248,14 @@
     "./telemetry-snapshot": {
       "types": "./src/telemetry-snapshot.ts",
       "default": "./dist/telemetry-snapshot.js"
+    },
+    "./telemetry-group-identify": {
+      "types": "./src/telemetry-group-identify.ts",
+      "default": "./dist/telemetry-group-identify.js"
+    },
+    "./telemetry-envelope": {
+      "types": "./src/telemetry-envelope.ts",
+      "default": "./dist/telemetry-envelope.js"
     },
     "./heartbeat-telemetry": {
       "types": "./src/heartbeat-telemetry.ts",

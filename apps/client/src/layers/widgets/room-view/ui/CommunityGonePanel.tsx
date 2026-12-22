@@ -144,7 +144,7 @@ export function CommunityGonePanel({ connection, onRemoved }: CommunityGonePanel
       </span>
       <div className="flex flex-wrap items-center justify-center gap-2">
         {drafts.length > 0 && (
-          <Button variant="outline" onClick={() => void copy(drafts.join('\n\n'))}>
+          <Button variant="secondary" onClick={() => void copy(drafts.join('\n\n'))}>
             {copied
               ? 'Copied'
               : failed
@@ -154,7 +154,7 @@ export function CommunityGonePanel({ connection, onRemoved }: CommunityGonePanel
                   : 'Copy your drafts'}
           </Button>
         )}
-        <Button variant={deleted ? 'outline' : 'destructive'} onClick={() => setConfirming(true)}>
+        <Button variant={deleted ? 'secondary' : 'destructive'} onClick={() => setConfirming(true)}>
           {deleted ? 'Remove from DorkOS' : 'Remove local copy'}
         </Button>
       </div>

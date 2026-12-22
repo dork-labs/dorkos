@@ -109,6 +109,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const args = process.argv.slice(2);
   const keepLinked = args[0] === '--keep-linked';
   const email = keepLinked ? args[1] : args[0];
+  // eslint-disable-next-line no-restricted-syntax -- an operator command: it needs only the database address, not the server's whole settings
   const databaseUrl = process.env.COMMUNITY_DATABASE_URL;
   if (!email || args.length !== (keepLinked ? 2 : 1) || !databaseUrl || process.stdin.isTTY) {
     process.stderr.write(

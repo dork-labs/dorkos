@@ -15,12 +15,19 @@
  * Shared by the server's `CloudLinkManager` and the `dorkos cloud` CLI so both
  * link paths evaluate the opt-in identically. Kept out of the pure device-flow
  * HTTP client (`cloud-link-client.ts`) because it reads the on-disk per-install
- * id file via {@link getOrCreateInstanceId}.
+ * id file via {@link getOrCreateTelemetryId}.
  *
  * @module services/core/auth/link-telemetry
  */
 import { resolveTelemetryConsent, type TelemetryEnv } from '@dorkos/shared/telemetry-consent';
-import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
+import {
+  getOrCreateTelemetryId,
+  noteLinkCarriesNoTelemetryId,
+  noteLinkCarriesTelemetryId,
+} from '../../../lib/identity/telemetry-id.js';
+
+// The CLI's `dorkos cloud login` finishes its link through here once its key is saved.
+export { completeAccountLink } from '../../../lib/identity/telemetry-id.js';
 
 /**
  * Resolve the telemetry instance id to include in the link descriptor, or
@@ -40,8 +47,15 @@ export async function resolveLinkTelemetryInstanceId(args: {
 }): Promise<string | undefined> {
   // Env kill switch beats the opt-in: when either disable var is set,
   // resolveTelemetryConsent returns false no matter the flag.
-  if (!resolveTelemetryConsent(args.linkAnalyticsToAccount, args.env)) return undefined;
-  return getOrCreateInstanceId(args.dorkHome);
+  if (!resolveTelemetryConsent(args.linkAnalyticsToAccount, args.env)) {
+    // This link sends no id, so its completion marks none and lifts no held yes (DOR-5723).
+    await noteLinkCarriesNoTelemetryId(args.dorkHome);
+    return undefined;
+  }
+  const id = await getOrCreateTelemetryId(args.dorkHome);
+  // dorkos.ai merges this id once the link completes; the linked marker waits for the key save.
+  await noteLinkCarriesTelemetryId(args.dorkHome, id);
+  return id;
 }
 
 /**
@@ -49,7 +63,9 @@ export async function resolveLinkTelemetryInstanceId(args: {
  * when the account link is in force (`resolveAccountLinkConsent`), no env kill
  * switch is set, AND the computer is linked to an account right now. The usage
  * reporter calls it on every send and marks each event
- * `$process_person_profile: false` while it is false (DOR-4989).
+ * `$process_person_profile: false` while it is false (DOR-4989). The reporter
+ * also requires that the id it sends is the one a link carried
+ * (`telemetryIdLinkedAs`, DOR-5723), since a link made with usage off sent none.
  *
  * @param args.linkAnalyticsToAccount - The account link in force, from `resolveAccountLinkConsent`.
  * @param args.env - The env record to read the kill switches from.

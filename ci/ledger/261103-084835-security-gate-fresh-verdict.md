@@ -2,7 +2,7 @@
 id: 261103-084835
 title: security-gate waits for main's fresh verdict on PRs into main, so a first run after a label stops going red
 kind: hygiene
-status: proposed
+status: reverted
 actor: agent
 gates:
   - wf.security-gate.security-gate
@@ -26,3 +26,5 @@ The gate and `security-review-initialize` start on the same label event. The gat
 First runs that go red after a label and pass on rerun go from most of them to 0 over the 14 days after merge. Security reads it from the run list; no collector metric covers it yet.
 
 Revert if a labelled PR into main times out at 90s with a verdict that did run, or if a PR passes on a status older than its last label change.
+
+Retired 2026-12-19 with the workflow it changed (ledger 261219-225240): pr-gates is Security's only check.

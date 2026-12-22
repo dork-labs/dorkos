@@ -65,7 +65,7 @@ export function CloudLinkInline({ origin }: CloudLinkInlineProps) {
           <p className="text-sm">{recovery.title}</p>
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             onClick={() => void link.restart()}
             disabled={link.starting}
           >

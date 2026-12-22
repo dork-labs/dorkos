@@ -40,6 +40,8 @@ export const HELD_WRITES = new Set([
   // replacing an MCP server every agent gets, DOR-4978): their 428 is added here too.
   'put /api/heartbeats/triage-credits',
   'post /api/mcp-servers',
+  // A person's undo of a package update (DOR-4852).
+  'post /api/marketplace/packages/{name}/reversal',
   'put /api/mcp-servers/{name}',
   // Letting more agents run one of them holds mid-write (`routes/mcp-servers.ts`).
   'patch /api/mcp-servers/{name}',
@@ -47,6 +49,8 @@ export const HELD_WRITES = new Set([
   'post /api/telemetry-destinations',
   'patch /api/telemetry-destinations/{id}',
   'put /api/telemetry-destinations/built-in',
+  // Turning a stored "no" to linking usage data back on (DOR-5723).
+  'put /api/telemetry-account-link',
   // Making a program, and giving one more (DOR-5313).
   'post /api/programs',
   'patch /api/programs/{programId}',

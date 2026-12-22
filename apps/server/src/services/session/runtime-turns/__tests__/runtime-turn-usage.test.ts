@@ -30,7 +30,10 @@ beforeEach(() => {
   setProductEventSink((event) => sent.push(event));
   setTurnFactsSink({
     report: (fact) => void facts.push(fact),
-    dispatcher: { anyStopAsked: () => stopOnRun } as unknown as TurnFactsSink['dispatcher'],
+    dispatcher: {
+      anyStopAsked: () => stopOnRun,
+      stopMark: () => 0,
+    } as unknown as TurnFactsSink['dispatcher'],
   });
 });
 

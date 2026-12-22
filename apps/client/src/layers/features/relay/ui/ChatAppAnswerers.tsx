@@ -120,7 +120,7 @@ export function ChatAppAnswerers({
     }
   }
 
-  const picker = (label: string, variant: 'default' | 'outline' | 'ghost') => (
+  const picker = (label: string, variant: 'primary' | 'secondary' | 'ghost') => (
     <QuickBindingPopover
       adapterId={instance.id}
       onQuickBind={quickBind}
@@ -143,7 +143,7 @@ export function ChatAppAnswerers({
           <p className="text-muted-foreground text-sm">
             No agent answers yet. Messages wait until you pick one.
           </p>
-          {picker('Pick who answers', emphasizePick ? 'default' : 'outline')}
+          {picker('Pick who answers', emphasizePick ? 'primary' : 'secondary')}
         </div>
       ) : (
         <>

@@ -43,6 +43,7 @@ import {
   type TelemetryChannel,
   type TelemetryRegistryName,
 } from '@dorkos/shared/telemetry-registry';
+import type { TelemetryInstallFacts } from '@dorkos/shared/telemetry-envelope';
 
 import { env } from '../../../env.js';
 import { logger } from '../../../lib/logger.js';
@@ -84,6 +85,33 @@ let installedConsentReader: TelemetryConsentReader | null = null;
  */
 export function setTelemetryConsentReader(reader: TelemetryConsentReader | null): void {
   installedConsentReader = reader;
+}
+
+let installedInstallFacts: TelemetryInstallFacts | null = null;
+
+/**
+ * Install the operating system and install kind every enveloped event is
+ * stamped with (DOR-5730). Called once, by the startup step, from
+ * `process.platform` and the install-channel detection. Until it is called,
+ * events go without them.
+ *
+ * @param facts - The two install facts; `null` removes them.
+ */
+export function setTelemetryInstallFacts(facts: TelemetryInstallFacts | null): void {
+  installedInstallFacts = facts;
+}
+
+/**
+ * An enveloped event with this server's own install facts, and never the
+ * sender's: any `installOs`/`installChannel` it arrived with is dropped first,
+ * so a value relayed from a browser never leaves.
+ */
+function withInstallFacts(payload: unknown, facts: TelemetryInstallFacts | null): unknown {
+  if (payload == null || typeof payload !== 'object' || Array.isArray(payload)) return payload;
+  const { installOs: _os, installChannel: _channel, ...rest } = payload as Record<string, unknown>;
+  return facts
+    ? { ...rest, installOs: facts.installOs, installChannel: facts.installChannel }
+    : rest;
 }
 
 /** The live consent reader of each channel, named as the startup step names them. */
@@ -184,6 +212,8 @@ export interface TelemetryDispatchDeps {
   readonly readConsent?: TelemetryConsentReader;
   /** The owner's destinations; the installed source by default. */
   readonly readDestinations?: TelemetryDestinationSource;
+  /** The install facts stamped on enveloped events; the installed ones by default. */
+  readonly readInstallFacts?: () => TelemetryInstallFacts | null;
   /** `fetch`; the global by default. */
   readonly fetchImpl?: typeof fetch;
   /** The clock, for timestamps on payloads that carry none. */
@@ -254,6 +284,7 @@ export function createTelemetryDispatch(deps: TelemetryDispatchDeps = {}): Deliv
     deps.readDestinations ??
     (() => (installedDestinationSource ?? (async () => NO_OWN_DESTINATIONS))());
   const now = deps.now ?? (() => new Date());
+  const readInstallFacts = deps.readInstallFacts ?? (() => installedInstallFacts);
   const timeoutMs = deps.timeoutMs ?? TELEMETRY_SEND_TIMEOUT_MS;
   const warn = deps.warn ?? warnOnce;
   const writeDebug = deps.writeDebug ?? ((text: string) => void process.stderr.write(text));
@@ -286,7 +317,9 @@ export function createTelemetryDispatch(deps: TelemetryDispatchDeps = {}): Deliv
 
       const consent = new Map<TelemetryChannel, boolean>();
       const items: CheckedTelemetry[] = [];
-      for (const payload of payloads) {
+      const facts = kind === 'events' ? readInstallFacts() : null;
+      for (const sent of payloads) {
+        const payload = kind === 'events' ? withInstallFacts(sent, facts) : sent;
         const name = nameFor(kind, payload);
         if (name === null) {
           if (debug) printDrop(`an unlisted ${kind} payload`)(['(no registry entry)']);

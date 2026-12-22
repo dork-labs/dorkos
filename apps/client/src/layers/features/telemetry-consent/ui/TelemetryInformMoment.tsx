@@ -70,7 +70,7 @@ export function TelemetryInformMoment({ onClose, linkTurnedOff }: TelemetryInfor
           <span aria-hidden />
         )}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="outline" size="sm" onClick={turnOff} disabled={updateConfig.isPending}>
+          <Button variant="secondary" size="sm" onClick={turnOff} disabled={updateConfig.isPending}>
             Turn off sharing
           </Button>
           <Button size="sm" onClick={onClose} disabled={updateConfig.isPending}>

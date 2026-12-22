@@ -12,11 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InstallTelemetryEventSchema } from '@dorkos/shared/marketplace-install-telemetry';
 import { buildExceptionEvent } from '@dorkos/shared/error-report';
-import {
-  AiGenerationEventSchema,
-  ExceptionEventSchema,
-  TelemetryEventBatchSchema,
-} from '@dorkos/shared/telemetry-events';
+import { ExceptionEventSchema, TelemetryEventBatchSchema } from '@dorkos/shared/telemetry-events';
+import { parseTelemetryPayload } from '@dorkos/shared/telemetry-registry';
 import {
   AI_METADATA_PAYLOAD_EXAMPLE,
   ERROR_REPORT_PAYLOAD_EXAMPLE,
@@ -159,7 +156,7 @@ describe('consent preview examples match the real senders', () => {
     }
   });
 
-  it('the AI run summary example has exactly the fields a finished turn sends', async () => {
+  it('the AI run summary example has exactly the events and fields a sampled turn sends', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
     registerAiMetadataReporter({
       enabled: true,
@@ -171,8 +168,8 @@ describe('consent preview examples match the real senders', () => {
         readConsent: () => true,
         fetchImpl: fetchImpl as unknown as typeof fetch,
       }),
-      // The example is an unsampled turn: its one `$ai_generation`.
-      traceSampleRate: 0,
+      // The example is a sampled turn with one tool call: trace, generation, span.
+      traceSampleRate: 1,
     });
 
     reportAiTurn({
@@ -183,17 +180,20 @@ describe('consent preview examples match the real senders', () => {
       latencyMs: 900,
       costUsd: 0.01,
       failed: false,
-      toolCalls: [],
+      toolCalls: [{ kind: 'read', latencyMs: 300, isError: false }],
     });
     await flushAiMetadata();
     await shutdownAiMetadataReporter();
 
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     const [, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
-    const sent: unknown = JSON.parse(init.body as string);
-    expect(keyPaths(AI_METADATA_PAYLOAD_EXAMPLE)).toEqual(keyPaths(sent));
+    const sent = JSON.parse(init.body as string) as { events: { event: string }[] };
+    // Event by event, since `keyPaths` reads only an array's first item.
+    const shape = (events: readonly { event: string }[]) =>
+      events.map((event) => [event.event, keyPaths(event)]);
+    expect(shape(AI_METADATA_PAYLOAD_EXAMPLE.events)).toEqual(shape(sent.events));
     for (const event of AI_METADATA_PAYLOAD_EXAMPLE.events) {
-      expect(AiGenerationEventSchema.safeParse(event).success).toBe(true);
+      expect(parseTelemetryPayload(event.event, event)).not.toBeNull();
     }
   });
 });

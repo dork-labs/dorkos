@@ -49,6 +49,11 @@ import {
   TELEMETRY_RUNTIMES,
   TelemetryChoiceMadeProperties,
 } from './telemetry-product-events.js';
+import { TELEMETRY_ENVELOPE_FIELDS } from './telemetry-envelope.js';
+import { TELEMETRY_MODEL_ID_PATTERN } from './telemetry-model-id.js';
+/** The envelope fields live in `./telemetry-envelope`; re-exported for the event modules. */
+export { TELEMETRY_ENVELOPE_FIELDS } from './telemetry-envelope.js';
+import { refuseLooseInstallGroup, SEND_TIME_USAGE_FIELDS } from './telemetry-install-group.js';
 import {
   WorkspaceSnapshotProperties,
   WorkspaceSnapshotWireProperties,
@@ -149,42 +154,27 @@ export const FirstRunCompletedProperties = z
 export const InstanceActiveProperties = z.object({}).strict();
 
 /**
- * The shared wire-envelope fields every event carries. `distinctId` is the
- * anonymous per-install `instanceId` (a UUID, not a user id); `timestamp` is an
- * ISO-8601 instant captured when the event occurred; `dorkosVersion` is the
- * emitting build.
+ * One usage event's wire member from its finished wire properties, with the
+ * envelope, strict at both levels. `$groups` may only name the event's own
+ * install, and never beside `$process_person_profile` (DOR-5009).
  */
-export const TELEMETRY_ENVELOPE_FIELDS = {
-  distinctId: z.string().uuid().max(MAX_STRING_LEN),
-  timestamp: z.string().datetime().max(MAX_STRING_LEN),
-  dorkosVersion: z.string().min(1).max(MAX_STRING_LEN),
-};
-
-/**
- * The one property the usage reporter adds to every event at send time
- * (DOR-4989): `$process_person_profile: false` tells PostHog not to build a
- * person profile for the event, so anonymous usage stays anonymous, like the
- * crash and AI-run events. The reporter leaves it out only when this computer is
- * linked to an account AND `telemetry.linkAnalyticsToAccount` is on. Producers
- * never set it: {@link TelemetryEventInputSchema} does not accept it.
- */
-const sendTimeUsageFields = {
-  $process_person_profile: z.literal(false).optional(),
-};
+function wireMember<E extends string, W extends z.ZodType>(event: E, properties: W) {
+  return z
+    .strictObject({ event: z.literal(event), properties, ...TELEMETRY_ENVELOPE_FIELDS })
+    .superRefine(refuseLooseInstallGroup);
+}
 
 /**
  * One usage event's wire member: its name, its properties plus the send-time
- * field, and the envelope, strict at both levels.
+ * fields (`SEND_TIME_USAGE_FIELDS`: `$process_person_profile` unlinked, or
+ * `$groups` linked), and the envelope. Producers never set the send-time
+ * fields: {@link TelemetryEventInputSchema} does not accept them.
  */
 function usageWire<E extends string, P extends z.ZodRawShape>(
   event: E,
   properties: z.ZodObject<P>
 ) {
-  return z.strictObject({
-    event: z.literal(event),
-    properties: properties.extend(sendTimeUsageFields).strict(),
-    ...TELEMETRY_ENVELOPE_FIELDS,
-  });
+  return wireMember(event, properties.extend(SEND_TIME_USAGE_FIELDS).strict());
 }
 
 /** One usage event's caller-supplied member: its name and its properties. */
@@ -201,42 +191,13 @@ function usageInput<E extends string, P extends z.ZodRawShape>(
  * levels: unknown envelope keys and unknown property keys are both rejected.
  */
 export const TelemetryEventSchema = z.discriminatedUnion('event', [
-  z
-    .object({
-      event: z.literal('app_started'),
-      properties: AppStartedProperties.extend(sendTimeUsageFields).strict(),
-      ...TELEMETRY_ENVELOPE_FIELDS,
-    })
-    .strict(),
-  z
-    .object({
-      event: z.literal('session_created'),
-      properties: SessionCreatedProperties.extend(sendTimeUsageFields).strict(),
-      ...TELEMETRY_ENVELOPE_FIELDS,
-    })
-    .strict(),
-  z
-    .object({
-      event: z.literal('first_run_completed'),
-      properties: FirstRunCompletedProperties.extend(sendTimeUsageFields).strict(),
-      ...TELEMETRY_ENVELOPE_FIELDS,
-    })
-    .strict(),
-  z
-    .object({
-      event: z.literal('instance_active'),
-      properties: InstanceActiveProperties.extend(sendTimeUsageFields).strict(),
-      ...TELEMETRY_ENVELOPE_FIELDS,
-    })
-    .strict(),
-  // Its own send-time fields: `$process_person_profile` or, linked, a `$set` (DOR-5072).
-  z
-    .object({
-      event: z.literal('workspace_snapshot'),
-      properties: WorkspaceSnapshotWireProperties,
-      ...TELEMETRY_ENVELOPE_FIELDS,
-    })
-    .strict(),
+  usageWire('app_started', AppStartedProperties),
+  usageWire('session_created', SessionCreatedProperties),
+  usageWire('first_run_completed', FirstRunCompletedProperties),
+  usageWire('instance_active', InstanceActiveProperties),
+  // Its own send-time fields: `$process_person_profile` or, linked, `$groups`
+  // and a `$set` (DOR-5072).
+  wireMember('workspace_snapshot', WorkspaceSnapshotWireProperties),
   // The core product events (DOR-5002), `./telemetry-product-events`.
   usageWire('app_updated', AppUpdatedProperties),
   usageWire('onboarding_step_completed', OnboardingStepCompletedProperties),
@@ -1096,12 +1057,6 @@ export type ExceptionEvent = z.infer<typeof ExceptionEventSchema>;
 // ===========================================================================
 
 /**
- * The runtime ids an `$ai_generation` event may name as `$ai_provider`. A turn
- * from any other runtime (the test runtime, say) is dropped, never sent.
- */
-export const AI_PROVIDER_RUNTIMES = ['claude-code', 'codex', 'opencode', 'doe'] as const;
-
-/**
  * Strict allowlist of a `$ai_generation` event's properties — metadata only.
  * Every field is a model name, a coarse provider id, a token count, a duration,
  * or a cost; there is NO key a prompt, a path, or any content could ride on.
@@ -1113,8 +1068,8 @@ export const AI_PROVIDER_RUNTIMES = ['claude-code', 'codex', 'opencode', 'doe'] 
  *     never derived from content). PostHog requires it on every AI event.
  *   - `$ai_parent_id`: on a sampled turn only, the same UUID, so the generation
  *     sits under that turn's `$ai_trace` (`./telemetry-ai-trace`).
- *   - `$ai_provider`: the DorkOS runtime id, one of {@link AI_PROVIDER_RUNTIMES}.
- *   - `$ai_model`: the answering model, when the runtime reports one.
+ *   - `$ai_provider`: the DorkOS runtime id, one of {@link TELEMETRY_RUNTIMES}.
+ *   - `$ai_model`: the answering model when the runtime reports one: a known public model id, or `other`.
  *   - `$ai_input_tokens` / `$ai_output_tokens`: turn totals, when known.
  *   - `$ai_latency`: wall-clock turn duration in SECONDS (PostHog's unit).
  *   - `$ai_total_cost_usd`: the runtime's reported turn cost, when known.
@@ -1126,13 +1081,15 @@ export const AiGenerationEventPropertiesSchema = z
     $ai_trace_id: z.string().uuid().max(MAX_STRING_LEN),
     // On a sampled turn, the trace it hangs under (DOR-5005): the same UUID.
     $ai_parent_id: z.string().uuid().max(MAX_STRING_LEN).optional(),
-    $ai_provider: z.enum(AI_PROVIDER_RUNTIMES),
-    // The one free string here: whatever model id the runtime reports, capped
-    // at 64 characters. Allowed because AI run summaries are a separate opt-in.
-    $ai_model: z.string().min(1).max(MAX_STRING_LEN).optional(),
+    $ai_provider: z.enum(TELEMETRY_RUNTIMES),
+    // A known public model id, or `other` (`./telemetry-model-id`): the sender
+    // maps the raw id with `telemetryModelId`, and the ingest refuses the rest.
+    $ai_model: z.string().min(1).max(MAX_STRING_LEN).regex(TELEMETRY_MODEL_ID_PATTERN).optional(),
     $ai_input_tokens: z.number().int().min(0).optional(),
     $ai_output_tokens: z.number().int().min(0).optional(),
-    $ai_latency: z.number().min(0),
+    // Seconds, at most one day, like `$ai_trace` and `$ai_span`, so one
+    // posted value cannot skew PostHog's charts.
+    $ai_latency: z.number().min(0).max(86_400),
     $ai_total_cost_usd: z.number().min(0).optional(),
     $process_person_profile: z.literal(false),
   })

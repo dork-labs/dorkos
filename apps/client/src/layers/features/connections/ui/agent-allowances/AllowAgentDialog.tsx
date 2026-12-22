@@ -132,7 +132,7 @@ export function AllowAgentDialog({
           )}
         </ResponsiveDialogBody>
         <ResponsiveDialogFooter>
-          <Button variant="outline" onClick={() => close(false)}>
+          <Button variant="secondary" onClick={() => close(false)}>
             Cancel
           </Button>
           <Button

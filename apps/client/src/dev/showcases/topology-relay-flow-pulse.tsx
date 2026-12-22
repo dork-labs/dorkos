@@ -123,16 +123,16 @@ export function RelayFlowPulseDemo() {
     <div className="flex flex-col gap-3">
       <PulseCanvas />
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="outline" onClick={pulseEdgeA}>
+        <Button size="sm" variant="secondary" onClick={pulseEdgeA}>
           Pulse edge A
         </Button>
-        <Button size="sm" variant="outline" onClick={pulseEdgeB}>
+        <Button size="sm" variant="secondary" onClick={pulseEdgeB}>
           Pulse edge B
         </Button>
-        <Button size="sm" variant="outline" onClick={pulseBoth}>
+        <Button size="sm" variant="secondary" onClick={pulseBoth}>
           Pulse both (cross-edge concurrency)
         </Button>
-        <Button size="sm" variant="outline" onClick={burstEdgeA}>
+        <Button size="sm" variant="secondary" onClick={burstEdgeA}>
           Burst edge A ×5 (coalescing)
         </Button>
         {burstCount > 0 && (

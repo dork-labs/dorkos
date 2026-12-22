@@ -131,7 +131,7 @@ export function SeatManagement() {
                   <Badge>{seat.status}</Badge>
                   {seat.status === 'assigned' ? (
                     <Button
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
                       disabled={release.isPending}
                       onClick={() => void onRelease(seat.id)}

@@ -244,3 +244,53 @@ describe('the trace schemas refuse content', () => {
     expect(schema.safeParse(titled).success).toBe(false);
   });
 });
+
+describe('batching by events (DOR-5723)', () => {
+  it('takes whole turns up to 100 events per flush, one POST each, well under the ingest caps', async () => {
+    // Fails if a flush takes 100 turns (160 events, two POSTs) instead of 100 events.
+    register();
+    for (let i = 0; i < 40; i += 1) reportAiTurn(turn());
+
+    await flushAiMetadata();
+    expect(deliver).toHaveBeenCalledTimes(1);
+    const first = deliver.mock.calls[0]![1] as SentEvent[];
+    expect(first).toHaveLength(100);
+    // 25 whole turns: every trace has its generation and both spans.
+    expect(first.filter((e) => e.event === '$ai_trace')).toHaveLength(25);
+    // The ingest reads 100 events and sets no body cap below its host's 4.5 MB.
+    expect(Buffer.byteLength(JSON.stringify({ events: first }))).toBeLessThan(64 * 1024);
+
+    await flushAiMetadata();
+    expect(deliver).toHaveBeenCalledTimes(2);
+    expect(deliver.mock.calls[1]![1]).toHaveLength(60);
+  });
+
+  it('splits one turn over 100 events across POSTs, none over the ingest cap', async () => {
+    // The fold keeps at most 100 tool calls, so a turn sends at most 102 events.
+    // Fails if a lone big turn goes out as one batch the ingest would cut.
+    register();
+    const toolCalls = Array.from({ length: 100 }, () => ({
+      kind: 'read' as const,
+      isError: false,
+    }));
+    reportAiTurn(turn({ toolCalls }));
+    await flushAiMetadata();
+
+    const batches = deliver.mock.calls.map(([, events]) => (events as SentEvent[]).length);
+    expect(batches).toEqual([100, 2]);
+    expect(named('$ai_generation')).toHaveLength(1);
+    expect(named('$ai_span')).toHaveLength(100);
+  });
+
+  it('caps the queue at 500 events by dropping the oldest turns', async () => {
+    // Fails if the cap counts turns: 450 turns would all stay, 600 events.
+    register();
+    // 50 traced turns (the daily cap) send 4 events each; the 400 after send 1.
+    for (let i = 0; i < 450; i += 1) reportAiTurn(turn());
+    for (let i = 0; i < 10; i += 1) await flushAiMetadata();
+
+    expect(named('$ai_trace')).toHaveLength(25);
+    expect(named('$ai_generation')).toHaveLength(425);
+    expect(sent()).toHaveLength(500);
+  });
+});

@@ -82,10 +82,10 @@ export function TelemetryChoiceMoment({ linkTurnedOff }: TelemetryChoiceMomentPr
         {/* Equal weight: both outline, both the same size, side by side on a
             wide screen and stacked on a phone. */}
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <Button variant="outline" size="sm" onClick={decline} disabled={updateConfig.isPending}>
+          <Button variant="secondary" size="sm" onClick={decline} disabled={updateConfig.isPending}>
             Don’t share
           </Button>
-          <Button variant="outline" size="sm" onClick={share} disabled={updateConfig.isPending}>
+          <Button variant="secondary" size="sm" onClick={share} disabled={updateConfig.isPending}>
             Share
           </Button>
         </div>

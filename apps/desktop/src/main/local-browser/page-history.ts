@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { WebContents } from 'electron';
+import { readDesktopEnv } from '../../env';
 import { isWebLink } from '../window-manager';
 
 /**
@@ -72,7 +73,9 @@ export function isAppAddress(url: string, rules: AddressRules = {}): boolean {
     return known.protocol === target.protocol && portOf(known) === portOf(target);
   });
   if (listed) return true;
-  const own = [process.env.ELECTRON_RENDERER_URL, rules.rendererUrl].filter(Boolean) as string[];
+  const own = [readDesktopEnv().ELECTRON_RENDERER_URL, rules.rendererUrl].filter(
+    Boolean
+  ) as string[];
   return own.some((origin) => {
     let app: URL;
     try {

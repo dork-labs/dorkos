@@ -595,7 +595,7 @@ export function PackageDetailSheet() {
 
               {refused ? null : isInstalled ? (
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   disabled={uninstall.isPending}
                   onClick={() => requestInstall(pkg)}
                   className="flex-1"

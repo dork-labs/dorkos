@@ -296,7 +296,7 @@ export function LocalBrowserPanel({
       {readFailed && readCode !== 'operator_only' && readCode !== 'owner_only' && (
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           onClick={() => {
             void query.refetch();
             void capabilityQuery.refetch();
@@ -428,7 +428,7 @@ export function LocalBrowserPanel({
           {opening && (
             <Button
               size="sm"
-              variant="outline"
+              variant="secondary"
               onClick={(event) => {
                 rememberFocus(event.currentTarget);
                 void cancelOpening();

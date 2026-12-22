@@ -46,7 +46,7 @@ chmod +x "$tmp/gh"
 REPO=example-org/example-repo
 SHA=$(printf 'a%.0s' {1..40})
 T0=1796724000 # a fixed "now", 2026-12-08T09:20:00Z
-GATES='["security-gate","security-review-request","pr-gates","not-held","release-window"]'
+GATES='["pr-gates","not-held","release-window"]'
 at() { jq -nr --argjson now "${2:-$T0}" --argjson m "$1" '$now - $m * 60 | todate'; }
 
 # A quiet repository with one PR (#12, same repo, mergeable) whose head was
@@ -106,16 +106,16 @@ check 'a hostile stuck run is cleaned the same way, and a bad time is not printe
   "1|stuck: xrm -rf  curl evil on push queued since $(at 90) (link withheld)" "$rc|$out"
 
 reset
-ran '["security-gate","pr-gates","not-held","release-window"]'
+ran '["pr-gates","not-held"]'
 run
 check 'a gate that never ran on a head pushed in the window is named' \
-  '1|never ran: #12 at aaaaaaa has no run of security-review-request' "$rc|$out"
+  '1|never ran: #12 at aaaaaaa has no run of release-window' "$rc|$out"
 
 reset
 ran "$GATES" startup_failure
 run
 check 'a startup_failure is not a start' \
-  '1|never ran: #12 at aaaaaaa has no run of security-gate, security-review-request, pr-gates, not-held, release-window' "$rc|$out"
+  '1|never ran: #12 at aaaaaaa has no run of pr-gates, not-held, release-window' "$rc|$out"
 
 reset
 ran '[]'
@@ -135,7 +135,7 @@ echo '[]' >"$tmp/fx/activity.json"
 echo "{\"commit\": {\"committer\": {\"date\": \"$(at 30)\"}}}" >"$tmp/fx/commit.json"
 run
 check 'no activity entry: the commit date stands in for the push' \
-  '1|never ran: #12 at aaaaaaa has no run of security-gate, security-review-request, pr-gates, not-held, release-window' "$rc|$out"
+  '1|never ran: #12 at aaaaaaa has no run of pr-gates, not-held, release-window' "$rc|$out"
 
 reset
 ran '[]'
@@ -172,7 +172,7 @@ run
 check 'a heal alone: one healed line, exit 3' "3|$HEALED" "$rc|$out"
 
 reset
-superseded 100 '["security-gate","pr-gates"]'
+superseded 100 '["pr-gates"]'
 run
 check 'a head missing only some gates heals too' "3|$HEALED" "$rc|$out"
 
@@ -189,7 +189,7 @@ superseded 100 '[]'
 ran '[]'
 run
 check 'a superseded head whose new head has no runs is a never-ran problem, not a heal' \
-  '1|never ran: #12 at aaaaaaa has no run of security-gate, security-review-request, pr-gates, not-held, release-window' "$rc|$out"
+  '1|never ran: #12 at aaaaaaa has no run of pr-gates, not-held, release-window' "$rc|$out"
 
 # The new head pushed before both windows, so only the heal is in question.
 reset
@@ -216,7 +216,7 @@ superseded 100 '[]'
 ran "$GATES" startup_failure
 run
 check 'the old head counts as alerted even with startup_failure runs; the new head only startup_failure: never ran, no heal' \
-  '1|never ran: #12 at aaaaaaa has no run of security-gate, security-review-request, pr-gates, not-held, release-window' "$rc|$out"
+  '1|never ran: #12 at aaaaaaa has no run of pr-gates, not-held, release-window' "$rc|$out"
 
 for endpoint in '*status=startup_failure*' '*status=queued*' '*/pulls\?*' '*/pulls/12' '*/activity\?*' '*head_sha=*'; do
   reset

@@ -24,6 +24,7 @@ import type { AgentPauseTransport } from './transport-agent-pause.js';
 import type { HeartbeatTransport } from './transport-heartbeats.js';
 import type { FeedbackTransport } from './transport-feedback.js';
 import type { UpdateNoticesTransport } from './transport-update-notices.js';
+import type { PackageUndoTransport } from './transport-package-undo.js';
 import type { RemoteAccessTransport } from './transport-remote-access.js';
 import type { ComputerTransport } from './transport-computers.js';
 import type { LocalBrowserTransport } from './transport-local-browser.js';
@@ -51,6 +52,8 @@ import type { ProgramsTransport } from './transport-programs.js';
 import type { ShellCheckTransport } from './transport-shell-check.js';
 import type { TelemetryCardTransport } from './transport-telemetry-card.js';
 import type { TelemetryDestinationsTransport } from './transport-telemetry-destinations.js';
+import type { TelemetryForgetTransport } from './transport-telemetry-forget.js';
+import type { TelemetryAccountLinkTransport } from './transport-telemetry-account-link.js';
 import type { LoadGateTransport } from './transport-load-gate.js';
 import type { QueuedChatTransport } from './transport-queued-chat.js';
 import type { ConnectorSpendingTransport } from './transport-connector-spending.js';
@@ -82,6 +85,7 @@ export interface TransportSlices
     HeartbeatTransport,
     FeedbackTransport,
     UpdateNoticesTransport,
+    PackageUndoTransport,
     RemoteAccessTransport,
     OnboardingTransport,
     ComputerTransport,
@@ -110,6 +114,8 @@ export interface TransportSlices
     ShellCheckTransport,
     TelemetryCardTransport,
     TelemetryDestinationsTransport,
+    TelemetryForgetTransport,
+    TelemetryAccountLinkTransport,
     LoadGateTransport,
     QueuedChatTransport,
     ConnectorSpendingTransport,

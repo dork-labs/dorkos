@@ -4,6 +4,7 @@ import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescrip
 
 import reactConfig from '@dorkos/eslint-config/react';
 import testConfig from '@dorkos/eslint-config/test';
+import envErrors from '@dorkos/eslint-config/env-errors';
 
 import barrel from './eslint-rules/barrel.js';
 import fsd from './eslint-rules/fsd.js';
@@ -44,6 +45,7 @@ export default defineConfig([
   // changes and a real cycle in a real slice is still an error.
   { ignores: ['src/layers/entities/__dag-fixture-*__/**', 'src/layers/*/__slice-fixture-*__/**'] },
   ...reactConfig,
+  ...envErrors,
 
   // `sidebar.tsx` started as upstream shadcn's sidebar block, kept close to it
   // so an upstream fix stays easy to compare and replay — though DOR-1761 gave

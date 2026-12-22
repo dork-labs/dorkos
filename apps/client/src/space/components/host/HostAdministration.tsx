@@ -84,7 +84,7 @@ function OwnerClaimHandoff({ claim }: { claim: Claim }) {
             onFocus={(event) => event.currentTarget.select()}
           />
           <Button
-            variant="outline"
+            variant="secondary"
             className="shrink-0"
             type="button"
             onClick={() => void copyLink()}
@@ -203,7 +203,7 @@ export function HostAdministration() {
               <Notice role="alert" tone="error">
                 {error}
               </Notice>
-              <Button variant="outline" onClick={() => void refresh()}>
+              <Button variant="secondary" onClick={() => void refresh()}>
                 Try again
               </Button>
             </>
@@ -277,7 +277,7 @@ export function HostAdministration() {
                 <option value="closed">Closed</option>
               </select>
             </div>
-            <Button type="submit" variant="default" disabled={busy}>
+            <Button type="submit" variant="primary" disabled={busy}>
               Create space
             </Button>
           </form>
@@ -339,7 +339,7 @@ export function HostAdministration() {
                     <div className="row flex-wrap gap-2">
                       {pending && (
                         <Button
-                          variant="outline"
+                          variant="secondary"
                           disabled={busy}
                           onClick={() =>
                             void perform(async () => {
@@ -357,7 +357,7 @@ export function HostAdministration() {
                       )}
                       {suspendable && (
                         <Button
-                          variant="outline"
+                          variant="secondary"
                           disabled={busy}
                           onClick={() => setConfirmation({ community, action: 'suspend' })}
                         >
@@ -366,7 +366,7 @@ export function HostAdministration() {
                       )}
                       {community.lifecycle === 'suspended' && (
                         <Button
-                          variant="outline"
+                          variant="secondary"
                           disabled={busy}
                           onClick={() =>
                             void perform(
@@ -435,7 +435,7 @@ export function HostAdministration() {
                             }
                           />
                           <Button
-                            variant="outline"
+                            variant="secondary"
                             disabled={busy || !revokeGrantId[community.id]}
                             onClick={() =>
                               void perform(
@@ -486,7 +486,7 @@ export function HostAdministration() {
               : 'This permanently removes the empty space. It only succeeds after every owner claim is revoked.'}
           </p>
           <div className="row justify-end gap-2">
-            <Button variant="outline" onClick={() => setConfirmation(null)}>
+            <Button variant="secondary" onClick={() => setConfirmation(null)}>
               Cancel
             </Button>
             <Button

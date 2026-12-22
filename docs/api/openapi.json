@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DorkOS API",
-    "version": "0.155.0",
+    "version": "0.158.1",
     "description": "The DorkOS server's HTTP and SSE API: sessions, agents, rooms, connections and the rest of the app, served on this computer. From this computer, an operation that takes the sign-in cookie or a personal API key needs neither while \"Ask for a password on this computer too\" is off, which is how DorkOS installs (`dorkos auth enable` turns it on). A request from another device always needs one. A call that another computer relays here is refused, and on a hub the owner signs in with their DorkOS account."
   },
   "servers": [
@@ -19297,6 +19297,105 @@
           "alsoSendToDorkos"
         ]
       },
+      "TelemetryForgetStatus": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "linked": {
+            "type": "boolean"
+          },
+          "forgottenAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "available",
+          "linked",
+          "forgottenAt"
+        ]
+      },
+      "TelemetryForgetResult": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "forgottenAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "ok",
+              "forgottenAt"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "unreachable",
+                  "unavailable",
+                  "linked"
+                ]
+              }
+            },
+            "required": [
+              "ok",
+              "reason"
+            ]
+          }
+        ]
+      },
+      "TelemetryAccountLink": {
+        "type": "object",
+        "properties": {
+          "linkAnalyticsToAccount": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "waitingForLink": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "linkAnalyticsToAccount",
+          "waitingForLink"
+        ]
+      },
+      "TelemetryAccountLinkInput": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "additionalProperties": false
+      },
       "PagePreview": {
         "type": "object",
         "properties": {
@@ -22594,6 +22693,12 @@
             "type": "string"
           },
           "refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "markEvents": {
             "type": "array",
             "items": {
               "type": "string"
@@ -26329,7 +26434,7 @@
               },
               "linkAnalyticsToAccount": {
                 "type": "boolean",
-                "description": "The stored answer on joining this install to its DorkOS account: true, false (an explicit no), or absent (nothing stored; a no while the per-build default is off)"
+                "description": "The stored answer on joining this install to its DorkOS account: true, false (an explicit no), or absent (nothing stored; a no while the per-build default is off). A stored true joins nothing while `usage` is off or a DO_NOT_TRACK / DORKOS_TELEMETRY_DISABLED kill switch is set. A config write takes only `false`; the owner turns it on with `PUT /api/telemetry-account-link`"
               },
               "aiMetadata": {
                 "type": "boolean",
@@ -90238,6 +90343,22 @@
                             ],
                             "description": "Present only on an installation a dev link replaces."
                           },
+                          "undo": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "string"
+                              },
+                              "contentHash": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "contentHash"
+                            ],
+                            "description": "Present only when DorkOS kept the version a person approved before the last update (DOR-4852). A person undoes it with `POST /api/marketplace/packages/{name}/reversal`; an agent asks with `marketplace_update` and `revert: true`."
+                          },
                           "integrity": {
                             "anyOf": [
                               {
@@ -90625,6 +90746,22 @@
                               "parked"
                             ],
                             "description": "Present only on an installation a dev link replaces."
+                          },
+                          "undo": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "string"
+                              },
+                              "contentHash": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "contentHash"
+                            ],
+                            "description": "Present only when DorkOS kept the version a person approved before the last update (DOR-4852). A person undoes it with `POST /api/marketplace/packages/{name}/reversal`; an agent asks with `marketplace_update` and `revert: true`."
                           },
                           "integrity": {
                             "anyOf": [
@@ -92212,6 +92349,220 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/marketplace/packages/{name}/reversal": {
+      "post": {
+        "operationId": "marketplace.revert_update",
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Undo a package update",
+        "description": "**Preview.** This operation may change in any release.\n\nPut back the version a person approved before the last update of one installation, from the copy DorkOS kept. Send `version` and `contentHash` as the installed list’s `undo` gave them. The person only, once they confirm it’s them. An agent asks with `marketplace_update` and `revert: true`. 412 when the earlier version changed since it was listed.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+              "description": "The package, as the installed list named it."
+            },
+            "required": true,
+            "description": "The package, as the installed list named it.",
+            "name": "name",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "installPath": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The installation, as the installed list gave it."
+                  },
+                  "version": {
+                    "type": "string",
+                    "pattern": "^[\\w.+-]{1,128}$",
+                    "description": "`undo.version` from the installed list: shown on the sheet, and held to."
+                  },
+                  "contentHash": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "`undo.contentHash` from the installed list: the earlier version to put back."
+                  },
+                  "projectPath": {
+                    "type": "string",
+                    "description": "The project whose view the row came from."
+                  }
+                },
+                "required": [
+                  "installPath",
+                  "version",
+                  "contentHash"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Undo a package update result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "packageName": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "string",
+                      "description": "The version now installed: the earlier one."
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "packageName",
+                    "version",
+                    "warnings"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: there is no earlier version DorkOS can put back.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: the earlier version changed since it was listed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
                 }
               }
             }
@@ -97388,6 +97739,524 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TelemetrySinkView"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/telemetry-forget": {
+      "get": {
+        "operationId": "telemetry.forget_status",
+        "x-stability": "preview",
+        "tags": [
+          "Telemetry"
+        ],
+        "summary": "See whether this install can be forgotten",
+        "description": "**Preview.** This operation may change in any release.\n\nWhether \"Forget this install\" is offered, whether this computer is linked to an account (which turns it off), and when this install was last forgotten. Only the owner, at this computer.",
+        "responses": {
+          "200": {
+            "description": "See whether this install can be forgotten result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelemetryForgetStatus"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "telemetry.forget_install",
+        "x-stability": "preview",
+        "tags": [
+          "Telemetry"
+        ],
+        "summary": "Forget this install",
+        "description": "**Preview.** This operation may change in any release.\n\nGive this install a new anonymous usage-data id, and ask dorkos.ai to delete what was sent under the old one. Nothing changes unless dorkos.ai accepts. Off for a computer linked to an account. Only the owner, at this computer.",
+        "responses": {
+          "200": {
+            "description": "Forget this install result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelemetryForgetResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/telemetry-account-link": {
+      "get": {
+        "operationId": "telemetry.account_link",
+        "x-stability": "preview",
+        "tags": [
+          "Telemetry"
+        ],
+        "summary": "See whether usage data links to your account",
+        "description": "**Preview.** This operation may change in any release.\n\nThe stored choice on tying this computer's feature-usage events to its DorkOS account, and whether a yes waits for the next link. Only the owner, at this computer.",
+        "responses": {
+          "200": {
+            "description": "See whether usage data links to your account result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelemetryAccountLink"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "telemetry.set_account_link",
+        "x-stability": "preview",
+        "tags": [
+          "Telemetry"
+        ],
+        "summary": "Choose whether usage data links to your account",
+        "description": "**Preview.** This operation may change in any release.\n\nWhether the next link of this computer to a DorkOS account also ties its feature-usage events to that account. Only records the choice; nothing is sent until the next link. Turning it on is held until the owner confirms it’s them. Only the owner, at this computer.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelemetryAccountLinkInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Choose whether usage data links to your account result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelemetryAccountLink"
                 }
               }
             }
@@ -129324,7 +130193,7 @@
           "Runs"
         ],
         "summary": "Read the usage history",
-        "description": "**Preview.** This operation may change in any release.\n\nWhat agent turns on this computer used (turns, tokens in and out, prompt-cache reads and writes, cost, time, tool calls), grouped by `agent`, `chat`, `model`, `runtime` or `day` over a window (the last 30 days unless `from` and `to` say otherwise). Biggest cost first. An agent that was removed shows as removed. Callers on the network are refused.",
+        "description": "**Preview.** This operation may change in any release.\n\nWhat agent turns on this computer used (turns, tokens in and out, prompt-cache reads and writes, cost, time, tool calls, turns with no cost), grouped by `agent`, `chat`, `model`, `runtime` or `day` over a window (the last 30 days unless `from` and `to` say otherwise), optionally for one `agentId` or `model`. Biggest cost first; `since` is when the oldest kept turn was kept. An agent that was removed shows as removed. Callers on the network are refused.",
         "parameters": [
           {
             "schema": {
@@ -129354,6 +130223,46 @@
             "required": false,
             "description": "Turns kept before this time, ISO 8601. Defaults to now.",
             "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Count only this agent’s turns, by its id."
+            },
+            "required": false,
+            "description": "Count only this agent’s turns, by its id.",
+            "name": "agentId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9._:/@[\\]-]+$",
+              "description": "Count only turns of this model id."
+            },
+            "required": false,
+            "description": "Count only turns of this model id.",
+            "name": "model",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": -840,
+              "maximum": 840,
+              "description": "For `day`: the reader’s clock as minutes from UTC (`-360` for UTC-6), so days start at their midnight. UTC when left out."
+            },
+            "required": false,
+            "description": "For `day`: the reader’s clock as minutes from UTC (`-360` for UTC-6), so days start at their midnight. UTC when left out.",
+            "name": "utcOffsetMinutes",
             "in": "query"
           },
           {
@@ -129425,7 +130334,23 @@
                           "removed": {
                             "type": "boolean"
                           },
+                          "agentName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "startedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "turns": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "unpricedTurns": {
                             "type": "number",
                             "minimum": 0
                           },
@@ -129462,7 +130387,10 @@
                           "key",
                           "name",
                           "removed",
+                          "agentName",
+                          "startedAt",
                           "turns",
+                          "unpricedTurns",
                           "inputTokens",
                           "outputTokens",
                           "cacheReadTokens",
@@ -129479,6 +130407,12 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "since": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -129486,7 +130420,8 @@
                     "from",
                     "to",
                     "groups",
-                    "nextCursor"
+                    "nextCursor",
+                    "since"
                   ],
                   "additionalProperties": false
                 }

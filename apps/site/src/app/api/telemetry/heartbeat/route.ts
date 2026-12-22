@@ -41,7 +41,7 @@
  * @module app/api/telemetry/heartbeat
  */
 
-import { HeartbeatPayloadSchema, type HeartbeatPayload } from '@dorkos/shared/heartbeat-telemetry';
+import { HeartbeatIngestSchema, type HeartbeatPayload } from '@dorkos/shared/heartbeat-telemetry';
 import { sql } from 'drizzle-orm';
 
 import { getDb } from '@/db/client';
@@ -79,7 +79,7 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
 
-  const parsed = HeartbeatPayloadSchema.safeParse(body);
+  const parsed = HeartbeatIngestSchema.safeParse(body);
   if (!parsed.success) {
     return Response.json(
       { error: 'Invalid heartbeat', issues: parsed.error.issues },

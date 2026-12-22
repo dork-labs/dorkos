@@ -124,7 +124,7 @@ function CopyToastFallbackDemo() {
   const { copy } = useCopyFeedback({ toastOnSettle: true });
   return (
     <div className="flex items-center gap-2">
-      <Button variant="outline" size="sm" onClick={() => void copy('@warden')}>
+      <Button variant="secondary" size="sm" onClick={() => void copy('@warden')}>
         Copy @handle
       </Button>
       <span className="text-muted-foreground text-xs">
@@ -199,16 +199,16 @@ export function FeedbackShowcases() {
       >
         <ShowcaseDemo>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => setFeedbackOpen(true)}>
+            <Button variant="secondary" onClick={() => setFeedbackOpen(true)}>
               Open (Feedback)
             </Button>
-            <Button variant="outline" onClick={() => setFeedbackBugOpen(true)}>
+            <Button variant="secondary" onClick={() => setFeedbackBugOpen(true)}>
               Open (Bug)
             </Button>
-            <Button variant="outline" onClick={() => setFeedbackShotOpen(true)}>
+            <Button variant="secondary" onClick={() => setFeedbackShotOpen(true)}>
               Open (screenshot attached)
             </Button>
-            <Button variant="outline" onClick={() => setFeedbackSignedOutOpen(true)}>
+            <Button variant="secondary" onClick={() => setFeedbackSignedOutOpen(true)}>
               Open (signed out)
             </Button>
           </div>
@@ -288,16 +288,19 @@ export function FeedbackShowcases() {
         <ShowcaseDemo>
           {/* Toasts render via the global <Toaster /> in App.tsx */}
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => toast.success('Agent deployed successfully')}>
+            <Button
+              variant="secondary"
+              onClick={() => toast.success('Agent deployed successfully')}
+            >
               Success
             </Button>
-            <Button variant="outline" onClick={() => toast.error('Failed to connect to runtime')}>
+            <Button variant="secondary" onClick={() => toast.error('Failed to connect to runtime')}>
               Error
             </Button>
-            <Button variant="outline" onClick={() => toast.info('Session sync in progress')}>
+            <Button variant="secondary" onClick={() => toast.info('Session sync in progress')}>
               Info
             </Button>
-            <Button variant="outline" onClick={() => toast.warning('Rate limit approaching')}>
+            <Button variant="secondary" onClick={() => toast.warning('Rate limit approaching')}>
               Warning
             </Button>
           </div>

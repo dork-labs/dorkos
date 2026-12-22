@@ -78,6 +78,7 @@ const ALWAYS_ALLOWED: CallPermission = {
 describe('the gate records a call an action-level Allowed let through', () => {
   let db: Db;
   let activity: ActivityService;
+  let approvals: ApprovalService;
 
   /** Activity writes are fire-and-forget; let the microtask queue drain. */
   const flush = () => new Promise((resolve) => setImmediate(resolve));
@@ -86,8 +87,9 @@ describe('the gate records a call an action-level Allowed let through', () => {
     db = createTestDb();
     activity = new ActivityService(db);
     vi.spyOn(eventFanOut, 'broadcast').mockImplementation(() => {});
+    approvals = new ApprovalService(db);
     initCapabilityTierGate({
-      approvals: new ApprovalService(db),
+      approvals,
       onAttempt: createCapabilityGateAuditObserver(activity),
     });
   });
@@ -177,6 +179,56 @@ describe('the gate records a call an action-level Allowed let through', () => {
 
     const rows = db.select().from(activityEvents).all();
     expect(rows.map((r) => r.eventType)).toEqual(['capability.approval_required']);
+  });
+
+  /** The metadata of every row the Activity feed holds, oldest first. */
+  function metadataOfRows() {
+    return db
+      .select()
+      .from(activityEvents)
+      .all()
+      .map((row) => ({ eventType: row.eventType, ...JSON.parse(row.metadata!) }));
+  }
+
+  it('records the approval id on the row for a fresh ask and for a refusal (DOR-5727)', async () => {
+    const asked = gateDirectly(null);
+    if (asked.outcome !== 'approval_required') throw new Error('expected an ask');
+    const { approvalId, approvalToken } = asked.payload;
+
+    // The same token for a different call: refused by name, with its own fresh approval.
+    const other = enforceCapabilityTier({
+      permission: null,
+      action: DESTROY,
+      input: { other: true },
+      identity: IDENTITY,
+      retryChannel: 'mcp-argument',
+      approvalToken,
+    });
+    if (other.outcome !== 'approval_required') throw new Error('expected a fresh ask');
+    expect(other.payload.reason).toBe('wrong_action');
+
+    // The person says no; the next retry of the first call is a denial that names its approval.
+    approvals.deny(approvalId, 'no');
+    const denied = enforceCapabilityTier({
+      permission: null,
+      action: DESTROY,
+      input: {},
+      identity: IDENTITY,
+      retryChannel: 'mcp-argument',
+      approvalToken,
+    });
+    expect(denied.outcome).toBe('denied');
+    await flush();
+
+    expect(metadataOfRows()).toMatchObject([
+      { eventType: 'capability.approval_required', reason: 'no_approval', approvalId },
+      {
+        eventType: 'capability.approval_required',
+        reason: 'wrong_action',
+        approvalId: other.payload.approvalId,
+      },
+      { eventType: 'capability.denied', reason: 'operator_denied', approvalId },
+    ]);
   });
 
   it('says the person was not asked AND says the call ran, on a registry surface', async () => {

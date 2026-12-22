@@ -44,7 +44,7 @@ export function DisclosureExamples() {
           <Demo>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="outline">Hover me</Button>
+                <Button variant="secondary">Hover me</Button>
               </TooltipTrigger>
               <TooltipContent>
                 <p>This is a tooltip</p>

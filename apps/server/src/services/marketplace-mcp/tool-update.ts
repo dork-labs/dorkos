@@ -35,7 +35,9 @@ import { BoundaryError, validateBoundary } from '../../lib/boundary.js';
 import {
   applyApprovedUpdates,
   checkInstalledUpdates,
+  applyApprovedRevert,
   recordUpdateCardStep,
+  RevertRefusedError,
   type ApprovableUpdate,
   type InstalledUpdatesDeps,
 } from '../marketplace/flows/update-installed.js';
@@ -79,6 +81,14 @@ export const UpdateInputSchema = {
     .boolean()
     .optional()
     .describe('Reinstall every selected package that has a newer version (default: only check)'),
+  revert: z
+    .boolean()
+    .optional()
+    .describe(
+      'Undo the last update a person approved for ONE installation (give exactly one ' +
+        'installPaths entry): reinstall the version it replaced, after one card the person ' +
+        'approves. There is no undo of an undo; after it, update again as usual.'
+    ),
   confirmationToken: z
     .string()
     .optional()
@@ -94,6 +104,7 @@ export interface UpdateToolArgs {
   installPaths?: string[];
   projectPath?: string;
   apply?: boolean;
+  revert?: boolean;
   confirmationToken?: string;
 }
 
@@ -170,6 +181,7 @@ export function createUpdateHandler(deps: MarketplaceMcpDeps) {
     const selector = { names: args.names, installPaths: args.installPaths };
 
     try {
+      if (args.revert) return await revertOne(deps, door, args, projectPath, context);
       if (!args.apply) {
         const result = await checkInstalledUpdates(door, projectPath, selector);
         return jsonContent({ status: 'checked', ...result });
@@ -179,23 +191,8 @@ export function createUpdateHandler(deps: MarketplaceMcpDeps) {
         door,
         { projectPath, callerProjectPath: args.projectPath, ...selector },
         (updates) => confirmBatch(deps, args, updates, context),
-        // After each reinstall landed: a person's yes on the card (never
-        // `preApproved`, where nobody was shown anything) is recorded when the
-        // installed copy is what the card showed (DOR-2306).
-        async (landed) => {
-          for (const update of landed) {
-            await deps.consent.settle(
-              {
-                installPath: update.installPath,
-                type: update.type,
-                global: update.scope === 'global',
-              },
-              context?.preApproved
-                ? undefined
-                : { disclosed: update.disclosed, contentHash: update.contentHash }
-            );
-          }
-        }
+        // After each reinstall landed, when the installed copy is what the card showed.
+        settleConsent(deps, context)
       );
       if ('refused' in outcome) return outcome.refused;
       // Nothing was stale, or nothing stale could be shown and approved: say so,
@@ -221,6 +218,60 @@ export function createUpdateHandler(deps: MarketplaceMcpDeps) {
       return errorContent(problem, 'UPDATE_FAILED');
     }
   };
+}
+
+/**
+ * Record a person's yes on the card for each reinstall that landed, so a
+ * global package loads into sessions without a second card (DOR-2306). Never
+ * for `preApproved`, where nobody was shown anything.
+ */
+function settleConsent(deps: MarketplaceMcpDeps, context?: MarketplaceConfirmationContext) {
+  return async (landed: ApprovableUpdate[]) => {
+    for (const update of landed) {
+      await deps.consent.settle(
+        { installPath: update.installPath, type: update.type, global: update.scope === 'global' },
+        context?.preApproved
+          ? undefined
+          : { disclosed: update.disclosed, contentHash: update.contentHash }
+      );
+    }
+  };
+}
+
+/**
+ * `marketplace_update` with `revert: true` (DOR-4852): undo one installation's
+ * last approved update, after the same card an update raises.
+ */
+async function revertOne(
+  deps: MarketplaceMcpDeps,
+  door: InstalledUpdatesDeps,
+  args: UpdateToolArgs,
+  projectPath: string | undefined,
+  context: MarketplaceConfirmationContext | undefined
+): Promise<ToolResponse> {
+  const installPath = args.installPaths?.length === 1 ? args.installPaths[0] : undefined;
+  if (installPath === undefined) {
+    return errorContent(
+      'Undo one installation at a time: give exactly one installPaths entry, from a check.',
+      'REVERT_NEEDS_ONE_INSTALLATION'
+    );
+  }
+  try {
+    const outcome = await applyApprovedRevert<ToolResponse>(
+      { ...door, installer: deps.installer },
+      { projectPath, callerProjectPath: args.projectPath, installPath },
+      (updates) => confirmBatch(deps, args, updates, context),
+      settleConsent(deps, context)
+    );
+    if ('refused' in outcome) return outcome.refused;
+    return jsonContent({
+      status: outcome.result.ok ? 'reverted' : 'revert-failed',
+      result: outcome.result,
+    });
+  } catch (err) {
+    if (err instanceof RevertRefusedError) return errorContent(err, 'REVERT_REFUSED');
+    throw err;
+  }
 }
 
 /**

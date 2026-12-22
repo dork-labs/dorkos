@@ -29,12 +29,8 @@ import {
 } from '../turn-levels.js';
 import { turnReadOutsideWords } from '../outsider-turn.js';
 import { chatReadOutsideWords } from '../chat-outside-words.js';
-import {
-  endReadMark,
-  readSourcesOf,
-  resetLiveOutsiderTurns,
-  UNKNOWN_READ_SOURCE,
-} from '../live-outsider-turns.js';
+import { endReadMark, readSourcesOf, resetLiveOutsiderTurns } from '../live-outsider-turns.js';
+import { UNKNOWN_READ_SOURCE } from '../mark-record/mark-source.js';
 import {
   linkSessionId,
   resetSessionKeys,

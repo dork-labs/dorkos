@@ -81,10 +81,11 @@ tracked:
   - id: tracked.security-review-verdict-rate
     unit: ratio
     definition: >-
-      Share of same-repository pull request heads into main that get a
+      Share of same-repository pull request heads into main that got a
       security-review commit status within 10 minutes of their first
-      security-review-request run (ledger 261208-100255). Read by hand from
-      the runs and each head's statuses; not computed by the daily collector.
+      security-review-request run (ledger 261208-100255). Retired on
+      2026-12-19 with both workflows (ledger 261219-225240); kept so that
+      ledger entry still names a catalogue id. Nothing measures it now.
   - id: tracked.gate-start-detect
     unit: minutes
     definition: >-
@@ -522,6 +523,40 @@ tracked:
       opened, instead of a pre-open read marker (dorkos-security-read) in the
       body. Read by hand from the PRs' files and comments (ledger
       261216-180000); not computed by the daily collector.
+  - id: tracked.release-hand-dispatches
+    unit: count
+    definition: >-
+      Per daily release, the workflow_dispatch runs of daily-release.yml
+      between its cut and its back-merge PR opening, over the window's
+      releases; the verdict reads the worst one. Read by hand from
+      `gh run list -w daily-release.yml` (ledgers 261220-024500 and
+      261219-120000); not computed by the daily collector.
+  - id: tracked.backmerge-deprecated-removal-reds
+    unit: count
+    definition: >-
+      Release back-merge PRs (release-backmerge/vX.Y.Z) over the window whose
+      lint job went red on `dorkos/deprecated-removal`: a marker due at the
+      new VERSION. Read by hand from the back-merge PRs' lint runs (ledger
+      261219-183000); not computed by the daily collector.
+  - id: tracked.release-pr-merge-to-tag-minutes
+    unit: minutes
+    definition: >-
+      Per daily release, the time from its release PR (release-commit/vX.Y.Z)
+      merging to tag vX.Y.Z being created, over the window's releases; the
+      verdict reads the worst one. Read by hand from the release PR's
+      merged_at and the tag's commit time (ledger 261219-200000); not computed
+      by the daily collector.
+  - id: tracked.release-postpub-verdict-minutes
+    unit: minutes
+    definition: >-
+      Per published release, minutes from its GitHub release's published_at
+      to the first release-postpub PASS or FAIL comment (marker
+      `dorkos-postpub v1`) on its release-ok issue, with no hand run of
+      postpub.sh or hand dispatch of release-postpub.yml; the verdict reads the
+      worst one. A release with no such comment within 24 hours counts as
+      1440. Read by hand from the release-ok issues and `gh run list -w
+      release-postpub.yml` (ledger 261221-192745); not computed by the daily
+      collector.
 
 slo_metrics:
   - headroom

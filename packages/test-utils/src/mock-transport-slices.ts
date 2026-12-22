@@ -38,6 +38,8 @@ import { createMockWorkGraphTransport } from './mock-work-graph-transport.js';
 type SliceMethods =
   | 'listActivityEvents'
   | 'listAuditEvents'
+  | 'getTurnUsage'
+  | 'clearTurnUsage'
   | 'getAccountTimeline'
   | 'getChatActivity'
   | 'createSessionLocation'
@@ -172,6 +174,17 @@ export function transportSliceMocks(): Pick<Transport, SliceMethods> &
     confirmAuthenticator: vi.fn().mockResolvedValue({ id: 'f2' }),
     removeOwnerFactor: vi.fn().mockResolvedValue({ kind: 'done' }),
     listAuditEvents: vi.fn().mockResolvedValue({ events: [] }),
+    getTurnUsage: vi
+      .fn()
+      .mockImplementation(async (query: { groupBy: string; from: string; to: string }) => ({
+        groupBy: query.groupBy,
+        from: query.from,
+        to: query.to,
+        groups: [],
+        nextCursor: null,
+        since: null,
+      })),
+    clearTurnUsage: vi.fn().mockResolvedValue({ removed: 0 }),
     getAccountTimeline: vi.fn().mockResolvedValue({ events: [] }),
     getChatActivity: vi.fn().mockResolvedValue({ sent: [], stops: [] }),
     listAgentPauses: vi.fn().mockResolvedValue({ pauses: [] }),

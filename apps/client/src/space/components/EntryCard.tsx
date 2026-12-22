@@ -111,7 +111,7 @@ export function EntryCard({
         {entry.attachments.map((attachment) => (
           <span className="file-chip mt-1 mr-2" key={attachment.id}>
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               type="button"
               onClick={() =>

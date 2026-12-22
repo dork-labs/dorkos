@@ -689,13 +689,11 @@ export async function createAgentWorkspace(
         // (DOR-1901); this is the only place it is ever set.
         workspaceProjectedByPipeline: true,
       });
-    // Anonymous usage (DOR-5002): after the agent exists, once per new agent.
-    if (!alreadyRegistered)
-      reportAgentCreated({
-        templateSource: opts.template,
-        runtime: manifest.runtime,
-        fromMarketplace: internal.marketplace === true,
-      });
+    // Anonymous usage (DOR-5002): once per agent made new here, blank or from a
+    // template. A marketplace install (adopted or not) is not one: the package
+    // install event already counts it (DOR-5723).
+    if (!internal.marketplace)
+      reportAgentCreated({ templateSource: opts.template, runtime: manifest.runtime });
 
     result = {
       manifest,

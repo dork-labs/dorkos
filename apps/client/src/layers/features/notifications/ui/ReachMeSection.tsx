@@ -125,7 +125,7 @@ export function ReachMeSection() {
 
             {push.availability === 'available' && push.localDeviceId === null && (
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 disabled={push.isPending}
                 onClick={() => void push.subscribe()}

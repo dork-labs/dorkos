@@ -16,7 +16,7 @@ export const AI_RUN_DATA_ENTRIES: readonly TelemetryRegistryEntry[] = [
   {
     name: '$ai_generation',
     schema: AiGenerationEventSchema,
-    owner: 'runtimes',
+    owner: 'DorkOS Code',
     tier: 'anonymous-ok',
     channel: 'aiMetadata',
     when: 'When an agent finishes a turn.',
@@ -25,7 +25,7 @@ export const AI_RUN_DATA_ENTRIES: readonly TelemetryRegistryEntry[] = [
   {
     name: '$ai_trace',
     schema: AiTraceEventSchema,
-    owner: 'runtimes',
+    owner: 'DorkOS Code',
     tier: 'anonymous-ok',
     channel: 'aiMetadata',
     when: 'For a sample of agent turns, and every turn that fails.',
@@ -34,7 +34,7 @@ export const AI_RUN_DATA_ENTRIES: readonly TelemetryRegistryEntry[] = [
   {
     name: '$ai_span',
     schema: AiSpanEventSchema,
-    owner: 'runtimes',
+    owner: 'DorkOS Code',
     tier: 'anonymous-ok',
     channel: 'aiMetadata',
     when: 'For each tool call in a sampled turn.',

@@ -74,14 +74,14 @@ export function FirstConnectStep({ reason, onLeave }: FirstConnectStepProps) {
     settings.open('account');
   };
   const accountChoice = relink ? (
-    <Button size="lg" variant="outline" className="w-full" onClick={openAccount}>
+    <Button size="lg" variant="secondary" className="w-full" onClick={openAccount}>
       Link my DorkOS account again
     </Button>
   ) : (
     <div className="space-y-1.5">
       <Button
         size="lg"
-        variant={accountFirst ? 'default' : 'outline'}
+        variant={accountFirst ? 'primary' : 'secondary'}
         className="w-full"
         onClick={openAccount}
       >
@@ -110,7 +110,7 @@ export function FirstConnectStep({ reason, onLeave }: FirstConnectStepProps) {
           <div className="space-y-1.5">
             <Button
               size="lg"
-              variant={relink || accountFirst ? 'outline' : 'default'}
+              variant={relink || accountFirst ? 'secondary' : 'primary'}
               className="w-full"
               onClick={() => setShowComposio(true)}
             >

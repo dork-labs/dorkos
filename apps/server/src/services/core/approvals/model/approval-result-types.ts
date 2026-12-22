@@ -51,7 +51,16 @@ export type ApprovalConsumeResult =
   | { outcome: 'expired'; approvalId: string }
   | { outcome: 'consumed'; approvalId: string }
   | { outcome: 'unknown' }
-  | { outcome: 'mismatched'; approvalId: string };
+  | { outcome: 'mismatched'; approvalId: string; differs: ApprovalMismatch };
+
+/**
+ * What a presented token's approval does not match (DOR-5727), so a refusal can name it.
+ *
+ * - `action` — a different capability.
+ * - `arguments` — the same capability with other arguments.
+ * - `access` — the same call, but the access it ran under has changed since it was asked.
+ */
+export type ApprovalMismatch = 'action' | 'arguments' | 'access';
 
 /** Options for {@link ApprovalService.awaitDecision}. */
 export interface AwaitDecisionOptions {

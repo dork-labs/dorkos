@@ -125,7 +125,7 @@ export function CookieConsentBanner() {
             </div>
 
             <div className="flex shrink-0 gap-3">
-              <Button variant="outline" size="sm" onClick={() => handleClose(false)}>
+              <Button variant="secondary" size="sm" onClick={() => handleClose(false)}>
                 Decline
               </Button>
               <Button size="sm" onClick={() => handleClose(true)}>

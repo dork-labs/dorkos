@@ -413,9 +413,9 @@ jobs:
         with:
           node-version: 22
 
-      # security-gate.yml checks out the base and runs the base's copy of these
-      # tests, so a gate PR's own code is tested only here.
-      - name: Security gate's own tests
+      # The Security path list's own tests: the list itself, its matcher in
+      # security-gate.mjs, and its parity with tools/security-approve/Policy.swift.
+      - name: Security path list tests
         run: node --test .github/scripts/security-*.test.mjs
 
       # security-findings.sh's round trip needs the real age, so install the

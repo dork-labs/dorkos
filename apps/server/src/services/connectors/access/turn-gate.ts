@@ -15,7 +15,7 @@
  * @module services/connectors/access/turn-gate
  */
 import { lastTurnLevelOf } from '../../core/turn-power/turn-levels.js';
-import { turnReadOutsideWords } from '../../core/turn-power/outsider-turn.js';
+import { recordMarkRefused, turnReadOutsideWords } from '../../core/turn-power/outsider-turn.js';
 import { choseFullAutonomy, recordMarkedFullAction } from '../../core/turn-power/full-autonomy.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import {
@@ -119,6 +119,12 @@ export function noteMarkedTurnRefusal(
   }
 }
 
+/** The refusal for a marked turn, on the record (spec `fewer-asks` §5.3). */
+function markedTurnRefusal(caller: { readonly sessionId?: string; readonly agentPath?: string }) {
+  recordMarkRefused(caller, 'connectors.another_agent_access', 'grant');
+  return 'GRANT_MARKED_TURN' as const;
+}
+
 /**
  * Decide whether the calling turn may change another agent's access. Any
  * source that throws counts as unreadable.
@@ -135,9 +141,9 @@ export function anotherAgentTurnRefusal(
   if (!sessionId) return 'GRANT_MARKS_UNREADABLE';
   try {
     if (!sources.hasTurnRecord(sessionId)) return 'GRANT_MARKS_UNREADABLE';
-    if (sources.marked(sessionId, caller.agentPath)) return 'GRANT_MARKED_TURN';
+    if (sources.marked(sessionId, caller.agentPath)) return markedTurnRefusal(caller);
     const origin = sources.launchOrigin(sessionId);
-    if (origin !== null && OUTSIDE_STARTS.has(origin)) return 'GRANT_MARKED_TURN';
+    if (origin !== null && OUTSIDE_STARTS.has(origin)) return markedTurnRefusal(caller);
     if (sources.agentSenders(sessionId).length > 0) return 'GRANT_AGENT_STARTED';
     if (origin !== null && AGENT_STARTS.has(origin)) return 'GRANT_AGENT_STARTED';
     if (origin === null || !PERSON_STARTS.has(origin)) return 'GRANT_MARKS_UNREADABLE';

@@ -21,6 +21,7 @@ import { useAppStore } from '@/layers/shared/model';
 import { useUninstallWithToast } from '../model/use-uninstall-with-toast';
 import { useApplyUpdatesWithToast } from '../model/use-apply-updates-with-toast';
 import { useCheckFilesWithToast } from '../model/use-check-files-with-toast';
+import { useRevertUpdateWithToast } from '../model/use-revert-update-with-toast';
 import { useKeepFilesWithToast } from '../model/use-keep-files-with-toast';
 import { useInstalledUpdatesView } from '../model/use-installed-updates-view';
 import { useFocusRescue } from '../model/use-focus-rescue';
@@ -43,7 +44,12 @@ import { KeepFilesDialog, type UnprovenFiles } from './KeepFilesDialog';
 import { LinkFolderDialog } from './LinkFolderDialog';
 import { UnlinkDialog } from './UnlinkDialog';
 import { DevLinkActionButtons, DevLinkDetails } from './DevLinkRow';
-import { DependencyWarningNote, HeldBackNotice, UpdateButton } from './InstalledRowParts';
+import {
+  DependencyWarningNote,
+  HeldBackNotice,
+  UndoUpdateButton,
+  UpdateButton,
+} from './InstalledRowParts';
 import { useDevLinkActions } from '../model/use-dev-link-actions';
 import { useUpdateFromLink, useUpdateLink } from '../model/use-security-update-links';
 
@@ -80,6 +86,10 @@ interface PackageRowProps {
   onApplyClick: () => void;
   /** Update this installation (offered only when an update is available). */
   onUpdateClick: () => void;
+  /** Put back the version before the last approved update (offered only when one is kept). */
+  onUndoClick: () => void;
+  /** This installation's update is being undone (DOR-4852). */
+  isUndoing: boolean;
   onUninstallClick: () => void;
   /** Raise the approval card for a held-back global package (DOR-2306). */
   onReviewClick: () => void;
@@ -121,6 +131,8 @@ function PackageRow({
   onKeepFilesClick,
   onApplyClick,
   onUpdateClick,
+  onUndoClick,
+  isUndoing,
   onUninstallClick,
   onReviewClick,
   isRaisingReview,
@@ -248,7 +260,7 @@ function PackageRow({
         {isShape && !isActiveShape && (
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             onClick={onApplyClick}
             aria-label={`Apply ${displayName}`}
           >
@@ -274,7 +286,7 @@ function PackageRow({
         {!isDevLink && canCheckFiles(integrity) && (
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             onClick={onCheckFilesClick}
             disabled={isCheckingFiles}
             aria-label={
@@ -293,6 +305,17 @@ function PackageRow({
             skipped={skippedFix !== undefined}
             onClick={onUpdateClick}
             focusProps={rescueProps}
+          />
+        )}
+
+        {/* Undo the last update a person approved: offered only while DorkOS
+            keeps the version before it, and never mid-update (DOR-4852). */}
+        {!isDevLink && installation.undo && updateState.kind !== 'applying' && (
+          <UndoUpdateButton
+            undo={installation.undo}
+            undoing={isUndoing}
+            label={label}
+            onClick={onUndoClick}
           />
         )}
 
@@ -367,6 +390,7 @@ export function InstalledPackagesView() {
   // (DOR-2197): one verified request beside the list, never one per row.
   const { data: integrityByPath } = useInstalledIntegrity();
   const checkFiles = useCheckFilesWithToast();
+  const revert = useRevertUpdateWithToast();
   const keepFiles = useKeepFilesWithToast();
   // The installation whose kept files the person is being asked to keep
   // (DOR-2341), snapshotted when the confirm step opens.
@@ -423,7 +447,7 @@ export function InstalledPackagesView() {
   const frame = (body: ReactNode) => (
     <div className="space-y-3">
       <div className="flex justify-end">
-        <Button size="sm" variant="outline" onClick={() => setLinking(true)}>
+        <Button size="sm" variant="secondary" onClick={() => setLinking(true)}>
           <FolderPlus className="mr-1 size-3" aria-hidden />
           Link a folder
         </Button>
@@ -569,6 +593,8 @@ export function InstalledPackagesView() {
                 onApplyClick={() => openShapeSwitcherToShape(pkg.name)}
                 skippedFix={stillSkipped(updateState, updates.skippedFixes?.get(pkg.installPath))}
                 onUpdateClick={() => startUpdate(pkg)}
+                onUndoClick={() => revert.undo(pkg)}
+                isUndoing={revert.isUndoing(pkg)}
                 onUninstallClick={() => handleUninstallClick(pkg)}
                 onReviewClick={() => handleReview(pkg)}
                 isRaisingReview={review.isPending && review.variables === pkg.name}

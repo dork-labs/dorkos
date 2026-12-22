@@ -167,7 +167,7 @@ export function RoomFilesSection({ roomId, canChange, canSetUp = false }: RoomFi
           <Button
             type="button"
             size="sm"
-            variant="outline"
+            variant="secondary"
             className="shrink-0 pointer-coarse:min-h-11"
             onClick={() => {
               setup.reset();

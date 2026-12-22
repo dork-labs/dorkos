@@ -62,7 +62,7 @@ function StopControl({
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="secondary"
       size="xs"
       className="h-11 w-full shrink-0 sm:h-6 sm:w-auto"
       disabled={state === 'stopping'}
@@ -148,7 +148,7 @@ export function WorkLeftRunningRow({ sessionId, part }: WorkLeftRunningRowProps)
         {/* Every command this line lists, and nothing else the chat runs (DOR-3844). */}
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="xs"
           className="h-11 w-full shrink-0 sm:h-6 sm:w-auto"
           disabled={running.every((task) => stops[task.taskId] === 'stopping')}

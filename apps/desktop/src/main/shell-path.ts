@@ -2,6 +2,7 @@ import { app } from 'electron';
 import { spawnSync } from 'node:child_process';
 import log from 'electron-log';
 import { TELEMETRY_DISABLE_ENV_VARS } from '@dorkos/shared/telemetry-consent';
+import { readDesktopEnv } from '../env';
 import { LOGIN_SHELL_PATH_MARKER, LOGIN_SHELL_PROBE_SCRIPT } from '../shared/login-shell-path';
 
 /**
@@ -154,7 +155,7 @@ function extractEnvDump(stdout: string): string | null {
  * @returns The shell's PATH, or `null` with a logged reason.
  */
 function readLoginShellPath(): string | null {
-  const shell = process.env.SHELL;
+  const shell = readDesktopEnv().SHELL;
   if (!shell) {
     log.warn(
       '[server] SHELL is not set, so DorkOS cannot read your login PATH. Tools installed ' +
@@ -242,7 +243,7 @@ function probeShellOnce(): string | null {
   if (cachedShellPath !== null) {
     const entries = splitPath(cachedShellPath);
     log.info(
-      `[server] Read ${entries.length} PATH entries from ${process.env.SHELL}, starting ` +
+      `[server] Read ${entries.length} PATH entries from ${readDesktopEnv().SHELL}, starting ` +
         `${entries.slice(0, LOGGED_ENTRIES).join(', ')}`
     );
   }

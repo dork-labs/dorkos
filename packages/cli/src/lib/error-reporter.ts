@@ -24,6 +24,7 @@
 import fs from 'fs';
 import path from 'path';
 import { randomUUID } from 'crypto';
+import { fileURLToPath } from 'url';
 import {
   buildExceptionEvent,
   sendExceptionEvent,
@@ -34,12 +35,17 @@ import {
   isTelemetryDisabledByEnv,
   isTelemetryDebugEnabled,
 } from '@dorkos/shared/telemetry-consent';
+import { telemetryInstallOs } from '@dorkos/shared/telemetry-envelope';
+
+import { cliDistribution, cliInstallChannel } from './distribution.js';
 
 /**
- * File (under dorkHome) holding the anonymous per-install UUID. Mirrors
- * `INSTANCE_ID_FILENAME` in `apps/server/src/lib/instance-id.ts` — the CLI can't
- * import from the server package, so the name is duplicated with this note.
+ * Files (under dorkHome) the usage-data id is read from. Mirror
+ * `apps/server/src/lib/identity/telemetry-id.ts` and `lib/instance-id.ts` — the CLI can't
+ * import from the server package, so the names are duplicated with this note.
  */
+const TELEMETRY_ID_FILENAME = 'telemetry-id';
+const TELEMETRY_ID_SEEDED_MARKER = 'telemetry-id.seeded';
 const INSTANCE_ID_FILENAME = 'telemetry-install-id';
 
 /** A live CLI error reporter. `capture` is fire-and-forget and never throws. */
@@ -50,10 +56,15 @@ export interface CliErrorReporter {
 
 /** Options for {@link initCliErrorReporting}. */
 export interface InitCliErrorReportingOptions {
-  /** Resolved `~/.dork` directory (holds `config.json` + the install id). */
+  /** Resolved `~/.dork` directory (holds `config.json` + the usage-data id). */
   dorkHome: string;
   /** CLI version (`__CLI_VERSION__`) used as the release + event `dorkosVersion`. */
   version: string;
+  /**
+   * The running CLI entry file, for the report's install kind. Defaults to this
+   * module's own file, which in the published CLI is the one bundle.
+   */
+  entryPath?: string;
 }
 
 /**
@@ -73,20 +84,31 @@ export function readErrorReportingConsent(dorkHome: string): boolean {
   }
 }
 
+/** One file's trimmed text, or `undefined` when it is missing or empty. */
+function readTrimmed(filePath: string): string | undefined {
+  try {
+    return fs.readFileSync(filePath, 'utf-8').trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
- * Read the anonymous per-install id shared with every dorkos.ai channel. Falls
- * back to a fresh random UUID when the file is missing (a standalone CLI command
- * that has never sent a heartbeat): still anonymous, and PostHog groups crashes
- * by fingerprint, not `distinct_id`.
+ * Read the usage-data id every dorkos.ai channel sends (DOR-5010), the way the
+ * server resolves it, without ever writing a file: the `telemetry-id` file;
+ * else, while it has never been seeded, the install id it will be seeded from;
+ * else (it was forgotten and not yet remade) a fresh random id for this run.
+ * PostHog groups crashes by fingerprint, not `distinct_id`.
  *
  * @param dorkHome - The resolved `~/.dork` directory.
+ * @internal Exported for testing.
  */
-function readInstanceId(dorkHome: string): string {
-  try {
-    const raw = fs.readFileSync(path.join(dorkHome, INSTANCE_ID_FILENAME), 'utf-8').trim();
-    if (raw) return raw;
-  } catch {
-    // Missing or unreadable — fall through to an ephemeral anonymous id.
+export function readTelemetryId(dorkHome: string): string {
+  const found = readTrimmed(path.join(dorkHome, TELEMETRY_ID_FILENAME));
+  if (found) return found;
+  if (!fs.existsSync(path.join(dorkHome, TELEMETRY_ID_SEEDED_MARKER))) {
+    const installId = readTrimmed(path.join(dorkHome, INSTANCE_ID_FILENAME));
+    if (installId) return installId;
   }
   return randomUUID();
 }
@@ -110,7 +132,7 @@ function cliSinkAllowsDorkos(raw: string | undefined): boolean {
  * Returns `null` (and sends nothing) unless the user opted in via config, no
  * env kill switch is set, and `DORKOS_TELEMETRY_SINK` is unset or `dorkos`.
  *
- * @param options - The dorkHome (for config + install id) and CLI version.
+ * @param options - The dorkHome (for config + usage-data id) and CLI version.
  */
 export function initCliErrorReporting(
   options: InitCliErrorReportingOptions
@@ -130,21 +152,29 @@ export function initCliErrorReporting(
   // eslint-disable-next-line no-restricted-syntax -- call-time env resolution (CLI convention)
   const debug = isTelemetryDebugEnabled(process.env);
   const os = `${process.platform}-${process.arch}`;
-  const distinctId = readInstanceId(options.dorkHome);
+  // eslint-disable-next-line no-restricted-syntax -- call-time env resolution (CLI convention)
+  const inherited = process.env.DORKOS_DISTRIBUTION;
+  const entryPath = options.entryPath ?? fileURLToPath(import.meta.url);
+  // The same two facts the server stamps on its own reports (DOR-5731).
+  const installFacts = {
+    installOs: telemetryInstallOs(process.platform),
+    installChannel: cliInstallChannel(cliDistribution(entryPath, inherited)),
+  };
 
   return {
     async capture(error: unknown): Promise<void> {
-      const event = buildExceptionEvent({
+      const built = buildExceptionEvent({
         error,
         release,
         environment,
         surface: 'cli',
         os,
         cwd: process.cwd(),
-        distinctId,
+        // Read on each report: the server this CLI hosts may have forgotten the old id.
+        distinctId: readTelemetryId(options.dorkHome),
         dorkosVersion: options.version,
       });
-      await sendExceptionEvent(event, { debug });
+      await sendExceptionEvent({ ...built, ...installFacts }, { debug });
     },
   };
 }

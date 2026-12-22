@@ -120,7 +120,7 @@ function SecretReveal({ handoff }: { handoff: SecretHandoff }) {
             onFocus={(event) => event.currentTarget.select()}
           />
           <Button
-            variant="outline"
+            variant="secondary"
             className="shrink-0"
             type="button"
             onClick={() => void copySecret()}
@@ -310,7 +310,7 @@ export function HostApiKeys() {
             onChange={(event) => setPassword(event.target.value)}
           />
         </div>
-        <Button type="submit" variant="default" disabled={busy || scopes.length === 0}>
+        <Button type="submit" variant="primary" disabled={busy || scopes.length === 0}>
           Create key
         </Button>
       </form>
@@ -348,7 +348,7 @@ export function HostApiKeys() {
                 {live && (
                   <div className="row flex-wrap gap-2">
                     <Button
-                      variant="outline"
+                      variant="secondary"
                       disabled={busy}
                       onClick={() => setConfirmation({ key, action: 'rotate' })}
                     >
@@ -414,11 +414,11 @@ export function HostApiKeys() {
             </p>
           )}
           <div className="row justify-end gap-2">
-            <Button variant="outline" onClick={closeConfirmation}>
+            <Button variant="secondary" onClick={closeConfirmation}>
               Cancel
             </Button>
             <Button
-              variant={confirmation.action === 'rotate' ? 'default' : 'destructive'}
+              variant={confirmation.action === 'rotate' ? 'primary' : 'destructive'}
               disabled={busy || (confirmation.action === 'rotate' && !confirmPassword)}
               onClick={() => void confirm()}
             >

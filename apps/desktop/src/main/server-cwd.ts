@@ -2,6 +2,7 @@ import { app } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import log from 'electron-log';
+import { readDesktopEnv } from '../env';
 import { resolveDataDirectory } from './dork-home';
 import { configString, readUserConfig } from './user-config';
 
@@ -123,18 +124,18 @@ function isExistingDirectory(candidate: string): boolean {
 export function resolveServerCwd(): ServerWorkingDirectory {
   const home = app.getPath('home');
   const config = readUserConfig(resolveDataDirectory());
+  const env = readDesktopEnv();
 
   // Environment first, for both keys — see the module doc for what reading only
   // one of them did.
   const configuredBoundary =
-    configString(process.env.DORKOS_BOUNDARY) ?? configString(config?.server?.boundary);
+    configString(env.DORKOS_BOUNDARY) ?? configString(config?.server?.boundary);
   const boundary = configuredBoundary ? path.resolve(home, configuredBoundary) : undefined;
   // Canonical, because this is what the candidate below is measured against and
   // what the child's own boundary check will compare with.
   const boundaryRoot = canonical(boundary ?? home);
 
-  const configuredCwd =
-    configString(process.env.DORKOS_DEFAULT_CWD) ?? configString(config?.server?.cwd);
+  const configuredCwd = configString(env.DORKOS_DEFAULT_CWD) ?? configString(config?.server?.cwd);
   if (!configuredCwd) return { cwd: boundaryRoot, boundary };
 
   const asked = path.resolve(home, configuredCwd);

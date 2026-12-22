@@ -1,6 +1,7 @@
 import { defineConfig } from 'eslint/config';
 import nodeConfig from '@dorkos/eslint-config/node';
 import testConfig from '@dorkos/eslint-config/test';
+import envErrors from '@dorkos/eslint-config/env-errors';
 import spaces from './eslint-rules/space-boundary.js';
 import workGraph from './eslint-rules/work-graph-boundary.js';
 import sessionRuntimes from './eslint-rules/session-runtimes-boundary.js';
@@ -440,6 +441,7 @@ export default defineConfig([
     },
   },
   ...nodeConfig,
+  ...envErrors,
 
   // Generated OpenAPI registry — exempt from max-lines
   {

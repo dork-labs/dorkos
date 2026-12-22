@@ -185,7 +185,6 @@ describe('a checkout that could not make the links', () => {
           encoding: 'utf8',
           timeout: 15_000,
           killSignal: 'SIGKILL',
-          // eslint-disable-next-line no-restricted-syntax -- a child process needs the real environment to find node and the workspace's node_modules
           env: { ...process.env, FIFO_REPO: tmpDir },
         }
       );

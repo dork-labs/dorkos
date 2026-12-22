@@ -4,8 +4,7 @@ title: core/operator and the other unmatched server folders join the security li
 kind: hygiene
 status: proposed
 actor: agent
-gates:
-  - wf.security-gate.security-gate
+gates: []
 prs: []
 ratchet-release: []
 field-changes: []
@@ -26,3 +25,5 @@ The other unmatched folders join as Security ruled (#dorkos, 2026-11-02 17:25Z).
 PRs that change `apps/server/src/services/core/operator/` or another newly listed folder and merge without the labels their list needs at their head go from unchecked to 0 over the 14 days after merge. QA counts it by hand from merged PRs' labels; no collector metric covers it yet.
 
 Revert if a PR outside the listed folders starts needing a Security label because of this change.
+
+Retired gate ids dropped 2026-12-19 (ledger 261219-225240): wf.security-gate.security-gate; the label-era workflow is gone, its change lives on in .github/scripts/fixtures/ (the Security path lists).

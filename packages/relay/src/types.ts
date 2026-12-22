@@ -88,7 +88,7 @@ export type Unsubscribe = () => void;
 
 export interface EndpointInfo {
   subject: string;
-  /** @deprecated since 0.135, remove in 0.157; remove earlier when `id` replaces this compatibility alias of `subject`. */
+  /** @deprecated since 0.135, remove in 0.160; remove earlier when `id` replaces this compatibility alias of `subject`. */
   hash: string;
   maildirPath: string;
   registeredAt: string;

@@ -146,7 +146,7 @@ export function SpaceMembers({
           </div>
         ))}
         {hasMore && (
-          <Button variant="outline" className="mt-3" onClick={onMore}>
+          <Button variant="secondary" className="mt-3" onClick={onMore}>
             Show more members
           </Button>
         )}

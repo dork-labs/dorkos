@@ -20,7 +20,7 @@ import type {
   ToolCallEscalation,
   ToolCallEscalatorCall,
 } from '../../core/capabilities/tool-call-escalation.js';
-import { turnReadOutsideWords } from '../../core/turn-power/outsider-turn.js';
+import { recordMarkRefused, turnReadOutsideWords } from '../../core/turn-power/outsider-turn.js';
 import { liveRunOriginSources, withRunOrigin } from './agent-mode-run-origin.js';
 import type { TaskStore } from '../task-store.js';
 import {
@@ -129,6 +129,20 @@ export function escalationFor(
   };
 }
 
+/**
+ * Record a mode a marked turn's ceiling refused (spec `fewer-asks` §5.3): a turn that read
+ * outside words lands Don't ask at most, so a higher mode is refused for the mark.
+ */
+function recordMarkedCeiling(
+  decision: AgentModeDecision,
+  caller: AgentModeCaller,
+  tool: string
+): void {
+  if (decision.kind === 'refuse' && decision.body.code === 'above_ceiling' && caller.marked) {
+    recordMarkRefused(caller, tool, 'agent-mode');
+  }
+}
+
 /** The write body a tool call carries: its arguments, without an update's `id`. */
 function bodyOf(input: unknown): Record<string, unknown> {
   const { id: _id, ...body } = (input ?? {}) as Record<string, unknown>;
@@ -179,6 +193,7 @@ export function agentModeEscalators(
         caller,
         sources
       );
+      recordMarkedCeiling(decision, caller, 'tasks_update');
       const change =
         decision.kind === 'decided'
           ? agentModeChangeOf(
@@ -201,6 +216,7 @@ export function agentModeEscalators(
         caller,
         sources
       );
+      recordMarkedCeiling(decision, caller, 'tasks_create');
       const change =
         decision.kind === 'decided'
           ? agentModeChangeOf({ door: 'create', body }, decision, deps.meshCore, caller.agentPath)

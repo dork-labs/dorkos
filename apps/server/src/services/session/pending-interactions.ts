@@ -124,6 +124,39 @@ export function listPendingInteractions(
   return out;
 }
 
+/** An in-session capability hold (DOR-939), keyed by its approval id. */
+interface CapabilityHold {
+  /** When the hold opened (epoch ms). */
+  startedAt: number;
+  /** How long the held call waits before it degrades to the poll payload. */
+  capMs: number;
+}
+
+/**
+ * The asks still open, by their own ids, oldest first: every still-live
+ * interaction, and every capability hold still inside its cap plus `holdGraceMs`.
+ *
+ * @param interactions - Pending interactions keyed by interaction id.
+ * @param holds - Capability holds keyed by approval id.
+ * @param now - Server epoch ms to evaluate expiry against.
+ * @param holdGraceMs - How long past its cap a hold still counts.
+ */
+export function openAskIds(
+  interactions: ReadonlyMap<string, PendingInteractionEntry>,
+  holds: ReadonlyMap<string, CapabilityHold>,
+  now: number,
+  holdGraceMs: number
+): string[] {
+  const asks = listPendingInteractions(interactions, now).map(({ id, startedAt }) => ({
+    id,
+    startedAt,
+  }));
+  for (const [id, { startedAt, capMs }] of holds) {
+    if (now - startedAt < capMs + holdGraceMs) asks.push({ id, startedAt });
+  }
+  return asks.sort((a, b) => a.startedAt - b.startedAt).map(({ id }) => id);
+}
+
 /** Snapshot only the stable payload; the selector derives its countdown on every read. */
 export function pendingInteractionEntry(
   event: Extract<

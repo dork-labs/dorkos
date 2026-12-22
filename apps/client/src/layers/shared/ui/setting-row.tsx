@@ -80,6 +80,8 @@ interface SwitchSettingRowProps {
   onCheckedChange: (checked: boolean) => void;
   /** Optional aria-label override. Defaults to the label. */
   ariaLabel?: string;
+  /** Optional id(s) of text elsewhere that explains the switch, such as why it is off. */
+  ariaDescribedBy?: string;
   /** Optional className for the row. */
   className?: string;
   /** Optional disabled state. */
@@ -98,6 +100,7 @@ function SwitchSettingRow({
   checked,
   onCheckedChange,
   ariaLabel,
+  ariaDescribedBy,
   className,
   disabled,
 }: SwitchSettingRowProps) {
@@ -107,6 +110,7 @@ function SwitchSettingRow({
         checked={checked}
         onCheckedChange={onCheckedChange}
         aria-label={ariaLabel ?? label}
+        aria-describedby={ariaDescribedBy}
         disabled={disabled}
       />
     </SettingRow>

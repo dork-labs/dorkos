@@ -4,8 +4,7 @@ title: The program-credential headers and the audit actor's shape are Security p
 kind: hygiene
 status: proposed
 actor: agent
-gates:
-  - wf.security-gate.security-gate
+gates: []
 prs: []
 ratchet-release: []
 field-changes: []
@@ -21,3 +20,5 @@ could merge without Security's review. The pattern's `lib/(caller-authority|…|
 fixture and `tools/security-approve/Policy.swift`, kept equal by the parity test, with three path rows and one negative
 row. Security updates its installed local checker to match. Revert only if either file stops deciding or recording who a
 caller is.
+
+Retired gate ids dropped 2026-12-19 (ledger 261219-225240): wf.security-gate.security-gate; the label-era workflow is gone, its change lives on in .github/scripts/fixtures/ (the Security path lists).

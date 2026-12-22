@@ -41,7 +41,10 @@
  * property, joined to the site's `hero_install_copy` in queries. The one person
  * property write is `workspace_snapshot`'s `$set` (DOR-5072): the ingest accepts
  * only the snapshot's own bucket values on a person, and forwards a `$set` it
- * rebuilt from them, never the one it received. Public payload docs:
+ * rebuilt from them, never the one it received. A linked install's usage events
+ * may carry `$groups: { install: <distinctId> }`, and its `$groupidentify`
+ * carries only enum and version facts, forwarded as a `$group_set` rebuilt
+ * here (DOR-5009); no space or org id is ever accepted. Public payload docs:
  * https://dorkos.ai/telemetry
  *
  * @module app/api/telemetry/events
@@ -58,6 +61,8 @@ import {
   type TelemetryIngestEventName,
   type TelemetryWirePayloads,
 } from '@dorkos/shared/telemetry-registry';
+import { installEnvelopeProperties } from '@dorkos/shared/telemetry-envelope';
+import { GROUP_IDENTIFY_EVENT, installGroupSet } from '@dorkos/shared/telemetry-group-identify';
 import { workspaceSnapshotPersonSet } from '@dorkos/shared/telemetry-snapshot';
 
 import { env } from '@/env';
@@ -147,9 +152,17 @@ export async function POST(request: Request): Promise<Response> {
  * A `workspace_snapshot` with a `$set` leaves with a `$set` built here from the
  * event's own checked fields, never the one it arrived with. The registry
  * schema has already refused a `$set` with any other key, any other value, or
- * beside `$process_person_profile`. Every other event passes through as parsed.
+ * beside `$process_person_profile`. A `$groupidentify` leaves with a
+ * `$group_set` rebuilt the same way (DOR-5009). Every other event passes
+ * through as parsed.
  */
 function withRebuiltPersonSet(event: AcceptedEvent): AcceptedEvent {
+  if (event.event === GROUP_IDENTIFY_EVENT) {
+    return {
+      ...event,
+      properties: { ...event.properties, $group_set: installGroupSet(event.properties.$group_set) },
+    };
+  }
   if (event.event !== 'workspace_snapshot' || event.properties.$set === undefined) return event;
   return {
     ...event,
@@ -170,7 +183,8 @@ const NO_LOCATION = { $ip: null, $geoip_disable: true } as const;
  * logged so a PostHog hiccup never turns into a non-200 the app might retry on.
  *
  * `distinct_id` is the event's own anonymous `distinctId`; the DorkOS version
- * rides in `properties` as `dorkos_version`. A `$exception` event carries its
+ * rides in `properties` as `dorkos_version`, and the envelope's install facts
+ * as `install_os` and `install_channel` (DOR-5730). A `$exception` event carries its
  * PostHog Error Tracking fields (`$exception_list`, …) in `properties`, which
  * spread through unchanged — PostHog groups it into an Issue server-side.
  */
@@ -197,6 +211,8 @@ async function forwardToPostHog(events: AcceptedEvent[]): Promise<void> {
           properties: {
             ...e.properties,
             dorkos_version: e.dorkosVersion,
+            // The parsed install facts, under names no event's own `os` or `channel` uses.
+            ...installEnvelopeProperties(e),
             // Marks these as owned-ingest events (vs the site's browser SDK).
             $lib: 'dorkos-owned-ingest',
             ...NO_LOCATION,

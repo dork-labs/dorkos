@@ -205,7 +205,7 @@ export function PreferencesTab() {
 
             <SettingRow label="Replay setup" description="Go through first-run setup again.">
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={replaySetup}
                 disabled={updateConfig.isPending}

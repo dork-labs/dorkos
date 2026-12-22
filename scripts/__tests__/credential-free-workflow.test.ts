@@ -135,9 +135,9 @@ describe('credential-free-build workflow', () => {
     // green. Change it deliberately when you add or remove a step.
     expect(
       commands.length,
-      `${WORKFLOW_REL} has ${commands.length} \`run:\` steps, expected 9. If you added or ` +
+      `${WORKFLOW_REL} has ${commands.length} \`run:\` steps, expected 10. If you added or ` +
         `removed one on purpose, update this number; if you did not, a step went missing.`
-    ).toBe(9);
+    ).toBe(10);
     const unscrubbed = commands.filter((c) => !c.startsWith(`bash ${SCRUB_REL}`));
     expect(
       unscrubbed,
@@ -185,26 +185,25 @@ describe('credential-free-build workflow', () => {
     ).toBe('always()');
   });
 
-  it('runs the boot probe on both events, not only in the queue', () => {
-    // The probe is this job's unique coverage — nothing else in CI starts the
-    // server without credentials — so a future cost trim that gates it to
-    // `merge_group` would leave the pull-request leg with no boot path at all.
-    // The step is identified by the script it runs; its `if:` would sit on the
-    // line above it, so an unconditional step is one whose preceding line is
-    // the step's own `name:`.
+  // Both probes are this job's unique coverage: nothing else in CI starts the
+  // server without credentials (credential-free-smoke.sh), or runs the built
+  // CLI's `config set` and checks its import for crypto.getHashes()
+  // (cli-bundle-smoke.mjs, DOR-5735). A future cost trim that gates either to
+  // `merge_group` would leave the pull-request leg without it. A step is
+  // identified by the script it runs; its `if:` would sit on the line above it,
+  // so an unconditional step is one whose preceding line is its own `name:`.
+  it.each([
+    ['boot probe', 'credential-free-smoke\\.sh'],
+    ['built-CLI probe', 'cli-bundle-smoke\\.mjs'],
+  ])('runs the %s on both events, not only in the queue', (probe, script) => {
     const probeStep = workflow.match(
-      /^\s+- name: [^\n]*\n(?:\s+if: [^\n]*\n)?\s+run: .*credential-free-smoke\.sh.*$/m
+      new RegExp(`^\\s+- name: [^\\n]*\\n(?:\\s+if: [^\\n]*\\n)?\\s+run: .*${script}.*$`, 'm')
     );
-    expect(
-      probeStep,
-      `${WORKFLOW_REL} no longer runs scripts/credential-free-smoke.sh — the boot probe is the ` +
-        `only place in CI that starts the server with no hosted-side variable set.`
-    ).not.toBeNull();
+    expect(probeStep, `${WORKFLOW_REL} no longer runs the ${probe} (${script}).`).not.toBeNull();
     expect(
       /\n\s+if: /.test(probeStep?.[0] ?? ''),
-      `the boot-probe step in ${WORKFLOW_REL} gained an \`if:\` condition. It must run on both ` +
-        `\`pull_request\` and \`merge_group\`: gating this job's unique coverage to the queue ` +
-        `leaves the author's own PR with no credential-free boot signal at all.`
+      `the ${probe} step in ${WORKFLOW_REL} gained an \`if:\` condition. It must run on both ` +
+        `\`pull_request\` and \`merge_group\`, or the author's own PR loses that signal.`
     ).toBe(false);
   });
 

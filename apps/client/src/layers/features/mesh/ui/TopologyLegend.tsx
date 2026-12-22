@@ -124,7 +124,7 @@ export function TopologyLegend({ namespaces }: TopologyLegendProps) {
         </div>
       )}
       <Button
-        variant="outline"
+        variant="secondary"
         size="xs"
         className="shadow-sm"
         aria-expanded={open}

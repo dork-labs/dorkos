@@ -56,6 +56,17 @@ function seedVerified(qc: QueryClient) {
   qc.setQueryData(marketplaceKeys.integrity(), MOCK_INSTALLED_VERIFIED);
 }
 
+/**
+ * Everything up to date, and the first row's last update approved with the
+ * version before it kept, so the row offers Undo update (DOR-4852).
+ */
+function seedUndoable(qc: QueryClient) {
+  seedChecks(MOCK_UPDATE_CHECKS_ALL_CURRENT)(qc);
+  const [first, ...rest] = MOCK_INSTALLED_FOR_UPDATES;
+  const undo = { version: '1.3.0', contentHash: `sha256:${'a'.repeat(64)}` };
+  qc.setQueryData(marketplaceKeys.installed(), [{ ...first, undo }, ...rest]);
+}
+
 /** A check that never settles: the pending state, as when it waits behind another scan. */
 function seedPendingCheck(qc: QueryClient) {
   seedInstalled(qc);
@@ -111,6 +122,15 @@ export function InstalledPackagesViewShowcase() {
       <ShowcaseLabel>Everything up to date</ShowcaseLabel>
       <ShowcaseDemo>
         <IsolatedQueryProvider seed={seedChecks(MOCK_UPDATE_CHECKS_ALL_CURRENT)}>
+          <InstalledPackagesView />
+        </IsolatedQueryProvider>
+      </ShowcaseDemo>
+
+      <ShowcaseLabel>
+        An update a person approved, with the version before it kept: Undo update puts it back
+      </ShowcaseLabel>
+      <ShowcaseDemo>
+        <IsolatedQueryProvider seed={seedUndoable}>
           <InstalledPackagesView />
         </IsolatedQueryProvider>
       </ShowcaseDemo>

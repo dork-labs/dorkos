@@ -4771,6 +4771,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/marketplace/packages/{name}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo a package update
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Put back the version a person approved before the last update of one installation, from the copy DorkOS kept. Send `version` and `contentHash` as the installed list’s `undo` gave them. The person only, once they confirm it’s them. An agent asks with `marketplace_update` and `revert: true`. 412 when the earlier version changed since it was listed.
+         */
+        post: operations["marketplace.revert_update"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shell/connections/{connectionId}/operations": {
         parameters: {
             query?: never;
@@ -5212,6 +5234,62 @@ export interface paths {
          *     Whether consented usage data also goes to dorkos.ai beside the owner’s own destinations. Turning it back on is held until the owner confirms it’s them. Refused while DORKOS_TELEMETRY_SINK on this computer decides it.
          */
         put: operations["telemetry.set_built_in_destination"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/telemetry-forget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * See whether this install can be forgotten
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Whether "Forget this install" is offered, whether this computer is linked to an account (which turns it off), and when this install was last forgotten. Only the owner, at this computer.
+         */
+        get: operations["telemetry.forget_status"];
+        put?: never;
+        /**
+         * Forget this install
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Give this install a new anonymous usage-data id, and ask dorkos.ai to delete what was sent under the old one. Nothing changes unless dorkos.ai accepts. Off for a computer linked to an account. Only the owner, at this computer.
+         */
+        post: operations["telemetry.forget_install"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/telemetry-account-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * See whether usage data links to your account
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The stored choice on tying this computer's feature-usage events to its DorkOS account, and whether a yes waits for the next link. Only the owner, at this computer.
+         */
+        get: operations["telemetry.account_link"];
+        /**
+         * Choose whether usage data links to your account
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Whether the next link of this computer to a DorkOS account also ties its feature-usage events to that account. Only records the choice; nothing is sent until the next link. Turning it on is held until the owner confirms it’s them. Only the owner, at this computer.
+         */
+        put: operations["telemetry.set_account_link"];
         post?: never;
         delete?: never;
         options?: never;
@@ -7474,7 +7552,7 @@ export interface paths {
          * Read the usage history
          * @description **Preview.** This operation may change in any release.
          *
-         *     What agent turns on this computer used (turns, tokens in and out, prompt-cache reads and writes, cost, time, tool calls), grouped by `agent`, `chat`, `model`, `runtime` or `day` over a window (the last 30 days unless `from` and `to` say otherwise). Biggest cost first. An agent that was removed shows as removed. Callers on the network are refused.
+         *     What agent turns on this computer used (turns, tokens in and out, prompt-cache reads and writes, cost, time, tool calls, turns with no cost), grouped by `agent`, `chat`, `model`, `runtime` or `day` over a window (the last 30 days unless `from` and `to` say otherwise), optionally for one `agentId` or `model`. Biggest cost first; `since` is when the oldest kept turn was kept. An agent that was removed shows as removed. Callers on the network are refused.
          */
         get: operations["runs.turn_usage"];
         put?: never;
@@ -19126,6 +19204,30 @@ export interface components {
             /** @description Whether consented usage data also goes to dorkos.ai. */
             alsoSendToDorkos: boolean;
         };
+        TelemetryForgetStatus: {
+            available: boolean;
+            linked: boolean;
+            /** Format: date-time */
+            forgottenAt: string | null;
+        };
+        TelemetryForgetResult: {
+            /** @enum {boolean} */
+            ok: true;
+            /** Format: date-time */
+            forgottenAt: string;
+        } | {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            reason: "unreachable" | "unavailable" | "linked";
+        };
+        TelemetryAccountLink: {
+            linkAnalyticsToAccount: boolean | null;
+            waitingForLink: boolean;
+        };
+        TelemetryAccountLinkInput: {
+            on: boolean;
+        };
         PagePreview: {
             /** @enum {string} */
             kind: "web_files" | "doc" | "mini_app";
@@ -19981,6 +20083,7 @@ export interface components {
             causedBy?: string;
             connectorAttemptId?: string;
             refs?: string[];
+            markEvents?: string[];
         };
         /** @enum {string} */
         AuditVisibility: "space" | "participants" | "admins";
@@ -21022,7 +21125,7 @@ export interface components {
                 lastPromptedVersion?: string | null;
                 /** @description Whether the anonymous feature-usage events channel is on (Tier 1, anonymous, default false; off until the person turns it on) */
                 usage?: boolean;
-                /** @description The stored answer on joining this install to its DorkOS account: true, false (an explicit no), or absent (nothing stored; a no while the per-build default is off) */
+                /** @description The stored answer on joining this install to its DorkOS account: true, false (an explicit no), or absent (nothing stored; a no while the per-build default is off). A stored true joins nothing while `usage` is off or a DO_NOT_TRACK / DORKOS_TELEMETRY_DISABLED kill switch is set. A config write takes only `false`; the owner turns it on with `PUT /api/telemetry-account-link` */
                 linkAnalyticsToAccount?: boolean;
                 /** @description Whether the AI-run metadata bridge is on (Tier 2, opt-in, default false): per-turn model/token/timing/cost, never content */
                 aiMetadata?: boolean;
@@ -48116,6 +48219,11 @@ export interface operations {
                                 state: "active" | "folder-missing" | "link-missing" | "link-replaced";
                                 parked: boolean;
                             };
+                            /** @description Present only when DorkOS kept the version a person approved before the last update (DOR-4852). A person undoes it with `POST /api/marketplace/packages/{name}/reversal`; an agent asks with `marketplace_update` and `revert: true`. */
+                            undo?: {
+                                version: string;
+                                contentHash: string;
+                            };
                             /** @description Present only with verify=true: whether the installed files still match what was installed (DOR-2197). */
                             integrity?: {
                                 /** @enum {string} */
@@ -48290,6 +48398,11 @@ export interface operations {
                                 /** @enum {string} */
                                 state: "active" | "folder-missing" | "link-missing" | "link-replaced";
                                 parked: boolean;
+                            };
+                            /** @description Present only when DorkOS kept the version a person approved before the last update (DOR-4852). A person undoes it with `POST /api/marketplace/packages/{name}/reversal`; an agent asks with `marketplace_update` and `revert: true`. */
+                            undo?: {
+                                version: string;
+                                contentHash: string;
                             };
                             /** @description Present only with verify=true: whether the installed files still match what was installed (DOR-2197). */
                             integrity?: {
@@ -49180,6 +49293,148 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "marketplace.revert_update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The package, as the installed list named it. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description The installation, as the installed list gave it. */
+                    installPath: string;
+                    /** @description `undo.version` from the installed list: shown on the sheet, and held to. */
+                    version: string;
+                    /** @description `undo.contentHash` from the installed list: the earlier version to put back. */
+                    contentHash: string;
+                    /** @description The project whose view the row came from. */
+                    projectPath?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Undo a package update result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        packageName: string;
+                        /** @description The version now installed: the earlier one. */
+                        version: string;
+                        warnings: string[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: there is no earlier version DorkOS can put back. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: the earlier version changed since it was listed. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
                 };
             };
             /** @description `internal_error`: something went wrong running it */
@@ -52584,6 +52839,461 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TelemetrySinkView"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "telemetry.forget_status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description See whether this install can be forgotten result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelemetryForgetStatus"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "telemetry.forget_install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forget this install result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelemetryForgetResult"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "telemetry.account_link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description See whether usage data links to your account result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelemetryAccountLink"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "telemetry.set_account_link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TelemetryAccountLinkInput"];
+            };
+        };
+        responses: {
+            /** @description Choose whether usage data links to your account result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelemetryAccountLink"];
                 };
             };
             /** @description A person must allow the call first; nothing ran */
@@ -69683,6 +70393,12 @@ export interface operations {
                 from?: string;
                 /** @description Turns kept before this time, ISO 8601. Defaults to now. */
                 to?: string;
+                /** @description Count only this agent’s turns, by its id. */
+                agentId?: string;
+                /** @description Count only turns of this model id. */
+                model?: string;
+                /** @description For `day`: the reader’s clock as minutes from UTC (`-360` for UTC-6), so days start at their midnight. UTC when left out. */
+                utcOffsetMinutes?: number | null;
                 /** @description The `nextCursor` of the page before; leave it out for the first page. Send the same `groupBy`, `from` and `to` with it: the default window moves with the clock. */
                 cursor?: string;
                 /** @description How many groups this page holds, 1 to 500. */
@@ -69709,7 +70425,10 @@ export interface operations {
                             key: string | null;
                             name: string | null;
                             removed: boolean;
+                            agentName: string | null;
+                            startedAt: string | null;
                             turns: number;
+                            unpricedTurns: number;
                             inputTokens: number;
                             outputTokens: number;
                             cacheReadTokens: number;
@@ -69719,6 +70438,7 @@ export interface operations {
                             toolCalls: number;
                         }[];
                         nextCursor: string | null;
+                        since: string | null;
                     };
                 };
             };
@@ -104770,7 +105490,7 @@ export interface operations {
                         heldActionId: string;
                         requestCode?: string;
                         /** @enum {string} */
-                        kind: "api-key.create" | "api-key.update" | "remote-access.enrolment" | "remote-access.mode" | "tunnel.start" | "lan-access.enable" | "mcp-token.reveal" | "mcp-token.rotate" | "config.front-door" | "permissions.raise" | "community.teammate-spend" | "session-relay.link" | "session-relay.level" | "session-relay.resume" | "relay-passkey.enrol" | "extensions.trust-source" | "extensions.enable" | "canvas.route-approve" | "connection.grant" | "connection.credential" | "marketplace.install" | "marketplace.source" | "shapes.apply" | "workspace.setup" | "tasks.arm" | "accounts.eligibility" | "community.connect" | "community.wake" | "extensions.secret" | "relay.binding" | "relay.allowlist" | "relay.connection-remove" | "cloud.link" | "cloud.billing" | "cloud.delete" | "cloud.export" | "cloud.seats" | "cloud.credits" | "cloud.space" | "devices.sign-out-one" | "devices.sign-out-others" | "devices.sign-out-all" | "owner-factor.change" | "mcp-server.allow-global" | "telemetry-destination.change" | "own-browser.enable" | "own-browser.add-site" | "pairing-code.show" | "browser-profile.bind" | "connection.confirm-setting" | "connection.use-setting" | "approval.grant" | "approval.grant-always" | "extension.grant" | "extension.settings-change" | "spending.raise" | "spending.price";
+                        kind: "api-key.create" | "api-key.update" | "remote-access.enrolment" | "remote-access.mode" | "tunnel.start" | "lan-access.enable" | "mcp-token.reveal" | "mcp-token.rotate" | "config.front-door" | "permissions.raise" | "community.teammate-spend" | "session-relay.link" | "session-relay.level" | "session-relay.resume" | "relay-passkey.enrol" | "extensions.trust-source" | "extensions.enable" | "canvas.route-approve" | "connection.grant" | "connection.credential" | "marketplace.install" | "marketplace.source" | "shapes.apply" | "workspace.setup" | "tasks.arm" | "accounts.eligibility" | "community.connect" | "community.wake" | "extensions.secret" | "relay.binding" | "relay.allowlist" | "relay.connection-remove" | "cloud.link" | "cloud.billing" | "cloud.delete" | "cloud.export" | "cloud.seats" | "cloud.credits" | "cloud.space" | "devices.sign-out-one" | "devices.sign-out-others" | "devices.sign-out-all" | "owner-factor.change" | "mcp-server.allow-global" | "telemetry-destination.change" | "telemetry-account-link.change" | "own-browser.enable" | "own-browser.add-site" | "pairing-code.show" | "browser-profile.bind" | "connection.confirm-setting" | "connection.use-setting" | "approval.grant" | "approval.grant-always" | "extension.grant" | "extension.settings-change" | "spending.raise" | "spending.price";
                         answeringRemotely?: boolean;
                         reason: string;
                         notes: string[];

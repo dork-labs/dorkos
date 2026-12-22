@@ -13,6 +13,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { app, ipcMain } from 'electron';
 import log from 'electron-log';
+import { readDesktopEnv } from '../../env';
 import { isCockpitSender } from '../window-manager';
 import { findDorkosInLoginShell } from './probe';
 import type { ScriptTarget } from './script';
@@ -59,9 +60,8 @@ function appTarget(): ScriptTarget | null {
 }
 
 function liveDeps(): TerminalCommandDeps {
-  // The person's login shell is a host fact, not a DorkOS setting (`shell-path.ts` reads it too).
-  // eslint-disable-next-line no-restricted-syntax
-  const loginShell = process.env.SHELL;
+  // The person's login shell (`shell-path.ts` reads it too).
+  const loginShell = readDesktopEnv().SHELL;
   return {
     home: app.getPath('home'),
     target: appTarget(),

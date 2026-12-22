@@ -84,7 +84,7 @@ export function BillingPageButton({ billing, page, children }: BillingPageButton
     <Button
       type="button"
       size="sm"
-      variant="outline"
+      variant="secondary"
       disabled={billing.pending !== null}
       aria-busy={opening}
       onClick={() => billing.open({ page })}
@@ -164,7 +164,7 @@ export function PlanOffers({ billing, currentPlanId }: PlanOffersProps) {
               <Button
                 type="button"
                 size="sm"
-                variant="outline"
+                variant="secondary"
                 disabled={billing.pending !== null}
                 aria-busy={opening}
                 aria-label={`Choose ${offer.displayName}${interval ? `, billed ${interval}` : ''}`}

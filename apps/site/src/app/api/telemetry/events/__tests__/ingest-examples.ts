@@ -143,6 +143,21 @@ export const EXAMPLES: { [N in TelemetryIngestEventName]: TelemetryWirePayloads[
     },
     ...envelope,
   },
+  $groupidentify: {
+    event: '$groupidentify',
+    properties: {
+      $group_type: 'install',
+      $group_key: envelope.distinctId,
+      $group_set: {
+        os: 'darwin',
+        arch: 'arm64',
+        appVersion: '0.144.0',
+        channel: 'desktop',
+        runtimeKinds: ['claude-code', 'codex'],
+      },
+    },
+    ...envelope,
+  },
   $exception: {
     event: '$exception',
     properties: {

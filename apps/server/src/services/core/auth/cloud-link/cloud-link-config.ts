@@ -4,6 +4,10 @@
  *
  * @module services/core/auth/cloud-link/cloud-link-config
  */
+import { resolveDorkHome } from '../../../../lib/dork-home.js';
+import { completeAccountLink } from '../../../../lib/identity/telemetry-id.js';
+import { logger, logError } from '../../../../lib/logger.js';
+import type { InstanceDescriptor } from '../cloud-link-client.js';
 import { configManager } from '../../config-manager.js';
 import { logConfigWrite } from '../../operator/config-write.js';
 import { withRemoteForNewKey, withdrawnRemoteState } from '../../remote/remote-state.js';
@@ -22,9 +26,10 @@ export interface CloudConfigPort {
   getKeptName(): { storedName: string | null; storedNameChosen: boolean };
   /**
    * Store a newly issued key and the name it was linked under. A new link
-   * consumes any kept relink proof (sets it `null`).
+   * consumes any kept relink proof (sets it `null`). `telemetryInstanceId` is
+   * the id this link's own descriptor carried, if any (DOR-5745).
    */
-  save(link: { instanceToken: string; instanceName: string; instanceNameChosen: boolean }): void;
+  save(link: SavedLink): void;
   setAccountLabel(label: string | null): void;
   /**
    * Drop the instance key and account label, keeping `previousLinkProof` so
@@ -32,6 +37,30 @@ export interface CloudConfigPort {
    * continues under the same name.
    */
   clear(keep: { previousLinkProof: string | null }): void;
+}
+
+/** What a completed link stores: its key, its name, and the usage-data id it carried. */
+export interface SavedLink {
+  instanceToken: string;
+  instanceName: string;
+  instanceNameChosen: boolean;
+  telemetryInstanceId?: string;
+}
+
+/**
+ * The {@link SavedLink} for a key a link's descriptor earned, so the id marked
+ * linked is always the one that link sent.
+ *
+ * @param instanceToken - The newly issued key.
+ * @param descriptor - The descriptor the link was requested with.
+ */
+export function savedLinkFor(instanceToken: string, descriptor: InstanceDescriptor): SavedLink {
+  return {
+    instanceToken,
+    instanceName: descriptor.name,
+    instanceNameChosen: descriptor.nameChosen === true,
+    telemetryInstanceId: descriptor.telemetryInstanceId,
+  };
 }
 
 /** Default config port backed by the `configManager` singleton (resolved lazily). */
@@ -49,7 +78,7 @@ export function defaultConfigPort(): CloudConfigPort {
         storedNameChosen: cloud?.instanceNameChosen === true,
       };
     },
-    save: ({ instanceToken, instanceName, instanceNameChosen }) => {
+    save: ({ instanceToken, instanceName, instanceNameChosen, telemetryInstanceId }) => {
       const current = configManager.get('cloud');
       // `cloud.instanceToken` is registered in SENSITIVE_CONFIG_KEYS; the write
       // path mirrors how `tunnel.authtoken` is stored (whole-section set). The
@@ -65,6 +94,12 @@ export function defaultConfigPort(): CloudConfigPort {
         previousLinkProof: null,
       });
       logConfigWrite('the account link', 'cloud', current, configManager.get('cloud'));
+      // The link completed: the id it carried counts as linked now, and a yes held
+      // back for it starts tying events (DOR-5723). A failed write leaves events
+      // anonymous: the safe side.
+      void completeAccountLink(resolveDorkHome(), telemetryInstanceId).catch((err) =>
+        logger.warn('[CloudLink] Could not record the finished link for usage data', logError(err))
+      );
     },
     setAccountLabel: (label) => {
       // The heartbeat reports the owning account's label; persist it so

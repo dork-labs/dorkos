@@ -12,7 +12,12 @@ import {
   type ConnectorEventContentVersion,
   type ConnectorEventDefinition,
 } from './connector-event-schemas.js';
-import { isSecretKey, isSecretPair, redactSecrets } from './event-content-secrets.js';
+import {
+  isSafeKeyPath,
+  isSecretKey,
+  isSecretPair,
+  redactSecrets,
+} from './event-content-secrets.js';
 
 /** How deep the flatten walks: a path has at most this many keys. */
 const MAX_FIELD_DEPTH = 4;
@@ -98,14 +103,22 @@ function flattenLeaves(payload: Record<string, unknown>): Array<[string, FieldVa
     const entries = Array.isArray(node) ? arrayEntries(node) : Object.entries(node);
     for (const [rawKey, child] of entries) {
       const key = plainKey(rawKey).trim();
+      const childPath = [...path, key];
       // A key that cleans to the same path as an earlier one keeps the earlier leaf.
       if (
         key &&
         key !== PROTO_KEY &&
-        !isSecretRawKey(rawKey) &&
-        !leaves.has([...path, key].join('.'))
+        // The exemption holds only for a raw key that is exactly its plain
+        // form, so no cut, trim or hidden character can turn into a safe path,
+        // and only when no key on the path holds a dot, so one key named
+        // `issue.key` is not the path `issue` › `key`.
+        (!isSecretRawKey(rawKey) ||
+          (rawKey === key &&
+            childPath.every((segment) => !segment.includes('.')) &&
+            isSafeKeyPath(childPath.join('.'), child))) &&
+        !leaves.has(childPath.join('.'))
       )
-        walk(child, [...path, key]);
+        walk(child, childPath);
     }
   };
   // The text line already holds the top-level text keys; storing them twice adds nothing.

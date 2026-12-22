@@ -32,7 +32,7 @@ export function CanvasHeldUpdateBanner({ onReload, onKeepMine }: CanvasHeldUpdat
     >
       <p>Your agent changed this while you were editing. Your edit is safe.</p>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={onReload}>
+        <Button type="button" variant="secondary" size="sm" onClick={onReload}>
           Reload
         </Button>
         <Button type="button" variant="ghost" size="sm" onClick={onKeepMine}>

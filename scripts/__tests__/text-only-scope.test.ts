@@ -570,7 +570,6 @@ describe('the workflows take the text-only lane on a pull request only', () => {
       'package.json': JSON.stringify({ devDependencies: { typescript: '5.0.0' } }),
       'scripts/text-only-scope.mjs': '// the base classifier\n',
       '.github/scripts/x.sh': 'true\n',
-      '.github/workflows/security-gate.yml': 'on: pull_request\n',
     });
     dirs.push(r.dir);
     const git = (...args: string[]) =>

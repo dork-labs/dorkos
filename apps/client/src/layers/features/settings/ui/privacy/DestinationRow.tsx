@@ -13,6 +13,7 @@ import {
 } from '@dorkos/shared/telemetry-destinations';
 import { STEP_UP_NOT_CONFIRMED_MESSAGE, cn, isStepUpNotConfirmed } from '@/layers/shared/lib';
 import { Badge, Button, Input, Switch } from '@/layers/shared/ui';
+import { describedByWithKillSwitch } from '../../lib/kill-switch-line';
 import {
   FORMAT_LABEL,
   changeError,
@@ -210,10 +211,10 @@ export function DestinationRow({ destination, killSwitch, onRemove }: Destinatio
             </p>
           </div>
           <Switch
-            checked={destination.enabled}
+            checked={!killSwitch && destination.enabled}
             aria-label={`Send to ${title}`}
-            aria-describedby={metaId}
-            disabled={update.isPending}
+            aria-describedby={describedByWithKillSwitch(killSwitch, metaId)}
+            disabled={killSwitch || update.isPending}
             onCheckedChange={(enabled) => {
               // An old result was about the destination as it was.
               test.reset();
@@ -226,11 +227,14 @@ export function DestinationRow({ destination, killSwitch, onRemove }: Destinatio
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           className="max-sm:h-11"
           disabled={killSwitch || test.isPending}
-          aria-describedby={result === null ? undefined : resultId}
+          aria-describedby={describedByWithKillSwitch(
+            killSwitch,
+            result === null ? undefined : resultId
+          )}
           onClick={() => test.mutate(destination.id)}
         >
           {test.isPending ? 'Sending…' : 'Send test event'}

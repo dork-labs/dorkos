@@ -54,7 +54,26 @@
     "TUNNEL_PORT",
     "VITE_PORT",
     "ELECTRON_VERSION",
-    "VITEST_SHARD_EPOCH"
+    "VITEST_SHARD_EPOCH",
+    "DORKOS_HOST",
+    "DORKOS_PREVIEW_PORT_RANGE",
+    "DORKOS_PUBLIC_URL",
+    "DORKOS_TRUST_PROXY",
+    "DORKOS_A2A_RPC_RATE_LIMIT",
+    "DORKOS_A2A_CARD_RATE_LIMIT",
+    "DORKOS_AUTH_SIGNIN_RATE_LIMIT",
+    "DORKOS_AGENT_BROWSER_STREAM",
+    "DORKOS_AGENT_BROWSER_INPUT",
+    "DORKOS_CLASSIFIER_CONTEXT",
+    "DORKOS_CLOUD_URL",
+    "DORKOS_CLOUD_API_URL",
+    "DORKOS_PUBLISH_URL",
+    "DORKOS_OFFICIAL_SPACE_URL",
+    "DORKOS_OLLAMA_URL",
+    "DORKOS_NO_ROOM_INTRODUCTIONS",
+    "DORKOS_OTEL_DEBUG",
+    "DORKOS_UPDATE_CHECK_DISABLED",
+    "DORKOS_TELEMETRY_DEFAULT"
   ],
   "tasks": {
     "@dorkos/heavy-slot#slot": {
@@ -249,6 +268,7 @@
       "cache": true,
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/turbo.json",
         "$TURBO_ROOT$/apps/e2e/community-two-desktop/**",
         "$TURBO_ROOT$/scripts/sharding/**"
       ],
@@ -275,6 +295,7 @@
       "cache": true,
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/turbo.json",
         "$TURBO_ROOT$/scripts/lib/code-only.mjs",
         "$TURBO_ROOT$/apps/design-system/src/**",
         "$TURBO_ROOT$/apps/site/package.json",
@@ -283,6 +304,12 @@
         "$TURBO_ROOT$/packages/eslint-config/*.{js,mjs,cjs,json}",
         "$TURBO_ROOT$/scripts/sharding/**"
       ],
+      "env": ["VITEST_SHARD_MODE"]
+    },
+    "@dorkos/desktop#test": {
+      "dependsOn": ["^build", "@dorkos/heavy-slot#slot"],
+      "cache": true,
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/turbo.json", "$TURBO_ROOT$/scripts/sharding/**"],
       "env": ["VITEST_SHARD_MODE"]
     },
     "@dorkos/site#test": {
@@ -296,6 +323,7 @@
       "cache": true,
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/turbo.json",
         "$TURBO_ROOT$/docs/**",
         "$TURBO_ROOT$/blog/**",
         "$TURBO_ROOT$/scripts/lib/code-only.mjs",

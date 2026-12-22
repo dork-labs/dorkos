@@ -27,6 +27,7 @@ import {
   type OwnerConfirmedInstallContent,
 } from './metadata.js';
 import { assertInstallable, type PackageStager, type StagedPackage } from './staging.js';
+import { keepLandedVersion } from '../previous/keep-on-install.js';
 import { INSTALL_ROOT_DIR_BY_TYPE, projectScopeRoot } from '../lib/install-roots.js';
 import { DevLinkError, packageIsDevLinked } from '../dev-links/errors.js';
 import { devLinkInSlot } from '../dev-links/registry.js';
@@ -240,6 +241,17 @@ export class InstallDispatcher {
           })
         : await runFlow();
       if (!recordUnderSlotLock) await record(result);
+      // What undo can go back to (DOR-4852): never fails the install.
+      await keepLandedVersion({
+        dorkHome: this.deps.dorkHome,
+        logger: this.deps.logger,
+        ...(req.approvedContentHash !== undefined && {
+          approvedContentHash: req.approvedContentHash,
+        }),
+        staged,
+        result,
+        replacing: prestaged !== undefined,
+      });
 
       // The sidecar and the project record above are what prove where a
       // plugin's extensions came from (spec `flow-multiproject` §9.1), and both

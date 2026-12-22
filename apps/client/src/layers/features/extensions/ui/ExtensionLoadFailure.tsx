@@ -8,7 +8,7 @@ export function ExtensionLoadFailure({ retry }: { retry: () => Promise<unknown> 
     <div className="flex items-center gap-3">
       <p className="text-muted-foreground text-sm">Not working</p>
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         disabled={trying}
         onClick={async () => {

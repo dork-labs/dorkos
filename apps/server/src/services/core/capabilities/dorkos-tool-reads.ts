@@ -304,6 +304,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'marketplace.install': orAuditFinding(),
   // A person's skip answers with nothing (DOR-3069).
   'marketplace.skip_security_update': 'local',
+  // A person's undo answers with the version now installed (DOR-4852); no agent reaches it.
+  'marketplace.revert_update': 'local',
   // ...and its checks carry a security fix's summary, the marketplace's words (DOR-3069).
   'marketplace.update': orAuditFinding(anySecuritySummary('checks')),
   'marketplace.uninstall': 'local',
@@ -416,6 +418,11 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'telemetry.remove_destination': 'local',
   'telemetry.test_destination': 'local',
   'telemetry.set_built_in_destination': 'local',
+  'telemetry.forget_status': 'local',
+  // Reaches dorkos.ai, but answers only its own fixed shape: never text from outside.
+  'telemetry.forget_install': 'local',
+  'telemetry.account_link': 'local',
+  'telemetry.set_account_link': 'local',
   'rooms.post': 'local',
   'rooms.react': 'local',
   'rooms.merge': 'local',
@@ -658,7 +665,7 @@ export function dorkosToolReadOf(name: string): DorkosToolRead {
 export function markAfterDorkosTool(name: string, caller: CallerTurn, returned?: unknown): void {
   const read = dorkosToolReadOf(name);
   if (read === 'outside' || (typeof read === 'function' && holdsOutside(read, returned))) {
-    markCallerTurnOutsider(caller, { kind: 'dorkos-tool' });
+    markCallerTurnOutsider(caller, { kind: 'dorkos-tool', tool: name });
   }
 }
 

@@ -147,6 +147,143 @@ export function buildEnvNamesManifest(
   };
 }
 
+/**
+ * Add another program's names to a list, for an image that runs both (the DorkOS
+ * image runs the CLI and the server it starts). A name `base` already holds keeps
+ * its entry, except that `secret` holds if either list marks it.
+ */
+export function mergeEnvNames(base: EnvNamesManifest, extra: EnvNamesManifest): EnvNamesManifest {
+  const names = new Map(base.names.map((entry) => [entry.name, entry]));
+  for (const entry of extra.names) {
+    const held = names.get(entry.name);
+    names.set(entry.name, held ? { ...held, secret: held.secret || entry.secret } : entry);
+  }
+  const prefixes = new Map(base.prefixes.map((family) => [family.prefix, family]));
+  for (const family of extra.prefixes)
+    if (!prefixes.has(family.prefix)) prefixes.set(family.prefix, family);
+  const byKey = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  return {
+    ...base,
+    names: [...names.values()].sort((a, b) => byKey(a.name, b.name)),
+    prefixes: [...prefixes.values()].sort((a, b) => byKey(a.prefix, b.prefix)),
+  };
+}
+
+/** The parts of a `turbo.json` that name environment variables. */
+interface TurboEnvLists {
+  readonly globalEnv?: readonly string[];
+  readonly globalPassThroughEnv?: readonly string[];
+  readonly tasks?: Readonly<
+    Record<
+      string,
+      { readonly env?: readonly string[]; readonly passThroughEnv?: readonly string[] }
+    >
+  >;
+}
+
+/** Every entry the env lists of a `turbo.json` hold, `!NAME` exclusions included. */
+function turboEnvEntries(turbo: TurboEnvLists): string[] {
+  return [
+    ...(turbo.globalEnv ?? []),
+    ...(turbo.globalPassThroughEnv ?? []),
+    ...Object.values(turbo.tasks ?? {}).flatMap((task) => [
+      ...(task.env ?? []),
+      ...(task.passThroughEnv ?? []),
+    ]),
+  ];
+}
+
+/**
+ * Every pattern a `turbo.json` lists for env (DOR-5717): the global lists and each
+ * task's `env` and `passThroughEnv`. A `!NAME` entry excludes a name rather than
+ * listing one, so it is left out here.
+ */
+export function turboEnvPatterns(turbo: TurboEnvLists): string[] {
+  return [...new Set(turboEnvEntries(turbo).filter((pattern) => !pattern.startsWith('!')))];
+}
+
+/**
+ * The names `turbo.json` lets through to no task, in strict env mode: neither
+ * listed nor matched by a `PREFIX_*` pattern, and not excused. A task run under
+ * turbo never sees such a name, so a setting in a shell or `.env` silently does
+ * nothing in `pnpm dev`, tests or builds.
+ *
+ * @param names - Every name an app's env schema declares.
+ * @param turbo - The parsed `turbo.json`.
+ * @param exempt - Names that need not pass through turbo, each with its reason.
+ */
+export function turboEnvGaps(
+  names: readonly string[],
+  turbo: TurboEnvLists,
+  exempt: Readonly<Record<string, string>>
+): string[] {
+  const patterns = turboEnvPatterns(turbo);
+  // A name a `!NAME` entry excludes counts only when some list names it exactly: a
+  // wildcard alone does not let it through.
+  const excluded = new Set(
+    turboEnvEntries(turbo)
+      .filter((entry) => entry.startsWith('!'))
+      .map((entry) => entry.slice(1))
+  );
+  const listed = (name: string) =>
+    patterns.includes(name) ||
+    (!excluded.has(name) &&
+      patterns.some((pattern) => pattern.endsWith('*') && name.startsWith(pattern.slice(0, -1))));
+  return names.filter((name) => !listed(name) && !Object.hasOwn(exempt, name)).sort();
+}
+
+/** What {@link renderEnvReference} needs beside the list. */
+export interface EnvReferenceOptions {
+  /** The app, as a heading names it ("the DorkOS server"). */
+  readonly title: string;
+  /** Where the names are declared, for the reader who wants the source. */
+  readonly source: string;
+  /** The command that regenerates the file. */
+  readonly regenerate: string;
+  /**
+   * True only where a test proves the list covers every name the app reads, so the
+   * page may say that a name not on it does nothing.
+   */
+  readonly complete?: boolean;
+}
+
+/**
+ * The generated `ENV.md` for one app (DOR-5715): every name with what it does,
+ * and whether it is required or a secret. A list rather than a table, so the
+ * formatter leaves the file exactly as it is generated. Never a default or a value.
+ */
+export function renderEnvReference(
+  manifest: EnvNamesManifest,
+  options: EnvReferenceOptions
+): string {
+  const flags = (required: boolean, secret: boolean) =>
+    [required ? 'Required' : '', secret ? 'Secret' : ''].filter(Boolean).join(', ');
+  const line = (name: string, description: string, tags: string) =>
+    `- \`${name}\`: ${description}${tags ? ` _${tags}._` : ''}`;
+  const lines = [
+    `<!-- Generated from ${options.source}. Do not edit by hand: ${options.regenerate} -->`,
+    '',
+    `# Environment variables: ${options.title}`,
+    '',
+    options.complete
+      ? `Every environment variable read by ${options.title}. A name that is not here does nothing. Required means it will not start without it; Secret means its value must never be shown or logged.`
+      : `The environment variables ${options.title} declares. Required means it will not start without it; Secret means its value must never be shown or logged.`,
+    '',
+    ...manifest.names.map((entry) =>
+      line(entry.name, entry.description, flags(entry.required, entry.secret))
+    ),
+  ];
+  if (manifest.prefixes.length > 0) {
+    lines.push('', '## Name families', '');
+    lines.push(
+      ...manifest.prefixes.map((family) =>
+        line(`${family.prefix}*`, family.description, flags(false, family.secret))
+      )
+    );
+  }
+  return `${lines.join('\n')}\n`;
+}
+
 /** A description, trimmed, or a throw naming `name` when it is not one short line. */
 function checkedDescription(name: string, description: string): string {
   const trimmed = description.trim();

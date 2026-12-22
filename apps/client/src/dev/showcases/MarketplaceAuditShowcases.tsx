@@ -48,13 +48,13 @@ export function MarketplaceAuditShowcase() {
       <ShowcaseLabel>Install results (toasts stay open until dismissed)</ShowcaseLabel>
       <ShowcaseDemo>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => showInstallResult([AUDIT_ONE_FINDING])}>
+          <Button variant="secondary" onClick={() => showInstallResult([AUDIT_ONE_FINDING])}>
             One finding
           </Button>
-          <Button variant="outline" onClick={() => showInstallResult([AUDIT_MANY_FINDINGS])}>
+          <Button variant="secondary" onClick={() => showInstallResult([AUDIT_MANY_FINDINGS])}>
             Many findings
           </Button>
-          <Button variant="outline" onClick={() => showInstallResult([AUDIT_UNAVAILABLE])}>
+          <Button variant="secondary" onClick={() => showInstallResult([AUDIT_UNAVAILABLE])}>
             Couldn&apos;t check
           </Button>
         </div>

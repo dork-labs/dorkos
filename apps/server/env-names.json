@@ -12,115 +12,115 @@
       "name": "ANTHROPIC_API_KEY",
       "secret": true,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude common) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code) when DorkOS starts it."
     },
     {
       "name": "ANTHROPIC_AUTH_TOKEN",
       "secret": true,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude common) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code) when DorkOS starts it."
     },
     {
       "name": "ANTHROPIC_BASE_URL",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude common) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code) when DorkOS starts it."
     },
     {
       "name": "ANTHROPIC_BEDROCK_BASE_URL",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Bedrock) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Bedrock) when DorkOS starts it."
     },
     {
       "name": "ANTHROPIC_BEDROCK_REGION_PREFIX",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Bedrock) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Bedrock) when DorkOS starts it."
     },
     {
       "name": "ANTHROPIC_CUSTOM_HEADERS",
       "secret": true,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude common) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code) when DorkOS starts it."
     },
     {
       "name": "ANTHROPIC_DEFAULT_FABLE_MODEL",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude common) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code) when DorkOS starts it."
     },
     {
       "name": "ANTHROPIC_DEFAULT_HAIKU_MODEL",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude common) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code) when DorkOS starts it."
     },
     {
       "name": "ANTHROPIC_DEFAULT_OPUS_MODEL",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude common) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code) when DorkOS starts it."
     },
     {
       "name": "ANTHROPIC_DEFAULT_SONNET_MODEL",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude common) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code) when DorkOS starts it."
     },
     {
       "name": "ANTHROPIC_FOUNDRY_API_KEY",
       "secret": true,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Foundry) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it."
     },
     {
       "name": "ANTHROPIC_FOUNDRY_AUTH_TOKEN",
       "secret": true,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Foundry) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it."
     },
     {
       "name": "ANTHROPIC_FOUNDRY_BASE_URL",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Foundry) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it."
     },
     {
       "name": "ANTHROPIC_FOUNDRY_RESOURCE",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Foundry) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it."
     },
     {
       "name": "ANTHROPIC_MODEL",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude common) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code) when DorkOS starts it."
     },
     {
       "name": "ANTHROPIC_SMALL_FAST_MODEL",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude common) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code) when DorkOS starts it."
     },
     {
       "name": "ANTHROPIC_SMALL_FAST_MODEL_AWS_REGION",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Bedrock) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Bedrock) when DorkOS starts it."
     },
     {
       "name": "ANTHROPIC_VERTEX_BASE_URL",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Vertex) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it."
     },
     {
       "name": "ANTHROPIC_VERTEX_PROJECT_ID",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Vertex) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it."
     },
     {
       "name": "APPDATA",
@@ -132,157 +132,157 @@
       "name": "AWS_ACCESS_KEY_ID",
       "secret": true,
       "required": false,
-      "description": "Passed on to the agent runtime (AWS chain) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (AWS sign-in) when DorkOS starts it."
     },
     {
       "name": "AWS_BEARER_TOKEN_BEDROCK",
       "secret": true,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Bedrock) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Bedrock) when DorkOS starts it."
     },
     {
       "name": "AWS_CONFIG_FILE",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (AWS chain) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (AWS sign-in) when DorkOS starts it."
     },
     {
       "name": "AWS_CONTAINER_AUTHORIZATION_TOKEN",
       "secret": true,
       "required": false,
-      "description": "Passed on to the agent runtime (AWS chain) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (AWS sign-in) when DorkOS starts it."
     },
     {
       "name": "AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE",
       "secret": true,
       "required": false,
-      "description": "Passed on to the agent runtime (AWS chain) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (AWS sign-in) when DorkOS starts it."
     },
     {
       "name": "AWS_CONTAINER_CREDENTIALS_FULL_URI",
       "secret": true,
       "required": false,
-      "description": "Passed on to the agent runtime (AWS chain) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (AWS sign-in) when DorkOS starts it."
     },
     {
       "name": "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI",
       "secret": true,
       "required": false,
-      "description": "Passed on to the agent runtime (AWS chain) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (AWS sign-in) when DorkOS starts it."
     },
     {
       "name": "AWS_DEFAULT_REGION",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (AWS chain) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (AWS sign-in) when DorkOS starts it."
     },
     {
       "name": "AWS_EC2_METADATA_DISABLED",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (AWS chain) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (AWS sign-in) when DorkOS starts it."
     },
     {
       "name": "AWS_PROFILE",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (AWS chain) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (AWS sign-in) when DorkOS starts it."
     },
     {
       "name": "AWS_REGION",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (AWS chain) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (AWS sign-in) when DorkOS starts it."
     },
     {
       "name": "AWS_ROLE_ARN",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (AWS chain) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (AWS sign-in) when DorkOS starts it."
     },
     {
       "name": "AWS_ROLE_SESSION_NAME",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (AWS chain) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (AWS sign-in) when DorkOS starts it."
     },
     {
       "name": "AWS_SECRET_ACCESS_KEY",
       "secret": true,
       "required": false,
-      "description": "Passed on to the agent runtime (AWS chain) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (AWS sign-in) when DorkOS starts it."
     },
     {
       "name": "AWS_SESSION_TOKEN",
       "secret": true,
       "required": false,
-      "description": "Passed on to the agent runtime (AWS chain) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (AWS sign-in) when DorkOS starts it."
     },
     {
       "name": "AWS_SHARED_CREDENTIALS_FILE",
       "secret": true,
       "required": false,
-      "description": "Passed on to the agent runtime (AWS chain) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (AWS sign-in) when DorkOS starts it."
     },
     {
       "name": "AWS_WEB_IDENTITY_TOKEN_FILE",
       "secret": true,
       "required": false,
-      "description": "Passed on to the agent runtime (AWS chain) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (AWS sign-in) when DorkOS starts it."
     },
     {
       "name": "AZURE_AUTHORITY_HOST",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Foundry) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it."
     },
     {
       "name": "AZURE_CLIENT_CERTIFICATE_PASSWORD",
       "secret": true,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Foundry) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it."
     },
     {
       "name": "AZURE_CLIENT_CERTIFICATE_PATH",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Foundry) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it."
     },
     {
       "name": "AZURE_CLIENT_ID",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Foundry) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it."
     },
     {
       "name": "AZURE_CLIENT_SECRET",
       "secret": true,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Foundry) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it."
     },
     {
       "name": "AZURE_CLIENT_SEND_CERTIFICATE_CHAIN",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Foundry) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it."
     },
     {
       "name": "AZURE_CONFIG_DIR",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Foundry) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it."
     },
     {
       "name": "AZURE_FEDERATED_TOKEN_FILE",
       "secret": true,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Foundry) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it."
     },
     {
       "name": "AZURE_TENANT_ID",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Foundry) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it."
     },
     {
       "name": "BETTER_AUTH_SECRET",
@@ -300,31 +300,31 @@
       "name": "CLAUDE_CODE_CLIENT_CERT",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude common) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code) when DorkOS starts it."
     },
     {
       "name": "CLAUDE_CODE_CLIENT_KEY",
       "secret": true,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude common) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code) when DorkOS starts it."
     },
     {
       "name": "CLAUDE_CODE_CLIENT_KEY_PASSPHRASE",
       "secret": true,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude common) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code) when DorkOS starts it."
     },
     {
       "name": "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude common) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code) when DorkOS starts it."
     },
     {
       "name": "CLAUDE_CODE_OAUTH_TOKEN",
       "secret": true,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude common) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code) when DorkOS starts it."
     },
     {
       "name": "CLAUDE_CODE_SHELL",
@@ -336,25 +336,25 @@
       "name": "CLAUDE_CODE_SKIP_BEDROCK_AUTH",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Bedrock) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Bedrock) when DorkOS starts it."
     },
     {
       "name": "CLAUDE_CODE_SKIP_FOUNDRY_AUTH",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Foundry) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it."
     },
     {
       "name": "CLAUDE_CODE_SKIP_VERTEX_AUTH",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Vertex) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it."
     },
     {
       "name": "CLAUDE_CODE_SUBAGENT_MODEL",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude common) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code) when DorkOS starts it."
     },
     {
       "name": "CLAUDE_CODE_TMPDIR",
@@ -378,13 +378,13 @@
       "name": "CLAUDE_CODE_USE_BEDROCK",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Bedrock) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Bedrock) when DorkOS starts it."
     },
     {
       "name": "CLAUDE_CODE_USE_FOUNDRY",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Foundry) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Foundry) when DorkOS starts it."
     },
     {
       "name": "CLAUDE_CODE_USE_GATEWAY",
@@ -402,13 +402,13 @@
       "name": "CLAUDE_CODE_USE_VERTEX",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Vertex) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it."
     },
     {
       "name": "CLAUDE_CONFIG_DIR",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude common) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code) when DorkOS starts it."
     },
     {
       "name": "CLIENT_DIST_PATH",
@@ -420,13 +420,13 @@
       "name": "CLOUDSDK_CONFIG",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Vertex) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it."
     },
     {
       "name": "CLOUD_ML_REGION",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Vertex) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it."
     },
     {
       "name": "CODEX_API_KEY",
@@ -462,13 +462,13 @@
       "name": "DISABLE_ERROR_REPORTING",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude common) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code) when DorkOS starts it."
     },
     {
       "name": "DISABLE_TELEMETRY",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude common) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code) when DorkOS starts it."
     },
     {
       "name": "DISPLAY",
@@ -513,10 +513,28 @@
       "description": "Lets the owner watch an agent's browser page live on this computer."
     },
     {
+      "name": "DORKOS_AGENT_TOKEN",
+      "secret": true,
+      "required": false,
+      "description": "Set by DorkOS for an agent: says which agent a CLI command comes from."
+    },
+    {
       "name": "DORKOS_ALLOW_INSECURE_BIND",
       "secret": false,
       "required": false,
       "description": "Lets the server listen on a network address without a login. Only for containers that guard their own network."
+    },
+    {
+      "name": "DORKOS_API_KEY",
+      "secret": true,
+      "required": false,
+      "description": "A program's key, sent with each CLI call to the server. Wins over the saved key file."
+    },
+    {
+      "name": "DORKOS_API_URL",
+      "secret": false,
+      "required": false,
+      "description": "Set by DorkOS for an agent: the local server that started its turn, which CLI commands call."
     },
     {
       "name": "DORKOS_APPROVAL_TTL_MS",
@@ -657,6 +675,12 @@
       "description": "Marks turns started by someone other than the owner, so risky actions need a yes. Set to false to stop."
     },
     {
+      "name": "DORKOS_NO_NEWSLETTER_TIP",
+      "secret": false,
+      "required": false,
+      "description": "Hides the one-time newsletter tip printed when DorkOS starts."
+    },
+    {
       "name": "DORKOS_NO_ROOM_INTRODUCTIONS",
       "secret": false,
       "required": false,
@@ -673,6 +697,12 @@
       "secret": false,
       "required": false,
       "description": "Address of this computer's Ollama. It must point at this computer."
+    },
+    {
+      "name": "DORKOS_OPEN",
+      "secret": false,
+      "required": false,
+      "description": "Set to false or 0 so starting DorkOS does not open a browser. A command flag wins over it."
     },
     {
       "name": "DORKOS_OTEL_DEBUG",
@@ -763,6 +793,12 @@
       "secret": false,
       "required": false,
       "description": "Lets a second server use the same data folder by skipping the lock that stops it."
+    },
+    {
+      "name": "DORKOS_STARTUP_RETRY_OF",
+      "secret": false,
+      "required": false,
+      "description": "Set by DorkOS when it restarts a start that hung. Removed once read."
     },
     {
       "name": "DORKOS_SYSTEM_LOCALE",
@@ -903,10 +939,40 @@
       "description": "The common do-not-track switch. When on, DorkOS sends no telemetry at all."
     },
     {
+      "name": "EDITOR",
+      "secret": false,
+      "required": false,
+      "description": "The text editor that opens the config file."
+    },
+    {
+      "name": "FLY_ACCESS_TOKEN",
+      "secret": true,
+      "required": false,
+      "description": "A Fly token. When set, setup signs in to Fly with it instead of your saved Fly sign-in."
+    },
+    {
+      "name": "FLY_API_TOKEN",
+      "secret": true,
+      "required": false,
+      "description": "A Fly token, used when FLY_ACCESS_TOKEN is unset, instead of your saved Fly sign-in."
+    },
+    {
+      "name": "FLY_CONFIG_DIR",
+      "secret": false,
+      "required": false,
+      "description": "Where Fly's command line tool keeps its settings, passed on to it during setup."
+    },
+    {
       "name": "FORCE_COLOR",
       "secret": false,
       "required": false,
       "description": "Set by the system. Passed on to the agent runtimes DorkOS starts."
+    },
+    {
+      "name": "GH_CONFIG_DIR",
+      "secret": false,
+      "required": false,
+      "description": "Where GitHub's command line tool keeps its settings, passed on to it during setup."
     },
     {
       "name": "GITHUB_TOKEN",
@@ -954,19 +1020,19 @@
       "name": "GOOGLE_APPLICATION_CREDENTIALS",
       "secret": true,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Vertex) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it."
     },
     {
       "name": "GOOGLE_CLOUD_PROJECT",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Vertex) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it."
     },
     {
       "name": "GOOGLE_CLOUD_QUOTA_PROJECT",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude Vertex) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code on Vertex) when DorkOS starts it."
     },
     {
       "name": "HOME",
@@ -1041,6 +1107,12 @@
       "description": "Set by the system. Passed on to the agent runtimes DorkOS starts."
     },
     {
+      "name": "LOG_LEVEL",
+      "secret": false,
+      "required": false,
+      "description": "How much DorkOS logs, by level name. A command flag wins over it."
+    },
+    {
       "name": "MCP_API_KEY",
       "secret": true,
       "required": false,
@@ -1050,7 +1122,7 @@
       "name": "MCP_TOOL_TIMEOUT",
       "secret": false,
       "required": false,
-      "description": "Passed on to the agent runtime (Claude common) when DorkOS starts it."
+      "description": "Passed on to the agent runtime (Claude Code) when DorkOS starts it."
     },
     {
       "name": "NANGO_BASE_URL",
@@ -1063,6 +1135,12 @@
       "secret": true,
       "required": false,
       "description": "The key your self-hosted Nango uses to encrypt saved logins. Nango is used only when this is set."
+    },
+    {
+      "name": "NEON_API_KEY",
+      "secret": true,
+      "required": false,
+      "description": "A Neon key. When set, setup signs in to Neon with it instead of your saved Neon sign-in."
     },
     {
       "name": "NGROK_AUTHTOKEN",
@@ -1357,6 +1435,12 @@
       "secret": false,
       "required": false,
       "description": "The downloads folder, set by the system."
+    },
+    {
+      "name": "XDG_RUNTIME_DIR",
+      "secret": false,
+      "required": false,
+      "description": "The Linux run-time folder, set by the system. Setup checks it to find the Wayland clipboard."
     },
     {
       "name": "XDG_STATE_HOME",

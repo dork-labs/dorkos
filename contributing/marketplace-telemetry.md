@@ -111,8 +111,9 @@ export const marketplaceInstallEvents = pgTable(
      *  the Zod schema on the Edge Function enforces the enum, not the column. */
     outcome: text('outcome').notNull(),
 
-    /** How long the install took, in milliseconds (0–600000). */
-    durationMs: integer('duration_ms').notNull(),
+    /** How long the install took, as a range from DURATION_BUCKETS (DOR-5655);
+     *  a CHECK constraint refuses anything else. */
+    duration: text('duration').notNull(),
 
     /** Optional error code on failure outcomes (max 64 chars). */
     errorCode: text('error_code'),

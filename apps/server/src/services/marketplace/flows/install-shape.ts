@@ -25,6 +25,7 @@ import type { Logger } from '@dorkos/shared/logger';
 import { atomicMove } from '../lib/atomic-move.js';
 import { installRootDirForType } from '../lib/install-roots.js';
 import { installStagedNpmDependencies } from '../lib/npm-dependencies.js';
+import { isKeptVersionTree } from '../previous/kept-version.js';
 import { stagePackageContents } from '../lib/stage-package.js';
 import { compileStagedExtensions, type StagedExtensionCompiler } from '../lib/staged-extensions.js';
 import { flowOwnership } from '../lib/flow-ownership.js';
@@ -133,6 +134,7 @@ export class ShapeInstallFlow {
     await stagePackageContents(packagePath, stagingDir, this.deps.logger);
     warnings.push(
       ...(await installStagedNpmDependencies({
+        frozenLockfile: isKeptVersionTree(packagePath),
         stagingDir,
         installPath: installRoot,
         logger: this.deps.logger,

@@ -50,7 +50,7 @@ export function PackageEmptyState({
       description={description}
       action={
         onResetFilters
-          ? { label: resetLabel, onClick: onResetFilters, variant: 'outline' }
+          ? { label: resetLabel, onClick: onResetFilters, variant: 'secondary' }
           : undefined
       }
     />

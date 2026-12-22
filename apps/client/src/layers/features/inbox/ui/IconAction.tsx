@@ -31,7 +31,7 @@ export function IconAction({
       <TooltipTrigger asChild>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="icon-xs"
           responsive={false}
           ref={buttonRef}

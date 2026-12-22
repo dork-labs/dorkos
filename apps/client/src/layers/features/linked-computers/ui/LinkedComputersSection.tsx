@@ -55,7 +55,7 @@ function ComputerRow({
         </p>
       </div>
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         onClick={onRemove}
         disabled={removing}

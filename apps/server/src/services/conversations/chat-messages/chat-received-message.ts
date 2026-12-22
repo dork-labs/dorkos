@@ -177,7 +177,7 @@ export const viewReceivedMessageCapability = (marks: ReceivedMessageMarks) =>
       if (outsideWords) {
         marks.markCallerTurnOutsider(
           { sessionId: turn.chatId, identity: { agentPath: turn.agentPath } },
-          { kind: 'chat' }
+          { kind: 'chat', tool: 'chat.view_received_message' }
         );
       }
       return {

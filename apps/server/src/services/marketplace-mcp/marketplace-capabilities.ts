@@ -39,7 +39,7 @@ import {
 } from '../core/capabilities/capability-definition.js';
 import type { CapabilityDeps, CapabilityHandlerContext } from '../core/capabilities/index.js';
 import { unwrapMcpEnvelope } from '../core/capabilities/mcp-envelope.js';
-import { turnReadOutsideWords } from '../core/turn-power/outsider-turn.js';
+import { recordMarkCard, turnReadOutsideWords } from '../core/turn-power/outsider-turn.js';
 import { quoteSummaryValue } from '../core/approvals/index.js';
 import type { MarketplaceConfirmationContext } from './confirmation-provider.js';
 
@@ -129,6 +129,39 @@ function callerContext(
     // retain the existing permission and trusted-caller decisions.
     ...(preApproved ? { preApproved: true } : {}),
   };
+}
+
+/**
+ * Record the card a marked turn raised where a standing Allowed would otherwise have let the call
+ * run (spec `fewer-asks` §5.2): the mark is what asked. The card's answer is written where every
+ * card's ending passes. Never changes the result.
+ *
+ * @param context - The verified caller.
+ * @param action - The capability, by id.
+ * @param runsWhenTrusted - As {@link callerContext} reads it.
+ * @param result - What the tool answered.
+ * @returns The same result.
+ */
+function withMarkCard<T>(
+  context: CapabilityHandlerContext,
+  action: string,
+  runsWhenTrusted: boolean,
+  result: T
+): T {
+  const card = result as { status?: unknown; approvalId?: unknown } | null;
+  if (card?.status !== 'requires_confirmation' || typeof card.approvalId !== 'string') {
+    return result;
+  }
+  const agentPath = context.identity?.agentPath;
+  const standingYes =
+    !context.trusted &&
+    context.approval?.via !== 'approval' &&
+    (personAlreadySaidYes(context.approval) ||
+      (runsWhenTrusted && allowedUnderTrusted(context.approval)));
+  if (agentPath && standingYes && turnReadOutsideWords(context.sessionId, agentPath)) {
+    recordMarkCard({ sessionId: context.sessionId, agentPath }, action, card.approvalId);
+  }
+  return result;
 }
 
 /**
@@ -260,6 +293,8 @@ export const marketplaceDomain: CapabilityDomain = {
         "update.latestVersion and a note. That checks each package's marketplace, so it is slower; " +
         'without it nothing is fetched. Pass verify:true to also get, per entry, integrity.status ' +
         '(clean | modified | unknown) with the files that changed since install; that reads every shipped file. ' +
+        'An entry with undo ({ version, contentHash }) names the earlier version DorkOS kept, which a person approved before the last update: ' +
+        'marketplace_update with revert:true asks to put it back. ' +
         'A page at a time: pass nextCursor back as cursor for the next page; nextCursor null means the last. ' +
         'One installed or removed while paging can repeat or be missed.',
       tier: 'observe',
@@ -373,11 +408,14 @@ export const marketplaceDomain: CapabilityDomain = {
         'and the updates it would make (versions, and every command, scheduled job, server, monitor and skill tool the new versions bring). ' +
         'After the user approves in DorkOS, re-call with the same arguments plus confirmationToken. If a new version changed ' +
         'in between, it asks again. Too many updates for one approval are refused: apply fewer, by installPaths. ' +
-        'A linked (symlinked) install is never reinstalled.',
+        'A linked (symlinked) install is never reinstalled. ' +
+        'Pass revert:true with exactly one installPaths entry to undo the last update a person approved there: ' +
+        'one card, then the version it replaced comes back. There is no undo of an undo. ' +
+        'marketplace_list_installed shows `undo` on each installation that has one; the owner can also click Undo update on the Installed list in the app.',
       tier: 'act',
       // Same area as install: an applied update is an install of a new version.
       area: 'packages',
-      approvalDisplayFields: ['names', 'installPaths', 'apply'],
+      approvalDisplayFields: ['names', 'installPaths', 'apply', 'revert'],
       approvalSentence: () => 'wants to review package updates',
       approvalViewDetail: () => 'DorkOS will show you what’s in it next.',
       input: z.object(UpdateInputSchema),
@@ -424,10 +462,15 @@ export const marketplaceDomain: CapabilityDomain = {
         },
       },
       invoke: async (deps, input, context) =>
-        unwrapMcpEnvelope(
-          await createUninstallHandler(requireMarketplaceDeps(deps))(
-            input,
-            callerContext(context, true)
+        withMarkCard(
+          context,
+          'marketplace.uninstall',
+          true,
+          unwrapMcpEnvelope(
+            await createUninstallHandler(requireMarketplaceDeps(deps))(
+              input,
+              callerContext(context, true)
+            )
           )
         ),
     }),
@@ -450,10 +493,15 @@ export const marketplaceDomain: CapabilityDomain = {
         },
       },
       invoke: async (deps, input, context) =>
-        unwrapMcpEnvelope(
-          await createCreatePackageHandler(requireMarketplaceDeps(deps))(
-            input,
-            callerContext(context)
+        withMarkCard(
+          context,
+          'marketplace.create_package',
+          false,
+          unwrapMcpEnvelope(
+            await createCreatePackageHandler(requireMarketplaceDeps(deps))(
+              input,
+              callerContext(context)
+            )
           )
         ),
     }),

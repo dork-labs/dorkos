@@ -22,7 +22,6 @@ import {
   type NativeIdentity,
 } from '../native-observation.js';
 
-// eslint-disable-next-line no-restricted-syntax -- Explicit private native fixture only.
 const input = process.env.DORKOS_BROWSER_IDENTITY_RUNTIME;
 it.skipIf(!input || process.platform !== 'darwin' || process.arch !== 'arm64')(
   'observes original worker requests after initiator detach and fresh persistent reopening',

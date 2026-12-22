@@ -135,7 +135,7 @@ export function OpenAdmission({ community, signedIn, onAdmitted, onOtherWays }: 
           >
             <div className="panel">
               <p className="small muted">Already a member? Sign in the way you usually do.</p>
-              <Button variant="outline" className="w-full" onClick={onOtherWays}>
+              <Button variant="secondary" className="w-full" onClick={onOtherWays}>
                 Sign in another way
               </Button>
             </div>

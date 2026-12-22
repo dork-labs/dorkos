@@ -91,7 +91,7 @@ export function NothingFailing({ onShowAll }: { onShowAll: () => void }) {
       <p className="text-muted-foreground text-sm">
         Nothing is failing. Every schedule’s last run did its job.
       </p>
-      <Button variant="outline" size="sm" onClick={onShowAll}>
+      <Button variant="secondary" size="sm" onClick={onShowAll}>
         Show all
       </Button>
     </motion.div>

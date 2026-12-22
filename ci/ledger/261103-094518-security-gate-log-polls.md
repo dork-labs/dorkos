@@ -2,7 +2,7 @@
 id: 261103-094518
 title: security-gate logs each read of security-review while it waits
 kind: hygiene
-status: proposed
+status: reverted
 actor: agent
 gates:
   - wf.security-gate.security-gate
@@ -22,3 +22,5 @@ One log line per read: the poll number, the status and its time, and the time th
 ## Hypothesis
 
 Nothing measurable moves. Revert if the line breaks a run or adds noise nobody reads.
+
+Retired 2026-12-19 with the workflow it changed (ledger 261219-225240): pr-gates is Security's only check.

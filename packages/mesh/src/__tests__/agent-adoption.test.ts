@@ -9,7 +9,7 @@
  * scan re-yields every manifest-bearing directory it walks past, registered or
  * not, and the reconciler runs one every five minutes — a callback that fired on
  * each of those would re-announce every agent on the machine twelve times an
- * hour.
+ * hour. A rebuilt cache keeps each agent's registration date (DOR-5695).
  *
  * Driven through the real `MeshCore` over real temp directories, because the
  * question is what a scan of what is on disk decides.
@@ -240,5 +240,31 @@ describe('MeshCore.onAgentAdopted', () => {
     expect(adopted).not.toHaveBeenCalled();
 
     mesh.close();
+  });
+});
+
+describe('a rebuilt agent cache', () => {
+  // `workspace_snapshot`'s agentsCreated7d reads registeredAt (DOR-5695): a
+  // rebuild that stamped "now" would count every agent as new this week.
+  it('keeps the registeredAt the manifest on disk carries', async () => {
+    const base = await makeTempDir();
+    const home = path.join(base, 'ana');
+    await seedAgent(home, makeManifest({ id: '01ANA0000000000000000000A0' }));
+
+    const first = new MeshCore({ db, defaultScanRoot: base, logger: quietLogger() });
+    await scan(first, base);
+    first.close();
+
+    // An empty cache, as after the SQLite file is deleted and rebuilt.
+    const rebuilt = new MeshCore({
+      db: createTestDb(),
+      defaultScanRoot: base,
+      logger: quietLogger(),
+    });
+    await scan(rebuilt, base);
+
+    expect(rebuilt.list().map((agent) => agent.registeredAt)).toEqual(['2026-08-10T00:00:00.000Z']);
+
+    rebuilt.close();
   });
 });

@@ -369,7 +369,7 @@ export function OwnerClaim() {
                 </span>
               </div>
             )}
-            <Button variant="default" className="w-full" type="submit" disabled={busy}>
+            <Button variant="primary" className="w-full" type="submit" disabled={busy}>
               {busy ? 'Checking…' : 'Continue'}
               <ArrowRight size={17} aria-hidden="true" />
             </Button>
@@ -390,7 +390,7 @@ export function OwnerClaim() {
                   <Button
                     type="button"
                     aria-pressed={mode === 'signup'}
-                    variant={mode === 'signup' ? 'default' : 'outline'}
+                    variant={mode === 'signup' ? 'primary' : 'secondary'}
                     onClick={() => setMode('signup')}
                   >
                     Create account
@@ -398,7 +398,7 @@ export function OwnerClaim() {
                   <Button
                     type="button"
                     aria-pressed={mode === 'signin'}
-                    variant={mode === 'signin' ? 'default' : 'outline'}
+                    variant={mode === 'signin' ? 'primary' : 'secondary'}
                     onClick={() => setMode('signin')}
                   >
                     Sign in
@@ -457,7 +457,7 @@ export function OwnerClaim() {
                     onChange={setRulesConfirmed}
                   />
                 )}
-                <Button type="submit" variant="default" className="w-full" disabled={busy}>
+                <Button type="submit" variant="primary" className="w-full" disabled={busy}>
                   {busy
                     ? 'Working…'
                     : mode === 'signup'
@@ -488,7 +488,7 @@ export function OwnerClaim() {
               )}
             </div>
             <Button
-              variant="default"
+              variant="primary"
               className="w-full"
               type="button"
               disabled={busy}
@@ -511,7 +511,7 @@ export function OwnerClaim() {
         {stage === 'claimed' && claimed && (
           <>
             <Button
-              variant="default"
+              variant="primary"
               type="button"
               onClick={() => window.location.assign(`/c/${claimed.id}`)}
             >
@@ -524,10 +524,10 @@ export function OwnerClaim() {
         )}
         {(stage === 'unavailable' || stage === 'taken') && (
           <div className="row flex-wrap gap-2">
-            <Button variant="default" type="button" onClick={restart}>
+            <Button variant="primary" type="button" onClick={restart}>
               Use a different claim link
             </Button>
-            <Button asChild variant="outline">
+            <Button asChild variant="secondary">
               <a href="/">Go to your spaces</a>
             </Button>
           </div>

@@ -163,7 +163,7 @@ function InlineSigninActions({
           {login.isError ? 'Try again' : copy.signInLabel}
         </Button>
         {onRetry && (
-          <Button variant="outline" size="sm" onClick={onRetry} className="gap-1.5">
+          <Button variant="secondary" size="sm" onClick={onRetry} className="gap-1.5">
             <RotateCcw className="size-3" />
             Retry
           </Button>
@@ -214,7 +214,7 @@ function ProviderPickerActions({ onRetry }: { onRetry?: () => void }) {
         Fix sign-in
       </Button>
       {onRetry && (
-        <Button variant="outline" size="sm" onClick={onRetry} className="gap-1.5">
+        <Button variant="secondary" size="sm" onClick={onRetry} className="gap-1.5">
           <RotateCcw className="size-3" />
           Retry
         </Button>

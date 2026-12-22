@@ -262,6 +262,7 @@ if (process.argv[2] === 'community') {
     // credential variables ride along so a scoped token a person exported is
     // the one `fly` and `neonctl` sign in with, not their saved sign-in
     // (DOR-2602); the dispatcher hands them to those two tools only.
+    // eslint-disable-next-line no-restricted-syntax -- passed on to child tools as the shell set it, including names env.ts leaves out
     const rawProcessEnv = process.env;
     const childEnv = Object.fromEntries(
       [
@@ -322,6 +323,7 @@ const uninstallCliErrorHandlers = cliErrorReporter
 // changes nothing and needs no running server. Dispatch + help live in
 // commands/doctor.ts.
 if (process.argv[2] === 'doctor') {
+  // eslint-disable-next-line no-restricted-syntax -- hands the data folder to the modules this command loads, which read process.env
   process.env.DORK_HOME = DORK_HOME;
   const { runDoctor } = await import('./commands/doctor.js');
   process.exit(await runDoctor(DORK_HOME, process.argv.slice(3)));
@@ -333,6 +335,7 @@ if (process.argv[2] === 'doctor') {
 // boots no server, and sends nothing. Dispatch + help live in
 // commands/feedback.ts.
 if (process.argv[2] === 'feedback') {
+  // eslint-disable-next-line no-restricted-syntax -- hands the data folder to the modules this command loads, which read process.env
   process.env.DORK_HOME = DORK_HOME;
   const { runFeedback } = await import('./commands/feedback.js');
   process.exit(await runFeedback(DORK_HOME, __CLI_VERSION__, process.argv.slice(3)));
@@ -345,6 +348,7 @@ if (process.argv[2] === 'feedback') {
 // setup + password recovery). The data directory is created by buildAuthRuntime.
 // Dispatch + help text live in commands/auth-dispatcher.ts.
 if (process.argv[2] === 'auth') {
+  // eslint-disable-next-line no-restricted-syntax -- hands the data folder to the modules this command loads, which read process.env
   process.env.DORK_HOME = DORK_HOME;
   const { runAuthDispatcher } = await import('./commands/auth-dispatcher.js');
   process.exit(await runAuthDispatcher(DORK_HOME, process.argv[3], process.argv.slice(4)));
@@ -356,6 +360,7 @@ if (process.argv[2] === 'auth') {
 // cloud (no running server, works headless) and persists the instance token via
 // the config layer. Dispatch + help text live in commands/cloud-dispatcher.ts.
 if (process.argv[2] === 'cloud') {
+  // eslint-disable-next-line no-restricted-syntax -- hands the data folder to the modules this command loads, which read process.env
   process.env.DORK_HOME = DORK_HOME;
   fs.mkdirSync(DORK_HOME, { recursive: true });
   const { runCloudDispatcher } = await import('./commands/cloud-dispatcher.js');
@@ -368,6 +373,7 @@ if (process.argv[2] === 'cloud') {
 // ~/.dork/config.json directly — no running server. Dispatch + help text live in
 // commands/telemetry/telemetry.ts (DOR-312).
 if (process.argv[2] === 'telemetry') {
+  // eslint-disable-next-line no-restricted-syntax -- hands the data folder to the modules this command loads, which read process.env
   process.env.DORK_HOME = DORK_HOME;
   fs.mkdirSync(DORK_HOME, { recursive: true });
   const { runTelemetryDispatcher } = await import('./commands/telemetry/telemetry.js');
@@ -388,6 +394,7 @@ const operatorVerbs = new Set(
   )
 );
 if (operatorVerbs.has(process.argv[2] ?? '')) {
+  // eslint-disable-next-line no-restricted-syntax -- hands the data folder to the modules this command loads, which read process.env
   process.env.DORK_HOME = DORK_HOME;
   const subArgs = process.argv.slice(3);
   if (process.argv[2] === 'program')
@@ -639,6 +646,7 @@ try {
     '   Commands that only read, like `dorkos config get`, still work. Anything that saves will not.'
   );
 }
+// eslint-disable-next-line no-restricted-syntax -- hands the data folder to the modules this command loads, which read process.env
 process.env.DORK_HOME = DORK_HOME;
 
 /**
@@ -704,30 +712,40 @@ if (cfgMgr.isFirstRun) {
 
 // Precedence: CLI flags > env vars > config.json > defaults
 const cliPort = values.port;
+// Every `process.env` write below hands a setting to the server this process
+// imports, which reads process.env; a raw read after a write sees the CLI's value.
 if (cliPort) {
+  // eslint-disable-next-line no-restricted-syntax -- hands the setting to the in-process server
   process.env.DORKOS_PORT = cliPort;
-} else if (!process.env.DORKOS_PORT) {
+} else if (!env.DORKOS_PORT) {
   const configPort = cfgMgr.getDot('server.port');
+  // eslint-disable-next-line no-restricted-syntax -- hands the setting to the in-process server
   process.env.DORKOS_PORT = configPort ? String(configPort) : String(DEFAULT_PORT);
 }
 
+// eslint-disable-next-line no-restricted-syntax -- hands the setting to the in-process server
 process.env.NODE_ENV = 'production';
+// eslint-disable-next-line no-restricted-syntax -- hands the setting to the in-process server
 process.env.CLIENT_DIST_PATH = path.join(__dirname, '../client');
 
 // Tunnel: CLI flag > env var > config. The saved `tunnel.enabled` is NOT copied
 // into the environment: the server reads it itself, below a saved DorkOS remote
 // access choice, and an env var would wrongly outrank that (DOR-2086).
+// eslint-disable-next-line no-restricted-syntax -- hands the setting to the in-process server
 if (values.tunnel) process.env.TUNNEL_ENABLED = 'true';
 
 // Tunnel config values as fallback (config < env)
 const tunnelAuthtoken = cfgMgr.getDot('tunnel.authtoken') as string | null;
-if (tunnelAuthtoken && !process.env.NGROK_AUTHTOKEN) {
+if (tunnelAuthtoken && !env.NGROK_AUTHTOKEN) {
+  // eslint-disable-next-line no-restricted-syntax -- hands the setting to the in-process server
   process.env.NGROK_AUTHTOKEN = tunnelAuthtoken;
 }
 const tunnelAuth = cfgMgr.getDot('tunnel.auth') as string | null;
-if (tunnelAuth && !process.env.TUNNEL_AUTH) process.env.TUNNEL_AUTH = tunnelAuth;
+// eslint-disable-next-line no-restricted-syntax -- hands the setting to the in-process server
+if (tunnelAuth && !env.TUNNEL_AUTH) process.env.TUNNEL_AUTH = tunnelAuth;
 const tunnelDomain = cfgMgr.getDot('tunnel.domain') as string | null;
-if (tunnelDomain && !process.env.TUNNEL_DOMAIN) {
+if (tunnelDomain && !env.TUNNEL_DOMAIN) {
+  // eslint-disable-next-line no-restricted-syntax -- hands the setting to the in-process server
   process.env.TUNNEL_DOMAIN = tunnelDomain;
 }
 
@@ -737,6 +755,7 @@ if (tunnelDomain && !process.env.TUNNEL_DOMAIN) {
 // made every CLI install look env-locked, so the Scheduled runs switch in
 // Settings could never act (DOR-2516, the same bug DOR-2507 fixed for relay).
 if (values.tasks !== undefined) {
+  // eslint-disable-next-line no-restricted-syntax -- hands the setting to the in-process server
   process.env.DORKOS_TASKS_ENABLED = values.tasks ? 'true' : 'false';
 }
 
@@ -745,6 +764,7 @@ if (values.tasks !== undefined) {
 // it is disjoint from the anonymous-telemetry consent). `--debug-trace` sets the
 // server env flag; DORKOS_OTEL_DEBUG passed in the environment also works.
 if (values['debug-trace']) {
+  // eslint-disable-next-line no-restricted-syntax -- hands the setting to the in-process server
   process.env.DORKOS_OTEL_DEBUG = 'true';
 }
 
@@ -753,8 +773,8 @@ if (values['debug-trace']) {
 let shouldOpenBrowser = true;
 if (values.open !== undefined) {
   shouldOpenBrowser = Boolean(values.open);
-} else if (process.env.DORKOS_OPEN !== undefined) {
-  shouldOpenBrowser = process.env.DORKOS_OPEN !== 'false' && process.env.DORKOS_OPEN !== '0';
+} else if (env.DORKOS_OPEN !== undefined) {
+  shouldOpenBrowser = env.DORKOS_OPEN !== 'false' && env.DORKOS_OPEN !== '0';
 } else {
   const configOpen = cfgMgr.getDot('server.open');
   if (configOpen !== undefined && configOpen !== null) {
@@ -770,19 +790,23 @@ if (values.open !== undefined) {
 // Working directory: CLI flag > env var > config > cwd
 const cliDir = values.dir;
 if (cliDir) {
+  // eslint-disable-next-line no-restricted-syntax -- hands the setting to the in-process server
   process.env.DORKOS_DEFAULT_CWD = path.resolve(cliDir);
-} else if (!process.env.DORKOS_DEFAULT_CWD) {
+} else if (!env.DORKOS_DEFAULT_CWD) {
   const configCwd = cfgMgr.getDot('server.cwd') as string | null;
+  // eslint-disable-next-line no-restricted-syntax -- hands the setting to the in-process server
   process.env.DORKOS_DEFAULT_CWD = configCwd ? path.resolve(configCwd) : process.cwd();
 }
 
 // Boundary: CLI flag > env var > config > os.homedir()
 const cliBoundary = values.boundary;
 if (cliBoundary) {
+  // eslint-disable-next-line no-restricted-syntax -- hands the setting to the in-process server
   process.env.DORKOS_BOUNDARY = path.resolve(cliBoundary);
-} else if (!process.env.DORKOS_BOUNDARY) {
+} else if (!env.DORKOS_BOUNDARY) {
   const configBoundary = cfgMgr.getDot('server.boundary') as string | null;
   if (configBoundary) {
+    // eslint-disable-next-line no-restricted-syntax -- hands the setting to the in-process server
     process.env.DORKOS_BOUNDARY = path.resolve(configBoundary);
   }
   // If still not set, server will default to os.homedir() in initBoundary()
@@ -792,6 +816,7 @@ if (cliBoundary) {
 // distinguishes a boundary that sits *above* home (grants system dirs — a real
 // warning) from one that is merely outside home, like the documented
 // `/workspace` Docker mount (scoped access — informational, not alarming).
+// eslint-disable-next-line no-restricted-syntax -- the value the CLI just settled above, not the shell's
 const boundaryVal = startupBoundary(process.env.DORKOS_BOUNDARY);
 const home = os.homedir();
 if (boundaryVal) {
@@ -802,17 +827,20 @@ if (boundaryVal) {
 
 // Validate default CWD is within boundary
 const effectiveBoundary = boundaryVal || home;
+// eslint-disable-next-line no-restricted-syntax -- the value the CLI just settled above, not the shell's
 const resolvedDir = process.env.DORKOS_DEFAULT_CWD!;
 if (!startupCwdFits(resolvedDir, home, boundaryVal)) {
   console.warn(
     `[Warning] Default CWD "${resolvedDir}" is outside boundary "${effectiveBoundary}". ` +
       `Falling back to boundary root.`
   );
+  // eslint-disable-next-line no-restricted-syntax -- hands the setting to the in-process server
   process.env.DORKOS_DEFAULT_CWD = effectiveBoundary;
 }
 
 // The project .env (lib/project-env.ts): only its allowed settings, held in memory
 // and handed to the server; no project value enters process.env.
+// eslint-disable-next-line no-restricted-syntax -- the value the CLI just settled above, not the shell's
 const projectSettings = loadProjectEnv(process.env.DORKOS_DEFAULT_CWD!, console.warn);
 
 // Log level: CLI flag > env var > project .env > config > default
@@ -822,6 +850,7 @@ const logLevelName =
   projectSettings.LOG_LEVEL ||
   (cfgMgr.getDot('logging.level') as string | null) ||
   (env.NODE_ENV === 'production' ? 'info' : 'debug');
+// eslint-disable-next-line no-restricted-syntax -- hands the setting to the in-process server
 process.env.DORKOS_LOG_LEVEL = String(LOG_LEVEL_MAP[logLevelName] ?? 3);
 
 // Hand off error handling to the server, which installs its own reporter and
@@ -834,6 +863,7 @@ uninstallCliErrorHandlers?.();
 // live state from the process the server is running in (see below).
 // Only this bootstrap establishes the current distribution for agent CLI fallback.
 // It also says which kind of DorkOS this is, so agents' update steps fit it.
+// eslint-disable-next-line no-restricted-syntax -- writes the launch details the in-process server reads
 stampCliLaunch(process.env, fileURLToPath(import.meta.url), __CLI_VERSION__);
 // Prints the data update the first start after an upgrade runs, if there is one.
 installDataUpdateProgress();
@@ -856,6 +886,7 @@ try {
 // start never gets past this: the server prints why and exits (`serverListening`).
 const listening = server.serverListening;
 await new Promise<void>((resolve) => void listening.then(resolve, () => {}));
+// eslint-disable-next-line no-restricted-syntax -- the port the CLI settled above, not the shell's
 const port = process.env.DORKOS_PORT || String(DEFAULT_PORT);
 const localUrl = `http://localhost:${port}`;
 printStartupBanner(__CLI_VERSION__, localUrl, port);

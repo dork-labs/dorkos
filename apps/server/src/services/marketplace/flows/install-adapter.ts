@@ -20,6 +20,7 @@ import type { AdapterConfig } from '@dorkos/relay';
 import { atomicMove } from '../lib/atomic-move.js';
 import { installRootDirForType } from '../lib/install-roots.js';
 import { installStagedNpmDependencies } from '../lib/npm-dependencies.js';
+import { isKeptVersionTree } from '../previous/kept-version.js';
 import { stagePackageContents } from '../lib/stage-package.js';
 import { flowOwnership } from '../lib/flow-ownership.js';
 import { runTransaction } from '../transaction.js';
@@ -100,6 +101,7 @@ export class AdapterInstallFlow {
         await stageAdapterPackage(packagePath, staging.path, logger);
         dependencyWarnings.push(
           ...(await installStagedNpmDependencies({
+            frozenLockfile: isKeptVersionTree(packagePath),
             stagingDir: staging.path,
             installPath,
             logger,

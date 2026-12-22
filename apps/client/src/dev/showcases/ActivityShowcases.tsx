@@ -10,7 +10,18 @@ import {
   ActivityViewToggle,
   type ActivityView,
 } from '@/layers/features/activity-feed-page';
+import {
+  ClearUsageHistory,
+  dailySeries,
+  dayKey,
+  sumGroups,
+  UsageBreakdown,
+  UsageDailyChart,
+  UsageHeader,
+  UsageStatTiles,
+} from '@/layers/features/usage-dashboard';
 import type { AuditEvent } from '@dorkos/shared/audit-schemas';
+import type { TurnUsageGroup } from '@dorkos/shared/turn-port';
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
@@ -88,6 +99,43 @@ const AUDIT_EVENTS = [
 
 const AUDIT_ROWS = AUDIT_EVENTS.map(auditEventToRow);
 
+/** Made-up usage for one agent group. */
+function usageGroup(key: string, name: string, turns: number, costUsd: number): TurnUsageGroup {
+  return {
+    key,
+    name,
+    removed: false,
+    agentName: null,
+    startedAt: null,
+    turns,
+    unpricedTurns: key === 'agent-warden' ? 2 : 0,
+    inputTokens: turns * 42_000,
+    outputTokens: turns * 3_100,
+    cacheReadTokens: 0,
+    cacheCreationTokens: 0,
+    costUsd,
+    durationMs: turns * 30_000,
+    toolCalls: turns * 4,
+  };
+}
+
+const USAGE_GROUPS = [
+  usageGroup('agent-scout', 'Scout', 48, 12.4),
+  usageGroup('agent-warden', 'Warden', 21, 3.85),
+  usageGroup('agent-quill', 'Quill', 6, 0.004),
+];
+
+/** A week of made-up daily cost, ending today. */
+function usageWeek() {
+  const now = new Date();
+  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+  const groups = [3.1, 0, 2.4, 5.2, 1.1, 3.6, 0.9].map((costUsd, offset) => {
+    const day = new Date(from.getFullYear(), from.getMonth(), from.getDate() + offset);
+    return { ...usageGroup(dayKey(day), '', 10, costUsd), name: null };
+  });
+  return dailySeries(groups, from.toISOString(), now);
+}
+
 /** The rows both Activity lists and an agent's profile timeline draw. */
 function RowTable({ rows, compact = false }: { rows: ActivityRowItem[]; compact?: boolean }) {
   return (
@@ -129,10 +177,49 @@ export function ActivityShowcases() {
 
       <PlaygroundSection
         title="ActivityViewToggle"
-        description="Switches the Activity page between its feed and every recorded action."
+        description="Switches the Activity page between its feed, every recorded action, and usage."
       >
         <ShowcaseDemo>
           <ActivityViewToggle view={view} onViewChange={setView} />
+        </ShowcaseDemo>
+      </PlaygroundSection>
+
+      <PlaygroundSection
+        title="Usage view"
+        description="The Usage view's parts with made-up data: the header and its options menu, stat tiles, the daily chart and the breakdown."
+      >
+        <ShowcaseLabel>Header with the options menu</ShowcaseLabel>
+        <ShowcaseDemo responsive>
+          <UsageHeader
+            range="7d"
+            onRangeChange={() => {}}
+            agentLabel={null}
+            model={null}
+            onClearAgent={() => {}}
+            onClearModel={() => {}}
+            options={<ClearUsageHistory />}
+          />
+        </ShowcaseDemo>
+        <ShowcaseLabel>Stat tiles</ShowcaseLabel>
+        <ShowcaseDemo responsive>
+          <UsageStatTiles
+            totals={sumGroups(USAGE_GROUPS)}
+            previous={sumGroups(USAGE_GROUPS.slice(0, 2))}
+          />
+        </ShowcaseDemo>
+        <ShowcaseLabel>Daily chart</ShowcaseLabel>
+        <ShowcaseDemo responsive>
+          <UsageDailyChart days={usageWeek()} />
+        </ShowcaseDemo>
+        <ShowcaseLabel>Breakdown by agent</ShowcaseLabel>
+        <ShowcaseDemo responsive>
+          <UsageBreakdown
+            group="agent"
+            onGroupChange={() => {}}
+            groups={USAGE_GROUPS}
+            totalCost={sumGroups(USAGE_GROUPS).costUsd}
+            onPick={() => {}}
+          />
         </ShowcaseDemo>
       </PlaygroundSection>
     </>

@@ -174,7 +174,7 @@ export function RoomMemberList({
           <p className="text-muted-foreground text-sm">
             Couldn’t load who’s in here. Nobody was removed.
           </p>
-          <Button type="button" size="sm" variant="outline" onClick={onRetry}>
+          <Button type="button" size="sm" variant="secondary" onClick={onRetry}>
             Try again
           </Button>
         </div>

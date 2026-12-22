@@ -120,7 +120,7 @@ describe('telemetry-reporter', () => {
         marketplace: 'dorkos-community',
         type: 'agent',
         outcome: 'success',
-        durationMs: 4321,
+        duration: '1-5s',
         dorkosVersion: DORKOS_VERSION,
         sourceType: 'relative-path',
       });
@@ -279,7 +279,7 @@ describe('telemetry-reporter', () => {
         'marketplace',
         'type',
         'outcome',
-        'durationMs',
+        'duration',
         'errorCode',
         'installId',
         'dorkosVersion',

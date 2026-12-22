@@ -20,6 +20,8 @@
 
 import { z } from 'zod';
 
+import { DURATION_BUCKETS, bucketDuration } from './telemetry-buckets.js';
+
 /**
  * The longest `packageName` or `marketplace` the route accepts. A sender
  * replaces a longer one with a placeholder rather than have the event refused.
@@ -53,10 +55,10 @@ export const HASHED_INSTALL_NAME_PREFIX = 'h:';
 export const HASHED_INSTALL_NAME_HEX_LENGTH = 16;
 
 /**
- * The longest install duration the route accepts, in milliseconds. A sender
- * clamps a slower install to this rather than have the event refused.
+ * The longest exact install duration, in milliseconds, the route accepts from
+ * an install from before DOR-5655, which sent `durationMs` instead of a range.
  */
-export const MAX_INSTALL_DURATION_MS = 600_000;
+const MAX_LEGACY_INSTALL_DURATION_MS = 600_000;
 
 /**
  * The kinds of source a package can be installed from:
@@ -116,7 +118,8 @@ export const InstallTelemetryEventSchema = z.strictObject({
   marketplace: z.string().min(1).max(MAX_INSTALL_NAME_LEN),
   type: z.enum(INSTALL_TELEMETRY_PACKAGE_TYPES),
   outcome: z.enum(['success', 'failure', 'cancelled']),
-  durationMs: z.number().int().min(0).max(MAX_INSTALL_DURATION_MS),
+  /** How long the install took, as a range from `DURATION_BUCKETS` (DOR-5655). */
+  duration: z.enum(DURATION_BUCKETS),
   errorCode: z.string().regex(INSTALL_ERROR_CODE_PATTERN).max(64).optional(),
   installId: z.string().uuid().max(64),
   dorkosVersion: z.string().min(1).max(MAX_VERSION_LEN),
@@ -125,3 +128,24 @@ export const InstallTelemetryEventSchema = z.strictObject({
 
 /** A validated install telemetry event. */
 export type InstallTelemetryEvent = z.infer<typeof InstallTelemetryEventSchema>;
+
+/**
+ * An install event as the site's ingest accepts it: the wire schema, or an
+ * install from before DOR-5655 that sent the exact `durationMs` in place of
+ * `duration`. Exactly one of the two. Parsing it always yields an
+ * {@link InstallTelemetryEvent} holding the range only, so the exact number is
+ * never stored.
+ */
+export const InstallTelemetryIngestSchema = z
+  .strictObject({
+    ...InstallTelemetryEventSchema.shape,
+    duration: z.enum(DURATION_BUCKETS).optional(),
+    durationMs: z.number().int().min(0).max(MAX_LEGACY_INSTALL_DURATION_MS).optional(),
+  })
+  .refine((event) => (event.duration === undefined) !== (event.durationMs === undefined), {
+    message: 'send duration or durationMs, not both',
+  })
+  .transform(({ duration, durationMs, ...rest }): InstallTelemetryEvent => ({
+    ...rest,
+    duration: duration ?? bucketDuration(durationMs ?? 0),
+  }));

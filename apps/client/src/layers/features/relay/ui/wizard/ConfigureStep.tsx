@@ -79,7 +79,7 @@ export function ConfigureStep({
       {(manifest.actionButton || hasSetupGuide) && (
         <div className="flex items-center justify-end gap-2">
           {hasSetupGuide && (
-            <Button type="button" variant="outline" size="sm" onClick={onOpenGuide}>
+            <Button type="button" variant="secondary" size="sm" onClick={onOpenGuide}>
               <BookOpen className="mr-1.5 size-3.5" />
               Setup guide
             </Button>
@@ -94,7 +94,7 @@ export function ConfigureStep({
             // old nesting put a native `<button>` inside the link, which is
             // invalid on its own and becomes two tab stops on the refused path,
             // where the anchor itself is a `role="button"`.
-            <Button asChild type="button" variant="outline" size="sm">
+            <Button asChild type="button" variant="secondary" size="sm">
               <ExternalLinkAnchor href={manifest.actionButton.url}>
                 {manifest.actionButton.label}
               </ExternalLinkAnchor>

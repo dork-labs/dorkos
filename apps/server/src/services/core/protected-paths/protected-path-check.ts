@@ -12,6 +12,11 @@ export interface ProtectedPathRoots {
   agentFolders: readonly string[];
   agentHomes: readonly string[];
   /**
+   * A home opened to its own agent (`own-folder-open.ts`): the agent-home entries leave its
+   * setup to it, all but its `.dork/agent.json` (DOR-5746). Every other entry still holds there.
+   */
+  openHome?: string;
+  /**
    * Whether the call runs at Full, which leaves out the paths refused below Full only
    * (`ProtectedPath.belowFull`, DOR-4136). Absent counts as below Full.
    */
@@ -123,25 +128,41 @@ function checker(
                   ? roots.agentHomes
                   : [path.parse(roots.cwd).root];
       const regex = expression(entry, entry.root === 'anywhere' || entry.root === 'agent-folder');
-      const rules = bases.flatMap((base) => expanded(base).map((base) => ({ base, regex })));
+      // The open home's own setup is its agent's to write, but never its agent file.
+      const ownable = entry.root === 'agent-home' && entry.path !== '.dork/agent.json';
+      // `future`: the base is the agents folder, and the home a target is in is its first name.
+      const rules: { base: string; regex: RegExp; ownable: boolean; future?: boolean }[] =
+        bases.flatMap((base) => expanded(base).map((base) => ({ base, regex, ownable })));
       if (entry.root === 'agent-home') {
         // New homes are protected before the registry notices them.
         const future = expression({ ...entry, path: `*/${entry.path}` }, false);
         rules.push(
-          ...expanded(path.join(roots.data, 'agents')).map((base) => ({ base, regex: future }))
+          ...expanded(path.join(roots.data, 'agents')).map((base) => ({
+            base,
+            regex: future,
+            ownable,
+            future: true,
+          }))
         );
       }
       return rules;
     });
+  // Only a rule guarding the open home itself is skipped, by that home's own spelling: a home
+  // nested inside it, or under it in the data folder, keeps every rule.
+  const open = new Set(roots.openHome ? expanded(roots.openHome) : []);
   return (input) => {
     const targets = asWritten ? [path.resolve(roots.cwd, input)] : spellings(input, roots.cwd);
     if (nativeDeny && targets.some(nativeDeny)) return true;
-    return rules.some(({ base, regex }) =>
+    return rules.some((rule) =>
       targets.some((target) => {
-        const relative = path.relative(base, target);
+        const relative = path.relative(rule.base, target);
         if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative))
           return false;
-        return regex.test(relative.split(path.sep).join('/'));
+        const guarded = rule.future
+          ? path.join(rule.base, relative.split(path.sep)[0]!)
+          : rule.base;
+        if (rule.ownable && open.has(guarded)) return false;
+        return rule.regex.test(relative.split(path.sep).join('/'));
       })
     );
   };

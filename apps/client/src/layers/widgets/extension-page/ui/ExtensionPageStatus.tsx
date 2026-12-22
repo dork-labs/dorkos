@@ -48,7 +48,7 @@ export function ExtensionPageNotWorking({ id, name }: { id: string; name: string
     <PageContainer width="wide">
       <div data-testid="extension-page-not-working" className="flex flex-col items-start gap-3">
         <p className="text-sm">{`${name} isn’t working.`}</p>
-        <Button variant="outline" size="sm" disabled={trying} onClick={() => void tryAgain(id)}>
+        <Button variant="secondary" size="sm" disabled={trying} onClick={() => void tryAgain(id)}>
           {trying ? 'Trying…' : 'Try again'}
         </Button>
       </div>

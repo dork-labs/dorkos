@@ -115,7 +115,7 @@ function ReportForm({ entry, onClose }: { entry: RemoteCommunityEntry; onClose: 
         )}
       </ResponsiveDialogBody>
       <ResponsiveDialogFooter>
-        <Button type="button" variant="outline" onClick={onClose}>
+        <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
         <Button type="submit" disabled={!reason || report.isPending}>

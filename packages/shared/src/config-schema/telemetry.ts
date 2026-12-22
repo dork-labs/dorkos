@@ -100,8 +100,10 @@ export const TelemetryConfigSchema = z
      *   stored `false` (the old seeded default), and an old default cannot be
      *   told from a deliberate no, so it stays a no. The first-run card's
      *   "turn off" writes it.
-     * - `true` came from a checkbox earlier versions had; no app control writes
-     *   it now (DOR-5008). It links only while usage sharing is on.
+     * - `true` came from a checkbox earlier versions had, or from the owner's
+     *   door in Settings › Privacy & data (`PUT /api/telemetry-account-link`,
+     *   DOR-5723), the one writer that turns a stored no back on; every general
+     *   config door takes only `false`. It links only while usage sharing is on.
      * - No stored value (new installs: nothing is seeded) is a no while the
      *   per-build default is off, and on an official build follows the usage
      *   channel.

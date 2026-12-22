@@ -12,7 +12,8 @@ import { z } from 'zod';
 //      It still reaches every process because it is in globalPassThroughEnv; removing it
 //      there would hide it from the server, which reads it in lib/trusted-origins.ts.
 //   4. Access via: import { env } from '@/env'
-const clientEnvSchema = z.object({
+/** The web app's env schema: Vite's own build facts. */
+export const clientEnvSchema = z.object({
   MODE: z.enum(['development', 'production', 'test']).default('development'),
   DEV: z.boolean().default(false),
 });

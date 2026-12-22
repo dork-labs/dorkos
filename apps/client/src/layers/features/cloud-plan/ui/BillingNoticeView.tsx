@@ -36,7 +36,7 @@ export function BillingNoticeView({ notice }: { notice: BillingNotice | null }) 
         <Button
           type="button"
           size="sm"
-          variant="outline"
+          variant="secondary"
           onClick={() => openExternalLink(actionUrl)}
         >
           {actionLabel ?? 'Open your account'}

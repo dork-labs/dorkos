@@ -1,0 +1,5 @@
+{
+  "//": "What a release may legitimately change in an upgraded home (DOR-5740). The release-qa upgrade rows fail on any table that shrinks or any existing config key whose value changes, unless it is named here with the reason. Add an entry in the pull request that makes the change, and remove it once that change has shipped.",
+  "shrinks": {},
+  "config": {}
+}

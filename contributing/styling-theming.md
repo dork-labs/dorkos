@@ -24,7 +24,7 @@ This project uses Tailwind CSS v4 (CSS-first configuration) with Shadcn UI compo
 | Need semantic color (background, text)     | Use tokens (`bg-background`, `text-foreground`)      | Automatic dark mode, consistent design     |
 | Need arbitrary color (brand not in tokens) | Add to `@theme` in index.css                         | Reusable, theme-aware                      |
 | Need conditional classes                   | Use `cn()` utility                                   | Type-safe, handles conflicts correctly     |
-| Need component variants                    | Use built-in variants (`variant="outline"`)          | Consistent API, pre-styled                 |
+| Need component variants                    | Use built-in variants (`variant="secondary"`)        | Consistent API, pre-styled                 |
 | Need custom component styling              | Pass `className` prop                                | Override defaults without editing source   |
 | Need dark mode variant                     | Use `dark:` prefix (`dark:bg-black`)                 | Class-based, automatic toggle              |
 | Need responsive design                     | Use breakpoint prefixes (`md:grid-cols-2`)           | Mobile-first, standard breakpoints         |
@@ -171,8 +171,8 @@ export function Example() {
         <CardTitle>Card Title</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <Button variant="default">Default</Button>
-        <Button variant="outline">Outline</Button>
+        <Button variant="primary">Primary</Button>
+        <Button variant="secondary">Secondary</Button>
         <Button variant="ghost">Ghost</Button>
         <Button variant="destructive">Destructive</Button>
         <Button variant="link">Link</Button>

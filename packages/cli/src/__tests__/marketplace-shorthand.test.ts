@@ -24,7 +24,6 @@ function runCli(args: string[]): { status: number | null; stdout: string; stderr
       encoding: 'utf8',
       timeout: 15000,
       env: {
-        // eslint-disable-next-line no-restricted-syntax -- the child needs the real PATH to find node
         PATH: process.env.PATH,
         HOME: home,
         DORK_HOME: home,

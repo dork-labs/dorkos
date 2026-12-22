@@ -4,10 +4,16 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
-import { maybeShowNewsletterTip } from '../newsletter-tip.js';
+// The switch is read once, when the CLI starts, so each test imports the module
+// fresh after setting the environment it means to test.
+async function freshTip(): Promise<() => Promise<void>> {
+  vi.resetModules();
+  return (await import('../newsletter-tip.js')).maybeShowNewsletterTip;
+}
 
 let home: string;
 let logSpy: MockInstance<typeof console.log>;
+let maybeShowNewsletterTip: () => Promise<void>;
 const origHome = process.env.DORK_HOME;
 const origSuppress = process.env.DORKOS_NO_NEWSLETTER_TIP;
 
@@ -16,6 +22,7 @@ beforeEach(async () => {
   process.env.DORK_HOME = home;
   delete process.env.DORKOS_NO_NEWSLETTER_TIP;
   logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  maybeShowNewsletterTip = await freshTip();
 });
 
 afterEach(async () => {
@@ -48,6 +55,7 @@ describe('maybeShowNewsletterTip', () => {
 
   it('is fully suppressed by DORKOS_NO_NEWSLETTER_TIP', async () => {
     process.env.DORKOS_NO_NEWSLETTER_TIP = '1';
+    maybeShowNewsletterTip = await freshTip();
     await maybeShowNewsletterTip();
     expect(printedNewsletter()).toBe(false);
   });

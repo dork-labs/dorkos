@@ -310,7 +310,7 @@ function AccessStep(
         ) : null}
         {outcome ? (
           props.onFinished ? (
-            <Button variant={access.saved ? 'default' : 'ghost'} onClick={props.onFinished}>
+            <Button variant={access.saved ? 'primary' : 'ghost'} onClick={props.onFinished}>
               {access.saved ? 'Done' : 'Close'}
             </Button>
           ) : (
