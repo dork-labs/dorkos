@@ -146,7 +146,9 @@ describe.skipIf(process.getuid === undefined)("an agent's own folder under a tem
       chmodSync(theirs, 0o777);
       expect(tool('cat */x')).toBe(true);
       chmodSync(theirs, 0o700);
-      expect(tool('cat */x')).toBe(false);
+      expect(tool('rg x')).toBe(false);
+      // A wildcard reads through the link, into a temp folder that is not the agent's own.
+      expect(tool('cat */x')).toBe(true);
       writeFileSync(path.join(theirs, 'open'), 'their words');
       chmodSync(path.join(theirs, 'open'), 0o666);
       symlinkSync(path.join(theirs, 'open'), path.join(project, 'fl'));

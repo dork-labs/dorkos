@@ -43,6 +43,7 @@ import { linksReach, newLinkWalk } from './outside-file-links.js';
 import { pathExists } from '../../claude-code/shell-guard/shell-command.js';
 import { readScript } from './shell-script-files.js';
 import { tempRootOf, writtenOnlyByThisUser } from './temp-writers.js';
+import { wildcardLinksLeadOut } from './wildcard-links.js';
 
 /** Where a call runs: the turn's working folder and the agent's own folder, when known. */
 export interface CallPlace {
@@ -421,6 +422,9 @@ export function outsideFileTests(
     const rest = parts.slice(fixed);
     const bases = spellingsOf(base, true);
     if (bases === null) return true;
+    // In the agent's own folder, the shell opens the pattern through any link there.
+    const ownBase = bases.some((spelled) => own.some((mine) => isInside(spelled, mine)));
+    if (ownBase && wildcardLinksLeadOut(base, rest, spelledInside)) return true;
     return bases.some((spelled) =>
       (asRoot ? foldersBelow(spelled) : folders.map((folder) => ({ folder }))).some((entry) => {
         if (!isBelow(entry.folder, spelled)) return false;

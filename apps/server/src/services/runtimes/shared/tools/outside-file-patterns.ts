@@ -46,8 +46,14 @@ function stepsOf(part: string): Step[] {
   return steps;
 }
 
-/** Whether a name fits a part's pattern: goes back only to the last star, so name × pattern steps. */
-function partMatches(pattern: string, name: string): boolean {
+/**
+ * Whether a name fits a part's pattern: goes back only to the last star, so name × pattern steps.
+ * Errs toward a match (any case, a `[…]` as any one character).
+ *
+ * @param pattern - One part of the pattern.
+ * @param name - One name on disk.
+ */
+export function partMatches(pattern: string, name: string): boolean {
   if (pattern.length > MAX_PART) return true;
   const steps = stepsOf(pattern);
   let at = 0;
