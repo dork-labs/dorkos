@@ -8,6 +8,7 @@ import {
   type Db,
 } from '@dorkos/db';
 import type { ConnectorOwnerAuthority } from '../../core/connections-lease/index.js';
+import { logger } from '../../../lib/logger.js';
 
 /** Publicly safe terminal vocabulary retained by the internal receipt ledger. */
 export type ConnectorUsageOutcome =
@@ -230,18 +231,30 @@ export class ConnectorUsageStore {
         row.ownerKind === 'user'
           ? { kind: 'user', userId: row.ownerId }
           : { kind: 'local_install', installationId: row.ownerId };
-      this.appendTerminal({
-        attemptId: row.attemptId,
-        logicalOperationId: row.logicalOperationId,
-        owner,
-        providerInstanceId: row.providerInstanceId,
-        operationRevisionId: row.operationRevisionId,
-        outcome: 'outcome_unknown',
-        errorCode: 'SERVER_RESTARTED_AFTER_INTENT',
-        recordedAt,
-        provenance: 'startup_recovery',
-      });
-      recovered += 1;
+      // This runs at boot: one attempt that can't be closed is logged and left for the next boot,
+      // never thrown, so a single odd row can't keep DorkOS from starting.
+      try {
+        this.appendTerminal({
+          attemptId: row.attemptId,
+          logicalOperationId: row.logicalOperationId,
+          owner,
+          providerInstanceId: row.providerInstanceId,
+          operationRevisionId: row.operationRevisionId,
+          outcome: 'outcome_unknown',
+          errorCode: 'SERVER_RESTARTED_AFTER_INTENT',
+          recordedAt,
+          provenance: 'startup_recovery',
+        });
+        recovered += 1;
+      } catch (err) {
+        logger.warn(
+          '[Connectors] could not close an interrupted attempt at startup; left for the next boot',
+          {
+            attemptId: row.attemptId,
+            error: err instanceof Error ? err.message : String(err),
+          }
+        );
+      }
     }
     return recovered;
   }

@@ -30,7 +30,7 @@ export function MiniAppReaders({ connectionId }: { connectionId: string }) {
               </span>
             </span>
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={revoke.isPending && revoke.variables === item.approvalId}
               onClick={() => revoke.mutate(item.approvalId)}

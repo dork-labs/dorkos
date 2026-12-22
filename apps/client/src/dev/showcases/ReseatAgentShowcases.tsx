@@ -80,7 +80,7 @@ function Variant({
       <ShowcaseDemo>
         <QueryClientProvider client={queryClient}>
           <TransportProvider transport={transport}>
-            <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+            <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
               Open the picker
             </Button>
             <ReseatAgentDialog
@@ -111,7 +111,7 @@ function MenuVariant({ label, answer }: { label: string; answer: ReseatOptions }
           <TransportProvider transport={transport}>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline">
+                <Button size="sm" variant="secondary">
                   Open the menu
                 </Button>
               </DropdownMenuTrigger>

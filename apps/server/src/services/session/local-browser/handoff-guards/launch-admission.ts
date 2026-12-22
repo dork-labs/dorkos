@@ -18,7 +18,7 @@ export function handoffLaunchAdmission(
       await browser.requireHandoffAuthority?.(snapshot.chatId);
       const marked = await outsideTurn(snapshot.chatId);
       if (marked !== null && !(marked === 'read_outside_text' && snapshot.refused))
-        throw outsideTurnRefusal(marked);
+        throw outsideTurnRefusal(marked, snapshot.chatId);
     },
     assertCurrent: () => {
       assertSignInUrl(snapshot.tab.url);

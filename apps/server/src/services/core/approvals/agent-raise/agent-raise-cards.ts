@@ -32,7 +32,7 @@ import { hashApprovalInput } from '../approval-input-hash.js';
 import { recordAudit } from '../../../record/audit/audit-trail.js';
 import type { AgentIdentity } from '../../agent-identity/agent-identity-service.js';
 import { marksOf } from '../../turn-power/turn-levels.js';
-import { marksHold } from '../../turn-power/turn-marks.js';
+import { marksHold, recordMarkRefused } from '../../turn-power/turn-marks.js';
 import { chatReadOutsideWords } from '../../turn-power/chat-outside-words.js';
 
 /** Every agent-raise card's capability id starts with this. */
@@ -182,6 +182,8 @@ export function raiseAgentCard(caller: AgentRaiseCaller, write: AgentRaiseWrite)
     );
   }
   if (turnMarked(identity.agentPath, caller.sessionId)) {
+    const turn = { sessionId: caller.sessionId, agentPath: identity.agentPath };
+    recordMarkRefused(turn, 'agent_raise.ask', 'agent-raise');
     return raiseRefusal(
       'forbidden',
       'This turn read words from outside your team, so DorkOS changed nothing and asked nobody.'
@@ -282,6 +284,7 @@ function refuseAgentRaiseYes(approvalId: string): AgentRaiseRefusal | undefined 
     return raiseRefusal('expired', 'This card expired. Ask the agent to ask again.');
   }
   if (turnMarked(raise.agentPath, raise.sessionId)) {
+    recordMarkRefused(raise, 'agent_raise.answer', 'agent-raise');
     retire(raise, 'The agent’s turn read words from outside your team since it asked.');
     return raiseRefusal(
       'precondition_failed',

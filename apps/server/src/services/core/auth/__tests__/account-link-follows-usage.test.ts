@@ -5,6 +5,8 @@
  * half (that `scope` parsed and aliased) is in `apps/site/src/lib/__tests__/
  * posthog-server.test.ts`, which reads the same `scope` shape.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   resolveAccountLinkConsent,
@@ -41,12 +43,21 @@ describe('the account link follows usage sharing (DOR-5008)', () => {
   let manager: CloudLinkManager | undefined;
   const sandbox = useCloudLinkSandbox('dorkos-account-link-', () => manager?.stop());
   afterEach(() => shutdownUsageReporter());
+  afterEach(() => vi.unstubAllEnvs());
 
   /** Start a link on an official build with this stored telemetry block. */
-  async function linkWith(telemetry: Tier1ConsentConfig) {
+  async function linkWith(
+    telemetry: Tier1ConsentConfig,
+    token: () => { status: number; body: unknown } = () => ({
+      status: 200,
+      body: { access_token: 'dork_inst_test' },
+    })
+  ) {
+    // The key save finishes the link in the data folder, the same one the start wrote to.
+    vi.stubEnv('DORK_HOME', sandbox.dir);
     const fetchImpl = routerFetch({
       code: () => CODES,
-      token: () => ({ status: 200, body: { access_token: 'dork_inst_test' } }),
+      token,
       heartbeat: () => ({ status: 200, body: { ok: true, instanceId: 'inst-1' } }),
       revoke: () => ({ status: 200, body: { ok: true } }),
     });
@@ -78,9 +89,24 @@ describe('the account link follows usage sharing (DOR-5008)', () => {
     expect(typeof scope.telemetryInstanceId === 'string').toBe(carried);
   });
 
+  it('writes no linked marker for a link that never saves its key (DOR-5745)', async () => {
+    // The person cancels on dorkos.ai: the id went out, but no key comes back.
+    // Fails if the marker is written when the link starts.
+    const { manager: unfinished } = await linkWith(SHARING, () => ({
+      status: 400,
+      body: { error: 'access_denied' },
+    }));
+    expect(unfinished.isLinked()).toBe(false);
+    expect(fs.existsSync(path.join(sandbox.dir, 'telemetry-id.linked'))).toBe(false);
+  });
+
   it('marks usage events anonymous again once the computer is unlinked', async () => {
     const { manager: linked } = await linkWith(SHARING);
     expect(linked.isLinked()).toBe(true);
+    // The key save writes the linked marker; events join only once it is there.
+    await vi.waitFor(() =>
+      expect(fs.existsSync(path.join(sandbox.dir, 'telemetry-id.linked'))).toBe(true)
+    );
 
     const deliver = vi.fn<DeliverTelemetry>().mockResolvedValue(undefined);
     registerUsageReporter({

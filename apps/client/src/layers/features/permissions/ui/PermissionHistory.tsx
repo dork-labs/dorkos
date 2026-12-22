@@ -171,7 +171,7 @@ function HistoryRow({ item }: { item: PermissionHistoryEntry }) {
           <p className="text-sm">{conflictQuestion(conflicts)}</p>
           <div className="flex shrink-0 gap-2">
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={undo.isPending}
               onClick={() => setConflicts(null)}

@@ -102,6 +102,7 @@ cat >"$tmp/node" <<'STUB'
 printf 'node %s\n' "$*" >>"$GH_LOG"
 case "$*" in
   *chromium-age.ts*) echo "${CHROMIUM_OUT:-chromium says ${CHROMIUM_RC:-0}}"; exit "${CHROMIUM_RC:-0}" ;;
+  *deprecations-due.ts*) exit 0 ;; # scripts/test-deprecations-due.sh runs the real one
   *" --commit" | *" --commit "*)
     [ "${NODE_FAIL:-}" = commit ] && exit 1
     [ "$(jq length "$FX/rcrefs")" = 0 ] || { echo 'release-commit/v0.142.0 exists' >&2; exit 1; }

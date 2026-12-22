@@ -114,7 +114,7 @@ export function projectMemberMatches(
 /** Mark the caller's turn when anything a read returned holds outside words. */
 function markIfOutside(rooms: RoomService, caller: CallerTurn, read: readonly ReadMessage[]): void {
   if (read.length > 0 && readHoldsOutsideWords(rooms, read))
-    markCallerTurnOutsider(caller, { kind: 'room' });
+    markCallerTurnOutsider(caller, { kind: 'room', tool: 'rooms' });
 }
 
 /** Whether any of these rooms has a member on a bridged chat, or one nobody can resolve. */
@@ -140,7 +140,8 @@ export function projectRoomsRead(
   caller: CallerTurn,
   details: readonly RoomDetail[]
 ): Record<string, unknown>[] {
-  if (roomsHoldOutsideNames(rooms, details)) markCallerTurnOutsider(caller, { kind: 'room' });
+  if (roomsHoldOutsideNames(rooms, details))
+    markCallerTurnOutsider(caller, { kind: 'room', tool: 'rooms' });
   return details.map((detail) => projectDetail(rooms, detail));
 }
 
@@ -170,7 +171,7 @@ export function projectMemberRoomList(
   } catch {
     outside = true;
   }
-  if (outside) markCallerTurnOutsider(caller, { kind: 'room' });
+  if (outside) markCallerTurnOutsider(caller, { kind: 'room', tool: 'rooms' });
   return listed.map((room) => ({
     roomId: room.roomId,
     ref: dorkReferenceOrNull('room', room.roomId),

@@ -421,6 +421,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'telemetry.forget_status': 'local',
   // Reaches dorkos.ai, but answers only its own fixed shape: never text from outside.
   'telemetry.forget_install': 'local',
+  'telemetry.account_link': 'local',
+  'telemetry.set_account_link': 'local',
   'rooms.post': 'local',
   'rooms.react': 'local',
   'rooms.merge': 'local',
@@ -663,7 +665,7 @@ export function dorkosToolReadOf(name: string): DorkosToolRead {
 export function markAfterDorkosTool(name: string, caller: CallerTurn, returned?: unknown): void {
   const read = dorkosToolReadOf(name);
   if (read === 'outside' || (typeof read === 'function' && holdsOutside(read, returned))) {
-    markCallerTurnOutsider(caller, { kind: 'dorkos-tool' });
+    markCallerTurnOutsider(caller, { kind: 'dorkos-tool', tool: name });
   }
 }
 

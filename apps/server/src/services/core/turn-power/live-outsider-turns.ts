@@ -36,6 +36,13 @@ import path from 'node:path';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { homeOf, resolveAgentHome } from '../agent-identity/agent-home.js';
 import type { TurnMarks } from './turn-marks.js';
+import {
+  sourceKey,
+  UNKNOWN_READ_SOURCE,
+  type MarkRecordSource,
+  type ReadMarkSource,
+} from './mark-record/mark-source.js';
+import { noteInheritedAtStart, recordTurnMarked } from './mark-record/mark-record.js';
 
 /** The key a turn whose agent could not be resolved is counted under. */
 const UNPLACED = '';
@@ -112,35 +119,10 @@ export function countWhileRunning(
  */
 const readMarks = new Map<string, { key: string; token: { readonly marks: TurnMarks } } | null>();
 
-/**
- * Where a mid-turn read's outside text came from (DOR-4794): one connected account, by its
- * connection id, or a kind of source that is never one account's (`tool` is a runtime's own tool
- * that reads outside text: a web page or another MCP server). Kept in memory beside the read
- * record only. The stored marks (a turn's level, a post's `turn_marks`) stay bare, so a mark
- * carried into another turn or across a restart has no source, and keeps today's ask.
- */
-export type ReadMarkSource =
-  | { readonly kind: 'connector'; readonly connectionId: string }
-  | { readonly kind: 'room' | 'chat' | 'tool' | 'dorkos-tool' | 'memory' | 'unknown' };
-
-/**
- * The source of a read that names none: never one connected account's, so it always asks.
- *
- * @internal Exported for testing.
- */
-export const UNKNOWN_READ_SOURCE: ReadMarkSource = Object.freeze({ kind: 'unknown' });
+export { sourceKey, type ReadMarkSource } from './mark-record/mark-source.js';
 
 /** Session (by its first id) → every distinct source its read record holds, oldest first. */
 const readSources = new Map<string, ReadMarkSource[]>();
-
-/**
- * One key per distinct source, so a source read twice is kept once: `connector:<id>`, or the kind.
- *
- * @param source - The source.
- */
-export function sourceKey(source: ReadMarkSource): string {
-  return source.kind === 'connector' ? `connector:${source.connectionId}` : source.kind;
-}
 
 /** Add a source to a session's read record, once. */
 function noteReadSource(sessionId: string, source: ReadMarkSource): void {
@@ -162,7 +144,8 @@ const unsourced = new Set<string>();
 /**
  * Record that a session's level took an outsider mark from somewhere no read names (DOR-4794,
  * Security's ruling): its sources gain an unknown one, so the turn never passes for one app's
- * words. There is deliberately no source kind for a carried mark: unknown is the only answer.
+ * words. There is deliberately no read source kind for a carried mark: unknown is the only answer
+ * a gate sees. The audit record names it `carried` (spec `fewer-asks` §5.4, gap 6).
  *
  * @param sessionId - The session the mark landed on, by its first id.
  */
@@ -171,6 +154,7 @@ export function noteUnsourcedMark(sessionId: string): void {
   unsourced.add(sessionId);
   if (unsourced.size > UNSOURCED_MAX) unsourced.delete(unsourced.values().next().value as string);
   noteReadSource(sessionId, UNKNOWN_READ_SOURCE);
+  recordTurnMarked(sessionId, undefined, { kind: 'carried' });
 }
 
 /**
@@ -185,6 +169,11 @@ export function startTurnReadSources(sessionId: string): void {
   if (readMarks.has(sessionId) || unsourced.has(sessionId)) {
     readSources.set(sessionId, [UNKNOWN_READ_SOURCE]);
   } else readSources.delete(sessionId);
+  // The audit record names which (spec `fewer-asks` §5.4, gap 6), once the turn has its id.
+  const inherited: MarkRecordSource[] = [];
+  if (readMarks.has(sessionId)) inherited.push({ kind: 'previous-turn' });
+  if (unsourced.has(sessionId)) inherited.push({ kind: 'carried' });
+  noteInheritedAtStart(sessionId, inherited);
 }
 
 /**
@@ -217,6 +206,8 @@ export function noteReadMark(
   noteEverRead(sessionId);
   // Every read adds its source, the first and each later one, before the early return below.
   noteReadSource(sessionId, source);
+  // And writes it to the audit log once per turn (spec `fewer-asks` §5.1).
+  recordTurnMarked(sessionId, agentPath, source);
   const existing = readMarks.get(sessionId);
   // A record with no agent yet takes one when a later read names it.
   if (existing || (existing === null && agentPath === undefined)) return;

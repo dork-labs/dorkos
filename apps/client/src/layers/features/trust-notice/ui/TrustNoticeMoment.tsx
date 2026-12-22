@@ -187,7 +187,7 @@ function Notice({
           What changed
         </ExternalLinkAnchor>
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={() => answer(true)} disabled={busy}>
+          <Button variant="secondary" size="sm" onClick={() => answer(true)} disabled={busy}>
             Keep asking me
           </Button>
           <Button size="sm" onClick={() => answer(false)} disabled={busy}>

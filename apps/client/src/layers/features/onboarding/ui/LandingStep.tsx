@@ -64,7 +64,7 @@ export function LandingStep({ onComplete }: LandingStepProps) {
             <Button onClick={() => void land()}>Try again</Button>
             {/* The welcome is a greeting, not a gate: setup is finished either
                 way, so the first run never pulls the person back in. */}
-            <Button variant="outline" onClick={finish}>
+            <Button variant="secondary" onClick={finish}>
               Go to #team
             </Button>
           </div>

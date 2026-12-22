@@ -5,6 +5,63 @@ description: All notable changes to DorkOS, following Keep a Changelog format an
 
 All notable changes to DorkOS are documented here. This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.158.1] - 2026-12-21
+
+### Fixed
+
+- DorkOS starts even when a message from a connected app was left half-delivered long enough for that app's notification to be cleaned up. Before, that one leftover stopped DorkOS starting every time, until someone edited its data by hand. It's now settled as "outcome unknown" with a line in the log, and the rest of startup carries on.
+- Usage data joins your DorkOS account only once linking this computer finishes. A link you start and don't finish leaves it anonymous. (DOR-5745)
+- When telemetry is turned off for this computer (for example with `DO_NOT_TRACK`), Settings › Privacy & data says so in one line at the top, and every sharing switch shows off and locked. Your choices come back when it's turned back on. (DOR-5745)
+- In Settings › Privacy & data, "Link usage data to your account" now sits indented under feature-usage events, the switch it depends on. (DOR-5745)
+
+## [0.158.0] - 2026-12-20
+
+### Added
+
+- If you once said no to linking your usage data to your DorkOS account, you can now turn it back on in Settings › Privacy & data, under feature-usage events, and off again any time. Only you can turn it on, on this computer, after confirming it's you. Turning it on sends nothing by itself: it takes effect the next time you link this computer. `DO_NOT_TRACK` and feature-usage events off still keep it off. (DOR-5723)
+
+### Changed
+
+- The daily ping now sends rough ranges for your agents, tasks and chat connections, like `2-5`, instead of exact numbers. Marketplace install counts send how long an install took as a range too.
+- AI run summaries, which you turn on yourself, name the model only when it is a known public model. Any other model is sent as `other`.
+
+### Fixed
+
+- If you share usage data, installing an agent from the marketplace no longer also counts as making a new agent. DorkOS now sends one fewer event when you first install an agent.
+- `dorkos config set` works again. Since 0.150.0 it stopped with "Dynamic require of "http" is not supported" and saved nothing. Settings in the app were not affected.
+
+## [0.157.0] - 2026-12-19
+
+### Added
+
+- An agent can now ask to undo the last update you approved for a package, such as its own mini app. You get one card, like any update. On a yes, DorkOS puts back the exact earlier version you approved before, with the same library versions when the package ships a lockfile. If those kept files changed in the meantime, nothing happens. An undo can't itself be undone; to move forward again, update as usual (DOR-4852).
+- A package whose last update you approved now has an **Undo update** button in Marketplace → Installed. One click (and "Confirm it's you", when login is on) puts back the version you had before. If the kept copy changed since the list showed it, nothing changes. Cancelling "Confirm it's you" changes nothing and shows no error (DOR-4852).
+- If you turned crash reports on, the Mac and Windows apps now report their own crashes too, not only the server's. They follow the same switch and `DO_NOT_TRACK`, read it before sending anything, and clean each report the same way. The built-in Electron crash reporter stays off. (DOR-5012)
+- Activity has a new **Usage** view. It shows what your agents' turns cost, how many tokens they used and how many turns they took, for today, the last 7 or 30 days, or all time, with a bar per day. Break it down by agent, chat or model. Cost is estimated at API prices, so a subscription turn is not real spend, and a turn with no price says so. It is counted on your computer and none of it leaves. Open it from Activity, from "See usage by agent" in Settings › Runtimes, or from "Usage" on an agent's Activity page.
+- You can clear your usage history from the app. In Activity › Usage, open the **⋯** menu and pick **Clear usage history**. It deletes the tokens and cost recorded for every agent turn on this computer, after you confirm. Your chats stay. It can't be undone.
+
+### Changed
+
+- The same crash now sends at most 5 times an hour, so one bug in a loop cannot flood the reports. (DOR-5012)
+- A computer linked to your DorkOS account, with usage sharing on, now names itself as an install group on its usage events, using the same random install id. When you first link, and again only when one of these changes (at most once a day), it also sends a short description of that install: the system, the processor kind, the DorkOS version, how DorkOS was installed and which runtimes are on. It never sends a space, team or account id. Unlinked computers send neither. The exact fields are on dorkos.ai/telemetry. (DOR-5009)
+- When you share usage data, server crash reports or AI run summaries, each event now also says which operating system you use (Mac, Linux, Windows or other) and how you installed DorkOS (the Mac or Windows app, npm, Homebrew, Docker or other). Both come from fixed lists, never free text, and nothing else is added. The exact fields are on dorkos.ai/telemetry. (DOR-5730)
+- Shared usage data now uses its own random id, kept apart from the id that names this computer's agents and connections. When you update, it starts as a copy of the old one, so nothing you already shared changes. Your agents, connections and activity log keep their ids. (DOR-5010)
+- If you turned on crash reports, a crash in the Mac or Windows app itself, or in a `dorkos` command, now also says which operating system you use and how you installed DorkOS, the same two facts server crash reports already send. Both come from fixed lists, and nothing else is added. (DOR-5731)
+- `dorkos telemetry status` now says how many telemetry events failed their check and were never sent, and which ones. The count stays on your computer.
+
+### Fixed
+
+- An agent that asks to use a connected app, then tries again in a later turn while you have not answered, now gets "still waiting" instead of a wrong "different action" refusal and a second card. If the retry is not the same call, the reply now says what differs.
+- When you say no to an agent's request, the Activity entry for the refusal now names the approval it came from, so you can trace it back to the card.
+- When checking for package updates fails, the note now says why: the site is down or busy, it is limiting this computer, it refused the connection, it didn't answer in time, or this computer is offline. Before, these said only "couldn't reach github.com" or showed git's raw error.
+- When `DO_NOT_TRACK` is set, linking a computer no longer says it ties your usage counts to your account. Nothing is sent, so nothing is tied.
+- The AI runs example in Settings › Privacy & data now shows every kind of event a turn can send: the turn, its run summary and one step per tool it used.
+- If you linked this computer while feature-usage events were off and turned them on later, they no longer show as tied to your account. They stay anonymous until you link again.
+- Events from connected apps no longer hide harmless details, such as an issue's key or a country code, by mistake. One-time codes are still hidden. This changes only what your agents see in those events; none of it goes into usage data.
+- AI run data goes in batches of at most 100 events, and a clean shutdown sends everything still waiting.
+- If you share usage data, the daily setup summary now counts only schedules that would run, and counts packages installed for one agent too. A summary dropped before sending is now tried again the same day.
+- A spin-off chat waiting on one approval card now tells the chat that started it once, not every time it asks again. A new card still sends a new report. If that report can't be sent, the next check sends it.
+
 ## [0.156.0] - 2026-12-18
 
 ### Added
@@ -184,50 +241,4 @@ All notable changes to DorkOS are documented here. This project follows [Semanti
 - If you turned on sharing AI usage counts with DorkOS, OpenCode turns now send their output count and the whole turn's cost, not just the last reply's. Nothing new is shared.
 - Linking from the command line (`dorkos cloud login`) now follows the same account-link choice as linking in the app. Before, the command line left usage unlinked unless you had turned linking on by hand.
 
-## [0.152.0] - 2026-12-11
-
-### Added
-
-- Read your turn usage history through the API, totalled by agent, chat, model, runtime or day.
-- `@dork-labs/cloud-api` has a new refusal, `plan_required`, for when publishing needs an active plan the account doesn't have right now. Pages you already published stay up.
-
-### Changed
-
-- Reading one workspace, and finding the workspace a folder is in, now go through the same door as DorkOS's other reads. Nothing changes for you: the addresses, the answers and who may read them are the same.
-- In the API document, finding the workspace a folder is in has a new operation name: `workspaces.getLookup` is now `workspaces.lookup`. A generated client needs regenerating.
-
-### Fixed
-
-- A new agent can no longer live in your home folder or in DorkOS's own data folder. Every agent shares those, so DorkOS now asks you to pick a folder of the agent's own.
-- DorkOS's database no longer keeps a huge side file (`dork.db-wal`) after a big update. It used to stay at its largest size forever, sometimes almost 2 GB; now it shrinks back to 64 MB or less soon after.
-- Stopping a chat, pausing it or signing out now counts as a stop in the turn usage record.
-- When publishing needs an active plan, DorkOS now says so, and that your pages stay up. Before, it said you had no DorkOS Publish account, or that it couldn't read the call.
-- Publishing works on your next try right after you get or renew a plan.
-
-## [0.151.0] - 2026-12-11
-
-### Added
-
-- The cloud contract now describes DorkOS Publish as a remote MCP server, so any agent that speaks MCP can publish, update, narrow and take down your pages with an account key. Files go to single-use upload addresses, never through a tool call, and letting more people open a page still needs your yes (DOR-5571)
-
-### Changed
-
-- Preparing a Markdown doc to publish no longer holds up the rest of DorkOS. A doc that takes more than about two seconds to prepare is refused with a plain message asking you to make it shorter or simpler.
-
-### Fixed
-
-- Say plainly when a package's hooks can't be approved. On Full, some packages DorkOS didn't install (or that changed since) run hooks DorkOS can't check. They used to show as waiting for your approval. The sync status and `dorkos harness sync` now say they can't be approved, and how to run them: install the package through DorkOS, or link its folder as a dev link (DOR-3448).
-- Start `dorkos` faster: it no longer waits several seconds for Claude Code to answer a version check before the app opens. The warning about a missing Claude Code still shows, a moment later.
-- Package suggestions work from a few words. When an agent asks the Marketplace for packages that fit a short task like "review my code" or "deploys", it now finds packages worded "reviewer" or "deployment", reads their category and keywords too, and no longer pads the answer with featured packages that match nothing (DOR-2855).
-
-## [0.150.0] - 2026-12-11
-
-### Added
-
-- A published Markdown doc now looks as it does in DorkOS's editor, in light and dark. Math (`$…$` and `$$…$$`) shows as formulas, `:::callout` blocks show as callouts, and wiki links show as plain text. Frontmatter is left out of the page. Mermaid diagrams stay as code for now, and the page still runs no script.
-
-### Changed
-
-- DorkOS opens sooner on installs with many mini apps: mini apps finish loading just after it opens, and anything that needs them waits for them instead of showing none.
-
-Older releases (v0.1.0 – v0.149.0) live in the [Changelog archive](/docs/changelog-archive).
+Older releases (v0.1.0 – v0.152.0) live in the [Changelog archive](/docs/changelog-archive).

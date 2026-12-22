@@ -50,7 +50,7 @@ export function OverlayExamples() {
         <Demo>
           <Dialog>
             <DialogTrigger asChild>
-              <Button variant="outline">Open Dialog</Button>
+              <Button variant="secondary">Open Dialog</Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
@@ -64,7 +64,7 @@ export function OverlayExamples() {
               </DialogBody>
               <DialogFooter>
                 <DialogClose asChild>
-                  <Button variant="outline">Cancel</Button>
+                  <Button variant="secondary">Cancel</Button>
                 </DialogClose>
                 <DialogClose asChild>
                   <Button>Create</Button>
@@ -100,7 +100,7 @@ export function OverlayExamples() {
         <Demo>
           <Popover>
             <PopoverTrigger asChild>
-              <Button variant="outline">Open Popover</Button>
+              <Button variant="secondary">Open Popover</Button>
             </PopoverTrigger>
             <PopoverContent className="w-64">
               <div className="space-y-2">
@@ -121,7 +121,7 @@ export function OverlayExamples() {
         <Demo>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline">Open Menu</Button>
+              <Button variant="secondary">Open Menu</Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent>
               <DropdownMenuLabel>This agent</DropdownMenuLabel>
@@ -140,7 +140,7 @@ export function OverlayExamples() {
         <Demo>
           <Sheet>
             <SheetTrigger asChild>
-              <Button variant="outline">Open Right Sheet</Button>
+              <Button variant="secondary">Open Right Sheet</Button>
             </SheetTrigger>
             <SheetContent>
               <SheetHeader>
@@ -151,7 +151,7 @@ export function OverlayExamples() {
                 Sheet body content goes here.
               </div>
               <SheetClose asChild>
-                <Button variant="outline" className="mt-2">
+                <Button variant="secondary" className="mt-2">
                   Close
                 </Button>
               </SheetClose>
@@ -163,7 +163,7 @@ export function OverlayExamples() {
         <Demo>
           <Sheet>
             <SheetTrigger asChild>
-              <Button variant="outline">Open Left Sheet</Button>
+              <Button variant="secondary">Open Left Sheet</Button>
             </SheetTrigger>
             <SheetContent side="left">
               <SheetHeader>

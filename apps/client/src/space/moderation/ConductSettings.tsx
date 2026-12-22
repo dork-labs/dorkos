@@ -91,7 +91,7 @@ export function ConductSettings({ role }: { role: Member['role'] }) {
           Save rules
         </Button>
         {rules?.text && (
-          <Button variant="outline" disabled={busy} onClick={() => void saveRules(null)}>
+          <Button variant="secondary" disabled={busy} onClick={() => void saveRules(null)}>
             Remove rules
           </Button>
         )}
@@ -110,7 +110,7 @@ export function ConductSettings({ role }: { role: Member['role'] }) {
             />
           </div>
           <Button
-            variant="outline"
+            variant="secondary"
             disabled={busy}
             onClick={() =>
               void run(

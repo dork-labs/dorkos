@@ -106,7 +106,7 @@ function InstanceRow({ instance }: { instance: InstanceView }) {
       {revoked ? null : (
         <AlertDialog>
           <AlertDialogTrigger
-            className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
+            className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }))}
             disabled={pending}
           >
             Revoke

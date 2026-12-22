@@ -228,7 +228,7 @@ function IdleState({
   const [typedName, setTypedName] = useState<string | null>(null);
   const deviceName = typedName ?? suggestedName ?? '';
   const chosenName = normalizeDeviceName(deviceName);
-  // No account-link choice here (DOR-5008): the link follows usage sharing.
+  // No account-link choice here (DOR-5008); it lives in Settings › Privacy & data (DOR-5723).
   // The line shows only when this link would tie usage counts to the account.
   // The env kill switches live on the server; the sink view reports them, so
   // a stored yes under DO_NOT_TRACK never claims a tie that nothing sends.
@@ -263,7 +263,7 @@ function IdleState({
       {linksUsage && (
         <div className="text-muted-foreground space-y-0.5 text-xs">
           <p>Linking also ties your usage counts to this account.</p>
-          <p>To stop it, turn off feature-usage events in Settings › Privacy & data.</p>
+          <p>To stop it, turn it off in Settings › Privacy & data.</p>
         </div>
       )}
 
@@ -321,7 +321,7 @@ function LinkedState({
           )}
         </div>
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           className="shrink-0"
           onClick={() => void start()}
@@ -360,7 +360,7 @@ function UnlinkSection({
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 disabled={unlinking}
                 aria-label="Unlink this computer"

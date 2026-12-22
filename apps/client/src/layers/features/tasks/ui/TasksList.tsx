@@ -172,7 +172,7 @@ export function TasksList({
                   ? `No tasks match ${filterState.describeActive()}`
                   : 'No tasks match your filters'}
               </p>
-              <Button variant="outline" size="sm" onClick={filterState.clearAll}>
+              <Button variant="secondary" size="sm" onClick={filterState.clearAll}>
                 Clear filters
               </Button>
             </motion.div>

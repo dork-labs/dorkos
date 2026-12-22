@@ -57,18 +57,23 @@ async function exists(filePath: string): Promise<boolean> {
   }
 }
 
-/** Write the id through a temp file, so a reader never sees half of one. */
-async function writeId(dorkHome: string, id: string): Promise<void> {
-  const filePath = path.join(dorkHome, TELEMETRY_ID_FILENAME);
+/** Write a file under dorkHome through a temp file, so a reader never sees half of it. */
+async function writeAtomic(dorkHome: string, name: string, text: string): Promise<void> {
+  const filePath = path.join(dorkHome, name);
   const tmp = `${filePath}.${process.pid}.${randomUUID()}.tmp`;
   await fs.mkdir(dorkHome, { recursive: true });
   try {
-    await fs.writeFile(tmp, id, 'utf8');
+    await fs.writeFile(tmp, text, 'utf8');
     await fs.rename(tmp, filePath);
   } catch (err) {
     await fs.rm(tmp, { force: true }).catch(() => {});
     throw err;
   }
+}
+
+/** Write the id through a temp file, so a reader never sees half of one. */
+function writeId(dorkHome: string, id: string): Promise<void> {
+  return writeAtomic(dorkHome, TELEMETRY_ID_FILENAME, id);
 }
 
 function setCurrent(dorkHome: string, id: string): void {
@@ -180,44 +185,170 @@ export async function restoreTelemetryId(dorkHome: string, id: string): Promise<
   setCurrent(dorkHome, id);
 }
 
-/** File name (under dorkHome) naming the last usage-data id handed to an account link. */
+/** File name (under dorkHome) naming the usage-data id the last completed account link carried. */
 const TELEMETRY_ID_LINKED_MARKER = 'telemetry-id.linked';
 
-/**
- * Record that this id went into an account link's descriptor: once the link
- * completes, dorkos.ai merges it into the account's person, so only deleting the
- * account removes its data, and "Forget this install" stays off for it. Written
- * when the descriptor is built; a reader counts it only on a computer that has
- * completed a link at some point (see `forget-install.ts`).
- *
- * @param dorkHome - The resolved dorkHome path.
- * @param id - The id the link descriptor carried.
- */
-export async function markTelemetryIdLinked(dorkHome: string, id: string): Promise<void> {
-  await fs.mkdir(dorkHome, { recursive: true });
-  await fs.writeFile(path.join(dorkHome, TELEMETRY_ID_LINKED_MARKER), id, 'utf8');
+/** File name (under dorkHome) listing, one per line, every id a link descriptor ever carried. */
+const TELEMETRY_ID_SENT_MARKER = 'telemetry-id.sent';
+
+/** Every id a link descriptor carried, completed or not. */
+async function sentIds(dorkHome: string): Promise<Set<string>> {
+  const text = await readTrimmed(path.join(dorkHome, TELEMETRY_ID_SENT_MARKER));
+  return new Set(
+    text
+      ?.split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean) ?? []
+  );
+}
+
+/** Add an id to the list of ids a link descriptor carried. */
+async function addSentId(dorkHome: string, id: string): Promise<void> {
+  const ids = await sentIds(dorkHome);
+  if (ids.has(id)) return;
+  ids.add(id);
+  await writeAtomic(dorkHome, TELEMETRY_ID_SENT_MARKER, [...ids].join('\n'));
 }
 
 /**
- * Whether the usage-data id in use now was ever handed to an account link.
+ * Record that this id went into a completed account link: dorkos.ai merged it
+ * into the account's person, so this install's usage events may join it. A
+ * link writes it only when its key is saved ({@link completeAccountLink}).
+ *
+ * @param dorkHome - The resolved dorkHome path.
+ * @param id - The id the completed link carried.
+ */
+async function markTelemetryIdLinked(dorkHome: string, id: string): Promise<void> {
+  await addSentId(dorkHome, id);
+  await writeAtomic(dorkHome, TELEMETRY_ID_LINKED_MARKER, id);
+}
+
+/**
+ * Note that the link starting now carries this id in its descriptor. Events
+ * don't count it as linked yet: the linked marker and the hold's release both
+ * wait for that link's key to be saved ({@link completeAccountLink}), so a link
+ * started and then cancelled leaves events anonymous and the hold in place.
+ * "Forget this install" counts it at once: dorkos.ai may merge the id on
+ * approval even when the key never arrives here (see `forget-install.ts`).
+ *
+ * @param dorkHome - The resolved dorkHome path.
+ * @param id - The id the link descriptor carries.
+ */
+export async function noteLinkCarriesTelemetryId(dorkHome: string, id: string): Promise<void> {
+  await addSentId(dorkHome, id);
+  if (await accountLinkHeldUntilNextLink(dorkHome)) {
+    await writeAtomic(dorkHome, ACCOUNT_LINK_HELD_MARKER, HOLD_PENDING);
+  }
+}
+
+/**
+ * Note that the link starting now carries no id: a pending hold goes back to
+ * held, so no link's completion lifts it until one that carries the id starts.
+ *
+ * @param dorkHome - The resolved dorkHome path.
+ */
+export async function noteLinkCarriesNoTelemetryId(dorkHome: string): Promise<void> {
+  if (await accountLinkHeldUntilNextLink(dorkHome)) {
+    await writeAtomic(dorkHome, ACCOUNT_LINK_HELD_MARKER, 'held');
+  }
+}
+
+/**
+ * Finish a link once its new key is saved, with the id that link's own
+ * descriptor carried. With an id, it becomes the linked id
+ * ({@link markTelemetryIdLinked}) and a hold pending on it lifts
+ * ({@link releaseAccountLinkHoldOnLink}). With none, the new account got no id,
+ * so an older link's marker stops counting; its id stays on the sent list, so
+ * "Forget this install" stays off for it. Server and CLI both call it at the
+ * key save.
+ *
+ * @param dorkHome - The resolved dorkHome path.
+ * @param id - The id the completed link's descriptor carried, if any.
+ */
+export async function completeAccountLink(dorkHome: string, id: string | undefined): Promise<void> {
+  if (id) {
+    await markTelemetryIdLinked(dorkHome, id);
+    await releaseAccountLinkHoldOnLink(dorkHome);
+    return;
+  }
+  const marker = path.join(dorkHome, TELEMETRY_ID_LINKED_MARKER);
+  const previous = await readTrimmed(marker);
+  if (previous) await addSentId(dorkHome, previous);
+  await fs.rm(marker, { force: true });
+}
+
+/** File name (under dorkHome) holding a turned-on account link back until the next link. */
+const ACCOUNT_LINK_HELD_MARKER = 'telemetry-id.link-held';
+
+/** The hold's content once a link that carries the id has started: it lifts when that link completes. */
+const HOLD_PENDING = 'pending';
+
+/**
+ * Hold usage events back from joining the account until the next account link
+ * (DOR-5723). The owner's door writes it when it turns the account link on: the
+ * yes only records the choice, so a computer already linked must not start
+ * joining events to the account before a link runs again. A link that
+ * carries the id marks it pending ({@link noteLinkCarriesTelemetryId}), and only
+ * that link completing removes it ({@link completeAccountLink}).
+ *
+ * @param dorkHome - The resolved dorkHome path.
+ */
+export async function holdAccountLinkUntilNextLink(dorkHome: string): Promise<void> {
+  await writeAtomic(dorkHome, ACCOUNT_LINK_HELD_MARKER, 'held');
+}
+
+/**
+ * Whether a turned-on account link still waits for the next link
+ * ({@link holdAccountLinkUntilNextLink}).
+ *
+ * @param dorkHome - The resolved dorkHome path.
+ */
+export async function accountLinkHeldUntilNextLink(dorkHome: string): Promise<boolean> {
+  return exists(path.join(dorkHome, ACCOUNT_LINK_HELD_MARKER));
+}
+
+/**
+ * Lift the hold once a link completes, the new key saved, but only when that
+ * link carried the id (the hold is pending). A yes given after the link
+ * started, or a link that sent no id, keeps it.
+ *
+ * @param dorkHome - The resolved dorkHome path.
+ */
+async function releaseAccountLinkHoldOnLink(dorkHome: string): Promise<void> {
+  const held = path.join(dorkHome, ACCOUNT_LINK_HELD_MARKER);
+  if ((await readTrimmed(held)) === HOLD_PENDING) await fs.rm(held, { force: true });
+}
+
+/**
+ * Whether the usage-data id in use now was ever handed to an account link,
+ * completed or not: "Forget this install" stays off for it, since dorkos.ai
+ * may have merged it into an account.
  *
  * @param dorkHome - The resolved dorkHome path.
  */
 export async function telemetryIdWasLinked(dorkHome: string): Promise<boolean> {
-  return telemetryIdLinkedAs(dorkHome, await getOrCreateTelemetryId(dorkHome));
+  const id = await getOrCreateTelemetryId(dorkHome);
+  // A marker an older version wrote counts here too: it was written when a link started.
+  if ((await readTrimmed(path.join(dorkHome, TELEMETRY_ID_LINKED_MARKER))) === id) return true;
+  return (await sentIds(dorkHome)).has(id);
 }
 
 /**
- * Whether exactly `id` was the usage-data id handed to an account link. The
- * usage reporter asks it for the id it is about to send: a computer linked
- * while usage was off sent no id, so its events must not join a person.
+ * Whether exactly `id` is the usage-data id the last completed account link
+ * carried. The usage reporter asks it for the id it is about to send: a
+ * computer linked while usage was off sent no id, and a link started and then
+ * cancelled joined no account, so neither's events may join a person.
+ *
+ * A marker counts only when the sent list names its id too. Older versions
+ * wrote the marker when a link started and kept no list, so their marker may
+ * name a link that never finished: it waits for the next link instead.
  *
  * @param dorkHome - The resolved dorkHome path.
- * @param id - The id to compare with the one the last link descriptor carried.
+ * @param id - The id to compare with the one the last completed link carried.
  */
 export async function telemetryIdLinkedAs(dorkHome: string, id: string): Promise<boolean> {
   const linked = await readTrimmed(path.join(dorkHome, TELEMETRY_ID_LINKED_MARKER));
-  return linked !== undefined && linked === id;
+  return linked !== undefined && linked === id && (await sentIds(dorkHome)).has(id);
 }
 
 /**

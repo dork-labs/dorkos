@@ -2,7 +2,7 @@
 id: 261030-152000
 title: Security gate passes on a security-reviewed label newer than the head while no App is set
 kind: hygiene
-status: proposed
+status: reverted
 actor: agent
 gates: [wf.security-gate.security-gate]
 prs: []
@@ -28,3 +28,5 @@ until a separate toggle by Dorian. Hygiene because it is not required, so no met
 in `ci/metrics.yaml` can move yet. Revert if the hosted run can't read the timeline
 or the activity feed with its read-only token: it then refuses every security path,
 the same red as today.
+
+Retired 2026-12-19 with the workflow it changed (ledger 261219-225240): pr-gates is Security's only check.

@@ -601,7 +601,7 @@ function ConflictNotice({
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onTakeTheirs}>
+        <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={onTakeTheirs}>
           Open their version
         </Button>
         <Button type="button" variant="destructive" size="sm" disabled={busy} onClick={onKeepMine}>

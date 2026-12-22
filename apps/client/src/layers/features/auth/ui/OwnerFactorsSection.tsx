@@ -84,7 +84,7 @@ export function OwnerFactorsSection() {
           {canMakePasskey && (
             <Button
               size="sm"
-              variant="outline"
+              variant="secondary"
               onClick={() => void factors.addPasskey()}
               disabled={factors.busy}
             >
@@ -94,7 +94,7 @@ export function OwnerFactorsSection() {
           )}
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             onClick={() => void factors.startAuthenticator()}
             disabled={factors.busy}
           >

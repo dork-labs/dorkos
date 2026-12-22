@@ -65,7 +65,7 @@ export function AgentPausedNotice({ agentId, agentName, held, onResumed }: Agent
       </div>
       <Button
         size="sm"
-        variant={held ? 'default' : 'outline'}
+        variant={held ? 'primary' : 'secondary'}
         disabled={resume.isPending}
         onClick={() =>
           resume.mutate(agentId, {

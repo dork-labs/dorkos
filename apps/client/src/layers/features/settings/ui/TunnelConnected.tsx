@@ -69,7 +69,7 @@ function CopyActionButton({
     label = idleLabel;
   }
   return (
-    <Button variant="outline" size="sm" className="flex-1 gap-1.5" onClick={onClick}>
+    <Button variant="secondary" size="sm" className="flex-1 gap-1.5" onClick={onClick}>
       {icon}
       {label}
     </Button>
@@ -143,7 +143,7 @@ export function TunnelConnected({ url, activeSessionId, latencyMs }: TunnelConne
           )}
 
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => setShowQr((prev) => !prev)}
             aria-label="Toggle QR code"

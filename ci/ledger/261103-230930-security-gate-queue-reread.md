@@ -2,7 +2,7 @@
 id: 261103-230930
 title: security-gate re-reads the merge queue for up to 60s before refusing a group whose commit it can't find yet (hardening)
 kind: hygiene
-status: proposed
+status: reverted
 actor: agent
 gates:
   - wf.security-gate.security-gate
@@ -24,3 +24,5 @@ This is hardening, not the fix for #3477's ejections that evening. Those were `q
 - **Still fails closed.** When the 60s run out it refuses with the same message. 60s keeps the run well inside the job's limit.
 
 Revert if a group that was really dequeued or rebuilt passes, or if a merge-group run approaches the job limit while re-reading.
+
+Retired 2026-12-19 with the workflow it changed (ledger 261219-225240): pr-gates is Security's only check.

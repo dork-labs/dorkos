@@ -92,7 +92,7 @@ function RosterFlipDemo() {
           <Button
             key={filter.value}
             size="sm"
-            variant={kind === filter.value ? 'default' : 'outline'}
+            variant={kind === filter.value ? 'primary' : 'secondary'}
             aria-pressed={kind === filter.value}
             onClick={() => setKind(filter.value)}
           >
@@ -101,7 +101,7 @@ function RosterFlipDemo() {
         ))}
         <Button
           size="sm"
-          variant={grouped ? 'default' : 'outline'}
+          variant={grouped ? 'primary' : 'secondary'}
           aria-pressed={grouped}
           onClick={() => setGrouped((current) => !current)}
         >
@@ -139,7 +139,7 @@ function DrawerTimingDemo() {
 
   return (
     <>
-      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+      <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
         View profile
       </Button>
       <ProfileSheet

@@ -324,7 +324,6 @@ canary:
   # stopped reading that workflow's runs and the silence arm stopped watching
   # for them — the canary would go quiet with nothing saying so.
   exempt:
-    security-gate.yml: Checks approval on live PR heads and queue membership; main has neither a PR diff nor a live merge group.
     not-held.yml: Reads a live pull request's labels; main has no pull request and no labels, so there is nothing for it to check here.
     release-window.yml: Judges a live pull request or merge group against the freeze variable and the back-merge proof; main has neither, and release-window-refresh.yml already re-reads the window after every push to main.
     pr-gates.yml: Reads a live pull request's Security sign-off (label or cloud verdict); main has no pull request, so there is nothing for it to check here.

@@ -301,7 +301,7 @@ function ServerUnreachable({
         </p>
       ) : null}
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         className="mt-2"
         onClick={onRetry}

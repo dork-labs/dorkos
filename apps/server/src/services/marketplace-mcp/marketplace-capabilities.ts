@@ -39,7 +39,7 @@ import {
 } from '../core/capabilities/capability-definition.js';
 import type { CapabilityDeps, CapabilityHandlerContext } from '../core/capabilities/index.js';
 import { unwrapMcpEnvelope } from '../core/capabilities/mcp-envelope.js';
-import { turnReadOutsideWords } from '../core/turn-power/outsider-turn.js';
+import { recordMarkCard, turnReadOutsideWords } from '../core/turn-power/outsider-turn.js';
 import { quoteSummaryValue } from '../core/approvals/index.js';
 import type { MarketplaceConfirmationContext } from './confirmation-provider.js';
 
@@ -129,6 +129,39 @@ function callerContext(
     // retain the existing permission and trusted-caller decisions.
     ...(preApproved ? { preApproved: true } : {}),
   };
+}
+
+/**
+ * Record the card a marked turn raised where a standing Allowed would otherwise have let the call
+ * run (spec `fewer-asks` §5.2): the mark is what asked. The card's answer is written where every
+ * card's ending passes. Never changes the result.
+ *
+ * @param context - The verified caller.
+ * @param action - The capability, by id.
+ * @param runsWhenTrusted - As {@link callerContext} reads it.
+ * @param result - What the tool answered.
+ * @returns The same result.
+ */
+function withMarkCard<T>(
+  context: CapabilityHandlerContext,
+  action: string,
+  runsWhenTrusted: boolean,
+  result: T
+): T {
+  const card = result as { status?: unknown; approvalId?: unknown } | null;
+  if (card?.status !== 'requires_confirmation' || typeof card.approvalId !== 'string') {
+    return result;
+  }
+  const agentPath = context.identity?.agentPath;
+  const standingYes =
+    !context.trusted &&
+    context.approval?.via !== 'approval' &&
+    (personAlreadySaidYes(context.approval) ||
+      (runsWhenTrusted && allowedUnderTrusted(context.approval)));
+  if (agentPath && standingYes && turnReadOutsideWords(context.sessionId, agentPath)) {
+    recordMarkCard({ sessionId: context.sessionId, agentPath }, action, card.approvalId);
+  }
+  return result;
 }
 
 /**
@@ -429,10 +462,15 @@ export const marketplaceDomain: CapabilityDomain = {
         },
       },
       invoke: async (deps, input, context) =>
-        unwrapMcpEnvelope(
-          await createUninstallHandler(requireMarketplaceDeps(deps))(
-            input,
-            callerContext(context, true)
+        withMarkCard(
+          context,
+          'marketplace.uninstall',
+          true,
+          unwrapMcpEnvelope(
+            await createUninstallHandler(requireMarketplaceDeps(deps))(
+              input,
+              callerContext(context, true)
+            )
           )
         ),
     }),
@@ -455,10 +493,15 @@ export const marketplaceDomain: CapabilityDomain = {
         },
       },
       invoke: async (deps, input, context) =>
-        unwrapMcpEnvelope(
-          await createCreatePackageHandler(requireMarketplaceDeps(deps))(
-            input,
-            callerContext(context)
+        withMarkCard(
+          context,
+          'marketplace.create_package',
+          false,
+          unwrapMcpEnvelope(
+            await createCreatePackageHandler(requireMarketplaceDeps(deps))(
+              input,
+              callerContext(context)
+            )
           )
         ),
     }),

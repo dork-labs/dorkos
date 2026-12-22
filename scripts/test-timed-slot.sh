@@ -37,7 +37,9 @@ cat >"$tmp/gh-stub" <<'STUB'
 dir=${GH_FIXTURES:?}
 echo "$*" >>"$dir/calls.log"
 [ "$1" = api ] || exit 1
-url=$2
+shift
+[ "$1" = --paginate ] && shift
+url=$1
 # Print a --jq result the way gh does: a string raw, a null as an empty line
 # (`jq -r` alone prints "null"), anything else as compact JSON.
 gh_jq() {
@@ -45,9 +47,10 @@ gh_jq() {
 ) | if . == null then \"\" else . end" "${@:2}"
 }
 filter=.
-[ "${3:-}" = --jq ] && filter=$4
+[ "${2:-}" = --jq ] && filter=$3
 case "$url" in
   */actions/artifacts\?name=*) f=$dir/artifacts.json ;;
+  */actions/runs/[0-9]*/jobs\?*) id=${url%/jobs*}; f=$dir/jobs-${id##*/}.json ;;
   */actions/runs/[0-9]*) f=$dir/run-${url##*/}.json ;;
   */actions/workflows/*/runs\?*status=failure*)
     # As GitHub answers: the event= filter, total_count over every match, and
@@ -77,6 +80,22 @@ reset() {
 failed() {
   jq -n --argjson n "$1" --argjson d "${2:-0}" '{workflow_runs: (([range($d)] | map({event: "workflow_dispatch"}))
     + ([range($n)] | map({event: (if . % 2 == 0 then "schedule" else "workflow_run" end)})))}' >"$tmp/gh/failed.json"
+}
+# failed_runs <cut runs> <advance-only runs>: failed cron and backstop runs
+# since the slot, with ids, and each one's jobs: in a cut run the `cut` job
+# failed; in an advance-only run `cut` was skipped and `advance` failed.
+failed_runs() {
+  local i id
+  jq -n --argjson c "$1" --argjson a "$2" '{workflow_runs: [range($c + $a) | {id: (500 + .),
+    event: (if . % 2 == 0 then "schedule" else "workflow_run" end)}]}' >"$tmp/gh/failed.json"
+  for ((i = 0; i < $1 + $2; i++)); do
+    id=$((500 + i))
+    if [ "$i" -lt "$1" ]; then
+      echo '{"jobs":[{"name":"plan","conclusion":"success"},{"name":"cut","conclusion":"failure"}]}' >"$tmp/gh/jobs-$id.json"
+    else
+      echo '{"jobs":[{"name":"plan","conclusion":"success"},{"name":"cut","conclusion":"skipped"},{"name":"advance","conclusion":"failure"}]}' >"$tmp/gh/jobs-$id.json"
+    fi
+  done
 }
 # artifact <run-id> [<head_branch> [<same-repo: true|false>]]
 artifact() {
@@ -198,6 +217,35 @@ failed 1
 out=$(NOW=2026-11-24T16:00:00Z MAX_FAILED=1 "$SCRIPT" due daily-release.yml 15:07 2>&1)
 check 'MAX_FAILED overrides the cap' "NOT_DUE 1 runs failed since today's 15:07 UTC slot; the next try is tomorrow's" "$out"
 
+# --- SLOT_JOB: only a run that tried the slot counts (daily-release's `cut`) ---
+slot_due() { out=$(NOW=2026-11-24T16:00:00Z SLOT_JOB=cut "$SCRIPT" due daily-release.yml 15:07 2>&1); rc=$?; }
+reset
+failed_runs 0 3
+slot_due
+check 'SLOT_JOB: three failed advance-only runs: still due' 'DUE timed-slot-daily-release-2026-11-24' "$out"
+check 'SLOT_JOB: their jobs are read, latest attempt only' yes "$(has "$(calls)" 'actions/runs/500/jobs?filter=latest&per_page=100')"
+reset
+failed_runs 3 0
+slot_due
+check 'SLOT_JOB: three failed cut runs: stop until tomorrow' "NOT_DUE 3 runs failed since today's 15:07 UTC slot; the next try is tomorrow's" "$out"
+reset
+failed_runs 2 5
+slot_due
+check 'SLOT_JOB: two failed cuts among five failed advances: still due' 'DUE timed-slot-daily-release-2026-11-24' "$out"
+reset
+failed_runs 4 0
+slot_due
+check 'SLOT_JOB: it stops reading jobs at the cap' 'NOT_DUE no' "${out%% *} $(has "$(calls)" 'actions/runs/503/jobs')"
+reset
+failed_runs 1 0
+rm -f "$tmp/gh/jobs-500.json"
+slot_due
+check 'SLOT_JOB: unreadable jobs fail closed (exit 2)' '2 no' "$rc $(has "$out" DUE)"
+out=$(NOW=2026-11-24T16:00:00Z SLOT_JOB='cut x' "$SCRIPT" due daily-release.yml 15:07 2>&1)
+check 'SLOT_JOB: a job name with odd characters is usage' 2 "$?"
+check 'daily-release.yml counts only runs whose cut failed' yes \
+  "$(has "$(cat "$repo_root/.github/workflows/daily-release.yml")" '          SLOT_JOB: cut')"
+
 # --- unreadable GitHub, bad input ---
 reset
 rm -f "$tmp/gh/artifacts.json"
@@ -227,7 +275,14 @@ wired() {
   check "$wf: the cron is the slot" yes "$(has "$text" "- cron: '$min $hour * * *'")"
   check "$wf: the cron is off minute 0" yes "$([ "$min" != 0 ] && echo yes || echo no)"
   check "$wf: the due job asks about the same slot" yes "$(has "$text" "bash scripts/timed-slot.sh due $wf $slot")"
-  check "$wf: the backstop is CLI Smoke Test on main" yes "$(grep -A3 '^  workflow_run:' <<<"$text" | tr -d ' \n' | grep -F 'workflows:[CLISmokeTest]types:[completed]branches:[main]' >/dev/null && echo yes || echo no)"
+  # daily-release.yml (ledger 261219-120000) lists the release's own workflows
+  # too, with no branch filter: its `due` lets on only a trusted wake, on main
+  # or a release tag, and `plan` needs that.
+  local wr
+  wr=$(awk '/^  workflow_run:$/ {on = 1; next} on && /^  [a-z_]+:/ {exit} on' <<<"$text")
+  check "$wf: the backstop is CLI Smoke Test on main" yes "$({ tr -d ' \n' <<<"$wr" | grep -F 'workflows:[CLISmokeTest]types:[completed]branches:[main]' >/dev/null ||
+    { grep -qx '      - CLI Smoke Test' <<<"$wr" && grep -qx '    types: \[completed\]' <<<"$wr" &&
+      grep -qF "needs.due.outputs.trusted == 'true'" <<<"$text"; }; } && echo yes || echo no)"
   # daily-release.yml gives a rehearsal run its own group (DOR-5574), so a
   # rehearsal never waits behind, or cancels, the day's run; every real run
   # still shares the one group.

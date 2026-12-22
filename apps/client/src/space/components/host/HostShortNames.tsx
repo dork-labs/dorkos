@@ -106,7 +106,7 @@ export function HostShortNames({
               3 to 32 lowercase letters, digits, and single hyphens, starting with a letter.
             </span>
           </div>
-          <Button type="submit" variant="outline" disabled={busy}>
+          <Button type="submit" variant="secondary" disabled={busy}>
             Save address
           </Button>
           <span className="small ml-2" aria-live="polite">
@@ -123,7 +123,7 @@ export function HostShortNames({
                     <span className="font-mono">/{retired.shortName}</span>
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="secondary"
                       disabled={busy}
                       onClick={() => setReleasing(retired.shortName)}
                     >
@@ -143,7 +143,7 @@ export function HostShortNames({
             space at this address.” After the cool-off, another space can take it.
           </p>
           <div className="row justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setReleasing(null)}>
+            <Button type="button" variant="secondary" onClick={() => setReleasing(null)}>
               Cancel
             </Button>
             <Button

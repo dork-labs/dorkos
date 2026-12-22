@@ -788,7 +788,7 @@ export const SessionSchema = z
      * `id` is the item identifier; `stage` and `runStatus` are the run's own.
      * ABSENT when no run names this session.
      *
-     * @deprecated since 0.135, remove in 0.157; remove earlier in the first minor release
+     * @deprecated since 0.135, remove in 0.160; remove earlier in the first minor release
      *   at least 60 days after a flow release reads only `trackerItems`, once the
      *   extension seam contract records removal (spec `flow-multiproject` §6.8).
      * Read `trackerItems` for every item, including work this chat started in
@@ -5511,7 +5511,7 @@ export const ServerConfigSchema = z
         }),
         linkAnalyticsToAccount: z.boolean().optional().openapi({
           description:
-            'The stored answer on joining this install to its DorkOS account: true, false (an explicit no), or absent (nothing stored; a no while the per-build default is off). A stored true joins nothing while `usage` is off or a DO_NOT_TRACK / DORKOS_TELEMETRY_DISABLED kill switch is set',
+            'The stored answer on joining this install to its DorkOS account: true, false (an explicit no), or absent (nothing stored; a no while the per-build default is off). A stored true joins nothing while `usage` is off or a DO_NOT_TRACK / DORKOS_TELEMETRY_DISABLED kill switch is set. A config write takes only `false`; the owner turns it on with `PUT /api/telemetry-account-link`',
         }),
         aiMetadata: z.boolean().optional().openapi({
           description:

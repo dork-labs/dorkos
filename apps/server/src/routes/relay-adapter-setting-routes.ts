@@ -45,7 +45,7 @@ import { readActivityActor } from '../services/record/activity/activity-actor.js
 import type { ActivityService } from '../services/record/activity/activity-service.js';
 import { readOwnerAccount } from '../services/core/auth/index.js';
 import { marksOf } from '../services/core/turn-power/turn-levels.js';
-import { marksHold } from '../services/core/turn-power/turn-marks.js';
+import { marksHold, recordMarkRefused } from '../services/core/turn-power/turn-marks.js';
 import { AdapterError, type AdapterManager } from '../services/relay/adapter-manager.js';
 import {
   hasTypedAdapterSecret,
@@ -233,7 +233,7 @@ function markedAdapterSecretRefusal(
     const turnMarked = identity !== undefined && marksHold(marksOf(undefined, identity.agentPath));
     if (!unidentified && !turnMarked) return null;
     const manifest = adapterManager.getManifest(type);
-    return markedTurnSecretRefusal({
+    const refusal = markedTurnSecretRefusal({
       enabled: env.DORKOS_MARK_STRANGER_TURNS,
       writer,
       turnMarked,
@@ -241,6 +241,10 @@ function markedAdapterSecretRefusal(
       typedSecret: hasTypedAdapterSecret(incoming, manifest),
       movesSecrets: movesStoredSecrets(existing, incoming, manifest),
     });
+    if (refusal && turnMarked) {
+      recordMarkRefused({ agentPath: identity.agentPath }, 'relay.adapter_settings', 'secret');
+    }
+    return refusal;
   } catch (err) {
     if (err instanceof AdapterError) return err;
     throw err;

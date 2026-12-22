@@ -142,14 +142,27 @@ describe('what the computer decides', () => {
     expect(toggle).toHaveAccessibleDescription('Set by DORKOS_TELEMETRY_SINK on this computer.');
   });
 
-  it('with the kill switch on, says nothing is sent and turns every test off', async () => {
+  it('with the kill switch on, locks every on/off switch and test, but keeps add and remove', async () => {
     renderIt(
       transportWith([createMockTelemetrySinkView({ killSwitch: true, destinations: THREE })])
     );
-    expect(await screen.findByText('Nothing is sent anywhere')).toBeInTheDocument();
+    const builtIn = await screen.findByRole('switch', { name: 'Also send to DorkOS' });
+    // Stored on, shown off: the switch shows what is in force (DOR-5745).
+    expect(builtIn).not.toBeChecked();
+    expect(builtIn).toBeDisabled();
+    for (const toggle of screen.getAllByRole('switch', { name: /^Send to / })) {
+      expect(toggle).not.toBeChecked();
+      expect(toggle).toBeDisabled();
+    }
     for (const button of screen.getAllByRole('button', { name: 'Send test event' })) {
       expect(button).toBeDisabled();
     }
+    expect(screen.getByRole('button', { name: /Add destination/ })).toBeEnabled();
+    for (const button of screen.getAllByRole('button', { name: /^Remove/ })) {
+      expect(button).toBeEnabled();
+    }
+    // The tab's top line says it once; this section no longer repeats it.
+    expect(screen.queryByText('Nothing is sent anywhere')).not.toBeInTheDocument();
   });
 });
 

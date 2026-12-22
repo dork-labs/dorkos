@@ -12,7 +12,9 @@
 #
 # `parse` prints `<X.Y.Z> <P>` when the decision is the tag waiting for QA's
 #   GO and nothing else (the decision's version, the P the gate was asked
-#   about and the P the refusal names all agree), and nothing otherwise.
+#   about and the P the refusal names all agree), or when it is `QA <X.Y.Z>
+#   <P> <tip>` (the release dispatches release-qa.yml for the GO at that
+#   release-branch tip, DOR-5740), and nothing otherwise.
 # `ask` finds the open issue labelled release-ok titled
 #   `QA GO needed: v<X.Y.Z> at <P>`, or opens it. The gate reads GO comments
 #   on the 10 newest release-ok issues, so QA answers on that issue. It prints
@@ -34,7 +36,16 @@ usage() {
 
 parse() {
   local d=$1
-  local re='^WAIT the tag for ([0-9.]+) waits for release-gate\.sh at P ([0-9a-f]{40}): no QA GO for v([0-9.]+) at P ([0-9a-f]{40});'
+  # `QA <X.Y.Z> <P> <tip>`: the release dispatches release-qa.yml for that GO
+  # (DOR-5740); the issue still opens, so a person sees the wait too. The
+  # issue names the version and P, as QA's own GO line does.
+  if [[ "$d" =~ ^QA\ ([0-9.]+)\ ([0-9a-f]{40})\ [0-9a-f]{40}$ ]]; then
+    local qv=${BASH_REMATCH[1]} qp=${BASH_REMATCH[2]}
+    [[ "$qv" =~ $SEMVER ]] && echo "$qv $qp"
+    return 0
+  fi
+  # daily-release.sh names the version `v<X.Y.Z>`; the v-less form is older wording.
+  local re='^WAIT the tag for v?([0-9.]+) waits for release-gate\.sh at P ([0-9a-f]{40}): no QA GO for v([0-9.]+) at P ([0-9a-f]{40});'
   [[ "$d" =~ $re ]] || return 0
   local v=${BASH_REMATCH[1]} p=${BASH_REMATCH[2]} gv=${BASH_REMATCH[3]} gp=${BASH_REMATCH[4]}
   [[ "$v" =~ $SEMVER ]] && [ "$v" = "$gv" ] && [ "$p" = "$gp" ] || return 0

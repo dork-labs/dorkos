@@ -129,7 +129,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'services/core/operator/config-patch.ts':
         'the one general-purpose merge, reached only through applyGuardedConfigWrite — the two entries above are what pin that',
       'startup/steps/telemetry-extensions-runtimes.ts':
-        'the first-run telemetry notice, at boot (logConfigWrite: "the first-run telemetry notice"), and the destination store\'s writes of telemetry.destinations alone, only for the person-only, front-door telemetry.* destination capabilities (logConfigWrite: "where usage data goes", DOR-5000)',
+        'the first-run telemetry notice, at boot (logConfigWrite: "the first-run telemetry notice"), and the destination store\'s writes of telemetry.destinations alone, only for the person-only, front-door telemetry.* destination capabilities (logConfigWrite: "where usage data goes", DOR-5000), and writeAccountLinkChoice, telemetry.linkAnalyticsToAccount alone, only for the person-only, front-door telemetry.set_account_link door, whose yes waits for "Confirm it\'s you", records the choice, sends nothing and joins no event to the account until the next link (logConfigWrite: "linking usage data to your account", DOR-5723)',
       'startup/steps/late-routes.ts':
         'the profile route setter, behind the profile route (logConfigWrite: "the profile route"). Moved out of index.ts unchanged',
       'routes/telemetry-card.ts':

@@ -236,7 +236,7 @@ export function CanvasDocRouteItem({
           {granted ? (
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
               data-testid={`doc-route-turn-off-${route.id}`}
               disabled={!online || revoke.isPending}
@@ -247,7 +247,7 @@ export function CanvasDocRouteItem({
           ) : (
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
               data-testid={`doc-route-review-button-${route.id}`}
               disabled={!online}

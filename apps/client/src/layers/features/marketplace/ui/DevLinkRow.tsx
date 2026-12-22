@@ -145,7 +145,7 @@ export function DevLinkActionButtons({
     return (
       <Button
         size="sm"
-        variant="outline"
+        variant="secondary"
         onClick={onUnlink}
         disabled={disabled}
         aria-label={`Use the installed copy of ${label}`}
@@ -160,7 +160,7 @@ export function DevLinkActionButtons({
       {published && (
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           onClick={() => onInstallPublished(published)}
           disabled={disabled}
           aria-label={`Install the published version of ${label}`}

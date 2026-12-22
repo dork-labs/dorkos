@@ -51,7 +51,7 @@ export function CommunityOwnerNoticeBanner({
         ))}
       </div>
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         className="shrink-0"
         onClick={() => openExternalLink(communityPageUrl(connection))}

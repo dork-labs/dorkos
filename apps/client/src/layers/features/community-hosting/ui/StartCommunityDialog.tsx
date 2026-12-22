@@ -70,7 +70,7 @@ export function startFormStep(props: StartFormStepProps): HostingStep {
     ),
     actions: (
       <>
-        <Button type="button" variant="outline" onClick={props.onCancel}>
+        <Button type="button" variant="secondary" onClick={props.onCancel}>
           Cancel
         </Button>
         <Button type="submit" form={props.formId} disabled={blocked || props.submitting}>

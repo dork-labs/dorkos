@@ -178,6 +178,7 @@ const TELEMETRY_DESTINATIONS_REFUSED: RefusedGroup = [
     'POST /api/telemetry-destinations/:id/test-events',
     'PUT /api/telemetry-destinations/built-in',
     'POST /api/telemetry-forget',
+    'PUT /api/telemetry-account-link',
   ],
 ];
 

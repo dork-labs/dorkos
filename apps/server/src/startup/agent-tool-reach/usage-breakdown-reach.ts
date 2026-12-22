@@ -48,6 +48,7 @@ export function createUsageBreakdownReach(): UsageBreakdownReach {
       readableSessionIds(readerFor({ accounts: auditTrail()?.accounts }, context), chatIds),
     titleOf: (chatId) => chatTitleOf(chatId),
     holdsOutsideText: (chatId) => chatHoldsOutsideText(chatId),
-    markOutside: (context) => markCallerTurnOutsider(context, { kind: 'chat' }),
+    markOutside: (context) =>
+      markCallerTurnOutsider(context, { kind: 'chat', tool: 'accounts.usage_breakdown' }),
   };
 }

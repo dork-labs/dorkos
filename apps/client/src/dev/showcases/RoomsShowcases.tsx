@@ -636,7 +636,7 @@ function AgentRosterPickerShowcase() {
         <Picker
           candidates={[]}
           emptyRosterAction={
-            <Button type="button" size="sm" variant="outline">
+            <Button type="button" size="sm" variant="secondary">
               Create agent
             </Button>
           }
@@ -700,7 +700,7 @@ function RemoveMemberConfirmShowcase() {
             it is this toast that appears. This button raises the same shape
             without the round trip, for reviewing it on its own. */}
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={() =>
             toast.success('Kai removed from #general', {

@@ -58,7 +58,7 @@ export function ExtraExamples() {
           <div className="space-y-4">
             <Progress value={progress} aria-label="Example progress" />
             <p className="text-sm">{progress}% complete</p>
-            <Button variant="outline" onClick={() => setProgress((value) => (value + 20) % 120)}>
+            <Button variant="secondary" onClick={() => setProgress((value) => (value + 20) % 120)}>
               Advance progress
             </Button>
           </div>

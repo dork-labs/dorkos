@@ -46,6 +46,7 @@ import {
 } from '@dorkos/shared/telemetry-group-identify';
 
 import {
+  accountLinkHeldUntilNextLink,
   getOrCreateTelemetryId,
   onTelemetryIdChange,
   telemetryIdLinkedAs,
@@ -246,15 +247,20 @@ function liveConsent(s: ReporterState): boolean {
  * Whether this batch may join a person: the account link and its opt-in hold
  * now, AND the id being sent is the one an account link carried (DOR-5723). A
  * computer linked while usage was off sent no id, so dorkos.ai never joined it;
- * its events stay anonymous until a fresh link sends the id. A reader that
- * throws counts as not linked.
+ * its events stay anonymous until a fresh link sends the id. So do a computer's
+ * events after the owner turned the account link back on in Settings, until
+ * the next link. A reader that throws counts as not linked.
  *
  * @param s - The reporter's state.
  * @param distinctId - The usage-data id this batch goes out under.
  */
 async function analyticsLinked(s: ReporterState, distinctId: string): Promise<boolean> {
   try {
-    return s.isAnalyticsLinkedToAccount() && (await telemetryIdLinkedAs(s.dorkHome, distinctId));
+    return (
+      s.isAnalyticsLinkedToAccount() &&
+      (await telemetryIdLinkedAs(s.dorkHome, distinctId)) &&
+      !(await accountLinkHeldUntilNextLink(s.dorkHome))
+    );
   } catch {
     return false;
   }

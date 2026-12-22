@@ -30,7 +30,7 @@ export function AccountSignin({
         </span>
       )}
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         className="pointer-coarse:min-h-11"
         onClick={login.login}

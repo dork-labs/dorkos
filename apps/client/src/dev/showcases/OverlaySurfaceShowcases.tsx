@@ -82,7 +82,7 @@ function EveryRowMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline">Every row</Button>
+        <Button variant="secondary">Every row</Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         <DropdownMenuLabel>This room</DropdownMenuLabel>
@@ -141,7 +141,7 @@ export function OverlaySurfaceShowcases() {
             <ShowcaseDemo>
               <ResponsiveDropdownMenu>
                 <ResponsiveDropdownMenuTrigger asChild>
-                  <Button variant="outline">Responsive menu</Button>
+                  <Button variant="secondary">Responsive menu</Button>
                 </ResponsiveDropdownMenuTrigger>
                 <ResponsiveDropdownMenuContent align="start">
                   <ResponsiveDropdownMenuLabel>This room</ResponsiveDropdownMenuLabel>
@@ -211,7 +211,7 @@ export function OverlaySurfaceShowcases() {
           <div>
             <ShowcaseLabel>Disabled button: the reason also shows on touch</ShowcaseLabel>
             <ShowcaseDemo>
-              <Button variant="outline" disabledReason="Only the owner can archive this.">
+              <Button variant="secondary" disabledReason="Only the owner can archive this.">
                 Archive room
               </Button>
             </ShowcaseDemo>
@@ -221,7 +221,7 @@ export function OverlaySurfaceShowcases() {
             <ShowcaseDemo>
               <Popover>
                 <PopoverTrigger asChild>
-                  <Button variant="outline">Open popover</Button>
+                  <Button variant="secondary">Open popover</Button>
                 </PopoverTrigger>
                 <PopoverContent>
                   <PopoverHeader>
@@ -272,7 +272,7 @@ export function OverlaySurfaceShowcases() {
             <ShowcaseDemo>
               <Dialog>
                 <DialogTrigger asChild>
-                  <Button variant="outline">Open dialog</Button>
+                  <Button variant="secondary">Open dialog</Button>
                 </DialogTrigger>
                 <DialogContent className="flex max-h-[28rem] flex-col">
                   <DialogHeader>
@@ -291,7 +291,7 @@ export function OverlaySurfaceShowcases() {
                     </div>
                   </DialogBody>
                   <DialogFooter>
-                    <Button variant="outline">Cancel</Button>
+                    <Button variant="secondary">Cancel</Button>
                     <Button>Create</Button>
                   </DialogFooter>
                 </DialogContent>
@@ -325,7 +325,7 @@ export function OverlaySurfaceShowcases() {
             <ShowcaseDemo>
               <Sheet>
                 <SheetTrigger asChild>
-                  <Button variant="outline">Open sheet</Button>
+                  <Button variant="secondary">Open sheet</Button>
                 </SheetTrigger>
                 <SheetContent>
                   <SheetHeader>
@@ -341,7 +341,7 @@ export function OverlaySurfaceShowcases() {
             <ShowcaseDemo>
               <Drawer>
                 <DrawerTrigger asChild>
-                  <Button variant="outline">Open drawer</Button>
+                  <Button variant="secondary">Open drawer</Button>
                 </DrawerTrigger>
                 <DrawerContent className="max-h-[85vh]">
                   <DrawerHeader>

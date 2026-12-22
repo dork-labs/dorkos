@@ -51,7 +51,7 @@ export function BackupRow({ copy, working, acting, onMove, onRemove }: BackupRow
       {!copy.managed && (
         <div className="flex shrink-0 gap-2">
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={disabled}
             onClick={() => onMove(copy)}

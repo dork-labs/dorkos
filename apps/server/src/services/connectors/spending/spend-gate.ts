@@ -19,7 +19,12 @@ import type { GrantedApproval } from '../../core/capabilities/tier-enforcement.j
 import { CapabilityToolError } from '../../core/capabilities/mcp-envelope.js';
 import type { SpendPreflight } from '../../core/capabilities/spend-permission.js';
 import { notify } from '../../notifications/notification-service.js';
-import { connectorSpending, spendFactsFor, wasSpendCard } from './spending-port.js';
+import {
+  connectorSpending,
+  recordSpendMarkRefusal,
+  spendFactsFor,
+  wasSpendCard,
+} from './spending-port.js';
 import { spendingNoticesAfter, type SpendingNotice } from './spending-notices.js';
 import { monthOf, nextMonthStart } from './spending-store.js';
 import { decideSpend, spendPreflightOf, type SpendFacts } from './spend-decision.js';
@@ -67,8 +72,9 @@ function record(
   });
 }
 
-/** The Activity line for a paid run refused on an outsider-marked turn. */
+/** The Activity line for a paid run refused on an outsider-marked turn, and its audit row. */
 function recordOutsider(subject: SpendSubject): void {
+  recordSpendMarkRefusal(subject.sessionId, subject.operation.toolkit);
   record(
     subject,
     'spending.refused',

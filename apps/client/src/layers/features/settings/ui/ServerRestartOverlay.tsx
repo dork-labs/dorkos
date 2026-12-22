@@ -73,10 +73,10 @@ export function ServerRestartOverlay({ open, onDismiss }: ServerRestartOverlayPr
             </p>
             <p className="text-muted-foreground text-sm">Check your terminal for errors.</p>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={startPolling}>
+              <Button variant="secondary" size="sm" onClick={startPolling}>
                 Try again
               </Button>
-              <Button variant="outline" size="sm" onClick={onDismiss}>
+              <Button variant="secondary" size="sm" onClick={onDismiss}>
                 Close
               </Button>
             </div>

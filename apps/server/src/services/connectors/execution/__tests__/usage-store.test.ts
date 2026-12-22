@@ -170,4 +170,32 @@ describe('ConnectorUsageStore', () => {
     });
     expect(execute).not.toHaveBeenCalled();
   });
+
+  it('skips an attempt it cannot close at startup and still closes the rest', () => {
+    store.recordIntent(intent);
+    // A row with an owner kind the code doesn't know (the table is append-only, so it is copied in):
+    // it reads back as the wrong owner, and closing it is refused.
+    const cols = (
+      db.$client.prepare('pragma table_info(connector_usage_attempts)').all() as { name: string }[]
+    ).map((c) => c.name);
+    const odd: Record<string, string> = {
+      attempt_id: "'attempt-odd'",
+      logical_operation_id: "'logical-odd'",
+      owner_kind: "'retired-kind'",
+    };
+    db.$client.exec(
+      `INSERT INTO connector_usage_attempts (${cols.join(', ')}) SELECT ${cols
+        .map((c) => odd[c] ?? c)
+        .join(', ')} FROM connector_usage_attempts WHERE attempt_id = 'attempt-a'`
+    );
+
+    expect(store.recoverPending(LATER)).toBe(1);
+    expect(
+      db
+        .select()
+        .from(connectorUsageTerminalReceipts)
+        .all()
+        .map((r) => r.attemptId)
+    ).toEqual(['attempt-a']);
+  });
 });

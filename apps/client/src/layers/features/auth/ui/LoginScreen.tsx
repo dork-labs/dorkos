@@ -148,7 +148,7 @@ export function LoginScreen({ onSignedIn }: LoginScreenProps) {
           <div className="mt-2 space-y-2">
             {/* One main action: the passkey is quiet beside a code, and main alone. */}
             <Button
-              variant={offerCode ? 'link' : 'default'}
+              variant={offerCode ? 'link' : 'primary'}
               className="w-full"
               onClick={() => void handlePasskey()}
               disabled={passkey.isPending}

@@ -91,7 +91,7 @@ export function PendingLinkCode({
 
       <div className="space-y-2">
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={handleOpen}>
+          <Button variant="secondary" onClick={handleOpen}>
             <ExternalLink className="mr-1.5 size-4" />
             Open the approval page
           </Button>

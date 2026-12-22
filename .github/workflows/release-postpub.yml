@@ -1,0 +1,252 @@
+name: release-postpub
+
+# Runs QA's post-publish check (scripts/release-qa/postpub.sh, contract in
+# scripts/release-qa/POSTPUB.md) on GitHub after each release, so nobody has
+# to run it by hand (v0.158.0 sat unchecked for 14 hours behind a watcher that
+# timed out).
+#
+# due:    reads the version fresh, never from the event: GitHub's
+#         releases/latest, tag exactly vX.Y.Z. Goes on only while that release
+#         is under 24 hours old, has no PASS yet, and npm's latest dorkos is
+#         the same version; on the hourly net, a FAIL is re-checked at most
+#         every 6 hours (an event always re-checks). A release that reaches 24
+#         hours with no verdict at all turns the next run red, so a missed
+#         check shows (scripts/release/release-postpub.sh due).
+# check:  runs postpub.sh and uploads its --out folder. Exit 0 is pass, 1 fail
+#         (the run goes red), 3 pending: a publish run is still going, so the
+#         run stays green and a later wake checks again. Exit 2 or anything
+#         else is our bug and fails the job. A pass or fail also uploads the
+#         marker artifact release-postpub-vX.Y.Z-pass or -fail, which `due`
+#         reads, so a verdict is recorded even with no release-ok issue. It
+#         also stores the hash and the failing rows, so a lost comment can be
+#         posted again.
+# record: after a pass or a fail, comments once on the release-ok issue
+#         `QA GO needed: vX.Y.Z at <P>` (the title scripts/release/qa-go-ask.sh
+#         opens): one PASS, or one FAIL per distinct set of failing rows, each
+#         found again by its hidden `dorkos-postpub v1` marker line. After a
+#         PASS nothing more is posted for that version. No such issue: a
+#         warning in the run summary, and no issue is opened. Each comment
+#         names the commit the tag points at, which `due` reads fresh from the
+#         API. When a check uploaded its marker but record then failed, the
+#         next `due` sees the marker with no matching comment and answers
+#         `record`: record posts the stored verdict, with no new check.
+#
+# WHEN IT RUNS. When a release is published, when each of the five publish
+# workflows finishes (a later one finishing turns a pending check into a
+# verdict), hourly at :43 as a net for a missed event (the `due` job alone,
+# seconds, once a PASS is in; a full check only for a release with no verdict
+# yet or a FAIL 6 hours old), and by hand with
+# `gh workflow run release-postpub.yml` on main.
+#
+# No secret beyond GITHUB_TOKEN, no environment. The check job reads only
+# (contents, actions and attestations); the record job writes issues and
+# nothing else. Event data reaches scripts only through env.
+# scripts/test-release-postpub.sh pins all of this.
+on:
+  release:
+    types: [published]
+  workflow_run:
+    workflows:
+      - Release Publish
+      - Desktop Release
+      - Publish Docker Image
+      - Update Homebrew Formula
+      - Publish Community Image
+    types: [completed]
+    # Release Publish and the dispatched surfaces run on main; the Community
+    # image runs on the vX.Y.Z tag push.
+    branches: [main, 'v*']
+  schedule:
+    # The net for a missed event, off minute 0.
+    - cron: '43 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+# One check at a time, never cancelled midway. A run queued behind it is
+# replaced by a newer one and shows as cancelled: by design, the newer run
+# reads the same latest release.
+concurrency:
+  group: release-postpub
+  cancel-in-progress: false
+
+env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+jobs:
+  due:
+    # A hand run counts only from main's copy.
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      # The marker artifacts of earlier runs.
+      actions: read
+    outputs:
+      due: ${{ steps.due.outputs.due }}
+      version: ${{ steps.due.outputs.version }}
+      issue: ${{ steps.due.outputs.issue }}
+      sha: ${{ steps.due.outputs.sha }}
+      # Set only when due is `record`: the stored verdict to post again.
+      result: ${{ steps.due.outputs.result }}
+      run_id: ${{ steps.due.outputs.run_id }}
+      hash: ${{ steps.due.outputs.hash }}
+      rows: ${{ steps.due.outputs.rows }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/release/release-postpub.sh
+          sparse-checkout-cone-mode: false
+      - name: Is the latest release due a post-publish check?
+        id: due
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+        run: bash scripts/release/release-postpub.sh due
+
+  check:
+    needs: due
+    if: needs.due.outputs.due == 'true'
+    runs-on: ubuntu-latest
+    # postpub.sh takes 1 to 3 minutes on a hosted runner (POSTPUB.md).
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+    outputs:
+      result: ${{ steps.check.outputs.result }}
+      hash: ${{ steps.check.outputs.hash }}
+      rows: ${{ steps.check.outputs.rows }}
+    env:
+      VERSION: ${{ needs.due.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/release-qa/
+            scripts/release/release-postpub.sh
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Run QA's post-publish check
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/release/release-postpub.sh check "$VERSION" "$RUNNER_TEMP/postpub"
+      - name: Upload the summary and evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-postpub-evidence-v${{ env.VERSION }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/postpub/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Write the verdict marker
+        if: steps.check.outputs.result == 'pass' || steps.check.outputs.result == 'fail'
+        env:
+          RESULT: ${{ steps.check.outputs.result }}
+          HASH: ${{ steps.check.outputs.hash }}
+          ROWS: ${{ steps.check.outputs.rows }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/verdict"
+          # `vX.Y.Z <result> <run id> <hash or ->`, then the FAIL rows: what due
+          # needs to post this verdict again if record fails.
+          printf 'v%s %s %s %s\n%s\n' "$VERSION" "$RESULT" "$GITHUB_RUN_ID" "${HASH:--}" "$ROWS" >"$RUNNER_TEMP/verdict/verdict.txt"
+      # `due` finds this by its exact name, so a verdict needs no issue.
+      - name: Upload the verdict marker
+        if: steps.check.outputs.result == 'pass' || steps.check.outputs.result == 'fail'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-postpub-v${{ env.VERSION }}-${{ steps.check.outputs.result }}
+          path: ${{ runner.temp }}/verdict/verdict.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
+      - name: Fail the run when a row failed
+        if: steps.check.outputs.result == 'fail'
+        run: |
+          echo "::error::The post-publish check of v$VERSION failed a row; the artifact has the evidence."
+          exit 1
+
+  record:
+    needs: [due, check]
+    # Also after check went red on a failed row, and with no check when due
+    # found a lost record; never after pending or an error.
+    if: ${{ always() && (needs.check.outputs.result == 'pass' || needs.check.outputs.result == 'fail' || needs.due.outputs.due == 'record') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      VERSION: ${{ needs.due.outputs.version }}
+      ISSUE: ${{ needs.due.outputs.issue }}
+      SHA: ${{ needs.due.outputs.sha }}
+      # A check's own verdict, or with no check the one due stored.
+      RESULT: ${{ needs.check.outputs.result || needs.due.outputs.result }}
+      HASH: ${{ needs.check.outputs.hash || needs.due.outputs.hash }}
+      ROWS: ${{ needs.check.outputs.rows || needs.due.outputs.rows }}
+      # The run that checked, when that was an earlier one.
+      VERDICT_RUN: ${{ needs.due.outputs.run_id }}
+    steps:
+      - name: Record the verdict on the release-ok issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "::error::version is not X.Y.Z."; exit 1; }
+          pass_marker="<!-- dorkos-postpub v1 version=$VERSION state=pass -->"
+          case "$RESULT" in
+            pass) marker=$pass_marker ;;
+            fail)
+              [[ "$HASH" =~ ^[0-9a-f]{12}$ ]] || { echo "::error::the check job passed no row hash."; exit 1; }
+              marker="<!-- dorkos-postpub v1 version=$VERSION state=fail hash=$HASH -->"
+              ;;
+            *) echo "::error::the result is neither pass nor fail."; exit 1 ;;
+          esac
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::the due job passed no tag commit."; exit 1; }
+          run_id=${VERDICT_RUN:-$GITHUB_RUN_ID}
+          [[ "$run_id" =~ ^[1-9][0-9]*$ ]] || { echo "::error::the run id is not a number."; exit 1; }
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run_id"
+          if [[ "$run_id" != "$GITHUB_RUN_ID" ]]; then
+            run_url="$run_url (posted again by run $GITHUB_RUN_ID; that run could not post it)"
+          fi
+          if [[ -z "$ISSUE" ]]; then
+            echo "::warning::No release-ok issue titled \"QA GO needed: v$VERSION at <P>\"; the run's artifact is the record."
+            echo "No release-ok issue for v$VERSION, so the $RESULT verdict was not posted; the artifact is the record." >>"$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          [[ "$ISSUE" =~ ^[1-9][0-9]*$ ]] || { echo "::error::the issue number is not a number."; exit 1; }
+          # Only this workflow's own comments count, and a marker only on a line of its own.
+          bodies=$(gh api --hostname github.com --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments?per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]") | .body')
+          bodies=$(tr -d '\r' <<<"$bodies")
+          if grep <<<"$bodies" -qxF -- "$pass_marker"; then
+            echo "v$VERSION already has a PASS on issue #$ISSUE; nothing to add."
+            exit 0
+          fi
+          if grep <<<"$bodies" -qxF -- "$marker"; then
+            echo "Issue #$ISSUE already has this $RESULT for v$VERSION; nothing to add."
+            exit 0
+          fi
+          if [[ "$RESULT" == pass ]]; then
+            # shellcheck disable=SC2016 # the backticks are literal code marks
+            body=$(printf 'Post-publish check of v%s at `%s`: PASS. Every row passed.\n\nRun and evidence: %s\n\n%s\n' "$VERSION" "$SHA" "$run_url" "$marker")
+          else
+            # No backtick (it could close the code block) and no HTML comment delimiter.
+            rows=$(head -n 20 <<<"$ROWS" | cut -c1-300 | tr -d '`\r' | sed -e ':a' -e 's/<!--//g' -e 's/-->//g' -e 'ta')
+            # shellcheck disable=SC2016 # the backticks are a literal code fence
+            body=$(printf 'Post-publish check of v%s at `%s`: FAIL.\n\nFailing rows:\n\n```text\n%s\n```\n\nRun and evidence: %s\n\n%s\n' "$VERSION" "$SHA" "$rows" "$run_url" "$marker")
+          fi
+          gh api --hostname github.com --method POST "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -f body="$body" --jq .html_url

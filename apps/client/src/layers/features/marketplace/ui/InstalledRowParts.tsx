@@ -41,7 +41,7 @@ export function HeldBackNotice({
       {heldBack.reviewable && (
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           className="ml-5 h-6 shrink-0 px-2 text-xs sm:ml-0"
           onClick={onReviewClick}
           disabled={isRaisingReview}
@@ -85,7 +85,7 @@ export function UpdateButton({
   return (
     <Button
       size="sm"
-      variant="outline"
+      variant="secondary"
       aria-disabled={applying || undefined}
       className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
       onClick={applying ? undefined : onClick}

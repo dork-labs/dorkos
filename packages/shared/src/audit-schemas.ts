@@ -165,6 +165,12 @@ export const AuditLinksSchema = z
      * `publish-and-share` §8.6). Never a link, a key or a password.
      */
     refs: z.array(z.string()).optional(),
+    /**
+     * The ids of the `turn.marked` rows a turn had when a mark held, carded or refused
+     * something (spec `fewer-asks` §5.2), so the row says which reads caused it. Empty when the
+     * turn was held by something no read names.
+     */
+    markEvents: z.array(z.string()).optional(),
   })
   .openapi('AuditLinks');
 

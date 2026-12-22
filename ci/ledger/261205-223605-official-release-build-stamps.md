@@ -5,7 +5,6 @@ kind: hygiene
 status: active
 actor: agent
 gates:
-  - wf.security-gate.security-gate
   - wf.release-publish.prepare
   - wf.desktop-release.build-macos
   - wf.desktop-release.build-windows
@@ -42,3 +41,5 @@ Security accepts the ADR, so no release behaves differently yet. No required
 check, deadline, shard, retry or coverage rule changes; each job gains one
 small file write or one `tar | jq` check. `scripts/__tests__/build-stamp.test.ts`
 pins which workflow writes which stamp. Revert by reverting the PR.
+
+Retired gate ids dropped 2026-12-19 (ledger 261219-225240): wf.security-gate.security-gate; the label-era workflow is gone, its change lives on in the release workflows it names and .github/scripts/fixtures/ (the Security path lists).

@@ -971,7 +971,7 @@ jobs:
           esac
           lane=$RUNNER_TEMP/text-only
           mkdir -p "$lane"
-          git archive "$base" scripts/text-only-scope.mjs .github/scripts .github/workflows/security-gate.yml | tar -x -C "$lane" ||
+          git archive "$base" scripts/text-only-scope.mjs .github/scripts | tar -x -C "$lane" ||
             not_text_only 'the base commit has no scripts/text-only-scope.mjs'
           version=$(git cat-file blob "$base:package.json" | jq -er '.devDependencies.typescript') ||
             not_text_only 'the base package.json pins no typescript'
@@ -1245,7 +1245,7 @@ jobs:
           main=$RUNNER_TEMP/known-main
           mkdir -p "$main"
           git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main || none 'main could not be fetched'
-          git archive origin/main packages/ci-steward/src .github/scripts .github/workflows/security-gate.yml ci/security scripts/queue-repeat-guard.sh |
+          git archive origin/main packages/ci-steward/src .github/scripts ci/security scripts/queue-repeat-guard.sh |
             tar -x -C "$main" || none 'main has no copy of the tool'
           [ -f "$main/packages/ci-steward/src/known-failures-cli.ts" ] || none 'main has no known-failures tool yet'
           node "$main/packages/ci-steward/src/known-failures-cli.ts" --root "$main" \

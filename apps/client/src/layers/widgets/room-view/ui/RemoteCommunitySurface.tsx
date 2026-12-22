@@ -435,7 +435,7 @@ export function RemoteCommunitySurface({
           )}
           {access.capabilities.enrollAgent && (
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={action !== null}
               onClick={() =>

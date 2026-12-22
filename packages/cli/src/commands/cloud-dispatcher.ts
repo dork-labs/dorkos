@@ -44,7 +44,10 @@ import {
   revokeInstanceKey,
   sendHeartbeat,
 } from '../../server/services/core/auth/cloud-link-client.js';
-import { resolveLinkTelemetryInstanceId } from '../../server/services/core/auth/link-telemetry.js';
+import {
+  completeAccountLink,
+  resolveLinkTelemetryInstanceId,
+} from '../../server/services/core/auth/link-telemetry.js';
 
 /** Help text rendered for `dorkos cloud` with no subcommand or `--help`. */
 export const HELP_TEXT = `
@@ -181,6 +184,8 @@ export async function runCloudDispatcher(
           dorkHome,
           env,
         }),
+      onLinked: (telemetryInstanceId: string | undefined) =>
+        completeAccountLink(dorkHome, telemetryInstanceId),
     };
 
     if (subcommand === 'login') {

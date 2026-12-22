@@ -19,6 +19,7 @@ vi.mock('../../../../lib/identity/telemetry-id.js', () => ({
   // Every install here was linked with its id sent; install-group.test.ts
   // covers a link that sent none (DOR-5723).
   telemetryIdLinkedAs: async () => true,
+  accountLinkHeldUntilNextLink: async () => false,
   onTelemetryIdChange: () => () => {},
   trackTelemetrySend: <T>(send: Promise<T>) => send,
 }));

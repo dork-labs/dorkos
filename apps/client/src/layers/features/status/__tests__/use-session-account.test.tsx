@@ -388,7 +388,6 @@ describe('useSessionAccount', () => {
         id: SID,
         runtime: 'claude-code',
         accountId: 'acct-2',
-        trackerItem: { id: 'DOR-2353', stage: 'execute' },
         trackerItems: [
           createMockTrackerItem(),
           createMockTrackerItem({ id: 'DOR-2400', via: 'own-chat', ownChatSessionId: 'other' }),

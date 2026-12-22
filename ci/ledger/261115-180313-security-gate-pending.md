@@ -2,7 +2,7 @@
 id: 261115-180313
 title: security-gate waits instead of failing while a PR only waits for a label
 kind: experiment
-status: proposed
+status: reverted
 actor: agent
 gates: [wf.security-gate.security-gate]
 prs: []
@@ -40,3 +40,5 @@ The PR run checks out its base, so this takes effect on PRs opened or re-run
 after it merges. Revert if any PR merges, or is armed, with `hold` on or without
 a Security label covering its head, or if the failure rate stays above 0.10 at
 the verdict.
+
+Retired 2026-12-19 with the workflow it changed (ledger 261219-225240): pr-gates is Security's only check.

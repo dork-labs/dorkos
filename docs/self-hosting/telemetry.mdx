@@ -40,7 +40,7 @@ DorkOS sends one small message to dorkos.ai about once a day. This is how we can
   "runtimesConfigured": ["claude-code", "codex"],
   "tunnelEnabled": false,
   "cloudLinked": false,
-  "counts": { "agents": 4, "tasks": 2, "relayAdapters": 1 }
+  "counts": { "agents": "2-5", "tasks": "2-5", "relayAdapters": "1" }
 }
 ```
 
@@ -52,7 +52,7 @@ DorkOS sends one small message to dorkos.ai about once a day. This is how we can
 | `runtimesConfigured` | Which agent runtimes you have turned on, like Claude Code or Codex.                                                                                                                                                                                   |
 | `tunnelEnabled`      | Whether you use the tunnel to reach DorkOS from your phone. True or false only.                                                                                                                                                                       |
 | `cloudLinked`        | Whether this install is linked to a DorkOS account. True or false only.                                                                                                                                                                               |
-| `counts`             | How many agents, tasks, and chat apps and other bridges you have, as exact numbers. Never their names or contents.                                                                                                                                    |
+| `counts`             | Rough totals of your agents, tasks, and chat apps and other bridges, as ranges like `2-5`, never the exact number. Never their names or contents.                                                                                                     |
 
 ## What it never sends
 
@@ -140,22 +140,23 @@ Before anything leaves your machine, home directories and full file paths are st
 
 When you link this install to a DorkOS account, this install's usage data can be tied to your account.
 
-- On the builds we publish, it follows the feature-usage channel: while that channel sends, the data is tied to your account. It has no switch of its own, and the card says so. If your settings already have account linking turned off, it stays off, and the card says that too.
-- On a build from source, it is off, unless an earlier version turned it on. Even then it needs the feature-usage channel on.
+- On the builds we publish, it follows the feature-usage channel: while that channel sends, the data is tied to your account, and the card says so. If your settings already have account linking turned off, it stays off until you turn it back on, and the card says that too.
+- On a build from source, it is off, unless you or an earlier version turned it on. Even then it needs the feature-usage channel on.
+- Turn it on or off in Settings › Privacy & data, under feature-usage events. Only the owner can turn it on, on this computer, after confirming it's them. No agent, `config_patch`, `dorkos config set` or `PATCH /api/config` can turn it on; they can only turn it off. Turning it on sends nothing by itself: the tie starts the next time you link, even if this computer is linked now.
 - It only takes effect at link time. If you link first and it turns on later, the connection happens the next time you link, not retroactively.
 - The environment kill switches turn it off too: with `DO_NOT_TRACK=1` or `DORKOS_TELEMETRY_DISABLED=1` set, nothing is connected.
 - It sends one more thing: this install's random `instanceId`, with the link request. Our analytics then treats your install, your account, and your visits to dorkos.ai while signed in (if you allow analytics cookies there) as one record. The counts themselves are the same ones described above, but they are no longer anonymous to us. The link uses a random account id, never your name or email.
 - While linked, each usage event also names this install as a group, `$groups: { install: <instanceId> }`, so we can count installs per account. It is the same random id, never a space, team or account id.
 - While linked, DorkOS also sends `$groupidentify`, which saves a few facts on that install group: `os` (`darwin`, `linux`, `win32` or `other`), `arch` (`arm64`, `x64` or `other`), `appVersion` (a plain version like `0.155.0`, left out on a development build), `channel` (how DorkOS was installed: `desktop`, `npm`, `homebrew`, `docker` or `other`) and `runtimeKinds` (which runtimes are on, the same list as `runtimesConfigured`). It goes when you first link, and again only when one of those facts changes, at most once a day. It is never sent for an install that is not linked.
 
-To stop it, turn off feature-usage events, or unlink this computer from your account. You can't keep sharing usage data and stop only the link. Either way takes effect from the next event DorkOS sends: usage events ask for no profile and carry no group again, and `$groupidentify` stops. Unlinking stops new links, but it does not undo a link already made. To remove the joined record, delete your DorkOS account, which asks PostHog to erase it, or email us.
+To stop it, turn it off in Settings › Privacy & data, turn off feature-usage events, or unlink this computer from your account. Each takes effect from the next event DorkOS sends: usage events ask for no profile and carry no group again, and `$groupidentify` stops. Unlinking stops new links, but it does not undo a link already made. To remove the joined record, delete your DorkOS account, which asks PostHog to erase it, or email us.
 
 ## AI run metadata (a separate opt-in)
 
 Every time an agent finishes a turn, DorkOS knows a few plain facts about it: which model ran, how many tokens it used, how long it took, and what it cost. You can choose to share a short summary of those facts with us, so we can see how the different runtimes compare. Like crash reports, this is **off until you turn it on**.
 
 - It goes to dorkos.ai, which passes it to PostHog, the analytics service we use. Feature-usage events take the same path. The daily ping and install counts stay in our own database.
-- Each turn sends one small summary: the model, the runtime (Claude Code, Codex, OpenCode, or DorkOS's own engine), the input and output token counts, the turn's time, and its cost. The model is sent by the name your runtime gives it, even your own or a local one.
+- Each turn sends one small summary: the model, the runtime (Claude Code, Codex, OpenCode, or DorkOS's own engine), the input and output token counts, the turn's time, and its cost. The model is sent by name only when it is a known public model, like `claude-opus-5-5`; any other model, such as your own or a local one, is sent as `other`.
 - For about one turn in ten, and every turn that fails, it also sends a short outline of the turn: how long it took, whether it failed, and one line per tool call with only the kind of tool (such as read, edit or shell), how long it took, and whether it failed. Never the tool's name, what it was given, or what it returned. At most 50 outlines a day.
 - It carries **no** prompt, **no** code, **no** file path, and **nothing** you or the agent said. It is counts, timings, tool kinds, pass or fail, and the model and runtime names. Nothing more.
 

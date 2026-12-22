@@ -411,6 +411,12 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       if (!agentId) return 'unknown';
       return personSetPermissions.get(agentId)?.filesAndCommands ?? null;
     },
+    // Whether an agent is still an unscreened arrival (DOR-5746): a Full it only
+    // inherits opens its own folder once it is screened. No registered agent reads as held.
+    arrivalPending: (agentPath) => {
+      const agentId = refs.meshCore?.listWithPaths().find((a) => a.projectPath === agentPath)?.id;
+      return agentId === undefined || arrivalRecord.isPending(agentId);
+    },
   });
   // The environment variable wins when set; otherwise the setting (default 365).
   const retentionDays =

@@ -112,6 +112,10 @@ export function createCreateExtensionHandler(
         (creator?.ceilinged === true ||
           reach.ownExtensionsHeldByMark(creator?.sessionId, agentPath))
       ) {
+        if (creator?.ceilinged !== true) {
+          const turn = { sessionId: creator?.sessionId, agentPath };
+          reach.recordMarkRefused(turn, 'create_extension', 'create-extension');
+        }
         return jsonContent({
           status: 'not_created',
           reason: 'own_folder_read_only',

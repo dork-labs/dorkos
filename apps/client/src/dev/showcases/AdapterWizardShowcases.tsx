@@ -268,7 +268,7 @@ function SetupGuideSheetShowcase() {
       description="Slide-out right panel rendering adapter setup guide markdown alongside the wizard."
     >
       <ShowcaseDemo>
-        <Button variant="outline" onClick={() => setOpen(true)}>
+        <Button variant="secondary" onClick={() => setOpen(true)}>
           Open Slack Setup Guide
         </Button>
         <SetupGuideSheet

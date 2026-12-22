@@ -102,7 +102,7 @@ export function ScheduleApprovalActions({
       {!pinActions && (
         <div className="flex flex-wrap items-center gap-2">
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             data-slot="schedule-test-run-start"
             aria-label={`Run ${name} once`}

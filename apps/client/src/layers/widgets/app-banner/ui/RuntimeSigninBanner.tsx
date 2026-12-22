@@ -90,7 +90,11 @@ export function RuntimeSigninBanner({ runtimes }: RuntimeSigninBannerProps) {
               hideStatus
             />
           ) : (
-            <Button variant="outline" size="sm" onClick={() => openSettings(RUNTIMES_SETTINGS_TAB)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => openSettings(RUNTIMES_SETTINGS_TAB)}
+            >
               Review sign-ins
             </Button>
           )}

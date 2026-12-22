@@ -47,7 +47,7 @@ export function ProviderButton({
   return (
     <Button
       ref={ref}
-      variant="outline"
+      variant="secondary"
       type="button"
       className="relative w-full px-10"
       disabled={disabled}

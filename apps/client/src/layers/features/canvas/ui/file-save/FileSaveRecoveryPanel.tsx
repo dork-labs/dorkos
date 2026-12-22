@@ -70,7 +70,7 @@ function NoticeBody({
         <Button
           type="button"
           size="sm"
-          variant="outline"
+          variant="secondary"
           className="col-span-2 col-start-1 row-start-2 mb-1.5 justify-self-start @md:col-span-1 @md:col-start-2 @md:row-start-1 @md:mb-0"
           disabled={recovery.busy || editing}
           onClick={() => void recovery.refresh()}
@@ -123,7 +123,7 @@ function NoticeBody({
                       <Button
                         type="button"
                         size="sm"
-                        variant="outline"
+                        variant="secondary"
                         disabled={recovery.busy || editing}
                         onClick={() => void recovery.recover(entry.eventId)}
                       >
@@ -154,7 +154,7 @@ function NoticeBody({
           <Button
             type="button"
             size="sm"
-            variant="outline"
+            variant="secondary"
             disabled={editing || recovery.editBlocked || recovery.busy}
             onClick={loadCurrent}
           >

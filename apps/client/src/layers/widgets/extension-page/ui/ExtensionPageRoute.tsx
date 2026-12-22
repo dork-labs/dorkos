@@ -112,7 +112,7 @@ function PageFailed({ name }: { name: string }) {
         headingLevel={2}
         headline={`${name} ran into a problem`}
         description="Reloading the page may fix it."
-        action={{ label: 'Reload', variant: 'outline', onClick: () => window.location.reload() }}
+        action={{ label: 'Reload', variant: 'secondary', onClick: () => window.location.reload() }}
       />
     </PageContainer>
   );
@@ -166,7 +166,7 @@ function UnavailablePage({
           headingLevel={2}
           headline="This page isn’t available"
           description={`${state.name} couldn’t start. Settings says why.`}
-          action={{ label: 'Open Settings', variant: 'outline', ...openExtensions }}
+          action={{ label: 'Open Settings', variant: 'secondary', ...openExtensions }}
         />
       );
     case 'no-page':

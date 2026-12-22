@@ -630,7 +630,7 @@ export function ApprovalPrompt({
           {!onNetwork && (
             <Button
               size="sm"
-              variant="default"
+              variant="primary"
               onClick={handleApprove}
               disabled={responding}
               className={ACTION_CLASS}
@@ -642,7 +642,7 @@ export function ApprovalPrompt({
           {approvalHasSuggestions && !onNetwork && (
             <Button
               size="sm"
-              variant="outline"
+              variant="secondary"
               onClick={() => void handleAlwaysAllow()}
               disabled={responding}
               // Spelled out rather than assembled from the children, and this
@@ -678,7 +678,7 @@ export function ApprovalPrompt({
           )}
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             onClick={handleDeny}
             disabled={responding}
             className={ACTION_CLASS}

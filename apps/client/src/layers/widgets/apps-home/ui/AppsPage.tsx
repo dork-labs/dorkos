@@ -143,7 +143,7 @@ export function AppsPage() {
         icon={SearchX}
         headline={`No apps match “${query.trim()}”.`}
         description="Try another name, or find more."
-        action={{ label: 'Get apps', onClick: getApps, variant: 'outline' }}
+        action={{ label: 'Get apps', onClick: getApps, variant: 'secondary' }}
         headingLevel={2}
       />
     );
@@ -217,7 +217,7 @@ function LoadFailedNotice() {
         Your apps are still installed. DorkOS couldn’t reach them just now.
       </p>
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         className="mt-2"
         disabled={trying}

@@ -23,7 +23,11 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import { homeOf, resolveAgentHome, turnAgentOf } from '../../core/agent-identity/agent-home.js';
 import { markRunningTurnOutsider } from '../../core/turn-power/turn-levels.js';
 import type { CallPlace } from '../../runtimes/shared/tools/outside-file-places.js';
-import { toolReadsOutsideText } from '../../runtimes/shared/tools/outside-text-tools.js';
+import type { ReadMarkSource } from '@dorkos/shared/computer-records';
+import {
+  outsideTextSourceOf,
+  toolReadsOutsideText,
+} from '../../runtimes/shared/tools/outside-text-tools.js';
 
 /** The most of a call's streamed input kept; past it the input no longer parses, and a command marks. */
 const MAX_STREAMED_INPUT = 200_000;
@@ -34,7 +38,7 @@ const MAX_STREAMED_INPUT = 200_000;
  */
 const MAX_TURN_MARKERS = 10_000;
 /** Each chat's running turn's mark, which knows the agent the turn acts as; dropped at its end. */
-const turnMarkers = new Map<string, () => void>();
+const turnMarkers = new Map<string, (source: ReadMarkSource) => void>();
 
 /**
  * Mark a chat's running turn as one that read outside text, from a runtime's own notice that is
@@ -42,11 +46,12 @@ const turnMarkers = new Map<string, () => void>();
  * acts as, so callers that name only the agent see the mark too.
  *
  * @param sessionId - The chat.
+ * @param source - What the turn read (`outside-text-source.ts`).
  */
-export function markChatTurnOutsideText(sessionId: string): void {
+export function markChatTurnOutsideText(sessionId: string, source: ReadMarkSource): void {
   const mark = turnMarkers.get(sessionId);
-  if (mark) mark();
-  else markRunningTurnOutsider(sessionId, undefined, { kind: 'tool' });
+  if (mark) mark(source);
+  else markRunningTurnOutsider(sessionId, undefined, source);
 }
 
 /** A turn's watcher: hand it each event, and end it when the turn's stream ends. */
@@ -99,13 +104,15 @@ export function outsideTextMarker(
     };
     return place;
   };
-  const mark = (): void => {
+  const mark = (source: ReadMarkSource): void => {
     placeOf();
-    markRunningTurnOutsider(sessionId, agentHome, { kind: 'tool' });
+    markRunningTurnOutsider(sessionId, agentHome, source);
   };
   turnMarkers.delete(sessionId);
   turnMarkers.set(sessionId, mark);
   if (turnMarkers.size > MAX_TURN_MARKERS) turnMarkers.delete(turnMarkers.keys().next().value!);
+  const sourceOf = (name: string, input: string | undefined): ReadMarkSource =>
+    outsideTextSourceOf(runtime, name, input === '' ? undefined : input, opts?.cwd);
   const reads = (name: string, input: string | undefined): boolean => {
     try {
       return toolReadsOutsideText(runtime, name, input === '' ? undefined : input, placeOf());
@@ -117,7 +124,9 @@ export function outsideTextMarker(
   const watch = (event: StreamEvent): void => {
     if (event.type === 'background_task_started') {
       if (runtime === 'claude-code') return;
-      if ((event.data as { taskType?: unknown } | undefined)?.taskType === 'agent') mark();
+      if ((event.data as { taskType?: unknown } | undefined)?.taskType === 'agent') {
+        mark({ kind: 'unknown', tool: 'helper' });
+      }
       return;
     }
     if (
@@ -130,7 +139,9 @@ export function outsideTextMarker(
     }
     const fields = fieldsOf(event);
     if (!fields.id) {
-      if (event.type === 'tool_call_start' && reads(fields.name, fields.input)) mark();
+      if (event.type === 'tool_call_start' && reads(fields.name, fields.input)) {
+        mark(sourceOf(fields.name, fields.input));
+      }
       return;
     }
     if (settled.has(fields.id)) return;
@@ -156,7 +167,7 @@ export function outsideTextMarker(
       settled.add(fields.id);
       open.delete(fields.id);
     }
-    if (readsOutside) mark();
+    if (readsOutside) mark(sourceOf(call.name, call.input));
   };
   return Object.assign(watch, {
     end: () => {

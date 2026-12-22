@@ -345,7 +345,7 @@ export const auditDomain: CapabilityDomain = {
         );
         // A title from a chat that holds outside words may quote them (DOR-3969).
         if (runningChatsHandOutsideWords(running, withoutTitles)) {
-          markCallerTurnOutsider(context, { kind: 'chat' });
+          markCallerTurnOutsider(context, { kind: 'chat', tool: 'audit.running_chats' });
         }
         return running;
       },

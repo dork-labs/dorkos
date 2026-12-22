@@ -285,7 +285,7 @@ export function ScheduleForm({
               {ownedBy === 'record' && onMakeCopy && (
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   size="xs"
                   onClick={() => onMakeCopy(form.state.values)}
                 >

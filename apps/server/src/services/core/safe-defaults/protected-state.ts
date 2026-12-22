@@ -91,6 +91,8 @@ import {
   TELEMETRY_CHANNELS,
 } from './telemetry-protections.js';
 
+export { resetConfigSection } from './telemetry-protections.js';
+
 /**
  * How a stored value is compared against the fresh default to decide which one
  * protects the person more.

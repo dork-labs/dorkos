@@ -40,7 +40,7 @@ export function claimConnectStep(props: ClaimConnectStepProps): HostingStep {
           </p>
         ),
         actions: (
-          <Button variant="outline" onClick={props.onClose}>
+          <Button variant="secondary" onClick={props.onClose}>
             Close
           </Button>
         ),
@@ -55,7 +55,7 @@ export function claimConnectStep(props: ClaimConnectStepProps): HostingStep {
         actions: (
           <>
             <Button
-              variant={state.opened ? 'outline' : 'default'}
+              variant={state.opened ? 'secondary' : 'primary'}
               disabled={state.busy}
               onClick={props.onOpenClaim}
             >
@@ -65,7 +65,7 @@ export function claimConnectStep(props: ClaimConnectStepProps): HostingStep {
             {/* Always offered: a person who finished in an earlier visit, or
                 whose browser opened without this app noticing, is not stuck. */}
             <Button
-              variant={state.opened ? 'default' : 'outline'}
+              variant={state.opened ? 'primary' : 'secondary'}
               disabled={state.busy}
               onClick={props.onConfirmClaimed}
             >

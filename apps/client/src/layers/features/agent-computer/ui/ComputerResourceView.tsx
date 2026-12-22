@@ -39,7 +39,7 @@ export function ComputerPanelView() {
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
         <p className="text-muted-foreground text-sm">Viewing in PiP.</p>
         <Button
-          variant="outline"
+          variant="secondary"
           onClick={() => {
             void releaseComputerViewerControl(transport);
             closePip();
@@ -159,7 +159,7 @@ function ComputerUnavailable({
         {label}
       </p>
       {reconnect && (
-        <Button variant="outline" onClick={reconnect}>
+        <Button variant="secondary" onClick={reconnect}>
           Reconnect
         </Button>
       )}

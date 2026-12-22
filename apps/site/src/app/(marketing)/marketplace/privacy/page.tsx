@@ -111,7 +111,7 @@ export default function MarketplacePrivacyPage() {
               folder in the marketplace, or a folder on your computer), never the address or path.
             </li>
             <li>The install outcome (success, failure, cancelled).</li>
-            <li>How long the install took, in milliseconds (for performance debugging).</li>
+            <li>How long the install took, as a range like 5-30s (for performance debugging).</li>
             <li>An error code on failure (so we can fix what is breaking).</li>
             <li>
               Your install’s random ID, made once on your computer and shared by every DorkOS

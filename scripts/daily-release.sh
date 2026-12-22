@@ -18,7 +18,10 @@
 #
 # `facts` reads (GitHub, npm; read-only) whether a release is in flight: a
 #   release/vX.Y.Z branch newer than main's VERSION, its release PR, tag,
-#   native artifact run, npm version, GitHub release and back-merge PR; the
+#   native artifact run, Release Publish runs (running, or a success created
+#   after that artifact run, and its age: npm can take minutes to show a
+#   published version, so PUBLISH waits for it, and refuses after an hour,
+#   never publishing twice), npm version, GitHub release and back-merge PR; the
 #   oldest open issue labelled HOLD_LABEL (release-hold); and, for a rollback,
 #   npm's versions and the commit the release before BAD_VERSION was cut at.
 #   When a cut could be next, `previous`: npm's latest, and `previousWhy` when
@@ -26,7 +29,9 @@
 #   from the env. The release PR counts only from this repository's
 #   release-commit/vX.Y.Z branch, and the back-merge PR only from its
 #   release-backmerge/vX.Y.Z into main (backmerge_prs). REHEARSE=true marks a
-#   rehearsal's facts. The surfaces are read from their runs:
+#   rehearsal's facts. SLOT_DUE=false (daily-release.yml's `due` job: today's
+#   cut slot has not come or is used) marks `slotDue: false`; anything else is
+#   true. The surfaces are read from their runs:
 #   desktop-release.yml and publish-docker.yml find theirs by run title
 #   (`Desktop Release vX.Y.Z`, `Publish Docker Image vX.Y.Z`; a draft release
 #   alone is not "surfaces done"), and update-homebrew.yml has run once a
@@ -40,6 +45,14 @@
 #                          commit v<prev> was cut at (design §6). A cut or advance
 #                          decides it again for that branch left at P_prev with no
 #                          release PR, held only by DAILY_RELEASE_HOLD (DOR-5605)
+#   QA <X.Y.Z> <P> <tip>   the tag waits for QA's GO alone and release-qa.yml
+#                          has no run for this version, P and release-branch
+#                          tip (a pick since a green run moves the tip, so it
+#                          is dispatched again for the new one): dispatch it
+#                          (DOR-5740). A run going waits (`WAIT release-qa
+#                          ...`); a failed one refuses (`REFUSE release-qa
+#                          failed ...`) until a person or a fix acts; a green
+#                          one is the gate's to count
 #   TAG|PUBLISH|SURFACES|HOMEBREW|BACKMERGE <X.Y.Z>   advance the release in
 #                          flight. HOMEBREW also finishes the latest release
 #                          after its back-merge, when its desktop release was
@@ -49,7 +62,10 @@
 #                          CONFLICTING; MERGEABLE or UNKNOWN waits). Never on a
 #                          rehearsal.
 #   WAIT <why>             something is running or a person must act
-#   NONE <why>             nothing to do
+#   NONE <why>             nothing to do. With nothing in flight and slotDue
+#                          false, `NONE today's slot is not due or already
+#                          used`: only a new cut waits for the slot; a release
+#                          in flight, and an owed HOMEBREW, never do
 #   REFUSE <why>           a read failed, or the request is not built yet
 # `pick` prints `P <sha>` for the newest main commit of the last WINDOW_HOURS
 #   (48) whose newest full run (FULL_RUN_WORKFLOWS, push or schedule on main)
@@ -75,10 +91,13 @@
 #   creates the draft release with them (APP_TOKEN, contents: write), or sets
 #   an existing draft's body to them (a published release is left alone only
 #   when desktop-release.yml has a run for the tag, which published it); then
-#   dispatches desktop-release.yml and publish-docker.yml on main with
-#   tag=vX.Y.Z, each only while it has no run for the tag (GH_TOKEN).
-# `homebrew` dispatches update-homebrew.yml on main once the release is
-#   published with its .dmg (GH_TOKEN).
+#   prints desktop-release.yml and publish-docker.yml, one a line, each only
+#   while it has no run for the tag (a running one counts).
+# `homebrew` prints update-homebrew.yml once the release is published with its
+#   .dmg.
+# Neither dispatches: daily-release.yml's last `advance` step does, with an app
+#   token that only it sees (DOR-5739), so each run's finish wakes the release.
+#   Their stdout is only those file names; anything else goes to stderr.
 # `backmerge` resolves R the same way, requires it one commit ahead of main's
 #   tip B with its parent as the merge base, and runs main's
 #   scripts/release/backmerge.ts (pick R onto the checkout of B, stamp the agent
@@ -194,10 +213,26 @@ decide() {
             else stop($f) // "RESUME \($i.version) \($i.branchSha)" end
           elif $i.tag | not then
             if $i.tagGate == "SHIP" then "TAG \($i.version)"
+            # Only the GO of QA is missing: release-qa.yml tests the release
+            # branch tip, cut at P (DOR-5740). A failed run for this tip is never
+            # dispatched again on its own; a green one leaves the gate answer
+            # standing.
+            elif $i.qaRun == "none" and ($i.base | sha) and ($i.branchSha | sha) then "QA \($i.version) \($i.base) \($i.branchSha)"
+            elif $i.qaRun == "pending" then "WAIT release-qa for \($v) at P \($i.base[0:12]), tip \($i.branchSha[0:12]), is running"
+            elif $i.qaRun == "failure" then "REFUSE release-qa failed for \($v) at P \($i.base[0:12]), tip \($i.branchSha[0:12]); see its run"
             else "WAIT the tag for \($v) waits for release-gate.sh at P \($i.base): \(($i.tagGate // "REFUSE it was not asked") | ltrimstr("REFUSE "))" end
           elif $i.onNpm | not then
             if $i.artifact == "success" then
               if $i.publishInFlight then "WAIT a Release Publish run is in progress"
+              # Never publish twice: a success npm does not show yet waits, then refuses.
+              elif $i.publishDone == true then
+                if (($i.publishDoneMinutes // 61) | type != "number" or . > 60) then
+                  "REFUSE Release Publish for \($v) succeeded over an hour ago but npm does not show it"
+                else "WAIT Release Publish for \($v) succeeded; waiting for npm to show it" end
+              # Never retry by itself: a failed run may have published already,
+              # and a run that keeps failing would wake this flow forever.
+              elif ($i.publishFailed // "") != "" then
+                "REFUSE Release Publish for \($v) concluded \($i.publishFailed); a person re-dispatches it"
               else "PUBLISH \($i.version)" end
             elif $i.artifact == "none" then "WAIT no native artifact run for \($v) yet"
             elif $i.artifact == "pending" then "WAIT the native artifact build for \($v) is running"
@@ -213,6 +248,8 @@ decide() {
           else "WAIT \($v) is back-merged but main VERSION reads \($f.mainVersion)" end
       elif ($f.homebrewOwed | semver) then "HOMEBREW \($f.homebrewOwed)"
       elif $f.action == "advance" then "NONE no release in flight"
+      # Only a new cut waits for the slot; false only when SLOT_DUE said so.
+      elif $f.slotDue == false then "NONE today\u0027s slot is not due or already used"
       else stop($f) // "CUT"
       end' "$f" || err "could not decide"
 }
@@ -257,10 +294,14 @@ facts() {
     else mark 'release PRs'; fi
     if raw=$("$GH" api "repos/$REPO/git/matching-refs/tags/v$version" --jq "any(.[]; .ref == \"refs/tags/v$version\")") &&
       [[ "$raw" =~ ^(true|false)$ ]]; then tag=$raw; else mark 'tags'; fi
+    local artifactAt=''
     if raw=$("$GH" api "repos/$REPO/actions/workflows/browser-native-release-artifact.yml/runs?branch=v$version&event=workflow_dispatch&per_page=20" \
-      --jq '.workflow_runs | sort_by(.created_at) | last | if . == null then "none" elif .status != "completed" then "pending" else .conclusion end'); then
-      artifact=$raw
-    else mark 'native artifact runs'; fi
+      --jq '.workflow_runs | sort_by(.created_at) | last | if . == null then "none -" else "\(if .status != "completed" then "pending" else .conclusion end) \(.created_at // "-")" end') &&
+      read -r artifact artifactAt <<<"$raw"; then :
+    else
+      artifact=none
+      mark 'native artifact runs'
+    fi
     # npm answers a version it does not have with E404 and exit 1.
     local npmerr
     npmerr=$(mktemp) || err "no temp file"
@@ -303,10 +344,28 @@ facts() {
         bmMergeable=$(backmerge_mergeable "$bmPr" "$version") || mark 'back-merge PR mergeable'
       fi
     else mark 'back-merge PRs'; fi
+    # Running, and when the newest success created after this version's newest
+    # artifact run finished: its titles name no version, and npm can take
+    # minutes to show what it published (Dec 19: a run in that gap published again).
+    # And how the newest finished run created after it ended: a failure is
+    # never retried by itself.
+    local publishAt='-' publishMinutes='null' publishLast='-' publishFailed=''
+    # No artifact run time: '9999' sorts after every ISO time, so no run counts.
+    [[ "$artifactAt" =~ $ISO_RE ]] || artifactAt='9999'
     if raw=$("$GH" api "repos/$REPO/actions/workflows/release-publish.yml/runs?per_page=10" \
-      --jq 'any(.workflow_runs[]; .status != "completed")') && [[ "$raw" =~ ^(true|false)$ ]]; then
-      inflightPublish=$raw
-    else mark 'Release Publish runs'; fi
+      --jq "\"\\(any(.workflow_runs[]; .status != \"completed\")) \\([.workflow_runs[] | select(.status == \"completed\" and .conclusion == \"success\"
+        and (.created_at // \"\") > \"$artifactAt\")] | sort_by(.updated_at) | last | if . == null then \"-\" else .updated_at end) \([.workflow_runs[]
+        | select(.status == \"completed\" and (.created_at // \"\") > \"$artifactAt\")]
+        | sort_by(.created_at, .id) | last | if . == null then \"-\" else (.conclusion // \"-\") end)\"") &&
+      read -r inflightPublish publishAt publishLast <<<"$raw" && [[ "$inflightPublish" =~ ^(true|false)$ ]] &&
+      [[ "$publishLast" =~ ^[a-z_-]+$ ]] &&
+      { [ "$publishAt" = - ] || { [[ "$publishAt" =~ $ISO_RE ]] &&
+        publishMinutes=$(jq -n --arg now "$(now_iso)" --arg t "$publishAt" '($now | fromdateiso8601) - ($t | fromdateiso8601) | . / 60 | floor'); }; }; then :
+    else
+      inflightPublish=false publishAt='-' publishMinutes='null' publishLast='-'
+      mark 'Release Publish runs'
+    fi
+    [[ "$publishLast" =~ ^(failure|cancelled|timed_out|startup_failure)$ ]] && publishFailed=$publishLast
     # Before TAG: the whole gate for this version at P (the merge base), with
     # the branch tip, as Release Publish asks it: QA's GO and Security's part
     # for exactly this P, and every pick after it (DOR-5689).
@@ -314,17 +373,30 @@ facts() {
     if [ "$pr" = merged ] && [ "$tag" = false ] && [[ "$base" =~ ^[0-9a-f]{40}$ ]] && [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
       tagGate=$(gate_answer "$version" "$base" "$sha")
     fi
+    # The tag waits for QA's GO alone (the gate checks it last): release-qa.yml
+    # for this version, P and the branch tip the gate was asked about, read with
+    # the gate's own checks (DOR-5740), says whether to dispatch it, wait for
+    # it, or stop for a person. A run for an older tip is none: dispatch anew.
+    local qaRun=''
+    if [[ "$tagGate" == "REFUSE no QA GO for v$version at P $base;"* ]]; then
+      qaRun=$(bash "$GATE" qa-run "$version" "$base" "$sha" 2>/dev/null </dev/null) &&
+        [[ "$qaRun" =~ ^(none|pending|success|failure)$ ]] || { qaRun=''; mark 'release-qa runs'; }
+    fi
     inflight=$(jq -n --arg version "$version" --arg sha "$sha" --arg base "$base" --arg pr "$pr" \
       --argjson prNumber "$prNumber" --argjson tag "$tag" --arg artifact "$artifact" --argjson onNpm "$onNpm" \
       --arg release "$release" --argjson dmg "$dmg" --arg desktop "$desktop" --arg docker "$docker" \
       --arg homebrew "$homebrew" --arg backmerge "$backmerge" --argjson publish "$inflightPublish" \
       --argjson bmPr "$bmPr" --arg bmMergeable "$bmMergeable" --argjson bmClosed "$bmClosed" \
-      --arg tagGate "$tagGate" \
+      --arg tagGate "$tagGate" --arg qaRun "$qaRun" --arg publishAt "$publishAt" --argjson publishMinutes "$publishMinutes" \
+      --arg publishFailed "$publishFailed" \
       '{version: $version, branchSha: $sha, base: $base, pr: $pr, prNumber: $prNumber, tag: $tag,
         artifact: $artifact, onNpm: $onNpm, release: $release, dmg: ($dmg > 0), desktop: $desktop,
         docker: $docker, homebrew: $homebrew, backmerge: $backmerge, publishInFlight: $publish,
+        publishDone: ($publishAt != "-"), publishDoneAt: (if $publishAt == "-" then null else $publishAt end),
+        publishDoneMinutes: $publishMinutes,
+        publishFailed: (if $publishFailed == "" then null else $publishFailed end),
         backmergePr: $bmPr, backmergeMergeable: $bmMergeable, backmergeClosed: $bmClosed,
-        tagGate: (if $tagGate == "" then null else $tagGate end)}')
+        tagGate: (if $tagGate == "" then null else $tagGate end), qaRun: (if $qaRun == "" then null else $qaRun end)}')
   fi
 
   # PREVIOUS (scripts/release/daily-release-previous.sh), read only when the
@@ -364,10 +436,11 @@ facts() {
 
   jq -n --arg now "$(now_iso)" --arg action "${ACTION:-cut}" --arg hold "${DAILY_RELEASE_HOLD:-}" \
     --argjson rehearse "$([ "${REHEARSE:-}" = true ] && echo true || echo false)" \
+    --argjson slotDue "$([ "${SLOT_DUE:-true}" = false ] && echo false || echo true)" \
     --arg main "$main" --arg previous "$previous" --argjson inflight "$inflight" \
     --argjson holdIssue "$holdIssue" --argjson rollback "$rollback" --arg homebrewOwed "$homebrewOwed" \
     --arg previousWhy "$previousWhy" --args \
-    '{now: $now, action: $action, rehearse: $rehearse, hold: $hold, holdIssue: $holdIssue, mainVersion: $main, previous: $previous,
+    '{now: $now, action: $action, rehearse: $rehearse, slotDue: $slotDue, hold: $hold, holdIssue: $holdIssue, mainVersion: $main, previous: $previous,
       previousWhy: (if $previousWhy == "" then null else $previousWhy end),
       unreadable: $ARGS.positional, inflight: $inflight, rollback: $rollback,
       homebrewOwed: (if $homebrewOwed == "" then null else $homebrewOwed end)}' ${unreadable[@]+"${unreadable[@]}"}
@@ -643,7 +716,7 @@ surfaces() {
   desktop=$(surface_run desktop-release.yml "$DESKTOP_RUN" "$v") || err "could not read the desktop release runs"
   docker=$(surface_run publish-docker.yml "$DOCKER_RUN" "$v") || err "could not read the Docker runs"
   if [ "$desktop" != none ] && [ "$docker" != none ]; then
-    echo "Both surfaces have a run for v$v already."
+    echo "Both surfaces have a run for v$v already." >&2
     return 0
   fi
   if [ "$desktop" = none ]; then
@@ -672,13 +745,9 @@ surfaces() {
     fi
     [ "$raw" = "v$v true" ] || err "GitHub did not leave release v$v a draft for the tag"
     rm -rf "$work"
-    "$GH" workflow run desktop-release.yml --repo "$REPO" --ref main -f tag="v$v" || err "could not dispatch desktop-release.yml"
-    echo "Dispatched desktop-release.yml for v$v."
+    echo desktop-release.yml
   fi
-  if [ "$docker" = none ]; then
-    "$GH" workflow run publish-docker.yml --repo "$REPO" --ref main -f tag="v$v" || err "could not dispatch publish-docker.yml"
-    echo "Dispatched publish-docker.yml for v$v."
-  fi
+  [ "$docker" != none ] || echo publish-docker.yml
 }
 
 homebrew() {
@@ -686,8 +755,7 @@ homebrew() {
   raw=$("$GH" api "repos/$REPO/releases/tags/v$v" --jq '"\(.draft) \([.assets[]?.name | select(endswith(".dmg"))] | length)"') ||
     err "release v$v could not be read"
   [[ "$raw" =~ ^false\ [1-9][0-9]*$ ]] || err "release v$v is not published with a .dmg yet"
-  "$GH" workflow run update-homebrew.yml --repo "$REPO" --ref main -f tag="v$v" || err "could not dispatch update-homebrew.yml"
-  echo "Dispatched update-homebrew.yml for v$v."
+  echo update-homebrew.yml
 }
 
 backmerge() {

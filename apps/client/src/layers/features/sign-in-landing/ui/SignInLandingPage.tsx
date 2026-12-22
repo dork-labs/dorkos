@@ -69,7 +69,7 @@ function MissingLanding({ copy }: { copy: LandingCopy }) {
       </div>
       <Heading copy={copy} />
       <div className="mt-6 flex flex-col gap-2">
-        <Button asChild variant="outline">
+        <Button asChild variant="secondary">
           <Link {...appRoutes.home()}>Back to DorkOS</Link>
         </Button>
       </div>
@@ -104,7 +104,7 @@ function Landing({ landing }: { landing: SignInLanding }) {
             Try again
           </Button>
         )}
-        <Button asChild variant={connected ? 'default' : 'outline'}>
+        <Button asChild variant={connected ? 'primary' : 'secondary'}>
           <a href={target.href}>
             {target.surface === 'desktop' ? 'Open DorkOS' : 'Back to DorkOS'}
             {target.surface === 'desktop' && <ArrowUpRight />}

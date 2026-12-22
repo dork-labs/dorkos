@@ -1,17 +1,9 @@
 /**
- * Label-at-head: decides whether a `security-reviewed` label still covers a PR's
- * head while no Security App is configured. No imports and no I/O: the caller
- * passes in what GitHub returned. dork-labs/marketplace shares this file; change
- * it here and re-pin it there, never fork it.
+ * Whether a label still covers a pull request's head: added by a person, after
+ * every push of that head. No imports and no I/O: the caller passes in what
+ * GitHub returned. scripts/design-tokens/rule-guard.ts uses it for its
+ * `guard-rule-change` override label.
  */
-
-export const REVIEW_LABEL = 'security-reviewed';
-export const HOLD_LABEL = 'hold';
-
-/** The workflow's placeholder. Anything else, even garbage, stays in App mode and refuses. */
-export function approvalMode(botUserId) {
-  return String(botUserId) === '0' ? 'label-at-head' : 'app';
-}
 
 function times(values) {
   return values.map((value) => Date.parse(value));
@@ -84,15 +76,4 @@ export function labelNewerThanHead({ name, sha, ref, labels, timeline, activity,
       reason: `${name} is older than the last push; remove it and add it again`,
     };
   return { passed: true, reason: `${name} is newer than the last push` };
-}
-
-/**
- * The gate's check: `security-reviewed`, newer than the head, with no `hold`.
- *
- * @param {object} input See {@link labelNewerThanHead}, less `name`.
- */
-export function labelAtHead({ sha, ref, labels, timeline, activity, after = [] }) {
-  if (labels.some((label) => label.name === HOLD_LABEL))
-    return { passed: false, reason: `the ${HOLD_LABEL} label is on` };
-  return labelNewerThanHead({ name: REVIEW_LABEL, sha, ref, labels, timeline, activity, after });
 }

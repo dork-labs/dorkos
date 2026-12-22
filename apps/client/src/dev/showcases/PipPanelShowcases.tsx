@@ -23,7 +23,7 @@ export function PipPanelShowcases() {
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <Button
-                variant="outline"
+                variant="secondary"
                 onClick={() =>
                   useAppStore.getState().openPip({ kind: 'demo', title: 'Demo panel A' })
                 }
@@ -31,14 +31,14 @@ export function PipPanelShowcases() {
                 Open Demo A
               </Button>
               <Button
-                variant="outline"
+                variant="secondary"
                 onClick={() =>
                   useAppStore.getState().openPip({ kind: 'demo', title: 'Demo panel B' })
                 }
               >
                 Open Demo B
               </Button>
-              <Button variant="outline" onClick={() => useAppStore.getState().closePip()}>
+              <Button variant="secondary" onClick={() => useAppStore.getState().closePip()}>
                 Close
               </Button>
             </div>
