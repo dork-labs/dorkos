@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(permissions): choose what reading outside text does, for everyone or one agent (fewer asks 3, part B)'
+  - "feat(permissions): Outside text stop notes name what still asks, and a why for agents you didn't make (fewer asks 3, part B)"
 ---
 
 ### Added

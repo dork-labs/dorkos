@@ -6,7 +6,7 @@
  * agent, an agent they didn't make says why it stays at Ask first, and the row for messages from
  * outside the team is fixed.
  */
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, cleanup, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
@@ -23,7 +23,7 @@ afterEach(() => cleanup());
 function renderWith(node: ReactNode, agent?: Partial<AgentOutsideTextResponse>) {
   const transport = createMockTransport();
   if (agent) {
-    transport.getAgentOutsideText.mockResolvedValue({
+    vi.mocked(transport.getAgentOutsideText).mockResolvedValue({
       stop: 'ask',
       own: null,
       inherited: 'ask',
@@ -65,6 +65,11 @@ describe('AgentOutsideTextRow', () => {
       await screen.findByText(
         'Ask first: you didn’t make this agent, so everyone’s setting doesn’t apply.'
       )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: 'Why does this agent ignore everyone’s Outside text setting?',
+      })
     ).toBeInTheDocument();
   });
 

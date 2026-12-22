@@ -22,8 +22,9 @@ export const OUTSIDE_TEXT_STOP_LABEL: Readonly<Record<OutsideTextStop, string>> 
 /** What each stop does, shown under the control. */
 export const OUTSIDE_TEXT_STOP_NOTE: Readonly<Record<OutsideTextStop, string>> = {
   ask: 'Some actions after reading it ask you first or are refused.',
-  'record-only': 'Asks less. Messages it sends to other agents still say it read outside text.',
-  off: 'Asks less. Setup, spending and outside sends still ask.',
+  'record-only':
+    'Setup, other agents’ settings, spending and outside sends still ask. Messages to agents are flagged.',
+  off: 'Setup, other agents’ settings, spending and outside sends still ask. Messages aren’t flagged.',
 };
 
 /** The fixed row under it. */
@@ -32,6 +33,9 @@ export const STRANGER_TURNS_LABEL = 'Messages from outside your team';
 /** Why the fixed row can't change. */
 export const STRANGER_TURNS_NOTE =
   'Always asks first, so someone outside your team can’t steer your agents.';
+
+/** Why an agent the owner didn't make ignores everyone's stop, in its "why?" popover. */
+export const NOT_OWNER_MADE_WHY = 'Set it here, or turn on Made by you above.';
 
 /** What an agent the owner didn't make inherits, when everyone's stop is looser. */
 export const NOT_OWNER_MADE_INHERITED =

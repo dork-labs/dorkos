@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Lock, RotateCcw } from 'lucide-react';
 import { OUTSIDE_TEXT_STOPS, type OutsideTextStop } from '@dorkos/shared/permissions';
 import {
@@ -7,8 +8,10 @@ import {
   type PermissionScope,
 } from '@/layers/entities/permissions';
 import { Button, SegmentedControl, SegmentedControlItem } from '@/layers/shared/ui';
+import { PermissionWhy } from './PermissionWhy';
 import {
   NOT_OWNER_MADE_INHERITED,
+  NOT_OWNER_MADE_WHY,
   OUTSIDE_TEXT_DESCRIPTION,
   OUTSIDE_TEXT_LABEL,
   OUTSIDE_TEXT_STOP_LABEL,
@@ -69,6 +72,7 @@ function StrangerTurnsRow() {
 function OutsideTextLayout({
   own,
   sourceText,
+  why,
   value,
   disabled,
   onPick,
@@ -76,6 +80,7 @@ function OutsideTextLayout({
 }: {
   own: boolean;
   sourceText: string;
+  why?: ReactNode;
   value: OutsideTextStop;
   disabled: boolean;
   onPick: (stop: OutsideTextStop) => void;
@@ -96,7 +101,12 @@ function OutsideTextLayout({
             <span className="text-sm font-medium">{OUTSIDE_TEXT_LABEL}</span>
           </div>
           <p className="text-muted-foreground text-sm">{OUTSIDE_TEXT_DESCRIPTION}</p>
-          {sourceText ? <p className="text-muted-foreground text-xs">{sourceText}</p> : null}
+          {sourceText ? (
+            <p className="text-muted-foreground text-xs">
+              <span>{sourceText}</span>
+              {why ? <> · {why}</> : null}
+            </p>
+          ) : null}
         </div>
         <div className="flex shrink-0 flex-col gap-2 @lg:items-end">
           <StopControl value={value} disabled={disabled} onPick={onPick} />
@@ -166,17 +176,27 @@ export function AgentOutsideTextRow({ agentId }: AgentOutsideTextRowProps) {
   const own = data.own !== null;
   const save = (stop: OutsideTextStop | null) =>
     write.mutate({ stop, surface: 'agent-page' }, { onError: reportPermissionFailure });
-  const inheritedText =
-    !own && !data.ownerMade && data.everyone !== 'ask'
-      ? NOT_OWNER_MADE_INHERITED
-      : own
-        ? `Everyone else: ${OUTSIDE_TEXT_STOP_LABEL[data.inherited]}`
-        : `Same as everyone (${OUTSIDE_TEXT_STOP_LABEL[data.inherited]})`;
+  const notOwnerMade = !own && !data.ownerMade && data.everyone !== 'ask';
+  const inheritedText = notOwnerMade
+    ? NOT_OWNER_MADE_INHERITED
+    : own
+      ? `Everyone else: ${OUTSIDE_TEXT_STOP_LABEL[data.inherited]}`
+      : `Same as everyone (${OUTSIDE_TEXT_STOP_LABEL[data.inherited]})`;
   return (
     <div>
       <OutsideTextLayout
         own={own}
         sourceText={inheritedText}
+        {...(notOwnerMade
+          ? {
+              why: (
+                <PermissionWhy
+                  question="Why does this agent ignore everyone’s Outside text setting?"
+                  sentence={NOT_OWNER_MADE_WHY}
+                />
+              ),
+            }
+          : {})}
         value={data.stop}
         disabled={write.isPending}
         onPick={save}
