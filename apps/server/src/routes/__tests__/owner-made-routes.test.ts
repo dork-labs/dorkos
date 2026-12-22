@@ -22,6 +22,7 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { OwnerMadeRecord } from '../../services/core/permissions/owner-made-record.js';
 import {
+  listOwnerMade,
   setOwnerMadeBack,
   setOwnerMadeWrites,
 } from '../../services/core/permissions/owner-made-writes.js';
@@ -65,6 +66,11 @@ beforeEach(() => {
 afterEach(() => {
   setOwnerMadeWrites(undefined);
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+/** The list, as `permissions.list_owner_made` on the capability mount reads it. */
+const listed = async (page: { cursor?: string; limit: number } = { limit: 200 }) => ({
+  body: await listOwnerMade(page),
 });
 
 describe('owner-made routes', () => {
@@ -198,7 +204,7 @@ describe('owner-made routes', () => {
     const { app } = build();
     await mark(app, 'found', true);
     registry.set('found', '/elsewhere/found');
-    const list = await request(app).get('/api/permissions/owner-made');
+    const list = await listed();
     const found = list.body.agents.find((a: { id: string }) => a.id === 'found');
     expect(found).toMatchObject({ ownerMade: false, mark: 'marked', moved: true });
   });
@@ -206,36 +212,36 @@ describe('owner-made routes', () => {
   it("says it couldn't check when the package lookup fails, never made-here or a folder", async () => {
     record.recordCreation('unchecked', { kind: 'person' }, '/work/unreadable');
     registry.set('unchecked', '/work/unreadable');
-    const { app } = build();
-    const list = await request(app).get('/api/permissions/owner-made');
+    build();
+    const list = await listed();
     const unchecked = list.body.agents.find((a: { id: string }) => a.id === 'unchecked');
-    expect(unchecked.origin).toEqual({ kind: 'unknown' });
+    expect(unchecked?.origin).toEqual({ kind: 'unknown' });
   });
 
   it('pages the list by agent id, and asks over every agent, not one page', async () => {
-    const { app } = build();
-    const first = await request(app).get('/api/permissions/owner-made?limit=2');
+    build();
+    const first = await listed({ limit: 2 });
     expect(first.body.agents.map((a: { id: string }) => a.id)).toEqual(['dorkbot', 'found']);
     expect(first.body.nextCursor).toBe('found');
     expect(first.body.askPerson).toBe(true);
-    const rest = await request(app).get('/api/permissions/owner-made?limit=10&cursor=found');
+    const rest = await listed({ limit: 10, cursor: 'found' });
     expect(rest.body.agents.map((a: { id: string }) => a.id)).toEqual([
       'lead',
       'packaged',
       'worker',
     ]);
     expect(rest.body.nextCursor).toBeNull();
-    expect((await request(app).get('/api/permissions/owner-made?limit=0')).status).toBe(400);
   });
 
   it('lists where each agent came from, a package first', async () => {
-    const { app } = build();
-    const list = await request(app).get('/api/permissions/owner-made');
-    const origin = (id: string) => list.body.agents.find((a: { id: string }) => a.id === id).origin;
+    build();
+    const list = await listed();
+    const origin = (id: string) =>
+      list.body.agents.find((a: { id: string }) => a.id === id)?.origin;
     expect(origin('dorkbot')).toEqual({ kind: 'dorkos' });
     expect(origin('lead')).toEqual({ kind: 'made-here' });
     expect(origin('found')).toEqual({ kind: 'folder' });
-    expect(list.body.agents.find((a: { id: string }) => a.id === 'lead').madeAgents).toBe(1);
+    expect(list.body.agents.find((a: { id: string }) => a.id === 'lead')?.madeAgents).toBe(1);
     expect(origin('packaged')).toEqual({ kind: 'package', packageName: 'helper-pack' });
     expect(list.body.askPerson).toBe(true);
   });
@@ -251,7 +257,7 @@ describe('owner-made routes', () => {
     expect(world.events).toHaveLength(1);
     expect(record.isOwnerMade('found')).toBe(true);
     expect(record.promptAnswer()?.answer).toBe('confirmed');
-    expect((await request(app).get('/api/permissions/owner-made')).body.askPerson).toBe(false);
+    expect((await listed()).body.askPerson).toBe(false);
   });
 
   it('dismissing the question marks nothing and stops asking', async () => {
@@ -261,7 +267,7 @@ describe('owner-made routes', () => {
       .send({ answer: 'dismissed', agentIds: ['found'] });
     expect(res.status).toBe(200);
     expect(record.isOwnerMade('found')).toBe(false);
-    expect((await request(app).get('/api/permissions/owner-made')).body.askPerson).toBe(false);
+    expect((await listed()).body.askPerson).toBe(false);
   });
 
   it("an agent can't Undo a person's unmark: the route refuses it, and the write skips it", async () => {

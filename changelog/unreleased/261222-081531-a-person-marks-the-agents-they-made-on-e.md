@@ -5,6 +5,7 @@ covers:
   - 'fix(permissions): Made by you sits after the no-tools note, and Origin unknown says why'
   - 'fix(permissions): a moved agent in the question says Folder moved, and the footer reads in one row'
   - 'fix(permissions): Agents you made pages its list, and the CLI and checks know the new mark'
+  - 'fix(permissions): Agents you made is a capability read, and its two writes are classified for the network'
 ---
 
 ### Added

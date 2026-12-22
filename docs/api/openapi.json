@@ -15991,75 +15991,6 @@
           "surface"
         ]
       },
-      "OwnerMadeAgent": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "origin": {
-            "$ref": "#/components/schemas/OwnerMadeOrigin"
-          },
-          "ownerMade": {
-            "type": "boolean"
-          },
-          "mark": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "enum": [
-              "marked",
-              "unmarked",
-              null
-            ]
-          },
-          "moved": {
-            "type": "boolean"
-          },
-          "madeAgents": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "canUnmark": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "origin",
-          "ownerMade",
-          "mark",
-          "moved",
-          "madeAgents",
-          "canUnmark"
-        ]
-      },
-      "OwnerMadeOrigin": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "made-here",
-              "package",
-              "folder",
-              "dorkos",
-              "unknown"
-            ]
-          },
-          "packageName": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind"
-        ]
-      },
       "OwnerMadeWriteResponse": {
         "type": "object",
         "properties": {
@@ -16446,6 +16377,75 @@
         "required": [
           "changes",
           "agents"
+        ]
+      },
+      "OwnerMadeAgent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/OwnerMadeOrigin"
+          },
+          "ownerMade": {
+            "type": "boolean"
+          },
+          "mark": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "marked",
+              "unmarked",
+              null
+            ]
+          },
+          "moved": {
+            "type": "boolean"
+          },
+          "madeAgents": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "canUnmark": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "origin",
+          "ownerMade",
+          "mark",
+          "moved",
+          "madeAgents",
+          "canUnmark"
+        ]
+      },
+      "OwnerMadeOrigin": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "made-here",
+              "package",
+              "folder",
+              "dorkos",
+              "unknown"
+            ]
+          },
+          "packageName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
         ]
       },
       "SetOwnerMadeBody": {

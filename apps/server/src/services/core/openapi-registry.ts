@@ -220,7 +220,6 @@ import {
   PermissionsResponseSchema,
   SetPermissionPresetBodySchema,
   AnswerOwnerMadePromptBodySchema,
-  OwnerMadeListResponseSchema,
   OwnerMadeWriteResponseSchema,
   SetOwnerMadeBodySchema,
   TrustedSourcesChangeResponseSchema,
@@ -3542,31 +3541,8 @@ registry.registerPath({
   },
 });
 
-// Agents you made (spec `fewer-asks` §7.3). An Undo of a mark goes through
-// `POST /api/permissions/history/{eventId}/reversal`.
-registry.registerPath({
-  method: 'get',
-  path: '/api/permissions/owner-made',
-  operationId: 'permissions.list_owner_made',
-  tags: ['Permissions'],
-  summary: 'List the agents you made',
-  description:
-    'Every registered agent, where the server recorded it came from (made here, a package by ' +
-    'name, a folder, or DorkBot), whether it counts as made by the owner now, the person’s own ' +
-    'mark, and whether a mark stopped counting because the agent moved. `askPerson` says whether ' +
-    'to ask, once, which of them the person made (judged over every agent, not one page). ' +
-    'Paged by agent id.',
-  request: { query: PageQuerySchema },
-  responses: {
-    200: {
-      description: 'One page of agents, and whether to ask',
-      content: { 'application/json': { schema: OwnerMadeListResponseSchema } },
-    },
-    400: problemResponse('`invalid_request`: a cursor or limit that is not valid'),
-    401: problemResponse('`unauthenticated`: login is enabled and the caller is not signed in'),
-  },
-});
-
+// Agents you made (spec `fewer-asks` §7.3): the list is `permissions.list_owner_made` on the
+// capability mount. An Undo of a mark goes through `POST /api/permissions/history/{eventId}/reversal`.
 registry.registerPath({
   method: 'put',
   path: '/api/agents/{agentId}/owner-made',
