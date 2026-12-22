@@ -1779,6 +1779,13 @@
       "when": 1797465619061,
       "tag": "20261217000019_dor5711_approval_requested_via",
       "breakpoints": true
+    },
+    {
+      "idx": 254,
+      "version": "6",
+      "when": 1797979434215,
+      "tag": "20261222224354_dor5614_drop_legacy_mcp_key",
+      "breakpoints": true
     }
   ]
 }

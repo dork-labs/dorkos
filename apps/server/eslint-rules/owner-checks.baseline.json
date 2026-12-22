@@ -826,15 +826,6 @@
         }
       ]
     },
-    "services/core/auth/seed-legacy-mcp-key.ts": {
-      "findOwnerAccount": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: seed legacy MCP key for owner"
-        }
-      ]
-    },
     "services/core/auth/sessions/network-turn-ceiling.ts": {
       "readOwnerAccount": [
         {

@@ -52,7 +52,7 @@ export type CallerIdentity =
   | { kind: 'person'; accountId: string | null } // null while no owner exists
   | { kind: 'program'; accountId: string; keyId: string }
   | { kind: 'agent'; agentId: string }
-  | { kind: 'peer'; credential: 'override-key' | 'local-token' | 'legacy-key' };
+  | { kind: 'peer'; credential: 'override-key' | 'local-token' };
 
 /**
  * What the server resolved about a call's credentials, each by the code that
@@ -63,10 +63,10 @@ export type CallerIdentity =
 export interface CallerCredentialFacts {
   /** An agent token was presented: the live agent it resolved to, or `null` when it did not resolve. */
   readonly agentToken?: { readonly agentId: string | null };
-  /** A per-user API key the session gate verified, other than the seeded legacy key. */
+  /** A per-user API key the session gate verified. */
   readonly programKey?: { readonly accountId: string; readonly keyId: string };
-  /** A peer credential: the `MCP_API_KEY` override, the local MCP token, or the legacy MCP key. */
-  readonly peer?: 'override-key' | 'local-token' | 'legacy-key';
+  /** A peer credential: the `MCP_API_KEY` override or the local MCP token. */
+  readonly peer?: 'override-key' | 'local-token';
   /** Present when the person rule (`isPersonTurn`) holds: the owner's account, `null` while none exists. */
   readonly person?: { readonly accountId: string | null };
 }

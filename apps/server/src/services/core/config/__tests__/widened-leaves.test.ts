@@ -238,12 +238,12 @@ describe('saying which settings it could not read', () => {
     // The SENSITIVE_CONFIG_KEYS are nullable strings with defaults, so they
     // are all relaxed — a newer build changing how a token is encoded would
     // otherwise put that token in a log file the moment an older build read it.
-    const { dir } = seed({ version: 1, mcp: { apiKey: { v2: 'sk-live-do-not-log' } } });
+    const { dir } = seed({ version: 1, tunnel: { authtoken: { v2: 'sk-live-do-not-log' } } });
 
     const manager = new ConfigManager(dir, FAST_RETRIES);
 
     const printed = [...warnings, ...(manager.validate().warnings ?? [])].join('\n');
-    expect(printed).toContain('mcp.apiKey');
+    expect(printed).toContain('tunnel.authtoken');
     expect(printed).toContain('<hidden>');
     expect(printed).not.toContain('sk-live-do-not-log');
   });

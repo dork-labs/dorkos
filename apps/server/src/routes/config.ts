@@ -303,12 +303,10 @@ router.get('/', async (c) => {
       // Trim-for-presence: a whitespace-only MCP_API_KEY counts as unset,
       // matching the boot wiring, the token module, and the auth middleware.
       const envKey = env.MCP_API_KEY?.trim() || null;
-      const legacyKey = mcpConfig?.apiKey ?? null;
       const localToken = getMcpLocalToken();
       // authSource reports how MCP access is secured:
       //   'env'         — the static MCP_API_KEY override (headless deployments).
-      //   'user-keys'   — per-user Better Auth API keys (the current model), or a
-      //                   not-yet-seeded legacy config key on its way to becoming one.
+      //   'user-keys'   — per-user Better Auth API keys (the current model).
       //   'local-token' — login off, no MCP_API_KEY: the per-instance local token
       //                   gates the mutating surface (DOR-278). The surface is
       //                   still gated, so authConfigured is true.
@@ -316,7 +314,7 @@ router.get('/', async (c) => {
       //                   in a normal login-off boot).
       const authSource: 'env' | 'user-keys' | 'none' | 'local-token' = envKey
         ? 'env'
-        : legacyKey || hasAnyApiKey()
+        : hasAnyApiKey()
           ? 'user-keys'
           : localToken
             ? 'local-token'

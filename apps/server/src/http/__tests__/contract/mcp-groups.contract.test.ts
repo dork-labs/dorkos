@@ -19,9 +19,9 @@
  * 2. Login off, then on, driven by hand: a person's API key and session cookie
  *    are let in with login off; once login is on the session gate answers
  *    first, and the local token stops counting.
- * 3. `MCP_API_KEY` set, a legacy `config.mcp.apiKey` not yet folded into an
- *    account, and a limit of three calls a minute: both keys are let in, the
- *    401 names no token file, and the fourth call is refused.
+ * 3. `MCP_API_KEY` set, a leftover `mcp.apiKey` still in `config.json`, and a
+ *    limit of three calls a minute: the env key is let in, the leftover value is
+ *    refused, the 401 names no token file, and the fourth call is refused.
  */
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -631,22 +631,22 @@ describe('contract: the /mcp endpoint with a person’s credentials, login off t
   });
 });
 
-describe('contract: the /mcp endpoint with MCP_API_KEY, a legacy key and a tight limit', () => {
+describe('contract: the /mcp endpoint with MCP_API_KEY, a leftover config key and a tight limit', () => {
   const ENV_KEY = `contract-env-key-${randomUUID()}`;
-  const LEGACY_KEY = `dork_mcp_${randomUUID().replaceAll('-', '')}`;
+  const LEFTOVER_KEY = `dork_mcp_${randomUUID().replaceAll('-', '')}`;
   let server: ComposedServer | undefined;
   let dorkHome = '';
 
   beforeAll(async () => {
-    // A data directory written before the first boot, as an upgraded install's
-    // is: the legacy key stays in `config.json` until an owner exists.
+    // A data directory written before the first boot, as an older install's
+    // is: `mcp.apiKey` is still in `config.json`, and it opens nothing.
     dorkHome = await mkdtemp(path.join(tmpdir(), 'dorkos-contract-mcp-'));
     await writeFile(
       path.join(dorkHome, 'config.json'),
       JSON.stringify({
         mcp: {
           enabled: true,
-          apiKey: LEGACY_KEY,
+          apiKey: LEFTOVER_KEY,
           rateLimit: { enabled: true, maxPerWindow: 3, windowSecs: 60 },
         },
       })
@@ -688,20 +688,28 @@ describe('contract: the /mcp endpoint with MCP_API_KEY, a legacy key and a tight
       body: MUTATING_CALL,
       expect: { status: 401, headers: NOT_COUNTED, body: NEEDS_SERVER_KEY },
     });
-    // (2) The legacy key, while no owner account exists to fold it into.
+    // The leftover `mcp.apiKey` value is just a wrong bearer: refused, not counted.
     await check(server, {
       method: 'POST',
       path: '/mcp',
-      headers: { ...MCP_CLIENT, authorization: `Bearer ${LEGACY_KEY}` },
+      headers: { ...MCP_CLIENT, authorization: `Bearer ${LEFTOVER_KEY}` },
       body: MUTATING_CALL,
-      expect: { ...ADMITTED, headers: { ...STREAM, ...TIGHT, 'ratelimit-remaining': '1' } },
+      expect: { status: 401, headers: NOT_COUNTED, body: NEEDS_SERVER_KEY },
     });
-    // (3) A tokenless discovery call is counted too.
+    // (2) A tokenless discovery call is counted too.
     await check(server, {
       method: 'POST',
       path: '/mcp',
       headers: MCP_CLIENT,
       body: rpc('tools/list'),
+      expect: { ...ADMITTED, headers: { ...STREAM, ...TIGHT, 'ratelimit-remaining': '1' } },
+    });
+    // (3) The env key again takes the last call.
+    await check(server, {
+      method: 'POST',
+      path: '/mcp',
+      headers: { ...MCP_CLIENT, authorization: `Bearer ${ENV_KEY}` },
+      body: MUTATING_CALL,
       expect: { ...ADMITTED, headers: { ...STREAM, ...TIGHT, 'ratelimit-remaining': '0' } },
     });
     // (4) Over the limit, whatever the credential.

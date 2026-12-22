@@ -134,13 +134,8 @@ describe('program_callers holds its own rules', () => {
     ).toThrow(/CHECK constraint failed/);
   });
 
-  it('refuses a mark the list does not hold, and a row for no key', () => {
+  it('refuses a row for no key', () => {
     const db = fresh();
-    expect(() =>
-      db.$client
-        .prepare("INSERT INTO credential_marks (key_id, mark) VALUES ('key-new', 'trusted')")
-        .run()
-    ).toThrow(/CHECK constraint failed/);
     expect(() =>
       db.$client
         .prepare("INSERT INTO program_callers (key_id, updated_at) VALUES ('key-gone', 'now')")
@@ -148,18 +143,43 @@ describe('program_callers holds its own rules', () => {
     ).toThrow(/FOREIGN KEY constraint failed/);
   });
 
-  it('removes a key’s row and its mark with the key', () => {
+  it('removes a key’s row with the key', () => {
     const db = fresh();
     db.$client
       .prepare("INSERT INTO program_callers (key_id, updated_at) VALUES ('key-new', 'now')")
       .run();
-    db.$client
-      .prepare("INSERT INTO credential_marks (key_id, mark) VALUES ('key-new', 'legacy-mcp')")
-      .run();
     db.$client.prepare("DELETE FROM apikey WHERE id = 'key-new'").run();
     expect(db.$client.prepare('SELECT COUNT(*) AS n FROM program_callers').get()).toEqual({ n: 0 });
-    expect(db.$client.prepare('SELECT COUNT(*) AS n FROM credential_marks').get()).toEqual({
-      n: 0,
-    });
+  });
+});
+
+describe('the shared MCP key from before sign-in goes (DOR-5614)', () => {
+  /** The journal index of the migration that removes it. */
+  const DROP_IDX = 254;
+
+  it('deletes the marked key and its mark table, and keeps every other key', () => {
+    const db = createDb(':memory:');
+    migrateThrough(db, DROP_IDX - 1);
+    insertKey(db, { id: 'key-legacy', name: 'Legacy MCP key', start: null });
+    insertKey(db, { id: 'key-named', name: 'Nightly report', start: 'dk_ab', prefix: 'dk_' });
+    db.$client
+      .prepare("INSERT INTO credential_marks (key_id, mark) VALUES ('key-legacy', 'legacy-mcp')")
+      .run();
+    db.$client
+      .prepare("INSERT INTO program_callers (key_id, updated_at) VALUES ('key-named', 'now')")
+      .run();
+    migrateThrough(db, DROP_IDX);
+
+    expect(db.$client.prepare('SELECT id FROM apikey').all()).toEqual([{ id: 'key-named' }]);
+    expect(db.$client.prepare('SELECT key_id FROM program_callers').all()).toEqual([
+      { key_id: 'key-named' },
+    ]);
+    expect(
+      db.$client
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'credential_marks'"
+        )
+        .all()
+    ).toEqual([]);
   });
 });
