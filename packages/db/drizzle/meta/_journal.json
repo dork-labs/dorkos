@@ -1779,6 +1779,13 @@
       "when": 1797465619061,
       "tag": "20261217000019_dor5711_approval_requested_via",
       "breakpoints": true
+    },
+    {
+      "idx": 254,
+      "version": "6",
+      "when": 1797975467908,
+      "tag": "20261222213747_session_own_room",
+      "breakpoints": true
     }
   ]
 }

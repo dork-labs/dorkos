@@ -44,7 +44,12 @@ import {
 import { addInheritedAtStart } from './mark-record/mark-record.js';
 import { carriedSourceKey, UNKNOWN_READ_SOURCE } from './mark-record/mark-source.js';
 import { readRoomTurnWords } from './outside-words.js';
-import { isOwnRoomSource, ownRoomSource, takeRoomOwnWords } from './mark-record/own-room-words.js';
+import {
+  isOwnRoomSource,
+  ownRoomSource,
+  savedOwnRoom,
+  takeRoomOwnWords,
+} from './mark-record/own-room-words.js';
 import { trustedEntryNow } from './mark-record/source-blocks.js';
 
 /** How many launch verdicts and chats are remembered; the oldest is forgotten first. */
@@ -192,7 +197,9 @@ function explainOwnRoomStart(
   if (roomId === undefined || carried) return null;
   if (lastTurnHeld(chat)) {
     const before = startSources.get(chat);
-    if (!before || before.length === 0) return null;
+    // After a restart memory has no last start: the saved record must still name this room.
+    if (before === undefined) return savedOwnRoom(chat) === roomId ? [ownRoomSource(roomId)] : null;
+    if (before === null || before.length === 0) return null;
     if (!before.every((source) => isOwnRoomSource(source, roomId))) return null;
   }
   return [ownRoomSource(roomId)];

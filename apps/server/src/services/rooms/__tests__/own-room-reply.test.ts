@@ -14,6 +14,8 @@ import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { mockInterruptReceipt } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
+import { sessionMetadata, type Db } from '@dorkos/db';
+import { setContinuationHoldDb } from '../../core/turn-power/continuation-hold.js';
 import {
   initPermissionGate,
   resetPermissionGate,
@@ -30,7 +32,9 @@ import {
   setTurnMarkedSink,
   type TurnMarkedRow,
 } from '../../core/turn-power/mark-record/mark-record.js';
-import { noteReadMark } from '../../core/turn-power/live-outsider-turns.js';
+import { noteReadMark, resetLiveOutsiderTurns } from '../../core/turn-power/live-outsider-turns.js';
+import { resetCarriedSources } from '../../core/turn-power/carried-sources.js';
+import { resetOwnRoomWords } from '../../core/turn-power/mark-record/own-room-words.js';
 import {
   allowOwnRoomReply,
   markNotFromRoom,
@@ -40,7 +44,7 @@ import { carrySessionMarks } from '../../core/turn-power/seat-marks.js';
 import { noteOwnersCleanSend } from '../../core/turn-power/held-chat-mark.js';
 import { setOwnRoomReplyCheck } from '../limits/own-room-reply.js';
 import { noteRoomOwnWords, recordTurnLevels } from '../../core/turn-power/turn-levels.js';
-import { noteRoomTurnWords } from '../../core/turn-power/outside-words.js';
+import { noteRoomTurnWords, setOutsideWordsDb } from '../../core/turn-power/outside-words.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
 import { roomsDomain } from '../room-capabilities.js';
 import { resetFreshnessForTests } from '../messages/room-freshness.js';
@@ -285,6 +289,62 @@ describe("a community room turn's reply into its own room (fewer asks §8.2.1)",
     seat = fresh;
     await communityTurn(room.id, true);
     expect(markNotFromRoom(fresh, room.id)).toBeUndefined();
+  });
+
+  describe('across a restart', () => {
+    let db: Db;
+
+    /**
+     * What a restart forgets: every in-memory set, start and record. The database stays, and the
+     * seat's chat row now predates the process, so the chat reads as one that ran before it.
+     */
+    function restart(): void {
+      resetLiveOutsiderTurns();
+      resetCarriedSources();
+      resetOwnRoomWords();
+      setContinuationHoldDb(db);
+      db.insert(sessionMetadata)
+        .values({ sessionId: seat, runtime: null, createdAt: '2026-01-01T00:00:00.000Z' })
+        .onConflictDoNothing()
+        .run();
+    }
+
+    beforeEach(() => {
+      db = createTestDb();
+      setOutsideWordsDb(db);
+    });
+    afterEach(() => {
+      setContinuationHoldDb(undefined);
+      setOutsideWordsDb(undefined);
+    });
+
+    it('posts the next reply from a seat that took only its room’s words', async () => {
+      await communityTurn(room.id, true);
+      restart();
+      await communityTurn(room.id, true);
+      await expect(postInto(room)).resolves.toMatchObject({ posted: true });
+    });
+
+    it('asks after a restart once the seat read a page before it', async () => {
+      await communityTurn(room.id, true);
+      noteReadMark(seat, '/agents/bo', { kind: 'web', host: 'example.test' });
+      restart();
+      await communityTurn(room.id, true);
+      await expect(postInto(room)).rejects.toMatchObject({
+        decision: { payload: { status: 'approval_required' } },
+      });
+    });
+
+    it('asks after a restart when nothing was saved', async () => {
+      await communityTurn(room.id, true);
+      db = createTestDb();
+      setOutsideWordsDb(db);
+      restart();
+      await communityTurn(room.id, true);
+      await expect(postInto(room)).rejects.toMatchObject({
+        decision: { payload: { status: 'approval_required' } },
+      });
+    });
   });
 
   it('asks when an earlier turn on the same chat took words from another room', async () => {
