@@ -469,10 +469,14 @@ export function lastTurnHeld(sessionId: string): boolean {
   }
 }
 
+/** When this process started: a chat row older than this has history this process never saw. */
+const PROCESS_STARTED_AT = Date.now();
+
 /**
- * Whether a chat ran a turn before this process kept its sources (spec `fewer-asks` §8.2): this
- * process wrote its hold, or its row holds one. A chat born with no turn has none. `true` when the
- * record cannot be read; `false` with no database, where nothing records a hold either.
+ * Whether a chat may hold history this process never kept the sources of (spec `fewer-asks`
+ * §8.2): this process wrote its hold, its row holds one, its row is older than this process, or it
+ * has no row at all. Only a chat born in this process, with no turn recorded, has none. `true`
+ * when the record cannot be read; `false` with no database, where nothing records a chat either.
  *
  * @param sessionId - The chat.
  */
@@ -481,13 +485,18 @@ export function chatRanBefore(sessionId: string): boolean {
   const handle = db;
   if (!handle) return false;
   try {
-    return chatKeys(sessionId).some((key) => {
+    const rows = chatKeys(sessionId).flatMap((key) => {
       const row = handle
-        .select({ held: sessionMetadata.lastTurnHeld })
+        .select({ held: sessionMetadata.lastTurnHeld, createdAt: sessionMetadata.createdAt })
         .from(sessionMetadata)
         .where(eq(sessionMetadata.sessionId, key))
         .get();
-      return row !== undefined && row.held !== null;
+      return row ? [row] : [];
+    });
+    if (rows.length === 0) return true;
+    return rows.some((row) => {
+      const born = Date.parse(row.createdAt);
+      return row.held !== null || !(born >= PROCESS_STARTED_AT);
     });
   } catch {
     return true;

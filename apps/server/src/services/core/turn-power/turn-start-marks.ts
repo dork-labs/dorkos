@@ -12,6 +12,7 @@
  * @module services/core/turn-power/turn-start-marks
  */
 import type { AgentRuntime, MessageOpts, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
+import type { CarriedHoldRead } from '@dorkos/shared/computer-records';
 import { strictestOrigin, type ChainOrigin } from '@dorkos/shared/turn-start-carries';
 import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
@@ -103,6 +104,27 @@ export function noteWordsWithoutSource(sessionId: string): void {
   const chat = primaryOf(sessionId);
   noteWordsJoinedTurn(chat);
   addEverSources(chat, [UNKNOWN_READ_SOURCE]);
+}
+
+/**
+ * Note that another chat's message joined this chat's running turn (a steer): the sources its rows
+ * carried join the chat's ever-read set, whatever the turn started as, so what the chat sends on
+ * still carries them (spec `fewer-asks` §8.2). A hold whose sources were not recorded, or outside
+ * words with no hold, joins as an unknown source. A clean sender adds nothing.
+ *
+ * @param sessionId - The chat whose turn the message joined, by any id it answers to here.
+ * @param read - What the message's rows carried (`rowsHoldOf`).
+ * @param words - Whether any of its rows carried outside words (`rowsCarryWords`).
+ */
+export function noteCarryJoinedTurn(
+  sessionId: string,
+  read: CarriedHoldRead,
+  words: boolean
+): void {
+  if (read === false && !words) return;
+  const chat = primaryOf(sessionId);
+  noteWordsJoinedTurn(chat);
+  addEverSources(chat, typeof read === 'object' ? read.sources : [UNKNOWN_READ_SOURCE]);
 }
 
 /**

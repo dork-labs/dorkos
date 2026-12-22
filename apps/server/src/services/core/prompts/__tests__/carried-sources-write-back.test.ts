@@ -41,7 +41,7 @@ import { setShouldAskActivity } from '../should-ask.js';
 import { noteRoomTurnWords } from '../../turn-power/outside-words.js';
 import { noteOwnersCleanSend } from '../../turn-power/held-chat-mark.js';
 import { unmarkedOrMarkedOnlyFrom } from '../../turn-power/marks-from.js';
-import { noteWordsWithoutSource } from '../../turn-power/turn-start-marks.js';
+import { noteCarryJoinedTurn, noteWordsWithoutSource } from '../../turn-power/turn-start-marks.js';
 
 const LEAD = { agentPath: '/agents/lead', displayName: 'Lead', createdAt: '2026-11-19T12:00:00Z' };
 const WORKER = {
@@ -329,6 +329,24 @@ describe('fails closed', () => {
     await deliver(worker, [sentRow(lead)]);
     noteWordsWithoutSource(worker);
     expect(await writeAsks(worker)).toBe(true);
+    const helper = fresh('helper');
+    await deliver(helper, [
+      {
+        ceilingJson: senderCeilingJson(
+          { turnLevelOf: lastTurnLevelOf },
+          { sessionId: worker, agentPath: WORKER.agentPath }
+        ),
+      },
+    ]);
+    expect(await writeAsks(helper)).toBe(true);
+  });
+
+  it('passes on what a held sender steered into a turn that started clean', async () => {
+    const webSender = await senderThatRead({ kind: 'web', host: 'example.com' });
+    const worker = fresh('worker');
+    await turn(worker);
+    markRunningTurnOutsider(worker, WORKER.agentPath, { kind: 'connector', connectionId: C });
+    noteCarryJoinedTurn(worker, rowsHoldOf([sentRow(webSender)]), true);
     const helper = fresh('helper');
     await deliver(helper, [
       {

@@ -16,7 +16,12 @@ import type { HistoryMessage, PendingInteractionDTO } from '@dorkos/shared/types
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { stopWithRecord } from './sending/recorded-stop.js';
 import { sessionAgentById } from '../../core/agent-identity/session-agent.js';
-import { marksOf, noteCarriedLaunch, passedOnLevelOf } from '../../core/turn-power/turn-levels.js';
+import {
+  marksOf,
+  noteCarriedLaunch,
+  noteCarryJoinedTurn,
+  passedOnLevelOf,
+} from '../../core/turn-power/turn-levels.js';
 import {
   describeSessionFor,
   isSessionBusy,
@@ -60,7 +65,11 @@ import {
   getRoomSeatReports,
   setChatMessageService,
 } from './chat-message-current.js';
-import { setChatMessageStore, type ChatMessageStore } from './chat-message-store.js';
+import {
+  getChatMessageStore,
+  setChatMessageStore,
+  type ChatMessageStore,
+} from './chat-message-store.js';
 import { stampHistory } from './chat-message-stamps.js';
 import { setChatReportBack } from './chat-message-current.js';
 import { reportStartedAtFromStore, reportTargetFromStore } from './report-back/report-target.js';
@@ -139,7 +148,11 @@ export async function steerChatTurn(
   const holder = runtime.getLockInfo(lockKey)?.clientId;
   if (!holder) return false;
   const result = await deliverSteer({ sessionId, clientId: holder, content, messageId, runtime });
-  return result.authorized && result.delivered;
+  const landed = result.authorized && result.delivered;
+  // What the steering rows carried joins the running chat's sources (Fewer asks §8.2).
+  const rows = landed ? (getChatMessageStore()?.listByQueueMessage(messageId) ?? []) : [];
+  if (landed) noteCarryJoinedTurn(sessionId, rowsHoldOf(rows), rowsCarryWords(rows));
+  return landed;
 }
 
 /**

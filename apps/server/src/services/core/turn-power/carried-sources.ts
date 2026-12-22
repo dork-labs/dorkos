@@ -164,7 +164,10 @@ export function noteCarriedStart(
     // Outside words that reached it unheld (a sender's words with no hold, a room's) name no
     // source: the chat's set holds an unknown one for good, so what it says next never passes for
     // one app's words. Every writer of the note writes it before the turn it stamps starts.
-    if (readRoomTurnWords(sessionId) !== false) addEverSources(chat, [UNKNOWN_READ_SOURCE]);
+    const staged = opts?.additionalContext?.some((entry) => entry.kind === 'staged_context');
+    if (readRoomTurnWords(sessionId) !== false || staged === true) {
+      addEverSources(chat, [UNKNOWN_READ_SOURCE]);
+    }
     return;
   }
   const explained = explainStart(chat, opts, carried?.sources ?? null);

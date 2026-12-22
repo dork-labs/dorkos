@@ -70,7 +70,7 @@ import { recordTurnStartMarks } from './mark-record/mark-record.js';
 import { noteCarriedStart } from './carried-sources.js';
 // What a launch's carried hold read from, which this seam reads at the turn's start (Fewer asks §8.2).
 export { noteCarriedLaunch } from './carried-sources.js';
-export { noteWordsWithoutSource } from './turn-start-marks.js';
+export { noteCarryJoinedTurn, noteWordsWithoutSource } from './turn-start-marks.js';
 
 /** The room turn's outside-words note travels with its level; a room runner sets both here. */
 export { noteRoomTurnWords } from './outside-words.js';
