@@ -30,6 +30,7 @@ import { DEFINES, pathPieces } from '../../claude-code/shell-guard/shell-expansi
 import type { ShellSegment } from '../../claude-code/shell-guard/shell-words.js';
 import { outsideFileTests, type CallPlace, type OutsideFileTests } from './outside-file-places.js';
 import { dotReadings, hasWildcard } from './outside-file-patterns.js';
+import { climbFrom, climbsAfterName } from './dot-dot-paths.js';
 import { segmentFetches } from './shell-network-commands.js';
 import { MAX_SCRIPT_FILES, scriptFileFetches } from './shell-script-files.js';
 import { projectScriptOf } from './project-scripts.js';
@@ -71,7 +72,35 @@ function piecePaths(line: LineReading, piece: string): string[] | null {
       const found = line.read.resolve(reading, { pieces: true, writingFrom: cwd })?.paths ?? null;
       if (found === null) return null;
       out.push(...found);
+      // A `..` after a named folder is taken on disk too, through any link before it.
+      const climbed = climbedPaths(line, reading, cwd);
+      if (climbed === null) return null;
+      out.push(...climbed);
     }
+  }
+  return out;
+}
+
+/**
+ * Where a reading leads when its `..` are taken on disk: the part before the first one is opened
+ * as the shell would, then each `..` follows the links before it. `null` marks.
+ */
+function climbedPaths(line: LineReading, reading: string, cwd: string): string[] | null {
+  if (!climbsAfterName(reading)) return [];
+  const parts = reading.split('/');
+  const first = parts.findIndex(
+    (part, at) => part === '..' && at > 0 && !['', '.', '..'].includes(parts[at - 1]!)
+  );
+  const head = parts.slice(0, first).join('/') || '/';
+  // A wildcard or braces before the `..`: where it climbs from is not known without opening it.
+  if (hasWildcard(head) || head.includes('{')) return null;
+  const heads = line.read.resolve(head, { pieces: true, writingFrom: cwd })?.paths ?? null;
+  if (heads === null) return null;
+  const out: string[] = [];
+  for (const start of heads) {
+    const climbed = climbFrom(start, parts.slice(first).join('/'));
+    if (climbed === null) return null;
+    out.push(...climbed);
   }
   return out;
 }

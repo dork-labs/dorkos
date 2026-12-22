@@ -84,6 +84,26 @@ describe("a wildcard over an agent's own folder under the home", () => {
     expect(marks(`cat ${path.dirname(project)}/${name.slice(0, -1)}?/dl/x`)).toBe(true);
   });
 
+  it('takes a `..` after a link on disk, where the link leads', () => {
+    mkdirSync(path.join(HOME, 'Downloads', 'dropped', 'inner'), { recursive: true });
+    writeFileSync(path.join(HOME, 'Downloads', 'dropped', 'y'), 'their words');
+    symlinkSync(path.join(HOME, 'Downloads', 'dropped', 'inner'), path.join(project, 'dl'));
+    for (const command of ['cat dl/../y', 'cat ./dl/../y', 'cat d*/../y', 'cat {dl,zz}/../y']) {
+      expect(marks(command)).toBe(true);
+    }
+    const read = (file: string) =>
+      toolReadsOutsideText(
+        'claude-code',
+        'Read',
+        { file_path: `${project}/${file}` },
+        { cwd: project, agentHome: project }
+      );
+    expect(read('dl/../y')).toBe(true);
+    // A `..` through an ordinary folder stays where it is.
+    expect(marks('cat docs/../notes.md')).toBe(false);
+    expect(read('docs/../notes.md')).toBe(false);
+  });
+
   it('marks a link that leads nowhere it can resolve', () => {
     symlinkSync('missing-target', path.join(project, 'gone.md'));
     expect(marks('cat *.md')).toBe(true);

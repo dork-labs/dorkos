@@ -44,6 +44,7 @@ import { pathExists } from '../../claude-code/shell-guard/shell-command.js';
 import { readScript } from './shell-script-files.js';
 import { tempRootOf, writtenOnlyByThisUser } from './temp-writers.js';
 import { wildcardLinksLeadOut } from './wildcard-links.js';
+import { physicalPaths } from './dot-dot-paths.js';
 
 /** Where a call runs: the turn's working folder and the agent's own folder, when known. */
 export interface CallPlace {
@@ -139,6 +140,9 @@ export function globsKeepIgnores(globs: readonly string[]): boolean {
 
 /** The fixed temp folders on a Unix-like system, in both spellings macOS uses. */
 const UNIX_TEMP_FOLDERS = ['/tmp', '/var/tmp', '/private/tmp', '/private/var/tmp'];
+
+/** How many paths under a temp folder one call checks for who wrote them; past it they mark. */
+const MAX_WRITER_CHECKS = 64;
 
 /** How many paths one call may resolve on disk; past it the call counts as reading outside words. */
 const MAX_RESOLVED = 512;
@@ -295,7 +299,11 @@ export function outsideFileTests(
     // A bare word (a command's argument, a word of prose) is read as written: only something
     // spelled as a path is looked up on disk.
     const onDisk = /[\\/]/.test(target) || target.startsWith('.');
-    return spellingsOf(path.resolve(place.cwd ?? path.sep, named), onDisk);
+    const spelled = spellingsOf(path.resolve(place.cwd ?? path.sep, named), onDisk);
+    // A `..` after a named folder is taken on disk too, through any link before it.
+    const climbed = onDisk ? physicalPaths(place.cwd ?? path.sep, named) : [];
+    if (spelled === null || climbed === null) return null;
+    return [...spelled, ...climbed];
   };
 
   /** Whether only this user could have written a path under a temp folder, looked up once per call. */
@@ -303,7 +311,8 @@ export function outsideFileTests(
   const ownWritten = (absolute: string): boolean => {
     let only = written.get(absolute);
     if (only === undefined) {
-      only = writtenOnlyByThisUser(absolute);
+      // Each look can walk a whole folder: past the cap, a path counts as someone else's.
+      only = written.size < MAX_WRITER_CHECKS && writtenOnlyByThisUser(absolute);
       written.set(absolute, only);
     }
     return only;
