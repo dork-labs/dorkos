@@ -92,9 +92,9 @@ export function resolveOutsideText(inputs: OutsideTextInputs): OutsideTextStop {
 
 /** How each stop reads in the permission history and the CLI. */
 const OUTSIDE_TEXT_WORD: Readonly<Record<OutsideTextStop, string>> = {
-  ask: 'Ask',
-  'record-only': 'Record only',
-  off: 'Off',
+  ask: 'Ask first',
+  'record-only': 'Flag only',
+  off: 'Don’t ask',
 };
 
 /**
