@@ -120,8 +120,8 @@ function treeIsOwn(folder: string, uid: number): boolean {
   const queue = [folder];
   const visited = new Set(queue);
   let seen = 0;
-  while (queue.length > 0) {
-    const current = queue.shift()!;
+  for (let next = 0; next < queue.length; next += 1) {
+    const current = queue[next]!;
     for (const name of readdirSync(current)) {
       seen += 1;
       if (seen > MAX_TREE_ENTRIES) return false;
@@ -131,6 +131,7 @@ function treeIsOwn(folder: string, uid: number): boolean {
         entry = realpathSync.native(entry);
         const root = tempRootOf(entry);
         if (root === undefined || !onlyThisUserWrote(entry, root)) return false;
+        if (!rootHoldsStill(root, uid)) return false;
         stat = lstatSync(entry);
       } else if (!entryIsOwn(stat, uid)) {
         return false;
@@ -144,10 +145,18 @@ function treeIsOwn(folder: string, uid: number): boolean {
   return true;
 }
 
-/** Whether a temp folder keeps others from swapping what is in it: theirs or root's, or sticky. */
+/**
+ * Whether no one else can swap a temp folder, or anything in it: it and every folder above it are
+ * this user's or the system's, and each lets no one else write or is sticky.
+ */
 function rootHoldsStill(root: string, uid: number): boolean {
-  const stat = lstatSync(root);
-  return stat.uid === uid || stat.uid === 0 || (stat.mode & 0o1000) !== 0;
+  for (let folder = root; ; folder = path.dirname(folder)) {
+    const stat = lstatSync(folder);
+    const owner = stat.uid === uid || stat.uid === 0;
+    const closed = (stat.mode & OTHERS_WRITE) === 0 || (stat.mode & 0o1000) !== 0;
+    if (!stat.isDirectory() || !owner || !closed) return false;
+    if (path.dirname(folder) === folder) return true;
+  }
 }
 
 /**

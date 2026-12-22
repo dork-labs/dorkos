@@ -3,6 +3,7 @@ covers:
   - "feat(turn-power): an agent's own folder under a temp folder reads clean only where no one else could write (fewer asks)"
   - 'fix(turn-power): a search or wildcard over an own folder under temp is judged file by file (fewer asks)'
   - 'fix(turn-power): a link inside an own folder under temp is judged by where it leads (fewer asks)'
+  - 'fix(turn-power): a temp folder and the folders above it must be ones no one else can swap (fewer asks)'
 ---
 
 ### Changed

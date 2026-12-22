@@ -157,6 +157,43 @@ describe.skipIf(process.getuid === undefined)("an agent's own folder under a tem
     }
   });
 
+  it('a temp folder others may write in, without the sticky bit, marks', () => {
+    const base = mkdtempSync(path.join(os.tmpdir(), 'made-up-cli-temp-'));
+    try {
+      vi.stubEnv('CLAUDE_CODE_TMPDIR', base);
+      const { project } = makeProject(base);
+      expect(reads(project, 'notes.md')).toBe(false);
+      chmodSync(base, 0o777);
+      expect(reads(project, 'notes.md')).toBe(true);
+      chmodSync(base, 0o1777);
+      expect(reads(project, 'notes.md')).toBe(false);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  it('a link that loops, or leads out of the temp folders, marks a search', () => {
+    const { project, remove } = makeProject(os.tmpdir());
+    const rg = () =>
+      toolReadsOutsideText(
+        'claude-code',
+        'Bash',
+        { command: 'rg x' },
+        { cwd: project, agentHome: project }
+      );
+    try {
+      rmSync(path.join(project, 'shared'), { recursive: true, force: true });
+      rmSync(path.join(project, 'linked.md'), { force: true });
+      symlinkSync('loop', path.join(project, 'loop'));
+      expect(rg()).toBe(true);
+      rmSync(path.join(project, 'loop'));
+      symlinkSync(HOME, path.join(project, 'home'));
+      expect(rg()).toBe(true);
+    } finally {
+      remove();
+    }
+  });
+
   it('a tree too big to look through marks', () => {
     const { project, remove } = makeProject(os.tmpdir());
     try {
