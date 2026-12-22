@@ -304,8 +304,8 @@ quarantine:
 # (`CANARY_EVENTS` in packages/ci-steward/src/data.ts) and its branch is
 # `default_branch`.
 #
-# The list is exhaustive on purpose. `ci-steward.yml`, `evals.yml` and
-# `codeql.yml` also run on `schedule` against `main`; without this list the
+# The list is exhaustive on purpose. `ci-steward.yml`, `check-evals.yml` and
+# `security-codeql.yml` also run on `schedule` against `main`; without this list the
 # collector's own daily tick would report the pipeline healthy on the strength
 # of the run that said so. `credential-free-build` is deliberately NOT here:
 # it is an affected-only build that reads a base SHA no scheduled run carries,
@@ -332,7 +332,7 @@ canary:
     operating-skills-version-check.yml: Compares the seeded skill pack's version against the base branch's; on main there is no base branch to outrank.
     db-check.yml: Fails when a Drizzle schema change ships without its migration, which is a property of a diff and not of a tree.
     docs-openapi-check.yml: Regenerates docs/api from the committed schemas and diffs the result, a pure function of the tree; the queue runs it against the exact tree main receives, so a scheduled rerun could only repeat that verdict.
-    codex-binary-macos.yml: Its push-to-main leg runs the macOS Codex suites against every merge that can reach them, and after-merge-alert.yml tells the author when it is red; a scheduled rerun of an unchanged tree on a macOS runner would add cost and nothing else.
+    codex-binary-macos.yml: Its push-to-main leg runs the macOS Codex suites against every merge that can reach them, and ci-after-merge-alert.yml tells the author when it is red; a scheduled rerun of an unchanged tree on a macOS runner would add cost and nothing else.
     scripts-test.yml: Its push-to-main leg already runs fixtures against every commit that lands on main (and harness whenever the commit is in scope), which is what a canary would add.
 
 # The verdict engine (ci-steward verdicts, plan §4.4).
@@ -394,7 +394,7 @@ triage:
   #     accepting that it doubles detection latency.
   #
   #     40 hours of silence, against a nominal 24-hour gap (one cron a day since
-  #     DOR-5114, ledger 261123-195020): `evals.yml`'s daily cron is delivered a
+  #     DOR-5114, ledger 261123-195020): `check-evals.yml`'s daily cron is delivered a
   #     median 2.60 h, p90 5.61 h and at worst 11.88 h late, so two rounds can
   #     land about 36 hours apart without anything being wrong, and a tighter
   #     number would fire on throttling rather than on breakage. One whole

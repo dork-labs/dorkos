@@ -27,7 +27,7 @@ import {
 import type { CapabilityHandlerContext } from '../../capabilities/registry.js';
 import { registerPreGateRefusal } from '../../capabilities/pre-gate-refusals.js';
 import { applyMaxAgentChatsActionWrite, currentMaxAgentChats } from '../config-write.js';
-import { turnReadOutsideWords } from '../outside-words/outside-words-turn.js';
+import { recordMarkRefused, turnReadOutsideWords } from '../outside-words/outside-words-turn.js';
 import {
   MARKED_RAISE_REFUSAL,
   REASON_NOT_ONE_LINE,
@@ -79,7 +79,10 @@ function maxAgentChatsPreGate(input: unknown, turn: MaxAgentChatsTurn): string |
   if (hasHiddenCardCharacters(rawReason)) return REASON_NOT_ONE_LINE;
   const current = currentMaxAgentChats();
   if (!raisesMaxAgentChats(value, current)) return null;
-  if (turnReadOutsideWords(turn)) return MARKED_RAISE_REFUSAL;
+  if (turnReadOutsideWords(turn)) {
+    recordMarkRefused(turn, SET_MAX_AGENT_CHATS_ACTION, 'max-agent-chats');
+    return MARKED_RAISE_REFUSAL;
+  }
   if (reason === '') return RAISE_NEEDS_REASON;
   return before === current ? null : raiseNeedsBefore(current);
 }

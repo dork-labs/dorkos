@@ -88,7 +88,7 @@ on:
       - '.github/workflows/check-harness-windows.yml'
   # After merge, not in the queue (DOR-5130): this check is advisory, so a
   # queue run gated nothing and held a Windows runner per queue entry.
-  # after-merge-alert.yml tells the author when a merge breaks it on main.
+  # ci-after-merge-alert.yml tells the author when a merge breaks it on main.
   push:
     branches: [main]
     paths:
@@ -110,7 +110,7 @@ on:
   # Windows run a week, not a push trigger (a run per merge) and not a leg of a
   # canary (test.yml's runs once a day, and this header says why a
   # Windows leg never joins `test`). Monday 02:43 UTC, clear of the four
-  # canaries' :29/:33/:37/:41 at 00 UTC and codeql's Monday 06:30. A
+  # canaries' :29/:33/:37/:41 at 00 UTC and security-codeql's Monday 06:30. A
   # scheduled run reports on no PR and no queue build, so it blocks nothing;
   # it runs every suite, as a push to main does. The job reads no secrets.
   schedule:

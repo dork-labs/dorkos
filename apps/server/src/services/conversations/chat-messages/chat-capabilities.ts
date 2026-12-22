@@ -57,8 +57,8 @@ import {
   readChat,
   type ChatReadDeps,
 } from './chat-read.js';
-import { markCallerTurnOutsider } from '../../core/capabilities/mark-caller-turn.js';
-import { chatHoldsOutsideText } from '../../core/turn-power/chat-outside-words.js';
+import { markCallerTurnWithSources } from '../../core/capabilities/mark-caller-turn.js';
+import { chatHoldsOutsideText, chatReadSources } from '../../core/turn-power/chat-outside-words.js';
 import { viewReceivedMessageCapability } from './chat-received-message.js';
 
 declare module '../../core/capabilities/capability-definition.js' {
@@ -144,6 +144,9 @@ export const chatDomain: CapabilityDomain = {
         'Bridged direct chats and scheduled runs stay closed. ' +
         'An idle chat starts at once unless its agent is paused. A paused agent’s message ' +
         'is held, not lost, and runs once the agent is resumed. Do not resend it. ' +
+        'A message carries every source your chat ever read: the other chat may write back ' +
+        'without asking only to the one app all of it came from. Start new work in a fresh ' +
+        'chat; a long-lived one carries everything it ever read. ' +
         'Give a short `summary` (a few words) for ' +
         'the card the person sees. Use `replyTo` with a message id to answer a message another ' +
         'chat sent you. Their reply comes back as a new message in this chat. A queued result ' +
@@ -341,9 +344,9 @@ export const chatDomain: CapabilityDomain = {
         if (!caller) return NO_CHAT;
         return answer(async () => {
           const read = await readChat(requireChatDeps(deps).read, caller, input);
-          // Another chat's words, when that chat ever held outside text (DOR-3969).
-          if (input.include !== 'status' && chatHoldsOutsideText(input.chat)) {
-            markCallerTurnOutsider(context, { kind: 'chat' });
+          // Another chat's words carry where that chat's words came from (fewer-asks §8.2.1).
+          if (input.include !== 'status') {
+            markCallerTurnWithSources(context, chatReadSources(input.chat), 'chat.read');
           }
           return { ok: true as const, ...read };
         });
@@ -395,6 +398,10 @@ export const chatDomain: CapabilityDomain = {
       },
     }),
     // A script in a chat's own turn reads one message sent to it, with its sender (DOR-3040).
-    viewReceivedMessageCapability({ chatHoldsOutsideText, markCallerTurnOutsider }),
+    viewReceivedMessageCapability({
+      chatHoldsOutsideText,
+      chatReadSources,
+      markCallerTurnWithSources,
+    }),
   ],
 };

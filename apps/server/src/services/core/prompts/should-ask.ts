@@ -18,7 +18,8 @@
  * - the person turned the kind's switch on for C (`writes-back-store.ts`), which no agent can do;
  * - every turn the call names (its session, and the runtime principal's turn) is either unmarked
  *   or has every outsider mark explained by a recorded read of C: it started clean, it carries no
- *   room-turn note, its level is its own, and every source its reads recorded is C. A mark no read
+ *   room-turn note, its level is its own, and every source its reads recorded is C or one the owner
+ *   trusts for the writing agent at the time of the call (`source-blocks.ts`). A mark no read
  *   explains (one carried from another conversation, or a read that named no source) is recorded
  *   as an unknown source, so it asks (Security's ruling, Nov 19).
  *
@@ -43,7 +44,7 @@ import { PROMPT_KINDS, type PromptDecision, type PromptKindKey } from './prompt-
 import { sessionPath } from '@dorkos/shared/session-link';
 import type { ActivityService } from '../../record/activity/activity-service.js';
 import { turnReadOutsideWords } from '../turn-power/outsider-turn.js';
-import { everyMarkFrom } from '../turn-power/marks-from.js';
+import { markNotFrom, noteSameSourceDecline } from '../turn-power/marks-from.js';
 import type { ConnectorGateFacts } from './connector-gate-facts.js';
 import { writesBackSupported } from './writes-back-toolkits.js';
 import {
@@ -219,6 +220,8 @@ function isSameSourceKind(kind: string): kind is 'connector.write.marked-same-so
 
 /** Why a same-source write is allowed, or what keeps it asking. */
 function sameSourceWhy(facts: SameSourceWriteFacts): ShouldAskWhy {
+  // A reason an earlier call noted never rides a later card (spec §5.4).
+  if (facts.sessionId) noteSameSourceDecline(facts.sessionId, facts.action.id, undefined);
   const same = facts.sameSource;
   if (facts.action.id !== SAME_SOURCE_WRITE_ACTION) return 'not-this-kind';
   if (same?.classification !== 'write') return 'not-write-class';
@@ -235,12 +238,17 @@ function sameSourceWhy(facts: SameSourceWriteFacts): ShouldAskWhy {
   if (!turns.some((turn) => turnReadOutsideWords(turn.sessionId, turn.agentPath))) {
     return 'not-marked';
   }
-  const explained = turns.every(
-    (turn) =>
-      !turnReadOutsideWords(turn.sessionId, turn.agentPath) ||
-      everyMarkFrom(turn.sessionId, same.connectionId)
-  );
-  return explained ? 'only-this-app' : 'marked-by-something-else';
+  for (const turn of turns) {
+    if (!turnReadOutsideWords(turn.sessionId, turn.agentPath)) continue;
+    // A start a carried hold explains passes here alone (spec `fewer-asks` §8.2), and a source the
+    // owner trusts for this agent now passes beside C (§8.2.1 option 1).
+    const decline = markNotFrom(turn.sessionId, same.connectionId, true, turn.agentPath);
+    if (decline === undefined) continue;
+    // The failing check rides the card this call raises next, on its audit row (spec §5.4).
+    if (facts.sessionId) noteSameSourceDecline(facts.sessionId, facts.action.id, decline);
+    return 'marked-by-something-else';
+  }
+  return 'only-this-app';
 }
 
 /** Where the Activity line goes; wired at boot. */

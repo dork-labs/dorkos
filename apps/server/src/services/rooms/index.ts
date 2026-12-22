@@ -443,6 +443,11 @@ export function createRoomSubsystem(opts: {
    * counting turns or entries is not handed an introduction it did not ask for.
    */
   introduceAgents?: boolean;
+  /**
+   * Whether the owner made an agent, by its id (spec `fewer-asks` §7.3). The server's startup
+   * hands in the owner-made record's answer; absent, no agent counts.
+   */
+  isOwnerMadeAgent?: (agentId: string) => boolean;
   runtimePrincipalCurrent?: (proof: ServerPrincipalProof) => boolean;
   mirrorAccess?: RoomMirrorAccess;
   mirrorWrites?: RoomMirrorWritePolicy;
@@ -687,6 +692,7 @@ export function createRoomSubsystem(opts: {
     // server start.
     isRoomMuted: readRoomMuted,
     ...(opts.introduceAgents ? { introduceAgents: () => true } : {}),
+    ...(opts.isOwnerMadeAgent ? { isOwnerMadeAgent: opts.isOwnerMadeAgent } : {}),
   });
   // The last subsystem built owns the live awaiting-count watch (DOR-3236).
   stopAwaitingWatch?.();

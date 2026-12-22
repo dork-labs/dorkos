@@ -135,8 +135,15 @@ export const DORKBOT_AGENT_NAME = 'dorkbot';
  *
  * @param meshCore - MeshCore instance for DB sync
  * @param dorkHome - Resolved data directory path (`~/.dork/` in prod)
+ * @param onMinted - Told once, on a fresh install only, the id this call minted
+ *   and the folder it registered, after the sync (the owner-made record, spec
+ *   `fewer-asks` §7.3). An existing DorkBot was not minted here, so it is never told.
  */
-export async function ensureDorkBot(meshCore: MeshCore, dorkHome: string): Promise<void> {
+export async function ensureDorkBot(
+  meshCore: MeshCore,
+  dorkHome: string,
+  onMinted?: (agentId: string, folder: string) => void
+): Promise<void> {
   const dorkbotDir = path.join(dorkHome, 'agents', DORKBOT_AGENT_NAME);
   const existing = await readManifest(dorkbotDir);
 
@@ -235,5 +242,6 @@ export async function ensureDorkBot(meshCore: MeshCore, dorkHome: string): Promi
 
   // Sync to Mesh DB
   await meshCore.syncFromDisk(dorkbotDir);
+  onMinted?.(id, dorkbotDir);
   logger.info('[Mesh] Created DorkBot system agent at %s', dorkbotDir);
 }

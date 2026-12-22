@@ -14,6 +14,7 @@ import { getCloudLinkManager } from '../../../services/core/auth/cloud-link.js';
 import { defaultConfigPort } from '../../../services/core/auth/cloud-link/cloud-link-config.js';
 import { configManager } from '../../../services/core/config-manager.js';
 import { recordAudit } from '../../../services/record/audit/audit-trail.js';
+import { linkedOrLinking } from '../../../services/telemetry/forget/forget-install.js';
 import type { TelemetryDestinationStore } from '../../../services/telemetry/sink/destination-store.js';
 import {
   DestinationTestLimiter,
@@ -58,7 +59,7 @@ export function telemetryDestinationDepsFor(
     // "Forget this install" (DOR-5010) rides the destination doors' domain.
     telemetryForgetDeps: {
       dorkHome: resolveDorkHome(),
-      isLinked: () => getCloudLinkManager().isLinked(),
+      isLinked: () => linkedOrLinking(getCloudLinkManager()),
       // A key, a kept relink proof or a kept link name: each survives only a completed link.
       hasLinkHistory: () => {
         const cloud = defaultConfigPort();

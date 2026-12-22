@@ -119,8 +119,9 @@ check 'issues not opened by the bot, or with another title, are ignored' 'WITHIN
 fresh
 i 1 2026-11-25T12:00:00Z open 'main is red: Evals'
 i 2 2026-11-27T08:00:00Z 2026-11-27T09:00:00Z 'main is red: Evals (macOS)'
+i 3 2026-11-25T12:00:00Z open 'main is red: check-evals'
 d
-check 'the nightly Evals red stretch does not count; a look-alike title does' 'WITHIN 4.1 1 60' "$out"
+check 'the nightly evals red stretch does not count under either title; a look-alike does' 'WITHIN 4.1 1 60' "$out"
 fresh
 i 1 2026-11-25T12:00:00Z open 'main schedule is red: ci-steward'
 d

@@ -5,8 +5,10 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
+import { sessionMetadata } from '@dorkos/db';
 import {
   ceilingForContinuation,
+  chatRanBefore,
   lastTurnHeld,
   noteTurnHold,
   setContinuationHoldDb,
@@ -50,5 +52,22 @@ describe('the continuation hold', () => {
     noteTurnHold('chat-1', false);
     setContinuationHoldDb(db);
     expect(lastTurnHeld('chat-1')).toBe(false);
+  });
+
+  // Fewer asks §8.2: a chat's sources are known only for a history this process saw from birth.
+  it('reads a chat as having history unless it was born in this process with no turn', () => {
+    const db = createTestDb();
+    setContinuationHoldDb(db);
+    const born = (sessionId: string, createdAt: string) =>
+      db.insert(sessionMetadata).values({ sessionId, runtime: null, createdAt }).run();
+    born('born-here', new Date(Date.now() + 1000).toISOString());
+    born('born-before', '2020-01-01T00:00:00.000Z');
+    expect(chatRanBefore('born-here')).toBe(false);
+    expect(chatRanBefore('born-before')).toBe(true);
+    expect(chatRanBefore('no-row')).toBe(true);
+    noteTurnHold('born-here', false);
+    expect(chatRanBefore('born-here')).toBe(true);
+    db.$client.exec('DROP TABLE session_metadata');
+    expect(chatRanBefore('unreadable')).toBe(true);
   });
 });

@@ -3,7 +3,7 @@
 #
 #   scripts/rolling-bisect-next.sh <run-id>
 #
-# rolling-bisect.yml's `next` step (DOR-5122). A bisect run dispatched with the
+# ci-rolling-bisect.yml's `next` step (DOR-5122). A bisect run dispatched with the
 # workflow's own token wakes nothing when it finishes (GitHub starts no
 # workflow run for an event that token caused, dispatch excepted), and the
 # schedule that sweeps for one (#4906) had started 0 times by Dec 1. So the
@@ -47,7 +47,7 @@ BISECT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/rolling-bisect.sh
 OUT=${GITHUB_OUTPUT:-/dev/null}
 # One read a minute. 240 reads is about four hours: a 16-merge bisect of
 # browser-test (a probe of H plus 4 midpoints, 22-27 minutes each on Dec 1,
-# queue included) with up to 3 re-runs. rolling-bisect.yml's timeout is above it.
+# queue included) with up to 3 re-runs. ci-rolling-bisect.yml's timeout is above it.
 INTERVAL=${ROLLING_BISECT_INTERVAL:-60}
 POLLS=${ROLLING_BISECT_POLLS:-240}
 polls=0

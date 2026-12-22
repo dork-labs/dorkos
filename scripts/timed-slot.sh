@@ -21,7 +21,10 @@
 #                    request) already uploaded today's marker; or MAX_FAILED (3)
 #                    cron or backstop runs of it failed since today's slot, so
 #                    the next try is tomorrow's slot (a dispatch still runs at
-#                    once, and a failed dispatch does not count).
+#                    once, and a failed dispatch does not count). With SLOT_JOB
+#                    set, a failed run counts only when its job of that name
+#                    failed: daily-release.yml's `cut`, so a run that only
+#                    moved a release in flight never uses up the day's tries.
 #
 # A run proves "done" only through its own artifact, checked back to the run
 # that uploaded it: on main, from this repository, from this workflow file, by
@@ -79,15 +82,38 @@ due() {
     fi
   done
 
-  # GitHub's own count for each trigger (total_count), not one page of runs:
-  # a page holds at most 100, and failed dispatches share it.
   failed=0
-  for event in schedule workflow_run; do
-    count=$("$GH" api "repos/$REPO/actions/workflows/$wf/runs?created=%3E%3D$slot_at&status=failure&event=$event&per_page=1" \
-      --jq .total_count) || err "could not count failed runs of $wf"
-    [[ "$count" =~ ^[0-9]{1,9}$ ]] || err "unexpected failed-run count: $count"
-    failed=$((failed + 10#$count))
-  done
+  if [ -z "${SLOT_JOB:-}" ]; then
+    # GitHub's own count for each trigger (total_count), not one page of runs:
+    # a page holds at most 100, and failed dispatches share it.
+    for event in schedule workflow_run; do
+      count=$("$GH" api "repos/$REPO/actions/workflows/$wf/runs?created=%3E%3D$slot_at&status=failure&event=$event&per_page=1" \
+        --jq .total_count) || err "could not count failed runs of $wf"
+      [[ "$count" =~ ^[0-9]{1,9}$ ]] || err "unexpected failed-run count: $count"
+      failed=$((failed + 10#$count))
+    done
+  else
+    # SLOT_JOB: only a failed run whose job of that name failed tried the slot
+    # (daily-release.yml's `cut`; a run that only moved a release in flight
+    # did not). Reads the jobs of failed runs only, and stops at the cap.
+    [[ "$SLOT_JOB" =~ ^[A-Za-z0-9_-]+$ ]] || usage
+    local runs job
+    for event in schedule workflow_run; do
+      runs=$("$GH" api --paginate "repos/$REPO/actions/workflows/$wf/runs?created=%3E%3D$slot_at&status=failure&event=$event&per_page=100" \
+        --jq '.workflow_runs[].id') || err "could not list failed runs of $wf"
+      for id in $runs; do
+        [ "$failed" -lt "$MAX_FAILED" ] || break 2
+        [[ "$id" =~ ^[0-9]+$ ]] || err "unexpected run id: $id"
+        job=$("$GH" api "repos/$REPO/actions/runs/$id/jobs?filter=latest&per_page=100" \
+          --jq "any(.jobs[]; .name == \"$SLOT_JOB\" and .conclusion == \"failure\")") || err "could not read the jobs of run $id"
+        case "$job" in
+          true) failed=$((failed + 1)) ;;
+          false) ;;
+          *) err "unexpected jobs answer for run $id: $job" ;;
+        esac
+      done
+    done
+  fi
   if [ "$failed" -ge "$MAX_FAILED" ]; then
     echo "NOT_DUE $failed runs failed since today's $slot UTC slot; the next try is tomorrow's"
     return 0

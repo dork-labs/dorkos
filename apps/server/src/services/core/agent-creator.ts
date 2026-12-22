@@ -44,11 +44,12 @@ import { resolveAgentsDirectory } from '../../lib/agents-home.js';
 import { configManager } from './config-manager.js';
 import { logConfigWrite } from './operator/config-write.js';
 import { notifyAgentCreated } from './agent-created-hook.js';
+import { ownerMadeRecord, type OwnerMadeCreator } from './owner-made.js';
 import { ScaffoldLedger } from '../../lib/scaffold-ledger.js';
 import { logger } from '../../lib/logger.js';
 import { reportAgentCreated } from '../../lib/telemetry-events/product-events.js';
 import { stagePackageContents } from '../marketplace/lib/stage-package.js';
-import { creatorField } from '../heartbeats/reports-to.js';
+import { creatorField, currentCreatorAgentId } from '../heartbeats/reports-to.js';
 import { chooseHeartbeatTemplate, seedHeartbeatFile } from '../heartbeats/heartbeat-file.js';
 import { inspectTemplate, type TemplateGate } from './agent-templates/template-gate.js';
 import type { SyncFromDiskResult } from '@dorkos/mesh';
@@ -85,6 +86,21 @@ export interface AgentWorkspaceInternalOptions {
    * refused rather than let through.
    */
   templateGate?: TemplateGate;
+  /**
+   * The caller proved a person is making this agent (spec `fewer-asks` §7.3):
+   * only the create route sets it, past the person bar. Without it, the
+   * owner-made record hears only of an agent the audit scope names (the one
+   * running `create_agent`, or calling the route with its own token), never a
+   * person, so nothing is recorded for anyone else. A marketplace install
+   * records nothing either way.
+   */
+  madeByPerson?: true;
+  /**
+   * The caller checked that the creating agent's turn read nothing from outside
+   * the team (Security, spec `fewer-asks` §7.3). Without it an agent's creation
+   * is recorded for nobody: the agent is still made, but not as owner-made.
+   */
+  agentTurnClean?: true;
 }
 
 /** Error thrown when agent creation fails due to a known condition. */
@@ -666,6 +682,23 @@ export async function createAgentWorkspace(
 
     // Auto-set as default agent when current default doesn't exist
     await maybeSetDefaultAgent(opts.name);
+
+    // Only an agent minted here, never one adopted from a folder or a package:
+    // its id is the one this run just made, so no file could have named it.
+    const creatingAgent = currentCreatorAgentId();
+    const madeBy: OwnerMadeCreator | undefined = internal.madeByPerson
+      ? { kind: 'person' }
+      : creatingAgent && internal.agentTurnClean
+        ? { kind: 'agent', agentId: creatingAgent }
+        : undefined;
+    if (madeBy && !adoptedManifest && !internal.marketplace) {
+      // Never fails the creation: an agent left unrecorded is only not owner-made.
+      try {
+        ownerMadeRecord()?.recordCreation(manifest.id, madeBy, resolvedPath);
+      } catch (err) {
+        logger.warn('[agents] Could not record who made agent "%s": %s', manifest.id, String(err));
+      }
+    }
 
     // The agent-created seam: every creation path (HTTP routes, MCP
     // create_agent, marketplace agent install) funnels through this function,

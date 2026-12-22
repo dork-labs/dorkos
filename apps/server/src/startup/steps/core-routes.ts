@@ -57,7 +57,11 @@ import {
   createArrivalStep,
   createPermissionService,
   seedPersonSetOnBoot,
+  configTrustedSourceStore,
+  setTrustedSourceWrites,
 } from '../../services/core/permissions/index.js';
+import { ownerMadeRecord } from '../../services/core/owner-made.js';
+import { wireOutsideText } from './permissions/outside-text-wiring.js';
 import {
   setOnAgentCreated,
   type CreatedAgentInfo,
@@ -601,6 +605,24 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     personSet: personSetPermissions,
     levelReach: levelReachFor(db, configManager),
   });
+  // The owner's trusted sources (spec `fewer-asks` §7.2): written only by the person-only routes
+  // and the permission Undo, each change one history line and one audit row.
+  setTrustedSourceWrites({
+    store: configTrustedSourceStore(configManager),
+    activity: activityService,
+    audit: recordAudit,
+  });
+  // Outside text (spec `fewer-asks` §7.1): the person-only writes.
+  wireOutsideText({
+    config: configManager,
+    mesh: () => refs.meshCore,
+    registry: () => refs.capabilityRegistry,
+    observer: permissionObserver,
+    arrivals: arrivalRecord,
+    personSet: personSetPermissions,
+    activity: activityService,
+    audit: recordAudit,
+  });
   // The person-set floor is seeded once, on the first boot that has it, from
   // what each agent's file holds and what the history says a person set
   // (DOR-3107). Run by the caller once the capability registry is composed, so
@@ -633,11 +655,12 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
       })
       .catch(() => undefined);
   }
-  // An agent that leaves is forgotten by both records, so a later folder
-  // reusing its id is screened as the newcomer it is.
+  // An agent that leaves is forgotten by these records, so a later folder
+  // reusing its id is screened as the newcomer it is, and is not owner-made.
   refs.meshCore?.onUnregister((agentId) => {
     arrivalRecord.clear(agentId);
     void permissionObserver.forget(agentId);
+    ownerMadeRecord()?.forget(agentId);
   });
   deps.permissions = { permissions: permissionService };
   mountedRouters.push('permissions');

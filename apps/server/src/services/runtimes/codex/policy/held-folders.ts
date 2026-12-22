@@ -105,7 +105,7 @@ export async function codexHeldWrites(
   const heldWrites: CodexHeldWrites = {
     folders,
     holdNow,
-    record: (call, reason) => recordRuntimeRefusal('codex', actor, call, reason),
+    record: (call, reason) => recordRuntimeRefusal('codex', actor, call, reason, holdNow()),
   };
   watches.get(sessionId)?.();
   watches.delete(sessionId);

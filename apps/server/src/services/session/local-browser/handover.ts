@@ -300,8 +300,8 @@ export class BrowserHandover {
     const refusalIdentity = this.browser.refusalIdentity?.();
     const marked = await this.outsideTurn(sessionId);
     if (marked !== null && !(marked === 'read_outside_text' && (await refusedHere(this.browser))))
-      throw outsideTurnRefusal(marked);
-    requireRefusalIdentity(this.browser, marked, refusalIdentity);
+      throw outsideTurnRefusal(marked, sessionId);
+    requireRefusalIdentity(this.browser, marked, sessionId, refusalIdentity);
     this.refuseStopped(sessionId);
     refuseTaken(this.takenFrom);
     if (this.preparingHandoff || this.answeringHandoff)

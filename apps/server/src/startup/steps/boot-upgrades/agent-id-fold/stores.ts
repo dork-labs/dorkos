@@ -451,6 +451,10 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
     outcome: 'kept',
     why: "an agent computer's synced copy of an agent's facts (W11): named only by a minted id, which a fold never changes",
   },
+  'owner-made-agents.json': {
+    outcome: 'kept',
+    why: 'which agents the owner made (spec fewer-asks §7.3): keyed only by ids the creation pipeline minted, which a fold never changes; a folded agent never had an entry, so it and anything it made stay not owner-made',
+  },
 
   // Not keyed by agent id.
   '${channel}.json': notKeyed("a release build's channel stamp, read-only"),

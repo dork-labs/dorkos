@@ -41,6 +41,7 @@ export { PrivateSessionMessageRefusalError } from './refusal.js';
 import { PrivateSessionMessageRefusalError } from './refusal.js';
 import { privateSourceIdOf } from './source-types.js';
 import { privateQueueRowOf, quarantinePrivateRow } from './private-runs.js';
+import { recoverOpenReceipts } from './receipt-recovery.js';
 import { protectedRunOf, type saveProtectedRun } from './protected-starts.js';
 
 /** Durable private-source acceptance and exactly-once dispatch coordinator. */
@@ -494,40 +495,17 @@ export class PrivateSessionMessageAcceptanceService {
       .where(inArray(sessionMessageAcceptanceReceipts.state, ['dispatching', 'turn_started']))
       .all()
       .filter((row) => row.dispatchBootEpoch !== this.bootEpoch);
-    if (rows.length === 0) return 0;
-    return documentTransaction(this.db, (tx) => {
-      let changed = 0;
-      for (const row of rows) {
-        quarantinePrivateRow(this.queue, row.queueMessageId, tx);
-        requireSynchronous(
-          // A degraded boot may omit a fixed source: quarantine, never fabricating its authority.
-          this.adapters
-            .get(row.sourceKind)
-            ?.onOutcomeUnknown?.(
-              tx,
-              row,
-              'server_restarted_after_dispatch_claim',
-              this.now().toISOString()
-            )
-        );
-        changed += tx
-          .update(sessionMessageAcceptanceReceipts)
-          .set({
-            state: 'outcome_unknown',
-            cancellationCode: 'server_restarted_after_dispatch_claim',
-            settledAt: this.now().toISOString(),
-          })
-          .where(
-            and(
-              eq(sessionMessageAcceptanceReceipts.id, row.id),
-              inArray(sessionMessageAcceptanceReceipts.state, ['dispatching', 'turn_started'])
-            )
-          )
-          .run().changes;
-        this.protectedEndRun?.(row.queueMessageId, 'outcome_unknown');
-      }
-      return changed;
-    });
+    // One receipt per transaction, never thrown: this runs at boot (receipt-recovery.ts).
+    return recoverOpenReceipts(
+      {
+        transact: (work) => documentTransaction(this.db, work),
+        queue: this.queue,
+        adapters: this.adapters,
+        now: this.now,
+        endRun: (runId, why) => this.protectedEndRun?.(runId, why),
+      },
+      rows
+    );
   }
 
   /** Find a receipt by the run (or, from an earlier version, the queue row) it names. */

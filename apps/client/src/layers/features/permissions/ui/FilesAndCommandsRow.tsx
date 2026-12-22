@@ -105,7 +105,16 @@ export function AgentFilesAndCommandsRow({
             }}
           >
             {CANONICAL_TRUST_STOPS.map((mode) => (
-              <SegmentedControlItem key={mode.id} value={mode.id} aria-label={mode.label}>
+              <SegmentedControlItem
+                key={mode.id}
+                value={mode.id}
+                aria-label={mode.label}
+                // The shown stop is already checked, so picking it fires no change. While it is
+                // inherited, picking it pins it as this agent's own (DOR-5746).
+                onClick={() => {
+                  if (!own && mode.id === shown) save(shown);
+                }}
+              >
                 <TrustModeIcon descriptor={mode} className="size-(--size-icon-xs) shrink-0" />
                 <span className="truncate">{mode.label}</span>
               </SegmentedControlItem>

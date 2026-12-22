@@ -67,7 +67,11 @@ describe('the account-link row', () => {
   it('shows off and can’t be turned on under a kill switch, even with a stored yes', async () => {
     renderRow({ ...SHARING, linkAnalyticsToAccount: true }, true);
     const toggle = await linkSwitch();
-    await screen.findByText('Telemetry is turned off on this computer.');
+    // The reason is the tab's top line, which the switch points at; the row adds none (DOR-5745).
+    await waitFor(() =>
+      expect(toggle.getAttribute('aria-describedby')).toContain('privacy-kill-switch-line')
+    );
+    expect(screen.queryByText(/Telemetry is turned off/)).not.toBeInTheDocument();
     expect(toggle).not.toBeChecked();
     expect(toggle).toBeDisabled();
   });
@@ -90,5 +94,14 @@ describe('the account-link row', () => {
     await screen.findByText('Turn on feature-usage events to use this.');
     expect(toggle).not.toBeChecked();
     expect(toggle).toBeDisabled();
+  });
+
+  it('indents one level in, below the card’s own padding on its direct child (DOR-5745)', async () => {
+    renderRow(SHARING);
+    const indented = (await linkSwitch()).closest('.pl-4');
+    // The card's `[&>*]:px-4` beats a padding on the row's root, so the indent must sit inside it.
+    // Fails if the indent is missing or put on the root.
+    expect(indented).not.toBeNull();
+    expect(indented!.parentElement!.className).not.toMatch(/\bp[lx]?-/);
   });
 });

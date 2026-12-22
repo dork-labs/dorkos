@@ -30,6 +30,7 @@ import {
 } from '../../services/core/turn-power/turn-levels.js';
 import {
   chatReadOutsideWords,
+  recordMarkRefused,
   sendingChatHolds,
 } from '../../services/core/turn-power/chat-outside-words.js';
 import { marksForTurn } from '../../services/core/turn-power/turn-marks.js';
@@ -59,6 +60,7 @@ export const startServices: StartServices = {
   lastTurnLevelOf: (...args) => lastTurnLevelOf(...args),
   markedBoundOf: (...args) => markedBoundOf(...args),
   chatReadOutsideWords: (...args) => chatReadOutsideWords(...args),
+  recordMarkRefused: (...args) => recordMarkRefused(...args),
   sendingChatHolds: (...args) => sendingChatHolds(...args),
   marksForTurn: (...args) => marksForTurn(...args),
   isInsideRoomsDir: (...args) => isInsideRoomsDir(...args),

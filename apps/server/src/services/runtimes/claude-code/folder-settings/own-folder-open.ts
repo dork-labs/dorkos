@@ -6,11 +6,14 @@
  * rules on its own folder only got in the way of an agent that follows them
  * (Bash was never covered). So the folder opens when ALL of these hold:
  *
- * - the agent's OWN Files & commands level is Full (`readAgentExecutionDefaults`,
+ * - the agent's Files & commands level is Full: its own (`readAgentExecutionDefaults`,
  *   read through the permission gate, which never lets an agent's own file rise
- *   past what a person set). Full inherited from a preset or the global default
- *   does not count (PM, #3319), and neither does a mode a `session_start` caller
- *   or a chat picked for one session;
+ *   past what a person set), or with none of its own the one it inherits from
+ *   its runtime or the global default a preset sets (Dorian, DOR-5746; #3319
+ *   counted only its own). An inherited level counts only when `agentInheritsLevel`
+ *   confirms it: an unscreened arrival, or a file that can't be read, never
+ *   opens on one. A mode a
+ *   `session_start` caller or a chat picked for one session never counts;
  * - this turn also runs at Full, its ceiling applied;
  * - it carries no mark that holds (`marksHold`) and no ceiling: a turn that read
  *   outside words keeps today's denies. A mark no longer lowers a turn's level
@@ -46,6 +49,7 @@ import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { marksOf } from '../../../core/turn-power/turn-levels.js';
 import { marksHold } from '../../../core/turn-power/turn-marks.js';
 import {
+  agentInheritsLevel,
   readAgentExecutionDefaults,
   resolveUnattendedPermissionMode,
 } from '../../../session/resolution/resolve-session-defaults.js';
@@ -94,8 +98,9 @@ export async function resolveOwnFolderOpen(turn: OwnFolderTurn): Promise<boolean
     agentMode: (filesAndCommands) =>
       resolveUnattendedPermissionMode({
         capabilities: 'capabilities' in turn ? turn.capabilities : CLAUDE_CODE_CAPABILITIES,
-        agent: { filesAndCommands },
+        ...(filesAndCommands ? { agent: { filesAndCommands } } : {}),
       }),
+    inherits: agentInheritsLevel,
   });
 }
 
@@ -104,7 +109,7 @@ export async function resolveOwnFolderOpen(turn: OwnFolderTurn): Promise<boolean
  * edit and what stays held back.
  */
 export const OWN_FOLDER_BLOCK = `<own_folder>
-A person set you to Full autonomy, so you may edit your own folder's setup with any tool: .claude/
+Your level is Full autonomy, so you may edit your own folder's setup with any tool: .claude/
 (hooks, skills, rules, settings), .agents/ and .mcp.json. Each change you make there shows in Activity.
 Still held back: your .dork/agent.json, other agents' folders, DorkOS's config.json and approval
 records, host.key, tokens, Claude account files, and any file your folder links to from outside it.

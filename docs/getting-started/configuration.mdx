@@ -1238,6 +1238,8 @@ DorkOS keeps four more values here; leave them alone. `permissions.upgradeSweptV
 
 If DorkOS ever has to replace a damaged config file with a fresh one, it keeps your Careful preset, the areas and actions you set to Ask or Blocked, and any Files & commands stop you set to Ask or Act. A fresh file would otherwise start you on Trusted.
 
+`permissions.trustedSources` lists places you say only your team can write to, such as one connected account, a host or a folder. When an agent you made reads from one, its turn isn't marked as having read outside text, so it asks you less. The list starts empty. Only you can change it, and each change has an Undo in the permission history.
+
 Each agent's own differences live in its `.dork/agent.json`, under `permissions` (`areas`, `actions`, and its own `filesAndCommands` stop).
 
 ### Full autonomy

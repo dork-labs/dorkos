@@ -1,0 +1,129 @@
+name: ci-auto-revert
+
+# Reverts a merge that turned main red (DOR-5122, under DOR-5098; Dorian,
+# Nov 23: release fast, fix forward). Never the release commit.
+#
+# When a push-to-main workflow fails, scripts/auto-revert.sh decides:
+#   - first failure of the run: re-run the failed jobs once, so a flake never
+#     reverts anyone's work;
+#   - failed again, the same workflow was green on the parent commit, main has
+#     not moved on, and no revert is open: open a revert PR, which goes through
+#     the queue like any PR, with auto-merge on.
+# ci-after-merge-alert.yml has already told the author. The revert PR names them.
+#
+# SWITCHED OFF BY DEFAULT. The revert step runs only when the repo variable
+# AUTO_REVERT is `on`. It pushes with the merge-tail app token, because a
+# GITHUB_TOKEN push starts no workflows and the revert's required checks would
+# never run. Until AUTO_REVERT is on, the decision still runs and is logged.
+#
+# A rolling run (browser-test's or test's push run, one run for several merges)
+# is skipped here at every attempt, never re-run: a re-run of an old push run
+# joins its workflow's `gate` concurrency group, where it would cancel the pending
+# newest-main run or be cancelled by the next merge. ci-rolling-bisect.yml takes it
+# from its first failure, re-tests the failing head in a dispatched run of its
+# own, finds the first bad merge, and reverts it through the same
+# `scripts/auto-revert.sh revert` path, under the same AUTO_REVERT switch. The
+# full order, and the rolling list that must match ci-rolling-bisect.yml's
+# `workflows:`, are in the header of scripts/auto-revert.sh.
+#
+# A `workflow_run` workflow runs the default branch's copy, and both jobs check
+# out main, so a PR cannot change it. Nothing from the reverted commit runs.
+
+on:
+  workflow_run:
+    workflows:
+      [
+        scripts-test,
+        CLI Smoke Test,
+        desktop-smoke,
+        db-check,
+        browser-test,
+        lint,
+        credential-free-build,
+        docs-openapi-check,
+      ]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auto-revert-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+jobs:
+  decide:
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == github.event.repository.default_branch &&
+      contains(fromJSON('["failure","timed_out"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      # Only to re-run the failed jobs once.
+      actions: write
+    outputs:
+      decision: ${{ steps.decide.outputs.decision }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: scripts/auto-revert.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Decide
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          bash scripts/auto-revert.sh facts "$RUN_ID" >facts.json
+          cat facts.json
+          decision=$(bash scripts/auto-revert.sh decide facts.json)
+          echo "Decision: $decision"
+          echo "decision=$decision" >>"$GITHUB_OUTPUT"
+          if [ "$decision" = rerun ]; then
+            gh run rerun "$RUN_ID" --failed --repo "$REPO" || echo "::warning::could not re-run $RUN_ID"
+          fi
+
+  revert:
+    needs: decide
+    if: startsWith(needs.decide.outputs.decision, 'revert ') && vars.AUTO_REVERT == 'on'
+    runs-on: ubuntu-latest
+    # The merge-tail App key lives only in `automation`, which deploys main
+    # only (DOR-4030). A workflow_run run is main's copy on main, so it enters.
+    environment: automation
+    timeout-minutes: 10
+    steps:
+      - name: Mint the merge-tail app token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.MERGE_TAIL_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MERGE_TAIL_APP_PRIVATE_KEY }}
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 2
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Open the revert PR
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          DECISION: ${{ needs.decide.outputs.decision }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          read -r _ sha pr <<<"$DECISION"
+          bash scripts/auto-revert.sh revert "$sha" "$pr" "$WORKFLOW" "$RUN_URL"

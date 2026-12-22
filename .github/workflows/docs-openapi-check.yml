@@ -57,7 +57,7 @@ on:
   pull_request:
   merge_group:
   # After merge too (DOR-5130): the backstop for the queue's attested skip.
-  # after-merge-alert.yml tells the author of a merge that breaks this.
+  # ci-after-merge-alert.yml tells the author of a merge that breaks this.
   push:
     branches: [main]
 
@@ -84,7 +84,7 @@ jobs:
   # this same check already succeeded on the entry PR's current head
   # (scripts/attest-pr-check.sh, read from main). It caught no real failure in
   # 457 queue builds (week of Nov 16-22). Any doubt, error or missing run runs
-  # the real check. The push-to-main run plus after-merge-alert.yml are the
+  # the real check. The push-to-main run plus ci-after-merge-alert.yml are the
   # backstop for a two-PR clash. On every other event this job is skipped and
   # the heavy job runs as before.
   attest:

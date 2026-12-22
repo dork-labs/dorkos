@@ -115,7 +115,11 @@ import type { PermissionAreaId, PermissionSource } from '@dorkos/shared/permissi
 
 import { isTrustedCaller } from './trusted-caller.js';
 import { nobodyToAskMessage, turnHasNobodyToAsk } from '../turn-power/full-autonomy.js';
-import { turnReadOutsideWords } from '../turn-power/outsider-turn.js';
+import {
+  recordMarkCard,
+  recordMarkRefused,
+  turnReadOutsideWords,
+} from '../turn-power/outsider-turn.js';
 import { withOutsideWordsNote } from '../approvals/notes/outside-words.js';
 import { cardNotesOutsideWords } from './marked-turn-holds.js';
 import { blockedLimitMessage } from './blocked-limit-message.js';
@@ -893,10 +897,15 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
    * that to the in-session hold. `awaiting_decision` echoes an existing approval
    * and is built inline below, so the compiler now keeps the two apart.
    */
+  // A card the turn's mark raised, recorded with the reads that caused it (spec `fewer-asks` §5.2).
+  const markTurn = { sessionId: requestingSession?.sessionId, agentPath: identity?.agentPath };
+  const markCaused =
+    permission?.forOutsideWords === true || serviceAction?.keptCardBecause === 'outside-words';
   const ask = (reason: FreshAskReason, note?: string): TierEnforcementDecision => {
     // A turn nobody is watching (a scheduled run, an automatic carry-over) fails
     // at once with a reason instead of raising a card nobody can answer (DOR-3394).
     if (turnHasNobodyToAsk(requestingSession?.sessionId)) {
+      if (markCaused) recordMarkRefused(markTurn, action.id, 'unattended');
       return refuse('enforcement_unavailable', nobodyToAskMessage(action.title, permission));
     }
     // A request past Blocked is rate-limited from the approvals store BEFORE
@@ -922,6 +931,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
           { approvable: false, ...('approvalId' in limit ? { approvalId: limit.approvalId } : {}) }
         );
         audit({ action, ...attributed, decision: { outcome: 'denied', payload } });
+        if (markCaused) recordMarkRefused(markTurn, action.id, 'card-limit');
         return { outcome: 'denied', payload };
       }
     }
@@ -964,6 +974,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
       throw err;
     }
     noteConfigPatchCard(ticket.approvalId, action.id, input);
+    if (markCaused) recordMarkCard(markTurn, action.id, ticket.approvalId);
     const payload: ApprovalRequiredPayload = {
       status: 'approval_required',
       capabilityId: action.id,

@@ -146,10 +146,13 @@
       "actions": {},
       "areas": {}
     },
+    "outsideText": "ask",
     "preset": "trusted",
     "refusedFolderAllows": [],
     "sharedAppsAppliedAt": null,
     "sharedAtUpgrade": [],
+    "strangerTurns": "ask",
+    "trustedSources": [],
     "trustedStoresAppliedAt": null,
     "upgradeSweptVersion": null
   },

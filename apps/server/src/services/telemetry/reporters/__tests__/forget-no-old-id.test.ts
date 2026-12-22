@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { INSTANCE_ID_FILENAME } from '../../../../lib/instance-id.js';
 import {
   getOrCreateTelemetryId,
-  markTelemetryIdLinked,
+  completeAccountLink,
   resetTelemetryIdForTests,
   rotateTelemetryId,
 } from '../../../../lib/identity/telemetry-id.js';
@@ -101,7 +101,7 @@ describe('after the usage-data id changes', () => {
       flushIntervalMs: 3_600_000,
     });
     // The account link carried the seeded id (DOR-5723).
-    await markTelemetryIdLinked(dorkHome, INSTALL_ID);
+    await completeAccountLink(dorkHome, INSTALL_ID);
     // Sent before the forget, under the seeded id (the install id), and its
     // group identified for today.
     reportUsageEvent({ event: 'session_created', properties: { runtime: 'codex' } });
@@ -117,7 +117,7 @@ describe('after the usage-data id changes', () => {
     expect(deliver).not.toHaveBeenCalled();
 
     // A fresh link carries the new id; only then may it join the account.
-    await markTelemetryIdLinked(dorkHome, current);
+    await completeAccountLink(dorkHome, current);
     reportUsageEvent({ event: 'session_created', properties: { runtime: 'opencode' } });
     await flushUsageEvents();
     expect(sent().map((e) => e.event)).toEqual(['session_created', '$groupidentify']);

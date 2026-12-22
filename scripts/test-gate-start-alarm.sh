@@ -15,7 +15,8 @@ check() { # name, expected, actual
 }
 
 # The stub answers each endpoint from a file in $FX. A URL matching the pattern
-# in $FX/broken fails, as GitHub would. The startup_failure list must be asked
+# in $FX/broken fails, as GitHub would. With $FX/short, the first runs-by-sha
+# read answers an empty list, as one did on Dec 22 (#5982). The startup_failure list must be asked
 # for with a created filter: without it the check reads every run ever made.
 cat >"$tmp/gh" <<'STUB'
 #!/usr/bin/env bash
@@ -33,10 +34,20 @@ case "$url" in
   *status=startup_failure*) [[ "$url" == *"created=>="* ]] || exit 1; f=failed ;;
   *status=queued*) f=queued ;;
   */pulls\?*) f=pulls ;;
-  */pulls/*) f=pr ;;
+  */pulls/*) f=pr
+    if [ -f "$fx/pr-1.json" ]; then # successive reads answer pr-1, pr-2, ...; the last repeats
+      n=$(( $(cat "$fx/pr-n" 2>/dev/null || echo 0) + 1 )); echo "$n" >"$fx/pr-n"
+      while [ "$n" -gt 1 ] && [ ! -f "$fx/pr-$n.json" ]; do n=$((n - 1)); done
+      f=pr-$n
+    fi ;;
   */activity\?*) f=activity ;;
+  */commits/*/check-runs*) s=${url#*/commits/}; s=${s%%/*}; f=check-runs-$s
+    [ -f "$fx/$f.json" ] || { echo '{"check_runs": []}' >"$fx/$f.json"; } ;;
   */commits/*) f=commit ;;
-  *head_sha=*) s=${url#*head_sha=}; s=${s%%&*}; f=head-runs; [ -f "$fx/head-runs-$s.json" ] && f=head-runs-$s ;;
+  *branch=*) f=branch-runs ;;
+  *head_sha=*)
+    s=${url#*head_sha=}; s=${s%%&*}; f=head-runs; [ -f "$fx/head-runs-$s.json" ] && f=head-runs-$s
+    if [ -f "$fx/short" ] && [ ! -f "$fx/short-done" ]; then touch "$fx/short-done"; f=no-runs; fi ;;
   *) echo "unexpected $url" >&2; exit 1 ;;
 esac
 if [ -n "$jqexpr" ]; then jq -r "$jqexpr" "$fx/$f.json"; else cat "$fx/$f.json"; fi
@@ -56,6 +67,8 @@ reset() {
   mkdir -p "$tmp/fx"
   echo '{"workflow_runs": []}' >"$tmp/fx/failed.json"
   echo '{"workflow_runs": []}' >"$tmp/fx/queued.json"
+  echo '{"total_count": 0, "workflow_runs": []}' >"$tmp/fx/no-runs.json"
+  echo '{"total_count": 0, "workflow_runs": []}' >"$tmp/fx/branch-runs.json"
   echo "[{\"number\": 12, \"head\": {\"repo\": {\"full_name\": \"$REPO\"}}}]" >"$tmp/fx/pulls.json"
   echo "{\"head\": {\"sha\": \"$SHA\", \"ref\": \"fix/thing\"}, \"mergeable_state\": \"clean\"}" >"$tmp/fx/pr.json"
   pushed_at 30
@@ -64,9 +77,9 @@ reset() {
 }
 pushed_at() { echo "[{\"after\": \"$SHA\", \"timestamp\": \"$(at "$1")\"}]" >"$tmp/fx/activity.json"; }
 ran() { # names json array [, conclusion]
-  jq -n --argjson names "$1" --arg c "${2:-success}" '{workflow_runs: [$names[] | {name: ., conclusion: $c}]}' >"$tmp/fx/head-runs.json"
+  jq -n --argjson names "$1" --arg c "${2:-success}" '{total_count: ($names | length), workflow_runs: [$names[] | {name: ., conclusion: $c}]}' >"$tmp/fx/head-runs.json"
 }
-run() { out=$(FX=$tmp/fx GH=$tmp/gh NOW=${1:-$T0} bash "$alarm" "$REPO" 2>&1); rc=$?; }
+run() { out=$(FX=$tmp/fx GH=$tmp/gh NOW=${1:-$T0} RECHECK_SEC=0 MERGEABLE_WAIT=0 bash "$alarm" "$REPO" 2>&1); rc=$?; }
 
 reset
 run
@@ -217,6 +230,126 @@ ran "$GATES" startup_failure
 run
 check 'the old head counts as alerted even with startup_failure runs; the new head only startup_failure: never ran, no heal' \
   '1|never ran: #12 at aaaaaaa has no run of pr-gates, not-held, release-window' "$rc|$out"
+
+# Short reads (Dec 22, #5982: at 14:17Z a read by sha saw none of the three
+# gates that had started at 13:34Z). A head that seems to miss a gate is read
+# again by sha and by branch; a gate any read saw counts; a cut-off list is exit 2.
+reset
+touch "$tmp/fx/short"
+run
+check 'a first read that comes back empty, then full: not named' '0|' "$rc|$out"
+
+reset
+ran '[]'
+jq -n --arg sha "$SHA" --argjson names "$GATES" \
+  '{total_count: 4, workflow_runs: ([$names[] | {name: ., head_sha: $sha, conclusion: "success"}]
+    + [{name: "pr-gates", head_sha: "other", conclusion: "success"}])}' >"$tmp/fx/branch-runs.json"
+run
+check 'reads by sha see nothing but the branch read sees every gate: not named' '0|' "$rc|$out"
+
+reset
+ran '[]'
+jq -n '{total_count: 3, workflow_runs: [{name: "pr-gates", head_sha: "other", conclusion: "success"}]}' >"$tmp/fx/branch-runs.json"
+run
+check 'the branch read sees gates only on another sha: still named' \
+  '1|never ran: #12 at aaaaaaa has no run of pr-gates, not-held, release-window' "$rc|$out"
+
+reset
+jq -n '{total_count: 5, workflow_runs: [{name: "pr-gates", conclusion: "success"}]}' >"$tmp/fx/head-runs.json"
+run
+never=no; [[ "$out" == *"never ran"* ]] && never=yes
+check 'a run list shorter than its total_count: exit 2, not never ran' '2|no' "$rc|$never"
+
+reset
+ran '["pr-gates"]'
+echo '*branch=*' >"$tmp/fx/broken"
+run
+check 'GitHub unreadable at the branch recheck: exit 2' 2 "$rc"
+
+# Dec 22, #5982: the runs list missed gates whose runs existed. A gate counts if a run of it exists
+# in any status but startup_failure, or, when the runs list lacks it, a GitHub Actions check-run.
+queued_runs() { # names json array: runs created but still queued (no conclusion yet)
+  jq -n --argjson names "$1" '{workflow_runs: [$names[] | {name: ., status: "queued", conclusion: null}]}' >"$tmp/fx/head-runs.json"
+}
+checks() { # sha, names json array [, app slug] [, conclusion]
+  jq -n --argjson names "$2" --arg app "${3:-github-actions}" --arg c "${4:-success}" \
+    '{check_runs: [$names[] | {name: ., status: "completed", conclusion: $c, app: {slug: $app}}]}' >"$tmp/fx/check-runs-$1.json"
+}
+
+reset
+queued_runs "$GATES"
+run
+check 'gate runs created but queued (for 30 min, say) are started, not never-ran' '0|' "$rc|$out"
+
+reset
+ran '["release-window"]'
+checks "$SHA" '["pr-gates","not-held"]'
+run
+check 'gates the runs list misses but GitHub Actions check-runs show: not never-ran' '0|' "$rc|$out"
+
+reset
+ran '[]'
+checks "$SHA" '["pr-gates","not-held","release-window"]' some-other-app
+run
+check 'check-runs from another app do not count' \
+  '1|never ran: #12 at aaaaaaa has no run of pr-gates, not-held, release-window' "$rc|$out"
+
+reset
+ran '[]'
+checks "$SHA" '["pr-gates"]' github-actions startup_failure
+run
+check 'a check-run that failed to start does not count' \
+  '1|never ran: #12 at aaaaaaa has no run of pr-gates, not-held, release-window' "$rc|$out"
+
+reset
+ran '["release-window"]'
+checks "$SHA" '["pr-gates"]'
+run
+check 'a gate in neither list is still named' '1|never ran: #12 at aaaaaaa has no run of not-held' "$rc|$out"
+
+reset
+ran "$GATES"
+echo '*/check-runs*' >"$tmp/fx/broken"
+run
+check 'every gate in the runs list: check-runs are not read at all' '0|' "$rc|$out"
+
+reset
+ran '[]'
+echo '*/check-runs*' >"$tmp/fx/broken"
+run
+check 'check-runs unreadable when needed: exit 2, never all clear' 2 "$rc"
+
+# Mergeability is worked out on demand: a first read of "unknown" is asked again (#5977, Dec 22).
+prstate() { echo "{\"head\": {\"sha\": \"$SHA\", \"ref\": \"fix/thing\"}, \"mergeable_state\": $2}" >"$tmp/fx/pr-$1.json"; }
+reset
+ran '[]'
+prstate 1 '"unknown"'
+prstate 2 '"dirty"'
+run
+check 'unknown, then dirty on the second read: a conflict, not judged' '0|' "$rc|$out"
+
+reset
+ran '[]'
+prstate 1 null
+prstate 2 '"unknown"'
+prstate 3 '"clean"'
+run
+check 'null, unknown, then clean: judged as usual' \
+  '1|never ran: #12 at aaaaaaa has no run of pr-gates, not-held, release-window' "$rc|$out"
+
+reset
+ran '[]'
+prstate 1 '"unknown"'
+run
+check 'still unknown after three reads: judged, and the line says the conflict state is unknown' \
+  '1|never ran: #12 at aaaaaaa has no run of pr-gates, not-held, release-window (GitHub has not said whether it conflicts with main)' "$rc|$out"
+check '... asked exactly three times' 3 "$(cat "$tmp/fx/pr-n")"
+
+reset
+ran "$GATES"
+prstate 1 '"unknown"'
+run
+check 'unknown but every gate ran: silent' '0|' "$rc|$out"
 
 for endpoint in '*status=startup_failure*' '*status=queued*' '*/pulls\?*' '*/pulls/12' '*/activity\?*' '*head_sha=*'; do
   reset

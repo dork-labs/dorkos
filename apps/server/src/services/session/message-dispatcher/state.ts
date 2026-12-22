@@ -14,11 +14,15 @@ import type {
   TurnPermissionCeiling,
 } from '@dorkos/shared/agent-runtime';
 import type { TriggerTurnDeps } from '../trigger-turn.js';
+import type { CarriedHoldRead } from '@dorkos/shared/computer-records';
+import { isExtensionClientId } from '@dorkos/shared/extension-id';
 import { isChatClientId } from '@dorkos/shared/chat-client-id';
 import { limitsKeyOf } from '../turn-port/launch-gate.js';
+import { primaryOf } from '../resolution/session-key-registry.js';
 import { logger } from '../../../lib/logger.js';
 import type {
   DispatchLifecycleEvent,
+  DispatchPlan,
   InFlightTurn,
   PendingAgentCompaction,
   PendingDispatch,
@@ -96,8 +100,11 @@ export function setQueuedChatCeilingResolver(
   queuedChatCeiling = resolver;
 }
 
-/** Whether a chat-sent queue row carries its sender's network hold on (DOR-3561). */
-export type QueuedChatHoldResolver = (messageId: string) => boolean;
+/**
+ * Whether a chat-sent queue row carries its sender's network hold on (DOR-3561), and the sources
+ * it names when they were recorded (spec `fewer-asks` §8.2).
+ */
+export type QueuedChatHoldResolver = (messageId: string) => CarriedHoldRead;
 
 let queuedChatHold: QueuedChatHoldResolver | undefined;
 
@@ -118,9 +125,65 @@ export function setQueuedChatHoldResolver(resolver: QueuedChatHoldResolver | und
  * @param messageId - The row's id.
  */
 export function launchCarriesHold(clientId: string, messageId: string): boolean {
+  return launchCarriedHold(clientId, messageId) !== false;
+}
+
+/**
+ * {@link launchCarriesHold}, with the sources the hold names when every carrying row recorded
+ * them (spec `fewer-asks` §8.2). A row that cannot be found carries a hold with none.
+ *
+ * @param clientId - Who queued the row.
+ * @param messageId - The row's id.
+ */
+function launchCarriedHold(clientId: string, messageId: string): CarriedHoldRead {
   if (!isChatClientId(clientId)) return false;
   const key = limitsKeyOf(messageId);
-  return key === null || queuedChatHold?.(key) === true;
+  return key === null ? true : (queuedChatHold?.(key) ?? false);
+}
+
+/**
+ * Notes, for the turn seam, what a launching message's carried hold read from (spec `fewer-asks`
+ * §8.2), by the id the runtime gets. Wired by the space side (`carried-sources.ts`); unwired, no
+ * launch is found explained and every carried hold keeps its card.
+ */
+export type CarriedLaunchNote = (
+  runtimeMessageId: string,
+  chat: string,
+  read: CarriedHoldRead,
+  besideHold: boolean
+) => void;
+
+let carriedLaunchNote: CarriedLaunchNote | undefined;
+
+/**
+ * Wire (or clear) where a launch's carried hold is noted.
+ *
+ * @param note - Notes a launch's carried hold; `undefined` clears it.
+ */
+export function setCarriedLaunchNote(note: CarriedLaunchNote | undefined): void {
+  carriedLaunchNote = note;
+}
+
+/**
+ * Note, for the turn seam, what a launching message's carried hold read from (spec `fewer-asks`
+ * §8.2), by the id the runtime gets: the one place a start can be found explained by a carried
+ * hold. Anything else that marks the same launch leaves it unexplained. Answers whether the
+ * launch carries a hold ({@link launchCarriesHold}), so the rows are read once.
+ *
+ * @param runtimeMessageId - The id the launching turn is sent with.
+ * @param plan - The launching message.
+ * @param keptOutsider - Whether the row kept a hold of its own (DOR-4350).
+ */
+export function noteLaunchCarriedHold(
+  runtimeMessageId: string,
+  plan: Pick<DispatchPlan, 'clientId' | 'messageId' | 'sessionId' | 'turn'>,
+  keptOutsider: boolean
+): boolean {
+  const besideHold =
+    keptOutsider || plan.turn.carriedMarks?.outsider === true || isExtensionClientId(plan.clientId);
+  const read = launchCarriedHold(plan.clientId, plan.messageId);
+  carriedLaunchNote?.(runtimeMessageId, primaryOf(plan.sessionId), read, besideHold);
+  return read !== false;
 }
 
 /** Whether a chat-sent queue row carries its sender's outside words on (DOR-4029). */

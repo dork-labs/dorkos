@@ -99,8 +99,8 @@ tracked:
     definition: >-
       Median minutes between consecutive `schedule` starts of this repository's
       sub-hourly cron workflows (queue-reentry, review-redispatch,
-      release-window-refresh, rolling-bisect, red-budget, release-watch,
-      main-red-alarm), over 7 days, from `gh run list -e schedule`
+      release-window-refresh, ci-rolling-bisect, red-budget, release-watch,
+      ci-main-red-alarm), over 7 days, from `gh run list -e schedule`
       (ledger 261206-030000). Read by hand; not computed by the daily
       collector.
   - id: tracked.dependabot-repair-runs
@@ -408,7 +408,7 @@ tracked:
     unit: count
     definition: >-
       Timed runs that did not happen in time, over the window: each day's
-      daily-release slot (12:07 UTC) and daily-sweep slot (17:13 UTC) with no
+      daily-release slot (12:07 UTC) and review-daily-sweep slot (17:13 UTC) with no
       run of its plan or sweep job starting within 30 minutes, plus each failed
       claude-code-review run on an open PR's head with no review-redispatch
       scan starting within 15 minutes after its retry rung passed. Read from
@@ -427,7 +427,7 @@ tracked:
   - id: tracked.bisect-no-base
     unit: count
     definition: >-
-      rolling-bisect answers of `inconclusive no-green-run-before` while some
+      ci-rolling-bisect answers of `inconclusive no-green-run-before` while some
       push run of the same workflow before the failure, among the 100 newest,
       passed every job of one of the failing job families, in the window. Read
       by hand from the bisect notes on the after-merge-failure issues and the
@@ -436,19 +436,19 @@ tracked:
     unit: count
     definition: >-
       Bisect runs of a rolling workflow (titled "bisect <sha> for run <id>")
-      that finished and had no rolling-bisect decision after them within 30
+      that finished and had no ci-rolling-bisect decision after them within 30
       minutes, in the window. Read by hand from the bisect runs and
-      rolling-bisect's runs (ledger 261201-170000); not computed by the daily
+      ci-rolling-bisect's runs (ledger 261201-170000); not computed by the daily
       collector.
   - id: tracked.bisect-probe-to-next
     unit: minutes
     definition: >-
       Per bisect run of a rolling workflow (titled "bisect <sha> for run <id>")
       that finished while its bisect was still open, minutes from its
-      completion to the start of the rolling-bisect decision after it (the next
+      completion to the start of the ci-rolling-bisect decision after it (the next
       dispatch, re-run or verdict); the window's max. A bisect run with no
       decision after it counts until the window's end. Read by hand from the
-      bisect runs and rolling-bisect's `next` logs (ledger 261201-184455); not
+      bisect runs and ci-rolling-bisect's `next` logs (ledger 261201-184455); not
       computed by the daily collector.
   - id: tracked.dead-queue-builds
     unit: ratio
@@ -523,6 +523,40 @@ tracked:
       opened, instead of a pre-open read marker (dorkos-security-read) in the
       body. Read by hand from the PRs' files and comments (ledger
       261216-180000); not computed by the daily collector.
+  - id: tracked.release-hand-dispatches
+    unit: count
+    definition: >-
+      Per daily release, the workflow_dispatch runs of daily-release.yml
+      between its cut and its back-merge PR opening, over the window's
+      releases; the verdict reads the worst one. Read by hand from
+      `gh run list -w daily-release.yml` (ledgers 261220-024500 and
+      261219-120000); not computed by the daily collector.
+  - id: tracked.backmerge-deprecated-removal-reds
+    unit: count
+    definition: >-
+      Release back-merge PRs (release-backmerge/vX.Y.Z) over the window whose
+      lint job went red on `dorkos/deprecated-removal`: a marker due at the
+      new VERSION. Read by hand from the back-merge PRs' lint runs (ledger
+      261219-183000); not computed by the daily collector.
+  - id: tracked.release-pr-merge-to-tag-minutes
+    unit: minutes
+    definition: >-
+      Per daily release, the time from its release PR (release-commit/vX.Y.Z)
+      merging to tag vX.Y.Z being created, over the window's releases; the
+      verdict reads the worst one. Read by hand from the release PR's
+      merged_at and the tag's commit time (ledger 261219-200000); not computed
+      by the daily collector.
+  - id: tracked.release-postpub-verdict-minutes
+    unit: minutes
+    definition: >-
+      Per published release, minutes from its GitHub release's published_at
+      to the first release-postpub PASS or FAIL comment (marker
+      `dorkos-postpub v1`) on its release-ok issue, with no hand run of
+      postpub.sh or hand dispatch of release-postpub.yml; the verdict reads the
+      worst one. A release with no such comment within 24 hours counts as
+      1440. Read by hand from the release-ok issues and `gh run list -w
+      release-postpub.yml` (ledger 261221-192745); not computed by the daily
+      collector.
 
 slo_metrics:
   - headroom

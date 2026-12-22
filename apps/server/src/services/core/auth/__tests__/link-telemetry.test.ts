@@ -2,7 +2,16 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { isAnalyticsLinkedToAccount, resolveLinkTelemetryInstanceId } from '../link-telemetry.js';
+import {
+  completeAccountLink,
+  isAnalyticsLinkedToAccount,
+  resolveLinkTelemetryInstanceId,
+} from '../link-telemetry.js';
+import {
+  getOrCreateTelemetryId,
+  telemetryIdLinkedAs,
+  telemetryIdWasLinked,
+} from '../../../../lib/identity/telemetry-id.js';
 // On-disk file name; part of the contract, so spelled out here.
 const TELEMETRY_ID_FILENAME = 'telemetry-id';
 
@@ -66,6 +75,64 @@ describe('resolveLinkTelemetryInstanceId', () => {
       env: { DORKOS_TELEMETRY_DISABLED: 'true' },
     });
     expect(id).toBeUndefined();
+  });
+});
+
+describe('the linked marker waits for the key save (DOR-5745)', () => {
+  const startLink = (dorkHome: string, linkAnalyticsToAccount = true) =>
+    resolveLinkTelemetryInstanceId({ linkAnalyticsToAccount, dorkHome, env: {} });
+
+  it('a link started and cancelled marks nothing; one that completes marks its id', async () => {
+    const dorkHome = makeDorkHome();
+    created.push(dorkHome);
+    const id = (await startLink(dorkHome))!;
+    // Cancelled: the key is never saved. Fails if the marker is written at the start.
+    expect(await telemetryIdLinkedAs(dorkHome, id)).toBe(false);
+    expect(fs.existsSync(path.join(dorkHome, 'telemetry-id.linked'))).toBe(false);
+
+    const again = await startLink(dorkHome);
+    await completeAccountLink(dorkHome, again);
+    expect(await telemetryIdLinkedAs(dorkHome, id)).toBe(true);
+  });
+
+  it('marks only the id the saved link itself carried, not one a later start sent', async () => {
+    const dorkHome = makeDorkHome();
+    created.push(dorkHome);
+    // Link A sends no id; a restart as link B sends one; A's key arrives first.
+    const sentByA = await startLink(dorkHome, false);
+    const id = (await startLink(dorkHome))!;
+    await completeAccountLink(dorkHome, sentByA);
+    // Fails if completion reads what the last start noted instead of the saved link's own id.
+    expect(await telemetryIdLinkedAs(dorkHome, id)).toBe(false);
+  });
+
+  it('a completed link that sent no id ends the older marker, and Forget stays off for it', async () => {
+    const dorkHome = makeDorkHome();
+    created.push(dorkHome);
+    const id = (await startLink(dorkHome))!;
+    await completeAccountLink(dorkHome, id);
+    // Relinked, maybe to another account, with no id: the new account never got this one.
+    await completeAccountLink(dorkHome, await startLink(dorkHome, false));
+    expect(await telemetryIdLinkedAs(dorkHome, id)).toBe(false);
+    expect(await telemetryIdWasLinked(dorkHome)).toBe(true);
+  });
+
+  it('does not count a marker an older version wrote at link start, but Forget stays off', async () => {
+    const dorkHome = makeDorkHome();
+    created.push(dorkHome);
+    const id = await getOrCreateTelemetryId(dorkHome);
+    // What an older version left: the marker, and no list of the ids links sent.
+    fs.writeFileSync(path.join(dorkHome, 'telemetry-id.linked'), id);
+    expect(await telemetryIdLinkedAs(dorkHome, id)).toBe(false);
+    expect(await telemetryIdWasLinked(dorkHome)).toBe(true);
+  });
+
+  it('keeps "Forget this install" off for an id a started link sent', async () => {
+    const dorkHome = makeDorkHome();
+    created.push(dorkHome);
+    await startLink(dorkHome);
+    // dorkos.ai may merge it on approval even if the key never arrives here.
+    expect(await telemetryIdWasLinked(dorkHome)).toBe(true);
   });
 });
 

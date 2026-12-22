@@ -382,14 +382,14 @@ echo '{"files":[{"filename":".github/workflows/test.yml"}]}' >"$fx/compare-main"
 check 'test.yml: a change to test.yml is seen' true "$(jq .workflowChanged "$tmp/facts.json")"
 echo '{"files":[]}' >"$fx/compare-main"
 
-# rolling-bisect.yml's own decide step, read from the workflow and run with gh
+# ci-rolling-bisect.yml's own decide step, read from the workflow and run with gh
 # stubbed on PATH: it dispatches the failed run's workflow file, on main, with
 # the bisect inputs. No wait here (0 reads); scripts/test-rolling-bisect-wait.sh
 # pins the wait.
 step=$(awk '/- name: Decide, and dispatch or re-run/ { s = 1 }
-  s && /^        run: / { sub(/^        run: /, ""); print; exit }' "$repo_root/.github/workflows/rolling-bisect.yml")
+  s && /^        run: / { sub(/^        run: /, ""); print; exit }' "$repo_root/.github/workflows/ci-rolling-bisect.yml")
 # shellcheck disable=SC2016 # the step's literal text
-check 'the decide step was read from rolling-bisect.yml' 'bash scripts/rolling-bisect-next.sh "$RUN_ID"' "$step"
+check 'the decide step was read from ci-rolling-bisect.yml' 'bash scripts/rolling-bisect-next.sh "$RUN_ID"' "$step"
 export ROLLING_BISECT_POLLS=0
 mkdir -p "$tmp/bin" "$tmp/ws/scripts"
 cp "$SCRIPT" "$repo_root/scripts/rolling-bisect-next.sh" "$tmp/ws/scripts/"

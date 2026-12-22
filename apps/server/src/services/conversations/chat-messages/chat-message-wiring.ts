@@ -15,7 +15,7 @@ import { filterKickoffHistory } from '@dorkos/shared/kickoff';
 import type { HistoryMessage, PendingInteractionDTO } from '@dorkos/shared/types';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { stopWithRecord } from './sending/recorded-stop.js';
-import { sessionAgentById } from '../../core/agent-identity/session-agent.js';
+import { sessionAgentById, sessionAgentNow } from '../../core/agent-identity/session-agent.js';
 import { marksOf, passedOnLevelOf } from '../../core/turn-power/turn-levels.js';
 import {
   describeSessionFor,
@@ -30,7 +30,10 @@ import {
   setQueuedChatHoldResolver,
   setQueuedChatWordsResolver,
 } from '../../session/message-dispatcher.js';
-import { setQueuedChatJoiner } from '../../session/message-dispatcher/state.js';
+import {
+  setCarriedLaunchNote,
+  setQueuedChatJoiner,
+} from '../../session/message-dispatcher/state.js';
 import { rememberedChatTitle } from '../../session/origin/started-by-origin-overlay.js';
 import { getSessionStartedByStore } from '../chat-origin/session-started-by-store.js';
 import { auditTrail } from '../../record/audit/audit-trail.js';
@@ -51,13 +54,22 @@ import {
 import { logError, logger } from '../../../lib/logger.js';
 import type { ChatCaller } from './chat-message-service.js';
 import { ChatMessageService } from './chat-message-service.js';
-import { rowsCarryHold, rowsCarryWords } from './chat-message-ceiling.js';
+import {
+  carriedLaunchNoteFrom,
+  noteRowsJoinedTurn,
+  rowsCarryWords,
+  rowsHoldOf,
+} from './chat-message-ceiling.js';
 import {
   wireRoomSeatMessageLifetime,
   getRoomSeatReports,
   setChatMessageService,
 } from './chat-message-current.js';
-import { setChatMessageStore, type ChatMessageStore } from './chat-message-store.js';
+import {
+  getChatMessageStore,
+  setChatMessageStore,
+  type ChatMessageStore,
+} from './chat-message-store.js';
 import { stampHistory } from './chat-message-stamps.js';
 import { setChatReportBack } from './chat-message-current.js';
 import { reportStartedAtFromStore, reportTargetFromStore } from './report-back/report-target.js';
@@ -136,7 +148,11 @@ export async function steerChatTurn(
   const holder = runtime.getLockInfo(lockKey)?.clientId;
   if (!holder) return false;
   const result = await deliverSteer({ sessionId, clientId: holder, content, messageId, runtime });
-  return result.authorized && result.delivered;
+  const landed = result.authorized && result.delivered;
+  // What the steering rows carried joins the running chat's sources (Fewer asks §8.2).
+  const rows = landed ? (getChatMessageStore()?.listByQueueMessage(messageId) ?? []) : [];
+  if (landed) noteRowsJoinedTurn(sessionId, rows);
+  return landed;
 }
 
 /**
@@ -299,7 +315,9 @@ export function wireChatMessaging(deps: WireChatMessagingDeps): {
   });
   wireChatReportBack(service, deps.store, deps.wakeHeld);
   setQueuedChatCeilingResolver((messageId) => service.ceilingForQueuedMessage(messageId));
-  setQueuedChatHoldResolver((messageId) => rowsCarryHold(deps.store.listByQueueMessage(messageId)));
+  setQueuedChatHoldResolver((messageId) => rowsHoldOf(deps.store.listByQueueMessage(messageId)));
+  // What a carried hold read from, for the turn seam (spec `fewer-asks` §8.2).
+  setCarriedLaunchNote(carriedLaunchNoteFrom(sessionAgentNow));
   setQueuedChatJoiner((fromRowId, toRowId) => {
     for (const row of deps.store.listByQueueMessage(fromRowId)) {
       deps.store.update(row.id, { queueMessageId: toRowId });

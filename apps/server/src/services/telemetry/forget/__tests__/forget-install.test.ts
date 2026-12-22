@@ -10,8 +10,9 @@ import path from 'node:path';
 
 import { INSTANCE_ID_FILENAME } from '../../../../lib/instance-id.js';
 import {
+  completeAccountLink,
   getOrCreateTelemetryId,
-  markTelemetryIdLinked,
+  noteLinkCarriesTelemetryId,
   resetTelemetryIdForTests,
   trackTelemetrySend,
 } from '../../../../lib/identity/telemetry-id.js';
@@ -122,7 +123,7 @@ describe('forgetInstall', () => {
   });
 
   it('sends nothing for an id that went into a completed link, even after unlinking', async () => {
-    await markTelemetryIdLinked(dorkHome, await getOrCreateTelemetryId(dorkHome));
+    await completeAccountLink(dorkHome, await getOrCreateTelemetryId(dorkHome));
     const deps = depsWith({ hasLinkHistory: () => true });
     expect(await forgetInstall(deps)).toEqual({ ok: false, reason: 'linked' });
     expect(deps.fetchImpl).not.toHaveBeenCalled();
@@ -137,8 +138,38 @@ describe('forgetInstall', () => {
     expect(deps.fetchImpl).not.toHaveBeenCalled();
   });
 
+  describe('once the linked marker waits for the key save (DOR-5745)', () => {
+    /** Forget once, so the id in use is no longer the seeded install id and only markers count. */
+    async function freshId(): Promise<string> {
+      expect((await forgetInstall(depsWith())).ok).toBe(true);
+      const id = await getOrCreateTelemetryId(dorkHome);
+      expect(id).not.toBe(INSTALL_ID);
+      return id;
+    }
+
+    it('refuses an id a link carried once the link completes', async () => {
+      const id = await freshId();
+      await noteLinkCarriesTelemetryId(dorkHome, id);
+      await completeAccountLink(dorkHome, id);
+      // Only the completed link's marker is left. Fails if completion does not write it.
+      await fs.rm(path.join(dorkHome, 'telemetry-id.sent'), { force: true });
+      const deps = depsWith({ hasLinkHistory: () => true });
+      expect(await forgetInstall(deps)).toEqual({ ok: false, reason: 'linked' });
+      expect(deps.fetchImpl).not.toHaveBeenCalled();
+    });
+
+    it('refuses an id a started link sent, even though the key never came back', async () => {
+      const id = await freshId();
+      // dorkos.ai may have merged it on approval. Fails if only a completed link counts here.
+      await noteLinkCarriesTelemetryId(dorkHome, id);
+      const deps = depsWith({ hasLinkHistory: () => true });
+      expect(await forgetInstall(deps)).toEqual({ ok: false, reason: 'linked' });
+      expect(deps.fetchImpl).not.toHaveBeenCalled();
+    });
+  });
+
   it('still forgets after a link that never completed', async () => {
-    await markTelemetryIdLinked(dorkHome, await getOrCreateTelemetryId(dorkHome));
+    await noteLinkCarriesTelemetryId(dorkHome, await getOrCreateTelemetryId(dorkHome));
     expect((await forgetInstall(depsWith())).ok).toBe(true);
   });
 

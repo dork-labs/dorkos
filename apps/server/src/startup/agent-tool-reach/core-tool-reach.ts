@@ -49,6 +49,7 @@ export function createCoreToolReach(): CoreToolReach {
     // `accounts_usage_breakdown`: the account's transcripts and the chats' records (DOR-3590).
     usageBreakdown: createUsageBreakdownReach(),
     turnReadOutsideWords: (...args) => outsiderTurn.turnReadOutsideWords(...args),
+    recordMarkRefused: (...args) => outsiderTurn.recordMarkRefused(...args),
     markedTurnRunsAtFull: (action) => fullAutonomy.markedTurnRunsAtFull(action),
     // `create_agent`.
     createAgentWorkspace: (...args) => agentCreator.createAgentWorkspace(...args),

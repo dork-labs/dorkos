@@ -14,6 +14,7 @@ export function refusedHere(browser: HandoverBrowser): Promise<boolean> {
 export function requireRefusalIdentity(
   browser: HandoverBrowser,
   marked: OutsideTurnReason | null,
+  sessionId: string,
   expected?: string | null
 ): void {
   if (
@@ -21,7 +22,7 @@ export function requireRefusalIdentity(
     expected !== undefined &&
     (expected === null || expected !== browser.refusalIdentity?.())
   )
-    throw outsideTurnRefusal(marked);
+    throw outsideTurnRefusal(marked, sessionId);
 }
 
 /** Pause only the connection, selected page and profile admitted before the handoff. */
@@ -31,7 +32,7 @@ export function prepareHandoffPage(
   sessionId: string,
   expectedRefusal?: string | null
 ) {
-  requireRefusalIdentity(browser, 'read_outside_text', expectedRefusal);
+  requireRefusalIdentity(browser, 'read_outside_text', sessionId, expectedRefusal);
   const tab = state.tabs.find((candidate) => candidate.id === state.selectedTabId);
   if (state.status !== 'connected' || !tab)
     throw new LocalBrowserError('no_tab', 'Choose the tab your agent should use.');

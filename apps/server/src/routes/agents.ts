@@ -45,6 +45,7 @@ import { readActivityActor } from '../services/record/activity/activity-actor.js
 import type { SyncFromDiskResult } from '@dorkos/mesh';
 import { trustedCaller } from '../services/core/capabilities/index.js';
 import { clearsTheAgentBar, readCallerAuthority } from '../lib/caller-authority.js';
+import { turnReadOutsideWords } from '../services/core/operator/outside-words/outside-words-turn.js';
 import { pinPersonCreatedAgent } from '../services/runtimes/claude-code/folder-settings/folder-config-consent.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
@@ -345,14 +346,25 @@ export function createAgentsRoutes(deps: AgentsRouterDeps = {}): Hono<ApiEnv> {
         });
         if (refusal) return problem(c, 'invalid_request', { detail: refusal });
       }
-      const result = await createAgentWorkspace(
-        options,
-        meshCore,
-        templateGate ? { templateGate } : {}
-      );
+      // A person asking is what the owner-made record trusts (spec
+      // `fewer-asks` §7.3); an agent's own token is read from the audit scope,
+      // and counts only from a live agent whose turns read nothing from outside.
+      const facts = honoRequestFacts(c);
+      const byPerson = clearsTheAgentBar(facts);
+      const agent = facts.agentIdentity;
+      const agentTurnClean =
+        !byPerson &&
+        agent !== undefined &&
+        agent.inactive === undefined &&
+        !turnReadOutsideWords({ agentPath: agent.agentPath });
+      const result = await createAgentWorkspace(options, meshCore, {
+        ...(templateGate ? { templateGate } : {}),
+        ...(byPerson ? { madeByPerson: true as const } : {}),
+        ...(agentTurnClean ? { agentTurnClean: true as const } : {}),
+      });
       // A person's new agent runs on the runtime they picked; an agent's new
       // agent waits for a person's card (DOR-3459).
-      if (clearsTheAgentBar(honoRequestFacts(c))) {
+      if (byPerson) {
         pinPersonCreatedAgent(result.manifest.id, result.path);
       }
 

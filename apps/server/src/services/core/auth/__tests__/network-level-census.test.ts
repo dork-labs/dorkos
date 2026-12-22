@@ -276,6 +276,12 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'PUT /api/permissions/preset',
       'PATCH /api/agents/:agentId/permissions',
       'POST /api/permissions/history/:eventId/reversal',
+      // Trusting a source is a raise, refused; removing one lowers (fewer-asks §7.2).
+      'POST /api/permissions/trusted-sources',
+      'DELETE /api/permissions/trusted-sources/:entryId',
+      // A looser Outside text stop is a raise, refused; a stricter one lowers (fewer-asks §7.1).
+      'PUT /api/permissions/outside-text',
+      'PUT /api/agents/:agentId/permissions/outside-text',
     ],
   'Settings: front-door settings refused by the route; a looser Files & commands stop too (DOR-3037)':
     ['PATCH /api/config'],

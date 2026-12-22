@@ -23,7 +23,11 @@ import type { TaskToolReach } from '../../services/tasks/agent-tools/task-tool-r
 import { levelOfMode } from '@dorkos/shared/permission-semantics';
 import type { ConnectorRuntimePrincipalPort } from '../../services/core/connections-lease/index.js';
 import type { CapabilityDeps } from '../../services/core/capabilities/capability-definition.js';
-import { chatReadOutsideWords } from '../../services/core/turn-power/chat-outside-words.js';
+import {
+  chatReadOutsideWords,
+  recordMarkRefused,
+} from '../../services/core/turn-power/chat-outside-words.js';
+import { taskRunHoldsOutsideText } from '../records/task-run-holds.js';
 import { isFullLevel } from '../../services/core/turn-power/full-autonomy.js';
 import { capabilitiesForTaskRuntime } from '../../services/tasks/scheduled-run-power.js';
 
@@ -43,7 +47,11 @@ export function scheduleHistoryTurns(
         // Chosen Full keeps its no-ask rule even when the effective mode narrows the result.
         if (full(facts.chosenMode)) return full(facts.effectiveMode) ? 'full' : 'status';
         if (!chatReadOutsideWords(owner.sessionId, owner.agentHome)) return 'status';
-        return facts.neverAsks || facts.unattended ? 'refuse' : 'ask';
+        if (!(facts.neverAsks || facts.unattended)) return 'ask';
+        // Refused for the mark, with nobody to ask: on the record (spec `fewer-asks` §5.3).
+        const turn = { sessionId: owner.sessionId, agentPath: owner.agentHome };
+        recordMarkRefused(turn, 'tasks_get_run_history', 'run-history');
+        return 'refuse';
       };
     },
   };
@@ -68,5 +76,6 @@ export function createTaskToolReach(): TaskToolReach {
     raiseStanding: ((...args: Parameters<typeof standingEvents.raiseStanding>) =>
       standingEvents.raiseStanding(...args)) as typeof standingEvents.raiseStanding,
     unnamedProposer: schedulePark.UNNAMED_PROPOSER,
+    runHoldsOutsideText: (run) => taskRunHoldsOutsideText(run),
   };
 }

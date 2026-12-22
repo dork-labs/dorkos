@@ -97,13 +97,34 @@ describe('restart quarantine when construction-failure degradation omits a fixed
       }
     );
   }
-  it('rolls queue removal back if durable quarantine cannot be written', () => {
+  it('closes a receipt alone when its source refuses, so one stale row never stops the boot', () => {
+    const original = seed('connector_event', 'dispatching');
+    reopen();
+    const refusing = {
+      kind: 'connector_event',
+      onOutcomeUnknown: () => {
+        throw new Error('The service notification is no longer available.');
+      },
+    };
+    const service = new PrivateSessionMessageAcceptanceService(
+      db,
+      new MessageQueueStore(db),
+      [refusing as never],
+      'degraded-new-boot',
+      () => NOW
+    );
+    expect(service.recoverUnobservedAttempts()).toBe(1);
+    expect(service.findByQueueMessageId(original.queueMessageId)?.state).toBe('outcome_unknown');
+    expect(new MessageQueueStore(db).get(original.queueMessageId)).toBeUndefined();
+  });
+  it('rolls queue removal back if durable quarantine cannot be written, and boot carries on', () => {
     const original = seed('connector_event', 'dispatching');
     reopen();
     db.$client.exec(
       "CREATE TRIGGER refuse_quarantine BEFORE UPDATE ON session_message_acceptance_receipts BEGIN SELECT RAISE(ABORT, 'quarantine write failed'); END"
     );
-    expect(() => recovery().recoverUnobservedAttempts()).toThrow('quarantine write failed');
+    // Recovery runs at boot: a receipt it can't write is logged and left for the next boot, never thrown.
+    expect(recovery().recoverUnobservedAttempts()).toBe(0);
     expect(recovery().findByQueueMessageId(original.queueMessageId)).toEqual(original);
     expect(new MessageQueueStore(db).get(original.queueMessageId)).toBeDefined();
     db.$client.exec('DROP TRIGGER refuse_quarantine');

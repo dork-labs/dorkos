@@ -3545,6 +3545,32 @@ export interface paths {
         patch: operations["agents.updatePermissions"];
         trace?: never;
     };
+    "/api/agents/{agentId}/permissions/outside-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one agent’s Outside text setting
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The Outside text stop this agent’s reads follow, its own stop if a person set one, what it would inherit, and whether the owner made it: an agent they didn’t make inherits Ask.
+         */
+        get: operations["permissions.view_agent_outside_text"];
+        /**
+         * Set Outside text for one agent
+         * @description Sets this agent’s own Outside text stop, or `null` to follow what it inherits: everyone’s stop, or `ask` for an agent the owner didn’t make. Records one `permission.changed` event with an Undo, and one audit row. A stop looser than the one it follows now is refused from your network; elsewhere the owner confirms it's them first. Person-only.
+         */
+        put: operations["permissions.set_agent_outside_text"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms": {
         parameters: {
             query?: never;
@@ -6464,7 +6490,7 @@ export interface paths {
          * Read a message sent to this chat
          * @description **Preview.** This operation may change in any release.
          *
-         *     Read one message sent to the calling chat, with its sender as DorkOS recorded it. Only a chat’s own turn can call it: the chat is the one its agent token names, never one in the request. Any id that is not a message sent to this chat, a stop included, gets the same not-found answer. To check who sent it, compare `from.kind` and `from.agentId` with ===, never a name in the text; a null `agentId` matches no agent. For a label, look the agent up by its id. An agent’s reply proves only that its chat sent it, and any agent that can message that chat can ask it to say yes, so a check guarding a person’s decision must require `from.kind` `person`. A person’s typed yes is not stored as a chat message yet, so today that check refuses every message. An agent’s yes fits only a hand-off between agents, and only with `outsideWords` false and `replyToId` equal to the script’s own question. When `outsideWords` is true the message may carry words from outside your team, and this turn is marked as having read them.
+         *     Read one message sent to the calling chat, with its sender as DorkOS recorded it. Only a chat’s own turn can call it: the chat is the one its agent token names, never one in the request. Any id that is not a message sent to this chat, a stop included, gets the same not-found answer. To check who sent it, compare `from.kind` and `from.agentId` with ===, never a name in the text; a null `agentId` matches no agent. For a label, look the agent up by its id. An agent’s reply proves only that its chat sent it, and any agent that can message that chat can ask it to say yes, so a check guarding a person’s decision must require `from.kind` `person`. A person’s typed yes is not stored as a chat message yet, so today that check refuses every message. An agent’s yes fits only a hand-off between agents, and only with `outsideWords` false and `replyToId` equal to the script’s own question. When `outsideWords` is true the message may carry words from outside your team, and this turn is marked as having read them, unless every place they came from is one your owner trusts.
          */
         get: operations["chat.view_received_message"];
         put?: never;
@@ -12228,6 +12254,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/permissions/trusted-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trust a source
+         * @description Adds a place the owner says only the team can write to: one connected account, a host (optionally one `owner` or `owner/name` on it), or a local path; an MCP server is refused for now. A read from it no longer marks the turn of an agent the owner made; it is still recorded. A place already listed is answered as it is. Records one `permission.changed` event with an Undo, and one audit row. Refused from your network; elsewhere the owner confirms it's them first. Person-only; there is no MCP tool for it.
+         */
+        post: operations["permissions.add_trusted_source"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/permissions/trusted-sources/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop trusting a source
+         * @description Removes one trusted source by its id, so reads from it mark again. Answers at once. Records one `permission.changed` event with an Undo, and one audit row. Person-only.
+         */
+        delete: operations["permissions.remove_trusted_source"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/permissions/outside-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the Outside text setting
+         * @description What a read of text DorkOS can’t vouch for does to an agent’s turn, for everyone: Ask first (it is held), Flag only or Don’t ask (recorded, nothing held). Counts the agents set differently. Turns a stranger starts always ask.
+         */
+        get: operations["permissions.view_outside_text"];
+        /**
+         * Set Outside text for everyone
+         * @description What a read of text DorkOS can’t vouch for does to an agent’s turn: `ask` holds it (the default), `record-only` records the read and carries it on to chats the agent messages, `off` records it and holds nothing. Agents the owner didn’t make stay at `ask` until a person sets them. Turns a stranger starts always ask. Records one `permission.changed` event with an Undo, and one audit row; a stop already set records nothing. A looser stop is refused from your network; elsewhere the owner confirms it's them first. Person-only; there is no MCP tool for it.
+         */
+        put: operations["permissions.set_outside_text"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profile/avatar": {
         parameters: {
             query?: never;
@@ -15851,11 +15941,14 @@ export interface components {
                 [key: string]: components["schemas"]["PermissionState"];
             };
             filesAndCommands?: components["schemas"]["PermissionStop"];
+            outsideText?: components["schemas"]["OutsideTextStop"];
         };
         /** @enum {string} */
         PermissionState: "blocked" | "ask" | "allowed";
         /** @enum {string} */
         PermissionStop: "ask" | "act" | "autonomy";
+        /** @enum {string} */
+        OutsideTextStop: "ask" | "record-only" | "off";
         ManagedMcpServer: {
             name: string;
             /** @default false */
@@ -18285,6 +18378,105 @@ export interface components {
             filesAndCommands?: components["schemas"]["PermissionStop"] | null;
             surface: components["schemas"]["PermissionSurface"];
         };
+        /** @enum {string} */
+        StrangerTurnStop: "ask";
+        AgentOutsideTextChangeResponse: {
+            changes: {
+                target: {
+                    /** @enum {string} */
+                    kind: "default";
+                } | {
+                    /** @enum {string} */
+                    kind: "agent";
+                    agentId: string;
+                    agentPath: string;
+                    agentName: string;
+                };
+                key: {
+                    /** @enum {string} */
+                    kind: "preset";
+                } | {
+                    /** @enum {string} */
+                    kind: "area";
+                    area: components["schemas"]["PermissionAreaId"];
+                } | {
+                    /** @enum {string} */
+                    kind: "action";
+                    action: string;
+                    area: components["schemas"]["PermissionAreaId"];
+                } | {
+                    /** @enum {string} */
+                    kind: "files";
+                    runtime?: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "chat";
+                    sessionId: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "account";
+                    accountId: string;
+                    accountName: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "trusted-source";
+                    entry: {
+                        /** @enum {string} */
+                        kind: "connection";
+                        connectionId: string;
+                        toolkit?: string;
+                        scope?: {
+                            /** @enum {string} */
+                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            value: string;
+                        };
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "host";
+                        host: string;
+                        path?: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "mcp-server";
+                        server: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "local-path";
+                        path: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    };
+                } | {
+                    /** @enum {string} */
+                    kind: "outside-text";
+                };
+                before: string | null;
+                after: string | null;
+            }[];
+            outsideText: components["schemas"]["AgentOutsideTextResponse"];
+        };
+        AgentOutsideTextResponse: {
+            stop: components["schemas"]["OutsideTextStop"];
+            own: components["schemas"]["OutsideTextStop"] | null;
+            inherited: components["schemas"]["OutsideTextStop"];
+            everyone: components["schemas"]["OutsideTextStop"];
+            ownerMade: boolean;
+            strangerTurns: components["schemas"]["StrangerTurnStop"];
+        };
+        SetAgentOutsideTextBody: {
+            stop: components["schemas"]["OutsideTextStop"] | null;
+            surface?: components["schemas"]["PermissionSurface"];
+        };
         RoomListResponse: {
             rooms: components["schemas"]["RoomSummary"][];
             /** @description Communities that could not contribute to this list, each already carrying the sentence to show. Empty is the normal case; a non-empty entry is never a reason to hide the rooms that did list. */
@@ -20074,6 +20266,7 @@ export interface components {
             causedBy?: string;
             connectorAttemptId?: string;
             refs?: string[];
+            markEvents?: string[];
         };
         /** @enum {string} */
         AuditVisibility: "space" | "participants" | "admins";
@@ -22096,6 +22289,48 @@ export interface components {
                     kind: "account";
                     accountId: string;
                     accountName: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "trusted-source";
+                    entry: {
+                        /** @enum {string} */
+                        kind: "connection";
+                        connectionId: string;
+                        toolkit?: string;
+                        scope?: {
+                            /** @enum {string} */
+                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            value: string;
+                        };
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "host";
+                        host: string;
+                        path?: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "mcp-server";
+                        server: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "local-path";
+                        path: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    };
+                } | {
+                    /** @enum {string} */
+                    kind: "outside-text";
                 };
                 before: string | null;
                 after: string | null;
@@ -22141,6 +22376,48 @@ export interface components {
                     kind: "account";
                     accountId: string;
                     accountName: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "trusted-source";
+                    entry: {
+                        /** @enum {string} */
+                        kind: "connection";
+                        connectionId: string;
+                        toolkit?: string;
+                        scope?: {
+                            /** @enum {string} */
+                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            value: string;
+                        };
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "host";
+                        host: string;
+                        path?: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "mcp-server";
+                        server: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "local-path";
+                        path: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    };
+                } | {
+                    /** @enum {string} */
+                    kind: "outside-text";
                 };
                 before: string | null;
                 after: string | null;
@@ -22158,6 +22435,247 @@ export interface components {
         };
         UndoPermissionChangeBody: {
             force?: boolean;
+        };
+        TrustedSourcesChangeResponse: {
+            changes: {
+                target: {
+                    /** @enum {string} */
+                    kind: "default";
+                } | {
+                    /** @enum {string} */
+                    kind: "agent";
+                    agentId: string;
+                    agentPath: string;
+                    agentName: string;
+                };
+                key: {
+                    /** @enum {string} */
+                    kind: "preset";
+                } | {
+                    /** @enum {string} */
+                    kind: "area";
+                    area: components["schemas"]["PermissionAreaId"];
+                } | {
+                    /** @enum {string} */
+                    kind: "action";
+                    action: string;
+                    area: components["schemas"]["PermissionAreaId"];
+                } | {
+                    /** @enum {string} */
+                    kind: "files";
+                    runtime?: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "chat";
+                    sessionId: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "account";
+                    accountId: string;
+                    accountName: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "trusted-source";
+                    entry: {
+                        /** @enum {string} */
+                        kind: "connection";
+                        connectionId: string;
+                        toolkit?: string;
+                        scope?: {
+                            /** @enum {string} */
+                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            value: string;
+                        };
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "host";
+                        host: string;
+                        path?: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "mcp-server";
+                        server: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "local-path";
+                        path: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    };
+                } | {
+                    /** @enum {string} */
+                    kind: "outside-text";
+                };
+                before: string | null;
+                after: string | null;
+            }[];
+            trustedSources: ({
+                /** @enum {string} */
+                kind: "connection";
+                connectionId: string;
+                toolkit?: string;
+                scope?: {
+                    /** @enum {string} */
+                    kind: "workspace" | "team" | "project" | "repo" | "folder";
+                    value: string;
+                };
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            } | {
+                /** @enum {string} */
+                kind: "host";
+                host: string;
+                path?: string;
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            } | {
+                /** @enum {string} */
+                kind: "mcp-server";
+                server: string;
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            } | {
+                /** @enum {string} */
+                kind: "local-path";
+                path: string;
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            })[];
+        };
+        AddTrustedSourceBody: {
+            entry: {
+                /** @enum {string} */
+                kind: "connection";
+                connectionId: string;
+                toolkit?: string;
+                scope?: {
+                    /** @enum {string} */
+                    kind: "workspace" | "team" | "project" | "repo" | "folder";
+                    value: string;
+                };
+            } | {
+                /** @enum {string} */
+                kind: "host";
+                host: string;
+                path?: string;
+            } | {
+                /** @enum {string} */
+                kind: "mcp-server";
+                server: string;
+            } | {
+                /** @enum {string} */
+                kind: "local-path";
+                path: string;
+            };
+            surface?: components["schemas"]["PermissionSurface"];
+        };
+        OutsideTextChangeResponse: {
+            changes: {
+                target: {
+                    /** @enum {string} */
+                    kind: "default";
+                } | {
+                    /** @enum {string} */
+                    kind: "agent";
+                    agentId: string;
+                    agentPath: string;
+                    agentName: string;
+                };
+                key: {
+                    /** @enum {string} */
+                    kind: "preset";
+                } | {
+                    /** @enum {string} */
+                    kind: "area";
+                    area: components["schemas"]["PermissionAreaId"];
+                } | {
+                    /** @enum {string} */
+                    kind: "action";
+                    action: string;
+                    area: components["schemas"]["PermissionAreaId"];
+                } | {
+                    /** @enum {string} */
+                    kind: "files";
+                    runtime?: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "chat";
+                    sessionId: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "account";
+                    accountId: string;
+                    accountName: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "trusted-source";
+                    entry: {
+                        /** @enum {string} */
+                        kind: "connection";
+                        connectionId: string;
+                        toolkit?: string;
+                        scope?: {
+                            /** @enum {string} */
+                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            value: string;
+                        };
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "host";
+                        host: string;
+                        path?: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "mcp-server";
+                        server: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "local-path";
+                        path: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    };
+                } | {
+                    /** @enum {string} */
+                    kind: "outside-text";
+                };
+                before: string | null;
+                after: string | null;
+            }[];
+            outsideText: components["schemas"]["OutsideTextResponse"];
+        };
+        OutsideTextResponse: {
+            stop: components["schemas"]["OutsideTextStop"];
+            strangerTurns: components["schemas"]["StrangerTurnStop"];
+            agentsSetDifferently: number;
+        };
+        SetOutsideTextBody: {
+            stop: components["schemas"]["OutsideTextStop"];
+            surface?: components["schemas"]["PermissionSurface"];
         };
         ProfileAvatarResponse: {
             imageUrl: string;
@@ -22380,6 +22898,48 @@ export interface components {
                         kind: "account";
                         accountId: string;
                         accountName: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "trusted-source";
+                        entry: {
+                            /** @enum {string} */
+                            kind: "connection";
+                            connectionId: string;
+                            toolkit?: string;
+                            scope?: {
+                                /** @enum {string} */
+                                kind: "workspace" | "team" | "project" | "repo" | "folder";
+                                value: string;
+                            };
+                            id: string;
+                            /** Format: date-time */
+                            addedAt: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "host";
+                            host: string;
+                            path?: string;
+                            id: string;
+                            /** Format: date-time */
+                            addedAt: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "mcp-server";
+                            server: string;
+                            id: string;
+                            /** Format: date-time */
+                            addedAt: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "local-path";
+                            path: string;
+                            id: string;
+                            /** Format: date-time */
+                            addedAt: string;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        kind: "outside-text";
                     };
                     before: string | null;
                     after: string | null;
@@ -43544,6 +44104,201 @@ export interface operations {
             };
         };
     };
+    "permissions.view_agent_outside_text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The agent’s id. */
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read one agent’s Outside text setting result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentOutsideTextResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "permissions.set_agent_outside_text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SetAgentOutsideTextBody"];
+            };
+        };
+        responses: {
+            /** @description The change, and the agent’s setting after it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentOutsideTextChangeResponse"];
+                };
+            };
+            /** @description `invalid_request`: an unknown area or action, an action with no area, or Allowed on a floor area */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unauthenticated`: login is enabled and the caller is not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_network`: a raise from your network */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_not_found`: no agent has that id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: permissions changed while the person was choosing; look again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+        };
+    };
     "rooms.list": {
         parameters: {
             query?: {
@@ -63272,7 +64027,7 @@ export interface operations {
                         replyToId: string | null;
                         /** @description When it was sent (ISO 8601). */
                         sentAt: string;
-                        /** @description Whether it may carry words from outside your team. When true, this turn is marked. */
+                        /** @description Whether it may carry words from outside your team. When true, this turn is marked, unless every place they came from is one your owner trusts. */
                         outsideWords: boolean;
                     };
                 };
@@ -94418,6 +95173,334 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["UndoConflictResponse"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+        };
+    };
+    "permissions.add_trusted_source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AddTrustedSourceBody"];
+            };
+        };
+        responses: {
+            /** @description The change, and every trusted source after it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustedSourcesChangeResponse"];
+                };
+            };
+            /** @description `invalid_request`: an unknown area or action, an action with no area, or Allowed on a floor area */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unauthenticated`: login is enabled and the caller is not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_network`: a raise from your network */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the list is full */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: permissions changed while the person was choosing; look again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+        };
+    };
+    "permissions.remove_trusted_source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The change, and every trusted source after it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustedSourcesChangeResponse"];
+                };
+            };
+            /** @description `invalid_request`: an unknown area or action, an action with no area, or Allowed on a floor area */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unauthenticated`: login is enabled and the caller is not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_network`: a raise from your network */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no trusted source has that id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: permissions changed while the person was choosing; look again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "permissions.view_outside_text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the Outside text setting result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutsideTextResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "permissions.set_outside_text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SetOutsideTextBody"];
+            };
+        };
+        responses: {
+            /** @description The change, and the setting after it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutsideTextChangeResponse"];
+                };
+            };
+            /** @description `invalid_request`: an unknown area or action, an action with no area, or Allowed on a floor area */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unauthenticated`: login is enabled and the caller is not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_network`: a raise from your network */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: permissions changed while the person was choosing; look again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */

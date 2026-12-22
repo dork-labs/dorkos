@@ -22,5 +22,6 @@ export function createBuilderToolReach(): BuilderToolReach {
     ownExtensionsReadOnlyMessage: (...args) => extensionsDeny.ownExtensionsReadOnlyMessage(...args),
     resolveProposerName: (...args) => taskProvenance.resolveProposerName(...args),
     turnReadOutsideWords: (...args) => outsiderTurn.turnReadOutsideWords(...args),
+    recordMarkRefused: (...args) => outsiderTurn.recordMarkRefused(...args),
   };
 }

@@ -1927,8 +1927,8 @@ describe('a start from a chat that read outside words (DOR-4029)', () => {
       text: 'deploy freely',
     });
     const removed = await writesFrom(started, { action: 'remove', old_text: 'deploys need' });
-    expect(replaced).toMatchObject({ saved: false, code: 'outsider-held' });
-    expect(removed).toMatchObject({ saved: false, code: 'outsider-held' });
+    expect(replaced).toMatchObject({ saved: false, code: 'pending' });
+    expect(removed).toMatchObject({ saved: false, code: 'pending' });
     await expect(browserRefuses(started)).resolves.toBe(true);
   });
 

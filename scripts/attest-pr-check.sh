@@ -21,7 +21,7 @@
 # workflows first runs this. When the same check already succeeded on the
 # entry's pull request at its current head, the heavy job is skipped (a skipped
 # required job reports success) and the push-to-main run plus
-# after-merge-alert.yml are the backstop for a two-PR clash. Anything else runs
+# ci-after-merge-alert.yml are the backstop for a two-PR clash. Anything else runs
 # the real check.
 #
 # Prints exactly one line for $GITHUB_OUTPUT: `attested=true` or
@@ -46,7 +46,7 @@
 # that edits the workflow can stop calling it at all. The workflow refusal
 # above covers an accidental case, not a deliberate edit; that needs the ruleset to
 # run the workflow from main, and until then the push-to-main run and
-# after-merge-alert.yml are the backstop.
+# ci-after-merge-alert.yml are the backstop.
 #   - the newest check run named <context> on that head was made by GitHub
 #     Actions (app id 15368) and concluded `success`. On a PR's head commit
 #     those come only from its pull_request runs: queue runs report on the

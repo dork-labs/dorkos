@@ -511,4 +511,19 @@ describe('event source through real durable private acceptance', () => {
     expect(f.db.select().from(connectorEventInbox).get()?.normalizedPayload).not.toBe('');
     expect(f.inbox.sweepRetention('2026-09-14T12:00:00.000Z').cleared).toBe(1);
   });
+
+  it('settles a receipt whose event is already gone, so the next boot still starts', async () => {
+    const f = await fixture();
+    await f.adapter.prepareTarget(f.ref);
+    const accepted = f.adapter.acceptPrepared(f.acceptance, f.ref);
+    f.acceptance.claim(accepted.receipt.id, await f.acceptance.prepare(accepted.receipt.id));
+    // The event expired and was swept while the receipt stayed open (one long-running server).
+    f.db.$client.exec(
+      'PRAGMA foreign_keys = OFF; DELETE FROM connector_event_inbox; PRAGMA foreign_keys = ON;'
+    );
+    const reboot = f.compose(f.db, 'boot-two');
+    expect(reboot.acceptance.recoverUnobservedAttempts()).toBe(1);
+    const receipt = reboot.acceptance.findByQueueMessageId(accepted.receipt.queueMessageId);
+    expect(receipt?.state).toBe('outcome_unknown');
+  });
 });

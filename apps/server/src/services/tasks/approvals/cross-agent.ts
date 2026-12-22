@@ -28,7 +28,7 @@ import {
   READ_ONLY_LEVEL,
 } from '@dorkos/shared/permission-semantics';
 import { lastTurnLevelOf, marksOf } from '../../core/turn-power/turn-levels.js';
-import { turnReadOutsideWords } from '../../core/turn-power/outsider-turn.js';
+import { recordMarkRefused, turnReadOutsideWords } from '../../core/turn-power/outsider-turn.js';
 import {
   ceilingCarrying,
   hasMarks,
@@ -93,6 +93,7 @@ export function crossAgentRefusal(caller: CrossAgentCaller): CrossAgentRefusal |
     return { error: CROSS_AGENT_NEEDS_FULL_MESSAGE, code: 'cross_agent_needs_full' };
   }
   if (marksHold(turnMarksOf(caller))) {
+    recordMarkRefused(caller, 'tasks.cross_agent', 'cross-agent-schedule');
     return { error: CROSS_AGENT_MARKED_MESSAGE, code: 'cross_agent_marked_turn' };
   }
   return null;

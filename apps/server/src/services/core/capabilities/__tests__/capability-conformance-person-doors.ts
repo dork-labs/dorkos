@@ -163,6 +163,7 @@ export const conformancePersonDoorDeps: Pick<
     agentFolderOf: () => undefined,
     agentIdOf: () => undefined,
     turnReadOutsideWords: () => false,
+    recordMarkRefused: () => undefined,
     markOutside: () => undefined,
     audit: () => undefined,
   },

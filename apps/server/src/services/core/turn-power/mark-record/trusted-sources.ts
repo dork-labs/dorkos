@@ -1,0 +1,197 @@
+/**
+ * The one trusted-source check (spec `fewer-asks` §7.2): whether a read came from a place the owner
+ * says only the team can write to, so it does not mark the turn. Every reader names its source
+ * (`mark-source.ts`); this alone decides. No reader decides on its own.
+ *
+ * ## Read at call time
+ *
+ * The list is read each time it is asked, never copied into a turn's record, so trusting a place
+ * later stops it marking and removing it marks again (§8.2.1, option 1). The carried-hold check
+ * calls the same function when it judges a carried source.
+ *
+ * ## Fails toward marking
+ *
+ * Nothing is trusted when:
+ *
+ * - no list is set (before boot, and in tests), or it cannot be read;
+ * - the agent is not named, or is not one the owner made (§7.3, from the owner-made record, never a
+ *   manifest): an agent from anywhere else takes no global trusted source;
+ * - the source's kind is not one an entry can name (a room, a chat, memory, a start, `unknown`),
+ *   or another MCP server's tool, until an entry can be bound to the server's address;
+ * - the source lacks what its match needs: a shell command or page that may have reached another
+ *   host too (`soleHost`), a repo it did not name alone (`soleRepo`), a file whose real path is
+ *   not known;
+ * - the entry is narrowed to a place inside a connection, which no read names yet;
+ * - the read is of a room's attachments, which anyone in the room can write, whatever folder
+ *   entry would cover the path.
+ *
+ * Trust is by source only. Nothing here reads who wrote the text (bar 5), and no host or app is
+ * treated specially (D2).
+ *
+ * @module services/core/turn-power/mark-record/trusted-sources
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { TrustedSourceSchema, type TrustedSource } from '@dorkos/shared/permissions';
+import { logger } from '../../../../lib/logger.js';
+import type { MarkRecordSource } from './mark-source.js';
+
+/** Where the check reads the list and asks who made an agent. Set once at boot. */
+export interface TrustedSourcesPort {
+  /** The stored list, read fresh. */
+  list: () => readonly unknown[];
+  /**
+   * Whether the owner made the agent at this home (the owner-made record, spec §7.3). `false`
+   * when it can't be told.
+   */
+  ownerMadeAt: (agentPath: string) => boolean;
+  /**
+   * Whether the "Outside text" switch is Off for the agent right now (spec `fewer-asks` §7.1), with
+   * §7.3 applied: an agent the owner did not make takes no global Off, only one a person set on its
+   * own page. Phase 3 sets it; absent, nothing is Off. Read by the carried-hold check
+   * (`source-blocks.ts`), where an Off agent's named reads pass as if trusted (§8.2).
+   */
+  outsideTextOff?: (agentPath: string) => boolean;
+}
+
+let port: TrustedSourcesPort | undefined;
+
+/**
+ * Set where the check reads from, or `undefined` to trust nothing. Called once at startup.
+ *
+ * @param next - The port.
+ */
+export function setTrustedSourcesPort(next: TrustedSourcesPort | undefined): void {
+  port = next;
+}
+
+/** Who is reading. */
+export interface TrustedSourceContext {
+  /** The agent's home, from its verified identity. Absent: nothing is trusted. */
+  agentPath?: string | undefined;
+}
+
+/** Lowercase, for the names a reader compares without case. */
+function lower(value: string | undefined): string | undefined {
+  return value?.toLowerCase();
+}
+
+/** A path's real form, or its plain resolved form when it can't be read. */
+function realOrResolved(target: string): string {
+  try {
+    return fs.realpathSync(target);
+  } catch {
+    return path.resolve(target);
+  }
+}
+
+/** Whether `target` is `folder` or inside it. Both absolute. */
+function isAtOrInside(target: string, folder: string): boolean {
+  const relative = path.relative(folder, target);
+  return (
+    relative === '' ||
+    (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative))
+  );
+}
+
+/** Whether a host entry's `owner` or `owner/name` covers the repo a read named. */
+function pathCovers(entryPath: string, repo: string): boolean {
+  const want = entryPath.toLowerCase().split('/');
+  const have = repo.toLowerCase().split('/');
+  return want.every((piece, i) => have[i] === piece);
+}
+
+/** Whether one entry covers one source. */
+function covers(entry: TrustedSource, source: MarkRecordSource): boolean {
+  switch (source.kind) {
+    case 'connector':
+      return (
+        entry.kind === 'connection' &&
+        entry.scope === undefined &&
+        entry.connectionId === source.connectionId
+      );
+    case 'shell-network':
+    case 'web': {
+      if (entry.kind !== 'host' || source.soleHost !== true || !source.host) return false;
+      if (lower(source.host) !== entry.host) return false;
+      if (entry.path === undefined) return true;
+      const repo = source.kind === 'shell-network' ? source.repo : undefined;
+      return (
+        source.kind === 'shell-network' &&
+        source.soleRepo === true &&
+        repo !== undefined &&
+        pathCovers(entry.path, repo)
+      );
+    }
+    case 'mcp':
+      // A name alone can't say which server ran: a project's own MCP config can define one by the
+      // same name. Until an entry is bound to its server's address, no MCP read is trusted.
+      return false;
+    case 'file-place':
+      // A room's attachments are files anyone in the room put there: no folder entry covers them.
+      return (
+        entry.kind === 'local-path' &&
+        source.place !== 'room-attachments' &&
+        source.path !== undefined &&
+        path.isAbsolute(source.path) &&
+        isAtOrInside(source.path, realOrResolved(entry.path))
+      );
+    default:
+      return false;
+  }
+}
+
+/**
+ * The trusted source that covers a read, or `undefined` when none does. See the module note for
+ * every case that answers `undefined`.
+ *
+ * @param source - What the read read.
+ * @param context - Who read it.
+ */
+export function trustedSourceFor(
+  source: MarkRecordSource,
+  context: TrustedSourceContext
+): TrustedSource | undefined {
+  try {
+    if (!port || !context.agentPath) return undefined;
+    // Ask the list first: an empty one, the usual case, needs no answer about the agent.
+    const list = port.list();
+    if (list.length === 0) return undefined;
+    if (!port.ownerMadeAt(context.agentPath)) return undefined;
+    for (const raw of list) {
+      // An entry that no longer fits its shape (a hand edit) is skipped, never guessed at.
+      const entry = TrustedSourceSchema.safeParse(raw);
+      if (entry.success && covers(entry.data, source)) return entry.data;
+    }
+    return undefined;
+  } catch (err) {
+    logger.debug('[trusted-sources] could not check a source; it marks', { err: String(err) });
+    return undefined;
+  }
+}
+
+/**
+ * Whether the "Outside text" switch is Off for an agent now ({@link TrustedSourcesPort}). A port
+ * that has no answer, or throws, answers no.
+ *
+ * @param agentPath - The agent's home, from its verified identity.
+ */
+export function outsideTextOffFor(agentPath: string | undefined): boolean {
+  try {
+    return agentPath !== undefined && port?.outsideTextOff?.(agentPath) === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether a read came from a trusted source (spec `fewer-asks` §7.2): the one check every reader,
+ * and the carried-hold check, uses.
+ *
+ * @param source - What the read read.
+ * @param context - Who read it.
+ * @internal The seam the carried-hold check (fewer-asks 5b, 5d) calls; tests use it today.
+ */
+export function isTrustedSource(source: MarkRecordSource, context: TrustedSourceContext): boolean {
+  return trustedSourceFor(source, context) !== undefined;
+}

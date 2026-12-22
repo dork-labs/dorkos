@@ -1,5 +1,5 @@
 /**
- * DOR-4832: why a Never ask schedule's own-grant read was refused. Its run read a room's canvas
+ * DOR-4832: why a Never ask schedule's own-grant read was refused. Its run read a page
  * first, which marks the turn (`dorkos-tool-reads.ts`), and a marked turn lists no grants
  * (DOR-3205). The refusal stays; what changes is that the run is told the mark is why, where
  * Claude Code's own text only names the mode.
@@ -40,7 +40,7 @@ function run(permissionMode: PermissionModeId = 'dontAsk') {
       { signal: new AbortController().signal }
     );
   const readCanvas = () =>
-    markAfterDorkosTool('rooms.read_canvas', { sessionId, identity: { agentPath: AGENT } });
+    markAfterDorkosTool('ui.read_page', { sessionId, identity: { agentPath: AGENT } });
   return { call, readCanvas };
 }
 
@@ -52,7 +52,7 @@ describe('a Never ask schedule listing its own grants', () => {
     });
   });
 
-  it('is refused after a canvas read, and told the read is why', async () => {
+  it('is refused after a page read, and told the read is why', async () => {
     const { call, readCanvas } = run();
     readCanvas();
     expect(await call(LIST_GRANTS)).toMatchObject({

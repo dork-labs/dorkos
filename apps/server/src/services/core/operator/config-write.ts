@@ -426,17 +426,14 @@ const USE_PERMISSIONS_API_MESSAGE =
   'DorkOS changed nothing.';
 
 /**
- * Whether a config patch names the `permissions` section at any depth.
+ * Whether a config patch names the `permissions` section at any depth, nested or dotted
+ * (`permissions.trustedSources`).
  *
  * @param patch - The raw patch a caller supplied.
  */
 function namesPermissions(patch: unknown): boolean {
-  return (
-    patch !== null &&
-    typeof patch === 'object' &&
-    !Array.isArray(patch) &&
-    Object.hasOwn(patch, 'permissions')
-  );
+  if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) return false;
+  return Object.keys(patch).some((key) => key === 'permissions' || key.startsWith('permissions.'));
 }
 
 /**

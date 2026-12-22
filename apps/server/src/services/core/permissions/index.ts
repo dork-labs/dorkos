@@ -59,6 +59,21 @@ export { PermissionObserver } from './permission-observer.js';
 export { createAlwaysSuggestion } from './always-suggestion.js';
 export { ArrivalRecord } from './arrival-record.js';
 export { PersonSetPermissions } from './person-set-permissions.js';
+export { OwnerMadeRecord } from './owner-made-record.js';
+export {
+  readAgentOutsideText,
+  readOutsideTextOverview,
+  setAgentOutsideText,
+  setEveryoneOutsideText,
+  setOutsideTextWrites,
+} from './outside-text-writes.js';
+export {
+  addTrustedSource,
+  configTrustedSourceStore,
+  listTrustedSources,
+  removeTrustedSource,
+  setTrustedSourceWrites,
+} from './trusted-source-writes.js';
 export { narrowArrivedPermissions, type NarrowingContext } from './arrival-narrowing.js';
 export { readAgentPermissionsFromManifest } from '../capabilities/permission-enforcement.js';
 export {
@@ -265,6 +280,52 @@ export function createArrivalStep(deps: {
 }
 
 /**
+ * The fields of the `permissions` section the permission service writes: everything but the
+ * folder allow records (DOR-3039) and the trusted sources (spec `fewer-asks` §7.2), which have
+ * writers of their own. The service builds its `next` from a read taken before an await, so
+ * carrying either would put back a yes, or a trusted source, a person's newer change had replaced.
+ *
+ * @param next - The section as the service built it.
+ * @internal Exported for testing.
+ */
+export function serviceOwnedPermissionFields<T extends object>(next: T): Partial<T> {
+  const {
+    approvedFolderAllows: _approved,
+    refusedFolderAllows: _refused,
+    approvedFolderAllowRules: _rules,
+    trustedSources: _trusted,
+    ...owned
+  } = next as T & Record<string, unknown>;
+  return owned as Partial<T>;
+}
+
+/**
+ * The one way DorkOS writes an agent's settings: its manifest, through the observer so the write
+ * is not mistaken for an outside edit, then the person-set floor. Shared by the permission service
+ * and the Outside text writes (spec `fewer-asks` §7.1).
+ *
+ * @param wiring - The mesh, the observer and the person-set record.
+ */
+export function agentPermissionsWriter(
+  wiring: Pick<PermissionServiceWiring, 'mesh' | 'observer' | 'personSet'>
+): (agentId: string, next: AgentPermissions | undefined) => Promise<void> {
+  return async (agentId, next) => {
+    const mesh = wiring.mesh();
+    if (!mesh) throw new Error('The agent registry is not running, so no agent can be changed.');
+    const agentPath = mesh.listWithPaths().find((a) => a.id === agentId)?.projectPath;
+    const write = async () => {
+      await mesh.update(agentId, { permissions: next });
+    };
+    if (agentPath) await wiring.observer.writing(agentPath, next, write);
+    else await write();
+    // Every write DorkOS makes is a person's, or an agent's own change its
+    // Permissions area let it make: either way it is the new floor
+    // (DOR-3107). An agent's edit to its own file never comes through here.
+    wiring.personSet.set(agentId, next);
+  };
+}
+
+/**
  * Build the production permission service.
  *
  * @param wiring - The live config, mesh, registry and activity handles.
@@ -279,13 +340,10 @@ export function createPermissionService(wiring: PermissionServiceWiring): Permis
       // from a read taken before an await, so carrying them would put back a
       // yes a person's newer answer had just replaced (DOR-3039).
       set: (next) => {
-        const {
-          approvedFolderAllows: _approved,
-          refusedFolderAllows: _refused,
-          approvedFolderAllowRules: _rules,
-          ...owned
-        } = next as typeof next & Record<string, unknown>;
-        wiring.config.set('permissions', { ...wiring.config.get('permissions'), ...owned });
+        wiring.config.set('permissions', {
+          ...wiring.config.get('permissions'),
+          ...serviceOwnedPermissionFields(next),
+        });
       },
       trustStops: () => readTrustStops(wiring.config),
       setGlobalTrustStop: (stop) => {
@@ -321,21 +379,7 @@ export function createPermissionService(wiring: PermissionServiceWiring): Permis
             .find((a) => a.projectPath === agentPath)?.id,
         context: () => narrowingContext(wiring.config, wiring.registry()),
       }),
-      writePermissions: async (agentId: string, next: AgentPermissions | undefined) => {
-        const mesh = wiring.mesh();
-        if (!mesh)
-          throw new Error('The agent registry is not running, so no agent can be changed.');
-        const agentPath = mesh.listWithPaths().find((a) => a.id === agentId)?.projectPath;
-        const write = async () => {
-          await mesh.update(agentId, { permissions: next });
-        };
-        if (agentPath) await wiring.observer.writing(agentPath, next, write);
-        else await write();
-        // Every write DorkOS makes is a person's, or an agent's own change its
-        // Permissions area let it make: either way it is the new floor
-        // (DOR-3107). An agent's edit to its own file never comes through here.
-        wiring.personSet.set(agentId, next);
-      },
+      writePermissions: agentPermissionsWriter(wiring),
       readStoredPermissions: readAgentPermissionsFromManifest,
     },
     actions: () => permissionActions(wiring.registry()),

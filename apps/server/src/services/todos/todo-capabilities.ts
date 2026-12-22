@@ -59,7 +59,7 @@ import {
   TodoSchema,
 } from '@dorkos/shared/todo-schemas';
 import { marksOf, passedOnLevelOf } from '../core/turn-power/turn-levels.js';
-import { hasMarks } from '../core/turn-power/turn-marks.js';
+import { hasMarks, recordMarkRefused } from '../core/turn-power/turn-marks.js';
 import { type CapabilityHandlerContext } from '../core/capabilities/index.js';
 import {
   defineCapability,
@@ -204,6 +204,23 @@ function writingCall(
   };
 }
 
+/**
+ * A marked turn's refusal, recorded when the outsider mark is among the marks that caused it
+ * (spec `fewer-asks` §5.3).
+ */
+function refusedMarked(
+  context: CapabilityHandlerContext,
+  call: WritingCall,
+  action: string,
+  refusal: Refusal
+): Refusal {
+  if (call.actor.marks.outsider === true) {
+    const turn = { sessionId: context.sessionId, agentPath: context.identity?.agentPath };
+    recordMarkRefused(turn, action, 'todos');
+  }
+  return refusal;
+}
+
 /** Mark the caller's turn when a to-do it gets back carries outside words (DOR-4666). */
 function markIfOutside(
   todoDeps: NonNullable<CapabilityDeps['todoDeps']>,
@@ -311,7 +328,7 @@ export const todosDomain: CapabilityDomain = {
         const todoDeps = requireTodoDeps(deps);
         const call = writingCall(todoDeps, context);
         if ('ok' in call) return call;
-        if (call.marked) return MARKED_TURN;
+        if (call.marked) return refusedMarked(context, call, TODO_ADD_TOOL, MARKED_TURN);
         if (call.parent?.capped) return CAPPED_TURN;
         let source: TodoSource | undefined;
         let roomId: string | undefined;
@@ -409,7 +426,9 @@ export const todosDomain: CapabilityDomain = {
         const call = writingCall(todoDeps, context);
         if ('ok' in call) return call;
         const { id, assignee, ...rest } = input;
-        if (call.marked && ownOnlyFieldsBreached(input)) return MARKED_TURN_EDIT;
+        if (call.marked && ownOnlyFieldsBreached(input)) {
+          return refusedMarked(context, call, TODO_UPDATE_TOOL, MARKED_TURN_EDIT);
+        }
         if (assignee !== undefined && call.parent?.capped) return CAPPED_TURN;
         const before = todoDeps.promiseOf?.(id);
         const result = answer(() => ({
@@ -471,7 +490,7 @@ export const todosDomain: CapabilityDomain = {
         const call = writingCall(todoDeps, context);
         if ('ok' in call) return call;
         // A run it asks for starts another agent's turn, as a hand-on does (Must 7).
-        if (call.marked) return MARKED_TURN;
+        if (call.marked) return refusedMarked(context, call, TODO_RUN_AGAIN_TOOL, MARKED_TURN);
         if (call.parent?.capped) return CAPPED_TURN;
         const runAgain = todoDeps.runAgain;
         if (!runAgain) throw new Error('To-dos are unavailable.');

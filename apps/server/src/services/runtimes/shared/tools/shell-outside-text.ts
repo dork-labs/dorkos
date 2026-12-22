@@ -259,15 +259,39 @@ export function commandReadsOutsideText(command: string, place: CallPlace = {}):
   return lineReadsOutsideText(command, place, true);
 }
 
-/** Whether a command line reads outside words; a project script it runs is read when `scripts`. */
-function lineReadsOutsideText(command: string, place: CallPlace, scripts: boolean): boolean {
+/**
+ * Whether a shell command reads outside words in any way but its network fetches: a script it
+ * runs, a file it names in a folder of outside files, a search that reaches one. The trusted
+ * source check (spec `fewer-asks` §7.2) asks it, so a command that fetches from a trusted host
+ * and also reads something else still marks.
+ *
+ * @param command - The command line, as the runtime will run it.
+ * @param place - Where it runs.
+ */
+export function commandReadsOutsideTextBesidesFetches(
+  command: string,
+  place: CallPlace = {}
+): boolean {
+  return lineReadsOutsideText(command, place, true, true);
+}
+
+/**
+ * Whether a command line reads outside words; a project script it runs is read when `scripts`. A
+ * fetch marks it at once, unless `besidesFetches` asks only about everything else it does.
+ */
+function lineReadsOutsideText(
+  command: string,
+  place: CallPlace,
+  scripts: boolean,
+  besidesFetches = false
+): boolean {
   if (command.length > MAX_COMMAND) return true;
   const home = expandTilde('~');
   // With no working folder known, a relative path names nothing outside.
   const cwd = place.cwd ?? place.agentHome ?? path.join(path.sep, '\0no-working-folder');
   const read = readCommand(command, { cwd, home, env: shellVariables() });
   const segments = read.segments;
-  if (segments.some(({ segment }) => segmentFetches(segment))) return true;
+  if (!besidesFetches && segments.some(({ segment }) => segmentFetches(segment))) return true;
   const line: LineReading = {
     read,
     cwds: [...new Set([cwd, ...segments.map((entry) => entry.cwd)])],

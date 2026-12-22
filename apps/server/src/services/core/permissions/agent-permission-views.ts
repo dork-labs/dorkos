@@ -21,7 +21,9 @@
 import { z } from 'zod';
 import {
   AgentLevelResponseSchema,
+  AgentOutsideTextResponseSchema,
   AgentPermissionsResponseSchema,
+  OutsideTextResponseSchema,
   PermissionHistoryQuerySchema,
   PermissionsResponseSchema,
   PermissionHistoryResponseSchema,
@@ -37,6 +39,7 @@ import { encodePageCursor, openPageCursor } from '../../../lib/paging/keyset-pag
 import type { ActivityService } from '../../record/activity/activity-service.js';
 import { listPermissionHistory } from './permission-history.js';
 import { PermissionError, type PermissionService } from './permission-service.js';
+import { readAgentOutsideText, readOutsideTextOverview } from './outside-text-writes.js';
 
 /** What the running server teaches these reads to read from. */
 export interface AgentPermissionViews {
@@ -187,6 +190,56 @@ const viewPermissionsCapability = defineCapability({
   invoke: async () => wiredViews().permissions.getOverview(),
 });
 
+/** `permissions.view_outside_text`: the Outside text stop everyone has (spec `fewer-asks` §7.1). */
+const viewOutsideTextCapability = defineCapability({
+  id: 'permissions.view_outside_text',
+  title: 'Read the Outside text setting',
+  description:
+    'What a read of text DorkOS can’t vouch for does to an agent’s turn, for everyone: Ask ' +
+    'first (it is held), Flag only or Don’t ask (recorded, nothing held). Counts the agents ' +
+    'set differently. Turns a stranger starts always ask.',
+  tier: 'observe',
+  area: null,
+  areaNote: READ_NOTE,
+  input: z.object({}),
+  output: OutsideTextResponseSchema,
+  surfaces: { http: { method: 'get', path: '/api/permissions/outside-text' } },
+  invoke: async () => {
+    wiredViews();
+    return readOutsideTextOverview();
+  },
+});
+
+/** `permissions.view_agent_outside_text`: one agent's Outside text stop and where it came from. */
+const viewAgentOutsideTextCapability = defineCapability({
+  id: 'permissions.view_agent_outside_text',
+  title: 'Read one agent’s Outside text setting',
+  description:
+    'The Outside text stop this agent’s reads follow, its own stop if a person set one, what it ' +
+    'would inherit, and whether the owner made it: an agent they didn’t make inherits Ask.',
+  tier: 'observe',
+  area: null,
+  areaNote: READ_NOTE,
+  input: AgentIdInput,
+  output: AgentOutsideTextResponseSchema,
+  surfaces: {
+    http: {
+      method: 'get',
+      path: '/api/agents/{agentId}/permissions/outside-text',
+      params: { agentId: 'id' },
+    },
+  },
+  invoke: async (_deps, { id }) => {
+    wiredViews();
+    try {
+      return readAgentOutsideText(id);
+    } catch (err) {
+      if (err instanceof PermissionError && err.code === 'UNKNOWN_AGENT') throw unknownAgent();
+      throw err;
+    }
+  },
+});
+
 /** The permission reads the app's Permissions and profile pages make. */
 export const permissionViewsDomain: CapabilityDomain = {
   name: 'permissions',
@@ -195,5 +248,7 @@ export const permissionViewsDomain: CapabilityDomain = {
     viewAgentPermissionsCapability,
     viewAgentLevelCapability,
     viewPermissionHistoryCapability,
+    viewOutsideTextCapability,
+    viewAgentOutsideTextCapability,
   ],
 };

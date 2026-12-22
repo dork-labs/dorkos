@@ -44,6 +44,7 @@ import type { ActivityItem, ActorType } from '@dorkos/shared/activity-schemas';
 
 import type { ActivityService } from '../../record/activity/activity-service.js';
 import { isArrivalScreenLine, isExtensionRemovalLine } from './permission-values.js';
+import { outsideTextWord, trustedSourceLabel, trustedSourceWord } from '@dorkos/shared/permissions';
 
 /** Who made a permission change, as the Activity row records it. */
 export interface PermissionWriter {
@@ -139,6 +140,8 @@ function valueWord(value: string | null, key: PermissionChange['key']): string {
   if (key.kind === 'files' && value !== null) return STOP_WORD[value] ?? value;
   if (key.kind === 'chat') return chatModeWord(value);
   if (key.kind === 'account') return autoMoveWord(value);
+  if (key.kind === 'trusted-source') return trustedSourceWord(value);
+  if (key.kind === 'outside-text') return outsideTextWord(value);
   return stateWord(value);
 }
 
@@ -177,6 +180,10 @@ function subjectOf(change: PermissionChange, actionTitle: (id: string) => string
       return 'One chat’s Files & commands';
     case 'account':
       return change.key.accountName;
+    case 'trusted-source':
+      return trustedSourceLabel(change.key.entry);
+    case 'outside-text':
+      return 'Outside text';
   }
 }
 
@@ -188,7 +195,9 @@ function subjectOf(change: PermissionChange, actionTitle: (id: string) => string
  */
 function describeOne(change: PermissionChange, actionTitle: (id: string) => string): string {
   const subject = subjectOf(change, actionTitle);
-  if (change.key.kind === 'account') return `${subject}: ${valueWord(change.after, change.key)}`;
+  if (change.key.kind === 'account' || change.key.kind === 'trusted-source') {
+    return `${subject}: ${valueWord(change.after, change.key)}`;
+  }
   if (change.target.kind === 'default') {
     if (change.key.kind === 'preset') return `Preset set to ${valueWord(change.after, change.key)}`;
     return change.after === null
@@ -597,6 +606,10 @@ function permissionKeyOf(change: PermissionChange): string {
       return `${layer}:chat:${change.key.sessionId}`;
     case 'account':
       return `${layer}:account:${change.key.accountId}`;
+    case 'trusted-source':
+      return `${layer}:trusted-source:${change.key.entry.id}`;
+    case 'outside-text':
+      return `${layer}:outside-text`;
   }
 }
 

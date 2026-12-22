@@ -10,8 +10,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { writeManifest } from '@dorkos/shared/manifest';
 import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
-import { permissionGateSources, resetPermissionGate } from '../permission-enforcement.js';
-import { readAgentExecutionDefaults } from '../../../session/resolution/resolve-session-defaults.js';
+import {
+  initPermissionGate,
+  permissionGateSources,
+  resetPermissionGate,
+} from '../permission-enforcement.js';
+import {
+  agentInheritsLevel,
+  readAgentExecutionDefaults,
+} from '../../../session/resolution/resolve-session-defaults.js';
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -40,5 +47,69 @@ describe('the permission gate before it is wired', () => {
 
     expect(await permissionGateSources().readAgentPermissions(dir)).toBeUndefined();
     expect((await readAgentExecutionDefaults(dir)).filesAndCommands).toBeUndefined();
+  });
+});
+
+describe('agentInheritsLevel (DOR-5746)', () => {
+  const agentDir = async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'gate-inherits-'));
+    dirs.push(dir);
+    await writeManifest(dir, {
+      id: '01JKGATEXNHERT00000000000A',
+      name: 'heir',
+      description: '',
+      runtime: 'claude-code',
+      capabilities: [],
+      behavior: { responseMode: 'always' },
+      registeredAt: new Date().toISOString(),
+      registeredBy: 'test',
+      personaEnabled: true,
+      mcpServers: [],
+    } as unknown as AgentManifest);
+    return dir;
+  };
+
+  it('is true for a screened agent with no level of its own', async () => {
+    const dir = await agentDir();
+    initPermissionGate({ arrivalPending: () => false, readAgentPermissions: async () => ({}) });
+    expect(await agentInheritsLevel(dir)).toBe(true);
+  });
+
+  it('is false when its own level cannot be read, though the lenient reader says none', async () => {
+    const dir = await agentDir();
+    initPermissionGate({
+      arrivalPending: () => false,
+      readAgentPermissions: async () => {
+        throw new Error('person-set record unreadable');
+      },
+    });
+    expect((await readAgentExecutionDefaults(dir)).filesAndCommands).toBeUndefined();
+    expect(await agentInheritsLevel(dir)).toBe(false);
+  });
+
+  it('is false for an arrival, an agent with its own level, and a folder with no agent file', async () => {
+    const dir = await agentDir();
+    initPermissionGate({ arrivalPending: () => true, readAgentPermissions: async () => ({}) });
+    expect(await agentInheritsLevel(dir)).toBe(false);
+    initPermissionGate({
+      arrivalPending: () => false,
+      readAgentPermissions: async () => ({ filesAndCommands: 'act' }),
+    });
+    expect(await agentInheritsLevel(dir)).toBe(false);
+    initPermissionGate({ arrivalPending: () => false, readAgentPermissions: async () => ({}) });
+    expect(await agentInheritsLevel(path.join(dir, 'not-an-agent'))).toBe(false);
+  });
+
+  it('reads every agent as an arrival before the gate is wired, or when the check throws', async () => {
+    const dir = await agentDir();
+    resetPermissionGate();
+    expect(await agentInheritsLevel(dir)).toBe(false);
+    initPermissionGate({
+      arrivalPending: () => {
+        throw new Error('record unreadable');
+      },
+      readAgentPermissions: async () => ({}),
+    });
+    expect(await agentInheritsLevel(dir)).toBe(false);
   });
 });

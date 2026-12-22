@@ -95,6 +95,8 @@ describe('CONFIG_DISCLOSURE drift guard', () => {
       'network.extraCaCertsPath',
       // Not a secret: the rules behind each folder allow list yes, which no agent needs (DOR-3039).
       'permissions.approvedFolderAllowRules',
+      // Which reads stop marking a turn (spec `fewer-asks` §7.2): nothing an agent is handed.
+      'permissions.trustedSources[]',
       'providers',
       'runtimes.claudeCode.accounts[].onlyProjects',
       'runtimes.claudeCode.defaultAccountOnlyProjects',
