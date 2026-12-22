@@ -54,18 +54,42 @@ export function recordedArea(area: string | null): PermissionAreaId | null {
   return area === null ? null : (area as PermissionAreaId);
 }
 
+/**
+ * The lookups the approval service is built with that a card reads live, when
+ * it is read rather than when it is stored. Each is omitted in tests and in
+ * boots without the thing it reads; the card then leaves its field out.
+ */
+export interface ApprovalCardLookups {
+  /**
+   * Resolves a capability's title and tier for the card. Omitted in tests and in
+   * boots without a registry, where an unknown id falls back to its own id and
+   * the most cautious tier.
+   */
+  describeCapability?: CapabilityDescriptorLookup;
+  /**
+   * The project of the folder the asking session ran in, when it is already
+   * known (spec `flow-multiproject` §6.2): `null` for no project, `undefined`
+   * when not resolved yet (the card then leaves the field out). Synchronous,
+   * because a card is built while an agent waits; `GET /api/approvals/pending`
+   * resolves the service's `pendingFolders` first so its read is complete.
+   */
+  projectForFolder?: (cwd: string) => ProjectRef | null | undefined;
+  /**
+   * The name this DorkOS recorded for the agent computer a `dork:host:`
+   * reference names (DOR-5711), or `undefined` when that record is gone or no
+   * longer linked. Never a name the computer reports about itself.
+   */
+  computerNameOf?: (hostRef: string) => string | undefined;
+}
+
 /** What a card reads live, beside its stored row. */
 export interface ApprovalCardContext {
   /** The room whose turn raised it, when there is one. */
   roomId?: string;
   /** Whether the card should suggest Always allow; asked only of a card that offers it. */
   suggestAlways?: (row: ApprovalRow) => { allowedThisWeek: number } | null;
-  /** The project an asking session's folder belongs to. */
-  projectForFolder?: (cwd: string) => ProjectRef | null | undefined;
-  /** The running extension an `ext_` capability comes from. */
-  sourceOf?: (capabilityId: string) => CapabilitySource | undefined;
-  /** What a yes on this capability does, for the badge (DOR-3359). */
-  consequenceOf?: (capabilityId: string) => string | undefined;
+  /** The service's live lookups; see {@link ApprovalCardLookups}. */
+  lookups?: ApprovalCardLookups;
 }
 
 /**
@@ -90,10 +114,11 @@ export function toPendingApproval(
   row: ApprovalRow,
   context: ApprovalCardContext = {}
 ): PendingApproval {
-  const { roomId, suggestAlways, projectForFolder, sourceOf, consequenceOf } = context;
+  const { roomId, suggestAlways, lookups = {} } = context;
+  const { describeCapability, projectForFolder, computerNameOf } = lookups;
   // Read live from the capability, like the source: a badge that says what a
   // yes does, for the cards that name one (DOR-3359).
-  const consequence = consequenceOf?.(row.capabilityId);
+  const consequence = describeCapability?.(row.capabilityId)?.consequence;
   const alwaysOffered = isAlwaysOffered(row);
   const suggestion = alwaysOffered ? (suggestAlways?.(row) ?? null) : null;
   const project = projectForFolder
@@ -106,7 +131,14 @@ export function toPendingApproval(
   // shown only while it is the extension the stored summary named, so the
   // subtitle never contradicts the sentence under it (a rename or a reinstall
   // under the same id drops it).
-  const live = isExtensionCapabilityId(row.capabilityId) ? sourceOf?.(row.capabilityId) : undefined;
+  const live = isExtensionCapabilityId(row.capabilityId)
+    ? describeCapability?.(row.capabilityId)?.source
+    : undefined;
+  // The agent computer the call came on, by the name this DorkOS recorded for
+  // it, read now: a record that is gone or unlinked names nothing (DOR-5711).
+  const requestedVia = row.requestedViaHostId
+    ? computerNameOf?.(row.requestedViaHostId)
+    : undefined;
   const source = live && row.summary.includes(extensionSourcePhrase(live.name)) ? live : undefined;
   return {
     approvalId: row.id,
@@ -131,6 +163,7 @@ export function toPendingApproval(
       ? { detailNote: agentRaiseNote(row.id) }
       : {}),
     ...(row.requestedBy ? { requestedBy: row.requestedBy } : {}),
+    ...(requestedVia ? { requestedVia } : {}),
     ...subjectOfRow(row),
     ...(row.origin && !row.requestedBy ? { origin: row.origin } : {}),
     // Gated on the SUBJECT, not on itself: the card only swaps the summary out

@@ -25,10 +25,36 @@ import {
   runToolCallEscalator,
   type ToolCallContext,
 } from '../tool-call-escalation.js';
-import { forceWireCard } from '../wire/wire-gate.js';
+import { forceWireCard, wireComputerOf } from '../wire/wire-gate.js';
 
 /** The gate's first refusal, the agent computer's or the wire table's (W12), for `registry.ts`. */
 export { wireRefusal } from '../wire/wire-gate.js';
+
+/** Where a card says a call came from, as {@link cardSourceOf} reads it. */
+export interface CardSource {
+  /** Which MCP server built the call; the gate records it only for an unnamed caller. */
+  origin?: ApprovalOrigin;
+  /** The agent computer's `dork:host:` reference, only from a proof the home minted (DOR-5711). */
+  requestedVia?: string;
+}
+
+/**
+ * Where a registry call's card should say it came from: the MCP server that
+ * built it, and the agent computer it came on. Both are facts of this server,
+ * never of the input, and neither decides anything. Kept here so `registry.ts`,
+ * at its line limit, hands the gate one spread.
+ *
+ * @param supplied - What the door handed `registry.invoke`.
+ */
+export function cardSourceOf(supplied: CapabilityInvocationContext): CardSource {
+  const computer = wireComputerOf(supplied);
+  return {
+    ...(supplied.mcpServer
+      ? { origin: supplied.mcpServer === 'external' ? 'external-mcp' : 'session' }
+      : {}),
+    ...(computer ? { requestedVia: computer.hostId } : {}),
+  };
+}
 
 /** What the tier gate decides one registry call as, after its escalator spoke. */
 export interface EscalatedCapabilityCall {

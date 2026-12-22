@@ -8004,6 +8004,10 @@
           "requestedBy": {
             "type": "string"
           },
+          "requestedVia": {
+            "type": "string",
+            "maxLength": 64
+          },
           "hasAgentPath": {
             "type": "boolean"
           },

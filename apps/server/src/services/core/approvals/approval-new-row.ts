@@ -60,6 +60,8 @@ export function newApprovalRow(
     // Stored raw and never rendered: an Always allow writes onto the agent this
     // names, so sweeping or shortening it would break the match.
     requestedByPath: input.requestedByPath ?? null,
+    // A reference only; the card reads the computer's recorded name when shown.
+    requestedViaHostId: input.requestedViaHostId ?? null,
     area: input.area ?? null,
     blockedRequest: input.blockedRequest !== undefined,
     raisesPermissions: input.raisesPermissions === true,
