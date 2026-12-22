@@ -3,8 +3,7 @@ import { appRoutes } from '@/layers/shared/lib';
  * Settings → Permissions: what agents may do by default (spec
  * `agent-permissions`). The preset picker at the top, the Files & commands
  * stop, every area with its three-way switch and individual actions, the
- * history of changes, the agents you made, and where connected accounts keep
- * their own permissions.
+ * history of changes, and where connected accounts keep their own permissions.
  *
  * @module features/settings/ui/tabs/PermissionsTab
  */
@@ -17,9 +16,6 @@ import {
   DefaultFilesAndCommandsRow,
   DefaultOutsideTextRow,
   NewAgentRecordNotice,
-  OWNER_MADE_SECTION_DESCRIPTION,
-  OWNER_MADE_SECTION_TITLE,
-  OwnerMadeList,
   PermissionHistory,
   PermissionList,
   PresetPicker,
@@ -81,16 +77,6 @@ export function PermissionsTab() {
             <FilesAndCommandsSetting />
             <DefaultOutsideTextRow />
             <PermissionList scope={{ kind: 'default' }} />
-          </FieldCardContent>
-        </FieldCard>
-      </section>
-
-      <section className="space-y-2">
-        <h3 className="text-sm font-semibold">{OWNER_MADE_SECTION_TITLE}</h3>
-        <p className="text-muted-foreground text-sm">{OWNER_MADE_SECTION_DESCRIPTION}</p>
-        <FieldCard>
-          <FieldCardContent>
-            <OwnerMadeList />
           </FieldCardContent>
         </FieldCard>
       </section>

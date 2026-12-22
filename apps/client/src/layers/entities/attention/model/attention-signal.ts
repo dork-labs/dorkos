@@ -41,9 +41,6 @@
  * confirms the `env:`/`keychain:` settings it sends. Only the owner can answer
  * it, so it counts toward the badge, but it is about a connection, not a
  * session, so it has no row in a list drawn one session at a time.
- *
- * `owner-made-question` (spec `fewer-asks` §7.3) is the one-time "Which of
- * these agents did you make?" question. Counted by the Inbox only.
  */
 export type AttentionSignalKind =
   | 'permission-prompt'
@@ -55,8 +52,7 @@ export type AttentionSignalKind =
   | 'connection-confirmation'
   | 'browser-handoff'
   | 'schedule-failure'
-  | 'security-update'
-  | 'owner-made-question';
+  | 'security-update';
 
 /**
  * A security fix on offer for an installed package (DOR-3069) is counted by the
@@ -79,7 +75,6 @@ export type HeadsUpSignalKind = Exclude<
   | 'browser-handoff'
   | 'schedule-failure'
   | 'security-update'
-  | 'owner-made-question'
 >;
 
 /**

@@ -88,9 +88,6 @@ export const HELD_WRITES = new Set([
   'patch /api/permissions/defaults',
   'patch /api/agents/{agentId}/permissions',
   'post /api/permissions/history/{eventId}/reversal',
-  // Marking an agent as one the owner made; unmarking answers at once.
-  'put /api/agents/{agentId}/owner-made',
-  'post /api/permissions/owner-made/answer',
   // Trusting a source; removing one answers at once.
   'post /api/permissions/trusted-sources',
   // A looser Outside text stop; a stricter one answers at once.

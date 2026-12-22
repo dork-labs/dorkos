@@ -30,7 +30,6 @@ import {
   PermissionSuggestionRestoredMetadataSchema,
   autoMoveWord,
   chatModeWord,
-  ownerMadeWord,
   getPermissionArea,
   type PermissionAttribution,
   type PermissionChange,
@@ -141,7 +140,6 @@ function valueWord(value: string | null, key: PermissionChange['key']): string {
   if (key.kind === 'files' && value !== null) return STOP_WORD[value] ?? value;
   if (key.kind === 'chat') return chatModeWord(value);
   if (key.kind === 'account') return autoMoveWord(value);
-  if (key.kind === 'owner-made') return ownerMadeWord(value);
   if (key.kind === 'trusted-source') return trustedSourceWord(value);
   if (key.kind === 'outside-text') return outsideTextWord(value);
   return stateWord(value);
@@ -182,8 +180,6 @@ function subjectOf(change: PermissionChange, actionTitle: (id: string) => string
       return 'One chat’s Files & commands';
     case 'account':
       return change.key.accountName;
-    case 'owner-made':
-      return change.target.kind === 'agent' ? change.target.agentName : 'An agent';
     case 'trusted-source':
       return trustedSourceLabel(change.key.entry);
     case 'outside-text':
@@ -199,11 +195,7 @@ function subjectOf(change: PermissionChange, actionTitle: (id: string) => string
  */
 function describeOne(change: PermissionChange, actionTitle: (id: string) => string): string {
   const subject = subjectOf(change, actionTitle);
-  if (
-    change.key.kind === 'account' ||
-    change.key.kind === 'owner-made' ||
-    change.key.kind === 'trusted-source'
-  ) {
+  if (change.key.kind === 'account' || change.key.kind === 'trusted-source') {
     return `${subject}: ${valueWord(change.after, change.key)}`;
   }
   if (change.target.kind === 'default') {
@@ -614,8 +606,6 @@ function permissionKeyOf(change: PermissionChange): string {
       return `${layer}:chat:${change.key.sessionId}`;
     case 'account':
       return `${layer}:account:${change.key.accountId}`;
-    case 'owner-made':
-      return `${layer}:owner-made`;
     case 'trusted-source':
       return `${layer}:trusted-source:${change.key.entry.id}`;
     case 'outside-text':

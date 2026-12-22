@@ -29,6 +29,9 @@
 #      the branch's activity entry for that head, or its commit date if GitHub
 #      lists none. A conflicting PR gets no `pull_request` runs at all, which
 #      queue-reentry already reports. A `startup_failure` is not a start.
+#      A head that seems to miss a gate is read again, by sha and by branch,
+#      before it is named (Dec 22, #5982: one read came back short), and a
+#      cut-off run list exits 2, never "never ran".
 #   healed (Dec 12, PM, after #5619): a head of that PR pushed in the previous
 #      tick's window (WINDOW_MIN before that), so the head the last tick judged,
 #      had a gate that never ran, and the PR's current head is a different sha
@@ -37,8 +40,9 @@
 #      No state is kept: the activity entries say which head the last tick saw.
 #
 # Usage: bash scripts/ci/gate-start-alarm.sh [owner/repo]
-# Env: WINDOW_MIN (default 60), GRACE_MIN (default 15), NOW (epoch seconds, for
-#      fixtures), GH (the gh binary, for fixtures).
+# Env: WINDOW_MIN (default 60), GRACE_MIN (default 15), RECHECK_SEC (default 30,
+#      the pause before a second read of a head that seems to miss a gate),
+#      NOW (epoch seconds, for fixtures), GH (the gh binary, for fixtures).
 # Fixtures: scripts/test-gate-start-alarm.sh.
 set -uo pipefail
 
@@ -46,6 +50,7 @@ REPO=${1:-dork-labs/dorkos}
 GH=${GH:-gh}
 WINDOW_MIN=${WINDOW_MIN:-60}
 GRACE_MIN=${GRACE_MIN:-15}
+RECHECK_SEC=${RECHECK_SEC:-30}
 NOW=${NOW:-$(date -u +%s)}
 
 # The workflows that run on every PR head into main, by name (an org ruleset's
@@ -91,11 +96,34 @@ while IFS=$'\t' read -r name event created url; do
   [ -n "$name" ] && say "stuck: $(clean "$name") on $(clean "$event") queued since $(stamp "$created") ($(link "$url"))"
 done <<<"$stuck"
 
-# The gates in GATES that started (not startup_failure) on one sha, as a JSON array.
+# The names of the runs on one sha that started (not startup_failure), as a JSON
+# array. By sha, every page: a list shorter than its own total_count is a cut-off
+# read and fails. With a branch: that branch's newest pull_request runs on the sha.
+started_on() {
+  if [ -n "${2:-}" ]; then
+    "$GH" api "repos/$REPO/actions/runs?branch=$(jq -rn --arg r "$2" '$r | @uri')&event=pull_request&per_page=100" |
+      jq -cs --arg sha "$1" '[.[].workflow_runs[] | select(.head_sha == $sha)]'
+  else
+    "$GH" api --paginate "repos/$REPO/actions/runs?head_sha=$1&per_page=100" |
+      jq -cs '[.[].workflow_runs[]] as $runs
+        | if ($runs | length) < ([.[].total_count // 0] | max // 0) then error("cut-off list") else $runs end'
+  fi | jq -c '[.[] | select(.conclusion != "startup_failure") | .name]'
+}
+
+# The gates in GATES that started on one sha of branch $2, as a JSON array. A read
+# that misses a gate is asked again after RECHECK_SEC, by sha and by branch, and a
+# gate any read saw counts, since a run that started cannot un-start: at 14:17Z on
+# Dec 22 one read saw no run on #5982's head, whose three gates started at 13:34Z.
 gates_on() {
-  "$GH" api --paginate "repos/$REPO/actions/runs?head_sha=$1&per_page=100" --jq '.workflow_runs[]' |
-    jq -cs --argjson gates "$GATES" '[.[] | select(.conclusion != "startup_failure") | .name] as $ran
-      | [$gates[] | select(. as $g | $ran | index($g))]'
+  local ran again branch
+  ran=$(started_on "$1") || return 1
+  if [ "$(jq -r --argjson gates "$GATES" '$gates - . | length' <<<"$ran")" -gt 0 ]; then
+    sleep "$RECHECK_SEC"
+    again=$(started_on "$1") || return 1
+    branch=$(started_on "$1" "$2") || return 1
+    ran=$(jq -cn --argjson a "$ran" --argjson b "$again" --argjson c "$branch" '$a + $b + $c') || return 1
+  fi
+  jq -c --argjson gates "$GATES" '. as $ran | [$gates[] | select(. as $g | $ran | index($g))]' <<<"$ran"
 }
 
 # 3. Gates that never ran on a PR head pushed in the window, and heals.
@@ -122,16 +150,16 @@ for number in $prs; do
       and (.timestamp | type) == "string" and .timestamp >= $from and .timestamp < $to) | .after]
     | unique[]' <<<"$activity") || cant "read pushes to #$number"
   if [ -n "$previous" ]; then
-    started=$(gates_on "$sha" | jq -r 'length') || cant "list runs on $sha"
+    started=$(gates_on "$sha" "$ref" | jq -r 'length') || cant "list runs on $sha"
     for old in $previous; do
       [ "$started" -gt 0 ] || break
-      old_missing=$(gates_on "$old" | jq -r --argjson gates "$GATES" '$gates - . | join(", ")') ||
+      old_missing=$(gates_on "$old" "$ref" | jq -r --argjson gates "$GATES" '$gates - . | join(", ")') ||
         cant "list runs on $old"
       [ -n "$old_missing" ] && healed "healed: #$number at ${old:0:7} superseded by ${sha:0:7}, gates running"
     done
   fi
   [[ ! "$pushed" < "$push_from" && "$pushed" < "$push_to" ]] || continue
-  missing=$(gates_on "$sha" | jq -r --argjson gates "$GATES" '$gates - . | join(", ")') || cant "list runs on $sha"
+  missing=$(gates_on "$sha" "$ref" | jq -r --argjson gates "$GATES" '$gates - . | join(", ")') || cant "list runs on $sha"
   [ -n "$missing" ] && say "never ran: #$number at ${sha:0:7} has no run of $missing"
 done
 
