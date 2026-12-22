@@ -4,7 +4,7 @@ name: queue-reentry
 # (DOR-5098). When the queue removes a pull request (a check failed in the
 # group build, a conflict with an entry ahead, `main` red), GitHub turns its
 # auto-merge off and nothing turned it back on: PRs auto-merge from the moment
-# they open (scripts/open-pr.sh), so nobody re-arms them, and on 2026-11-24
+# they open (scripts/open-pr.sh), so no agent watches for it, and on 2026-11-24
 # 9 of 14 ejections waited over an hour. This turns auto-merge back on once the
 # head is green and merges cleanly, which queues it again; a PR that conflicts
 # with `main` gets one comment per head asking the author to merge `main`.
