@@ -66,6 +66,11 @@ export interface TaskToolReach {
   raiseStanding: typeof raiseStanding;
   /** What a notice calls an agent DorkOS cannot name. */
   unnamedProposer: string;
+  /**
+   * Whether a run's words may hold outside words, by its own chat (fewer-asks §6). Absent, every
+   * run read marks.
+   */
+  runHoldsOutsideText?: (sessionId: string | null | undefined) => boolean;
 }
 
 /**

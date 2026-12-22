@@ -44,7 +44,9 @@ import {
   canvasOutsideFolderRefusal,
   canvasSourceRefusal,
   frontOfViewIds,
+  noteCanvasWrite,
   peekCanvasService,
+  roomScope,
   sessionScope,
   type CanvasApplyResult,
 } from '../../canvas/index.js';
@@ -336,6 +338,13 @@ export async function controlUi(
     if (!applied.applied) {
       throw new CapabilityToolError({ success: false, target: 'room', reason: applied.reason });
     }
+    noteCanvasWrite({
+      scope: roomScope(roomTurn.roomId),
+      documentId: applied.documentId,
+      rev: applied.rev,
+      writer: roomTurn.authorId,
+      sessionId,
+    });
     emitToSession(sessionId, {
       type: 'ui_command',
       command: shared,
@@ -373,6 +382,13 @@ export async function controlUi(
           reason: applied.reason,
         });
       }
+      noteCanvasWrite({
+        scope: sessionScope(sessionId),
+        documentId: applied.documentId,
+        rev: applied.rev,
+        writer: SESSION_AGENT_AUTHOR,
+        sessionId,
+      });
       emitToSession(sessionId, { type: 'ui_command', command } as RawSessionEvent);
       return {
         success: true,
@@ -739,6 +755,13 @@ async function applyToTargetedRoom(input: {
         reason: applied.reason,
       });
     }
+    noteCanvasWrite({
+      scope: roomScope(roomId),
+      documentId: applied.documentId,
+      rev: applied.rev,
+      writer: authorId,
+      sessionId,
+    });
     // No `ui_command` event: the document went to a room, and this session's own
     // window has nothing to reveal. Every viewer of that room learns about it on
     // the room's own stream, which is where the effect already went.

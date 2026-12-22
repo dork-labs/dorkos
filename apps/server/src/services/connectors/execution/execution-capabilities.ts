@@ -373,41 +373,17 @@ const listGrantedOperations = defineCapability({
       );
       // An empty list is refused above, so the first action names the app.
       const toolkit = listed.operations[0]?.toolkit;
-      markListedOperations(context, input.connectionId, listed.connectionId, toolkit);
       if (!toolkit) return listed;
       const note =
         connectorDeps.operationsNote?.(principal.claims.agentId, input.connectionId, toolkit) ??
         outsideLevelsListNote(toolkit, false);
       return { ...listed, note };
     } catch (error) {
-      markCallerTurnOutsider(context, {
-        kind: 'dorkos-tool',
-        tool: 'connectors.list_granted_operations',
-      });
+      // DorkOS's own error text: never marks (fewer-asks §6).
       return accessError(error);
     }
   },
 });
-
-/**
- * Mark the turn after an operations list (DOR-5646): the operations and their schemas are the
- * provider's catalog text, so the turn takes the connection's own source when the access check
- * answered for exactly the connection asked about, and a generic one otherwise.
- */
-function markListedOperations(
-  context: Parameters<typeof markCallerTurnOutsider>[0],
-  asked: string,
-  answered: string,
-  toolkit: string | undefined
-): void {
-  const tool = 'connectors.list_granted_operations';
-  markCallerTurnOutsider(
-    context,
-    answered === asked
-      ? { kind: 'connector', connectionId: answered, tool, ...(toolkit ? { toolkit } : {}) }
-      : { kind: 'dorkos-tool', tool }
-  );
-}
 
 const ConnectorRequestStatusInputSchema = z.object({ requestId: z.string().min(1) }).strict();
 

@@ -36,7 +36,10 @@ describe('marked-turn copy (DOR-3858)', () => {
         'network (such as curl, gh or git pull), or a file in a temp or Downloads folder or a ' +
         "room's attachments holds a later send in that turn the same way. Other outside text, " +
         "such as chat apps, other files and command output, mostly isn't tracked, so treat it as " +
-        'untrusted and ask before you send.'
+        'untrusted and ask before you send. Listing your accounts and the actions each allows ' +
+        'does not mark a turn, and neither does a run that read nothing from outside or a canvas ' +
+        'document you wrote in a clean turn. Start new work in a fresh chat: it carries no ' +
+        'earlier marks.'
     );
   });
 

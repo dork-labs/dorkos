@@ -28,6 +28,7 @@ import {
   chatLaunchedByBinding,
   chatRecordKnown,
   lastTurnHeld,
+  storedTurnHold,
 } from './continuation-hold.js';
 import { chatEverReadOutsideText } from './live-outsider-turns.js';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
@@ -104,6 +105,18 @@ export function chatHoldsOutsideText(chatId: string): boolean {
     chatEverReadOutsideText(primaryOf(chatId)) ||
     lastTurnHeld(chatId)
   );
+}
+
+/**
+ * Whether a scheduled run's words may hold outside words (fewer-asks §6): read as
+ * {@link chatHoldsOutsideText} reads its chat, and unknown is not clean. A run with no chat, or
+ * whose chat has no stored turn hold, holds.
+ *
+ * @param sessionId - The run's own chat, as its row stores it.
+ */
+export function runHoldsOutsideText(sessionId: string | null | undefined): boolean {
+  if (!sessionId) return true;
+  return chatHoldsOutsideText(sessionId) || storedTurnHold(sessionId) !== false;
 }
 
 /**
