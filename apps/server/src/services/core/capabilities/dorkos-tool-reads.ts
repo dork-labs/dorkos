@@ -11,9 +11,11 @@
  * - `outside`: what it returns may hold words from outside the team (a page, a package's README,
  *   another server's answer, a transcript). Marks on every call that returns. Each entry says why
  *   (`declarations/outside-reads.ts`).
- * - `self`: the tool marks the turn itself, only when what it returned holds outside words: a room
- *   read that returned a stranger's or a mini app's post, a chat read of a chat that held outside
- *   words, a connected app's read (every one).
+ * - `self`: the tool marks the turn itself, only when what it returned holds outside words: a
+ *   connected app's read (every one). A read of chats (a chat's words, a received message, chat
+ *   titles) or of a room's posts passes on the sources of what it returned, each judged against
+ *   the trusted list: a room with anyone outside the team passes on its stranger source, a
+ *   team-only room the sources of the chats that wrote its posts (fewer-asks §8.2.1).
  * - `answer`: the tool's answer says where its words came from, under {@link READ_MARK}: a source
  *   marks with that source, `null` marks nothing, and an answer that says nothing marks. A run read
  *   of a run whose turn was marked says so, and so does a canvas document that is not the reader's
@@ -195,7 +197,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   tasks_get_run_history: 'answer',
   'tasks.view_runs': 'answer',
   'tasks.view_run': 'answer',
-  // A listed chat that holds outside words, whose title may quote them.
+  // A shown title passes on the sources of its chat's words, which it may quote.
   'audit.running_chats': 'self',
   // The same for an agent's chats, ended ones too (DOR-4970).
   'work-graph.agent_chats': 'self',
@@ -485,6 +487,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'permissions.view_agent_level': 'local',
   // The history: DorkOS's own summaries of each change, and who made it (DOR-4982).
   'permissions.view_history': 'local',
+  'permissions.list_owner_made': 'local',
   // The Outside text stops a person set, and whether an agent is one the owner made.
   'permissions.view_outside_text': 'local',
   'permissions.view_agent_outside_text': 'local',

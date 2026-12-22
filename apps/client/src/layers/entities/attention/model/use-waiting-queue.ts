@@ -35,6 +35,7 @@ import { useLocalBrowserPersonState } from '@/layers/entities/local-browser';
 import { useUpdateNotices } from '@/layers/entities/marketplace';
 import { TASKS_KEY } from '@/layers/entities/tasks';
 import { useAdapterCatalog, useRelayEnabled } from '@/layers/entities/relay';
+import { isOwnerMadeQuestionOpen, useOwnerMade } from '@/layers/entities/permissions';
 import {
   deriveWaitingItems,
   type PausedConnectionItem,
@@ -85,6 +86,8 @@ export interface WaitingQueueState {
   browserHandoffId: string | null;
   /** Security fixes on offer for installed packages, each owed an Inbox card (DOR-3069). */
   securityUpdates: readonly SecurityUpdateNotice[];
+  /** The one-time "Which of these agents did you make?" question is open (spec `fewer-asks`). */
+  ownerMadeQuestion: boolean;
   /**
    * The same four queues, flattened to one id/kind per item — what an
    * agreement check against {@link deriveAttentionSignals} compares against.
@@ -205,6 +208,10 @@ export function useWaitingQueue(): WaitingQueueState {
   const { data: browserState } = useLocalBrowserPersonState();
   const browserHandoffId = browserState?.handoff?.outcome === null ? browserState.handoff.id : null;
 
+  // Not one of the five reads: a failed read only hides the question.
+  const { data: ownerMade } = useOwnerMade();
+  const ownerMadeQuestion = isOwnerMadeQuestionOpen(ownerMade);
+
   const retryFailed = useCallback(() => {
     for (const queryKey of waitingQueryKeys()) {
       void queryClient.refetchQueries({
@@ -229,6 +236,7 @@ export function useWaitingQueue(): WaitingQueueState {
         pausedConnections,
         browserHandoffId,
         securityUpdates,
+        ownerMadeQuestion,
       }),
     [
       approvals,
@@ -240,6 +248,7 @@ export function useWaitingQueue(): WaitingQueueState {
       pausedConnections,
       browserHandoffId,
       securityUpdates,
+      ownerMadeQuestion,
     ]
   );
 
@@ -254,6 +263,7 @@ export function useWaitingQueue(): WaitingQueueState {
     pausedConnections,
     browserHandoffId,
     securityUpdates,
+    ownerMadeQuestion,
     items,
     isLoading:
       approvalsLoading ||
