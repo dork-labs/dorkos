@@ -193,7 +193,7 @@ const PERMISSION_PROBLEM: Record<PermissionErrorCode, { code: ProblemCode; detai
   },
   TRUSTED_SOURCE_NOT_YET: {
     code: 'invalid_request',
-    detail: 'An MCP server can’t be trusted yet. Trust a connection, a host or a folder.',
+    detail: 'An MCP server can’t be trusted yet. Trust a connected account, a host or a folder.',
   },
   TOO_MANY_TRUSTED_SOURCES: {
     code: 'conflict',

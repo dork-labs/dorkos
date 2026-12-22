@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(turn-power): a read from a source the owner trusts no longer marks the turn (fewer asks 4a)'
+  - "fix(turn-power): a chat's read history stays bounded and carries compactly (fewer asks 4a)"
 ---
 
 ### Added

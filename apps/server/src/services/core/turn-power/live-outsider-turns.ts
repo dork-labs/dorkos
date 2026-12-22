@@ -261,23 +261,43 @@ function noteEverRead(sessionId: string): void {
  */
 const everSources = new Map<string, ReadMarkSource[]>();
 
+/** The fields of a source that trust or a carried hold reads; the rest (a tool's name) never split one. */
+const EVER_KEY_FIELDS = [
+  'kind',
+  'connectionId',
+  'host',
+  'repo',
+  'soleHost',
+  'soleRepo',
+  'server',
+  'place',
+  'path',
+] as const;
+
+/** The most sources one chat's ever-read set keeps; past it, the set holds an unknown one. */
+const EVER_SOURCES_MAX = 256;
+
 /**
- * One key per source in the ever-read set: every field it names, so two hosts are two sources. A
- * trusted host read first never hides an untrusted one read after it (spec `fewer-asks` §8.2.1).
+ * One key per source in the ever-read set: the fields trust or a carried hold can read, so two
+ * hosts are two sources. A trusted host read first never hides an untrusted one read after it
+ * (spec `fewer-asks` §8.2.1).
  */
 function everKey(source: ReadMarkSource): string {
   const fields = source as unknown as Record<string, unknown>;
-  return JSON.stringify(
-    Object.keys(fields)
-      .sort()
-      .map((name) => [name, fields[name]])
-  );
+  return JSON.stringify(EVER_KEY_FIELDS.map((name) => fields[name] ?? null));
 }
 
-/** Add a source to a chat's ever-read set, once; a chat with no set starts one that is unknown. */
+/**
+ * Add a source to a chat's ever-read set, once; a chat with no set starts one that is unknown.
+ * Past {@link EVER_SOURCES_MAX} the oldest are kept and the set holds an unknown source, so a
+ * chat that read too many places to list never passes for one app's words.
+ */
 function noteEverSource(sessionId: string, source: ReadMarkSource): void {
   const sources = everSources.get(sessionId) ?? [UNKNOWN_READ_SOURCE];
-  if (!sources.some((kept) => everKey(kept) === everKey(source))) sources.push(source);
+  if (!sources.some((kept) => everKey(kept) === everKey(source))) {
+    if (sources.length < EVER_SOURCES_MAX) sources.push(source);
+    else if (!sources.some((kept) => kept.kind === 'unknown')) sources.push(UNKNOWN_READ_SOURCE);
+  }
   everSources.delete(sessionId);
   everSources.set(sessionId, sources);
   if (everSources.size > EVER_READ_MAX) everSources.delete(everSources.keys().next().value!);

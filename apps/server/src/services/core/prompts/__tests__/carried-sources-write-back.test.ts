@@ -223,6 +223,45 @@ describe('a carried hold that names its sources', () => {
     }
   });
 
+  it('stores seventy hosts as one web source beside C, never a bare hold (S9)', async () => {
+    const hosts = Array.from({ length: 70 }, (_, i) => ({
+      kind: 'web' as const,
+      tool: 'WebFetch',
+      host: `site-${i}.example.com`,
+    }));
+    const sender = await senderThatRead(...hosts, { kind: 'connector', connectionId: C });
+    const bounds = [JSON.parse(sentRow(sender).ceilingJson)].flat() as {
+      carriedOutsider?: true;
+      sources?: unknown;
+    }[];
+    expect(bounds.find((bound) => bound.carriedOutsider)?.sources).toEqual(
+      expect.arrayContaining([{ kind: 'web' }, { kind: 'connector', connectionId: C }])
+    );
+    expect(
+      (bounds.find((bound) => bound.carriedOutsider)?.sources as unknown[]).filter(
+        (one) => (one as { kind: string }).kind === 'web'
+      )
+    ).toHaveLength(1);
+  });
+
+  it('keys a source by what trust reads, and holds an unknown one past the cap (S8)', async () => {
+    const sender = await senderThatRead(
+      { kind: 'web', tool: 'WebFetch', host: 'one.example.com' },
+      { kind: 'web', tool: 'web_fetch', host: 'one.example.com' }
+    );
+    expect(everSourcesOf(sender)?.filter((one) => one.kind === 'web')).toHaveLength(1);
+
+    const many = Array.from({ length: 300 }, (_, i) => ({
+      kind: 'web' as const,
+      host: `site-${i}.example.com`,
+    }));
+    const busy = await senderThatRead(...many);
+    const kept = everSourcesOf(busy) ?? [];
+    expect(kept.length).toBeLessThanOrEqual(257);
+    expect(kept.some((one) => one.kind === 'unknown')).toBe(true);
+    expect(kept).toEqual(expect.arrayContaining([many[0]]));
+  });
+
   it('writes one carried row naming the sources, and nothing that was read', async () => {
     const sender = await senderThatRead({ kind: 'connector', connectionId: C, tool: 'LIST' });
     const worker = fresh('worker');
