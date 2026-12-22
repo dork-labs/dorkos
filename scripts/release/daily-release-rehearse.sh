@@ -2,7 +2,7 @@
 # daily-release-rehearse.sh — the daily release's rehearsal (DOR-5574).
 # Sourced by scripts/daily-release.sh for its `rehearse` subcommand, never run
 # on its own: it uses that file's read-only helpers and settings (GH, NPM,
-# NODE, REPO, TOOLS, release_commit, tag_commit, release_notes, surface_run,
+# NODE, REPO, TOOLS, release_commit, release_point, tag_commit, release_notes, surface_run,
 # homebrew_since).
 #
 #   scripts/daily-release.sh rehearse <checkout of main at B> <B>
@@ -153,10 +153,13 @@ rehearse_backmerge() {
     problem BACKMERGE "$WHY"
     return 0
   }
-  if ! parents=$("$GH" api "repos/$REPO/git/commits/$R" --jq '[.parents[].sha] | join(" ")'); then
-    problem BACKMERGE "the release commit ${R:0:12} could not be read"
+  # As the live step: R steps down from the tag over the picks of main above
+  # the release commit (release_point).
+  release_point "$b" || {
+    problem BACKMERGE "$WHY"
     return 0
-  fi
+  }
+  parents=$RPARENTS
   if ! raw=$("$GH" api "repos/$REPO/compare/$b...$R" --jq '"\(.ahead_by) \(.merge_base_commit.sha)"'); then
     problem BACKMERGE "main could not be compared with ${R:0:12}"
     return 0

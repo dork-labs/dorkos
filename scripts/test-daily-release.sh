@@ -269,6 +269,7 @@ args=("$@")
 filter=''
 for ((i = 0; i < ${#args[@]}; i++)); do
   [ "${args[$i]}" = --jq ] && filter=${args[$((i + 1))]}
+  [ "${args[$i]}" = --body-file ] && cat "${args[$((i + 1))]}" >"$GH_LOG.body"
   if [ "${args[$i]}" = --input ]; then
     if [ "${args[$((i + 1))]}" = - ]; then cat >>"$GH_LOG.input"; else cat "${args[$((i + 1))]}" >>"$GH_LOG.input"; fi
     echo >>"$GH_LOG.input"
@@ -301,10 +302,10 @@ case "$*" in
   *"/git/ref/heads/release/v"*) f=tip ;;
   *"/git/ref/tags/v"*) f=tagref ;;
   *"/git/tags/"*) f=tagobj ;;
-  *"/git/commits/"*) f=rcommit ;;
+  *"/git/commits/"*) f=rcommit; [ -f "$FX/rcommit_${2##*/}" ] && f=rcommit_${2##*/} ;;
   *"/compare/main...v"*) f=comparetag ;;
   *"/compare/main..."*) f=compare ;;
-  *"/compare/"*) f=comparebr ;;
+  *"/compare/"*) f=comparebr; c=${2##*/compare/} && [ -f "$FX/comparebr_${c%%\?*}" ] && f=comparebr_${c%%\?*} ;;
   *"/issues?state=open"*) f=openissues ;;
   *"/issues?"*) f=holds ;;
   *"/pulls?state=all&base="*) f=releaseprs ;;
@@ -365,7 +366,7 @@ fx_base() {
   echo 0.141.0 >"$tmp/fx/npmlatest"
   echo '[{"ref":"refs/tags/v0.141.0"}]' >"$tmp/fx/tags"
   echo "{\"object\":{\"type\":\"commit\",\"sha\":\"$D\"}}" >"$tmp/fx/tagref"
-  echo "{\"parents\":[{\"sha\":\"$A\"}]}" >"$tmp/fx/rcommit"
+  echo "{\"parents\":[{\"sha\":\"$A\"}],\"message\":\"chore(release): v0.141.0\"}" >"$tmp/fx/rcommit"
   echo "{\"content\":\"$(b64 $'0.141.0\n')\"}" >"$tmp/fx/version_$D"
   echo "{\"content\":\"$(b64 $'0.140.1\n')\"}" >"$tmp/fx/version_$A"
   echo '[]' >"$tmp/fx/releases"
@@ -880,7 +881,7 @@ chmod +x "$tmp/node"
 export NODE="$tmp/node" NODE_SHA=$D
 fx_bm() {
   fx_steps
-  echo "{\"parents\":[{\"sha\":\"$A\"}]}" >"$tmp/fx/rcommit"
+  echo "{\"parents\":[{\"sha\":\"$A\"}],\"message\":\"chore(release): v0.142.0\"}" >"$tmp/fx/rcommit"
   echo "{\"ahead_by\":1,\"merge_base_commit\":{\"sha\":\"$A\"}}" >"$tmp/fx/comparebr"
 }
 BM_READS="$R_REF
@@ -922,7 +923,7 @@ echo "{\"ahead_by\":1,\"merge_base_commit\":{\"sha\":\"$C\"}}" >"$tmp/fx/compare
 step backmerge 0.142.0 "$tmp/repo" "$C"
 bm_refused 'backmerge: R'"'"'s parent is not the merge base' "$BM_READS"
 fx_bm
-echo "{\"parents\":[{\"sha\":\"$A\"},{\"sha\":\"$C\"}]}" >"$tmp/fx/rcommit"
+echo "{\"parents\":[{\"sha\":\"$A\"},{\"sha\":\"$C\"}],\"message\":\"chore(release): v0.142.0\"}" >"$tmp/fx/rcommit"
 step backmerge 0.142.0 "$tmp/repo" "$C"
 bm_refused 'backmerge: R is a merge' "$BM_READS"
 fx_bm
@@ -945,6 +946,113 @@ step backmerge 0.142.0 "$tmp/repo" abc
 check 'backmerge: B must be a full sha' 2 "$rc"
 step backmerge 0.142.0 "$tmp/no-such-dir" "$C"
 check 'backmerge: the checkout must exist' 2 "$rc"
+
+# Picks of main ABOVE the release commit (v0.159.0: release/* PRs merge
+# rebase-only, so a pick after the cut lands on top and the tag goes on it).
+# The tag and tip at E, a pick of S1 on the release commit $B.
+E=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+G=abababababababababababababababababababab
+S1=1111111111111111111111111111111111111111
+S2=2222222222222222222222222222222222222222
+pickc() { jq -cn --arg p "$2" --arg m "$3" '{parents: ($p | split(" ") | map({sha: .})), message: $m}' >"$tmp/fx/rcommit_$1"; }
+fx_above() {
+  fx_bm
+  echo "{\"object\":{\"sha\":\"$E\"}}" >"$tmp/fx/tip"
+  echo "{\"object\":{\"type\":\"commit\",\"sha\":\"$E\"}}" >"$tmp/fx/tagref"
+  pickc "$E" "$B" "fix(release-qa): a thing (#5994)
+
+(cherry picked from commit $S1)"
+  echo '{"status":"ahead"}' >"$tmp/fx/comparebr_$S1...$C"
+}
+ABOVE_READS="$R_REF
+[wf] api repos/made-up/repo/git/commits/$E
+[wf] api repos/made-up/repo/compare/$S1...$C?per_page=1"
+fx_above
+step backmerge 0.142.0 "$tmp/repo" "$C"
+check 'backmerge, a pick above: exit 0' 0 "$rc"
+check 'backmerge, a pick above: steps down to the release commit and picks only it' "$ABOVE_READS
+[wf] api repos/made-up/repo/git/commits/$B
+[wf] api repos/made-up/repo/compare/$C...$B
+$BM_NODE
+[app] pr create --repo made-up/repo --base main --head release-backmerge/v0.142.0 --title chore(release): back-merge v0.142.0 --body-file <f> --label skip-changelog
+[app] pr merge https://github.com/made-up/repo/pull/77 --repo made-up/repo --auto --match-head-commit $D" "$(calls)"
+contains 'backmerge, a pick above: the PR body names the release commit' "the release commit $B (VERSION" "$(cat "$GH_LOG.body")"
+contains 'backmerge, a pick above: the PR body names the tag and the pick' \
+  "Tag v0.142.0 is at $E, 1 cherry-pick(s) of main above the release commit ($S1); they are on main already" "$(cat "$GH_LOG.body")"
+fx_bm
+step backmerge 0.142.0 "$tmp/repo" "$C"
+check 'backmerge, no pick above: the PR body says nothing of picks' no "$(has "$(cat "$GH_LOG.body")" 'cherry-pick')"
+fx_above
+echo "{\"object\":{\"sha\":\"$G\"}}" >"$tmp/fx/tip"
+echo "{\"object\":{\"type\":\"commit\",\"sha\":\"$G\"}}" >"$tmp/fx/tagref"
+pickc "$G" "$E" "fix: another (#2)
+(cherry picked from commit $S2)"
+echo '{"status":"identical"}' >"$tmp/fx/comparebr_$S2...$C"
+step backmerge 0.142.0 "$tmp/repo" "$C"
+check 'backmerge, two picks above: down to the release commit' "0 yes" "$rc $(has "$(calls)" "--release $B ")"
+contains 'backmerge, two picks above: the body names both' "2 cherry-pick(s) of main above the release commit ($S2 $S1)" "$(cat "$GH_LOG.body")"
+bm_issue() { jq -rs '.[0].body' "$GH_LOG.input"; }
+fx_above
+pickc "$E" "$B" "fix(release-qa): a thing (#5994)"
+echo "{\"ahead_by\":2,\"merge_base_commit\":{\"sha\":\"$A\"}}" >"$tmp/fx/comparebr_$C...$E"
+step backmerge 0.142.0 "$tmp/repo" "$C"
+bm_refused 'backmerge, a commit above with no pick line' "$R_REF
+[wf] api repos/made-up/repo/git/commits/$E
+[wf] api repos/made-up/repo/compare/$C...$E"
+contains 'backmerge, no pick line: it is the release commit, checked as before' "the release commit ${E:0:12} is not one commit on top of main (ahead by 2" "$(bm_issue)"
+fx_above
+echo '{"status":"diverged"}' >"$tmp/fx/comparebr_$S1...$C"
+step backmerge 0.142.0 "$tmp/repo" "$C"
+bm_refused 'backmerge, a pick above whose source is not on main' "$ABOVE_READS"
+contains 'backmerge, source not on main: says so' "${E:0:12} above the release commit is a cherry-pick of ${S1:0:12}, which is not on main at ${C:0:12}" "$(bm_issue)"
+fx_above
+pickc "$E" "$B" "fix (#1)
+(cherry picked from commit $S1)
+(cherry picked from commit $S2)"
+step backmerge 0.142.0 "$tmp/repo" "$C"
+bm_refused 'backmerge, a pick above with two pick lines' "$R_REF
+[wf] api repos/made-up/repo/git/commits/$E"
+contains 'backmerge, two pick lines: says so' "${E:0:12} above the release commit is not a cherry-pick of one main commit with one parent" "$(bm_issue)"
+fx_above
+pickc "$E" "$B $A" "x
+(cherry picked from commit $S1)"
+step backmerge 0.142.0 "$tmp/repo" "$C"
+bm_refused 'backmerge, a pick above with two parents' "$R_REF
+[wf] api repos/made-up/repo/git/commits/$E"
+fx_above
+rm "$tmp/fx/comparebr_$S1...$C" "$tmp/fx/comparebr"
+step backmerge 0.142.0 "$tmp/repo" "$C"
+bm_refused 'backmerge, a pick above: unread source compare refuses' "$ABOVE_READS"
+contains 'backmerge, unread source compare: says so' "whether ${S1:0:12}, picked as ${E:0:12}, is on main could not be read" "$(bm_issue)"
+fx_above
+rm "$tmp/fx/rcommit_$E" "$tmp/fx/rcommit"
+step backmerge 0.142.0 "$tmp/repo" "$C"
+bm_refused 'backmerge, a pick above: unread commit refuses' "$R_REF
+[wf] api repos/made-up/repo/git/commits/$E"
+contains 'backmerge, unread commit: says so' "the commit ${E:0:12} could not be read" "$(bm_issue)"
+# Picks above and below: E on $B, and $B's one parent a pick (not on main), so
+# the release commit is not one commit on top of main, as before.
+fx_above
+echo "{\"ahead_by\":2,\"merge_base_commit\":{\"sha\":\"$C\"}}" >"$tmp/fx/comparebr"
+step backmerge 0.142.0 "$tmp/repo" "$C"
+bm_refused 'backmerge, picks above and below: the picks below still refuse' "$ABOVE_READS
+[wf] api repos/made-up/repo/git/commits/$B
+[wf] api repos/made-up/repo/compare/$C...$B"
+contains 'backmerge, picks above and below: names the release commit' "the release commit ${B:0:12} is not one commit on top of main (ahead by 2" "$(bm_issue)"
+# 21 picks above: the tip, then 20 more down to E.
+fx_above
+prev=$E
+for i in $(seq 1 20); do
+  next=$(printf 'f%039d' "$i")
+  pickc "$next" "$prev" "x
+(cherry picked from commit $S1)"
+  prev=$next
+done
+echo "{\"object\":{\"sha\":\"$prev\"}}" >"$tmp/fx/tip"
+echo "{\"object\":{\"type\":\"commit\",\"sha\":\"$prev\"}}" >"$tmp/fx/tagref"
+step backmerge 0.142.0 "$tmp/repo" "$C"
+check 'backmerge, 21 picks above: refused' "1 yes" "$rc $(has "$(writes)" '--method POST repos/made-up/repo/issues')"
+contains 'backmerge, 21 picks above: says so' 'more than 20 cherry-picks above the release commit' "$(bm_issue)"
 step surfaces v0.142.0
 check 'surfaces: the version must be X.Y.Z' 2 "$rc"
 unset NODE NODE_SHA APP_TOKEN
