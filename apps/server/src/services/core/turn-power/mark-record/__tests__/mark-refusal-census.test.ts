@@ -143,6 +143,8 @@ const NOT_GATES: Record<string, string> = {
   'services/todos/todo-authority.ts': 'whether a to-do carries outside words; callers decide',
   'services/relay/relay-turns/port-runtime.ts': 'carries the marks into the turn',
   'services/runs/turn-levels/run-marks.ts': 'whether a run’s stored marks carry the mark',
+  'startup/records/task-run-holds.ts':
+    'whether a schedule run’s own turns ended marked; reads mark',
   'services/session/message-dispatcher.ts':
     'a marked steer waits for the turn to end instead of joining it; it is still delivered',
   'services/session/launch/dispatch-options.ts': 'merges the carried marks into dispatch',

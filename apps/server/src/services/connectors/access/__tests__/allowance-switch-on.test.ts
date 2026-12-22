@@ -121,7 +121,8 @@ describe('what a teammate chain may have read (Security, condition 3)', () => {
     expect((await h.write(chat, REV.create, CREATE)).cards).toBe(1);
   });
 
-  // DOR-5646: the write's own answer and the operations list are that connection's text.
+  // DOR-5646: the write's own answer is that connection's text; the operations list is DorkOS's own
+  // and adds no source (fewer-asks §6).
   it('runs the operations list and two writes to the same Linear connection with no card', async () => {
     const chat = await h.markedChat();
     await h.listOperations(chat, TRACKER);
@@ -130,14 +131,11 @@ describe('what a teammate chain may have read (Security, condition 3)', () => {
     expect(readSourcesOf(chat)).toMatchObject([{ kind: 'connector', connectionId: TRACKER }]);
   });
 
-  it('marks an operations list it could not scope to the connection asked about as generic', async () => {
+  it('adds no source for an operations list that failed, so the write still runs', async () => {
     const chat = await h.markedChat();
     await h.listOperations(chat, 'connection-not-given').catch(() => undefined);
-    expect(readSourcesOf(chat)).toMatchObject([
-      { kind: 'connector', connectionId: TRACKER },
-      { kind: 'dorkos-tool' },
-    ]);
-    expect((await h.write(chat, REV.create, CREATE)).cards).toBe(1);
+    expect(readSourcesOf(chat)).toEqual([{ kind: 'connector', connectionId: TRACKER }]);
+    expect(await h.write(chat, REV.create, CREATE)).toEqual({ outcome: 'ran', cards: 0 });
   });
 
   it("marks a turn with the written connection's own source, even from an unmarked start", async () => {
@@ -152,10 +150,10 @@ describe('what a teammate chain may have read (Security, condition 3)', () => {
     expect(readSourcesOf(chat)).toMatchObject([{ kind: 'dorkos-tool' }]);
   });
 
-  it('marks an operations list answered for another connection as generic', async () => {
+  it('leaves an unmarked turn unmarked after an operations list answered for another connection', async () => {
     const chat = await h.markedChat('team', null);
     await h.listOperations(chat, 'connection-alias');
-    expect(readSourcesOf(chat)).toMatchObject([{ kind: 'dorkos-tool' }]);
+    expect(readSourcesOf(chat)).toEqual([]);
   });
 
   // Security's condition 2.

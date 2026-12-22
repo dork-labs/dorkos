@@ -65,7 +65,7 @@ function run(rules: string[] = [RULE], extra: Partial<NeverAskSession> = {}) {
       { signal: new AbortController().signal }
     );
   const markByRead = () =>
-    markAfterDorkosTool('rooms.read_canvas', { sessionId, identity: { agentPath: AGENT } });
+    markAfterDorkosTool('ui.read_page', { sessionId, identity: { agentPath: AGENT } });
   return { call, markByRead, send, sessionId };
 }
 

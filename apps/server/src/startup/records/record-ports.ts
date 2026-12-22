@@ -28,6 +28,11 @@ import { writeComputerNotice } from '../../services/notifications/computer-recor
 import { markChatTurnOutsideText } from '../../services/record/audit/outside-text-stream.js';
 import { writeTurnMarkedRow } from '../../services/record/audit/turn-marked-rows.js';
 import { setTurnMarkedSink } from '../../services/core/turn-power/mark-record/mark-record.js';
+import {
+  chatHoldsOutsideText,
+  sendingChatHolds,
+} from '../../services/core/turn-power/chat-outside-words.js';
+import { setCanvasWriterHolds } from '../../services/canvas/index.js';
 import { writeMarkOutcomeRow } from '../../services/record/audit/mark-outcome-rows.js';
 import {
   setMarkOutcomeSink,
@@ -173,6 +178,11 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
   setLiveRunRead(liveRunReadOf(() => getRunRecord()?.store));
   // Why each turn was marked, into the audit log (spec `fewer-asks` §5.1).
   setTurnMarkedSink(writeTurnMarkedRow);
+  // Whether a chat that writes a canvas document held outside words then (§6): the chat send's
+  // own rule, unknown chats holding, or the chat holding outside text at all.
+  setCanvasWriterHolds(
+    (sessionId) => sendingChatHolds(sessionId, false) || chatHoldsOutsideText(sessionId)
+  );
   // What each mark cost: refusals, and the cards it raised with their answers (§5.2–§5.5).
   setMarkOutcomeSink(writeMarkOutcomeRow);
   setApprovalAnsweredListener(settleMarkCard);
