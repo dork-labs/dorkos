@@ -50,5 +50,6 @@ jobs:
           # Code scanning matches alerts within a category, and the default
           # category is "<workflow path>:<job>". This file was codeql.yml, so
           # the category stays that string: the open and dismissed alerts
-          # carry on instead of closing and reopening under a new one.
+          # carry on instead of closing and reopening under a new one. Never
+          # "fix" it to this file's path: that closes and reopens every alert.
           category: .github/workflows/codeql.yml:analyze
