@@ -391,7 +391,9 @@ export function recordTurnStartMarks(
   }
   // Every turn, marked or not: what memory context it starts with (W4).
   try {
-    startedSink?.({ sessionId, turnId: turnIdOf(sessionId), place: placeOf(opts) });
+    // Taken now, before the sink's async reads, so a mark row the turn writes first still joins it.
+    const startedAt = new Date().toISOString();
+    startedSink?.({ sessionId, turnId: turnIdOf(sessionId), place: placeOf(opts), startedAt });
   } catch (err) {
     logger.debug('[mark-record] could not record a turn start', { err: String(err) });
   }
@@ -418,6 +420,8 @@ export interface TurnStarted {
   turnId: string | null;
   /** Where the turn stands and who it is dispatched as, to name its agent. */
   place: Pick<MessageOpts, 'cwd' | 'forAgent' | 'roomTurn'>;
+  /** When the turn started (ISO 8601), taken before anything async: what a mark row joins on. */
+  startedAt: string;
 }
 
 let startedSink: ((turn: TurnStarted) => void) | undefined;

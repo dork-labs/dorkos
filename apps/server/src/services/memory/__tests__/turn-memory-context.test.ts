@@ -13,10 +13,13 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { auditEvents, type Db } from '@dorkos/db';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
-import { recordTurnLevels } from '../../core/turn-power/turn-levels.js';
+import { markRunningTurnOutsider, recordTurnLevels } from '../../core/turn-power/turn-levels.js';
+import { resetLiveOutsiderTurns } from '../../core/turn-power/live-outsider-turns.js';
+import { writeTurnMarkedRow } from '../../record/audit/turn-marked-rows.js';
 import { resetChosenTurns } from '../../core/turn-power/full-autonomy.js';
 import {
   resetMarkRecord,
+  setTurnMarkedSink,
   setTurnStartedSink,
   type TurnStarted,
 } from '../../core/turn-power/mark-record/mark-record.js';
@@ -114,6 +117,8 @@ afterEach(async () => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   setTurnStartedSink(undefined);
+  setTurnMarkedSink(undefined);
+  resetLiveOutsiderTurns();
   resetAuditTrail();
   resetChosenTurns();
   resetMarkRecord();
@@ -134,7 +139,12 @@ describe('turn.memory_context', () => {
     expect(row!.source.sessionId).toBe(session);
     expect(row!.source.turnId).toMatch(new RegExp(`^${session}#\\d+$`));
     expect(row!.targetId).toBe(row!.source.turnId);
-    expect(row!.after).toEqual({ turnId: row!.source.turnId, stampedLines: 2, pendingEdits: 1 });
+    expect(row!.after).toEqual({
+      turnId: row!.source.turnId,
+      startedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+      stampedLines: 2,
+      pendingEdits: 1,
+    });
     expect(JSON.stringify(row)).not.toContain('build server');
   });
 
@@ -156,6 +166,46 @@ describe('turn.memory_context', () => {
     expect(rows()[0]!.after).toMatchObject({ stampedLines: null, pendingEdits: null });
   });
 
+  it('a mark written while the counts are still being read joins its own turn by startedAt', async () => {
+    await writeFile(dork('MEMORY.md'), MEMORY, 'utf8');
+    setTurnMarkedSink(writeTurnMarkedRow);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-22T10:00:00.000Z'));
+    // Hold the count reads until the turn has already written a mark row.
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const provider = getMemoryProvider();
+    const read = provider.getSnapshot.bind(provider);
+    vi.spyOn(provider, 'getSnapshot').mockImplementation(async (ref) => {
+      await gate;
+      return read(ref);
+    });
+    const session = `memory-context-${(counter += 1)}`;
+    const pending = turn(session);
+    await vi.waitFor(() => expect(writes).toHaveLength(1));
+    vi.setSystemTime(new Date('2026-12-22T10:00:05.000Z'));
+    markRunningTurnOutsider(session, agentPath, {
+      kind: 'web',
+      tool: 'WebFetch',
+      host: 'example.com',
+    });
+    vi.setSystemTime(new Date('2026-12-22T10:00:09.000Z'));
+    release();
+    await pending;
+
+    const marked = auditDb
+      .select()
+      .from(auditEvents)
+      .all()
+      .find((row) => row.action === 'turn.marked')!;
+    const [context] = rows();
+    expect(context!.at > marked.at).toBe(true);
+    // QA's join: the latest memory-context row of the same turn that started at or before the mark.
+    expect(context!.targetId).toBe(marked.targetId);
+    expect(context!.after.startedAt).toBe('2026-12-22T10:00:00.000Z');
+    expect((context!.after.startedAt as string) <= marked.at).toBe(true);
+  });
+
   it('a restart that hands the same turn id again writes a second row with its own id and time', async () => {
     await writeFile(dork('MEMORY.md'), MEMORY, 'utf8');
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -164,6 +214,7 @@ describe('turn.memory_context', () => {
       sessionId: 'memory-context-restart',
       turnId: 'memory-context-restart#7',
       place: { cwd: agentPath },
+      startedAt: '2026-12-22T09:59:59.000Z',
     };
     await writeTurnMemoryContext(started);
     vi.setSystemTime(new Date('2026-12-22T10:05:00.000Z'));

@@ -51,6 +51,8 @@ export function writeMemoryContextRow(
     : trail.accounts.unidentified("A runtime session outside any agent's home");
   const after = {
     turnId: turn.turnId,
+    // When the turn started, not when this row was written: the counts are read after.
+    startedAt: turn.startedAt,
     stampedLines: countOf(counts.stampedLines),
     pendingEdits: countOf(counts.pendingEdits),
   };
