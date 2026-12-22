@@ -26,11 +26,9 @@ import { turnIsClean } from '../../../operator/outside-words/outside-words-turn.
 import { keptGateHolds, keptMarksOf, turnReadOutsideWords } from '../../outsider-turn.js';
 import { resetChainOrigins } from '../../turn-start-marks.js';
 import { markEventsOf, resetMarkRecord, setTurnMarkedSink } from '../mark-record.js';
-import {
-  carriedSourceCleared,
-  outsideTextStopFor,
-  setOutsideTextPort,
-} from '../outside-text-switch.js';
+import { outsideTextStopFor, setOutsideTextPort } from '../outside-text-switch.js';
+import { everySourcePasses } from '../source-blocks.js';
+import { setTrustedSourcesPort } from '../trusted-sources.js';
 import type { ReadMarkSource } from '../mark-source.js';
 import {
   outsideTextStopAt,
@@ -96,6 +94,12 @@ function markedRows() {
 beforeEach(() => {
   stop = 'ask';
   setOutsideTextPort({ stopAt: (agentPath) => (agentPath === WREN ? stop : 'ask') });
+  // As startup wires it: Off read from the same stop.
+  setTrustedSourcesPort({
+    list: () => [],
+    ownerMadeAt: () => true,
+    outsideTextOff: (agentPath) => outsideTextStopFor(agentPath) === 'off',
+  });
   db = createTestDb();
   auditDb = createTestDb();
   setContinuationHoldDb(db);
@@ -112,6 +116,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   setOutsideTextPort(undefined);
+  setTrustedSourcesPort(undefined);
   setOutsideTextWrites(undefined);
   setContinuationHoldDb(undefined);
   setTurnMarkedSink(undefined);
@@ -184,17 +189,17 @@ describe('Record only', () => {
     expect(sendingChatHolds(chat, true)).toBe(true);
     expect(everSourcesOf(chat)).toContainEqual(WEB_READ);
     // At check time a Record only sender's source still blocks.
-    expect(carriedSourceCleared(WEB_READ, { agentPath: WREN })).toBe(false);
+    expect(everySourcePasses([WEB_READ], WREN)).toBe(false);
   });
 });
 
-describe('the carried-hold seam', () => {
-  it('clears a sender’s sources while its switch is Off, and blocks them again at Ask', () => {
+describe('the carried-hold check', () => {
+  it('passes an agent’s sources while its switch is Off, and blocks them again at Ask', () => {
     stop = 'off';
-    expect(carriedSourceCleared(WEB_READ, { agentPath: WREN })).toBe(true);
+    expect(everySourcePasses([WEB_READ], WREN)).toBe(true);
     stop = 'ask';
-    expect(carriedSourceCleared(WEB_READ, { agentPath: WREN })).toBe(false);
-    expect(carriedSourceCleared(WEB_READ, {})).toBe(false);
+    expect(everySourcePasses([WEB_READ], WREN)).toBe(false);
+    expect(everySourcePasses([WEB_READ], undefined)).toBe(false);
   });
 });
 

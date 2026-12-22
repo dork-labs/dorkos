@@ -212,6 +212,13 @@ export const pulseSchedules = sqliteTable('pulse_schedules', {
    */
   originMarks: text('origin_marks'),
   /**
+   * Whether a marked turn ever created or edited this schedule (spec `fewer-asks` §7.1, Security's
+   * condition on the "Outside text" switch). Set with {@link originMarks} and, unlike it, never
+   * cleared by an approval: a run of such a schedule never counts as a plain start, so the switch
+   * never lets its reads through. NULL = never.
+   */
+  flaggedOrigin: integer('flagged_origin', { mode: 'boolean' }),
+  /**
    * The last agent OTHER than the one this schedule runs as that made or changed it (DOR-3938),
    * as JSON `{ agentPath, sessionId, marks }`: its home, its chat, and the marks that chat's turn
    * carried (a teammate's chain; an outsider's mark refuses the write). Every run records it and

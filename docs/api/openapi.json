@@ -14023,6 +14023,12 @@
           "originMarks": {
             "$ref": "#/components/schemas/ScheduleOriginMarks"
           },
+          "flaggedOrigin": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
           "agentModeRecord": {
             "$ref": "#/components/schemas/TaskAgentModeRecord"
           },

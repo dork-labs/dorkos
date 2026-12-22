@@ -36,9 +36,13 @@ import {
   everSourcesOf,
   type ReadMarkSource,
 } from './live-outsider-turns.js';
-import { recordOnlyReadInTurn, switchLetReadThrough } from './mark-record/switch-reads.js';
+import {
+  noteSwitchRead,
+  recordOnlyReadInTurn,
+  switchLetReadThrough,
+} from './mark-record/switch-reads.js';
 import { startSourcesOf } from './carried-sources.js';
-import { everySourcePasses } from './mark-record/source-blocks.js';
+import { everySourcePasses, trustedEntryNow } from './mark-record/source-blocks.js';
 import { UNKNOWN_READ_SOURCE } from './mark-record/mark-source.js';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { outsideWordsDbReady, readRoomTurnWords } from './outside-words.js';
@@ -93,6 +97,25 @@ export function chatCarriesOutsideWords(
     chatReadOutsideWords(sessionId, agentPath, markStrangerTurns) ||
     recordOnlyReadInTurn(primaryOf(sessionId))
   );
+}
+
+/**
+ * Note that carried sources a receiving chat took in passed only because its agent's switch is
+ * Off (spec `fewer-asks` §7.1, D9): none needed, or one had no trusted entry for the receiver. The
+ * chat holds nothing for them, but the checks the switch never lifts still count them, as a read
+ * it let through. Call it only for sources that passed for the receiver.
+ *
+ * @param sessionId - The receiving chat.
+ * @param agentPath - The receiving chat's agent, from the server's record.
+ * @param sources - The carried sources it took in.
+ */
+export function noteSwitchCarry(
+  sessionId: string,
+  agentPath: string | undefined,
+  sources: readonly ReadMarkSource[]
+): void {
+  if (sources.every((source) => trustedEntryNow(source, agentPath) !== undefined)) return;
+  noteSwitchRead(primaryOf(sessionId), agentPath, 'off');
 }
 
 /**

@@ -206,6 +206,25 @@ const seatsBornHere = new Map<string, true>();
  * known.
  */
 const knownStarts = new Map<string, true>();
+/**
+ * Chats whose next start runs a schedule a marked turn once made or edited (Security's condition
+ * on the switch): that start is never plain, whoever approved the schedule since. Taken at the
+ * start it was noted for.
+ */
+const flaggedStarts = new Map<string, true>();
+
+/**
+ * Note that the turn about to start in this chat runs a schedule a marked turn once made or
+ * edited, so it never takes the "Outside text" switch. Called by the scheduler just before it
+ * opens the run's turn.
+ *
+ * @param sessionId - The chat the run starts in.
+ */
+export function noteFlaggedStart(sessionId: string): void {
+  for (const id of new Set([sessionId, primaryOf(sessionId)])) {
+    rememberOrigin(flaggedStarts, id, true);
+  }
+}
 
 /**
  * Note that a room seat chat's first turn is launching in this process, so its whole history is
@@ -321,7 +340,13 @@ export function noteChainOriginAtStart(
   const staged = opts?.additionalContext?.some((entry) => entry.kind === 'staged_context');
   const final = origin === 'team' && staged === true ? 'unknown' : origin;
   noteChat(sessionId, final);
-  noteKnownStart(sessionId, final === 'team' || (final === 'unknown' && plainStart(opts, staged)));
+  const ids = [...new Set([sessionId, primaryOf(sessionId)])];
+  const flagged = ids.some((id) => flaggedStarts.has(id));
+  for (const id of ids) flaggedStarts.delete(id);
+  noteKnownStart(
+    sessionId,
+    !flagged && (final === 'team' || (final === 'unknown' && plainStart(opts, staged)))
+  );
 }
 
 /** A start nothing about it can tie to a stranger: not resumed, steered, staged, bridged or a room's. */
@@ -452,4 +477,5 @@ export function resetChainOrigins(): void {
   strangerSeats.clear();
   seatsBornHere.clear();
   knownStarts.clear();
+  flaggedStarts.clear();
 }

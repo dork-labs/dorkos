@@ -1,0 +1,1 @@
+ALTER TABLE `pulse_schedules` ADD `flagged_origin` integer;

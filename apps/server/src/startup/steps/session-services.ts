@@ -96,6 +96,7 @@ import {
   narrowingReader,
   observedPermissionReader,
   narrowingContext,
+  outsideTextStopAt,
 } from '../../services/core/permissions/index.js';
 import path from 'path';
 import { logger, logError } from '../../lib/logger.js';
@@ -365,6 +366,9 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       const id = refs.meshCore?.getByPath(agentPath)?.id;
       return id !== undefined && ownerMadeRecord()?.isOwnerMade(id) === true;
     },
+    // The "Outside text" switch (§7.1): the stop already applies §7.3, so an agent the owner
+    // didn't make is Off only when a person set Off on its own page.
+    outsideTextOff: (agentPath) => outsideTextStopAt(agentPath) === 'off',
   });
   // The tasks and agents that said they read outside text, kept where no agent
   // can write: a file edited back to false never clears one (DOR-3969).

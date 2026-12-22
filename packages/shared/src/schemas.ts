@@ -6451,6 +6451,12 @@ export const TaskSchema = z
      */
     originMarks: ScheduleOriginMarksSchema.nullable().optional(),
     /**
+     * Whether a marked turn ever created or edited the schedule (fewer asks §7.1). Unlike
+     * `originMarks`, an approval never clears it: the "Outside text" switch never lets a read
+     * through in one of its runs. Absent when none did.
+     */
+    flaggedOrigin: z.literal(true).optional(),
+    /**
      * The last time an agent set this schedule's mode or approved it (DOR-3703):
      * who, when, and old → new mode, so the task itself shows what an agent armed.
      * `null` or absent when no agent has. Response-only.

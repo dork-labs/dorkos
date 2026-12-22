@@ -17974,6 +17974,8 @@ export interface components {
              */
             reasonSource: "dorkos" | null;
             originMarks?: components["schemas"]["ScheduleOriginMarks"];
+            /** @enum {boolean} */
+            flaggedOrigin?: true;
             agentModeRecord?: components["schemas"]["TaskAgentModeRecord"];
             fileCap?: components["schemas"]["TaskFileCap"];
             fileReview?: components["schemas"]["TaskFileReview"];

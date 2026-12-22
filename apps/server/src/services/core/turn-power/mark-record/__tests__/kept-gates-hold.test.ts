@@ -34,7 +34,7 @@ import {
   resolveCallPermission,
 } from '../../../capabilities/permission-enforcement.js';
 import { liveOutsideTurnCheck } from '../../../../session/local-browser/outside-turn.js';
-import { standInFor } from '../../../../rooms/handoff/seat-stand-in.js';
+import { keptOutsidePostRefusal, standInFor } from '../../../../rooms/handoff/seat-stand-in.js';
 import type { RoomHandoff } from '../../../../rooms/handoff/handoff-presentation.js';
 import type { RoomCore } from '../../../../rooms/service/room-core.js';
 import { noteEscalatedGrant } from '../../../capabilities/tool-call-escalation.js';
@@ -220,6 +220,27 @@ describe('outside sends: a post into a room with someone outside the team (D9 gr
     const chat = await readAtOff();
     expect(standInFor(bridgedRoom, handoffFrom(chat), Date.now())).toEqual({
       refused: 'outside-words',
+    });
+  });
+});
+
+describe('outside sends: any post into a room with someone outside the team (D9 group 4)', () => {
+  const bridgedRoom = {
+    store: { getRoom: () => ({ id: 'room-1' }), listMembers: () => [] },
+    bridges: { findBridgeByRoom: () => ({ id: 'bridge-1' }) },
+    triggers: { deps: {} },
+  } as unknown as RoomCore;
+
+  it('at Off, a read the switch let through still refuses post_to_room into a bridged room', async () => {
+    stop = 'off';
+    const clean = fresh();
+    await turn(clean);
+    expect(keptOutsidePostRefusal(bridgedRoom, 'room-1', clean, WREN)).toBeUndefined();
+
+    const chat = await readAtOff();
+    expect(keptOutsidePostRefusal(bridgedRoom, 'room-1', chat, WREN)).toMatchObject({
+      posted: false,
+      reason: 'outside-words',
     });
   });
 });

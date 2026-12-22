@@ -1,0 +1,116 @@
+/**
+ * A run of a schedule a marked turn made never takes the "Outside text" switch (spec `fewer-asks`
+ * §7.1, Security's condition on plain starts): the mark is kept on the schedule past the person's
+ * approval that clears its origin marks, and the run's start is never plain, so a read in it at
+ * Off marks the turn. A schedule no marked turn touched runs as a plain start.
+ *
+ * @vitest-environment node
+ */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { createTestDb } from '@dorkos/test-utils/db';
+import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
+import type { StreamEvent } from '@dorkos/shared/types';
+import { writeSkillFile } from '@dorkos/skills/writer';
+import { TaskStore } from '../../task-store.js';
+import type { TaskFileSync } from '../../sync/task-file-sync.js';
+import { runMarked, withRunMarks } from '../run-marks.js';
+import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
+import {
+  markRunningTurnOutsider,
+  marksOf,
+  recordTurnLevels,
+} from '../../../core/turn-power/turn-levels.js';
+import { resetLiveOutsiderTurns } from '../../../core/turn-power/live-outsider-turns.js';
+import { resetChainOrigins } from '../../../core/turn-power/turn-start-marks.js';
+import { resetMarkRecord } from '../../../core/turn-power/mark-record/mark-record.js';
+import { setOutsideTextPort } from '../../../core/turn-power/mark-record/outside-text-switch.js';
+import { resetSessionKeys } from '../../../session/resolution/session-key-registry.js';
+import {
+  clearTestHomes,
+  registerTestHomes,
+} from '../../../core/agent-identity/__tests__/agent-home-fixture.js';
+
+const WREN = '/agents/wren';
+const WEB_READ = { kind: 'web', tool: 'WebFetch', host: 'example.com' } as const;
+
+let root: string;
+let store: TaskStore;
+let counter = 0;
+
+/** A schedule on disk, switched on, as discovery files it. */
+async function schedule(name: string): Promise<string> {
+  const block = { cron: '0 7 * * *', timezone: 'UTC', enabled: true, permissions: 'acceptEdits' };
+  const filePath = await writeSkillFile(
+    root,
+    name,
+    { name, description: 'd', schedule: block },
+    'Go.'
+  );
+  return store.fileSync.upsertFromFile({
+    name,
+    meta: { name, description: 'd', schedule: { ...block, sticky: false } },
+    body: 'Go.',
+    filePath,
+    dirPath: path.dirname(filePath),
+    scope: 'global',
+  } as Parameters<TaskFileSync['upsertFromFile']>[0]).id;
+}
+
+/** Start a run of the task in a fresh chat as the scheduler does, then read a page at Off. */
+async function runReadsAPage(taskId: string): Promise<boolean> {
+  const chat = `flagged-run-${(counter += 1)}`;
+  const opts = withRunMarks(store, store.getTask(taskId)!, {}, chat);
+  const runtime = recordTurnLevels(
+    {
+      type: 'claude-code',
+      getCapabilities: () => CLAUDE_CODE_CAPABILITIES,
+      async *sendMessage(): AsyncGenerator<StreamEvent> {
+        yield { type: 'done', data: {} } as StreamEvent;
+      },
+    } as unknown as AgentRuntime,
+    () => 'acceptEdits'
+  );
+  const send: MessageOpts = { cwd: WREN, ...opts };
+  for await (const _event of runtime.sendMessage(chat, 'Go.', send)) {
+    // drain
+  }
+  markRunningTurnOutsider(chat, WREN, WEB_READ);
+  return marksOf(chat, WREN).outsider === true;
+}
+
+beforeEach(async () => {
+  root = await fs.mkdtemp(path.join(os.tmpdir(), 'flagged-origin-'));
+  store = new TaskStore(createTestDb());
+  setOutsideTextPort({ stopAt: () => 'off' });
+  registerTestHomes([WREN]);
+});
+afterEach(async () => {
+  setOutsideTextPort(undefined);
+  resetLiveOutsiderTurns();
+  resetMarkRecord();
+  resetChainOrigins();
+  resetSessionKeys();
+  clearTestHomes();
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+describe('a schedule a marked turn made', () => {
+  it('keeps that past the approval, and its run at Off marks a read', async () => {
+    const id = await schedule('digest');
+    expect(store.approvals.markOrigin(id, { outsider: true })).toBe(true);
+    store.approvals.recordApproval(id);
+    expect(store.getTask(id)!.originMarks ?? null).toBeNull();
+    expect(store.getTask(id)!.flaggedOrigin).toBe(true);
+    expect(runMarked(store, store.getTask(id)!)).toBe(true);
+    expect(await runReadsAPage(id)).toBe(true);
+  });
+
+  it('is unlike one no marked turn touched, whose run at Off lets the read through', async () => {
+    const id = await schedule('summary');
+    expect(store.getTask(id)!.flaggedOrigin).toBeUndefined();
+    expect(await runReadsAPage(id)).toBe(false);
+  });
+});
