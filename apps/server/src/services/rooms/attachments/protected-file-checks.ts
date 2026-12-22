@@ -25,6 +25,15 @@ import { roomWorkSpace } from '../service/room-work-space.js';
 import { requireRoomDeps } from '../service/room-capability-answers.js';
 import type { CapabilityDeps } from '../../core/capabilities/index.js';
 
+/** The running server's rooms service, or `undefined` before one is set. */
+function activeRooms(): ReturnType<typeof getRoomService> | undefined {
+  try {
+    return getRoomService();
+  } catch {
+    return undefined;
+  }
+}
+
 /** A string field off an unknown input, or `undefined`. */
 function field(input: unknown, name: string): unknown {
   return typeof input === 'object' && input !== null
@@ -49,7 +58,8 @@ export function registerRoomPreGateChecks(deps?: CapabilityDeps): void {
   registerMarkedHoldByInput('rooms.post', 'rooms', (input, caller) => {
     const roomId = field(input, 'roomId');
     if (typeof roomId !== 'string') return 'rooms';
-    const rooms = service ?? getRoomService();
+    // The running server's rooms first: a registry composed later never swaps them out.
+    const rooms = activeRooms() ?? service ?? getRoomService();
     if (rooms.teamForReads(roomId) !== null) return undefined;
     const { sessionId, agentPath } = caller;
     if (sessionId === undefined || agentPath === undefined) return 'rooms';

@@ -1,7 +1,8 @@
 /**
  * A marked beat's room raises (spec `fewer-asks` §8.2.1). A beat that read words DorkOS can't
  * vouch for posts nothing into a room with anyone outside the team in it: each such room raise
- * goes to the manager's next report instead, and the refusal is on the record. A team-only room
+ * is left out, and the refusal is on the record. It is not moved to a report or a message, where
+ * a later turn that carries no mark would read the words. A team-only room
  * takes the raise as before, and so does any room from a clean beat. A room that cannot be judged
  * counts as one with outsiders, and with no way to read the mark every beat counts as marked.
  *
@@ -24,14 +25,14 @@ export interface BeatTurnRef {
 export interface MarkedRaisePort {
   /** Whether the turn read words DorkOS can't vouch for. */
   readOutsideWords(sessionId: string, agentPath: string | undefined): boolean;
-  /** Record that a room raise was sent to the report instead. */
+  /** Record that a room raise was left out. */
   refused(turn: BeatTurnRef): void;
   /** Whether a room has only the team in it. */
   teamOnly(roomId: string): boolean;
 }
 
 /**
- * The raises with every room raise a marked beat may not post moved to the next report.
+ * The raises without any room raise a marked beat may not post.
  *
  * @param input - The `end_beat` input.
  * @param turn - The beat turn ending.
@@ -44,12 +45,10 @@ export function holdMarkedRoomRaises(
 ): EndBeatInput {
   if (!input.raises?.some((raise) => raise.rung === 'room')) return input;
   if (port && !port.readOutsideWords(turn.sessionId, turn.agentPath)) return input;
-  const raises = input.raises.map((raise) => {
-    if (raise.rung !== 'room') return raise;
-    if (teamOnlyRoom(raise.roomId, port)) return raise;
+  const raises = input.raises.filter((raise) => {
+    if (raise.rung !== 'room' || teamOnlyRoom(raise.roomId, port)) return true;
     port?.refused(turn);
-    const { roomId: _roomId, ...rest } = raise;
-    return { ...rest, rung: 'report' as const };
+    return false;
   });
   return { ...input, raises };
 }

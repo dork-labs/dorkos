@@ -48,7 +48,7 @@ async function beat(sessionId: string, marked: boolean): Promise<void> {
 
 const PORT: MarkedRaisePort = {
   readOutsideWords: turnReadOutsideWords,
-  refused: (turn) => recordMarkRefused(turn, 'heartbeat.end_beat', 'room-raise', 'rerouted'),
+  refused: (turn) => recordMarkRefused(turn, 'heartbeat.end_beat', 'room-raise', 'refused'),
   teamOnly: (roomId) => roomId === 'r-team',
 };
 
@@ -60,12 +60,11 @@ describe("a marked beat's room raises (fewer asks §8.2.1)", () => {
     setMarkOutcomeSink((row) => rows.push(row));
   };
 
-  it('sends a raise for a room with outsiders to the next report, and records why', async () => {
+  it('leaves out a raise for a room with outsiders, and records why', async () => {
     capture();
     await beat('beat-marked', true);
     const held = holdMarkedRoomRaises(INPUT, { sessionId: 'beat-marked', agentPath: AGENT }, PORT);
     expect(held.raises).toEqual([
-      { text: 'Words a stranger asked for.', rung: 'report' },
       { text: 'Team news.', rung: 'room', roomId: 'r-team' },
       { text: 'For the report.', rung: 'report' },
     ]);
@@ -74,7 +73,7 @@ describe("a marked beat's room raises (fewer asks §8.2.1)", () => {
         kind: 'refusal',
         action: 'heartbeat.end_beat',
         gate: 'room-raise',
-        outcome: 'rerouted',
+        outcome: 'refused',
       }),
     ]);
   });
@@ -91,7 +90,7 @@ describe("a marked beat's room raises (fewer asks §8.2.1)", () => {
     };
     for (const port of [undefined, failing]) {
       const held = holdMarkedRoomRaises(INPUT, turn, port);
-      expect(held.raises!.every((raise) => raise.rung === 'report')).toBe(true);
+      expect(held.raises).toEqual([{ text: 'For the report.', rung: 'report' }]);
     }
   });
 

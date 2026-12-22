@@ -13,5 +13,5 @@ import type { MarkedRaisePort } from '../../../services/heartbeats/raises/marked
 /** The mark reader and refusal record the heartbeats wiring takes. */
 export const heartbeatTurnMarks: Pick<MarkedRaisePort, 'readOutsideWords' | 'refused'> = {
   readOutsideWords: turnReadOutsideWords,
-  refused: (turn) => recordMarkRefused(turn, 'heartbeat.end_beat', 'room-raise', 'rerouted'),
+  refused: (turn) => recordMarkRefused(turn, 'heartbeat.end_beat', 'room-raise', 'refused'),
 };
