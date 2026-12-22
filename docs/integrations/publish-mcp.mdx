@@ -53,6 +53,8 @@ A key made before sharing existed can't share. It gets `widening_needs_approval`
 | `publish_remove_from_list` | Removes one address or domain from a page's list.                                |
 | `publish_take_down`        | Takes a page down. Its link stops working for everyone.                          |
 
+People on a page's list open it with a link sent to their address. A domain lets in anyone with an address there, and its answer says so (`notice: 'anyone_at_domain'`). While the page's link is on, the list is kept but not needed.
+
 DorkOS Publish can switch sharing off for everyone. While it's off, `publish_turn_on_way`, `publish_new_password` and `publish_add_to_list` answer `sharing_off` ("Sharing pages is off.") and change nothing, whatever the key may do. So does `publish_commit_upload` on a page others can already open (its password, link or list is on), when it would change what they see. Publishing to a page nobody else can open still works. Turning a password or link off, removing someone from a list and taking a page down always work.
 
 An argument a tool doesn't take is refused, not ignored. Inside a file, `expect` or a list entry, an unknown field is dropped. Your client's tool list has each tool's full input.

@@ -115,7 +115,7 @@ The first stage is live (DOR-5709 records it). Four things were built differentl
 3. **Inside DorkOS, the yes is asked in a turn that read words from outside.** Sharing a page by password or by link, asking for a new password, and stopping sharing are capabilities that ask a person each time a turn that read words from outside the team calls them (Security's ruling of 2026-12-12, `HELD_IN_A_MARKED_TURN`). Any other turn runs at the agent's own level, as every action does under the trust model. This narrows rule 5's card inside DorkOS: the level its owner set for the agent is the standing yes, and a card is asked only in a marked turn. Only this install's own key shares: the share tools are on the in-session MCP server, never on the remote `/mcp`.
 4. **Pages lists.** The account site lists an account's pages. In the app, **Published pages** in the sidebar lists them, with Share, Update, Stop sharing and Take down on each; its switch is in the Control Center and is on by default.
 
-Still not built: adding a person or a domain to a page's list from the app (DOR-5714; an agent key can, through the MCP server); pinning a version from the app; the stages after the first.
+Still not built: adding a person or a domain to a page's list from the app (DOR-5714; a person can on the account site, and an agent key can through the MCP server); pinning a version from the app; the stages after the first.
 
 ## Where this departs from the choices of 2026-10-06
 
