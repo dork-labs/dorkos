@@ -79,7 +79,7 @@ export function SchedulePermissionChoice({
       )}
       {mismatch && onUseRequested && (
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           className="min-h-11 w-full text-xs sm:w-auto"
           onClick={onUseRequested}

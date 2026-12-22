@@ -31,7 +31,7 @@ export function ActivityErrorState({ onRetry, className }: ActivityErrorStatePro
           The DorkOS server didn’t answer. Check that it’s running.
         </p>
       </div>
-      <Button variant="outline" size="sm" onClick={onRetry}>
+      <Button variant="secondary" size="sm" onClick={onRetry}>
         Retry
       </Button>
     </div>

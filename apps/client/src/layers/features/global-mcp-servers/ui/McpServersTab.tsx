@@ -115,7 +115,7 @@ export function McpServersTab({ openServer, onServerOpened }: McpServersTabProps
         <div role="alert" className="space-y-2 text-sm">
           <p>Couldn’t load your servers.</p>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="max-sm:h-11"
             onClick={() => servers.refetch()}

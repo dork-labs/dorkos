@@ -52,7 +52,7 @@ export function ShortNameRoute({ name, rest }: { name: string; rest: string }) {
       {failure ? (
         <Notice role="alert" tone="error" className="stack max-w-md">
           <p>Couldn’t open this space. {failure}</p>
-          <Button type="button" variant="outline" onClick={() => setAttempt((n) => n + 1)}>
+          <Button type="button" variant="secondary" onClick={() => setAttempt((n) => n + 1)}>
             Try again
           </Button>
         </Notice>

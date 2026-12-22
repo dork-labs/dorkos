@@ -4,7 +4,7 @@ title: Gate paths follow the telemetry and record domain moves (DOR-4929)
 kind: hygiene
 status: active
 actor: agent
-gates: [wf.security-gate.security-gate]
+gates: []
 prs: []
 ratchet-release: []
 field-changes: []
@@ -27,3 +27,5 @@ folders follow them, so each keeps covering the same files:
 
 No required check, deadline, shard, retry or coverage rule changes. Nothing
 measurable should move. Revert by reverting the PR.
+
+Retired gate ids dropped 2026-12-19 (ledger 261219-225240): wf.security-gate.security-gate; the label-era workflow is gone, its change lives on in .github/scripts/fixtures/ (the Security path lists).

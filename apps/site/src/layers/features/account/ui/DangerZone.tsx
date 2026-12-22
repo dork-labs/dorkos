@@ -88,7 +88,7 @@ export function DangerZone({
               Download everything we hold about your account as JSON. Secrets are never included.
             </span>
           </div>
-          <Button variant="outline" asChild>
+          <Button variant="secondary" asChild>
             <a href="/api/account/export" download>
               Export my data
             </a>

@@ -25,7 +25,7 @@ import {
   type ChatCaller,
 } from '../../conversations/chat-messages/chat-message-service.js';
 import {
-  rowsCarryHold,
+  rowsHoldOf,
   rowsCarryWords,
   rowsCeiling,
 } from '../../conversations/chat-messages/chat-message-ceiling.js';
@@ -152,7 +152,7 @@ beforeEach(() => {
     }
   });
   setQueuedChatCeilingResolver((id) => rowsCeiling(store.listByQueueMessage(id)));
-  setQueuedChatHoldResolver((id) => rowsCarryHold(store.listByQueueMessage(id)));
+  setQueuedChatHoldResolver((id) => rowsHoldOf(store.listByQueueMessage(id)));
   setQueuedChatWordsResolver((id) => rowsCarryWords(store.listByQueueMessage(id)));
 });
 

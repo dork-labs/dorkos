@@ -89,3 +89,36 @@ export const TELEMETRY_CARRYOVERS: readonly ProtectiveCarryover[] = [
       'The fresh default sends consented data to dorkos.ai. An owner who chose not to must not start sending there after a wipe (DOR-5000).',
   },
 ];
+
+/** The part of the config store a one-section reset touches. */
+interface ResettableStore {
+  get(key: string): unknown;
+  set(key: string, value: unknown): void;
+  reset(key: string): void;
+}
+
+/**
+ * Reset one top-level section to its defaults, as `dorkos config reset <key>`
+ * asks. Resetting `telemetry` keeps a stored account-link "no" (DOR-5723): with
+ * no stored value the link follows usage sharing on an official build, so a
+ * plain reset would turn a no back on. Only the owner's door on
+ * `/api/telemetry-account-link` does that.
+ *
+ * @param store - The config store.
+ * @param key - The top-level section to reset.
+ */
+export function resetConfigSection(store: ResettableStore, key: string): void {
+  const before = key === 'telemetry' ? store.get('telemetry') : undefined;
+  const saidNo =
+    before !== null &&
+    typeof before === 'object' &&
+    (before as Record<string, unknown>).linkAnalyticsToAccount === false;
+  store.reset(key);
+  if (saidNo) {
+    const fresh = store.get('telemetry');
+    store.set('telemetry', {
+      ...(fresh !== null && typeof fresh === 'object' ? fresh : {}),
+      linkAnalyticsToAccount: false,
+    });
+  }
+}

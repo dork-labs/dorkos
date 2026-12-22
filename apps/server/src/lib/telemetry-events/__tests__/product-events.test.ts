@@ -46,7 +46,7 @@ describe('product events', () => {
   });
 
   it('builds only events the usage schema accepts', () => {
-    reportAgentCreated({ templateSource: undefined, runtime: 'codex', fromMarketplace: false });
+    reportAgentCreated({ templateSource: undefined, runtime: 'codex' });
     reportApprovalAnswered('denied', '2026-12-09T10:00:00Z', () =>
       Date.parse('2026-12-09T10:00:12Z')
     );
@@ -65,20 +65,14 @@ describe('product events', () => {
   });
 
   it('skips a runtime off the list and a run status it does not name', () => {
-    reportAgentCreated({ templateSource: undefined, runtime: 'test-mode', fromMarketplace: false });
+    reportAgentCreated({ templateSource: undefined, runtime: 'test-mode' });
     reportScheduleRunCompleted('running', 1000);
     expect(events).toEqual([]);
   });
 
-  it('counts a marketplace agent and an unknown template as custom', () => {
+  it('names a built-in template by its id and any other template as custom', () => {
     expect(telemetryAgentTemplate('github:dorkos-templates/nextjs')).toBe('nextjs');
     expect(telemetryAgentTemplate('github:someone/their-template')).toBe('custom');
-    reportAgentCreated({
-      templateSource: 'github:dorkos-templates/nextjs',
-      runtime: 'claude-code',
-      fromMarketplace: true,
-    });
-    expect(events[0]?.properties).toEqual({ template: 'custom', runtime: 'claude-code' });
   });
 });
 

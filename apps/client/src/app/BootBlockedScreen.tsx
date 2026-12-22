@@ -68,7 +68,7 @@ export function BootBlockedScreen({ testId, headline, detail }: BootBlockedScree
             an override that does not contain them breaks speech control, where
             "click Try again" has to match what the user can read (WCAG 2.5.3). */}
         <Button
-          variant="outline"
+          variant="secondary"
           className="mt-6"
           onClick={() => void refetch()}
           disabled={isFetching}

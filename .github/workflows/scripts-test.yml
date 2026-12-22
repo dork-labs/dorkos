@@ -227,7 +227,7 @@ jobs:
   # this same check already succeeded on the entry PR's current head
   # (scripts/attest-pr-check.sh, read from main). It caught no real failure in
   # 457 queue builds (week of Nov 16-22). Any doubt, error or missing run runs
-  # the real check. The push-to-main run plus after-merge-alert.yml are the
+  # the real check. The push-to-main run plus ci-after-merge-alert.yml are the
   # backstop for a two-PR clash. On every other event this job is skipped and
   # the heavy job runs as before.
   #
@@ -413,9 +413,9 @@ jobs:
         with:
           node-version: 22
 
-      # security-gate.yml checks out the base and runs the base's copy of these
-      # tests, so a gate PR's own code is tested only here.
-      - name: Security gate's own tests
+      # The Security path list's own tests: the list itself, its matcher in
+      # security-gate.mjs, and its parity with tools/security-approve/Policy.swift.
+      - name: Security path list tests
         run: node --test .github/scripts/security-*.test.mjs
 
       # security-findings.sh's round trip needs the real age, so install the

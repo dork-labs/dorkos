@@ -196,6 +196,14 @@
     "offSwitch": "Packaged app only; no separate switch yet"
   },
   {
+    "file": "apps/desktop/src/main/error-reporting/index.ts",
+    "destination": "dorkos.ai telemetry events",
+    "class": "consent",
+    "reason": "Crash reports from the desktop app's main process. Reads telemetry.errorReporting, the kill switches and the destination again right before every send; nothing sends before the server's env is known.",
+    "gatedBy": ["apps/desktop/src/main/error-reporting/consent.ts"],
+    "telemetryIngest": ["/api/telemetry/events"]
+  },
+  {
     "file": "apps/desktop/src/main/event-stream.ts",
     "destination": "This computer's own DorkOS server",
     "class": "feature",
@@ -675,6 +683,14 @@
     "offSwitch": "Runs only on a Community server"
   },
   {
+    "file": "apps/server/src/services/telemetry/forget/forget-install.ts",
+    "destination": "dorkos.ai forget-this-install",
+    "class": "feature",
+    "reason": "Asks dorkos.ai to delete the old anonymous id's data, only when the owner presses Forget this install in Settings. Off in this build (FORGET_INSTALL_AVAILABLE).",
+    "offSwitch": "Do not press Forget this install",
+    "telemetryIngest": ["/api/telemetry/forget"]
+  },
+  {
     "file": "apps/server/src/services/telemetry/otel.ts",
     "destination": "The operator's own trace endpoint",
     "class": "feature",
@@ -964,5 +980,13 @@
     "class": "consent",
     "gatedBy": ["packages/cli/src/lib/error-reporter.ts"],
     "telemetryIngest": ["/api/telemetry/events"]
+  },
+  {
+    "file": "packages/shared/src/telemetry-forget.ts",
+    "destination": "dorkos.ai forget-this-install",
+    "class": "feature",
+    "reason": "Names the forget path and its wire shapes; the send is forget-install.ts, started only by the owner.",
+    "offSwitch": "Do not press Forget this install",
+    "telemetryIngest": ["/api/telemetry/forget"]
   }
 ]

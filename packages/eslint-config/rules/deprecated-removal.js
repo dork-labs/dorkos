@@ -1,24 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
+import {
+  deprecatedTags,
+  isApproaching,
+  isDue,
+  parseVersion,
+  readSchedule,
+} from './deprecation-schedule.js';
 
 const VERSION = readFileSync(new URL('../../../VERSION', import.meta.url), 'utf8').trim();
-
-/** Read a release version; a missing patch means zero. */
-function parseVersion(value) {
-  const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\.(0|[1-9]\d*))?$/.exec(value);
-  if (!match) return null;
-  const parts = [Number(match[1]), Number(match[2]), Number(match[3] ?? 0)];
-  return parts.every(Number.isSafeInteger) ? parts : null;
-}
-
-/** Compare release versions numerically, including patch releases. */
-function compareVersions(left, right) {
-  for (let index = 0; index < 3; index++) {
-    const difference = left[index] - right[index];
-    if (difference !== 0) return difference;
-  }
-  return 0;
-}
 
 /** Build the error and warning rules from the same schedule parser. */
 function createRule(earlyWarning) {
@@ -52,38 +42,26 @@ function createRule(earlyWarning) {
           for (const comment of source.getAllComments()) {
             // Only JSDoc tags, never example strings, prose mentions or ordinary comments.
             if (comment.type !== 'Block' || !comment.value.startsWith('*')) continue;
-            const tags = comment.value.matchAll(
-              /(?:^|\r?\n)[ \t]*\*?[ \t]*@deprecated\b([^\r\n]*)/g
-            );
-            for (const tag of tags) {
+            for (const tag of deprecatedTags(comment.value)) {
               const offset = comment.range[0] + 2 + tag.index + tag[0].indexOf('@deprecated');
               const loc = {
                 start: source.getLocFromIndex(offset),
                 end: source.getLocFromIndex(offset + '@deprecated'.length),
               };
-              const schedule =
-                /^\s*since (\d+\.\d+(?:\.\d+)?), remove in (\d+\.\d+(?:\.\d+)?)(?=\s|$|[,;)]|\.(?:\s|$))/.exec(
-                  tag[1]
-                );
-              const since = schedule && parseVersion(schedule[1]);
-              const removal = schedule && parseVersion(schedule[2]);
-              if (!since || !removal || compareVersions(removal, since) <= 0) {
+              const schedule = readSchedule(tag[1]);
+              if (!schedule) {
                 if (!earlyWarning) context.report({ loc, messageId: 'missingSchedule' });
-              } else if (!earlyWarning && compareVersions(current, removal) >= 0) {
+              } else if (!earlyWarning && isDue(current, schedule.removal)) {
                 context.report({
                   loc,
                   messageId: 'expired',
-                  data: { removal: schedule[2], version },
+                  data: { removal: schedule.removalText, version },
                 });
-              } else if (
-                earlyWarning &&
-                compareVersions(current, removal) < 0 &&
-                compareVersions(current, [removal[0], Math.max(0, removal[1] - 2), 0]) >= 0
-              ) {
+              } else if (earlyWarning && isApproaching(current, schedule.removal)) {
                 context.report({
                   loc,
                   messageId: 'approaching',
-                  data: { removal: schedule[2], version },
+                  data: { removal: schedule.removalText, version },
                 });
               }
             }

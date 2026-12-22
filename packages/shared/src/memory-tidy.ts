@@ -44,6 +44,9 @@ export const MEMORY_TIDY_MAX_MERGE = 3;
 /** The notes file a note goes to when `MEMORY.md` has no room left for it. */
 export const MEMORY_INBOX_NOTE = 'inbox';
 
+/** The notes file a marked turn's pending memory edits wait in (fewer-asks §8.3). Only DorkOS writes it. */
+export const MEMORY_PENDING_EDITS_NOTE = 'pending-edits';
+
 /** The inbox's one-line description, written when the inbox is created. */
 export const MEMORY_INBOX_DESCRIPTION =
   'Notes saved while your memory file was full. The next tidy folds them in.';

@@ -192,6 +192,21 @@ export async function sessionAgentById(sessionId: string): Promise<string | unde
 }
 
 /**
+ * {@link sessionAgentOf} for a caller that holds only the chat's id and must not await (a launch's
+ * carried-hold read), from the database wired at boot; `undefined` before that or on a database
+ * failure, which such a caller reads as nobody's.
+ *
+ * @param sessionId - The chat.
+ */
+export function sessionAgentNow(sessionId: string): string | undefined {
+  try {
+    return sources?.db ? sessionAgentOf(sources.db, sessionId) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * The folder the chat's runtime is running it in now, or `undefined` when no
  * runtime holds it (after a restart, or unwired).
  *

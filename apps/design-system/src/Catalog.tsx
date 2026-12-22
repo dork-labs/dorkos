@@ -119,7 +119,7 @@ export function Catalog({ playgroundUrl }: { playgroundUrl: string }) {
                   key={choice}
                   type="button"
                   size="sm"
-                  variant={theme === choice ? 'default' : 'outline'}
+                  variant={theme === choice ? 'primary' : 'secondary'}
                   aria-label={`${choice[0]!.toUpperCase()}${choice.slice(1)} theme`}
                   aria-pressed={theme === choice}
                   onClick={() => setTheme(choice)}

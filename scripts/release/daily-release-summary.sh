@@ -11,7 +11,8 @@
 # release-commit.ts's exit (3: no fragments), or 4 when the fallback Chromium at
 # P is over the age limit, 5 when its age could not be measured and 6 when the
 # check failed with no verdict (scripts/release/daily-release-cut.sh
-# `chromium`, DOR-3876).
+# `chromium`, DOR-3876), 7 when a deprecation marker is due at the version and
+# 8 when the markers could not be checked (`deprecations`, DOR-5744).
 # Fixtures: scripts/test-daily-release-cut.sh.
 
 summary() {
@@ -67,10 +68,16 @@ summary() {
           [ "Decision: **\($none)**. The age of the fallback Chromium at P \($p | code) could not be measured, and a check that cannot measure never passes (DOR-3876): \($s.planError // "")" ]
         elif $cutting and $s.planExit == 6 then
           [ "Decision: **\($none)**. The Chromium age check failed for P \($p | code), with no over-the-limit verdict, and a check that fails never passes (DOR-3876): \($s.planError // "")" ]
+        elif $cutting and $s.planExit == 7 then
+          [ "Decision: **\($none)**. Deprecated code at P \($p | code) falls due at this version, and its back-merge would fail lint after npm (DOR-5744): \($s.planError // "")" ]
+        elif $cutting and $s.planExit == 8 then
+          [ "Decision: **\($none)**. The deprecation markers at P \($p | code) could not be checked, and a check that cannot read never passes (DOR-5744): \($s.planError // "")" ]
         elif $cutting and $s.planExit == 3 then
           [ "Decision: **\($none)**. P \($p | code) has no new changelog fragments." ]
         elif $cutting then
           [ "Decision: **\($none)**. The release commit for P \($p | code) was refused: \($s.planError // "unknown error")" ]
+        elif $w[0] == "QA" and ($w | length) == 4 then
+          [ "Decision: **QA for v\($w[1])**: dispatch `release-qa.yml` on main with `version=\($w[1])`, `p=\($w[2])` and `tip=\($w[3])`. A green run is the GO of QA for this exact version, P and release-branch tip; the release-ok issue asking QA stays open for a person." ]
         elif $w[0] == "TAG" then
           [ "Decision: **tag v\($w[1])** at the merged release PR tip and dispatch `browser-native-release-artifact.yml --ref v\($w[1])`." ]
         elif $w[0] == "PUBLISH" then
@@ -93,7 +100,7 @@ summary() {
 # step_outputs: the plan job's last step ("Write the step summary"). Goes live
 # only when DAILY_RELEASE_LIVE (LIVE_VAR) is on and this is no rehearsal,
 # renders the summary into GITHUB_STEP_SUMMARY (and the log), and prints the
-# job's outputs: step, version, p, previous, rollback, live, and day (today,
+# job's outputs: step, version, p, qa_tip, previous, rollback, live, and day (today,
 # UTC: the day a dispatched cut's slot marker names). From the env: DECISION,
 # PICK, P, PLAN_EXIT, VERSION, PREVIOUS, ROLLBACK, LIVE_VAR, REHEARSE and
 # RUNNER_TEMP, which holds the plan step's plan.json and plan.err.
@@ -125,10 +132,23 @@ step_outputs() {
     version=${VERSION:-}
   fi
   [ "$step" = rollback ] && [ -n "${ROLLBACK:-}" ] || ROLLBACK=''
-  case "$step" in cut | rollback | tag | publish | surfaces | homebrew | backmerge | rebackmerge) ;; *) step=none version='' ;; esac
+  # `QA <X.Y.Z> <P> <tip>`: the version, P and the release-branch tip
+  # release-qa.yml tests (DOR-5740). The tip is its own output, qa_tip, so the
+  # tag's checked tip (the decide step's `tip`) stays as it is.
+  local qaTip=''
+  if [ "$step" = qa ]; then
+    local qv qp qt rest
+    read -r _ qv qp qt rest <<<"$DECISION"
+    if [[ "$qv" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] && [[ "$qp" =~ ^[0-9a-f]{40}$ ]] &&
+      [[ "$qt" =~ ^[0-9a-f]{40}$ ]] && [ -z "$rest" ]; then
+      version=$qv P=$qp qaTip=$qt
+    else step=none; fi
+  fi
+  case "$step" in cut | rollback | qa | tag | publish | surfaces | homebrew | backmerge | rebackmerge) ;; *) step=none version='' ;; esac
   echo "step=$step"
   echo "version=$version"
   echo "p=${P:-}"
+  echo "qa_tip=$qaTip"
   echo "previous=${PREVIOUS:-}"
   echo "rollback=$ROLLBACK"
   echo "live=$live"

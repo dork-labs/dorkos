@@ -115,7 +115,7 @@ export function PublishedPageRow({ page }: { page: PageRow }) {
           </ExternalLinkAnchor>
         </Button>
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           className={ACTION}
           onClick={() => setSharing(true)}
@@ -124,7 +124,7 @@ export function PublishedPageRow({ page }: { page: PageRow }) {
           Share
         </Button>
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           className={ACTION}
           disabled={update.isPending || takeDown.isPending}

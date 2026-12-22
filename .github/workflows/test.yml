@@ -209,9 +209,9 @@ name: test
 # as the canary does: every `if:` that reads `!= 'pull_request'` and every step
 # body that treats any event but `pull_request` as full. The jobs that left
 # the queue for it (community-pg and the packaged community proof) run here
-# and on the canary. after-merge-alert.yml (ROLLING=1: a failure names every
-# merge in the run's range) and rolling-bisect.yml read these push runs:
-# auto-revert.sh never re-runs a rolling run, and rolling-bisect.yml re-tests
+# and on the canary. ci-after-merge-alert.yml (ROLLING=1: a failure names every
+# merge in the run's range) and ci-rolling-bisect.yml read these push runs:
+# auto-revert.sh never re-runs a rolling run, and ci-rolling-bisect.yml re-tests
 # a failing head and bisects its merges by dispatching this workflow with
 # `bisect_sha` (DOR-5254; see the dispatch inputs below). The daily release
 # ships only a commit whose full run is green (DOR-5123).
@@ -256,12 +256,12 @@ name: test
 # registry, date- and time-dependent tests), flake data and shard durations.
 # One round a day covers all three.
 #
-# THE EVIDENCE FOR HOW LATE A CRON IS: `evals.yml`, not merge-tail. merge-tail
+# THE EVIDENCE FOR HOW LATE A CRON IS: `check-evals.yml`, not merge-tail. merge-tail
 # asks for a run every ten minutes and gets about seven a day; the "162-minute
 # median" often quoted from it is the GAP BETWEEN DELIVERED RUNS, which is a
 # statement about how many requests GitHub drops, not about how late any one of
 # them is. A canary cron is low-frequency, and the right comparable is
-# `evals.yml`'s `0 8 * * *`: 57 runs, 100% DELIVERED, lateness p50 2.60 h, p90
+# `check-evals.yml`'s `0 8 * * *`: 57 runs, 100% DELIVERED, lateness p50 2.60 h, p90
 # 5.61 h, max 11.88 h.
 #
 # So a cron here is a request, not an appointment, and NO cron schedule on this
@@ -346,7 +346,7 @@ on:
   workflow_dispatch:
     inputs:
       # ROLLING BISECT (DOR-5254, as browser-test.yml since DOR-5122):
-      # rolling-bisect.yml dispatches this workflow on main with one merge
+      # ci-rolling-bisect.yml dispatches this workflow on main with one merge
       # already on main, to find the merge that broke a rolling push run. Every
       # checkout below takes this commit instead of main's head, and the run is
       # titled "bisect <sha> for run <id>", which is how rolling-bisect.sh
@@ -357,12 +357,12 @@ on:
       # auto-revert and the release gate read push (and schedule) runs, and
       # merge-queue check runs, only. Empty on every other run.
       bisect_sha:
-        description: (rolling-bisect.yml) A merge on main to test instead of main's head
+        description: (ci-rolling-bisect.yml) A merge on main to test instead of main's head
         required: false
         type: string
         default: ''
       bisect_of:
-        description: (rolling-bisect.yml) The failed push run this bisects
+        description: (ci-rolling-bisect.yml) The failed push run this bisects
         required: false
         type: string
         default: ''
@@ -971,7 +971,7 @@ jobs:
           esac
           lane=$RUNNER_TEMP/text-only
           mkdir -p "$lane"
-          git archive "$base" scripts/text-only-scope.mjs .github/scripts .github/workflows/security-gate.yml | tar -x -C "$lane" ||
+          git archive "$base" scripts/text-only-scope.mjs .github/scripts | tar -x -C "$lane" ||
             not_text_only 'the base commit has no scripts/text-only-scope.mjs'
           version=$(git cat-file blob "$base:package.json" | jq -er '.devDependencies.typescript') ||
             not_text_only 'the base package.json pins no typescript'
@@ -1245,7 +1245,7 @@ jobs:
           main=$RUNNER_TEMP/known-main
           mkdir -p "$main"
           git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main || none 'main could not be fetched'
-          git archive origin/main packages/ci-steward/src .github/scripts .github/workflows/security-gate.yml ci/security scripts/queue-repeat-guard.sh |
+          git archive origin/main packages/ci-steward/src .github/scripts ci/security scripts/queue-repeat-guard.sh |
             tar -x -C "$main" || none 'main has no copy of the tool'
           [ -f "$main/packages/ci-steward/src/known-failures-cli.ts" ] || none 'main has no known-failures tool yet'
           node "$main/packages/ci-steward/src/known-failures-cli.ts" --root "$main" \

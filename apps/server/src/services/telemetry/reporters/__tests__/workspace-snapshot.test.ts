@@ -10,6 +10,10 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  getOrCreateTelemetryId,
+  completeAccountLink,
+} from '../../../../lib/identity/telemetry-id.js';
+import {
   flushUsageEvents,
   registerUsageReporter,
   shutdownUsageReporter,
@@ -72,6 +76,7 @@ const config = {
 
 interface SentEvent {
   event: string;
+  distinctId: string;
   properties: Record<string, unknown>;
 }
 
@@ -80,6 +85,7 @@ let stop: () => void;
 let deliverMock: ReturnType<typeof vi.fn<DeliverTelemetry>>;
 let usageOn: boolean;
 let linked: boolean;
+let doeOn: boolean;
 let today: Date;
 
 beforeEach(() => {
@@ -88,6 +94,7 @@ beforeEach(() => {
   deliverMock = vi.fn<DeliverTelemetry>().mockResolvedValue(undefined);
   usageOn = true;
   linked = false;
+  doeOn = false;
   today = new Date('2026-12-08T09:00:00Z');
   stop = () => {};
 });
@@ -117,6 +124,7 @@ function start(readCounts: () => Promise<WorkspaceCounts | null> = async () => C
     checkIntervalMs: 1000,
     snapshotFirstCheckMs: 10,
     readWorkspaceCounts: readCounts,
+    doeOn: () => doeOn,
   });
 }
 
@@ -139,11 +147,14 @@ describe('workspace_snapshot', () => {
 
   it('sets the same values on the person for a linked install', async () => {
     linked = true;
+    // The account link carried this install's id (DOR-5723).
+    await completeAccountLink(dorkHome, await getOrCreateTelemetryId(dorkHome));
     start();
     const [snapshot] = await snapshotsAfter(20);
-    const { $set, ...properties } = snapshot.properties;
+    const { $set, $groups, ...properties } = snapshot.properties;
     expect(properties).toEqual(SNAPSHOT);
     expect($set).toEqual(SNAPSHOT);
+    expect($groups).toEqual({ install: snapshot.distinctId });
   });
 
   it('sends at most once per UTC day, and again the next day', async () => {
@@ -158,6 +169,30 @@ describe('workspace_snapshot', () => {
     usageOn = false;
     start();
     expect(await snapshotsAfter(5000)).toEqual([]);
+  });
+
+  it('names doe, and counts it in app_started, only when it counts as on', async () => {
+    doeOn = true;
+    start();
+    const [snapshot] = await snapshotsAfter(20);
+    expect(snapshot.properties.runtimesConfigured).toEqual(['claude-code', 'codex', 'doe']);
+    const started = deliverMock.mock.calls
+      .flatMap(([, events]) => events as SentEvent[])
+      .find((e) => e.event === 'app_started');
+    expect(started?.properties.runtimesConfigured).toBe(3);
+  });
+
+  it('tries again the same day after a snapshot was dropped, not the next day', async () => {
+    const runtimes = SETTINGS.runtimes;
+    // A preset the registry does not list: the reporter refuses the event.
+    SETTINGS.runtimes = { ...(runtimes as object), defaultTrustStop: 'made-up' };
+    try {
+      start();
+      expect(await snapshotsAfter(20)).toEqual([]);
+    } finally {
+      SETTINGS.runtimes = runtimes;
+    }
+    expect(await snapshotsAfter(1000)).toHaveLength(1);
   });
 
   it('waits for a later check while the counts are not ready', async () => {

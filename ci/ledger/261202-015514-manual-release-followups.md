@@ -7,7 +7,7 @@ actor: agent
 gates:
   - wf.daily-release.due
   - wf.daily-release.cut
-  - wf.daily-sweep.due
+  - wf.review-daily-sweep.due
   - wf.release-publish.record
 prs: []
 ratchet-release: []

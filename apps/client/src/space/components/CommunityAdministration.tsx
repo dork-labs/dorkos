@@ -349,7 +349,7 @@ export function CommunityAdministration({
         <Notice role="alert" tone="error">
           {error}
         </Notice>
-        <Button variant="outline" onClick={() => void refresh()}>
+        <Button variant="secondary" onClick={() => void refresh()}>
           Try again
         </Button>
       </div>
@@ -408,7 +408,7 @@ export function CommunityAdministration({
               {/* The server refuses a cancel once the deletion date has passed, so the button
                   goes too; the deletion may start at any moment from then on. */}
               {deletion.deleteAfter && Date.parse(deletion.deleteAfter) > clock ? (
-                <Button variant="outline" onClick={() => setDialog('cancel-delete')}>
+                <Button variant="secondary" onClick={() => setDialog('cancel-delete')}>
                   Cancel deletion
                 </Button>
               ) : (
@@ -431,11 +431,11 @@ export function CommunityAdministration({
               />
             </Label>
             <div className="row justify-end gap-2">
-              <Button variant="outline" onClick={resetDialog}>
+              <Button variant="secondary" onClick={resetDialog}>
                 Keep deletion scheduled
               </Button>
               <Button
-                variant="default"
+                variant="primary"
                 disabled={busy || !password}
                 onClick={() => void cancelDeletion()}
               >
@@ -520,7 +520,7 @@ export function CommunityAdministration({
               <div className="row flex-wrap gap-2">
                 <Button
                   asChild
-                  variant="outline"
+                  variant="secondary"
                   className={!editable || busy ? 'pointer-events-none opacity-50' : undefined}
                 >
                   <Label aria-disabled={!editable || busy}>
@@ -540,7 +540,7 @@ export function CommunityAdministration({
                 </Button>
                 {current.hasIcon && (
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     type="button"
                     disabled={!editable || busy}
                     onClick={() => void removeIcon()}
@@ -551,7 +551,7 @@ export function CommunityAdministration({
               </div>
               <span className="small muted">PNG, JPEG, GIF, or WebP up to 2 MiB.</span>
             </div>
-            <Button type="submit" variant="default" disabled={!editable || busy}>
+            <Button type="submit" variant="primary" disabled={!editable || busy}>
               Save presentation
             </Button>
           </form>
@@ -587,7 +587,7 @@ export function CommunityAdministration({
                 <option value="closed">Closed</option>
               </select>
             </Label>
-            <Button type="submit" variant="default" disabled={!editable || busy}>
+            <Button type="submit" variant="primary" disabled={!editable || busy}>
               Save access
             </Button>
           </form>
@@ -598,7 +598,7 @@ export function CommunityAdministration({
         <section className="panel">
           <h3>People</h3>
           <p className="muted">Review members, roles, and channel access.</p>
-          <Button variant="outline" onClick={onOpenPeople}>
+          <Button variant="secondary" onClick={onOpenPeople}>
             Open people
           </Button>
         </section>
@@ -665,7 +665,7 @@ export function CommunityAdministration({
             />
           </Label>
           <div className="row justify-end gap-2">
-            <Button variant="outline" onClick={resetDialog}>
+            <Button variant="secondary" onClick={resetDialog}>
               Cancel
             </Button>
             <Button
@@ -719,7 +719,7 @@ export function CommunityAdministration({
             />
           </Label>
           <div className="row justify-end gap-2">
-            <Button variant="outline" onClick={resetDialog}>
+            <Button variant="secondary" onClick={resetDialog}>
               Cancel
             </Button>
             <Button

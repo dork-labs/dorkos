@@ -186,7 +186,7 @@ export function ElicitationPrompt({
       {/* URL mode */}
       {mode === 'url' && url && (
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="outline" onClick={handleOpenUrl} disabled={submitting}>
+          <Button size="sm" variant="secondary" onClick={handleOpenUrl} disabled={submitting}>
             Open authorization page
           </Button>
           {urlOpened && (

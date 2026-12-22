@@ -37,11 +37,16 @@
  */
 import { randomUUID } from 'crypto';
 
+import { TELEMETRY_EVENT_BATCH_MAX } from '@dorkos/shared/telemetry-events';
 import { checkTelemetryPayload } from '@dorkos/shared/telemetry-registry';
 
 import type { AiTurnMetadata } from '../index.js';
 import { setAiMetadataBridge } from '../index.js';
-import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
+import {
+  getOrCreateTelemetryId,
+  onTelemetryIdChange,
+  trackTelemetrySend,
+} from '../../../lib/identity/telemetry-id.js';
 import { logger } from '../../../lib/logger.js';
 import { deliverTelemetry } from '../sink/telemetry-dispatch.js';
 import type { DeliverTelemetry } from '../sink/telemetry-kinds.js';
@@ -57,14 +62,42 @@ import { funnelStatePath, readFunnelState, updateFunnelState } from './funnel-st
 export const AI_METADATA_FLUSH_INTERVAL_MS = 60_000;
 
 /**
- * Hard cap on the in-memory queue. If the endpoint is unreachable and events
- * pile up, the oldest are dropped past this bound so a wedged network can never
- * grow memory without limit. Metadata is best-effort; losing the tail is fine.
+ * Hard cap on the in-memory queue, in events. If the endpoint is unreachable
+ * and turns pile up, the oldest turns are dropped past this bound so a wedged
+ * network can never grow memory without limit. Metadata is best-effort; losing
+ * the tail is fine.
  */
 export const AI_METADATA_QUEUE_MAX = 500;
 
-/** Max events sent in a single batch POST (matches the ingest's batch bound). */
-export const AI_METADATA_BATCH_MAX = 100;
+/**
+ * Max events in one flush and in one batch POST: the ingest's own bound, so a
+ * batch never carries an event it would ignore. A flush takes whole turns
+ * until their events would pass it; a lone turn over it still goes, in more POSTs.
+ */
+export const AI_METADATA_BATCH_MAX = TELEMETRY_EVENT_BATCH_MAX;
+
+/**
+ * How many events a queued turn sends: its `$ai_generation`, and for a
+ * sampled turn its `$ai_trace` and one `$ai_span` per tool call.
+ */
+function turnEventCount(turn: QueuedAiTurn): number {
+  return turn.traceId === null ? 1 : 2 + turn.metadata.toolCalls.length;
+}
+
+/**
+ * How many turns from the front of `queue` the next flush takes: whole turns
+ * while their events fit {@link AI_METADATA_BATCH_MAX}, and always at least one.
+ */
+function turnsForOneFlush(queue: readonly QueuedAiTurn[]): number {
+  let events = 0;
+  let turns = 0;
+  for (const turn of queue) {
+    events += turnEventCount(turn);
+    if (turns > 0 && events > AI_METADATA_BATCH_MAX) break;
+    turns += 1;
+  }
+  return turns;
+}
 
 /**
  * Most sampled traces one install sends in a UTC day, failed turns included.
@@ -119,8 +152,12 @@ interface ReporterState {
   traceCap: { day: string; count: number; dropped: number } | null;
   queue: QueuedAiTurn[];
   timer: NodeJS.Timeout | null;
-  /** Cached anonymous instance id, resolved lazily on the first flush. */
+  /** Cached usage-data id, resolved lazily on a flush; cleared when it changes. */
   instanceId: string | null;
+  /** Bumped on every usage-data id change, so a flush in flight drops its batch. */
+  idGeneration: number;
+  /** Stops listening for usage-data id changes. */
+  stopIdListener: () => void;
   /** Guards against overlapping async flushes. */
   flushing: boolean;
 }
@@ -143,13 +180,14 @@ let state: ReporterState | null = null;
 export function registerAiMetadataReporter(options: AiMetadataReporterOptions): void {
   // A re-register (or a disable) tears down any prior timer + bridge first.
   if (state?.timer) clearTimeout(state.timer);
+  state?.stopIdListener();
   if (!options.enabled) {
     state = null;
     setAiMetadataBridge(null);
     return;
   }
 
-  state = {
+  const s: ReporterState = {
     dorkHome: options.dorkHome,
     dorkosVersion: options.dorkosVersion,
     deliver: options.deliver ?? deliverTelemetry,
@@ -161,8 +199,17 @@ export function registerAiMetadataReporter(options: AiMetadataReporterOptions): 
     queue: [],
     timer: null,
     instanceId: null,
+    idGeneration: 0,
+    // A new usage-data id (DOR-5010): nothing queued under the old one may
+    // leave under either id.
+    stopIdListener: onTelemetryIdChange(() => {
+      s.queue.length = 0;
+      s.instanceId = null;
+      s.idGeneration += 1;
+    }),
     flushing: false,
   };
+  state = s;
 
   const intervalMs = options.flushIntervalMs ?? AI_METADATA_FLUSH_INTERVAL_MS;
   const tick = (): void => {
@@ -236,15 +283,18 @@ export function reportAiTurn(metadata: AiTurnMetadata): void {
     timestamp: new Date().toISOString(),
     traceId: traced ? randomUUID() : null,
   });
-  if (state.queue.length > AI_METADATA_QUEUE_MAX) {
-    state.queue.splice(0, state.queue.length - AI_METADATA_QUEUE_MAX);
+  let queued = 0;
+  for (const turn of state.queue) queued += turnEventCount(turn);
+  // Oldest turns go first, but never the turn just queued.
+  while (queued > AI_METADATA_QUEUE_MAX && state.queue.length > 1) {
+    queued -= turnEventCount(state.queue.shift() as QueuedAiTurn);
   }
 }
 
 /**
- * Flush queued turns now: drain up to {@link AI_METADATA_BATCH_MAX} turns,
- * build their events, and hand them to the dispatcher in batches of at most
- * {@link AI_METADATA_BATCH_MAX}. No-op when unregistered, already flushing, or
+ * Flush queued turns now: drain whole turns holding up to
+ * {@link AI_METADATA_BATCH_MAX} events, build their events, and hand them to
+ * the dispatcher in batches of at most {@link AI_METADATA_BATCH_MAX}. No-op when unregistered, already flushing, or
  * the queue is empty. Errors are swallowed; on a send failure the drained
  * events are dropped (best-effort).
  *
@@ -259,21 +309,27 @@ export async function flushAiMetadata(): Promise<void> {
     return;
   }
   s.flushing = true;
+  const generation = s.idGeneration;
   try {
-    const drained = s.queue.splice(0, AI_METADATA_BATCH_MAX);
+    const drained = s.queue.splice(0, turnsForOneFlush(s.queue));
 
     if (s.instanceId == null) {
       try {
-        s.instanceId = await getOrCreateInstanceId(s.dorkHome);
+        const id = await getOrCreateTelemetryId(s.dorkHome);
+        // Cache it only if it didn't change while reading, so a stale id never sticks.
+        if (s.idGeneration === generation) s.instanceId = id;
       } catch {
         // Can't identify the install — drop this batch; a later flush retries.
         return;
       }
     }
+    // The id changed mid-flush: this batch was queued under the old one.
+    const distinctId = s.instanceId;
+    if (s.idGeneration !== generation || distinctId == null) return;
 
     const events: unknown[] = [];
     for (const turn of drained) {
-      for (const { name, payload } of buildAiTurnEvents(turn, s.instanceId, s.dorkosVersion)) {
+      for (const { name, payload } of buildAiTurnEvents(turn, distinctId, s.dorkosVersion)) {
         // The registry check (DOR-5001) is the send-side no-content contract: a
         // malformed event, or one from a runtime it does not list, is dropped and
         // counted, never sent.
@@ -282,7 +338,9 @@ export async function flushAiMetadata(): Promise<void> {
       }
     }
     for (let i = 0; i < events.length; i += AI_METADATA_BATCH_MAX) {
-      await s.deliver('events', events.slice(i, i + AI_METADATA_BATCH_MAX));
+      if (s.idGeneration !== generation) return;
+      // Tracked, so a forget waits for it before asking dorkos.ai to delete.
+      await trackTelemetrySend(s.deliver('events', events.slice(i, i + AI_METADATA_BATCH_MAX)));
     }
   } catch {
     // Telemetry must never fail user operations.
@@ -303,6 +361,11 @@ export async function shutdownAiMetadataReporter(): Promise<void> {
     state.timer = null;
   }
   setAiMetadataBridge(null);
-  await flushAiMetadata();
+  // One flush takes at most one batch of events, so drain the whole queue.
+  // Each flush takes at least one turn; the bound only stops a stuck loop.
+  for (let i = 0; i < AI_METADATA_QUEUE_MAX && state?.queue.length && !state.flushing; i += 1) {
+    await flushAiMetadata();
+  }
+  state?.stopIdListener();
   state = null;
 }

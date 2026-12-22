@@ -29,6 +29,12 @@
 #      the branch's activity entry for that head, or its commit date if GitHub
 #      lists none. A conflicting PR gets no `pull_request` runs at all, which
 #      queue-reentry already reports. A `startup_failure` is not a start.
+#      A head that seems to miss a gate is read again, by sha and by branch,
+#      before it is named (Dec 22, #5982: one read came back short), and a
+#      cut-off run list exits 2, never "never ran". A gate still missing after
+#      that counts if the commit has a GitHub Actions check-run of its name, and
+#      a PR whose mergeability GitHub reports as unknown is read again before it
+#      is judged (Dec 22, #5977: "unknown", then "dirty"; ledger 261222-170000).
 #   healed (Dec 12, PM, after #5619): a head of that PR pushed in the previous
 #      tick's window (WINDOW_MIN before that), so the head the last tick judged,
 #      had a gate that never ran, and the PR's current head is a different sha
@@ -37,8 +43,11 @@
 #      No state is kept: the activity entries say which head the last tick saw.
 #
 # Usage: bash scripts/ci/gate-start-alarm.sh [owner/repo]
-# Env: WINDOW_MIN (default 60), GRACE_MIN (default 15), NOW (epoch seconds, for
-#      fixtures), GH (the gh binary, for fixtures).
+# Env: WINDOW_MIN (default 60), GRACE_MIN (default 15), RECHECK_SEC (default 30,
+#      the pause before a second read of a head that seems to miss a gate),
+#      NOW (epoch seconds, for fixtures), GH (the gh binary, for fixtures),
+#      MERGEABLE_WAIT (default 3, seconds between re-reads of a PR whose
+#      mergeability GitHub has not worked out yet).
 # Fixtures: scripts/test-gate-start-alarm.sh.
 set -uo pipefail
 
@@ -46,13 +55,16 @@ REPO=${1:-dork-labs/dorkos}
 GH=${GH:-gh}
 WINDOW_MIN=${WINDOW_MIN:-60}
 GRACE_MIN=${GRACE_MIN:-15}
+RECHECK_SEC=${RECHECK_SEC:-30}
+MERGEABLE_WAIT=${MERGEABLE_WAIT:-3}
+[[ "$MERGEABLE_WAIT" =~ ^[0-9]{1,2}$ ]] || MERGEABLE_WAIT=3
 NOW=${NOW:-$(date -u +%s)}
 
 # The workflows that run on every PR head into main, by name (an org ruleset's
 # copy has its own id but the same name, so a name counts either copy).
-# security-review-initialize is not here: it starts on `workflow_run`, and such a
-# run carries main's head sha, not the PR's; its own startup failures show in check 1.
-GATES='["security-gate","security-review-request","pr-gates","not-held","release-window"]'
+# A `workflow_run` workflow is not here: its run carries main's head sha, not the
+# PR's; its own startup failures show in check 1.
+GATES='["pr-gates","not-held","release-window"]'
 
 [[ "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "gate-start-alarm: bad repository '$REPO'" >&2; exit 2; }
 ago() { jq -nr --argjson now "$NOW" --argjson m "$1" '$now - $m * 60 | todate'; }
@@ -91,11 +103,43 @@ while IFS=$'\t' read -r name event created url; do
   [ -n "$name" ] && say "stuck: $(clean "$name") on $(clean "$event") queued since $(stamp "$created") ($(link "$url"))"
 done <<<"$stuck"
 
-# The gates in GATES that started (not startup_failure) on one sha, as a JSON array.
+# The names of the runs on one sha that started (not startup_failure), as a JSON
+# array. By sha, every page: a list shorter than its own total_count is a cut-off
+# read and fails. With a branch: that branch's newest pull_request runs on the sha.
+started_on() {
+  if [ -n "${2:-}" ]; then
+    "$GH" api "repos/$REPO/actions/runs?branch=$(jq -rn --arg r "$2" '$r | @uri')&event=pull_request&per_page=100" |
+      jq -cs --arg sha "$1" '[.[].workflow_runs[] | select(.head_sha == $sha)]'
+  else
+    "$GH" api --paginate "repos/$REPO/actions/runs?head_sha=$1&per_page=100" |
+      jq -cs '[.[].workflow_runs[]] as $runs
+        | if ($runs | length) < ([.[].total_count // 0] | max // 0) then error("cut-off list") else $runs end'
+  fi | jq -c '[.[] | select(.conclusion != "startup_failure") | .name]'
+}
+
+# The gates in GATES that started on one sha of branch $2, as a JSON array. A read
+# that misses a gate is asked again after RECHECK_SEC, by sha and by branch, and a
+# gate any read saw counts, since a run that started cannot un-start: at 14:17Z on
+# Dec 22 one read saw no run on #5982's head, whose three gates started at 13:34Z.
 gates_on() {
-  "$GH" api --paginate "repos/$REPO/actions/runs?head_sha=$1&per_page=100" --jq '.workflow_runs[]' |
-    jq -cs --argjson gates "$GATES" '[.[] | select(.conclusion != "startup_failure") | .name] as $ran
-      | [$gates[] | select(. as $g | $ran | index($g))]'
+  local ran again branch checks
+  ran=$(started_on "$1") || return 1
+  if [ "$(jq -r --argjson gates "$GATES" '$gates - . | length' <<<"$ran")" -gt 0 ]; then
+    sleep "$RECHECK_SEC"
+    again=$(started_on "$1") || return 1
+    branch=$(started_on "$1" "$2") || return 1
+    ran=$(jq -cn --argjson a "$ran" --argjson b "$again" --argjson c "$branch" '$a + $b + $c') || return 1
+  fi
+  # Still missing a gate after the re-reads: the commit's check-runs from GitHub Actions count
+  # too (a gate's check-run carries its job's name, which is the gate's), so a runs index that
+  # stays short cannot name a gate that ran (ledger 261222-170000).
+  if [ "$(jq -r --argjson gates "$GATES" '$gates - . | length' <<<"$ran")" -gt 0 ]; then
+    checks=$("$GH" api --paginate "repos/$REPO/commits/$1/check-runs?per_page=100" --jq '.check_runs[]' |
+      jq -cs '[.[] | select(.app.slug == "github-actions" and .conclusion != "startup_failure") | .name]') ||
+      return 1
+    ran=$(jq -cn --argjson a "$ran" --argjson b "$checks" '$a + $b') || return 1
+  fi
+  jq -c --argjson gates "$GATES" '. as $ran | [$gates[] | select(. as $g | $ran | index($g))]' <<<"$ran"
 }
 
 # 3. Gates that never ran on a PR head pushed in the window, and heals.
@@ -107,7 +151,20 @@ for number in $prs; do
     cant "read PR #$number"
   IFS=$'\t' read -r sha ref state <<<"$pr"
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || continue
+  # GitHub works out mergeability on demand: the first read can say "unknown" for a PR that
+  # conflicts, and a conflicting PR gets no runs at all (Dec 22: #5977 at d0d2850 was named
+  # "never ran" by one run and was "dirty" a minute later). Ask again, twice, before judging.
+  for _ in 1 2; do
+    [[ -z "$state" || "$state" = unknown ]] || break
+    sleep "$MERGEABLE_WAIT"
+    pr=$("$GH" api "repos/$REPO/pulls/$number" --jq '[.head.sha, .head.ref, .mergeable_state] | @tsv') ||
+      cant "read PR #$number"
+    IFS=$'\t' read -r sha ref state <<<"$pr"
+  done
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || continue
   [ "$state" = "dirty" ] && continue
+  unsure=''
+  [[ -z "$state" || "$state" = unknown ]] && unsure=' (GitHub has not said whether it conflicts with main)'
   ref_q=$(jq -rn --arg r "refs/heads/$ref" '$r | @uri')
   activity=$("$GH" api "repos/$REPO/activity?ref=$ref_q&per_page=10" \
     --jq '[.[] | {after, timestamp}]') || cant "read pushes to #$number"
@@ -122,17 +179,17 @@ for number in $prs; do
       and (.timestamp | type) == "string" and .timestamp >= $from and .timestamp < $to) | .after]
     | unique[]' <<<"$activity") || cant "read pushes to #$number"
   if [ -n "$previous" ]; then
-    started=$(gates_on "$sha" | jq -r 'length') || cant "list runs on $sha"
+    started=$(gates_on "$sha" "$ref" | jq -r 'length') || cant "list runs on $sha"
     for old in $previous; do
       [ "$started" -gt 0 ] || break
-      old_missing=$(gates_on "$old" | jq -r --argjson gates "$GATES" '$gates - . | join(", ")') ||
+      old_missing=$(gates_on "$old" "$ref" | jq -r --argjson gates "$GATES" '$gates - . | join(", ")') ||
         cant "list runs on $old"
       [ -n "$old_missing" ] && healed "healed: #$number at ${old:0:7} superseded by ${sha:0:7}, gates running"
     done
   fi
   [[ ! "$pushed" < "$push_from" && "$pushed" < "$push_to" ]] || continue
-  missing=$(gates_on "$sha" | jq -r --argjson gates "$GATES" '$gates - . | join(", ")') || cant "list runs on $sha"
-  [ -n "$missing" ] && say "never ran: #$number at ${sha:0:7} has no run of $missing"
+  missing=$(gates_on "$sha" "$ref" | jq -r --argjson gates "$GATES" '$gates - . | join(", ")') || cant "list runs on $sha"
+  [ -n "$missing" ] && say "never ran: #$number at ${sha:0:7} has no run of $missing$unsure"
 done
 
 if [ "$problems" -gt 0 ]; then exit 1; fi

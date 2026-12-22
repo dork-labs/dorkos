@@ -338,7 +338,7 @@ export function BrowserStatusPill({
                   <Button
                     key={button.label}
                     size="sm"
-                    variant={index === 0 ? 'default' : 'outline'}
+                    variant={index === 0 ? 'primary' : 'secondary'}
                     disabled={busy}
                     onClick={run(button.action)}
                   >

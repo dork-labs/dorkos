@@ -48,7 +48,7 @@ export function InboxWordButton({
       <Button
         ref={buttonRef}
         type="button"
-        variant="outline"
+        variant="secondary"
         size={block ? undefined : 'xs'}
         className={block ? blockClass : undefined}
         responsive={false}

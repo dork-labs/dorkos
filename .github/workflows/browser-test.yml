@@ -11,7 +11,7 @@ name: browser-test
 # runner-minutes a week, set the queue build's length (26 min p50), and a
 # browser break on main ejected every innocent PR behind it. It now runs on
 # main after merge; the daily release ships only a commit whose run is green,
-# and after-merge-alert.yml and auto-revert.yml act on its failures. The
+# and ci-after-merge-alert.yml and ci-auto-revert.yml act on its failures. The
 # paragraphs below describe the earlier shape where they say the queue runs
 # the full suite.
 #
@@ -142,7 +142,7 @@ on:
   # after every merge to main. The concurrency group below keys a push on the
   # ref, so one run is in flight and only the newest main waits behind it: a
   # rolling run, never a backlog. The daily release ships only a commit whose
-  # full run is green (DOR-5123); after-merge-alert.yml and auto-revert.yml read
+  # full run is green (DOR-5123); ci-after-merge-alert.yml and ci-auto-revert.yml read
   # this workflow's push runs.
   push:
     branches: [main]
@@ -160,7 +160,7 @@ on:
         options:
           - '1'
           - '2'
-      # ROLLING BISECT (DOR-5122): rolling-bisect.yml dispatches this workflow
+      # ROLLING BISECT (DOR-5122): ci-rolling-bisect.yml dispatches this workflow
       # on main with one merge already on main, to find the merge that broke a
       # rolling push run. Every checkout below takes this commit instead of
       # main's head, and the run is titled "bisect <sha> for run <id>", which
@@ -169,12 +169,12 @@ on:
       # nothing may read a bisect run as a verdict on main: after-merge-alert
       # and auto-revert read push runs only. Empty on every other run.
       bisect_sha:
-        description: (rolling-bisect.yml) A merge on main to test instead of main's head
+        description: (ci-rolling-bisect.yml) A merge on main to test instead of main's head
         required: false
         type: string
         default: ''
       bisect_of:
-        description: (rolling-bisect.yml) The failed push run this bisects
+        description: (ci-rolling-bisect.yml) The failed push run this bisects
         required: false
         type: string
         default: ''
@@ -294,7 +294,7 @@ jobs:
           esac
           lane=$RUNNER_TEMP/text-only
           mkdir -p "$lane"
-          git archive "$base" scripts/text-only-scope.mjs .github/scripts .github/workflows/security-gate.yml | tar -x -C "$lane" ||
+          git archive "$base" scripts/text-only-scope.mjs .github/scripts | tar -x -C "$lane" ||
             not_text_only 'the base commit has no scripts/text-only-scope.mjs'
           version=$(git cat-file blob "$base:package.json" | jq -er '.devDependencies.typescript') ||
             not_text_only 'the base package.json pins no typescript'

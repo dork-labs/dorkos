@@ -3,10 +3,7 @@
  * {@link serverEnvSchema}, so a new variable without a line here fails the typecheck.
  * The server image's `env-names.json` is built from this map.
  *
- * A few names are read straight from `process.env` on purpose, by modules the CLI
- * bundles too, or late, after boot. {@link serverRawEnvShape} declares them, so the
- * image's list is complete; `__tests__/env-names.test.ts` fails on a raw read of a
- * name declared nowhere.
+ * `__tests__/env-names.test.ts` fails on a read of a name declared nowhere.
  *
  * @module env-docs
  */
@@ -370,25 +367,6 @@ export const serverEnvDocs = {
       'The key your self-hosted Nango uses to encrypt saved logins. Nango is used only when this is set.',
     secret: true,
   },
-} as const satisfies EnvDocs<typeof serverEnvSchema.shape>;
-
-/**
- * Names the server reads straight from `process.env`, outside {@link serverEnvSchema}.
- * A declaration only: nothing parses with it, so how each is read stays as it was.
- */
-export const serverRawEnvShape = {
-  BETTER_AUTH_SECRET: z.string().optional(),
-  DORKOS_CORS_ORIGIN: z.string().optional(),
-  DORKOS_CLAUDE_CLI_PATH: z.string().optional(),
-  DORKOS_CLI_ENTRYPOINT: z.string().optional(),
-  DORKOS_CLI_VERSION: z.string().optional(),
-  DORKOS_LOCAL_BROWSER_BRIDGE: z.string().optional(),
-  DORKOS_LOCAL_BROWSER_BRIDGE_TOKEN: z.string().optional(),
-  VITE_PORT: z.string().optional(),
-};
-
-/** One line per name in {@link serverRawEnvShape}. */
-export const serverRawEnvDocs = {
   BETTER_AUTH_SECRET: {
     description:
       'Secret that signs logins. Unset, DorkOS makes one and keeps it in its data folder.',
@@ -426,7 +404,7 @@ export const serverRawEnvDocs = {
     description: 'Development only: port of the web dev server, trusted as a browser origin.',
     secret: false,
   },
-} as const satisfies EnvDocs<typeof serverRawEnvShape>;
+} as const satisfies EnvDocs<typeof serverEnvSchema.shape>;
 
 /**
  * Names the operating system or a tool sets, read by the server and in no
@@ -487,6 +465,17 @@ function passedOn(names: readonly string[], description: string) {
   return { shape, docs };
 }
 
+/** Each runtime profile as a reader knows it, for the generated reference. */
+const PROFILE_READER_NAMES: Record<keyof typeof RUNTIME_ENV_PROFILES, string> = {
+  'Claude common': 'Claude Code',
+  'Claude Bedrock': 'Claude Code on Bedrock',
+  'AWS chain': 'AWS sign-in',
+  'Claude Vertex': 'Claude Code on Vertex',
+  'Claude Foundry': 'Claude Code on Foundry',
+  Codex: 'Codex',
+  OpenCode: 'OpenCode',
+};
+
 /**
  * Every name the server passes on to the agent runtimes it starts
  * (`runtime-environment-catalog.ts`), one declaration per runtime profile. A name
@@ -494,8 +483,11 @@ function passedOn(names: readonly string[], description: string) {
  */
 export const serverPassedOnEnv = [
   passedOn(BASELINE_ENV_NAMES, 'Set by the system. Passed on to the agent runtimes DorkOS starts.'),
-  ...Object.entries(RUNTIME_ENV_PROFILES).map(([profile, names]) =>
-    passedOn(names, `Passed on to the agent runtime (${profile}) when DorkOS starts it.`)
+  ...(Object.keys(RUNTIME_ENV_PROFILES) as (keyof typeof RUNTIME_ENV_PROFILES)[]).map((profile) =>
+    passedOn(
+      RUNTIME_ENV_PROFILES[profile],
+      `Passed on to the agent runtime (${PROFILE_READER_NAMES[profile]}) when DorkOS starts it.`
+    )
   ),
   passedOn(CUSTOM_CLAUDE_MODES, 'Picks a custom backend for Claude Code, passed on when allowed.'),
 ];

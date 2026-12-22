@@ -50,7 +50,7 @@ export function OwnerSigninAction({
   return (
     <>
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         className="pointer-coarse:min-h-11"
         disabled={disabled}

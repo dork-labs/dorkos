@@ -563,7 +563,7 @@ export function TaskRow({
                     {/* Wraps rather than overflowing the row on a narrow phone. */}
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="secondary"
                       size="xs"
                       className="h-auto min-h-6 min-w-0 shrink whitespace-normal"
                       onClick={handleResetTiming}

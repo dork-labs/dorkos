@@ -79,12 +79,16 @@ import { wireProgramClaims } from '../../services/conversations/claims/program-c
 import { liveProgramIds } from '../../services/core/auth/programs/program-store.js';
 import { onProgramKeyVerified } from '../../services/core/auth/session-gate.js';
 import { recordAudit } from '../../services/record/audit/audit-trail.js';
+import { ownerMadeRecord, setOwnerMadeRecord } from '../../services/core/owner-made.js';
+import { setTrustedSourcesPort } from '../../services/core/turn-power/mark-record/trusted-sources.js';
 import {
   setOnEveryAgentEnded,
   createEveryAgentEndedRecorder,
 } from '../../services/connectors/every-agent-activity.js';
 import {
   ArrivalRecord,
+  listTrustedSources,
+  OwnerMadeRecord,
   PersonSetPermissions,
   PermissionObserver,
   readAgentPermissionsFromManifest,
@@ -351,6 +355,26 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     defaults: () => narrowingContext(configManager, refs.capabilityRegistry),
     held: (agentId) => arrivalRecord.isHeld(agentId),
   });
+  // Which agents the owner made, written only when a server creation path
+  // makes one, never read from a manifest (spec `fewer-asks` §7.3).
+  setOwnerMadeRecord(
+    new OwnerMadeRecord({
+      file: path.join(dorkHome, 'permissions', 'owner-made-agents.json'),
+      logger,
+      // Read per check: the mesh is built later in boot. No mesh, no agent counts.
+      agentAt: (folder) => refs.meshCore?.getByPath(folder),
+      audit: recordAudit,
+    })
+  );
+  // The owner's trusted sources (spec `fewer-asks` §7.2), read fresh at every check; only an agent
+  // the owner made takes them (§7.3). No mesh or no record: no agent does.
+  setTrustedSourcesPort({
+    list: listTrustedSources,
+    ownerMadeAt: (agentPath) => {
+      const id = refs.meshCore?.getByPath(agentPath)?.id;
+      return id !== undefined && ownerMadeRecord()?.isOwnerMade(id) === true;
+    },
+  });
   // The tasks and agents that said they read outside text, kept where no agent
   // can write: a file edited back to false never clears one (DOR-3969).
   setDeclaredReaders(
@@ -410,6 +434,12 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       const agentId = refs.meshCore?.listWithPaths().find((a) => a.projectPath === agentPath)?.id;
       if (!agentId) return 'unknown';
       return personSetPermissions.get(agentId)?.filesAndCommands ?? null;
+    },
+    // Whether an agent is still an unscreened arrival (DOR-5746): a Full it only
+    // inherits opens its own folder once it is screened. No registered agent reads as held.
+    arrivalPending: (agentPath) => {
+      const agentId = refs.meshCore?.listWithPaths().find((a) => a.projectPath === agentPath)?.id;
+      return agentId === undefined || arrivalRecord.isPending(agentId);
     },
   });
   // The environment variable wins when set; otherwise the setting (default 365).

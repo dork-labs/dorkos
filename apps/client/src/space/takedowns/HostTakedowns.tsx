@@ -331,7 +331,7 @@ export function HostTakedowns({ community }: { community: TakedownCommunity }) {
             )}
             {page.nextAfter && (
               <Button
-                variant="outline"
+                variant="secondary"
                 className="mt-3"
                 disabled={busy}
                 onClick={() =>
@@ -363,7 +363,7 @@ export function HostTakedowns({ community }: { community: TakedownCommunity }) {
             />
           </div>
           <div className="row justify-end gap-2">
-            <Button variant="outline" onClick={closeRelease}>
+            <Button variant="secondary" onClick={closeRelease}>
               Cancel
             </Button>
             <Button
@@ -424,17 +424,17 @@ function TakedownRow({
       {(state === 'failed' || (held && evidenceStore) || (held && !legalHold)) && (
         <div className="row mt-2 flex-wrap gap-2">
           {state === 'failed' && (
-            <Button variant="outline" size="sm" disabled={busy} onClick={onRetry}>
+            <Button variant="secondary" size="sm" disabled={busy} onClick={onRetry}>
               Try again
             </Button>
           )}
           {held && evidenceStore && (
-            <Button variant="outline" size="sm" disabled={busy} onClick={onRetry}>
+            <Button variant="secondary" size="sm" disabled={busy} onClick={onRetry}>
               Save the copy now
             </Button>
           )}
           {held && !legalHold && (
-            <Button variant="outline" size="sm" disabled={busy} onClick={onRelease}>
+            <Button variant="secondary" size="sm" disabled={busy} onClick={onRelease}>
               Release
             </Button>
           )}

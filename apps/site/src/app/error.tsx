@@ -37,7 +37,7 @@ export default function Error({
             <RefreshCw className="mr-2 size-4" />
             Try again
           </Button>
-          <Button variant="outline" asChild>
+          <Button variant="secondary" asChild>
             <Link href="/">
               <Home className="mr-2 size-4" />
               Go home

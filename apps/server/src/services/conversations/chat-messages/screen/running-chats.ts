@@ -42,7 +42,8 @@ import {
   backgroundWorkOf,
   type LiveProjector,
 } from '../../../session/running-chats/background-work.js';
-import { chatHoldsOutsideText } from '../../../core/turn-power/chat-outside-words.js';
+import { chatReadSources } from '../../../core/turn-power/chat-outside-words.js';
+import type { ReadMarkSource } from '../../../core/turn-power/live-outsider-turns.js';
 
 /** Where the read gets its facts. Replaced in tests. */
 export interface RunningChatSources {
@@ -194,18 +195,24 @@ export async function listRunningChats(
 }
 
 /**
- * Whether a `running_chats` answer hands its reader outside words (DOR-3969): a listed chat holds
- * them, by the check `chat_read` uses, and the answer carries titles, which may quote them. A list
- * read without titles (a Never ask turn, DOR-3971) hands on nothing.
+ * The sources a `running_chats` answer passes on to its reader (spec `fewer-asks` §8.2.1, option 2
+ * extended): ids, states, agent names and times are DorkOS's own and pass on nothing, while each
+ * title shown, a listed chat's or the chat that started it, may quote that chat's words, so it
+ * passes on that chat's sources, by the rule `chat_read` uses. A list read without titles (a Never
+ * ask turn, DOR-3971) passes on nothing.
  *
  * @param running - The list as read.
  * @param withoutTitles - Whether the list was read without titles.
  */
-export function runningChatsHandOutsideWords(
+export function runningChatsReadSources(
   running: RunningChatsResponse,
   withoutTitles: boolean
-): boolean {
-  if (withoutTitles) return false;
+): readonly ReadMarkSource[] {
+  if (withoutTitles) return [];
   const chats = [...running.agents.flatMap((agent) => agent.chats), ...running.unassigned.chats];
-  return chats.some((chat) => chatHoldsOutsideText(chat.id));
+  const titled = chats.flatMap((chat) => [
+    ...(chat.title !== null ? [chat.id] : []),
+    ...(chat.startedBy && chat.startedBy.title !== null ? [chat.startedBy.id] : []),
+  ]);
+  return [...new Set(titled)].flatMap((chatId) => chatReadSources(chatId));
 }

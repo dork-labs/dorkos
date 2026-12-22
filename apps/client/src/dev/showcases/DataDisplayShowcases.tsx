@@ -390,7 +390,7 @@ function LinkSafetyModalShowcase() {
       description="The app's single external-link confirmation surface — portalled to the document body, callable from markdown links, gen-UI widgets, and MCP app iframes."
     >
       <ShowcaseDemo>
-        <Button variant="outline" onClick={() => setOpen(true)}>
+        <Button variant="secondary" onClick={() => setOpen(true)}>
           Open the confirmation
         </Button>
         <LinkSafetyModal

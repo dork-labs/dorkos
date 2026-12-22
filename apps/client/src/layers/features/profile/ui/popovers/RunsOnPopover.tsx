@@ -70,7 +70,7 @@ export function RunsOnPopover({ member }: ProfilePickContentProps) {
           value={agent.runtime ?? 'claude-code'}
           onValueChange={(value) => update({ runtime: value } as Partial<AgentManifest>)}
         >
-          <SelectTrigger className="h-8 text-sm" responsive={false}>
+          <SelectTrigger className="h-8 text-sm" density="compact">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

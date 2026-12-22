@@ -2,7 +2,8 @@
  * The shapes of a process-authenticated principal carried from a verified
  * server boundary into connector authorization.
  *
- * Only the types live here. Minting a principal and checking that one is
+ * Only the types, and the runtime id list one of them is drawn from, live
+ * here. Minting a principal and checking that one is
  * authentic stay with the space side (`services/connectors/principal/server-principal.ts`).
  *
  * @module services/core/connections-lease/principal-types
@@ -13,8 +14,22 @@ export type ConnectorOwnerAuthority =
   | { readonly kind: 'user'; readonly userId: string }
   | { readonly kind: 'local_install'; readonly installationId: string };
 
-/** Supported runtime adapters that may receive a turn-bound connector principal. */
-export type ConnectorRuntime = 'claude-code' | 'codex' | 'opencode' | 'doe' | 'computer-local';
+/**
+ * Every runtime id the server can register outside tests, and so every runtime
+ * adapter that may receive a turn-bound connector principal.
+ *
+ * @internal Exported for testing.
+ */
+export const CONNECTOR_RUNTIMES = [
+  'claude-code',
+  'codex',
+  'opencode',
+  'doe',
+  'computer-local',
+] as const;
+
+/** One of {@link CONNECTOR_RUNTIMES}. */
+export type ConnectorRuntime = (typeof CONNECTOR_RUNTIMES)[number];
 
 /** Verified identity and execution context for one server-side caller. */
 export type ServerPrincipalClaims =

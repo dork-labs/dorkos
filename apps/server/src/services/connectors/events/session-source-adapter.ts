@@ -11,6 +11,7 @@ import {
   type SessionMessageAcceptanceReceipt,
 } from '@dorkos/db';
 import { stableStringify } from '@dorkos/shared/capabilities';
+import { logger } from '../../../lib/logger.js';
 import type { ConnectorOwnerAuthority } from '../../core/connections-lease/index.js';
 import { readConnectorEventSessionOrigin } from './session-target.js';
 import { keepChatSession, readChatSession, rekeyKeptChatSession } from './subscription-delivery.js';
@@ -255,7 +256,9 @@ export class ConnectorEventSessionSourceAdapter implements PrivateSessionMessage
     _reason: string,
     now: string
   ): void {
-    const row = this.row(receipt.sourceId);
+    // An event already gone is already lost: throwing here once stopped every later boot.
+    const row = this.findRow(receipt.sourceId);
+    if (!row) return gone(receipt, 'outcome unknown');
     // A turn that was already observed remains a truthful delivered receipt.
     if (row.state === 'completed') return;
     tx.update(connectorEventInbox)
@@ -424,13 +427,15 @@ export class ConnectorEventSessionSourceAdapter implements PrivateSessionMessage
   }
 
   private row(id: string): InboxRow {
-    const row = this.subscriptions.db
+    return this.findRow(id) ?? this.refuse('event_source_unavailable');
+  }
+
+  private findRow(id: string): InboxRow | undefined {
+    return this.subscriptions.db
       .select()
       .from(connectorEventInbox)
       .where(eq(connectorEventInbox.id, id))
       .get();
-    if (!row) this.refuse('event_source_unavailable');
-    return row;
   }
 
   private finish(
@@ -441,7 +446,8 @@ export class ConnectorEventSessionSourceAdapter implements PrivateSessionMessage
     destinationReceiptId?: string,
     failureCode?: string
   ): void {
-    const row = this.row(receipt.sourceId);
+    const row = this.findRow(receipt.sourceId); // an event already gone has nothing left to mark
+    if (!row) return gone(receipt, state);
     tx.update(connectorEventInbox)
       .set({
         state,
@@ -482,4 +488,12 @@ export class ConnectorEventSessionSourceAdapter implements PrivateSessionMessage
       'The service notification is no longer available.'
     );
   }
+}
+
+/** Log a receipt settled against an event that is already gone; recovery carries on. */
+function gone(receipt: SessionMessageAcceptanceReceipt, outcome: string): void {
+  logger.warn(`[ConnectorEvents] a receipt's event is already gone; settled as ${outcome}`, {
+    receiptId: receipt.id,
+    sourceId: receipt.sourceId,
+  });
 }

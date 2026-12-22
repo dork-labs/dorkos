@@ -9,7 +9,7 @@ gates:
   - wf.test.test-shard
   - wf.test.community-pg
   - wf.test.community-packaged
-  - wf.after-merge-alert.alert
+  - wf.ci-after-merge-alert.alert
 prs: []
 ratchet-release: []
 field-changes: []

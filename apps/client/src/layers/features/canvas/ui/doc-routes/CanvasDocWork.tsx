@@ -156,7 +156,7 @@ function WorkItem({ documentId, item, route, online, onAnnounce }: WorkItemProps
           <Button
             ref={replayRef}
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             data-testid={`doc-work-replay-${item.batchId}`}
             disabled={!online || busy || blocked !== null}

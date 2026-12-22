@@ -1,4 +1,5 @@
 import { configManager } from '../../services/core/config-manager.js';
+import { ownerMadeRecord } from '../../services/core/owner-made.js';
 import { recentChats, wireChatReads } from '../reads/chat-reads.js';
 import { introductionsOnAtStartup } from '../../services/rooms/introductions/introducer.js';
 import { getRunRecord, setRoomSlotSeat, turnPort } from '../../services/runs/index.js';
@@ -155,6 +156,9 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
     // Agents introduce themselves to an ordinary channel they join, once each
     // (DOR-2106). See `introductionsOnAtStartup` for when it is off.
     introduceAgents: introductionsOnAtStartup(env),
+    // Read per check, never captured: the record is set later in boot, and a person can mark an
+    // agent on its page at any time (spec `fewer-asks` §7.3, §8.1).
+    isOwnerMadeAgent: (agentId) => ownerMadeRecord()?.isOwnerMade(agentId) === true,
     runtimePrincipalCurrent: (proof) =>
       docChannelRuntimePrincipals.current?.isPrincipalCurrent(proof) ?? false,
     readCursors: readCursorService,

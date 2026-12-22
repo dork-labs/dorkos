@@ -58,7 +58,7 @@ export function DisplayNamePanel({ me, onChanged }: { me: Member; onChanged: () 
         </div>
         <Button
           type="submit"
-          variant="outline"
+          variant="secondary"
           disabled={busy || !name.trim() || name.trim() === me.displayName}
         >
           Save name

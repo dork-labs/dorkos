@@ -4,7 +4,7 @@ title: rolling-bisect bisects from the newest run that passed the failing job fa
 kind: incident-fix
 status: proposed
 actor: agent
-gates: [wf.rolling-bisect.next]
+gates: [wf.ci-rolling-bisect.next]
 prs: []
 hypothesis:
   metric: tracked.bisect-no-base

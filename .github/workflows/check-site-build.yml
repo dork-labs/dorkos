@@ -59,7 +59,7 @@ name: check-site-build
 #     every merge that can reach it. Main's tree is where a two-PR interaction
 #     shows (a PR that removes an API operation and a PR that edits docs/ can
 #     each be green alone and combine into a prerender failure), and
-#     after-merge-alert.yml tells the author. If this check is ever promoted to
+#     ci-after-merge-alert.yml tells the author. If this check is ever promoted to
 #     required, it needs `merge_group:` back.
 #   * `pull_request`: builds only when the change can reach the site (see the
 #     scope step). This is the early-warning half — an author gets the answer on
@@ -124,7 +124,7 @@ on:
       - '.github/workflows/check-site-build.yml'
   # After merge, not in the queue (DOR-5130): an advisory result in the queue
   # gates nothing and holds runners while the queue waits. The combined tree a
-  # two-PR clash shows up in is main itself; after-merge-alert.yml tells the
+  # two-PR clash shows up in is main itself; ci-after-merge-alert.yml tells the
   # author of the merge that broke it.
   push:
     branches: [main]

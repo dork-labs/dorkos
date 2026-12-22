@@ -4,6 +4,7 @@ import {
   isTelemetryDisabledByEnv,
   type TelemetryEnv,
 } from '@dorkos/shared/telemetry-consent';
+import { readDesktopEnv } from '../../env';
 import { readLoginShellEnv } from '../shell-path';
 import { updaterLog } from './log';
 
@@ -51,8 +52,7 @@ function updateChecksDisabledByEnv(env: TelemetryEnv): boolean {
  * @returns Whether the checks were started.
  */
 export function startBackgroundChecks(check: () => void, intervalMs: number): boolean {
-  // eslint-disable-next-line no-restricted-syntax -- the desktop has no env.ts; this is the app's own launch environment
-  const inherited = process.env;
+  const inherited = readDesktopEnv();
   if (updateChecksDisabledByEnv({ ...readLoginShellEnv(SWITCHES, inherited), ...inherited })) {
     updaterLog.info(
       `[updater] Background update checks are off (${SWITCHES.join(', ')}). ` +

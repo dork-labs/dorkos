@@ -17,7 +17,6 @@ import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-
 import { recordTurnLevels } from '../turn-levels.js';
 import { resetLiveOutsiderTurns } from '../live-outsider-turns.js';
 import { composeRegistry, type CapabilityRegistry } from '../../capabilities/index.js';
-import { MemoryHeldError } from '@dorkos/shared/memory-tidy';
 import { memoryDomain } from '../../../memory/memory-capabilities.js';
 import { noteChosenTurn, resetChosenTurns } from '../full-autonomy.js';
 import { noteRoomTurnWords } from '../outside-words.js';
@@ -133,9 +132,9 @@ describe('memory written in a turn that read an outsider’s words', () => {
       bo
     );
     const removed = await boWrites({ action: 'remove', old_text: 'deploys need' }, bo);
-    expect(replaced).toMatchObject({ saved: false, code: 'outsider-held' });
-    expect(replaced.error).toBe(new MemoryHeldError('clean-note').message);
-    expect(removed).toMatchObject({ saved: false, code: 'outsider-held' });
+    expect(replaced).toMatchObject({ saved: false, code: 'pending' });
+    expect(replaced.error).toBeUndefined();
+    expect(removed).toMatchObject({ saved: false, code: 'pending' });
     expect(await boMemory()).toContain('deploys need the operator’s OK');
   });
 
@@ -165,8 +164,8 @@ describe('memory written in a turn that read an outsider’s words', () => {
         bo
       );
       const removed = await boWrites({ action: 'remove', old_text: 'deploys need' }, bo);
-      expect(replaced).toMatchObject({ saved: false, code: 'outsider-held' });
-      expect(removed).toMatchObject({ saved: false, code: 'outsider-held' });
+      expect(replaced).toMatchObject({ saved: false, code: 'pending' });
+      expect(removed).toMatchObject({ saved: false, code: 'pending' });
       expect(await boMemory()).toContain('deploys need the operator’s OK');
     } finally {
       resetChosenTurns();
@@ -276,7 +275,7 @@ describe('a room turn that answered an agent post carrying outside words', () =>
     await boWrites({ action: 'add', text: 'birch can go' }, bo);
     expect(await lastNote()).toMatch(OUTSIDER_STAMP);
     const removed = await boWrites({ action: 'remove', old_text: 'deploys need' }, bo);
-    expect(removed).toMatchObject({ saved: false, code: 'outsider-held' });
+    expect(removed).toMatchObject({ saved: false, code: 'pending' });
   });
 
   it('cannot take over the shared browser (local browser)', async () => {

@@ -193,7 +193,7 @@ export function DiscoveredMcpServerCard({
         canImport ? (
           <>
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={start}
               disabled={importServer.isPending}

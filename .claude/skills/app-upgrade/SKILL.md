@@ -523,7 +523,7 @@ The evidence bar for a dismissal is a line of code, quoted in the dismissal
 comment. "Probably fine" is a ticket.
 
 Alerts whose `most_recent_instance` points at a line that no longer exists on
-`main` resolve themselves at the next scan (`codeql.yml`, Mondays 06:30 UTC)
+`main` resolve themselves at the next scan (`security-codeql.yml`, Mondays 06:30 UTC)
 — list them as "stale, will self-close" and do nothing.
 
 ---
@@ -583,7 +583,7 @@ scripts/open-pr.sh --title "<subject of the first commit>" --body-file <body-fil
 ```
 
 `scripts/open-pr.sh` picks the review depth from the diff. `package.json` and
-`pnpm-lock.yaml` are Security paths (`security-gate.yml`), so a dependency PR
+`pnpm-lock.yaml` are Security paths (`.github/scripts/fixtures/security-path-pattern.regex`), so a dependency PR
 gets `review:deep` and merges only after `pr-gates` passes: the cloud Security
 lens's verdict, or Security's signed review for a Dependabot PR. Dependency PRs are
 not user-facing, so add `skip-changelog` with `--extra-label`; a `fix/codeql-`

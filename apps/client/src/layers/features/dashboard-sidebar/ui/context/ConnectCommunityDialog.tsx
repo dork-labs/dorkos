@@ -471,7 +471,7 @@ function ConnectCommunityBody({
           )}
         </ResponsiveDialogBody>
         <ResponsiveDialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>
           <Button
@@ -520,7 +520,7 @@ function ConnectCommunityBody({
               <p className="text-destructive">
                 Couldn’t check which of your agents are on {connection.label}.
               </p>
-              <Button size="sm" variant="outline" onClick={() => void impact.refetch()}>
+              <Button size="sm" variant="secondary" onClick={() => void impact.refetch()}>
                 Check again
               </Button>
             </div>
@@ -532,7 +532,7 @@ function ConnectCommunityBody({
           )}
         </ResponsiveDialogBody>
         <ResponsiveDialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="secondary" onClick={onClose}>
             Close
           </Button>
           <Button disabled={end.isPending || checking} onClick={() => endConnection(connection)}>
@@ -544,6 +544,8 @@ function ConnectCommunityBody({
   }
 
   // Pending. (A connected one closes the dialog before it is drawn for long.)
+  const retry = check.retry;
+  const cancel = () => endConnection(connection);
   return (
     <>
       <ResponsiveDialogHeader>
@@ -589,7 +591,7 @@ function ConnectCommunityBody({
                 : 'Couldn’t check approval. Try again.'}
             </p>
             {!end.isError && (
-              <Button size="sm" variant="outline" onClick={check.retry} disabled={check.isFetching}>
+              <Button size="sm" variant="secondary" onClick={retry} disabled={check.isFetching}>
                 Check approval
               </Button>
             )}
@@ -597,14 +599,10 @@ function ConnectCommunityBody({
         )}
       </ResponsiveDialogBody>
       <ResponsiveDialogFooter>
-        <Button type="button" variant="outline" onClick={onClose}>
+        <Button type="button" variant="secondary" onClick={onClose}>
           Close
         </Button>
-        <Button
-          variant="outline"
-          disabled={end.isPending}
-          onClick={() => endConnection(connection)}
-        >
+        <Button variant="secondary" disabled={end.isPending} onClick={cancel}>
           {end.isPending ? 'Cancelling…' : 'Cancel approval'}
         </Button>
       </ResponsiveDialogFooter>

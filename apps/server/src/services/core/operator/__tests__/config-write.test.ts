@@ -109,6 +109,32 @@ describe('applyGuardedConfigWrite', () => {
       // Untouched: still the shipped default (ADR 261006-225605).
       expect(configManager.get('permissions').preset).toBe('trusted');
     });
+
+    it('refuses the trusted sources, nested or dotted, from every door (spec `fewer-asks` §7.2)', () => {
+      const entry = {
+        kind: 'host',
+        host: 'docs.example.com',
+        id: 'ts_aaaaaaaa01',
+        addedAt: '2026-12-21T12:00:00.000Z',
+      };
+      for (const patch of [
+        { permissions: { trustedSources: [entry] } },
+        { 'permissions.trustedSources': [entry] },
+      ]) {
+        for (const authority of [LOCAL_OPERATOR_AUTHORITY, OPERATOR_TOOL_AUTHORITY]) {
+          const result = applyGuardedConfigWrite({
+            patch,
+            authority,
+            source: 'the config_patch tool',
+            writer: { kind: 'unattributed' },
+          });
+          expect(result.ok).toBe(false);
+          if (result.ok || result.kind !== 'refused') throw new Error('unreachable');
+          expect(result.refusal).toMatchObject({ code: 'USE_PERMISSIONS_API' });
+        }
+      }
+      expect(configManager.get('permissions').trustedSources).toEqual([]);
+    });
   });
 
   describe('managed remote access (`cloud.remote`, DOR-2086)', () => {

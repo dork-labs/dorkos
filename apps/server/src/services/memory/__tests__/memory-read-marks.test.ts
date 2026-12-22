@@ -21,6 +21,7 @@ import {
 import { marksHold } from '../../core/turn-power/turn-marks.js';
 import { resetChosenTurns } from '../../core/turn-power/full-autonomy.js';
 import { resetLiveOutsiderTurns } from '../../core/turn-power/live-outsider-turns.js';
+import { setTrustedSourcesPort } from '../../core/turn-power/mark-record/trusted-sources.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
 import { memoryDomain } from '../memory-capabilities.js';
 import { resetMemoryProvider } from '../index.js';
@@ -73,16 +74,22 @@ describe('opening a note marks the turn when the note was saved while reading ou
     await rm(root, { recursive: true, force: true });
   });
 
-  /** Save a note from a chat, marked first when `marked`; then open it from a fresh chat. */
-  async function openAfterSaving(marked: boolean) {
+  /**
+   * Save a note from a chat, marked first when `marked` (by a read of one connection); then, after
+   * `beforeRead`, open it from a fresh chat.
+   */
+  async function openAfterSaving(marked: boolean, beforeRead?: () => void) {
     const writer = fresh();
     await ranAtFull(writer);
-    if (marked) markRunningTurnOutsider(writer, agentPath);
+    if (marked) {
+      markRunningTurnOutsider(writer, agentPath, { kind: 'connector', connectionId: 'conn-team' });
+    }
     await registry.invoke(
       'memory.write',
       { action: 'add', note: 'garden', description: 'Garden plan', text: 'Plant beans in May.' },
       as(writer)
     );
+    beforeRead?.();
     const reader = fresh();
     await ranAtFull(reader);
     await registry.invoke('memory.read', { note: 'garden' }, as(reader));
@@ -95,5 +102,26 @@ describe('opening a note marks the turn when the note was saved while reading ou
 
   it('leaves the reader clean when every line was saved in a clean turn', async () => {
     expect(await openAfterSaving(false)).toBe(false);
+  });
+
+  it('still marks the reader once the owner trusts the place the writer read (§8.2.1, not loosened)', async () => {
+    // A stamp names no source a trusted entry could match, so it stays unknown for good.
+    const trustTheConnection = () =>
+      setTrustedSourcesPort({
+        list: () => [
+          {
+            kind: 'connection',
+            connectionId: 'conn-team',
+            id: 'ts_aaaaaaaa01',
+            addedAt: '2026-12-21T12:00:00.000Z',
+          },
+        ],
+        ownerMadeAt: () => true,
+      });
+    try {
+      expect(await openAfterSaving(true, trustTheConnection)).toBe(true);
+    } finally {
+      setTrustedSourcesPort(undefined);
+    }
   });
 });

@@ -108,7 +108,7 @@ export function RoomHaltButton({ roomId, roomName }: RoomHaltButtonProps) {
       <TooltipTrigger asChild>
         <Button
           data-testid="room-halt"
-          variant="outline"
+          variant="secondary"
           size="xs"
           aria-label={`Stop all agents in ${roomName}`}
           disabled={halt.isPending}

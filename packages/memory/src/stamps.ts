@@ -93,6 +93,19 @@ export function parseNoteLine(line: string): ParsedNote | null {
 }
 
 /**
+ * Whether one string is a single stamp source, as {@link parseNoteLine} returns them.
+ *
+ * @param source - One source, without brackets.
+ */
+export function isStampSource(source: string): boolean {
+  // `.` in SOURCE already stops at every line end but NEL.
+  const nel = String.fromCharCode(0x85);
+  return (
+    !source.includes('; ') && !/[()]/.test(source) && !source.includes(nel) && SOURCE.test(source)
+  );
+}
+
+/**
  * Render a stamp from its sources: `(a; b)`, each source once, in order.
  *
  * @param sources - The sources, as {@link parseNoteLine} returns them.

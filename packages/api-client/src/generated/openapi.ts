@@ -3545,6 +3545,32 @@ export interface paths {
         patch: operations["agents.updatePermissions"];
         trace?: never;
     };
+    "/api/agents/{agentId}/permissions/outside-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one agent’s Outside text setting
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The Outside text stop this agent’s reads follow, its own stop if a person set one, what it would inherit, and whether the owner made it: an agent they didn’t make inherits Ask.
+         */
+        get: operations["permissions.view_agent_outside_text"];
+        /**
+         * Set Outside text for one agent
+         * @description Sets this agent’s own Outside text stop, or `null` to follow what it inherits: everyone’s stop, or `ask` for an agent the owner didn’t make. Records one `permission.changed` event with an Undo, and one audit row. A stop looser than the one it follows now is refused from your network; elsewhere the owner confirms it's them first. Person-only.
+         */
+        put: operations["permissions.set_agent_outside_text"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms": {
         parameters: {
             query?: never;
@@ -4771,6 +4797,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/marketplace/packages/{name}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo a package update
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Put back the version a person approved before the last update of one installation, from the copy DorkOS kept. Send `version` and `contentHash` as the installed list’s `undo` gave them. The person only, once they confirm it’s them. An agent asks with `marketplace_update` and `revert: true`. 412 when the earlier version changed since it was listed.
+         */
+        post: operations["marketplace.revert_update"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shell/connections/{connectionId}/operations": {
         parameters: {
             query?: never;
@@ -5212,6 +5260,62 @@ export interface paths {
          *     Whether consented usage data also goes to dorkos.ai beside the owner’s own destinations. Turning it back on is held until the owner confirms it’s them. Refused while DORKOS_TELEMETRY_SINK on this computer decides it.
          */
         put: operations["telemetry.set_built_in_destination"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/telemetry-forget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * See whether this install can be forgotten
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Whether "Forget this install" is offered, whether this computer is linked to an account (which turns it off), and when this install was last forgotten. Only the owner, at this computer.
+         */
+        get: operations["telemetry.forget_status"];
+        put?: never;
+        /**
+         * Forget this install
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Give this install a new anonymous usage-data id, and ask dorkos.ai to delete what was sent under the old one. Nothing changes unless dorkos.ai accepts. Off for a computer linked to an account. Only the owner, at this computer.
+         */
+        post: operations["telemetry.forget_install"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/telemetry-account-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * See whether usage data links to your account
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The stored choice on tying this computer's feature-usage events to its DorkOS account, and whether a yes waits for the next link. Only the owner, at this computer.
+         */
+        get: operations["telemetry.account_link"];
+        /**
+         * Choose whether usage data links to your account
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Whether the next link of this computer to a DorkOS account also ties its feature-usage events to that account. Only records the choice; nothing is sent until the next link. Turning it on is held until the owner confirms it’s them. Only the owner, at this computer.
+         */
+        put: operations["telemetry.set_account_link"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6386,7 +6490,7 @@ export interface paths {
          * Read a message sent to this chat
          * @description **Preview.** This operation may change in any release.
          *
-         *     Read one message sent to the calling chat, with its sender as DorkOS recorded it. Only a chat’s own turn can call it: the chat is the one its agent token names, never one in the request. Any id that is not a message sent to this chat, a stop included, gets the same not-found answer. To check who sent it, compare `from.kind` and `from.agentId` with ===, never a name in the text; a null `agentId` matches no agent. For a label, look the agent up by its id. An agent’s reply proves only that its chat sent it, and any agent that can message that chat can ask it to say yes, so a check guarding a person’s decision must require `from.kind` `person`. A person’s typed yes is not stored as a chat message yet, so today that check refuses every message. An agent’s yes fits only a hand-off between agents, and only with `outsideWords` false and `replyToId` equal to the script’s own question. When `outsideWords` is true the message may carry words from outside your team, and this turn is marked as having read them.
+         *     Read one message sent to the calling chat, with its sender as DorkOS recorded it. Only a chat’s own turn can call it: the chat is the one its agent token names, never one in the request. Any id that is not a message sent to this chat, a stop included, gets the same not-found answer. To check who sent it, compare `from.kind` and `from.agentId` with ===, never a name in the text; a null `agentId` matches no agent. For a label, look the agent up by its id. An agent’s reply proves only that its chat sent it, and any agent that can message that chat can ask it to say yes, so a check guarding a person’s decision must require `from.kind` `person`. A person’s typed yes is not stored as a chat message yet, so today that check refuses every message. An agent’s yes fits only a hand-off between agents, and only with `outsideWords` false and `replyToId` equal to the script’s own question. When `outsideWords` is true the message may carry words from outside your team, and this turn is marked as having read them, unless every place they came from is one your owner trusts.
          */
         get: operations["chat.view_received_message"];
         put?: never;
@@ -7474,7 +7578,7 @@ export interface paths {
          * Read the usage history
          * @description **Preview.** This operation may change in any release.
          *
-         *     What agent turns on this computer used (turns, tokens in and out, prompt-cache reads and writes, cost, time, tool calls), grouped by `agent`, `chat`, `model`, `runtime` or `day` over a window (the last 30 days unless `from` and `to` say otherwise). Biggest cost first. An agent that was removed shows as removed. Callers on the network are refused.
+         *     What agent turns on this computer used (turns, tokens in and out, prompt-cache reads and writes, cost, time, tool calls, turns with no cost), grouped by `agent`, `chat`, `model`, `runtime` or `day` over a window (the last 30 days unless `from` and `to` say otherwise), optionally for one `agentId` or `model`. Biggest cost first; `since` is when the oldest kept turn was kept. An agent that was removed shows as removed. Callers on the network are refused.
          */
         get: operations["runs.turn_usage"];
         put?: never;
@@ -12150,6 +12254,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/permissions/trusted-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trust a source
+         * @description Adds a place the owner says only the team can write to: one connected account, a host (optionally one `owner` or `owner/name` on it), or a local path; an MCP server is refused for now. A read from it no longer marks the turn of an agent the owner made; it is still recorded. A place already listed is answered as it is. Records one `permission.changed` event with an Undo, and one audit row. Refused from your network; elsewhere the owner confirms it's them first. Person-only; there is no MCP tool for it.
+         */
+        post: operations["permissions.add_trusted_source"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/permissions/trusted-sources/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop trusting a source
+         * @description Removes one trusted source by its id, so reads from it mark again. Answers at once. Records one `permission.changed` event with an Undo, and one audit row. Person-only.
+         */
+        delete: operations["permissions.remove_trusted_source"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/permissions/outside-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the Outside text setting
+         * @description What a read of text DorkOS can’t vouch for does to an agent’s turn, for everyone: Ask first (it is held), Flag only or Don’t ask (recorded, nothing held). Counts the agents set differently. Turns a stranger starts always ask.
+         */
+        get: operations["permissions.view_outside_text"];
+        /**
+         * Set Outside text for everyone
+         * @description What a read of text DorkOS can’t vouch for does to an agent’s turn: `ask` holds it (the default), `record-only` records the read and carries it on to chats the agent messages, `off` records it and holds nothing. Agents the owner didn’t make stay at `ask` until a person sets them. Turns a stranger starts always ask. Records one `permission.changed` event with an Undo, and one audit row; a stop already set records nothing. A looser stop is refused from your network; elsewhere the owner confirms it's them first. Person-only; there is no MCP tool for it.
+         */
+        put: operations["permissions.set_outside_text"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profile/avatar": {
         parameters: {
             query?: never;
@@ -15782,11 +15950,14 @@ export interface components {
                 [key: string]: components["schemas"]["PermissionState"];
             };
             filesAndCommands?: components["schemas"]["PermissionStop"];
+            outsideText?: components["schemas"]["OutsideTextStop"];
         };
         /** @enum {string} */
         PermissionState: "blocked" | "ask" | "allowed";
         /** @enum {string} */
         PermissionStop: "ask" | "act" | "autonomy";
+        /** @enum {string} */
+        OutsideTextStop: "ask" | "record-only" | "off";
         ManagedMcpServer: {
             name: string;
             /** @default false */
@@ -18217,6 +18388,105 @@ export interface components {
             filesAndCommands?: components["schemas"]["PermissionStop"] | null;
             surface: components["schemas"]["PermissionSurface"];
         };
+        /** @enum {string} */
+        StrangerTurnStop: "ask";
+        AgentOutsideTextChangeResponse: {
+            changes: {
+                target: {
+                    /** @enum {string} */
+                    kind: "default";
+                } | {
+                    /** @enum {string} */
+                    kind: "agent";
+                    agentId: string;
+                    agentPath: string;
+                    agentName: string;
+                };
+                key: {
+                    /** @enum {string} */
+                    kind: "preset";
+                } | {
+                    /** @enum {string} */
+                    kind: "area";
+                    area: components["schemas"]["PermissionAreaId"];
+                } | {
+                    /** @enum {string} */
+                    kind: "action";
+                    action: string;
+                    area: components["schemas"]["PermissionAreaId"];
+                } | {
+                    /** @enum {string} */
+                    kind: "files";
+                    runtime?: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "chat";
+                    sessionId: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "account";
+                    accountId: string;
+                    accountName: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "trusted-source";
+                    entry: {
+                        /** @enum {string} */
+                        kind: "connection";
+                        connectionId: string;
+                        toolkit?: string;
+                        scope?: {
+                            /** @enum {string} */
+                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            value: string;
+                        };
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "host";
+                        host: string;
+                        path?: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "mcp-server";
+                        server: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "local-path";
+                        path: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    };
+                } | {
+                    /** @enum {string} */
+                    kind: "outside-text";
+                };
+                before: string | null;
+                after: string | null;
+            }[];
+            outsideText: components["schemas"]["AgentOutsideTextResponse"];
+        };
+        AgentOutsideTextResponse: {
+            stop: components["schemas"]["OutsideTextStop"];
+            own: components["schemas"]["OutsideTextStop"] | null;
+            inherited: components["schemas"]["OutsideTextStop"];
+            everyone: components["schemas"]["OutsideTextStop"];
+            ownerMade: boolean;
+            strangerTurns: components["schemas"]["StrangerTurnStop"];
+        };
+        SetAgentOutsideTextBody: {
+            stop: components["schemas"]["OutsideTextStop"] | null;
+            surface?: components["schemas"]["PermissionSurface"];
+        };
         RoomListResponse: {
             rooms: components["schemas"]["RoomSummary"][];
             /** @description Communities that could not contribute to this list, each already carrying the sentence to show. Empty is the normal case; a non-empty entry is never a reason to hide the rooms that did list. */
@@ -19127,6 +19397,30 @@ export interface components {
             /** @description Whether consented usage data also goes to dorkos.ai. */
             alsoSendToDorkos: boolean;
         };
+        TelemetryForgetStatus: {
+            available: boolean;
+            linked: boolean;
+            /** Format: date-time */
+            forgottenAt: string | null;
+        };
+        TelemetryForgetResult: {
+            /** @enum {boolean} */
+            ok: true;
+            /** Format: date-time */
+            forgottenAt: string;
+        } | {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            reason: "unreachable" | "unavailable" | "linked";
+        };
+        TelemetryAccountLink: {
+            linkAnalyticsToAccount: boolean | null;
+            waitingForLink: boolean;
+        };
+        TelemetryAccountLinkInput: {
+            on: boolean;
+        };
         PagePreview: {
             /** @enum {string} */
             kind: "web_files" | "doc" | "mini_app";
@@ -19982,6 +20276,7 @@ export interface components {
             causedBy?: string;
             connectorAttemptId?: string;
             refs?: string[];
+            markEvents?: string[];
         };
         /** @enum {string} */
         AuditVisibility: "space" | "participants" | "admins";
@@ -21023,7 +21318,7 @@ export interface components {
                 lastPromptedVersion?: string | null;
                 /** @description Whether the anonymous feature-usage events channel is on (Tier 1, anonymous, default false; off until the person turns it on) */
                 usage?: boolean;
-                /** @description The stored answer on joining this install to its DorkOS account: true, false (an explicit no), or absent (nothing stored; a no while the per-build default is off) */
+                /** @description The stored answer on joining this install to its DorkOS account: true, false (an explicit no), or absent (nothing stored; a no while the per-build default is off). A stored true joins nothing while `usage` is off or a DO_NOT_TRACK / DORKOS_TELEMETRY_DISABLED kill switch is set. A config write takes only `false`; the owner turns it on with `PUT /api/telemetry-account-link` */
                 linkAnalyticsToAccount?: boolean;
                 /** @description Whether the AI-run metadata bridge is on (Tier 2, opt-in, default false): per-turn model/token/timing/cost, never content */
                 aiMetadata?: boolean;
@@ -22004,6 +22299,48 @@ export interface components {
                     kind: "account";
                     accountId: string;
                     accountName: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "trusted-source";
+                    entry: {
+                        /** @enum {string} */
+                        kind: "connection";
+                        connectionId: string;
+                        toolkit?: string;
+                        scope?: {
+                            /** @enum {string} */
+                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            value: string;
+                        };
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "host";
+                        host: string;
+                        path?: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "mcp-server";
+                        server: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "local-path";
+                        path: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    };
+                } | {
+                    /** @enum {string} */
+                    kind: "outside-text";
                 };
                 before: string | null;
                 after: string | null;
@@ -22049,6 +22386,48 @@ export interface components {
                     kind: "account";
                     accountId: string;
                     accountName: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "trusted-source";
+                    entry: {
+                        /** @enum {string} */
+                        kind: "connection";
+                        connectionId: string;
+                        toolkit?: string;
+                        scope?: {
+                            /** @enum {string} */
+                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            value: string;
+                        };
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "host";
+                        host: string;
+                        path?: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "mcp-server";
+                        server: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "local-path";
+                        path: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    };
+                } | {
+                    /** @enum {string} */
+                    kind: "outside-text";
                 };
                 before: string | null;
                 after: string | null;
@@ -22066,6 +22445,247 @@ export interface components {
         };
         UndoPermissionChangeBody: {
             force?: boolean;
+        };
+        TrustedSourcesChangeResponse: {
+            changes: {
+                target: {
+                    /** @enum {string} */
+                    kind: "default";
+                } | {
+                    /** @enum {string} */
+                    kind: "agent";
+                    agentId: string;
+                    agentPath: string;
+                    agentName: string;
+                };
+                key: {
+                    /** @enum {string} */
+                    kind: "preset";
+                } | {
+                    /** @enum {string} */
+                    kind: "area";
+                    area: components["schemas"]["PermissionAreaId"];
+                } | {
+                    /** @enum {string} */
+                    kind: "action";
+                    action: string;
+                    area: components["schemas"]["PermissionAreaId"];
+                } | {
+                    /** @enum {string} */
+                    kind: "files";
+                    runtime?: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "chat";
+                    sessionId: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "account";
+                    accountId: string;
+                    accountName: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "trusted-source";
+                    entry: {
+                        /** @enum {string} */
+                        kind: "connection";
+                        connectionId: string;
+                        toolkit?: string;
+                        scope?: {
+                            /** @enum {string} */
+                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            value: string;
+                        };
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "host";
+                        host: string;
+                        path?: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "mcp-server";
+                        server: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "local-path";
+                        path: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    };
+                } | {
+                    /** @enum {string} */
+                    kind: "outside-text";
+                };
+                before: string | null;
+                after: string | null;
+            }[];
+            trustedSources: ({
+                /** @enum {string} */
+                kind: "connection";
+                connectionId: string;
+                toolkit?: string;
+                scope?: {
+                    /** @enum {string} */
+                    kind: "workspace" | "team" | "project" | "repo" | "folder";
+                    value: string;
+                };
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            } | {
+                /** @enum {string} */
+                kind: "host";
+                host: string;
+                path?: string;
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            } | {
+                /** @enum {string} */
+                kind: "mcp-server";
+                server: string;
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            } | {
+                /** @enum {string} */
+                kind: "local-path";
+                path: string;
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            })[];
+        };
+        AddTrustedSourceBody: {
+            entry: {
+                /** @enum {string} */
+                kind: "connection";
+                connectionId: string;
+                toolkit?: string;
+                scope?: {
+                    /** @enum {string} */
+                    kind: "workspace" | "team" | "project" | "repo" | "folder";
+                    value: string;
+                };
+            } | {
+                /** @enum {string} */
+                kind: "host";
+                host: string;
+                path?: string;
+            } | {
+                /** @enum {string} */
+                kind: "mcp-server";
+                server: string;
+            } | {
+                /** @enum {string} */
+                kind: "local-path";
+                path: string;
+            };
+            surface?: components["schemas"]["PermissionSurface"];
+        };
+        OutsideTextChangeResponse: {
+            changes: {
+                target: {
+                    /** @enum {string} */
+                    kind: "default";
+                } | {
+                    /** @enum {string} */
+                    kind: "agent";
+                    agentId: string;
+                    agentPath: string;
+                    agentName: string;
+                };
+                key: {
+                    /** @enum {string} */
+                    kind: "preset";
+                } | {
+                    /** @enum {string} */
+                    kind: "area";
+                    area: components["schemas"]["PermissionAreaId"];
+                } | {
+                    /** @enum {string} */
+                    kind: "action";
+                    action: string;
+                    area: components["schemas"]["PermissionAreaId"];
+                } | {
+                    /** @enum {string} */
+                    kind: "files";
+                    runtime?: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "chat";
+                    sessionId: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "account";
+                    accountId: string;
+                    accountName: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "trusted-source";
+                    entry: {
+                        /** @enum {string} */
+                        kind: "connection";
+                        connectionId: string;
+                        toolkit?: string;
+                        scope?: {
+                            /** @enum {string} */
+                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            value: string;
+                        };
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "host";
+                        host: string;
+                        path?: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "mcp-server";
+                        server: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "local-path";
+                        path: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    };
+                } | {
+                    /** @enum {string} */
+                    kind: "outside-text";
+                };
+                before: string | null;
+                after: string | null;
+            }[];
+            outsideText: components["schemas"]["OutsideTextResponse"];
+        };
+        OutsideTextResponse: {
+            stop: components["schemas"]["OutsideTextStop"];
+            strangerTurns: components["schemas"]["StrangerTurnStop"];
+            agentsSetDifferently: number;
+        };
+        SetOutsideTextBody: {
+            stop: components["schemas"]["OutsideTextStop"];
+            surface?: components["schemas"]["PermissionSurface"];
         };
         ProfileAvatarResponse: {
             imageUrl: string;
@@ -22288,6 +22908,48 @@ export interface components {
                         kind: "account";
                         accountId: string;
                         accountName: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "trusted-source";
+                        entry: {
+                            /** @enum {string} */
+                            kind: "connection";
+                            connectionId: string;
+                            toolkit?: string;
+                            scope?: {
+                                /** @enum {string} */
+                                kind: "workspace" | "team" | "project" | "repo" | "folder";
+                                value: string;
+                            };
+                            id: string;
+                            /** Format: date-time */
+                            addedAt: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "host";
+                            host: string;
+                            path?: string;
+                            id: string;
+                            /** Format: date-time */
+                            addedAt: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "mcp-server";
+                            server: string;
+                            id: string;
+                            /** Format: date-time */
+                            addedAt: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "local-path";
+                            path: string;
+                            id: string;
+                            /** Format: date-time */
+                            addedAt: string;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        kind: "outside-text";
                     };
                     before: string | null;
                     after: string | null;
@@ -43454,6 +44116,201 @@ export interface operations {
             };
         };
     };
+    "permissions.view_agent_outside_text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The agent’s id. */
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read one agent’s Outside text setting result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentOutsideTextResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "permissions.set_agent_outside_text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SetAgentOutsideTextBody"];
+            };
+        };
+        responses: {
+            /** @description The change, and the agent’s setting after it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentOutsideTextChangeResponse"];
+                };
+            };
+            /** @description `invalid_request`: an unknown area or action, an action with no area, or Allowed on a floor area */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unauthenticated`: login is enabled and the caller is not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_network`: a raise from your network */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_not_found`: no agent has that id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: permissions changed while the person was choosing; look again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+        };
+    };
     "rooms.list": {
         parameters: {
             query?: {
@@ -48117,6 +48974,11 @@ export interface operations {
                                 state: "active" | "folder-missing" | "link-missing" | "link-replaced";
                                 parked: boolean;
                             };
+                            /** @description Present only when DorkOS kept the version a person approved before the last update (DOR-4852). A person undoes it with `POST /api/marketplace/packages/{name}/reversal`; an agent asks with `marketplace_update` and `revert: true`. */
+                            undo?: {
+                                version: string;
+                                contentHash: string;
+                            };
                             /** @description Present only with verify=true: whether the installed files still match what was installed (DOR-2197). */
                             integrity?: {
                                 /** @enum {string} */
@@ -48291,6 +49153,11 @@ export interface operations {
                                 /** @enum {string} */
                                 state: "active" | "folder-missing" | "link-missing" | "link-replaced";
                                 parked: boolean;
+                            };
+                            /** @description Present only when DorkOS kept the version a person approved before the last update (DOR-4852). A person undoes it with `POST /api/marketplace/packages/{name}/reversal`; an agent asks with `marketplace_update` and `revert: true`. */
+                            undo?: {
+                                version: string;
+                                contentHash: string;
                             };
                             /** @description Present only with verify=true: whether the installed files still match what was installed (DOR-2197). */
                             integrity?: {
@@ -49181,6 +50048,148 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "marketplace.revert_update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The package, as the installed list named it. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description The installation, as the installed list gave it. */
+                    installPath: string;
+                    /** @description `undo.version` from the installed list: shown on the sheet, and held to. */
+                    version: string;
+                    /** @description `undo.contentHash` from the installed list: the earlier version to put back. */
+                    contentHash: string;
+                    /** @description The project whose view the row came from. */
+                    projectPath?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Undo a package update result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        packageName: string;
+                        /** @description The version now installed: the earlier one. */
+                        version: string;
+                        warnings: string[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: there is no earlier version DorkOS can put back. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: the earlier version changed since it was listed. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
                 };
             };
             /** @description `internal_error`: something went wrong running it */
@@ -52585,6 +53594,461 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TelemetrySinkView"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "telemetry.forget_status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description See whether this install can be forgotten result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelemetryForgetStatus"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "telemetry.forget_install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forget this install result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelemetryForgetResult"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "telemetry.account_link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description See whether usage data links to your account result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelemetryAccountLink"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "telemetry.set_account_link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TelemetryAccountLinkInput"];
+            };
+        };
+        responses: {
+            /** @description Choose whether usage data links to your account result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelemetryAccountLink"];
                 };
             };
             /** @description A person must allow the call first; nothing ran */
@@ -62575,7 +64039,7 @@ export interface operations {
                         replyToId: string | null;
                         /** @description When it was sent (ISO 8601). */
                         sentAt: string;
-                        /** @description Whether it may carry words from outside your team. When true, this turn is marked. */
+                        /** @description Whether it may carry words from outside your team. When true, this turn is marked, unless every place they came from is one your owner trusts. */
                         outsideWords: boolean;
                     };
                 };
@@ -69684,6 +71148,12 @@ export interface operations {
                 from?: string;
                 /** @description Turns kept before this time, ISO 8601. Defaults to now. */
                 to?: string;
+                /** @description Count only this agent’s turns, by its id. */
+                agentId?: string;
+                /** @description Count only turns of this model id. */
+                model?: string;
+                /** @description For `day`: the reader’s clock as minutes from UTC (`-360` for UTC-6), so days start at their midnight. UTC when left out. */
+                utcOffsetMinutes?: number | null;
                 /** @description The `nextCursor` of the page before; leave it out for the first page. Send the same `groupBy`, `from` and `to` with it: the default window moves with the clock. */
                 cursor?: string;
                 /** @description How many groups this page holds, 1 to 500. */
@@ -69710,7 +71180,10 @@ export interface operations {
                             key: string | null;
                             name: string | null;
                             removed: boolean;
+                            agentName: string | null;
+                            startedAt: string | null;
                             turns: number;
+                            unpricedTurns: number;
                             inputTokens: number;
                             outputTokens: number;
                             cacheReadTokens: number;
@@ -69720,6 +71193,7 @@ export interface operations {
                             toolCalls: number;
                         }[];
                         nextCursor: string | null;
+                        since: string | null;
                     };
                 };
             };
@@ -93726,6 +95200,334 @@ export interface operations {
             };
         };
     };
+    "permissions.add_trusted_source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AddTrustedSourceBody"];
+            };
+        };
+        responses: {
+            /** @description The change, and every trusted source after it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustedSourcesChangeResponse"];
+                };
+            };
+            /** @description `invalid_request`: an unknown area or action, an action with no area, or Allowed on a floor area */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unauthenticated`: login is enabled and the caller is not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_network`: a raise from your network */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the list is full */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: permissions changed while the person was choosing; look again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+        };
+    };
+    "permissions.remove_trusted_source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The change, and every trusted source after it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustedSourcesChangeResponse"];
+                };
+            };
+            /** @description `invalid_request`: an unknown area or action, an action with no area, or Allowed on a floor area */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unauthenticated`: login is enabled and the caller is not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_network`: a raise from your network */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no trusted source has that id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: permissions changed while the person was choosing; look again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "permissions.view_outside_text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the Outside text setting result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutsideTextResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "permissions.set_outside_text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SetOutsideTextBody"];
+            };
+        };
+        responses: {
+            /** @description The change, and the setting after it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutsideTextChangeResponse"];
+                };
+            };
+            /** @description `invalid_request`: an unknown area or action, an action with no area, or Allowed on a floor area */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unauthenticated`: login is enabled and the caller is not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_network`: a raise from your network */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: permissions changed while the person was choosing; look again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+        };
+    };
     "profile.createAvatar": {
         parameters: {
             query?: never;
@@ -104771,7 +106573,7 @@ export interface operations {
                         heldActionId: string;
                         requestCode?: string;
                         /** @enum {string} */
-                        kind: "api-key.create" | "api-key.update" | "remote-access.enrolment" | "remote-access.mode" | "tunnel.start" | "lan-access.enable" | "mcp-token.reveal" | "mcp-token.rotate" | "config.front-door" | "permissions.raise" | "community.teammate-spend" | "session-relay.link" | "session-relay.level" | "session-relay.resume" | "relay-passkey.enrol" | "extensions.trust-source" | "extensions.enable" | "canvas.route-approve" | "connection.grant" | "connection.credential" | "marketplace.install" | "marketplace.source" | "shapes.apply" | "workspace.setup" | "tasks.arm" | "accounts.eligibility" | "community.connect" | "community.wake" | "extensions.secret" | "relay.binding" | "relay.allowlist" | "relay.connection-remove" | "cloud.link" | "cloud.billing" | "cloud.delete" | "cloud.export" | "cloud.seats" | "cloud.credits" | "cloud.space" | "devices.sign-out-one" | "devices.sign-out-others" | "devices.sign-out-all" | "owner-factor.change" | "mcp-server.allow-global" | "telemetry-destination.change" | "own-browser.enable" | "own-browser.add-site" | "pairing-code.show" | "browser-profile.bind" | "connection.confirm-setting" | "connection.use-setting" | "approval.grant" | "approval.grant-always" | "extension.grant" | "extension.settings-change" | "spending.raise" | "spending.price";
+                        kind: "api-key.create" | "api-key.update" | "remote-access.enrolment" | "remote-access.mode" | "tunnel.start" | "lan-access.enable" | "mcp-token.reveal" | "mcp-token.rotate" | "config.front-door" | "permissions.raise" | "community.teammate-spend" | "session-relay.link" | "session-relay.level" | "session-relay.resume" | "relay-passkey.enrol" | "extensions.trust-source" | "extensions.enable" | "canvas.route-approve" | "connection.grant" | "connection.credential" | "marketplace.install" | "marketplace.source" | "shapes.apply" | "workspace.setup" | "tasks.arm" | "accounts.eligibility" | "community.connect" | "community.wake" | "extensions.secret" | "relay.binding" | "relay.allowlist" | "relay.connection-remove" | "cloud.link" | "cloud.billing" | "cloud.delete" | "cloud.export" | "cloud.seats" | "cloud.credits" | "cloud.space" | "devices.sign-out-one" | "devices.sign-out-others" | "devices.sign-out-all" | "owner-factor.change" | "mcp-server.allow-global" | "telemetry-destination.change" | "telemetry-account-link.change" | "own-browser.enable" | "own-browser.add-site" | "pairing-code.show" | "browser-profile.bind" | "connection.confirm-setting" | "connection.use-setting" | "approval.grant" | "approval.grant-always" | "extension.grant" | "extension.settings-change" | "spending.raise" | "spending.price";
                         answeringRemotely?: boolean;
                         reason: string;
                         notes: string[];

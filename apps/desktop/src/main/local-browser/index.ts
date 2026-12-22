@@ -1,4 +1,3 @@
-/* eslint-disable no-restricted-syntax -- Private shell-to-child credentials are transient handoff state, not app configuration. */
 import { BrowserWindow, WebContentsView, app, ipcMain, session } from 'electron';
 import { createServer } from 'node:http';
 import { isPersonBrowserOpen } from './person-profile.js';
@@ -476,7 +475,9 @@ export async function startLocalBrowserBridge(
   }
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Browser bridge is unavailable');
+  // eslint-disable-next-line no-restricted-syntax -- a write, not a read: the server child inherits the bridge's address
   process.env.DORKOS_LOCAL_BROWSER_BRIDGE = `http://127.0.0.1:${address.port}`;
+  // eslint-disable-next-line no-restricted-syntax -- a write, not a read: the server child inherits the bridge's key
   process.env.DORKOS_LOCAL_BROWSER_BRIDGE_TOKEN = token;
   return {
     async close() {
@@ -486,7 +487,9 @@ export async function startLocalBrowserBridge(
       for (const id of guests.keys()) closeGuest(id);
       sockets.close();
       await new Promise<void>((resolve) => server.close(() => resolve()));
+      // eslint-disable-next-line no-restricted-syntax -- takes the bridge back out of what a later server child inherits
       delete process.env.DORKOS_LOCAL_BROWSER_BRIDGE;
+      // eslint-disable-next-line no-restricted-syntax -- takes the bridge back out of what a later server child inherits
       delete process.env.DORKOS_LOCAL_BROWSER_BRIDGE_TOKEN;
     },
   };

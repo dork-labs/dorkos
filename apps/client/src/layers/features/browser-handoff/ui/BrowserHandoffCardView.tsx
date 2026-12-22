@@ -197,7 +197,7 @@ export function BrowserHandoffCardView({
         )}
         {canContinue && (
           <Button
-            variant={showWindowFirst ? 'secondary' : 'default'}
+            variant={showWindowFirst ? 'secondary' : 'primary'}
             aria-disabled={busy}
             onClick={() => {
               if (!busy) onContinue();

@@ -426,6 +426,8 @@ export const MemoryWriteOpSchema = z.discriminatedUnion('action', [
     note: MemoryNoteNameSchema.optional(),
     /** Set for a turn that read outside words: only an outsider-stamped note, only shortened (DOR-5634). */
     markedTurn: z.literal(true).optional(),
+    /** Stamp sources the note gains: set only by DorkOS applying a pending edit (fewer-asks §8.3). */
+    stampSources: z.array(z.string().min(1)).min(1).optional(),
   }),
   z.object({
     /** Forget an existing note. */

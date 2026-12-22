@@ -27,6 +27,22 @@ export const dorkosPlugin = {
   },
 };
 
+/** The one `no-restricted-syntax` entry: a raw `process.env` read outside an app's env.ts. */
+export const ENV_READ_RESTRICTION = {
+  selector: "MemberExpression[object.name='process'][property.name='env']",
+  message: "Import env vars from the app's env.ts instead of accessing process.env directly.",
+};
+
+/** Where a raw `process.env` read is fine: build and tool config files, and tests. */
+export const ENV_READ_EXEMPT_FILES = [
+  '**/*.config.ts',
+  '**/__tests__/**',
+  '**/*.test.ts',
+  '**/*.test.tsx',
+  '**/*.spec.ts',
+  '**/*.spec.tsx',
+];
+
 /** @type {import('eslint').Linter.Config[]} */
 export default [
   // Ignore Vite/Vitest transient config snapshots (e.g.
@@ -165,14 +181,7 @@ export default [
   {
     files: ['**/*.ts', '**/*.tsx'],
     rules: {
-      'no-restricted-syntax': [
-        'warn',
-        {
-          selector: "MemberExpression[object.name='process'][property.name='env']",
-          message:
-            "Import env vars from the app's env.ts instead of accessing process.env directly.",
-        },
-      ],
+      'no-restricted-syntax': ['warn', ENV_READ_RESTRICTION],
     },
   },
 
@@ -196,8 +205,11 @@ export default [
   // list: ESLint keeps the PREVIOUS options when a rule is reconfigured with a
   // severity alone, so `['warn']` would inherit the restriction above and this
   // block would silently do nothing.
+  //
+  // Tests are exempt for the same kind of reason (DOR-5716): they set and
+  // restore process.env to drive the code under test.
   {
-    files: ['**/*.config.ts'],
+    files: ENV_READ_EXEMPT_FILES,
     rules: { 'no-restricted-syntax': 'off' },
   },
 

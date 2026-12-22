@@ -1056,6 +1056,12 @@
       "reason": "DOR-2789. The privacy policy is a legal page and is not reworded in a vocabulary sweep. Its uses are legal and analytics terms (a sign-in session record, \"session recording\" in analytics) and data the installation stores, each worded for the policy rather than the app."
     },
     {
+      "path": "apps/site/src/app/(public)/telemetry/page.tsx",
+      "terms": ["connection"],
+      "contains": "PostHog added an approximate location",
+      "reason": "A privacy disclosure, worded as the operator approved it (12-18): the analytics service worked out a location from the network connection a request came over. It is the ordinary sense of the word, not the Connections noun. Rewording a privacy promise needs the operator's approval."
+    },
+    {
       "path": "apps/client/src/layers/entities/community/ui/OfficialSpaceOfferCard.tsx",
       "terms": ["community"],
       "contains": "Join the DorkOS community",

@@ -29,7 +29,7 @@ export function AgentEmptyFilterState({
           ? `No agents match ${filterDescription}`
           : 'No agents match your filters'}
       </p>
-      <Button variant="outline" size="sm" onClick={onClearFilters}>
+      <Button variant="secondary" size="sm" onClick={onClearFilters}>
         Clear filters
       </Button>
     </motion.div>

@@ -144,6 +144,8 @@ export const REPO_WIDE_SUITES = [
   '__tests__/text-only-scope.test.ts',
   '__tests__/tsconfig-extends-resolve.test.ts',
   '__tests__/vitest-projects.test.ts',
+  // Runs git ls-files and reads AGENTS.md, the rubric, the heartbeat and every skill (DOR-5064).
+  '__tests__/work-order-callers.test.ts',
   // Imports packages/shared/src/config-schema.ts and reads the migrations table:
   // a config schema change without `pnpm check:config-migration -- --update`
   // turns it red (DOR-5123).
@@ -151,6 +153,8 @@ export const REPO_WIDE_SUITES = [
   // Imports packages/shared/src/provenance.ts: a change there can turn it red (DOR-5047).
   'provenance/__tests__/provenance-line.test.ts',
   'release-checks/__tests__/chromium-age.test.ts',
+  // Lints with packages/eslint-config's preset: a change to the deprecation rule can turn it red (DOR-5744).
+  'release-checks/__tests__/deprecations-due.test.ts',
   // Import packages/cli/scripts/release-branch/rules.ts: the release commit must
   // pass the release-branch-contents rule, so a change there can turn these red.
   'release/__tests__/backmerge-checks.test.ts',

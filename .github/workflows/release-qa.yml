@@ -1,0 +1,242 @@
+name: release-qa
+run-name: release-qa v${{ inputs.version }} ${{ inputs.p }} ${{ inputs.tip }}
+
+# QA's release rows, run in GitHub on the release point P (DOR-5740).
+#
+# daily-release.yml dispatches this file on main once a cut names P, with
+# `version` (X.Y.Z, the release/vX.Y.Z branch), `p` (P's full SHA) and `tip`
+# (the release branch tip's full SHA, the code it tests). The run title carries
+# all three, so a run listed as `release-qa v<version> <p> <tip>` that
+# concluded success is QA's result for exactly that version, P and tip; a pick
+# landing on the branch afterwards moves the tip, so that run no longer counts.
+#
+# rows:      re-derives P from fresh API state the way `scripts/daily-release.sh
+#            facts` does (release/v<version> exists and is newer than main's
+#            VERSION; P = compare/main...<branch sha>'s merge_base_commit.sha)
+#            and fails unless it equals the input p and the branch's live tip
+#            equals the input tip, so a successful run proves its own title.
+#            Then builds and packs dorkos at that tip, packs the latest
+#            dorkos on npm, and runs QA's scripts/release-qa/run.sh (prepare,
+#            then rows). Uploads rows.txt, rows.json and logs/.
+# go-record: only after rows passed, comments the validated go.txt line on the
+#            open release-ok issue `QA GO needed: v<version> at <p>` (the title
+#            scripts/release/qa-go-ask.sh opens). That comment is the record,
+#            not the GO: it carries no agent provenance line, so
+#            scripts/release-gate.sh does not count it.
+#
+# Security's rules apply (Security, Dec 2026): main's copy only (every job's
+# `if:` and the first step's GITHUB_WORKFLOW_REF check), inputs re-validated
+# and P re-derived before anything uses them, inputs reach scripts through
+# env only (never `${{ }}` inside `run:`), no repository or environment
+# secrets, no `environment:`, every action pinned by full SHA.
+# scripts/test-release-qa-workflow.sh pins all of this.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version, X.Y.Z (the branch is release/vX.Y.Z)'
+        required: true
+        type: string
+      p:
+        description: "The release point P: the release branch's merge-base with main, full SHA"
+        required: true
+        type: string
+      tip:
+        description: 'The release branch tip this run tests, full SHA (P plus the release commit and any picks)'
+        required: true
+        type: string
+
+permissions: {}
+
+env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  # Top-level, where scripts/ci/do-not-track.ts looks, so every job has it.
+  DO_NOT_TRACK: '1'
+  # Opt every JavaScript action into Node 24 (cli-smoke-test.yml says why).
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+jobs:
+  rows:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # QA's rows are meant to finish in under 60 minutes (ledger 261220-014038).
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ inputs.version }}
+      P: ${{ inputs.p }}
+      TIP: ${{ inputs.tip }}
+    outputs:
+      go: ${{ steps.go.outputs.go }}
+    steps:
+      - name: Refuse anything but main's copy, strict inputs, and a P and tip that re-derive
+        id: derive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main ]] || { echo "::error::release-qa runs from main only."; exit 1; }
+          [[ "$GITHUB_WORKFLOW_REF" == "$GITHUB_REPOSITORY/.github/workflows/release-qa.yml@refs/heads/main" ]] ||
+            { echo "::error::release-qa runs main's copy of this file only."; exit 1; }
+          semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          [[ "$VERSION" =~ $semver ]] || { echo "::error::version is not X.Y.Z."; exit 1; }
+          [[ "$P" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::p is not a full 40-character SHA."; exit 1; }
+          [[ "$TIP" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::tip is not a full 40-character SHA."; exit 1; }
+          # As scripts/daily-release.sh facts reads them: main's VERSION, then
+          # the release branch, then its merge-base with main.
+          main=$(gh api "repos/$GITHUB_REPOSITORY/contents/VERSION?ref=main" --jq '.content | @base64d | gsub("\\s"; "")') ||
+            { echo "::error::could not read main's VERSION."; exit 1; }
+          [[ "$main" =~ $semver ]] || { echo "::error::main's VERSION is not X.Y.Z."; exit 1; }
+          jq -en --arg a "$VERSION" --arg b "$main" \
+            '($a | split(".") | map(tonumber)) > ($b | split(".") | map(tonumber))' >/dev/null ||
+            { echo "::error::v$VERSION is not newer than main's VERSION $main."; exit 1; }
+          sha=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/release/v$VERSION" \
+            --jq ".[] | select(.ref == \"refs/heads/release/v$VERSION\") | .object.sha") ||
+            { echo "::error::could not read the release branches."; exit 1; }
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::release/v$VERSION does not exist."; exit 1; }
+          # The GO binds to the code tested: a pick since the dispatch moved
+          # the tip, and this run's title would name code nobody tested.
+          if [[ "$sha" != "$TIP" ]]; then
+            echo "::error::release/v$VERSION is at $sha, not at the tip this run was given ($TIP)."
+            exit 1
+          fi
+          base=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$sha" --jq .merge_base_commit.sha) ||
+            { echo "::error::could not compare release/v$VERSION with main."; exit 1; }
+          [[ "$base" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::GitHub gave no merge-base for release/v$VERSION."; exit 1; }
+          if [[ "$base" != "$P" ]]; then
+            echo "::error::release/v$VERSION meets main at $base, not at the p this run was given ($P)."
+            exit 1
+          fi
+          echo "P $P re-derived: release/v$VERSION at the given tip $TIP, newer than main's $main."
+          # The release branch tip is P plus the release commit (VERSION and the
+          # package versions at vX.Y.Z), which is what Release Publish ships; P
+          # itself still carries main's version, so the rows test the tip.
+          echo "tip=$TIP" >>"$GITHUB_OUTPUT"
+
+      # From here on the code is the release branch tip's: its own build and its
+      # QA scripts, which is what this run tests. Acceptable because this job
+      # holds no secret, its token reads contents only, and the checkout keeps no
+      # credentials. The tip is the input tip, checked above against the live
+      # release/vX.Y.Z, whose merge-base with main is P.
+      - name: Check out the release branch tip
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.derive.outputs.tip }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      # Restore only: main's pushes save the store (DOR-4537; test.yml's
+      # test-shard has the reasoning). Same key as cli-smoke-test.yml.
+      - name: Find the pnpm store
+        id: pnpm-store
+        run: echo "image=${ImageOS:?ImageOS is not set on this runner}" >> "$GITHUB_OUTPUT" && echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Restore the pnpm store built on this runner image
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ steps.pnpm-store.outputs.image }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build dorkos at P
+        run: pnpm --filter=dorkos run build
+      - name: Pack dorkos at P
+        working-directory: packages/cli
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/new"
+          pnpm pack --pack-destination "$RUNNER_TEMP/new"
+      - name: Pack the latest dorkos on npm
+        run: |
+          set -euo pipefail
+          previous=$(npm view dorkos dist-tags.latest)
+          [[ "$previous" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] ||
+            { echo "::error::npm's latest dorkos is not X.Y.Z."; exit 1; }
+          # Old must be older than new, or upgrade rows keyed to the new version never run.
+          jq -en --arg a "$VERSION" --arg b "$previous" \
+            '($a | split(".") | map(tonumber)) > ($b | split(".") | map(tonumber))' >/dev/null ||
+            { echo "::error::npm's latest dorkos ($previous) is not older than v$VERSION."; exit 1; }
+          mkdir -p "$RUNNER_TEMP/old"
+          npm pack "dorkos@$previous" --pack-destination "$RUNNER_TEMP/old"
+          echo "Previous release: $previous"
+      - name: Install Playwright's Chromium
+        run: pnpm --filter @dorkos/e2e exec playwright install --with-deps chromium
+
+      - name: Run QA's release rows
+        run: |
+          set -euo pipefail
+          if [[ ! -f scripts/release-qa/run.sh ]]; then
+            echo "::error::P has no scripts/release-qa/run.sh, so QA's release rows cannot run."
+            exit 1
+          fi
+          shopt -s nullglob
+          new=("$RUNNER_TEMP"/new/dorkos-*.tgz)
+          old=("$RUNNER_TEMP"/old/dorkos-*.tgz)
+          [[ ${#new[@]} -eq 1 && ${#old[@]} -eq 1 ]] || { echo "::error::expected one tarball each for P and the previous release."; exit 1; }
+          bash scripts/release-qa/run.sh prepare --new "${new[0]}" --old "${old[0]}" --work "$RUNNER_TEMP/rqa"
+          bash scripts/release-qa/run.sh rows --work "$RUNNER_TEMP/rqa" --out "$RUNNER_TEMP/rqa-out" --version "$VERSION" --p "$P"
+
+      - name: Pass on the GO line
+        id: go
+        run: |
+          set -euo pipefail
+          expected="dorkos-qa-go v1 repo=dork-labs/dorkos version=$VERSION p=$P"
+          shape='^dorkos-qa-go v1 repo=dork-labs/dorkos version=(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*) p=[0-9a-f]{40}$'
+          go=$(cat "$RUNNER_TEMP/rqa-out/go.txt")
+          # One exact line, so nothing else can reach the output.
+          if [[ ! "$go" =~ $shape || "$go" != "$expected" ]]; then
+            echo "::error::go.txt is not exactly the GO line for v$VERSION at $P."
+            exit 1
+          fi
+          echo "go=$go" >>"$GITHUB_OUTPUT"
+
+      - name: Upload the rows
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-qa-v${{ env.VERSION }}
+          path: |
+            ${{ runner.temp }}/rqa-out/rows.txt
+            ${{ runner.temp }}/rqa-out/rows.json
+            ${{ runner.temp }}/rqa-out/logs/
+          if-no-files-found: warn
+          retention-days: 30
+
+  go-record:
+    needs: rows
+    if: success() && github.ref == 'refs/heads/main'
+    # A record only: a failed comment must not turn a passed run into a refusal.
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      VERSION: ${{ inputs.version }}
+      P: ${{ inputs.p }}
+      GO: ${{ needs.rows.outputs.go }}
+    steps:
+      - name: Comment the GO line on the QA GO issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main ]]
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "::error::version is not X.Y.Z."; exit 1; }
+          [[ "$P" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::p is not a full SHA."; exit 1; }
+          if [[ "$GO" != "dorkos-qa-go v1 repo=dork-labs/dorkos version=$VERSION p=$P" ]]; then
+            echo "::error::the rows job passed no GO line for v$VERSION at $P."
+            exit 1
+          fi
+          title="QA GO needed: v$VERSION at $P"
+          number=$(gh api --hostname github.com --paginate "repos/$GITHUB_REPOSITORY/issues?labels=release-ok&state=open&per_page=100" \
+            --jq ".[] | select(.pull_request == null and .title == \"$title\") | .number" | head -n 1)
+          if [[ -z "$number" ]]; then
+            echo "::notice::No open release-ok issue titled \"$title\"; the run's artifact is the record."
+            exit 0
+          fi
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          body=$(printf '%s\n\nPosted by the release-qa run %s\n' "$GO" "$run_url")
+          gh api --hostname github.com --method POST "repos/$GITHUB_REPOSITORY/issues/$number/comments" -f body="$body" --jq .html_url

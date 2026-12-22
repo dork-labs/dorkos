@@ -20,6 +20,7 @@ import { parseSkillFile } from '@dorkos/skills/parser';
 import { atomicMove } from '../lib/atomic-move.js';
 import { installRootDirForType } from '../lib/install-roots.js';
 import { installStagedNpmDependencies } from '../lib/npm-dependencies.js';
+import { isKeptVersionTree } from '../previous/kept-version.js';
 import { stagePackageContents } from '../lib/stage-package.js';
 import { flowOwnership } from '../lib/flow-ownership.js';
 import { runTransaction } from '../transaction.js';
@@ -119,6 +120,7 @@ async function stageSkillPack(
   await stagePackageContents(packagePath, stagingPath, logger);
   warnings.push(
     ...(await installStagedNpmDependencies({
+      frozenLockfile: isKeptVersionTree(packagePath),
       stagingDir: stagingPath,
       installPath: installRoot,
       logger,

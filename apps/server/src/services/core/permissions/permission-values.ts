@@ -30,7 +30,11 @@ export type PermissionErrorCode =
   | 'UNKNOWN_EVENT'
   | 'NOT_UNDOABLE'
   | 'PERMISSIONS_CHANGED'
-  | 'UNDO_CONFLICT';
+  | 'UNDO_CONFLICT'
+  | 'UNKNOWN_TRUSTED_SOURCE'
+  | 'TOO_MANY_TRUSTED_SOURCES'
+  | 'TRUSTED_SOURCE_NEVER_MATCHES'
+  | 'TRUSTED_SOURCE_NOT_YET';
 
 /** A permission write the service refused, with the HTTP status that fits it. */
 export class PermissionError extends Error {
@@ -77,6 +81,7 @@ export function compact(permissions: AgentPermissions): AgentPermissions | undef
     ...(areas ? { areas: permissions.areas } : {}),
     ...(actions ? { actions: permissions.actions } : {}),
     ...(permissions.filesAndCommands ? { filesAndCommands: permissions.filesAndCommands } : {}),
+    ...(permissions.outsideText ? { outsideText: permissions.outsideText } : {}),
   };
   return Object.keys(next).length === 0 ? undefined : next;
 }

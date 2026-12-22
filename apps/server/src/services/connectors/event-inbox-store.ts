@@ -378,14 +378,23 @@ export class ConnectorEventInboxStore {
     return this.db.transaction((tx) => this.expireDue(tx, now));
   }
 
-  /** Delete only expired payload-free inbox/receipt metadata after the bounded dedupe window. */
+  /**
+   * Delete only expired payload-free inbox/receipt metadata after the bounded dedupe window.
+   * Never a row a private-message receipt still holds open (`dispatching`/`turn_started`): the
+   * next boot's recovery settles that receipt against this row, and a row gone from under an open
+   * receipt once stopped DorkOS starting at all.
+   */
   sweepMetadata(now: string): number {
     const deadline = new Date(Date.parse(now) - CONNECTOR_EVENT_METADATA_WINDOW_MS).toISOString();
     return this.db.$client
       .prepare(
         `DELETE FROM connector_event_inbox WHERE id IN
       (SELECT id FROM connector_event_inbox WHERE received_at <= ? AND expires_at <= ? AND normalized_payload = ''
-       AND state IN ('completed', 'failed', 'expired') ORDER BY received_at, id LIMIT ?)`
+       AND state IN ('completed', 'failed', 'expired')
+       AND NOT EXISTS (SELECT 1 FROM session_message_acceptance_receipts open_receipt
+         WHERE open_receipt.source_kind = 'connector_event' AND open_receipt.source_id = connector_event_inbox.id
+         AND open_receipt.state IN ('dispatching', 'turn_started'))
+       ORDER BY received_at, id LIMIT ?)`
       )
       .run(deadline, now, CONNECTOR_EVENT_BATCH_LIMIT).changes;
   }

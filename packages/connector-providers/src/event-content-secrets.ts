@@ -27,7 +27,14 @@ const SECRET_KEY_WORDS = [
   'credential',
   'bearer',
   'jwt',
-  'otp',
+  'totp',
+  'hotp',
+  'otpauth',
+  'otpcode',
+  'otpvalue',
+  'smsotp',
+  'mfaotp',
+  'emailotp',
   'passcode',
   'pincode',
   'verificationcode',
@@ -36,9 +43,34 @@ const SECRET_KEY_WORDS = [
  * Words that mark a secret only as a whole word of the key, since inside
  * another word they mean something else: `auth` drops `X-Auth` and
  * `authHeader`, never `author`; `key` drops `X-Goog-Key`, never `keyword`;
- * `code` never `zipcode`; `pin` never `shipping`.
+ * `code` never `zipcode`; `pin` never `shipping`; `otp` drops `userOtp`,
+ * never `rootPath` or `footprint`.
  */
-const SECRET_WHOLE_WORDS = ['auth', 'key', 'code', 'pin', 'sig'];
+const SECRET_WHOLE_WORDS = ['auth', 'key', 'code', 'pin', 'sig', 'otp'];
+
+/**
+ * Full dotted paths, from the payload's root, whose key name looks like a
+ * secret but is not one: a Linear or Jira issue's `key` is its public id
+ * (`ENG-123`), and `country_code` is a two-letter country. Only the exact path
+ * counts, never a suffix (`fields.issue.key` stays dropped). The exemption
+ * skips the key-name rule only: a kept value still runs through
+ * {@link redactSecrets}, and only a string or a number is kept.
+ */
+const SAFE_KEY_PATHS: ReadonlySet<string> = new Set(['issue.key', 'country_code']);
+
+/**
+ * Whether `value` at the full dotted `path` may skip the key-name rule
+ * ({@link SAFE_KEY_PATHS}): an exact path holding a string or a number.
+ *
+ * @param path - The full dotted path from the payload's root.
+ * @param value - The value at that path.
+ */
+export function isSafeKeyPath(path: string, value: unknown): boolean {
+  return (
+    SAFE_KEY_PATHS.has(path) &&
+    (typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value)))
+  );
+}
 
 /** What a redacted value, or the redacted part of one, becomes. */
 const REDACTED = '[redacted]';
@@ -50,9 +82,11 @@ const REDACTED = '[redacted]';
 export function isSecretKey(key: string): boolean {
   const folded = key.toLowerCase().replace(/[^a-z0-9]/g, '');
   if (SECRET_KEY_WORDS.some((word) => folded.includes(word))) return true;
-  // Words split at separators and at a lower-to-upper case change.
+  // Words split at separators, at a lower-to-upper case change, and where a
+  // run of capitals meets a capitalized word (`OTPCode` is `OTP Code`).
   const words = key
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
     .toLowerCase()
     .split(/[^a-z0-9]+/);
   return words.some((word) => SECRET_WHOLE_WORDS.includes(word));

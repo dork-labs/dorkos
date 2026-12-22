@@ -57,7 +57,7 @@ function CardShowcase() {
             </p>
           </CardContent>
           <CardFooter>
-            <Button size="sm" variant="outline">
+            <Button size="sm" variant="secondary">
               Disconnect
             </Button>
           </CardFooter>
@@ -78,7 +78,7 @@ function CardShowcase() {
       <ShowcaseDemo>
         <Card variant="interactive" className="w-full max-w-sm">
           <CardTitle>A card you can press</CardTitle>
-          <Button size="sm" variant="outline" className="self-start">
+          <Button size="sm" variant="secondary" className="self-start">
             Connect
           </Button>
         </Card>

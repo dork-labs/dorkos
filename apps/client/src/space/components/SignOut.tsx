@@ -38,7 +38,7 @@ export function SignOutButton({ onSignedOut }: { onSignedOut: () => void }) {
           {error}
         </Notice>
       )}
-      <Button variant="outline" type="button" disabled={busy} onClick={() => void signOut()}>
+      <Button variant="secondary" type="button" disabled={busy} onClick={() => void signOut()}>
         <LogOut size={16} /> Sign out of this browser
       </Button>
     </>
@@ -60,7 +60,7 @@ export function SignedOutPanel() {
         <p className="muted">
           Your memberships did not change. DorkOS installations you connected keep working.
         </p>
-        <Button variant="default" type="button" onClick={() => window.location.assign('/')}>
+        <Button variant="primary" type="button" onClick={() => window.location.assign('/')}>
           Sign in again
         </Button>
       </section>

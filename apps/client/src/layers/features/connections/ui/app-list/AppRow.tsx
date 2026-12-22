@@ -160,7 +160,7 @@ export function YourAppRowView({
         <div className="flex shrink-0 items-center pr-3">
           <Button
             size="sm"
-            variant={row.tone === 'broken' ? 'default' : 'outline'}
+            variant={row.tone === 'broken' ? 'primary' : 'secondary'}
             disabled={actionPending}
             onClick={() => onAction(row)}
             aria-label={`${ACTION_LABELS[row.action]}: ${row.name}`}

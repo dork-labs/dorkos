@@ -29,6 +29,18 @@ type NodeOf<T extends WidgetNode['type']> = Extract<WidgetNode, { type: T }>;
 
 type ButtonVariant = NonNullable<NodeOf<'button'>['variant']>;
 
+/**
+ * A widget's button variant, in the app's button names. The widget format keeps
+ * its own words (`default`, `outline`) because agents write them; the app's
+ * button calls the same two looks `primary` and `secondary`.
+ */
+const BUTTON_VARIANT = {
+  default: 'primary',
+  secondary: 'secondary',
+  outline: 'secondary',
+  destructive: 'destructive',
+} as const satisfies Record<ButtonVariant, string>;
+
 interface WidgetActionButtonProps {
   action: WidgetAction;
   label: string;
@@ -116,7 +128,7 @@ export function WidgetActionButton({
       type={submit ? 'submit' : 'button'}
       data-testid={isChannel ? 'widget-channel-action' : undefined}
       size="sm"
-      variant={variant ?? 'default'}
+      variant={BUTTON_VARIANT[variant ?? 'default']}
       aria-disabled={inert || undefined}
       disabled={pending}
       onClick={inert ? undefined : handleClick}

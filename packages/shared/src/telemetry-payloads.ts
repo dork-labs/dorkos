@@ -19,6 +19,7 @@
 
 import type { HeartbeatPayload } from './heartbeat-telemetry.js';
 import type { InstallTelemetryEvent } from './marketplace-install-telemetry.js';
+import type { AiSpanEvent, AiTraceEvent } from './telemetry-ai-trace.js';
 import type { AiGenerationEvent, ExceptionEvent, TelemetryEventBatch } from './telemetry-events.js';
 
 // The heartbeat's shape is its wire schema (`./heartbeat-telemetry`); the types
@@ -39,7 +40,7 @@ export const HEARTBEAT_PAYLOAD_EXAMPLE: HeartbeatPayload = {
   runtimesConfigured: ['claude-code', 'codex'],
   tunnelEnabled: false,
   cloudLinked: false,
-  counts: { agents: 4, tasks: 2, relayAdapters: 1 },
+  counts: { agents: '2-5', tasks: '2-5', relayAdapters: '1' },
 };
 
 /**
@@ -54,7 +55,7 @@ export const INSTALL_PAYLOAD_EXAMPLE: InstallTelemetryEvent = {
   marketplace: 'dorkos-community',
   type: 'agent',
   outcome: 'success',
-  durationMs: 4200,
+  duration: '1-5s',
   installId: EXAMPLE_INSTANCE_ID,
   dorkosVersion: EXAMPLE_VERSION,
   sourceType: 'relative-path',
@@ -104,23 +105,58 @@ export const ERROR_REPORT_PAYLOAD_EXAMPLE: { events: ExceptionEvent[] } = {
   ],
 };
 
+/** One made-up turn id, shared by the AI run example's three events as a real turn shares it. */
+const EXAMPLE_TRACE_ID = '9a7c2e4b-1d3f-4b6a-8e2c-5f0d7b9a1c3e';
+
 /**
- * A made-up AI run summary batch holding one `$ai_generation` event, as the
- * AI-metadata reporter would send it after a turn: model, runtime, tokens,
- * seconds and cost, and nothing anyone said.
+ * A made-up AI run summary batch for one sampled turn with one tool call, as
+ * the AI-metadata reporter would send it: the turn as `$ai_trace`, its
+ * `$ai_generation` (model, runtime, tokens, seconds and cost), and one
+ * `$ai_span` naming the tool's kind. An unsampled turn sends the generation
+ * alone. Nothing anyone said, and never a tool's name, input or result.
  */
-export const AI_METADATA_PAYLOAD_EXAMPLE: { events: AiGenerationEvent[] } = {
+export const AI_METADATA_PAYLOAD_EXAMPLE: {
+  events: Array<AiTraceEvent | AiGenerationEvent | AiSpanEvent>;
+} = {
   events: [
+    {
+      event: '$ai_trace',
+      properties: {
+        $ai_trace_id: EXAMPLE_TRACE_ID,
+        $ai_latency: 12.4,
+        $ai_is_error: false,
+        $process_person_profile: false,
+      },
+      distinctId: EXAMPLE_INSTANCE_ID,
+      timestamp: '2026-12-02T09:30:00.000Z',
+      dorkosVersion: EXAMPLE_VERSION,
+    },
     {
       event: '$ai_generation',
       properties: {
-        $ai_trace_id: '9a7c2e4b-1d3f-4b6a-8e2c-5f0d7b9a1c3e',
+        $ai_trace_id: EXAMPLE_TRACE_ID,
+        $ai_parent_id: EXAMPLE_TRACE_ID,
         $ai_provider: 'claude-code',
         $ai_model: 'claude-sonnet-4-5',
         $ai_input_tokens: 5120,
         $ai_output_tokens: 840,
         $ai_latency: 12.4,
         $ai_total_cost_usd: 0.03,
+        $process_person_profile: false,
+      },
+      distinctId: EXAMPLE_INSTANCE_ID,
+      timestamp: '2026-12-02T09:30:00.000Z',
+      dorkosVersion: EXAMPLE_VERSION,
+    },
+    {
+      event: '$ai_span',
+      properties: {
+        $ai_trace_id: EXAMPLE_TRACE_ID,
+        $ai_span_id: '5e1d9b3a-7c2f-4a8e-b6d0-3f9c1a7e5b24',
+        $ai_parent_id: EXAMPLE_TRACE_ID,
+        $ai_span_name: 'read',
+        $ai_latency: 0.3,
+        $ai_is_error: false,
         $process_person_profile: false,
       },
       distinctId: EXAMPLE_INSTANCE_ID,

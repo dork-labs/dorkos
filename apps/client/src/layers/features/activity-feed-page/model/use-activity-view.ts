@@ -1,19 +1,20 @@
 /**
- * Which list the Activity page shows: the Activity feed, or every recorded
- * action. Kept in the URL (`?view=all`) so the view survives a reload and a
- * link to it opens the same list.
+ * Which view the Activity page shows: the Activity feed, every recorded
+ * action, or what agent turns used. Kept in the URL (`?view=all`,
+ * `?view=usage`) so the view survives a reload and a link to it opens the
+ * same one.
  *
  * @module features/activity-feed-page/model/use-activity-view
  */
 import { useCallback } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 
-/** The two lists the Activity page can show. */
-export type ActivityView = 'activity' | 'all';
+/** The three views the Activity page can show. */
+export type ActivityView = 'activity' | 'all' | 'usage';
 
 /** Return type of {@link useActivityView}. */
 export interface UseActivityViewReturn {
-  /** The list on screen. `activity` unless the URL says `?view=all`. */
+  /** The view on screen. `activity` unless the URL says `?view=all` or `?view=usage`. */
   view: ActivityView;
   /** Switch lists. The default view clears the param rather than spelling it. */
   setView: (view: ActivityView) => void;
@@ -28,14 +29,15 @@ export interface UseActivityViewReturn {
 export function useActivityView(): UseActivityViewReturn {
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as Record<string, string | undefined>;
-  const view: ActivityView = search.view === 'all' ? 'all' : 'activity';
+  const view: ActivityView =
+    search.view === 'all' || search.view === 'usage' ? search.view : 'activity';
 
   const setView = useCallback(
     (next: ActivityView) => {
       navigate({
         search: ((prev: Record<string, string | undefined>) => ({
           ...prev,
-          view: next === 'all' ? 'all' : undefined,
+          view: next === 'activity' ? undefined : next,
         })) as never,
       });
     },

@@ -597,7 +597,7 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
                 )}
                 {offersAlways && (
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     data-slot="approval-always"
                     data-suggested={suggest ? 'true' : undefined}
@@ -626,7 +626,7 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
                   </Button>
                 )}
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   data-slot="approval-deny"
                   className={ANSWER_BUTTON}

@@ -991,6 +991,13 @@ export const CONFIG_WRITE_POLICY = {
   'permissions.approvedFolderAllows': 'operator-only',
   'permissions.refusedFolderAllows': 'operator-only',
   'permissions.approvedFolderAllowRules': 'operator-only',
+  // The owner's trusted sources (spec `fewer-asks` §7.2): a read from one does not mark the turn,
+  // so an agent that could add one would decide which outside words it may act on unheld.
+  'permissions.trustedSources[]': 'operator-only',
+  // Outside text (spec `fewer-asks` §7.1): a looser stop lets an agent act on outside words
+  // unheld, so only a person sets it, through the permission routes.
+  'permissions.outsideText': 'operator-only',
+  'permissions.strangerTurns': 'operator-only',
 
   // The credential and the identity of the account link.
   'cloud.instanceToken': 'operator-only',

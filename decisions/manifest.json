@@ -8434,6 +8434,22 @@
         "apps/server/src/routes/your-browser.ts",
         "apps/server/src/lib/caller-authority.ts"
       ]
+    },
+    {
+      "id": "261219-234651",
+      "slug": "team-capture-may-load-a-recorder-in-the-app",
+      "title": "Team capture may load a masked recorder in the app, only when a person turns it on",
+      "status": "proposed",
+      "created": "2026-12-19",
+      "extractedFrom": null,
+      "specSlug": "team-capture",
+      "supersedes": null,
+      "amends": ["260713-143958"],
+      "affects": [
+        "apps/client/src/layers/shared/lib/capture.ts",
+        "apps/server/src/services/telemetry/team-capture/**",
+        "packages/shared/src/config-schema/telemetry.ts"
+      ]
     }
   ]
 }

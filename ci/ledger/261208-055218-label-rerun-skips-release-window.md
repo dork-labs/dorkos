@@ -4,7 +4,7 @@ title: A label change no longer re-runs release-window, and security-gate dates 
 kind: incident-fix
 status: proposed
 actor: agent
-gates: [wf.queue-required-workflows-on-label.rerun, wf.security-gate.security-gate]
+gates: [wf.queue-required-workflows-on-label.rerun]
 prs: []
 hypothesis:
   metric: tracked.escaped
@@ -25,3 +25,5 @@ no longer makes a label look older; a check that turns green after the label sti
 Revert if a label goes on before a required check's result changed and the gate accepts it.
 
 Dec 8, 2026: `wf.required-workflows-on-label.rerun` dropped from `gates`; that workflow is deleted and its twin, still listed, carries the same change (ledger 261208-120500).
+
+Retired gate ids dropped 2026-12-19 (ledger 261219-225240): wf.security-gate.security-gate; the label-era workflow is gone, its change lives on in queue-required-workflows-on-label.yml.

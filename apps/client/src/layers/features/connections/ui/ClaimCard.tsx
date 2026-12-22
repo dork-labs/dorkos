@@ -160,7 +160,7 @@ export function ClaimCard({
             </Button>
             <Button
               size="sm"
-              variant="outline"
+              variant="secondary"
               disabled={!agentId || isDeciding}
               onClick={() => onClaim(agentId, false)}
             >

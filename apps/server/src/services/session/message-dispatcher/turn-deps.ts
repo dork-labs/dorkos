@@ -11,6 +11,7 @@ import { reportBackgroundWork } from '../turn-port/background-work.js';
 import { holdLiveRun } from '../turn-port/live-runs.js';
 import { rekeyProjector } from '../session-state-projector.js';
 import type { TriggerTurnDeps } from '../trigger-turn.js';
+import type { TriggerCommandIntentDeps } from '../trigger-command-intent.js';
 import {
   packageCommandTurn,
   prepareQueuedPackageCommand,
@@ -136,6 +137,45 @@ async function* metered(
   } finally {
     meter.end(end);
   }
+}
+
+/**
+ * A command intent's turn (a `/compact`), metered as a message's is (DOR-5696):
+ * one nameless `agent_turn_completed` through the same consent and allowance.
+ * It has no run, so the turn usage ledger gets no row for it.
+ *
+ * @param runtime - The runtime that runs the intent.
+ */
+export function commandIntentTurns(
+  runtime: AgentRuntime
+): Pick<TriggerCommandIntentDeps, 'executeCommandIntent' | 'interruptQuery'> {
+  /** The meter of the intent in flight, by session. */
+  const meters = new Map<string, RunUsageMeter>();
+  return {
+    executeCommandIntent(sid, intent, opts) {
+      const meter = meterRunUsage({
+        runId: undefined,
+        runtime: runtime.type,
+        costIsRunningTotal: () => runtime.getCapabilities().costUsdIsRunningTotal === true,
+      });
+      // Called now, so a runtime that refuses at once still refuses the request, not the stream.
+      const events = runtime.executeCommandIntent(sid, intent, opts);
+      meters.set(sid, meter);
+      return (async function* () {
+        try {
+          yield* metered(meter, events);
+        } finally {
+          if (meters.get(sid) === meter) meters.delete(sid);
+        }
+      })();
+    },
+    // The stall guard's interrupt; a person's Stop reaches the runtime directly, and the
+    // turn's own interrupted ending counts it as stopped.
+    interruptQuery(sid) {
+      meters.get(sid)?.noteStop();
+      return runtime.interruptQuery(sid);
+    },
+  };
 }
 
 /**

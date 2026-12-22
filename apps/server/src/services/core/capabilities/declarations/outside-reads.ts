@@ -1,0 +1,83 @@
+/**
+ * The DorkOS tools that mark on every call, for `DORKOS_TOOL_READS` (`../dorkos-tool-reads.ts`,
+ * which spreads this table in). Each was reviewed one by one (fewer-asks §6), and each line says
+ * why what it returns can hold words from outside the team. DorkOS's own text moved to `local`;
+ * a tool that can tell its own words from a stranger's marks itself (`self`).
+ *
+ * @module services/core/capabilities/declarations/outside-reads
+ */
+import type { DorkosToolRead } from '../dorkos-tool-reads.js';
+
+/** The tools whose answer may hold a stranger's words on any call, each with why. */
+export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
+  // ── A page in a browser: whatever the site says ────────────────────────────
+  'ui.read_page': 'outside',
+  'ui.read_console': 'outside',
+  'ui.read_network': 'outside',
+  'ui.screenshot': 'outside',
+  'ui.wait_for': 'outside',
+  // Each answers with the page as it stands after the step.
+  'ui.click': 'outside',
+  'ui.type': 'outside',
+  'ui.press': 'outside',
+  'ui.scroll': 'outside',
+  // The last frame of a recording of a page.
+  'ui.record_stop': 'outside',
+  'local_browser.observe': 'outside',
+  'local_browser.screenshot': 'outside',
+  'local_browser.act': 'outside',
+  // ── Text a third party wrote ───────────────────────────────────────────────
+  // A package's name, description and README, written by whoever published it.
+  'marketplace.search': 'outside',
+  'marketplace.get': 'outside',
+  'marketplace.recommend': 'outside',
+  // A source's listing, a newer version's disclosure and a held-back package's effects are
+  // the package's own text (DOR-4978).
+  'marketplace.browse': 'outside',
+  'marketplace.check_updates': 'outside',
+  'marketplace.list_held_back': 'outside',
+  // The provider's live catalog: service names and descriptions its publisher wrote.
+  'connector.list_toolkits': 'outside',
+  'connector.recommend': 'outside',
+  // What the app answered: an updated issue, a thread, an event, written by other people.
+  'connectors.execute_destructive': 'outside',
+  // Another server's answer to a test call.
+  'mcp.test': 'outside',
+  // A server's own tool names and descriptions, which its publisher wrote.
+  'mcp.check_global_tools': 'outside',
+  // A person's Heartbeat page: each beat's summary can quote what the beat read (agents are refused).
+  'heartbeat.view_page': 'outside',
+  // A person's list of memory tidies: a failed run's summary can quote the model's plan, which
+  // read the notes (person-only, DOR-4308).
+  'memory.tidy_runs': 'outside',
+  // What a scan found in folders, a cloned repo's agent files included.
+  mesh_discover: 'outside',
+  // What a mini app's test printed.
+  test_extension: 'outside',
+  // ── What other turns read or said ──────────────────────────────────────────
+  // A chat's whole transcript: every page and message it read.
+  'audit.transcript_read': 'outside',
+  // Event summaries can quote what a call was given, such as an email's subject.
+  'audit.query': 'outside',
+  'audit.get': 'outside',
+  'audit.account_timeline': 'outside',
+  // A message's trace carries its subject and what it was sent with.
+  relay_get_trace: 'outside',
+  // A canvas document's channel holds the events its page sent, and a page may be any site
+  // (DOR-5595).
+  'canvas.read_doc_channel': 'outside',
+  // A person's stop hands back the messages that waited, and the queue read lists them: words
+  // another chat may have sent (DOR-4978).
+  'sessions.interrupt': 'outside',
+  'sessions.queue': 'outside',
+  // ── Files in a folder the caller names ─────────────────────────────────────
+  // Any file's text inside it, a cloned repo's included; a doc's title too.
+  'diff.baseline': 'outside',
+  'documents.list_docs': 'outside',
+  'documents.find_doc': 'outside',
+  // A project's agent-file status (DOR-4978): file, skill and package names from its folder.
+  'harness.status': 'outside',
+  // A slash command's or subagent's description may come with a plugin or a cloned repo.
+  'commands.list': 'outside',
+  'subagents.list': 'outside',
+};

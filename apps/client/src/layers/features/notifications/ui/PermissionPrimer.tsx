@@ -53,7 +53,7 @@ export function PermissionPrimer({ onAllow, onNotNow }: PermissionPrimerProps) {
           Not now
         </Button>
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           responsive={false}
           className="h-7 px-2 text-xs"

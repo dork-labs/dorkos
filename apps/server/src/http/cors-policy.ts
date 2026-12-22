@@ -131,7 +131,7 @@ export function warnOnWildcardCorsOrigin(): void {
   // one-entry allowlist of `" * "` that matches no origin at all and warns
   // about nothing. `parseConfiguredOrigins` — which is what the policy itself
   // reads — trims the same way, so the warning and the decision cannot drift.
-  // eslint-disable-next-line no-restricted-syntax -- DORKOS_CORS_ORIGIN is not in env.ts (optional CORS override, not worth validating)
+  // eslint-disable-next-line no-restricted-syntax -- DORKOS_CORS_ORIGIN is declared in env.ts but read where used (an optional CORS override)
   const envOrigin = process.env.DORKOS_CORS_ORIGIN?.trim();
 
   // A wildcard is no list at all — say so once at boot, then let the policy

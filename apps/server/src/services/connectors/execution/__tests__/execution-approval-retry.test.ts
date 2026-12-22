@@ -204,6 +204,42 @@ describe('connected-app approval retries over MCP', () => {
     expect(execute).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps answering awaiting_decision for the exact call, with no second card (DOR-5727)', async () => {
+    const asked = payload(await call());
+    expect(asked).toMatchObject({ status: 'approval_required', reason: 'no_approval' });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    for (const minutes of [0, 10, 20]) {
+      vi.setSystemTime(Date.now() + minutes * 60_000);
+      expect(payload(await call('connectors.execute_write', asked.approvalToken))).toMatchObject({
+        status: 'approval_required',
+        reason: 'awaiting_decision',
+        approvalId: asked.approvalId,
+        requestCode: asked.requestCode,
+      });
+    }
+    expect(request).toHaveBeenCalledTimes(1);
+    approvals.grant(asked.approvalId as string, 'owner');
+    expect(payload(await call('connectors.execute_write', asked.approvalToken))).toMatchObject({
+      result: { status: 'success' },
+    });
+  });
+
+  it('never lets a pending approval answer for changed arguments, and names why', async () => {
+    const asked = payload(await call());
+    const changed = { ...TARGET, arguments: { text: 'Different note' } };
+    const refused = payload(await call('connectors.execute_write', asked.approvalToken, changed));
+    expect(refused).toMatchObject({ status: 'approval_required', reason: 'wrong_action' });
+    expect(refused.approvalId).not.toBe(asked.approvalId);
+    expect(String(refused.message)).toContain('arguments are not the ones');
+    // The changed call got its own card; the first approval is still pending for its own call.
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(payload(await call('connectors.execute_write', asked.approvalToken))).toMatchObject({
+      reason: 'awaiting_decision',
+      approvalId: asked.approvalId,
+    });
+    expect(execute).not.toHaveBeenCalled();
+  });
+
   it('refuses an expired token before dispatch', async () => {
     const asked = payload(await call());
     approvals.grant(asked.approvalId as string, 'owner');

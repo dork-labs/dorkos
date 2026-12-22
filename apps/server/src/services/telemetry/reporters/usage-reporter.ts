@@ -39,12 +39,24 @@ import {
 } from '@dorkos/shared/telemetry-events';
 import { checkTelemetryPayload } from '@dorkos/shared/telemetry-registry';
 import { workspaceSnapshotPersonSet } from '@dorkos/shared/telemetry-snapshot';
+import {
+  GROUP_IDENTIFY_EVENT,
+  type InstallGroupIdentifyEvent,
+  type InstallGroupSet,
+} from '@dorkos/shared/telemetry-group-identify';
 
-import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
+import {
+  accountLinkHeldUntilNextLink,
+  getOrCreateTelemetryId,
+  onTelemetryIdChange,
+  telemetryIdLinkedAs,
+  trackTelemetrySend,
+} from '../../../lib/identity/telemetry-id.js';
 import { logger } from '../../../lib/logger.js';
 import { deliverTelemetry } from '../sink/telemetry-dispatch.js';
 import type { DeliverTelemetry } from '../sink/telemetry-kinds.js';
 import { funnelStatePath, recordRunEnded } from './funnel-state.js';
+import { dueGroupIdentify, forgetGroupIdentified, markGroupIdentified } from './install-group.js';
 import {
   admitUsageEvent,
   createAllowanceState,
@@ -98,7 +110,13 @@ export interface UsageReporterOptions {
    * it (DOR-4989). Defaults to always-false.
    */
   isAnalyticsLinkedToAccount?: () => boolean;
-  /** Resolved dorkHome path (for the anonymous instance id). */
+  /**
+   * This install's group facts (`./install-group`), read on a linked flush to
+   * decide whether a `$groupidentify` is due (DOR-5009). Left out, or when it
+   * throws, no `$groupidentify` is sent; events still carry `$groups`.
+   */
+  installGroupFacts?: () => InstallGroupSet;
+  /** Resolved dorkHome path (for the usage-data id, `lib/identity/telemetry-id`). */
   dorkHome: string;
   /** Current DorkOS version, stamped into every event's envelope. */
   dorkosVersion: string;
@@ -117,14 +135,22 @@ interface ReporterState {
   deliver: DeliverTelemetry;
   queue: QueuedEvent[];
   timer: NodeJS.Timeout | null;
-  /** Cached anonymous instance id, resolved lazily on the first flush. */
+  /** Cached usage-data id, resolved lazily on a flush; cleared when it changes. */
   instanceId: string | null;
+  /** Bumped on every usage-data id change, so a flush in flight drops its batch. */
+  idGeneration: number;
+  /** Stops listening for usage-data id changes. */
+  stopIdListener: () => void;
   /** Guards against overlapping async flushes. */
   flushing: boolean;
   /** See {@link UsageReporterOptions.isConsentLive}. */
   isConsentLive: () => boolean;
   /** See {@link UsageReporterOptions.isAnalyticsLinkedToAccount}. */
   isAnalyticsLinkedToAccount: () => boolean;
+  /** See {@link UsageReporterOptions.installGroupFacts}. */
+  installGroupFacts: (() => InstallGroupSet) | null;
+  /** Clock for the daily allowances and the daily `$groupidentify`. */
+  now: () => Date;
   /** Today's allowance counts and drop tally (`./usage-allowances`). */
   dailyCaps: AllowanceState;
 }
@@ -146,24 +172,42 @@ export function registerUsageReporter(options: UsageReporterOptions): void {
   // A re-register (or a disable) tears down any prior timer first, and logs
   // the drops it tallied; the counts themselves live on in the funnel record.
   if (state?.timer) clearTimeout(state.timer);
+  state?.stopIdListener();
   if (state) logDroppedUsageEvents(state.dailyCaps, { endOfRun: true });
   if (!options.enabled) {
     state = null;
     return;
   }
 
-  state = {
+  const now = options.now ?? (() => new Date());
+  const s: ReporterState = {
     dorkHome: options.dorkHome,
     dorkosVersion: options.dorkosVersion,
     deliver: options.deliver ?? deliverTelemetry,
     queue: [],
     timer: null,
     instanceId: null,
+    idGeneration: 0,
+    // A new usage-data id (DOR-5010): nothing queued under the old one may
+    // leave under either id, and the new group is identified fresh.
+    stopIdListener: onTelemetryIdChange(() => {
+      s.queue.length = 0;
+      s.instanceId = null;
+      s.idGeneration += 1;
+      try {
+        forgetGroupIdentified(funnelStatePath(s.dorkHome));
+      } catch {
+        // Telemetry must never fail user operations.
+      }
+    }),
     flushing: false,
     isConsentLive: options.isConsentLive,
     isAnalyticsLinkedToAccount: options.isAnalyticsLinkedToAccount ?? (() => false),
-    dailyCaps: createAllowanceState(options.dorkHome, options.now ?? (() => new Date())),
+    installGroupFacts: options.installGroupFacts ?? null,
+    now,
+    dailyCaps: createAllowanceState(options.dorkHome, now),
   };
+  state = s;
 
   const intervalMs = options.flushIntervalMs ?? USAGE_FLUSH_INTERVAL_MS;
   const tick = (): void => {
@@ -199,10 +243,24 @@ function liveConsent(s: ReporterState): boolean {
   }
 }
 
-/** Read the account-link state; a reader that throws counts as not linked. */
-function analyticsLinked(s: ReporterState): boolean {
+/**
+ * Whether this batch may join a person: the account link and its opt-in hold
+ * now, AND the id being sent is the one an account link carried (DOR-5723). A
+ * computer linked while usage was off sent no id, so dorkos.ai never joined it;
+ * its events stay anonymous until a fresh link sends the id. So do a computer's
+ * events after the owner turned the account link back on in Settings, until
+ * the next link. A reader that throws counts as not linked.
+ *
+ * @param s - The reporter's state.
+ * @param distinctId - The usage-data id this batch goes out under.
+ */
+async function analyticsLinked(s: ReporterState, distinctId: string): Promise<boolean> {
   try {
-    return s.isAnalyticsLinkedToAccount();
+    return (
+      s.isAnalyticsLinkedToAccount() &&
+      (await telemetryIdLinkedAs(s.dorkHome, distinctId)) &&
+      !(await accountLinkHeldUntilNextLink(s.dorkHome))
+    );
   } catch {
     return false;
   }
@@ -215,14 +273,16 @@ function analyticsLinked(s: ReporterState): boolean {
  * synchronous: it only validates and appends.
  *
  * @param input - The `{ event, properties }` half; the envelope is filled at flush.
+ * @returns Whether the event was queued. A caller that records "sent today"
+ *   records it only then, so a dropped event is tried again later.
  */
-export function reportUsageEvent(input: TelemetryEventInput): void {
-  if (!state || !liveConsent(state)) return;
+export function reportUsageEvent(input: TelemetryEventInput): boolean {
+  if (!state || !liveConsent(state)) return false;
   // Defensive: the registry is the source of truth even though the input is
   // typed. A malformed event is dropped, never sent.
   const parsed = TelemetryEventInputSchema.safeParse(input);
-  if (!parsed.success) return;
-  if (!admitUsageEvent(state.dailyCaps, parsed.data.event)) return;
+  if (!parsed.success) return false;
+  if (!admitUsageEvent(state.dailyCaps, parsed.data.event)) return false;
 
   state.queue.push({ input: parsed.data, timestamp: new Date().toISOString() });
   // Bound the queue: drop the oldest overflow so a wedged endpoint can't grow
@@ -230,6 +290,7 @@ export function reportUsageEvent(input: TelemetryEventInput): void {
   if (state.queue.length > USAGE_QUEUE_MAX) {
     state.queue.splice(0, state.queue.length - USAGE_QUEUE_MAX);
   }
+  return true;
 }
 
 /**
@@ -251,28 +312,38 @@ export async function flushUsageEvents(): Promise<void> {
     return;
   }
   s.flushing = true;
+  const generation = s.idGeneration;
   try {
     const drained = s.queue.splice(0, USAGE_BATCH_MAX);
 
-    // Resolve the anonymous instance id once and cache it.
+    // Resolve the usage-data id once and cache it until it changes.
     if (s.instanceId == null) {
       try {
-        s.instanceId = await getOrCreateInstanceId(s.dorkHome);
+        const id = await getOrCreateTelemetryId(s.dorkHome);
+        // Cache it only if it didn't change while reading, so a stale id never sticks.
+        if (s.idGeneration === generation) s.instanceId = id;
       } catch {
         // Can't identify the install — drop this batch; a later flush retries.
         return;
       }
     }
+    // The id changed mid-flush: this batch was queued under the old one.
+    const distinctId = s.instanceId;
+    if (s.idGeneration !== generation || distinctId == null) return;
 
     // Read at send time, so linking or unlinking mid-run takes effect on the
-    // next flush. Anonymous unless the account link and its opt-in both hold.
-    const anonymous = !analyticsLinked(s);
-    const events: TelemetryEvent[] = [];
+    // next flush. Anonymous unless the account link, its opt-in and the linked
+    // id all hold; linked, each event names this install's group (DOR-5009).
+    // The one gate for `$process_person_profile`, `$groups` and `$groupidentify`.
+    const anonymous = !(await analyticsLinked(s, distinctId));
+    if (s.idGeneration !== generation) return;
+    const groupKey = anonymous ? null : distinctId;
+    const events: Array<TelemetryEvent | InstallGroupIdentifyEvent> = [];
     for (const item of drained) {
       const candidate = {
         event: item.input.event,
-        properties: sendTimeProperties(item.input, anonymous),
-        distinctId: s.instanceId,
+        properties: sendTimeProperties(item.input, groupKey),
+        distinctId,
         timestamp: item.timestamp,
         dorkosVersion: s.dorkosVersion,
       };
@@ -284,7 +355,15 @@ export async function flushUsageEvents(): Promise<void> {
     }
     if (events.length === 0) return;
 
-    await s.deliver('events', events);
+    const identify = groupKey === null ? null : groupIdentifyIfDue(s, groupKey);
+    if (identify) events.push(identify.event);
+
+    if (s.idGeneration !== generation) return;
+    // Tracked, so a forget waits for it before asking dorkos.ai to delete.
+    await trackTelemetrySend(s.deliver('events', events));
+    // A change during the send cleared the memo for the new id; keep it clear.
+    if (identify && s.idGeneration === generation)
+      markGroupIdentified(funnelStatePath(s.dorkHome), identify.facts, identify.at);
   } catch {
     // Telemetry must never fail user operations.
   } finally {
@@ -293,16 +372,42 @@ export async function flushUsageEvents(): Promise<void> {
 }
 
 /**
- * An event's properties as they leave. Anonymous: `$process_person_profile:
- * false`. Linked: unchanged, except `workspace_snapshot`, which also sets its
- * own bucket values on the person (DOR-5072) and nothing else.
+ * An event's properties as they leave. Anonymous (`groupKey` null):
+ * `$process_person_profile: false`. Linked: `$groups` naming this install
+ * (DOR-5009), and for `workspace_snapshot` also its own bucket values on the
+ * person (DOR-5072), nothing else.
  */
-function sendTimeProperties(input: TelemetryEventInput, anonymous: boolean) {
-  if (anonymous) return { ...input.properties, $process_person_profile: false as const };
+function sendTimeProperties(input: TelemetryEventInput, groupKey: string | null) {
+  if (groupKey === null) return { ...input.properties, $process_person_profile: false as const };
+  const $groups = { install: groupKey };
   if (input.event === 'workspace_snapshot') {
-    return { ...input.properties, $set: workspaceSnapshotPersonSet(input.properties) };
+    return { ...input.properties, $groups, $set: workspaceSnapshotPersonSet(input.properties) };
   }
-  return input.properties;
+  return { ...input.properties, $groups };
+}
+
+/**
+ * The checked `$groupidentify` to send with this linked batch, with the facts
+ * and time to record once it is handed on, or `null` when none is due or the
+ * facts cannot be read. Never throws.
+ */
+function groupIdentifyIfDue(s: ReporterState, instanceId: string) {
+  if (!s.installGroupFacts) return null;
+  try {
+    const facts = s.installGroupFacts();
+    const at = s.now();
+    const candidate = dueGroupIdentify({
+      statePath: funnelStatePath(s.dorkHome),
+      instanceId,
+      facts,
+      dorkosVersion: s.dorkosVersion,
+      now: at,
+    });
+    const event = candidate && checkTelemetryPayload(GROUP_IDENTIFY_EVENT, candidate);
+    return event ? { event, facts, at } : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -318,5 +423,6 @@ export async function shutdownUsageReporter(): Promise<void> {
     state.timer = null;
   }
   await flushUsageEvents();
+  state?.stopIdListener();
   state = null;
 }

@@ -2,7 +2,7 @@
 id: 261031-204856
 title: security-gate becomes a required workflow from main, so a security-path PR cannot merge past a stale Security label
 kind: hygiene
-status: proposed
+status: reverted
 actor: agent
 gates:
   - wf.security-gate.security-gate
@@ -59,3 +59,5 @@ Revert (ledger entry, then the org rule) if, in any 7-day window,
 `gate.wf.security-gate.security-gate.ejections_caused` minus `real_catches` is
 above 1: the gate is then ejecting reviewed PRs and lowering `queue-green`
 rather than stopping unreviewed ones.
+
+Retired 2026-12-19 with the workflow it changed (ledger 261219-225240): pr-gates is Security's only check.

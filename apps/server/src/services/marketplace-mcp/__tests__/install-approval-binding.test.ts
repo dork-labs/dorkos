@@ -131,6 +131,12 @@ describe('a marketplace install approval binds the commands it disclosed', () =>
       resolveLatest: async () => {
         throw new Error('not used');
       },
+      previewRevert: async () => {
+        throw new Error('not used');
+      },
+      revert: async () => {
+        throw new Error('not used');
+      },
     };
 
     approvals = new ApprovalService(createTestDb());

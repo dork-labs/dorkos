@@ -39,7 +39,7 @@ export function BanDialog({
         </span>
       </div>
       <div className="row justify-end gap-2">
-        <Button variant="outline" onClick={onClose}>
+        <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
         <Button
@@ -70,10 +70,10 @@ export function LiftBanDialog({
     <FocusDialog title={`Lift the ban on ${name}?`} onClose={onClose}>
       <p>They can join again. Nothing they had comes back.</p>
       <div className="row justify-end gap-2">
-        <Button variant="outline" onClick={onClose}>
+        <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button variant="default" disabled={busy} onClick={onLift}>
+        <Button variant="primary" disabled={busy} onClick={onLift}>
           Lift ban
         </Button>
       </div>

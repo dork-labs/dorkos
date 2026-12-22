@@ -75,10 +75,10 @@ export function TelemetryConsentMoment() {
         {/* Equal weight (DOR-4999): both outline, both the same size, as on the
             choice card. A filled "yes" beside an outline "no" leans on the answer. */}
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <Button variant="outline" size="sm" onClick={decline} disabled={updateConfig.isPending}>
+          <Button variant="secondary" size="sm" onClick={decline} disabled={updateConfig.isPending}>
             Don’t share
           </Button>
-          <Button variant="outline" size="sm" onClick={share} disabled={updateConfig.isPending}>
+          <Button variant="secondary" size="sm" onClick={share} disabled={updateConfig.isPending}>
             Share anonymously
           </Button>
         </div>

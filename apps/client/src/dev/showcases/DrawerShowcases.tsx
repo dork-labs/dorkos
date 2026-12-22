@@ -25,7 +25,7 @@ export function DrawerShowcases() {
         <ShowcaseDemo>
           <Drawer>
             <DrawerTrigger asChild>
-              <Button variant="outline">Open Drawer</Button>
+              <Button variant="secondary">Open Drawer</Button>
             </DrawerTrigger>
             <DrawerContent>
               <DrawerHeader>
@@ -37,7 +37,7 @@ export function DrawerShowcases() {
               </div>
               <DrawerFooter>
                 <DrawerClose asChild>
-                  <Button variant="outline">Cancel</Button>
+                  <Button variant="secondary">Cancel</Button>
                 </DrawerClose>
                 <DrawerClose asChild>
                   <Button>Save</Button>
@@ -51,7 +51,7 @@ export function DrawerShowcases() {
         <ShowcaseDemo>
           <Drawer>
             <DrawerTrigger asChild>
-              <Button variant="outline">Open Scrollable Drawer</Button>
+              <Button variant="secondary">Open Scrollable Drawer</Button>
             </DrawerTrigger>
             <DrawerContent>
               <DrawerHeader>
@@ -72,7 +72,7 @@ export function DrawerShowcases() {
               </div>
               <DrawerFooter>
                 <DrawerClose asChild>
-                  <Button variant="outline">Close</Button>
+                  <Button variant="secondary">Close</Button>
                 </DrawerClose>
               </DrawerFooter>
             </DrawerContent>

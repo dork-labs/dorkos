@@ -129,6 +129,8 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> 
   ['telemetry.add_destination', 'front-door'],
   ['telemetry.update_destination', 'front-door'],
   ['telemetry.set_built_in_destination', 'front-door'],
+  // Turning a stored "no" to linking usage data back on (DOR-5723).
+  ['telemetry.set_account_link', 'front-door'],
   ['connectors.let_agent_back_in', 'front-door'],
   ['connectors.answer_agent_request', 'front-door'],
   ['connectors.start_agent_request_sign_in', 'front-door'],
@@ -137,6 +139,8 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> 
   // Making a program, and giving one more (DOR-5313, Security t1j round 2).
   ['program.create', 'front-door'],
   ['program.update', 'front-door'],
+  // A person's undo of a package update: it changes which code runs here (DOR-4852).
+  ['marketplace.revert_update', 'front-door'],
   // Removing a chat connection, and widening a chat route (A1 ruling R6, DOR-4978).
   ['relay.remove_connection', 'front-door'],
   ['relay.widen_binding', 'front-door'],

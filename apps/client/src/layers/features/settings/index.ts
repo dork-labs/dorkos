@@ -17,6 +17,7 @@ export { SleepSettings } from './ui/tools/SleepSettings';
 export { NetworkSection } from './ui/network/NetworkSection';
 // Shown in the Dev Playground with its Advanced section in every state (DOR-5000).
 export { PrivacyTab } from './ui/PrivacyTab';
+export { ForgetInstallCard } from './ui/privacy/ForgetInstallCard';
 export { AdvancedTelemetrySection } from './ui/privacy/AdvancedTelemetrySection';
 export { AddDestinationForm } from './ui/privacy/AddDestinationForm';
 export { TerminalCommandTab } from './ui/terminal-command/TerminalCommandTab';

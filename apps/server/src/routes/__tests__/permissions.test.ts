@@ -4,7 +4,7 @@
  * holder of an approval token, and with login on so is a per-user API key. Only
  * a person changes what agents may do.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import type { Server } from 'node:http';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
@@ -13,6 +13,14 @@ import { APPROVAL_TOKEN_HEADER } from '../../services/core/capabilities/index.js
 import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
 import { createPermissionsRoutes } from '../permissions.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { markIngress } from '../../services/core/remote/ingress-mark.js';
+import {
+  addTrustedSource,
+  configTrustedSourceStore,
+  listTrustedSources,
+  setTrustedSourceWrites,
+} from '../../services/core/permissions/trusted-source-writes.js';
+import { personWriter } from '../../services/core/permissions/permission-history.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import {
   permissionViewsDomain,
@@ -308,6 +316,140 @@ describe('permission routes', () => {
           state: 'blocked',
         },
       ]);
+    });
+  });
+});
+
+// Spec `fewer-asks` §7.2, §10 item 5: only a person adds or removes a trusted source, through
+// the same bars. Adding one loosens what marks a turn, so it is refused from the network.
+describe('trusted-source routes', () => {
+  const ENTRY = { kind: 'host', host: 'docs.example.com' } as const;
+  const LOCAL = personWriter('local-trust');
+
+  const target = swappableServer();
+  afterEach(() => setTrustedSourceWrites(undefined));
+
+  /** The real routes behind the `/api` chain, over an in-memory world and config section. */
+  function build(
+    options: {
+      loginEnabled?: boolean;
+      agentIdentity?: boolean;
+      user?: { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string };
+    } = {}
+  ) {
+    const world = createPermissionWorld({ preset: 'trusted', agents: TWO_AGENTS });
+    let section: Record<string, unknown> = { preset: 'trusted' };
+    setTrustedSourceWrites({
+      store: configTrustedSourceStore({
+        get: () => section,
+        set: (_key, value) => {
+          section = value as Record<string, unknown>;
+        },
+      }),
+      activity: world.activity,
+    });
+    const built = honoGroupListener(
+      {
+        path: '/api',
+        routes: createPermissionsRoutes({
+          permissions: world.service,
+          isLoginEnabled: () => options.loginEnabled === true,
+        }),
+      },
+      {
+        before: async (c, next) => {
+          if (options.agentIdentity) c.set('agentIdentity', DORKBOT);
+          if (options.user) c.set('user', options.user);
+          if (c.req.header('x-test-via') === 'lan') {
+            markIngress(c.env.incoming, 'lan');
+            c.set('user', { userId: 'owner', credential: 'cookie' });
+          }
+          await next();
+        },
+      }
+    );
+    return { app: target.mount(built) as Server, world };
+  }
+
+  const add = (app: Server, headers: Record<string, string> = {}) => {
+    const req = request(app).post('/api/permissions/trusted-sources');
+    for (const [k, v] of Object.entries(headers)) req.set(k, v);
+    return req.send({ entry: ENTRY });
+  };
+
+  describe('who may change them', () => {
+    it.each([
+      [
+        'an agent presenting its header, even unresolved',
+        {},
+        { [AGENT_IDENTITY_HEADER]: 'dork_unverifiable' },
+      ],
+      ['a resolved agent identity', { agentIdentity: true }, {}],
+      ['the holder of an approval token', {}, { [APPROVAL_TOKEN_HEADER]: 'tok' }],
+      [
+        'a per-user API key, with login on',
+        {
+          loginEnabled: true,
+          user: { userId: 'user_program', credential: 'api-key' as const, credentialId: 'key-1' },
+        },
+        {},
+      ],
+    ])('refuses %s, adding or removing', async (_who, options, headers) => {
+      const { app } = build(options);
+      const seeded = await addTrustedSource({ kind: 'host', host: 'other.example.com' }, LOCAL);
+      const id = seeded.trustedSources[0]!.id;
+
+      const added = await add(app, headers);
+      expect(added.status).toBe(403);
+      expect(added.body.code).toBe('person_only');
+      const removal = request(app).delete(`/api/permissions/trusted-sources/${id}`);
+      for (const [k, v] of Object.entries(headers)) removal.set(k, v);
+      const removed = await removal;
+      expect(removed.status).toBe(403);
+      expect(removed.body.code).toBe('person_only');
+
+      expect(listTrustedSources()).toEqual(seeded.trustedSources);
+    });
+
+    it('lets a person at this computer add one and remove it, each with a history line', async () => {
+      const { app, world } = build();
+      const added = await add(app);
+      expect(added.status).toBe(200);
+      expect(added.body.changes).toHaveLength(1);
+      const id = added.body.trustedSources[0].id as string;
+      expect(listTrustedSources().map((entry) => entry.id)).toEqual([id]);
+
+      const removed = await request(app).delete(`/api/permissions/trusted-sources/${id}`);
+      expect(removed.status).toBe(200);
+      expect(removed.body.trustedSources).toEqual([]);
+      expect(world.events.map((event) => event.actorLabel)).toEqual([
+        'Someone on this computer',
+        'Someone on this computer',
+      ]);
+    });
+
+    it('refuses adding one from the network, and lets a removal from there through', async () => {
+      const { app, world } = build();
+      const fromLan = await add(app, { 'x-test-via': 'lan' });
+      expect(fromLan.status).toBe(403);
+      expect(fromLan.body.code).toBe('not_from_network');
+      expect(world.events).toEqual([]);
+
+      const id = (await add(app)).body.trustedSources[0].id as string;
+      const removed = await request(app)
+        .delete(`/api/permissions/trusted-sources/${id}`)
+        .set('x-test-via', 'lan');
+      expect(removed.status).toBe(200);
+    });
+
+    it('refuses a place no entry can name, and an id it does not hold', async () => {
+      const { app } = build();
+      const odd = await request(app)
+        .post('/api/permissions/trusted-sources')
+        .send({ entry: { kind: 'author', name: 'someone' } });
+      expect(odd.status).toBe(400);
+      const missing = await request(app).delete('/api/permissions/trusted-sources/ts_doesnotexist');
+      expect(missing.status).toBe(404);
     });
   });
 });

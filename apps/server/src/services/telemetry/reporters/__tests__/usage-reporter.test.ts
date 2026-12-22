@@ -5,17 +5,23 @@
  * folds channel flag + env kill switch + the captured Tier 1 notice gate into
  * that one boolean — see `decideTier1Boot`), the batch-and-flush behavior,
  * graceful-shutdown flush, and a no-PII assertion on the exact batch.
- * `getOrCreateInstanceId` is mocked so no disk is touched; a dispatcher double
+ * `getOrCreateTelemetryId` is mocked so no disk is touched; a dispatcher double
  * captures what is handed on (the dispatcher has its own tests).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { mockGetOrCreateInstanceId } = vi.hoisted(() => ({
-  mockGetOrCreateInstanceId: vi.fn(),
+const { mockGetOrCreateTelemetryId } = vi.hoisted(() => ({
+  mockGetOrCreateTelemetryId: vi.fn(),
 }));
 
-vi.mock('../../../../lib/instance-id.js', () => ({
-  getOrCreateInstanceId: mockGetOrCreateInstanceId,
+vi.mock('../../../../lib/identity/telemetry-id.js', () => ({
+  getOrCreateTelemetryId: mockGetOrCreateTelemetryId,
+  // Every install here was linked with its id sent; install-group.test.ts
+  // covers a link that sent none (DOR-5723).
+  telemetryIdLinkedAs: async () => true,
+  accountLinkHeldUntilNextLink: async () => false,
+  onTelemetryIdChange: () => () => {},
+  trackTelemetrySend: <T>(send: Promise<T>) => send,
 }));
 
 import {
@@ -45,7 +51,7 @@ function baseOptions(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   deliver = vi.fn<DeliverTelemetry>().mockResolvedValue(undefined);
-  mockGetOrCreateInstanceId.mockResolvedValue(INSTANCE_ID);
+  mockGetOrCreateTelemetryId.mockResolvedValue(INSTANCE_ID);
 });
 
 afterEach(async () => {

@@ -1,6 +1,16 @@
+import { COUNT_BUCKETS, DURATION_BUCKETS } from '@dorkos/shared/telemetry-snapshot';
 import { getTableColumns, getTableName } from 'drizzle-orm';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
+
+import { STORED_COUNT_RANGES, STORED_DURATION_RANGES } from '../telemetry-schema';
+
+describe('the stored telemetry ranges (DOR-5655)', () => {
+  it('allow exactly the ranges the app sends', () => {
+    expect([...STORED_COUNT_RANGES]).toEqual([...COUNT_BUCKETS]);
+    expect([...STORED_DURATION_RANGES]).toEqual([...DURATION_BUCKETS]);
+  });
+});
 
 import {
   account,
@@ -51,7 +61,7 @@ describe('marketplaceInstallEvents schema', () => {
       'marketplace',
       'type',
       'outcome',
-      'durationMs',
+      'duration',
       'errorCode',
       'installId',
       'dorkosVersion',
@@ -79,7 +89,7 @@ describe('marketplaceInstallEvents schema', () => {
 
   it('exposes the underlying snake_case column names', () => {
     expect(marketplaceInstallEvents.packageName.name).toBe('package_name');
-    expect(marketplaceInstallEvents.durationMs.name).toBe('duration_ms');
+    expect(marketplaceInstallEvents.duration.name).toBe('duration');
     expect(marketplaceInstallEvents.errorCode.name).toBe('error_code');
     expect(marketplaceInstallEvents.installId.name).toBe('install_id');
     expect(marketplaceInstallEvents.dorkosVersion.name).toBe('dorkos_version');
@@ -92,7 +102,7 @@ describe('marketplaceInstallEvents schema', () => {
     expect(marketplaceInstallEvents.marketplace.notNull).toBe(true);
     expect(marketplaceInstallEvents.type.notNull).toBe(true);
     expect(marketplaceInstallEvents.outcome.notNull).toBe(true);
-    expect(marketplaceInstallEvents.durationMs.notNull).toBe(true);
+    expect(marketplaceInstallEvents.duration.notNull).toBe(true);
     expect(marketplaceInstallEvents.installId.notNull).toBe(true);
     expect(marketplaceInstallEvents.dorkosVersion.notNull).toBe(true);
     expect(marketplaceInstallEvents.sourceType.notNull).toBe(true);
@@ -111,7 +121,7 @@ describe('marketplaceInstallEvents schema', () => {
       marketplace: 'dorkos-community',
       type: 'agent',
       outcome: 'success',
-      durationMs: 1234,
+      duration: '1-5s',
       installId: '00000000-0000-0000-0000-000000000000',
       dorkosVersion: '0.4.2',
       sourceType: 'github',
@@ -137,7 +147,7 @@ describe('marketplaceInstallEvents schema', () => {
       marketplace: 'dorkos-community',
       type: 'agent',
       outcome: 'success',
-      durationMs: 1234,
+      duration: '1-5s',
       errorCode: null,
       installId: '00000000-0000-0000-0000-000000000000',
       dorkosVersion: '0.4.2',
@@ -236,9 +246,9 @@ describe('instanceHeartbeats schema', () => {
       runtimesConfigured: ['claude-code'],
       tunnelEnabled: false,
       cloudLinked: false,
-      countAgents: 0,
-      countTasks: 0,
-      countRelayAdapters: 0,
+      countAgents: '0',
+      countTasks: '0',
+      countRelayAdapters: '0',
     };
     expect(row.instanceId).toBe('00000000-0000-0000-0000-000000000000');
 

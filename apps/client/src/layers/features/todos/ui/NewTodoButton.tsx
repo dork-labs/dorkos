@@ -15,7 +15,7 @@ export function NewTodoButton() {
   const isMobile = useIsMobile();
   return (
     <Button
-      variant="outline"
+      variant="secondary"
       size="xs"
       onClick={openNewTodo}
       aria-label={isMobile ? 'New to-do' : undefined}

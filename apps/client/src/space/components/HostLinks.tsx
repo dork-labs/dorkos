@@ -71,17 +71,17 @@ export function HostLinksPanel({ communityId }: { communityId: string }) {
       <p className="small muted">The person who runs this server sets these.</p>
       <div className="row flex-wrap gap-2">
         {termsUrl && (
-          <HostLink buttonVariant="outline" href={termsUrl}>
+          <HostLink buttonVariant="secondary" href={termsUrl}>
             Terms <ExternalLink size={14} aria-hidden="true" />
           </HostLink>
         )}
         {privacyUrl && (
-          <HostLink buttonVariant="outline" href={privacyUrl}>
+          <HostLink buttonVariant="secondary" href={privacyUrl}>
             Privacy <ExternalLink size={14} aria-hidden="true" />
           </HostLink>
         )}
         {report && (
-          <HostLink buttonVariant="outline" href={report}>
+          <HostLink buttonVariant="secondary" href={report}>
             Report a problem <ExternalLink size={14} aria-hidden="true" />
           </HostLink>
         )}

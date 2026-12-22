@@ -152,7 +152,7 @@ export function ManagedMcpServerCard({
         <>
           {showSignIn && (
             <Button
-              variant="default"
+              variant="primary"
               size="sm"
               onClick={() => signin.start()}
               disabled={busy || startingSignIn}
@@ -165,7 +165,7 @@ export function ManagedMcpServerCard({
           )}
           {!showSignIn && primary === 'try-again' && (
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => onTest(server.name)}
               disabled={testing || busy}
@@ -178,7 +178,7 @@ export function ManagedMcpServerCard({
           )}
           {!showSignIn && primary === 'test' && (
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => onTest(server.name)}
               disabled={testing || busy}

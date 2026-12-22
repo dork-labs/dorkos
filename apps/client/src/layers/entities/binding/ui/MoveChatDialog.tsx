@@ -114,7 +114,7 @@ function MoveChatDialogBody({
         </p>
       </ResponsiveDialogBody>
       <ResponsiveDialogFooter>
-        <Button variant="outline" onClick={onClose} disabled={move.isPending}>
+        <Button variant="secondary" onClick={onClose} disabled={move.isPending}>
           Leave it
         </Button>
         <Button

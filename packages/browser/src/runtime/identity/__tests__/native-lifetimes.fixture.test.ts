@@ -16,7 +16,6 @@ import {
 } from '../native-observation.js';
 
 // Explicit private-fixture input only. This never activates an identity mode.
-// eslint-disable-next-line no-restricted-syntax -- This private fixture has no app env dependency.
 const runtimeInput = process.env.DORKOS_BROWSER_IDENTITY_RUNTIME;
 const retainedServers = new Set<https.Server>();
 const retainedServerCloses = new Map<https.Server, Promise<void>>();

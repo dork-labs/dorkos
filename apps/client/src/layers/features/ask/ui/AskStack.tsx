@@ -103,7 +103,7 @@ export function AskStack({
         </Button>
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           data-slot="ask-deny-all"
           disabled={isAnswering}
           onClick={onDenyAll}

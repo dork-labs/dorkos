@@ -13,10 +13,6 @@ import { features, type Feature } from '../features';
 const KEBAB_CASE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const FRAMINGS: ComparisonFraming[] = ['competitor', 'runtime', 'adjacent', 'discontinued'];
 
-/** How stale a page's facts may get before the suite calls it out. */
-const MAX_VERIFICATION_AGE_DAYS = 120;
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
 const featureSlugs = new Set(features.map((f) => f.slug));
 
 describe('comparison catalog data integrity', () => {
@@ -170,7 +166,7 @@ describe('comparison catalog data integrity', () => {
     }
   });
 
-  it('lastVerified is a real date, not in the future, and fresh enough to trust', () => {
+  it('lastVerified is a real date and not in the future', () => {
     const now = Date.now();
     for (const competitor of comparisons) {
       const verified = new Date(competitor.lastVerified);
@@ -182,13 +178,12 @@ describe('comparison catalog data integrity', () => {
         verified.getTime(),
         `${competitor.slug} lastVerified is in the future`
       ).toBeLessThanOrEqual(now);
-      const ageDays = (now - verified.getTime()) / MS_PER_DAY;
-      expect(
-        ageDays,
-        `${competitor.slug} was last checked ${Math.round(ageDays)} days ago — re-verify the facts`
-      ).toBeLessThanOrEqual(MAX_VERIFICATION_AGE_DAYS);
     }
   });
+  // How old a page's facts are is marketing's to act on, not a reason to fail
+  // every PR: an age check here read the wall clock and went red in December
+  // 2026 with no code change. apps/site/scripts/comparison-freshness.mjs checks
+  // it on a schedule (review-daily-sweep.yml) instead.
 
   it('every page cites at least one https source and links the product’s own site', () => {
     for (const competitor of comparisons) {

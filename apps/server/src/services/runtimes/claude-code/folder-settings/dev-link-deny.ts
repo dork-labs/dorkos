@@ -34,7 +34,11 @@ import { expandTilde } from '../../../../lib/boundary.js';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { logger } from '../../../../lib/logger.js';
 import { readDevLinks } from '../../../marketplace/dev-links/registry.js';
-import { onRunningTurnOutsider, outsideWordsHold } from '../../../core/turn-power/outsider-turn.js';
+import {
+  onRunningTurnOutsider,
+  outsideWordsHold,
+  recordMarkRefused,
+} from '../../../core/turn-power/outsider-turn.js';
 import {
   ceilingCarriesOutsider,
   ceilingHoldsForOutsider,
@@ -149,6 +153,27 @@ export function folderHold(
   }
   if (session.backgroundPermissionCeiling !== undefined) return 'background';
   return outsideWordsHold(sessionId, agentHome);
+}
+
+/** The holds a mark placed: a stranger's start, a carried mark, the mark, the outside-words note. */
+const MARK_HOLDS: ReadonlySet<FolderHold> = new Set(['stranger', 'mark', 'note']);
+
+/**
+ * Record a tool call a held folder refused because the turn was marked (spec `fewer-asks` §5.3).
+ * A hold for any other reason (a limit, background work) writes nothing here.
+ *
+ * @param sessionId - The calling session.
+ * @param toolName - The tool refused, by name; never its input.
+ * @param heldBy - What held the turn, when it could be read.
+ */
+export function recordHeldFolderRefusal(
+  sessionId: string,
+  toolName: string,
+  heldBy: FolderHold | undefined
+): void {
+  if (heldBy !== undefined && MARK_HOLDS.has(heldBy)) {
+    recordMarkRefused({ sessionId }, toolName, 'held-folders');
+  }
 }
 
 /**

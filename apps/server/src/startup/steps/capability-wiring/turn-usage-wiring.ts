@@ -18,7 +18,10 @@ import {
   setChatStopRecord,
   type ChatStopRecord,
 } from '../../../services/conversations/chat-messages/sending/recorded-stop.js';
-import { turnReadOutsideWords } from '../../../services/core/turn-power/outsider-turn.js';
+import {
+  recordMarkRefused,
+  turnReadOutsideWords,
+} from '../../../services/core/turn-power/outsider-turn.js';
 import { chatKeyOf } from '../../../services/session/turn-port/index.js';
 import { setDorkosToolTest } from '../../../services/session/turn-port/usage/run-usage.js';
 
@@ -40,7 +43,10 @@ const CHAT_STOP_RECORD: ChatStopRecord = {
 export function wireTurnUsage(): void {
   setDorkosToolTest(isDorkosTool);
   setChatStopRecord(CHAT_STOP_RECORD);
-  setTurnUsageOutsideWordsCheck((sessionId, agentPath) =>
-    turnReadOutsideWords(sessionId, agentPath)
-  );
+  // The check is asked only where a yes refuses the read, so a yes is that refusal's row (§5.3).
+  setTurnUsageOutsideWordsCheck((sessionId, agentPath) => {
+    const marked = turnReadOutsideWords(sessionId, agentPath);
+    if (marked) recordMarkRefused({ sessionId, agentPath }, 'runs.turn_usage', 'turn-usage');
+    return marked;
+  });
 }

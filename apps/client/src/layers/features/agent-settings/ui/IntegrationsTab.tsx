@@ -285,7 +285,7 @@ export function IntegrationsTab({ agent }: IntegrationsTabProps) {
               Turn them on in Connections to reach this agent from chat.
             </p>
           </div>
-          <Button variant="outline" size="sm" onClick={() => openConnections()}>
+          <Button variant="secondary" size="sm" onClick={() => openConnections()}>
             Open Connections
           </Button>
         </div>
@@ -306,7 +306,7 @@ export function IntegrationsTab({ agent }: IntegrationsTabProps) {
               Add Telegram, Slack or a webhook, then connect it here.
             </p>
           </div>
-          <Button variant="outline" size="sm" onClick={() => openConnections()}>
+          <Button variant="secondary" size="sm" onClick={() => openConnections()}>
             Add a connection
           </Button>
         </div>

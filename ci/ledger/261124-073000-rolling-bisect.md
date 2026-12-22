@@ -5,9 +5,9 @@ kind: hygiene
 status: proposed
 actor: agent
 gates:
-  - wf.rolling-bisect.next
-  - wf.rolling-bisect.report
-  - wf.rolling-bisect.revert
+  - wf.ci-rolling-bisect.next
+  - wf.ci-rolling-bisect.report
+  - wf.ci-rolling-bisect.revert
 prs: []
 ratchet-release: []
 field-changes: []

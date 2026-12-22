@@ -34,6 +34,7 @@ import { checkInstalledUpdates, scanUpdateView } from '../flows/update-installed
 import { readUpdateNotices } from '../update-notices/update-notices.js';
 import { computeProvides, scanInstallationsAcrossScopes } from '../installed-scanner.js';
 import { withIntegrity } from '../lib/integrity/verify-install.js';
+import { withUndoOffers } from '../previous/undo-offer.js';
 import { describeLastFetch } from '../sources/source-listing.js';
 import {
   AggregatedPackageSchema,
@@ -273,7 +274,8 @@ const marketplaceListInstallationsCapability = defineCapability({
       const page = pageInListOrder(packages, (row) => row.installPath, options);
       // Verification hashes every shipped file, so it is asked for (DOR-2197),
       // and only for the page.
-      const listed = verify === 'true' ? await withIntegrity(page.items) : page.items;
+      const offered = await withUndoOffers(market.dorkHome, page.items);
+      const listed = verify === 'true' ? await withIntegrity(offered) : offered;
       return { packages: listed.map(readable), nextCursor: page.nextCursor };
     });
   },

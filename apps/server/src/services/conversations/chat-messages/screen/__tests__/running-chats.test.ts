@@ -10,17 +10,11 @@ import {
   type SessionVisibility,
 } from '../../../../record/audit/session-visibility.js';
 import { OWNER_READER, type AuditReader } from '../../../../record/audit/visibility.js';
-import {
-  listRunningChats,
-  runningChatsHandOutsideWords,
-  type RunningChatSources,
-} from '../running-chats.js';
+import { listRunningChats, type RunningChatSources } from '../running-chats.js';
 import {
   backgroundWorkOf,
   countBackgroundWorkIn,
 } from '../../../../session/running-chats/background-work.js';
-import { markRunningTurnOutsider } from '../../../../core/turn-power/turn-levels.js';
-import { resetLiveOutsiderTurns } from '../../../../core/turn-power/live-outsider-turns.js';
 
 const AGENT_READER: AuditReader = { kind: 'agent', accountId: 'unidentified' };
 
@@ -338,50 +332,5 @@ describe('countBackgroundWorkIn', () => {
       { sessionId: 'elsewhere', cwd: '/keep/cloud', status: with2 },
     ]);
     expect(count).toBe(2);
-  });
-});
-
-describe('runningChatsHandOutsideWords (DOR-3969)', () => {
-  afterEach(() => resetLiveOutsiderTurns());
-
-  /** A list holding one chat under one agent. */
-  const listing = (id: string) =>
-    ({
-      total: 1,
-      agents: [
-        {
-          agentId: 'a-code',
-          name: 'code',
-          projectPath: '/keep/dorkos',
-          count: 1,
-          privateCount: 0,
-          chats: [
-            {
-              id,
-              title: 'Garden plan',
-              link: '',
-              state: 'running',
-              spinOff: false,
-              startedBy: null,
-            },
-          ],
-        },
-      ],
-      unassigned: { count: 0, privateCount: 0, chats: [] },
-    }) as never;
-
-  it('is true when a listed chat read outside words', () => {
-    markRunningTurnOutsider('outside-chat-1', '/keep/dorkos');
-    expect(runningChatsHandOutsideWords(listing('outside-chat-1'), false)).toBe(true);
-  });
-
-  it('is false for the same list read without titles, as a Never ask turn reads it', () => {
-    markRunningTurnOutsider('outside-chat-2', '/keep/dorkos');
-    expect(runningChatsHandOutsideWords(listing('outside-chat-2'), true)).toBe(false);
-    expect(runningChatsHandOutsideWords(listing('outside-chat-2'), false)).toBe(true);
-  });
-
-  it("is false when every listed chat holds only the team's words", () => {
-    expect(runningChatsHandOutsideWords(listing('clean-chat-1'), false)).toBe(false);
   });
 });

@@ -75,8 +75,13 @@ import { withRoomMarks } from './seat-carry.js';
 import { RoomSeatReports } from './seat-report.js';
 import { handoffOriginOf } from './handoff-origin.js';
 import { sharedFromIn } from './handoff-presentation.js';
-import { postForBusySeat, standInFor, type SeatStandInPort } from './seat-stand-in.js';
-import type { StandInResult } from './seat-stand-in.js';
+import {
+  postForBusySeat,
+  roomIsTeamOnly,
+  standInFor,
+  type SeatStandInPort,
+  type StandInResult,
+} from './seat-stand-in.js';
 
 /** The longest a hand-off waits for its room chat before it ends and says so. */
 export const HANDOFF_WAIT_MAX_MS = 60 * 60_000;
@@ -261,7 +266,7 @@ export class RoomHandoffs {
         () => handoffOriginOf(this.core, input.callerSessionId, author.id)
       );
       // Whether a busy room chat's draft may be posted for it, fixed now (DOR-4252).
-      handoff.standIn = standInFor(handoff, acceptedAt);
+      handoff.standIn = standInFor(this.core, handoff, acceptedAt);
       const ends = 'until' in handoff.standIn ? handoff.standIn.until : handoff.waitDeadlineAt;
       this.outcomes.noteWaiting(handoff.id, author.id, queued ? 'queued' : 'running', ends);
       return handoff;
@@ -460,6 +465,8 @@ export class RoomHandoffs {
     let result: AsideResult | null = null;
     let stood: HandoffOutcome | undefined;
     let waiting: HandoffWaiting = 'seat_busy';
+    // What the room chat was last told about the room (spec `fewer-asks` §8.1).
+    let promptedTeamOnly = false;
     const trace: HandoffTrace = {
       handoffId: handoff.id,
       roomId: handoff.roomId,
@@ -486,7 +493,7 @@ export class RoomHandoffs {
             stood = tried;
             break;
           }
-          waiting = 'room_moved';
+          waiting = 'outsideMember' in tried ? 'outside_member' : 'room_moved';
           this.outcomes.noteWaiting(handoff.id, handoff.authorId, waiting, deadline);
           continue;
         }
@@ -501,6 +508,7 @@ export class RoomHandoffs {
           room,
           latest
         );
+        promptedTeamOnly = roomIsTeamOnly(this.core, handoff.roomId);
         result = await this.core.triggers.askAside({
           room,
           handoffRecovery: true,
@@ -544,7 +552,8 @@ export class RoomHandoffs {
           prompt: seatPrompt(
             handoff,
             roomLabel(room, this.core.bridges),
-            sharedFromIn(this.core, handoff)
+            sharedFromIn(this.core, handoff),
+            promptedTeamOnly
           ),
           carried: initialCarry,
           prepareCarry: () => {
@@ -600,10 +609,12 @@ export class RoomHandoffs {
     const refused = stood?.posted === false ? stood.reason : undefined;
     const durable = this.core.store.handoffOutbox.readOwned(handoff.id, handoff.authorId);
     const room = this.core.store.getRoom(handoff.roomId);
+    // Not the mark's decline only if the room was team-only when prompted and still is.
+    const teamOnly = promptedTeamOnly && roomIsTeamOnly(this.core, handoff.roomId);
     const outcome: HandoffOutcome =
       durable?.state === 'posted' && durable.postedEntryId !== null
         ? { posted: true, entryId: durable.postedEntryId }
-        : { posted: false, reason: refused ?? declineReason(room, result) };
+        : { posted: false, reason: refused ?? declineReason(room, result, handoff, teamOnly) };
     if (!outcome.posted) logHandoffFailure(trace, result);
     this.outcomes.settle(
       handoff.id,
@@ -614,7 +625,7 @@ export class RoomHandoffs {
     );
     if (!outcome.posted) {
       // The status keeps the seat's reply; the notice that wakes the drafter never quotes it.
-      const text = this.terminalText(handoff, refused ?? noticeReason(room, result));
+      const text = this.terminalText(handoff, refused ?? noticeReason(room, result, teamOnly));
       if (durable?.state === 'queued')
         this.core.store.handoffOutbox.declineQueued(handoff.id, outcome.reason, text);
       else if (durable?.state !== 'posted')

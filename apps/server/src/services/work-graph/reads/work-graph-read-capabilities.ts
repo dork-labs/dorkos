@@ -122,13 +122,13 @@ function readableLineage(
   return { lineage, readable };
 }
 
-/** Mark the caller's turn when a listed chat's title may quote outside words (DOR-3969). */
+/** Pass on to the caller's turn where the listed chats' titles' words came from (DOR-3969). */
 function markIfTitlesHoldOutsideWords(
   ports: WorkGraphReadPorts,
   context: CapabilityInvocationContext | undefined,
   chatIds: readonly string[]
 ): void {
-  if (context && chatIds.some((id) => ports.holdsOutsideText(id))) ports.markOutside(context);
+  if (context) ports.markTitleSources(context, chatIds);
 }
 
 /**

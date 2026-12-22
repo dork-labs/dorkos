@@ -10,6 +10,8 @@ import path from 'node:path';
 
 const documents = new Map<string, { id: string; content: { type: string; url: string } }>();
 vi.mock('../../../canvas/index.js', () => ({
+  SESSION_AGENT_AUTHOR: 'agent',
+  withCanvasReadMark: (answer: object) => answer,
   sessionScope: (sessionId: string) => `session:${sessionId}`,
   canvasSourcePath: () => null,
   peekCanvasService: () => ({

@@ -48,7 +48,6 @@ import { recordPackageChange, type PackageVersionFacts } from '../lib/record-pac
 import { locateInstallRoot } from '../lib/locate-install.js';
 import { assertRunsOnThisDorkos, needsNewerDorkos } from '../lib/dorkos-compat.js';
 import {
-  hostOf,
   resolvedFromSourceKey,
   matchesRecordedKey,
   sourceKeyOfFetchable,
@@ -65,6 +64,10 @@ import { InstallDispatcher } from './install-dispatch.js';
 import type { OwnerConfirmedInstallContent } from './metadata.js';
 import { buildResolverInput, PackageStager } from './staging.js';
 import { InstallUpdater } from './update.js';
+import { isDeepStrictEqual } from 'node:util';
+import { DisclosureChangedError } from './errors.js';
+import { keptPreviousVersion, RevertRefusedError } from '../previous/revert-checks.js';
+import { keptVersionIsWhole, readKeptVersion } from '../previous/kept-version.js';
 
 /**
  * Active-Shape hooks the installer's {@link MarketplaceInstaller.update} path
@@ -144,6 +147,20 @@ export interface InstallerLike {
     confirmedContent?: OwnerConfirmedInstallContent
   ): Promise<InstallResult>;
   resolveLatest(req: InstallRequest, opts: ResolveLatestOptions): Promise<LatestResolution>;
+  /** What an undo of the installation's last approved update would put back (DOR-4852). */
+  previewRevert(req: InstallRequest): Promise<RevertPreview>;
+  /** Undo the installation's last approved update, held to its card (DOR-4852). */
+  revert(req: InstallRequest): Promise<InstallResult>;
+}
+
+/** What an undo would put back, for its card (DOR-4852). */
+export interface RevertPreview {
+  /** The earlier version it would reinstall. */
+  version: string;
+  /** Its kept files' content hash: what the card binds. */
+  contentHash: string;
+  /** What the earlier version runs and reaches. */
+  preview: PermissionPreview;
 }
 
 /** Options for {@link MarketplaceInstaller.preview}. */
@@ -174,7 +191,7 @@ export interface PreviewResult {
  * @param before - What the package's sidecar said before an update.
  */
 async function recordInstalled(
-  kind: 'installed' | 'updated',
+  kind: 'installed' | 'updated' | 'reverted',
   req: InstallRequest,
   result: InstallResult,
   logger: Pick<Logger, 'warn'>,
@@ -194,7 +211,7 @@ async function recordInstalled(
 
 /** {@link recordInstalled}'s body, which may throw. */
 async function recordInstalledUnguarded(
-  kind: 'installed' | 'updated',
+  kind: 'installed' | 'updated' | 'reverted',
   req: InstallRequest,
   result: InstallResult,
   before?: PackageVersionFacts | null
@@ -373,6 +390,97 @@ export class MarketplaceInstaller implements InstallerLike {
   }
 
   /**
+   * What an undo of the installation's last approved update would put back,
+   * read from its kept files, for the undo's card. Changes nothing, and never
+   * looks the package up again: the kept version carries its own source.
+   *
+   * @param req - The package's name and where it is installed (`installRoot`).
+   * @returns The earlier version, its content hash and its preview.
+   * @throws {RevertRefusedError} When there is nothing whole to go back to.
+   */
+  async previewRevert(req: InstallRequest): Promise<RevertPreview> {
+    const installRoot = await locateInstallRoot({
+      dorkHome: this.deps.dorkHome,
+      name: req.name,
+      projectPath: req.projectPath,
+      installRoot: req.installRoot,
+    });
+    if (installRoot === null) throw new RevertRefusedError(req.name, 'it is not installed');
+    const kept = await readKeptVersion(this.deps.dorkHome, installRoot, 'previous');
+    if (!kept || kept.facts.name !== req.name || !(await keptVersionIsWhole(kept))) {
+      throw new RevertRefusedError(req.name, 'there is no earlier version to go back to');
+    }
+    const staged = await this.stager.stageKept(kept);
+    const preview = await this.deps.previewBuilder.build(staged.packagePath, staged.manifest, {
+      projectPath: req.projectPath,
+    });
+    return { version: kept.facts.version, contentHash: kept.facts.contentHash, preview };
+  }
+
+  /**
+   * Undo an approved update (DOR-4852): reinstall the version it replaced,
+   * from the bytes kept when that version was approved, as an update on them,
+   * under the source it was first installed from. Under the install root's
+   * lock it reads the kept version again, refuses unless it is the one the
+   * card bound (`req.approvedContentHash`) and its files still hash to it,
+   * then runs the update path, which re-hashes them a last time before
+   * anything is removed. A refusal changes nothing and is audited as
+   * `revert_refused`; a failure after the old version was removed is audited
+   * as `update_failed`, as an update's is.
+   *
+   * @param req - The package's name, where it is installed, and the content
+   *   hash the undo's card bound.
+   * @returns The {@link InstallResult} of the reinstall.
+   * @throws {RevertRefusedError} When there is nothing to undo, or the kept
+   *   version is not the one the card showed.
+   */
+  async revert(req: InstallRequest): Promise<InstallResult> {
+    const installRoot = await locateInstallRoot({
+      dorkHome: this.deps.dorkHome,
+      name: req.name,
+      projectPath: req.projectPath,
+      installRoot: req.installRoot,
+    });
+    const refuse = (reason: string): never => {
+      recordPackageChange({
+        kind: 'revert_refused',
+        name: req.name,
+        ...(req.projectPath ? { projectPath: req.projectPath } : {}),
+        ...(req.approvedContentHash ? { contentHash: req.approvedContentHash } : {}),
+        reason,
+      });
+      throw new RevertRefusedError(req.name, reason);
+    };
+    if (installRoot === null) return refuse('it is not installed');
+    return withInstallTargetLock(installRoot, async () => {
+      const kept = await keptPreviousVersion(this.deps.dorkHome, installRoot, req, refuse);
+      const staged = await this.stager.stageKept(kept);
+      const before = await versionFactsAt(installRoot);
+      let result: InstallResult;
+      try {
+        result = await this.updater.applyUpdate(req, staged.resolved, undefined, staged);
+      } catch (err) {
+        const after = await versionFactsAt(installRoot);
+        // A last check refused before anything was removed: nothing changed.
+        if (err instanceof DisclosureChangedError && isDeepStrictEqual(before, after)) {
+          return refuse('the earlier version no longer matches what you approved');
+        }
+        recordPackageChange({
+          kind: 'update_failed',
+          name: req.name,
+          ...(req.projectPath ? { projectPath: req.projectPath } : {}),
+          before,
+          removed: before !== null && after === null,
+          error: err instanceof Error ? err.message : String(err),
+        });
+        throw err;
+      }
+      if (result.ok) await recordInstalled('reverted', req, result, this.deps.logger, before);
+      return result;
+    });
+  }
+
+  /**
    * Work out what installing a package right now would give, for the update
    * check, without installing anything.
    *
@@ -422,10 +530,9 @@ export class MarketplaceInstaller implements InstallerLike {
         resolved.entryVersion === opts.installed.entryVersion &&
         isRealCommitSha(opts.installed.commitSha)
       ) {
+        // A failed lookup (a placeholder, never equal) falls through: staging
+        // looks once more and its error says why (an outage costs one more ls-remote).
         const current = await opts.commitLookup(key.cloneUrl, key.ref);
-        if (!isRealCommitSha(current)) {
-          return { kind: 'unresolved', reason: `couldn't reach ${hostOf(key.cloneUrl)}` };
-        }
         if (current === opts.installed.commitSha) return { kind: 'unchanged' };
       }
 

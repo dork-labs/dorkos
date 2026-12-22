@@ -752,8 +752,8 @@ describe('localExportHealth', () => {
 });
 
 describe('required workflows whose organization rule is not live', () => {
-  // Like security-gate: listed under `workflows` in ci/required-checks.json, but
-  // GitHub does not enforce it on main yet. nightly.yml stands in for it here.
+  // Like openapi-fresh's rule: listed under `workflows` in ci/required-checks.json,
+  // but GitHub does not enforce it on main yet. nightly.yml stands in for it here.
   function redOnlyOnUnenforced(enforced: boolean) {
     const s = setup();
     s.files.requiredChecks!.workflows = [

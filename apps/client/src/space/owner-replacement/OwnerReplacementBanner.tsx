@@ -64,11 +64,11 @@ function OwnerBanner({
           <strong>{ownerBannerSentence(notice)}</strong>
         </p>
         <div className="row mt-2 flex-wrap gap-2">
-          <Button variant="default" size="sm" onClick={() => setConfirming(true)}>
+          <Button variant="primary" size="sm" onClick={() => setConfirming(true)}>
             Keep ownership
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             aria-expanded={details}
             aria-controls={panelId}
@@ -106,7 +106,7 @@ function OwnerBanner({
         >
           <p>{keepOwnershipSentence(notice.objectionCooldownDays)}</p>
           <div className="row justify-end gap-2">
-            <Button variant="outline" onClick={() => setConfirming(false)}>
+            <Button variant="secondary" onClick={() => setConfirming(false)}>
               Cancel
             </Button>
             <Button disabled={busy} onClick={() => void keep()}>
@@ -192,7 +192,7 @@ export function OwnerReplacementBanner({
             {completionSentence(completed)}
           </p>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="mt-2 block"
             onClick={() => {

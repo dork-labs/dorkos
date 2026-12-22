@@ -124,12 +124,17 @@ describe('a turn that read outside words', () => {
   it.each([
     ['removing a clean note', { action: 'remove', old_text: 'ships on Fridays' }],
     ['shortening a clean note', { action: 'replace', old_text: 'ships on Fridays', text: 'ships' }],
-    [
-      'rewording an outsider note',
-      { action: 'replace', old_text: 'build server', text: 'deploy server' },
-    ],
-  ])('is refused outsider-held for %s, and memory is untouched', async (_name, input) => {
+  ])('leaves memory untouched for %s: the edit waits (pending-edits)', async (_name, input) => {
     await seed(SEEDED);
+    const result = await write(input, await chat(true));
+
+    expect(result).toMatchObject({ saved: false, code: 'pending' });
+    expect(await readMemory()).toBe(SEEDED);
+  });
+
+  it('is refused outsider-held for rewording an outsider note, and memory is untouched', async () => {
+    await seed(SEEDED);
+    const input = { action: 'replace', old_text: 'build server', text: 'deploy server' };
     const result = await write(input, await chat(true));
 
     expect(result).toMatchObject({ saved: false, code: 'outsider-held' });

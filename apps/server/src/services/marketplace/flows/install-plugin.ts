@@ -21,6 +21,7 @@ import { leavesAppsOut } from '../lib/extension-scope.js';
 import { installFolderDigest } from '../lib/install-digest.js';
 import { installRootDirForType } from '../lib/install-roots.js';
 import { installStagedNpmDependencies } from '../lib/npm-dependencies.js';
+import { isKeptVersionTree } from '../previous/kept-version.js';
 import { stagePackageContents } from '../lib/stage-package.js';
 import {
   compileStagedExtensions,
@@ -336,6 +337,7 @@ export class PluginInstallFlow {
     }
     warnings.push(
       ...(await installStagedNpmDependencies({
+        frozenLockfile: isKeptVersionTree(packagePath),
         stagingDir,
         installPath: installRoot,
         logger: this.deps.logger,

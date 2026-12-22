@@ -1,6 +1,7 @@
 import net from 'node:net';
 import path from 'node:path';
 import log from 'electron-log';
+import { readDesktopEnv } from '../env';
 import { resolveDataDirectory } from './dork-home';
 import { SERVER_BIND_HOST } from '../shared/server-address';
 import { readUserConfig } from './user-config';
@@ -240,7 +241,7 @@ function readPinnedPort(dorkHome: string): number | null {
  * @returns The preferred port and where it came from.
  */
 export function resolvePreferredPort(): PreferredPort {
-  const fromEnv = parsePortEnv(process.env.DORKOS_PORT);
+  const fromEnv = parsePortEnv(readDesktopEnv().DORKOS_PORT);
   if (fromEnv !== null) return { port: fromEnv, source: 'DORKOS_PORT' };
 
   const pinned = readPinnedPort(resolveDataDirectory());

@@ -168,15 +168,17 @@ const PREPARED_CHAT_CONTROLS_REFUSED: RefusedGroup = [
   ],
 ];
 
-/** Where usage data goes (DOR-5000). */
+/** Where usage data goes (DOR-5000), and forgetting this install (DOR-5010). */
 const TELEMETRY_DESTINATIONS_REFUSED: RefusedGroup = [
-  'where usage data goes is the owner’s, behind the person and front-door bars',
+  'where usage data goes, and forgetting this install, are the owner’s, behind the person and front-door bars',
   [
     'DELETE /api/telemetry-destinations/:id',
     'PATCH /api/telemetry-destinations/:id',
     'POST /api/telemetry-destinations',
     'POST /api/telemetry-destinations/:id/test-events',
     'PUT /api/telemetry-destinations/built-in',
+    'POST /api/telemetry-forget',
+    'PUT /api/telemetry-account-link',
   ],
 ];
 

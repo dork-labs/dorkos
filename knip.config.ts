@@ -127,6 +127,12 @@ const config: KnipConfig = {
         ...scriptsRunDirectly(),
         // Run through a variable the scan cannot read: `$here/run.ts` in scripts/harness-smoke/run.sh.
         'scripts/harness-smoke/run.ts!',
+        // QA's release rows (DOR-5740): run.sh and rows.py reach these through path variables;
+        // seed/bundle.mjs builds seed-home.ts; apply-migrations.ts is run by hand on the seed.
+        'scripts/release-qa/pick-older.mjs!',
+        'scripts/release-qa/rows/browser-smoke.mjs!',
+        'scripts/release-qa/seed/seed-home.ts!',
+        'scripts/release-qa/seed/apply-migrations.ts!',
         // Run by hand to refresh test fixtures from the Composio catalog
         // (contributing/connections-security-verification.md).
         'scripts/composio-repository-write-arguments.mjs!',
@@ -148,6 +154,13 @@ const config: KnipConfig = {
         // (qualify.ts's own usage line; specs/agent-computer-mvp/04-implementation.md
         // records a run of qualify-app-runtime.ts).
         'scripts/agent-computer/{qualify,qualify-app-runtime}.ts!',
+        // A `node --import` preload: scripts/cli-bundle-smoke.mjs and its unit test pass its path.
+        'scripts/lib/gethashes-trace.mjs!',
+      ],
+      ignoreDependencies: [
+        // scripts/release-qa/seed loads the OLD build's own copy at run time (seed/bundle.mjs),
+        // never the repo's: the native module must match the machine running the rows.
+        'better-sqlite3',
       ],
       project: PRODUCTION_PROJECT,
     },
@@ -169,7 +182,13 @@ const config: KnipConfig = {
       ],
       // Production source, as in the packages: helpers and fixtures under `__tests__/` and
       // `src/test-helpers/`, and the lint rules eslint.config.js loads, are not production code.
-      project: [...PRODUCTION_PROJECT, '!src/test-helpers/**!', '!eslint-rules/**!'],
+      // The env docs map is a build input: only tests read it (DOR-5715).
+      project: [
+        ...PRODUCTION_PROJECT,
+        '!src/test-helpers/**!',
+        '!eslint-rules/**!',
+        '!src/env-docs.ts!',
+      ],
       ignoreDependencies: [
         '@radix-ui/react-alert-dialog', // Settings tests import the real primitive behind their mocks.
         '@radix-ui/react-dialog', // Settings tests import the real primitive behind their mocks.
@@ -272,7 +291,8 @@ const config: KnipConfig = {
         'scripts/local-browser-ci/{overlay-page,chrome-tooltip-page}.tsx!',
       ],
       // Production source, as in the packages: test helpers and fixtures under `__tests__/`.
-      project: PRODUCTION_PROJECT,
+      // The env docs map is a build input, checked by the typecheck only (DOR-5716).
+      project: [...PRODUCTION_PROJECT, '!src/env-docs.ts!'],
       ignore: [
         // The reload-wall witness: smoke-reload-wall.ts starts reload-wall.mts, which reads
         // reload-wall-profile.ts. No workflow or package script runs it; the desktop owner
@@ -324,10 +344,17 @@ const config: KnipConfig = {
       // fumadocs-mdx's createMDX, which compiles source.config.ts against the working
       // directory. From the repo root that failed and stopped the whole run, and with
       // absolute paths it rewrote apps/site/.source with empty collections (DOR-4629).
-      entry: ['src/components/ui/**/*.{ts,tsx}', 'next.config.ts!'],
+      // comparison-freshness.mjs is run by review-daily-sweep.yml and spawned by its test,
+      // never imported.
+      entry: [
+        'src/components/ui/**/*.{ts,tsx}',
+        'next.config.ts!',
+        'scripts/comparison-freshness.mjs!',
+      ],
       next: { config: [] },
       // Production source, as in the packages: test helpers and fixtures under `__tests__/`.
-      project: PRODUCTION_PROJECT,
+      // The env docs map is a build input: only tests read it (DOR-5715).
+      project: [...PRODUCTION_PROJECT, '!src/env-docs.ts!'],
       ignoreDependencies: [
         '@base-ui/react', // The UI registry imports its primitive subpaths.
         'class-variance-authority', // The UI registry imports cva and VariantProps.
@@ -438,6 +465,8 @@ const config: KnipConfig = {
         ],
       },
       cli: {
+        // The env docs map is a build input: only tests read it (DOR-5716).
+        project: [...PRODUCTION_PROJECT, '!src/env-docs.ts!'],
         entry: [
           ...DEFAULT_ENTRY,
           // Package scripts: build (and prepublishOnly), test:community-package,

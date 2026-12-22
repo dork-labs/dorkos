@@ -60,7 +60,6 @@ beforeAll(() => {
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 function run(mode: string, home: string) {
-  // eslint-disable-next-line no-restricted-syntax -- the child gets this process's whole environment
   const env: NodeJS.ProcessEnv = { ...process.env, FIXTURE_MODE: mode, FIXTURE_HOME: home };
   delete env.DORKOS_STARTUP_RETRY_OF;
   return spawnSync(process.execPath, [bundle], { env, encoding: 'utf8', timeout: 20_000 });

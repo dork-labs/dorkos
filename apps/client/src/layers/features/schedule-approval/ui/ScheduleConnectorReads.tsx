@@ -54,7 +54,7 @@ export function ScheduleConnectorReads({ task }: { task: Task }) {
       )}
       {approvable.length > 0 && (
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           className="min-h-11 w-full text-xs sm:w-auto"
           disabled={approve.isPending}

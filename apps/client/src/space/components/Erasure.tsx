@@ -135,7 +135,7 @@ function EraseMembershipForm({
       )}
       <p className="small muted">{CANNOT_REACH}</p>
       <Button
-        variant="outline"
+        variant="secondary"
         type="button"
         hidden={open}
         aria-expanded={open}
@@ -202,7 +202,7 @@ function Scheduled({ erasure, text }: { erasure: CommunityWireErasure; text: str
       </p>
       {error && <p className="small mb-2">{error}</p>}
       <Button
-        variant="outline"
+        variant="secondary"
         type="button"
         disabled={busy}
         onClick={() => {
@@ -395,7 +395,7 @@ export function AccountErasurePanels({
                   />
                 ) : (
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     className="mt-2"
                     type="button"
                     onClick={() => setErasing(membership.communityId)}

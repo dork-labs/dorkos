@@ -340,9 +340,7 @@ try {
   });
   const binary = join(install, 'node_modules/.bin/dorkos');
   const environment = {
-    // eslint-disable-next-line no-restricted-syntax -- The package proof preserves the invoking test process environment.
     ...process.env,
-    // eslint-disable-next-line no-restricted-syntax -- The package proof prepends isolated fake provider binaries to the invoking PATH.
     PATH: `${fakeBin}:${process.env.PATH ?? ''}`,
     HOME: fakeHome,
     DORK_HOME: dorkHome,

@@ -46,6 +46,7 @@ import { getCloudLinkManager } from '../../services/core/auth/cloud-link.js';
 import { isAnalyticsLinkedToAccount } from '../../services/core/auth/link-telemetry.js';
 import { startInstallFunnel } from '../../services/telemetry/reporters/install-funnel.js';
 import { installChannelOf } from '../../services/telemetry/reporters/lifecycle-events.js';
+import { doeOnNow, liveInstallGroupFacts } from './capability-wiring/usage-install-facts.js';
 import { choiceWasRegionGated } from '../../services/telemetry/reporters/telemetry-choice.js';
 import { currentDistribution } from '../../lib/distribution/index.js';
 import { workspaceSnapshotSources } from './capability-wiring/workspace-snapshot-sources.js';
@@ -57,8 +58,11 @@ import {
   deliverTelemetry,
   setTelemetryConsentReader,
   setTelemetryDestinationSource,
+  setTelemetryInstallFacts,
   telemetryConsentReader,
 } from '../../services/telemetry/sink/telemetry-dispatch.js';
+import { recordTelemetryDropsIn } from '../../services/telemetry/sink/drop-record.js';
+import { telemetryInstallOs } from '@dorkos/shared/telemetry-envelope';
 import { isHub } from './capability-wiring/telemetry-destination-deps.js';
 import { TelemetryDestinationStore } from '../../services/telemetry/sink/destination-store.js';
 import { credentialStore } from '../../services/core/credential-provider.js';
@@ -316,6 +320,8 @@ export async function startTelemetryExtensionsAndRuntimes(
         enabled: true,
         isConsentLive: usageLive,
         isAnalyticsLinkedToAccount: analyticsLinkedToAccount,
+        // A linked install's group facts, for `$groupidentify` (DOR-5009).
+        installGroupFacts: liveInstallGroupFacts,
         dorkHome,
         dorkosVersion: SERVER_VERSION,
       });
@@ -329,6 +335,7 @@ export async function startTelemetryExtensionsAndRuntimes(
         dorkosVersion: SERVER_VERSION,
         installChannel: installChannelOf(currentDistribution().kind),
         regionGated: () => choiceWasRegionGated(channelDefault, configManager.get('telemetry')),
+        doeOn: doeOnNow,
       });
       logger.info('[Telemetry] Usage reporter active (consent: opt-in, notice-gated)');
     },
@@ -378,9 +385,16 @@ export async function startTelemetryExtensionsAndRuntimes(
   setTelemetryConsentReader(
     telemetryConsentReader({ heartbeatOn, installOn, usageLive, errorReportingOn, aiMetadataOn })
   );
+  // Every enveloped event names the OS and install kind that sent it, from
+  // these fixed facts only (DOR-5730).
+  setTelemetryInstallFacts({
+    installOs: telemetryInstallOs(process.platform),
+    installChannel: installChannelOf(currentDistribution().kind),
+  });
   // Say a sink setting that sends nowhere, or unencrypted, in the log now, not
-  // only after the first consented event.
+  // only after the first consented event. Count dropped payloads for `status`.
   checkTelemetrySinkAtBoot();
+  recordTelemetryDropsIn(dorkHome);
   // The owner's own destinations, and whether dorkos.ai stays one, read before
   // every send from here on (DOR-5000). The capability step serves its doors.
   // It writes `telemetry.destinations` alone, and only for the destination doors.
@@ -477,6 +491,24 @@ export async function startTelemetryExtensionsAndRuntimes(
     heartbeatOn,
     telemetryDestinations,
   };
+}
+
+/**
+ * Store the owner's account-link choice, `telemetry.linkAnalyticsToAccount` alone, for the
+ * person-only, front-door `telemetry.set_account_link` door only (DOR-5723). It records the
+ * choice; nothing is sent here.
+ *
+ * @param on - Whether the next account link also ties usage data.
+ */
+export function writeAccountLinkChoice(on: boolean): void {
+  const before = configManager.get('telemetry');
+  configManager.set('telemetry', { ...before, linkAnalyticsToAccount: on });
+  logConfigWrite(
+    'linking usage data to your account',
+    'telemetry',
+    before,
+    configManager.get('telemetry')
+  );
 }
 
 /** What {@link startTelemetryExtensionsAndRuntimes} hands the steps after it. */

@@ -35,7 +35,7 @@ export function CopyableLink({ label, link }: { label: string; link: string }) {
             onFocus={(event) => event.currentTarget.select()}
           />
           <Button
-            variant="outline"
+            variant="secondary"
             className="shrink-0"
             type="button"
             onClick={() => void copyLink()}

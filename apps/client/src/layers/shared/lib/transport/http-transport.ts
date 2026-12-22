@@ -21,6 +21,8 @@ import { createSystemMethods } from './system-methods';
 import { createShellCheckMethods } from './shell-check-methods';
 import { createTelemetryCardMethods } from './telemetry-card-methods';
 import { createTelemetryDestinationMethods } from './telemetry-destination-methods';
+import { createTelemetryForgetMethods } from './telemetry-forget-methods';
+import { createTelemetryAccountLinkMethods } from './telemetry-account-link-methods';
 import { createLoadGateMethods } from './load-gate-methods';
 import { createQueuedChatMethods } from './queued-chat-methods';
 import { createConnectorSpendingMethods } from './connector-spending-methods';
@@ -61,6 +63,7 @@ import { createOnboardingMethods } from './onboarding-methods';
 import { createSearchMethods } from './search-methods';
 import { createAccountMethods } from './account-methods';
 import { createAuditMethods } from './audit-methods';
+import { createUsageMethods } from './usage-methods';
 import { createHubMethods } from './hub-methods';
 import { createDeviceMethods } from './device-methods';
 import { createSignInLandingMethods } from './sign-in-landing-methods';
@@ -96,6 +99,8 @@ export interface HttpTransport
     ReturnType<typeof createShellCheckMethods>,
     ReturnType<typeof createTelemetryCardMethods>,
     ReturnType<typeof createTelemetryDestinationMethods>,
+    ReturnType<typeof createTelemetryForgetMethods>,
+    ReturnType<typeof createTelemetryAccountLinkMethods>,
     ReturnType<typeof createLoadGateMethods>,
     ReturnType<typeof createQueuedChatMethods>,
     ReturnType<typeof createConnectorSpendingMethods>,
@@ -136,6 +141,7 @@ export interface HttpTransport
     ReturnType<typeof createSearchMethods>,
     ReturnType<typeof createAccountMethods>,
     ReturnType<typeof createAuditMethods>,
+    ReturnType<typeof createUsageMethods>,
     ReturnType<typeof createHubMethods>,
     ReturnType<typeof createDeviceMethods>,
     ReturnType<typeof createSignInLandingMethods>,
@@ -174,6 +180,8 @@ export class HttpTransport implements Transport {
       createShellCheckMethods(baseUrl),
       createTelemetryCardMethods(baseUrl),
       createTelemetryDestinationMethods(baseUrl),
+      createTelemetryForgetMethods(baseUrl),
+      createTelemetryAccountLinkMethods(baseUrl),
       createLoadGateMethods(baseUrl),
       createQueuedChatMethods(baseUrl, () => this.clientId),
       createConnectorSpendingMethods(baseUrl),
@@ -214,6 +222,7 @@ export class HttpTransport implements Transport {
       createSearchMethods(baseUrl),
       createAccountMethods(baseUrl),
       createAuditMethods(baseUrl),
+      createUsageMethods(baseUrl),
       createHubMethods(baseUrl),
       createDeviceMethods(baseUrl),
       createSignInLandingMethods(baseUrl),

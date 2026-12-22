@@ -8,7 +8,8 @@
  *   before anything is saved, and refused with a plain reason.
  * - **Marked turns** (DOR-5634): a turn that read words DorkOS can't vouch for
  *   may remove or shorten a note that was itself saved beside such words, and
- *   nothing else. A snapshot is kept first, for recovery.
+ *   nothing else. A snapshot is kept first, for recovery. A change to a clean
+ *   note waits as a pending edit for the agent's next clean turn (`pending-edits.ts`).
  * - **The high-water mark** (DOR-4311): a save that leaves memory 85% full (90%
  *   for a notes file) still saves, queues a tidy, and says so.
  * - **The inbox** (DOR-4313): on the builtin backend, an `add` that would pass
@@ -30,6 +31,8 @@ import {
   MEMORY_INBOX_DESCRIPTION,
   MEMORY_INBOX_NOTE,
   MEMORY_NOTE_HIGH_WATER,
+  MEMORY_PENDING_EDITS_NOTE,
+  MemoryHeldError,
   fullnessPercent,
 } from '@dorkos/shared/memory-tidy';
 import { MEMORY_MAX_CHARS, MEMORY_NOTE_MAX_CHARS } from '@dorkos/shared/convention-files';
@@ -51,6 +54,7 @@ import {
   type MemoryWriteOutcome,
 } from './memory-write-outcome.js';
 import { memoryHistoryDir, requestMemoryTidy } from './tidy/tidy-requests.js';
+import { queuePendingEdit, type PendingEditTurn } from './pending-edits.js';
 
 /** One `memory_write` call, after its arguments were checked for presence. */
 export interface MemoryWriteCall {
@@ -64,7 +68,16 @@ export interface MemoryWriteCall {
   provenance: MemoryProvenance;
   /** Whether this turn read words DorkOS can't vouch for. */
   marked: boolean;
+  /** The calling turn, for a pending edit's audit row and its mark links. */
+  turn?: PendingEditTurn;
+  /** For a `replace` applying a pending edit: the sources its stamp gains (spec `fewer-asks` §8.3). */
+  stampSources?: string[];
 }
+
+/** What a caller hears when it names the notes file only DorkOS writes. */
+const PENDING_NOTE_RESERVED_MESSAGE =
+  `DorkOS keeps the notes file "${MEMORY_PENDING_EDITS_NOTE}" for edits waiting on a clean ` +
+  'turn; use action `apply` or `drop` with its id instead. Nothing was saved.';
 
 /**
  * Save one change to the calling agent's memory.
@@ -72,6 +85,9 @@ export interface MemoryWriteCall {
  * @param call - The change, its agent and what the turn read.
  */
 export async function writeAgentMemory(call: MemoryWriteCall): Promise<MemoryWriteOutcome> {
+  if (call.note === MEMORY_PENDING_EDITS_NOTE) {
+    return { saved: false, error: PENDING_NOTE_RESERVED_MESSAGE, code: 'reserved-note' };
+  }
   for (const text of [
     call.text,
     call.action === 'add' && call.note ? call.description : undefined,
@@ -103,6 +119,7 @@ export async function writeAgentMemory(call: MemoryWriteCall): Promise<MemoryWri
             text: call.text!,
             ...note,
             ...markedOp(marked),
+            ...(call.stampSources ? { stampSources: call.stampSources } : {}),
           }
         : { action: 'remove', oldText: call.oldText!, ...note, ...markedOp(marked) };
   if (op.action === 'replace') {
@@ -148,6 +165,20 @@ export async function writeAgentMemory(call: MemoryWriteCall): Promise<MemoryWri
     const spills = provider.info.id === BUILTIN_MEMORY_PROVIDER_ID;
     if (err instanceof MemoryCapExceededError && call.action === 'add' && !call.note && spills) {
       return spillToInbox(call);
+    }
+    // A clean note a marked turn may not change waits for the agent's next clean turn (§8.3).
+    // Only with the turn's mark record, so every queued edit has its row and links.
+    if (marked && call.turn && err instanceof MemoryHeldError && err.kind === 'clean-note') {
+      const waiting = await queuePendingEdit({
+        ref: call.ref,
+        action: call.action as 'replace' | 'remove',
+        oldText: call.oldText!,
+        ...(call.text !== undefined ? { text: call.text } : {}),
+        ...(call.note ? { note: call.note } : {}),
+        provenance: call.provenance,
+        turn: call.turn,
+      });
+      if (waiting) return waiting;
     }
     return memoryWriteRefusal(err);
   }

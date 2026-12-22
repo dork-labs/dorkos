@@ -1,0 +1,101 @@
+/**
+ * What set a turn's outsider mark (spec `fewer-asks` §5.1): the read that handed the turn outside
+ * text, or how the turn started. Every reader names its kind and what it read, so the mark record
+ * can say afterwards why a turn was marked. Shared so a runtime's own classifier, on whichever
+ * computer runs the turn, names a source the same way the space reads it.
+ *
+ * A source holds names, never content: a tool's name, a command's first word, a host, a kind of
+ * folder. Never the text read, a tool's arguments, a file's name or a full address.
+ *
+ * @module shared/mark-source
+ */
+
+/** The kinds of folder whose files hold outside text (`outside-file-places.ts`). */
+export type OutsideFilePlace = 'temp' | 'downloads' | 'room-attachments';
+
+/**
+ * Where a mid-turn read's outside text came from (DOR-4794). Kept in memory beside the read record,
+ * and written once per turn to the audit log. The stored marks (a turn's level, a post's
+ * `turn_marks`) stay bare, so a mark carried into another turn or across a restart has no source,
+ * and keeps today's ask. Only a `connector`'s `connectionId` and the fields the trusted-source
+ * check matches (a host, a repo, `soleHost`, `soleRepo`, a file's place and real path) decide
+ * anything; every other field is for the record.
+ */
+export type ReadMarkSource =
+  /** A connected account's read, by the connection the server verified. */
+  | {
+      readonly kind: 'connector';
+      readonly connectionId: string;
+      readonly toolkit?: string;
+      readonly tool?: string;
+    }
+  /** A shell command that reached the network: its first word, and the host it reached. */
+  | {
+      readonly kind: 'shell-network';
+      readonly tool?: string;
+      readonly verb?: string;
+      readonly host?: string;
+      readonly repo?: string;
+      /**
+       * For the trusted-source check only (spec `fewer-asks` §7.2), never recorded: every part of
+       * the command that fetches reached this one host and nothing else did.
+       */
+      readonly soleHost?: true;
+      /** As `soleHost`, for the repo: every part that fetches named this one repo. */
+      readonly soleRepo?: true;
+    }
+  /** A web page or a web search, and the page's host when the call names one. */
+  | {
+      readonly kind: 'web';
+      readonly tool?: string;
+      readonly host?: string;
+      readonly soleHost?: true;
+    }
+  /** Another MCP server's tool. */
+  | { readonly kind: 'mcp'; readonly tool?: string; readonly server?: string }
+  /** A file read, or a search, in a folder of outside files. */
+  | {
+      readonly kind: 'file-place';
+      readonly tool?: string;
+      readonly place?: OutsideFilePlace;
+      /**
+       * The real path the read named, symlinks resolved, for the trusted-source check only. Never
+       * written to an audit row, and a computer's records never carry it; a carried hold keeps it
+       * on the chat message's own stored row, so the receiver's check can judge it.
+       */
+      readonly path?: string;
+    }
+  /** One of DorkOS's own tools that returned outside text. */
+  | { readonly kind: 'room' | 'chat' | 'memory' | 'dorkos-tool'; readonly tool?: string }
+  /** A read nobody could name. */
+  | { readonly kind: 'unknown'; readonly tool?: string };
+
+/**
+ * What the chat messages behind a launching message carried (spec `fewer-asks` §8.2): no hold
+ * (`false`), a hold whose sources were not recorded (`true`), or a hold and the sources every
+ * carrying message named.
+ */
+export type CarriedHoldRead = boolean | { readonly sources: readonly ReadMarkSource[] };
+
+/** How a turn that started marked was started. */
+export type MarkStartKind =
+  'stranger' | 'room-turn' | 'relayed' | 'task' | 'heartbeat' | 'handoff' | 'restart' | 'unknown';
+
+/**
+ * Everything the mark record writes a row for: a read, how a turn started marked, a mark carried
+ * from another conversation (`carried`), and a read record an earlier turn left (`previous-turn`).
+ * A hold another chat's message carried names the sources it carried (spec `fewer-asks` §8.2,
+ * condition 4), as keys: `connector:<connection id>`, `<kind>:<host>[/<owner>/<name>]` for a
+ * command or page, or a kind; and, as `<key>=<trusted entry id>`, the ones that passed as trusted
+ * for the receiving agent when its turn started. A carried hold whose sources were not recorded
+ * names none.
+ */
+export type MarkRecordSource =
+  | ReadMarkSource
+  | { readonly kind: 'start'; readonly startKind: MarkStartKind }
+  | {
+      readonly kind: 'carried';
+      readonly sources?: readonly string[];
+      readonly trusted?: readonly string[];
+    }
+  | { readonly kind: 'previous-turn' };

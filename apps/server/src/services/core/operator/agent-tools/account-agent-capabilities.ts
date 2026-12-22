@@ -117,7 +117,10 @@ async function runTool(
       ? await runAccountsUsage(tools, provenance)
       : name === 'accounts_probe'
         ? await runAccountsProbe(tools, input as { account: string }, provenance)
-        : await createCreateAgentHandler(tools)(input as never);
+        : await createCreateAgentHandler(tools)(input as never, {
+            ...(context.sessionId ? { sessionId: context.sessionId } : {}),
+            ...(context.identity ? { agentPath: context.identity.agentPath } : {}),
+          });
   return unwrapMcpEnvelope(envelope);
 }
 

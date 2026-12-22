@@ -320,6 +320,11 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
       'permissions.approvedFolderAllows',
       'permissions.refusedFolderAllows',
       'permissions.approvedFolderAllowRules',
+      // Which reads stop marking a turn, so stop holding what it does next.
+      'permissions.trustedSources[]',
+      // Whether a read of outside text holds what a turn does next (fewer-asks §7.1).
+      'permissions.outsideText',
+      'permissions.strangerTurns',
       // Whether an agent may set a scheduled task's mode or approve one (DOR-3703).
       'tasks.agentModeControl',
     ],

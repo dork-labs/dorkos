@@ -26,7 +26,7 @@ function EditableDocument() {
   return (
     <>
       <div className="mb-3 flex items-center gap-2">
-        <Button variant="outline" size="sm" onClick={() => setEditable((current) => !current)}>
+        <Button variant="secondary" size="sm" onClick={() => setEditable((current) => !current)}>
           {editable ? 'Read document' : 'Edit document'}
         </Button>
         <span className="text-muted-foreground text-xs">

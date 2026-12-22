@@ -331,7 +331,7 @@ export function ContinueOnAccountDialog({
         </ResponsiveDialogBody>
 
         <ResponsiveDialogFooter className="shrink-0">
-          <Button variant="outline" onClick={close} disabled={move.isPending}>
+          <Button variant="secondary" onClick={close} disabled={move.isPending}>
             Cancel
           </Button>
           <Button

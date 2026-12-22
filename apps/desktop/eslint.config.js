@@ -1,6 +1,7 @@
 import { defineConfig } from 'eslint/config';
 import nodeConfig from '@dorkos/eslint-config/node';
 import testConfig from '@dorkos/eslint-config/test';
+import envErrors from '@dorkos/eslint-config/env-errors';
 
 export default defineConfig([
   // core-extensions/ is build output copied by scripts/build-server.ts —
@@ -12,26 +13,17 @@ export default defineConfig([
   // without this it becomes lintable the moment anyone runs the app (DOR-573).
   { ignores: ['dist/**', 'release/**', '.turbo/**', 'core-extensions/**', '.temp/**'] },
   ...nodeConfig,
+  ...envErrors,
 
-  // process.env carve-outs. The desktop app has no env.ts: the main process
-  // reads Electron/electron-vite runtime env (ELECTRON_RENDERER_URL) and
-  // composes the child server's env, and server-entry (plus the orphan
-  // watchdog it arms) runs inside that child where env vars ARE the IPC
-  // contract with the main process.
-  {
-    files: [
-      'src/main/server-spawn.ts',
-      'src/main/window-manager.ts',
-      'src/server-entry.ts',
-      'src/orphan-watchdog.ts',
-    ],
-    rules: { 'no-restricted-syntax': 'off' },
-  },
-
-  // Same carve-out for the build/QA scripts, for the same reason: they compose
-  // the environment of child processes they spawn (esbuild's specifier-
-  // resolution child, the packaged app under smoke test), so process.env is the
-  // interface, not a config read that an env.ts could own.
+  // No process.env carve-out for src/: the main process reads its environment
+  // through src/env.ts, and the few raw reads left (the server child, where
+  // env vars ARE the IPC contract with the main process, and the env composed
+  // for that child) each carry a reasoned per-line disable.
+  //
+  // The build/QA scripts keep a carve-out: they compose the environment of
+  // child processes they spawn (esbuild's specifier-resolution child, the
+  // packaged app under smoke test), so process.env is the interface, not a
+  // config read that an env.ts could own.
   {
     files: ['scripts/**/*.ts'],
     rules: { 'no-restricted-syntax': 'off' },
