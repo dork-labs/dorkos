@@ -77,7 +77,7 @@ DorkOS's own cells are **derived, not stored**: a helper `dorkosCellFor(dimensio
 4. `theirStrengths` non-empty for `competitor`/`adjacent` framings.
 5. Every competitor has a cell for every dimension; every `yes`/`partial` cell carries a `source`.
 6. **Demo-claim gate:** `dorkosCellFor` never returns `yes` when any backing feature is `alpha`/`coming-soon` (seed a fake alpha feature and watch it go red — prove the check can fail).
-7. `lastVerified` parses as a date, is not in the future, and is ≤120 days old (freshness alarm).
+7. `lastVerified` parses as a date and is not in the future. (The ≤120-day freshness alarm moved out of the PR suite on 2026-12-22, because it failed every PR once pages aged out. It now runs daily as `apps/site/scripts/comparison-freshness.mjs`; see the ADR amendment.)
 8. `sources` non-empty; all URLs https.
 
 ## 4. Routes
@@ -111,7 +111,7 @@ Facts/sourcing come from the two research reports; workers verify anything they 
 
 ## 7. Out of scope (v1)
 
-Third-party logo assets (text wordmarks only) · MDX body content (`mdxSlug`-style hook may be stubbed like features.ts does) · aggregated "best X 2026" roundups beyond the hub · automated re-verification cron (the freshness test is the alarm).
+Third-party logo assets (text wordmarks only) · MDX body content (`mdxSlug`-style hook may be stubbed like features.ts does) · aggregated "best X 2026" roundups beyond the hub · automated re-verification (a daily job lists stale pages since 2026-12-22; re-checking the facts stays with marketing).
 
 ## 8. Companion correction (separate work item)
 
