@@ -11,10 +11,12 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createTestDb } from '@dorkos/test-utils/db';
+import { eq, pulseSchedules, type Db } from '@dorkos/db';
 import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { writeSkillFile } from '@dorkos/skills/writer';
 import { TaskStore } from '../../task-store.js';
+import { taskWorkOf } from '../../schedule-permission-clamp.js';
 import type { TaskFileSync } from '../../sync/task-file-sync.js';
 import { runMarked, withRunMarks } from '../run-marks.js';
 import { toolTaskApproval, trustedAgentReceiptColumns } from '../task-approval-receipt.js';
@@ -39,6 +41,7 @@ const WEB_READ = { kind: 'web', tool: 'WebFetch', host: 'example.com' } as const
 
 let root: string;
 let store: TaskStore;
+let db: Db;
 let counter = 0;
 
 /** A schedule on disk, switched on, as discovery files it. */
@@ -84,7 +87,8 @@ async function runReadsAPage(taskId: string): Promise<boolean> {
 
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), 'flagged-origin-'));
-  store = new TaskStore(createTestDb());
+  db = createTestDb();
+  store = new TaskStore(db);
   setOutsideTextPort({ stopAt: () => 'off' });
   registerTestHomes([WREN]);
 });
@@ -138,5 +142,37 @@ describe('a schedule a marked turn made or an agent approved', () => {
       flaggedOrigin: true,
     });
     expect(trustedAgentReceiptColumns(false)).not.toHaveProperty('flaggedOrigin');
+  });
+
+  it('is kept when the trust setting re-arms a schedule a sync parked mid-request, end to end', async () => {
+    const id = await schedule('mid-request');
+    store.approvals.recordApproval(id);
+    db.update(pulseSchedules).set({ status: 'active' }).where(eq(pulseSchedules.id, id)).run();
+    const approved = store.getTask(id)!;
+    const before = { ...taskWorkOf(approved), status: approved.status };
+    const grant = db.select().from(pulseSchedules).where(eq(pulseSchedules.id, id)).get()!;
+    // The task's own agent edits it from an unmarked turn; the file sync parks it mid-request
+    // and moves its grant aside, as the sync does.
+    store.updateTask(id, { prompt: 'Go a little further.' });
+    db.update(pulseSchedules)
+      .set({
+        status: 'pending_approval',
+        approvedContentKey: null,
+        previousApprovalKey: grant.approvedContentKey,
+      })
+      .where(eq(pulseSchedules.id, id))
+      .run();
+
+    store.approvals.settleApprovedWorkChange(id, before, {
+      trusted: false,
+      armsAgentWork: true,
+      ownAgentVouches: true,
+    });
+
+    const settled = store.getTask(id)!;
+    expect(settled.status).toBe('active');
+    expect(settled.approvedVia).toBe('trusted_agent');
+    expect(settled.flaggedOrigin).toBe(true);
+    expect(await runReadsAPage(id)).toBe(true);
   });
 });
