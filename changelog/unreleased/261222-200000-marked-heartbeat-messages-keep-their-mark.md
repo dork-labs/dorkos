@@ -4,6 +4,7 @@ covers:
   - "fix(heartbeats): a report keeps the mark of the beats whose lines it passes on, and a marked note goes only to the owner's own chat (fewer asks)"
   - "fix(heartbeats): a marked beat's room post keeps its mark, and a refused one is never moved to a DM (fewer asks)"
   - "fix(heartbeats): a marked note goes only to the chat it was checked against, and a marked beat's DM and post keep the mark (fewer asks)"
+  - 'feat(relay): a yes to a marked note covers only the chat its card named; a marked note with no check sends nowhere'
 ---
 
 ### Changed

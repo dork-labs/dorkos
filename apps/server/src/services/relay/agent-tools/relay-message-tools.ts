@@ -40,7 +40,7 @@ import { z } from 'zod';
 import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js';
 import { jsonContent } from '../../core/agent-tool-kit/agent-tool-kit.js';
 import type { RelayDeliveryOutcome } from '../../notifications/channels/relay.js';
-import { takeCheckedNotifyTarget } from '../notify-target.js';
+import { notifyTurnMarked, takeCheckedNotifyTarget } from '../notify-target.js';
 
 /** Sender identity on a surface with no session (the external `/mcp` server). */
 const EXTERNAL_MCP_SENDER = 'relay.external.mcp';
@@ -253,15 +253,7 @@ function answerFor(outcome: RelayDeliveryOutcome | undefined, channel: string | 
     case 'NOT_OWNER_ALONE':
     case 'TARGET_CHANGED':
       // A turn that read outside words sends only to the chat it was checked against.
-      return jsonContent(
-        {
-          sent: false,
-          error:
-            'The chat this would go to changed since it was checked, so nothing was sent. Try again.',
-          code: outcome.reason,
-        },
-        true
-      );
+      return targetChanged(outcome.reason);
     case 'RELAY_DISABLED':
     case 'BINDINGS_DISABLED':
     case 'NOT_OPTED_IN':
@@ -274,6 +266,19 @@ function answerFor(outcome: RelayDeliveryOutcome | undefined, channel: string | 
         true
       );
   }
+}
+
+/** The answer when a marked turn's message would go somewhere it was not checked to go. */
+function targetChanged(code: 'NOT_OWNER_ALONE' | 'TARGET_CHANGED') {
+  return jsonContent(
+    {
+      sent: false,
+      error:
+        'The chat this would go to changed since it was checked, so nothing was sent. Try again.',
+      code,
+    },
+    true
+  );
 }
 
 /**
@@ -318,6 +323,11 @@ export function createRelayNotifyUserHandler(deps: AgentToolDeps, identity: Send
     // A turn that read outside words was checked against one chat (`notify-target.ts`): it sends
     // there and nowhere else, whichever chat is most recent by now.
     const checked = takeCheckedNotifyTarget(callingSession, args);
+    // A later check found another chat, or a marked call's check is gone (an identical call took
+    // it, or it was dropped): nothing says where this may go, so it goes nowhere.
+    if (checked === 'changed' || (checked === undefined && notifyTurnMarked(callingSession))) {
+      return targetChanged('TARGET_CHANGED');
+    }
 
     // Delivered here rather than from inside `notify` because the answer this
     // tool owes the agent depends on WHERE the note landed, and the wording

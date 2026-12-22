@@ -222,8 +222,8 @@ export const relayMessageAgentToolsDomain: CapabilityDomain = {
       tier: 'act',
       area: 'messages',
       // The card names the chat a marked turn's message was checked against: a yes covers it alone.
-      approvalView: (input) => {
-        const chat = checkedNotifyTargetLabel(input);
+      approvalView: (input, sessionId) => {
+        const chat = checkedNotifyTargetLabel(input, sessionId);
         return { ...(input as Record<string, unknown>), ...(chat ? { chat } : {}) };
       },
       approvalDisplayFields: ['channel', 'message', 'chat'],

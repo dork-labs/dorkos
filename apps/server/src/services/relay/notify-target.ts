@@ -348,37 +348,47 @@ export interface CheckedNotifyTarget {
 /** How many checked targets are kept, oldest dropped first. */
 const MAX_CHECKED = 500;
 
+/** One call's check: the chat, its card's words, and whether a later check found another chat. */
+interface CheckedEntry {
+  target: CheckedNotifyTarget | null;
+  label: string;
+  changed: boolean;
+}
+
 /**
  * Chats a marked turn's `relay_notify_user` was checked against, by chat and what it asked to
  * send: the chat, or `null` for the owner alone (their own chat, or their DorkOS DM). Kept until
- * the call sends, so it goes only where it was checked, or a person's card showed.
+ * the call sends, so it goes only where it was first checked, the chat a person's card showed.
  */
-const checkedTargets = new Map<string, CheckedNotifyTarget | null>();
-
-/** The chat each checked message was found to go to, for its card: by what it asked to send. */
-const checkedLabels = new Map<string, string>();
-
-/** The key one message's card label is kept under. */
-function labelKey(input: { message?: unknown; channel?: unknown }): string {
-  return `${String(input.channel ?? '')}\0${String(input.message ?? '')}`;
-}
-
-/**
- * The chat a held message was checked against, for its card to name, or `undefined`.
- *
- * @param input - The call's input: its message and channel.
- */
-export function checkedNotifyTargetLabel(input: unknown): string | undefined {
-  return checkedLabels.get(labelKey((input ?? {}) as { message?: unknown; channel?: unknown }));
-}
+const checkedTargets = new Map<string, CheckedEntry>();
 
 /** The key one call is kept under. */
 function checkedKey(sessionId: string, input: { message?: unknown; channel?: unknown }): string {
   return `${sessionId}\0${String(input.channel ?? '')}\0${String(input.message ?? '')}`;
 }
 
+/** Whether two checks found the same chat. */
+function sameTarget(a: CheckedNotifyTarget | null, b: CheckedNotifyTarget | null): boolean {
+  return a === null || b === null ? a === b : a.bindingId === b.bindingId && a.chatId === b.chatId;
+}
+
 /**
- * Keep where a marked turn's message was checked to land (spec `fewer-asks` §8.2.1).
+ * The chat a held message was checked against, for its card to name, or `undefined`.
+ *
+ * @param input - The call's input: its message and channel.
+ * @param sessionId - The calling chat, so two chats sending the same words see their own.
+ */
+export function checkedNotifyTargetLabel(input: unknown, sessionId?: string): string | undefined {
+  if (!sessionId) return undefined;
+  const call = (input ?? {}) as { message?: unknown; channel?: unknown };
+  return checkedTargets.get(checkedKey(sessionId, call))?.label;
+}
+
+/**
+ * Keep where a marked turn's message was checked to land (spec `fewer-asks` §8.2.1). The first
+ * check holds: the retry a person's yes allows checks again, and a different chat by then is kept
+ * as changed, so the send is refused rather than going where the card never named. A check that
+ * finds the owner alone needs no yes, so it starts over.
  *
  * @param sessionId - The calling chat.
  * @param input - The call's input: its message and channel.
@@ -390,17 +400,23 @@ export function noteCheckedNotifyTarget(
   target: CheckedNotifyTarget | null
 ): void {
   const key = checkedKey(sessionId, input);
-  checkedTargets.delete(key);
-  checkedTargets.set(key, target);
-  if (checkedTargets.size > MAX_CHECKED) checkedTargets.delete(checkedTargets.keys().next().value!);
+  const prior = checkedTargets.get(key);
   const label = target === null ? 'your own chat' : `chat ${target.chatId} on ${target.bindingId}`;
-  checkedLabels.delete(labelKey(input));
-  checkedLabels.set(labelKey(input), label);
-  if (checkedLabels.size > MAX_CHECKED) checkedLabels.delete(checkedLabels.keys().next().value!);
+  const changed = prior !== undefined && (prior.changed || !sameTarget(prior.target, target));
+  const entry =
+    prior === undefined || target === null
+      ? { target, label, changed: false }
+      : changed
+        ? { ...prior, label: 'a chat that changed since it was checked', changed }
+        : prior;
+  checkedTargets.delete(key);
+  checkedTargets.set(key, entry);
+  if (checkedTargets.size > MAX_CHECKED) checkedTargets.delete(checkedTargets.keys().next().value!);
 }
 
 /**
- * Take where a call was checked to land, once: `undefined` when it never was (a clean turn).
+ * Take where a call was checked to land, once: `undefined` when it never was (a clean turn, or an
+ * entry gone since), `'changed'` when a later check found another chat.
  *
  * @param sessionId - The calling chat.
  * @param input - The call's input: its message and channel.
@@ -408,12 +424,34 @@ export function noteCheckedNotifyTarget(
 export function takeCheckedNotifyTarget(
   sessionId: string | undefined,
   input: { message?: unknown; channel?: unknown }
-): CheckedNotifyTarget | null | undefined {
+): CheckedNotifyTarget | null | 'changed' | undefined {
   if (!sessionId) return undefined;
   const key = checkedKey(sessionId, input);
-  const target = checkedTargets.get(key);
+  const entry = checkedTargets.get(key);
   checkedTargets.delete(key);
-  return target;
+  if (entry === undefined) return undefined;
+  return entry.changed ? 'changed' : entry.target;
+}
+
+/** Whether a chat's turn read outside words: wired at startup, so relay imports no turn code. */
+let turnMarked: (sessionId: string) => boolean = () => false;
+
+/**
+ * Wire how the send reads a calling chat's mark, so a marked call whose check is gone is refused.
+ *
+ * @param read - Whether the chat's turn read outside words.
+ */
+export function setNotifyTurnMarked(read: (sessionId: string) => boolean): void {
+  turnMarked = read;
+}
+
+/**
+ * Whether a calling chat's turn read outside words, as wired by {@link setNotifyTurnMarked}.
+ *
+ * @param sessionId - The calling chat.
+ */
+export function notifyTurnMarked(sessionId: string | undefined): boolean {
+  return sessionId !== undefined && sessionId !== '' && turnMarked(sessionId);
 }
 
 /**

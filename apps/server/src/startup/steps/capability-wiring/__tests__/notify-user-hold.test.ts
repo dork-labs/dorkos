@@ -11,8 +11,9 @@ import { setTrustedSourcesPort } from '../../../../services/core/turn-power/mark
 import { registerNotifyUserHold } from '../notify-user-hold.js';
 import {
   checkedNotifyTargetLabel,
-  takeCheckedNotifyTarget,
+  setNotifyTurnMarked,
 } from '../../../../services/relay/notify-target.js';
+import { createRelayNotifyUserHandler } from '../../../../services/relay/agent-tools/relay-message-tools.js';
 import { deliverOverRelay } from '../../../../services/notifications/channels/relay.js';
 
 const AGENT = '/agents/juno';
@@ -107,29 +108,26 @@ describe("a marked turn's note to a person", () => {
 });
 
 describe("the chat a marked turn's note was checked against", () => {
-  const owner = binding('00000000-0000-4000-8000-00000000000a', 'private', '555');
-  const group = binding('00000000-0000-4000-8000-00000000000b', 'group', '-900');
-  /** Two chats for Juno; `latest` is the one most recently active. */
-  function two(latest: 'owner' | 'group') {
-    const at = (which: 'owner' | 'group') => (which === latest ? 2 : 1);
+  const chats = {
+    owner: binding('00000000-0000-4000-8000-00000000000a', 'private', '555'),
+    group: binding('00000000-0000-4000-8000-00000000000b', 'group', '-900'),
+    other: binding('00000000-0000-4000-8000-00000000000c', 'group', '-901'),
+  };
+  type Chat = keyof typeof chats;
+  /** Juno's three chats; `latest` is the one most recently active. */
+  function all(latest: Chat) {
     return {
-      bindingStore: { getAll: () => [owner, group] },
+      bindingStore: { getAll: () => Object.values(chats) },
       bindingRouter: {
-        getSessionsByBinding: (id: string) => [
-          id === owner.id
-            ? {
-                scope: 'chat' as const,
-                chatId: '555',
-                sessionId: 's-a',
-                lastActivityAt: at('owner'),
-              }
-            : {
-                scope: 'chat' as const,
-                chatId: '-900',
-                sessionId: 's-b',
-                lastActivityAt: at('group'),
-              },
-        ],
+        getSessionsByBinding: (id: string) =>
+          (Object.keys(chats) as Chat[])
+            .filter((name) => chats[name].id === id)
+            .map((name) => ({
+              scope: 'chat' as const,
+              chatId: (chats[name] as unknown as { chatId: string }).chatId,
+              sessionId: `s-${name}`,
+              lastActivityAt: name === latest ? 2 : 1,
+            })),
       },
       adapterManager: {
         listAdapters: () => [
@@ -138,27 +136,33 @@ describe("the chat a marked turn's note was checked against", () => {
       },
     };
   }
-  const relayDeps = (latest: 'owner' | 'group', publish: Publish) => ({
-    ...two(latest),
-    isRelayEnabled: () => true,
-    relayCore: { publish },
-  });
   const note = { message: 'Invoices are late.' };
-  const send = (latest: 'owner' | 'group', publish: Publish) =>
-    deliverOverRelay(
-      {
-        agentId: 'agent-juno',
-        message: note.message,
-        policy: 'always',
-        fromPrincipal: 'relay.agent.juno',
-        expectTarget: takeCheckedNotifyTarget('chat-juno', note),
+  /** The tool's own send, from Juno's chat, with `latest` the most recent chat by then. */
+  const send = async (latest: Chat, publish: Publish) => {
+    const toolDeps = {
+      ...all(latest),
+      relayCore: { publish },
+      meshCore: { get: () => undefined },
+      relayReach: {
+        deliverOverRelay: (input: never, reach: object) =>
+          deliverOverRelay(input, { ...reach, isRelayEnabled: () => true } as never),
+        noteBeatBypass: () => {},
+        notifyAgentNote: () => {},
       },
-      relayDeps(latest, publish)
-    );
-  const check = (latest: 'owner' | 'group') => {
+    } as unknown as AgentToolDeps;
+    const identity = {
+      subject: 'relay.agent.juno',
+      agentId: 'agent-juno',
+      sessionId: () => 'chat-juno',
+    };
+    const answer = await createRelayNotifyUserHandler(toolDeps, identity)(note);
+    return JSON.parse(answer.content[0]!.text) as { sent: boolean; code?: string };
+  };
+  /** The gate's check of Juno's note, as the call (or its retry with a yes) runs it. */
+  const check = (latest: Chat) => {
     registerNotifyUserHold(
       () =>
-        ({ ...two(latest), meshCore: deps({ kind: 'private', approver: true }).meshCore }) as never
+        ({ ...all(latest), meshCore: deps({ kind: 'private', approver: true }).meshCore }) as never
     );
     return markedHoldByInput('relay_notify_user', {
       input: note,
@@ -170,20 +174,45 @@ describe("the chat a marked turn's note was checked against", () => {
   it("sends only to the owner's chat it was checked against, though a group spoke since", async () => {
     expect(check('owner')).toBeUndefined();
     const publish = vi.fn<Publish>(async () => ({ deliveredTo: 1 }));
-    expect(await send('group', publish)).toMatchObject({ ok: false, reason: 'NOT_OWNER_ALONE' });
+    expect(await send('group', publish)).toMatchObject({ sent: false, code: 'NOT_OWNER_ALONE' });
     expect(publish).not.toHaveBeenCalled();
   });
 
   it('sends a note a person said yes to only to the chat the card named', async () => {
     expect(check('group')).toBe('messages');
-    expect(checkedNotifyTargetLabel(note)).toBe(`chat -900 on ${group.id}`);
+    expect(checkedNotifyTargetLabel(note, 'chat-juno')).toBe(`chat -900 on ${chats.group.id}`);
+    // Another chat sending the same words never sees this chat on its card.
+    expect(checkedNotifyTargetLabel(note, 'chat-kai')).toBeUndefined();
     const publish = vi.fn<Publish>(async () => ({ deliveredTo: 1 }));
-    expect(await send('owner', publish)).toMatchObject({ ok: false, reason: 'TARGET_CHANGED' });
+    expect(await send('owner', publish)).toMatchObject({ sent: false, code: 'TARGET_CHANGED' });
     expect(publish).not.toHaveBeenCalled();
     check('group');
     const unchanged = vi.fn<Publish>(async () => ({ deliveredTo: 1 }));
-    expect(await send('group', unchanged)).toMatchObject({ ok: true });
+    expect(await send('group', unchanged)).toMatchObject({ sent: true });
     expect(unchanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a yes whose retry finds another group by then', async () => {
+    expect(check('group')).toBe('messages');
+    // The retry with the token runs the check again, and another group is the latest now.
+    expect(check('other')).toBe('messages');
+    const publish = vi.fn<Publish>(async () => ({ deliveredTo: 1 }));
+    expect(await send('other', publish)).toMatchObject({ sent: false, code: 'TARGET_CHANGED' });
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it('refuses a marked call whose check is gone, as when two identical calls share one', async () => {
+    check('owner');
+    check('owner');
+    setNotifyTurnMarked(() => true);
+    const first = vi.fn<Publish>(async () => ({ deliveredTo: 1 }));
+    expect(await send('owner', first)).toMatchObject({ sent: true });
+    const second = vi.fn<Publish>(async () => ({ deliveredTo: 1 }));
+    expect(await send('group', second)).toMatchObject({ sent: false, code: 'TARGET_CHANGED' });
+    expect(second).not.toHaveBeenCalled();
+    // A clean turn has no check to keep, and sends as before.
+    setNotifyTurnMarked(() => false);
+    expect(await send('group', second)).toMatchObject({ sent: true });
   });
 });
 

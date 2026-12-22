@@ -231,7 +231,7 @@ export interface GatedAction {
    * A display-only view of the input the card's fields are read from. See
    * `CapabilityDefinition.approvalView`.
    */
-  approvalView?: (input: unknown) => Record<string, unknown>;
+  approvalView?: (input: unknown, sessionId?: string) => Record<string, unknown>;
   /**
    * The one input field whose FULL value the card carries, when the action
    * declares one (DOR-1698). Read here rather than by a surface, so every
@@ -942,7 +942,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
       ticket = gate!.approvals.request({
         ...binding,
         summary: withOutsideWordsNote(
-          describeGatedAttempt(action, input, identity, subject, serviceAction),
+          describeGatedAttempt(action, input, identity, subject, serviceAction, markTurn.sessionId),
           cardNotesOutsideWords(action.id) &&
             turnReadOutsideWords(requestingSession?.sessionId, identity?.agentPath)
         ),
