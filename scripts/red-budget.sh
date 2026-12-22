@@ -4,7 +4,7 @@
 #   scripts/red-budget.sh decide <facts.json>
 #   scripts/red-budget.sh act
 #
-# DOR-5579 (plan-thin-gates, guardrail 1). Run by .github/workflows/ci-red-budget.yml
+# DOR-5579 (plan-thin-gates, guardrail 1). Run by .github/workflows/red-budget.yml
 # every 30 minutes. It reads the main-red issues that scripts/main-red-alarm.sh
 # keeps (one per workflow per red stretch, opened by github-actions[bot]) and
 # measures main over the 24 hours before now:
@@ -141,7 +141,7 @@ Main spent its red budget for the 24 hours before %s, so the merge queue is to r
 - Longest stretch: %s min (budget 240)
 - Over: %s
 
-The red-budget check (ci-red-budget.yml, DOR-5579) keeps this issue: it measures the main-red issues every 30 minutes, moves the end of the hold 24 hours on while the budget stays breached, and closes this once it is within budget and the hold is over.' \
+The red-budget check (red-budget.yml, DOR-5579) keeps this issue: it measures the main-red issues every 30 minutes, moves the end of the hold 24 hours on while the budget stays breached, and closes this once it is within budget and the hold is over.' \
     "$(marker "$1")" "$NOW_" "$1" "$2" "$3" "$4" "$5"
 }
 

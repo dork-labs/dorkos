@@ -4,7 +4,7 @@ title: The red-budget check measures main's red time from the main-red issues an
 kind: incident-fix
 status: proposed
 actor: agent
-gates: [wf.ci-red-budget.measure]
+gates: [wf.red-budget.measure]
 prs: []
 hypothesis:
   metric: tracked.unflagged-red-budget-breaches

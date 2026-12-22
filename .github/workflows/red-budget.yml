@@ -1,4 +1,4 @@
-name: ci-red-budget
+name: red-budget
 
 # The red-main budget (DOR-5579, plan-thin-gates guardrail 1). Every 30
 # minutes, scripts/red-budget.sh reads the main-red issues that the red-main

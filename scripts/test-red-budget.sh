@@ -9,7 +9,7 @@ set -uo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 SCRIPT=$repo_root/scripts/red-budget.sh
-WORKFLOW=$repo_root/.github/workflows/ci-red-budget.yml
+WORKFLOW=$repo_root/.github/workflows/red-budget.yml
 tmp=$(mktemp -d -t red-budget-test.XXXXXX)
 trap 'rm -rf "$tmp"' EXIT
 pass=0

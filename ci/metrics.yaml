@@ -99,7 +99,7 @@ tracked:
     definition: >-
       Median minutes between consecutive `schedule` starts of this repository's
       sub-hourly cron workflows (queue-reentry, review-redispatch,
-      release-window-refresh, ci-rolling-bisect, ci-red-budget, release-watch,
+      release-window-refresh, ci-rolling-bisect, red-budget, release-watch,
       ci-main-red-alarm), over 7 days, from `gh run list -e schedule`
       (ledger 261206-030000). Read by hand; not computed by the daily
       collector.

@@ -362,9 +362,9 @@ gates:
     source: .github/workflows/check-thin-pr-shadow.yml
     purpose: Never gates a merge. Runs the thin plan's import-chosen unit tests on one or two shards (scripts/thin-pr-unit.sh) and uploads their exit code, time, chosen tests, whole-suite fallbacks and log; always green (DOR-5579 step 4).
 
-  # --- ci-red-budget.yml ---
-  - id: wf.ci-red-budget.measure
-    source: .github/workflows/ci-red-budget.yml
+  # --- red-budget.yml ---
+  - id: wf.red-budget.measure
+    source: .github/workflows/red-budget.yml
     purpose: Never gates a merge. Owned by ci-steward. Every 30 minutes, measures main's red share, red stretches and longest stretch over the trailing 24 hours from the main-red issues, and keeps one red-budget issue saying until when the queue should run the affected test and browser suites again after a breach (DOR-5579).
 
   # --- daily-sweep.yml ---

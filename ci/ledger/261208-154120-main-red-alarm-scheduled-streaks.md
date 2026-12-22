@@ -4,7 +4,7 @@ title: The red-main alarm watches every scheduled workflow on main, alerting on 
 kind: incident-fix
 status: proposed
 actor: agent
-gates: [wf.ci-main-red-alarm.poll, wf.ci-red-budget.measure]
+gates: [wf.ci-main-red-alarm.poll, wf.red-budget.measure]
 prs: []
 hypothesis:
   metric: tracked.unalarmed-red-stretches

@@ -26,5 +26,6 @@ pending:
   - evals.yml
   - publish-community.yml
   - publish-docker.yml
+  - red-budget.yml
   - release-publish.yml
   - update-homebrew.yml
