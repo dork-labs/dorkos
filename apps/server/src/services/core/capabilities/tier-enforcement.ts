@@ -752,7 +752,6 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
     serviceAction,
     origin,
     requestingSession,
-    requestedVia,
     permission,
   } = request;
 
@@ -977,7 +976,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
         // read by any decision here — see the field's own docblock.
         ...(requestingSession ? { requestingSession } : {}),
         // Which agent computer asked, by its record; the card names it when shown.
-        ...(requestedVia ? { requestedViaHostId: requestedVia } : {}),
+        ...(request.requestedVia ? { requestedViaHostId: request.requestedVia } : {}),
       });
     } catch (err) {
       auditStoreFailure();
