@@ -48,6 +48,7 @@ import { chatModeNow, setChatsBack } from './existing-chats-raise.js';
 import { autoMoveFlagNow, setAutoMoveFlagsBack } from './kept-from-auto-moves.js';
 import { ownerMadeNow, setOwnerMadeBack } from './owner-made-writes.js';
 import { setTrustedSourcesBack, trustedSourceNow } from './trusted-source-writes.js';
+import { outsideTextNow, setOutsideTextBack } from './outside-text-writes.js';
 
 /** What the service lends an Undo. */
 export interface UndoContext {
@@ -181,6 +182,7 @@ export async function undoPermissionChange(
       return change.target.kind === 'agent' ? ownerMadeNow(change.target.agentId) : 'gone';
     }
     if (change.key.kind === 'trusted-source') return trustedSourceNow(change.key.entry);
+    if (change.key.kind === 'outside-text') return outsideTextNow(change);
     if (change.target.kind === 'default') {
       switch (change.key.kind) {
         case 'preset':
@@ -286,6 +288,7 @@ export async function undoPermissionChange(
   const accountsBack: PermissionChange[] = [];
   const ownerMadeBack: PermissionChange[] = [];
   const trustedBack: PermissionChange[] = [];
+  const outsideTextBack: PermissionChange[] = [];
   const setKey = (
     record: Record<string, PermissionState>,
     key: string,
@@ -310,6 +313,10 @@ export async function undoPermissionChange(
       }
       if (change.key.kind === 'trusted-source') {
         trustedBack.push(change);
+        continue;
+      }
+      if (change.key.kind === 'outside-text') {
+        outsideTextBack.push(change);
         continue;
       }
       if (change.target.kind === 'default') {
@@ -449,8 +456,15 @@ export async function undoPermissionChange(
   const flags = setAutoMoveFlagsBack(accountsBack);
   const marks = setOwnerMadeBack(ownerMadeBack, writer);
   const trusted = setTrustedSourcesBack(trustedBack);
-  changes.push(...chats.made, ...flags.made, ...marks.made, ...trusted.made);
-  skipped.push(...chats.skipped, ...flags.skipped, ...marks.skipped, ...trusted.skipped);
+  const text = await setOutsideTextBack(outsideTextBack);
+  changes.push(...chats.made, ...flags.made, ...marks.made, ...trusted.made, ...text.made);
+  skipped.push(
+    ...chats.skipped,
+    ...flags.skipped,
+    ...marks.skipped,
+    ...trusted.skipped,
+    ...text.skipped
+  );
 
   await ctx.record({
     changes,

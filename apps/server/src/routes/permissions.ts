@@ -32,7 +32,10 @@ import { Hono, type Context } from 'hono';
 import {
   AddTrustedSourceBodySchema,
   AnswerOwnerMadePromptBodySchema,
+  OUTSIDE_TEXT_RANK,
   PatchAgentPermissionsBodySchema,
+  SetAgentOutsideTextBodySchema,
+  SetOutsideTextBodySchema,
   PatchPermissionDefaultsBodySchema,
   SetOwnerMadeBodySchema,
   SetPermissionPresetBodySchema,
@@ -72,7 +75,11 @@ import {
   PermissionError,
   type PermissionErrorCode,
   personWriter,
+  readAgentOutsideText,
+  readOutsideTextOverview,
   removeTrustedSource,
+  setAgentOutsideText,
+  setEveryoneOutsideText,
   setOwnerMade,
   type PermissionService,
   type PermissionWriter,
@@ -442,6 +449,72 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
       c,
       raises,
       { target: 'owner-made', input: body.data, reason: 'Mark agents as ones you made.' },
+      run
+    );
+  });
+
+  // Outside text for everyone (spec `fewer-asks` §7.1): a looser stop lets reads through
+  // unmarked, so it is a raise, refused from the network and confirmed first. A stricter one
+  // answers at once.
+  router.put('/permissions/outside-text', async (c) => {
+    const caller = person(c);
+    if ('refusal' in caller) return caller.refusal;
+    const body = SetOutsideTextBodySchema.safeParse(readJsonBody(c));
+    if (!body.success) return validationProblem(c, body.error);
+    const raises =
+      OUTSIDE_TEXT_RANK[body.data.stop] < OUTSIDE_TEXT_RANK[readOutsideTextOverview().stop];
+    if (fromNetwork(c) && raises) {
+      return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
+    }
+    const run = async () =>
+      c.json(await setEveryoneOutsideText(body.data.stop, caller.writer, body.data.surface));
+    return raiseOrRun(
+      c,
+      raises,
+      {
+        target: 'outside-text',
+        input: body.data,
+        reason: 'Let agents’ reads of outside text through without holding them.',
+      },
+      run
+    );
+  });
+
+  // One agent's Outside text (spec `fewer-asks` §7.1, §7.3): judged against the stop it follows
+  // now, so a reset that would inherit a looser stop is a raise too.
+  router.put('/agents/:agentId/permissions/outside-text', async (c) => {
+    const caller = person(c);
+    if ('refusal' in caller) return caller.refusal;
+    const body = SetAgentOutsideTextBodySchema.safeParse(readJsonBody(c));
+    if (!body.success) return validationProblem(c, body.error);
+    const id = c.req.param('agentId');
+    let raises: boolean;
+    try {
+      const now = readAgentOutsideText(id);
+      raises = OUTSIDE_TEXT_RANK[body.data.stop ?? now.inherited] < OUTSIDE_TEXT_RANK[now.stop];
+    } catch (err) {
+      return sendPermissionError(c, err);
+    }
+    if (fromNetwork(c) && raises) {
+      return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
+    }
+    const run = async () => {
+      try {
+        return c.json(
+          await setAgentOutsideText(id, body.data.stop, caller.writer, body.data.surface)
+        );
+      } catch (err) {
+        return sendPermissionError(c, err);
+      }
+    };
+    return raiseOrRun(
+      c,
+      raises,
+      {
+        target: id,
+        input: body.data,
+        reason: 'Let this agent’s reads of outside text through without holding them.',
+      },
       run
     );
   });

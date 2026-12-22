@@ -211,7 +211,11 @@ import {
 } from '@dorkos/shared/connector-resource-schemas';
 import {
   AddTrustedSourceBodySchema,
+  AgentOutsideTextChangeResponseSchema,
   AgentPermissionsResponseSchema,
+  OutsideTextChangeResponseSchema,
+  SetAgentOutsideTextBodySchema,
+  SetOutsideTextBodySchema,
   PatchAgentPermissionsBodySchema,
   PatchPermissionDefaultsBodySchema,
   UndoConflictResponseSchema,
@@ -3643,6 +3647,59 @@ registry.registerPath({
       content: { 'application/json': { schema: TrustedSourcesChangeResponseSchema } },
     },
     404: problemResponse('`not_found`: no trusted source has that id'),
+    ...PERMISSION_WRITE_REFUSALS,
+  },
+});
+
+// The Outside text switch (spec `fewer-asks` §7.1). Both reads are capabilities; an Undo goes
+// through `POST /api/permissions/history/{eventId}/reversal`.
+registry.registerPath({
+  method: 'put',
+  path: '/api/permissions/outside-text',
+  operationId: 'permissions.set_outside_text',
+  tags: ['Permissions'],
+  summary: 'Set Outside text for everyone',
+  description:
+    'What a read of text DorkOS can’t vouch for does to an agent’s turn: `ask` holds it (the ' +
+    'default), `record-only` records the read and carries it on to chats the agent messages, ' +
+    '`off` records it and holds nothing. Agents the owner didn’t make stay at `ask` until a ' +
+    'person sets them. Turns a stranger starts always ask. Records one `permission.changed` ' +
+    'event with an Undo, and one audit row; a stop already set records nothing. A looser stop ' +
+    "is refused from your network; elsewhere the owner confirms it's them first. Person-only; " +
+    'there is no MCP tool for it.',
+  request: {
+    body: { content: { 'application/json': { schema: SetOutsideTextBodySchema } } },
+  },
+  responses: {
+    200: {
+      description: 'The change, and the setting after it',
+      content: { 'application/json': { schema: OutsideTextChangeResponseSchema } },
+    },
+    ...PERMISSION_WRITE_REFUSALS,
+  },
+});
+
+registry.registerPath({
+  method: 'put',
+  path: '/api/agents/{agentId}/permissions/outside-text',
+  operationId: 'permissions.set_agent_outside_text',
+  tags: ['Permissions'],
+  summary: 'Set Outside text for one agent',
+  description:
+    'Sets this agent’s own Outside text stop, or `null` to follow what it inherits: everyone’s ' +
+    'stop, or `ask` for an agent the owner didn’t make. Records one `permission.changed` event ' +
+    'with an Undo, and one audit row. A stop looser than the one it follows now is refused from ' +
+    "your network; elsewhere the owner confirms it's them first. Person-only.",
+  request: {
+    params: z.object({ agentId: z.string() }),
+    body: { content: { 'application/json': { schema: SetAgentOutsideTextBodySchema } } },
+  },
+  responses: {
+    200: {
+      description: 'The change, and the agent’s setting after it',
+      content: { 'application/json': { schema: AgentOutsideTextChangeResponseSchema } },
+    },
+    404: problemResponse('`agent_not_found`: no agent has that id'),
     ...PERMISSION_WRITE_REFUSALS,
   },
 });

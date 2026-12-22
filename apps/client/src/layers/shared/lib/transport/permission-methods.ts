@@ -10,11 +10,17 @@
  */
 import type {
   AgentLevelResponse,
+  AgentOutsideTextChangeResponse,
+  AgentOutsideTextResponse,
   AnswerOwnerMadePromptBody,
   OwnerMadeListResponse,
   OwnerMadeWriteResponse,
   SetOwnerMadeBody,
   AgentPermissionsResponse,
+  OutsideTextChangeResponse,
+  OutsideTextResponse,
+  SetAgentOutsideTextBody,
+  SetOutsideTextBody,
   PatchAgentPermissionsBody,
   PatchPermissionDefaultsBody,
   PermissionHistoryResponse,
@@ -50,6 +56,32 @@ export function createPermissionMethods(baseUrl: string) {
       return (await api.call('permissions.view_agent_level', {
         path: { agentId },
       })) as AgentLevelResponse;
+    },
+
+    async getOutsideText(): Promise<OutsideTextResponse> {
+      return (await api.call('permissions.view_outside_text', {})) as OutsideTextResponse;
+    },
+
+    async getAgentOutsideText(agentId: string): Promise<AgentOutsideTextResponse> {
+      return (await api.call('permissions.view_agent_outside_text', {
+        path: { agentId },
+      })) as AgentOutsideTextResponse;
+    },
+
+    async setOutsideText(body: SetOutsideTextBody): Promise<OutsideTextChangeResponse> {
+      return (await api.call('permissions.set_outside_text', {
+        body,
+      })) as OutsideTextChangeResponse;
+    },
+
+    async setAgentOutsideText(
+      agentId: string,
+      body: SetAgentOutsideTextBody
+    ): Promise<AgentOutsideTextChangeResponse> {
+      return (await api.call('permissions.set_agent_outside_text', {
+        path: { agentId },
+        body,
+      })) as AgentOutsideTextChangeResponse;
     },
 
     async setPermissionPreset(

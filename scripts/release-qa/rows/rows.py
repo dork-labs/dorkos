@@ -476,14 +476,20 @@ if True:
     try: socket.getaddrinfo('registry.npmjs.org', 443); dns = 'resolved'
     except OSError: dns = 'failed'
     # On Linux no interface but loopback may be up. (A namespace also lists the kernel's tunnel
-    # devices, gre0, sit0 and the like, which exist but are down and carry nothing.)
+    # devices, gre0, sit0 and the like, which exist but are down and carry nothing.) Asked of the
+    # kernel through a socket, which answers for this process's own network namespace. Never read
+    # /sys/class/net: `unshare --net` makes no new mount namespace, so sysfs still shows the host's
+    # interfaces (eth0, docker0 on a GitHub runner) and the seal would never pass there.
     nics = None
-    if os.path.isdir('/sys/class/net'):
+    if sys.platform.startswith('linux'):
+        import fcntl, struct
         nics = []
-        for n in sorted(os.listdir('/sys/class/net')):
-            try: flags = int(P(f'/sys/class/net/{n}/flags').read_text(), 16)
-            except (OSError, ValueError): continue
-            if flags & 0x1 and n != 'lo': nics.append(n)   # IFF_UP
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as q:
+            for _, n in sorted(socket.if_nameindex(), key=lambda x: x[1]):
+                req = struct.pack('16sh22x', n.encode()[:15], 0)
+                try: flags = struct.unpack('16sh22x', fcntl.ioctl(q.fileno(), 0x8913, req))[1]   # SIOCGIFFLAGS
+                except OSError: continue
+                if flags & 0x1 and n != 'lo': nics.append(n)   # IFF_UP
     only_lo = nics is None or nics == []
     sealed = no_route and dns == 'failed' and only_lo
     row(sealed, 'seal', f'connect 1.1.1.1:443 -> {errno.errorcode.get(r, r) if r else "CONNECTED"} (want no route); '

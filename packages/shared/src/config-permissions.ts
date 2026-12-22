@@ -16,6 +16,10 @@ import {
   PERMISSION_STATES,
 } from './permissions/permission-ids.js';
 import { TrustedSourcesSchema } from './permissions/trusted-source-shape.js';
+import {
+  OutsideTextStopValueSchema,
+  StrangerTurnStopValueSchema,
+} from './permissions/outside-text.js';
 
 /** A permission state as the config file stores it. */
 const PermissionConfigStateSchema = z.enum(PERMISSION_STATES);
@@ -109,6 +113,19 @@ export const PermissionsSettingsSchema = z
      * not make never takes them (§7.3).
      */
     trustedSources: TrustedSourcesSchema.default(() => []),
+    /**
+     * "Outside text" for everyone (spec `fewer-asks` §7.1): what a read of text DorkOS can't
+     * vouch for does to an agent's turn. `'ask'` marks it, as before; `'record-only'` and `'off'`
+     * record it and mark nothing. An agent the owner didn't make never takes a looser stop from
+     * here (§7.3). Written only by the person-only permission routes, with a history line and an
+     * Undo (`services/core/permissions/outside-text-writes.ts`).
+     */
+    outsideText: OutsideTextStopValueSchema.default('ask'),
+    /**
+     * "Turns a stranger starts" (spec `fewer-asks` §7.1, Security's bar 3): only `'ask'` is
+     * accepted until the owner decides Q1, so a stranger's turn is marked as it always was.
+     */
+    strangerTurns: StrangerTurnStopValueSchema.default('ask'),
   })
   .default(() => ({
     preset: 'trusted' as const,
@@ -121,4 +138,6 @@ export const PermissionsSettingsSchema = z
     refusedFolderAllows: [],
     approvedFolderAllowRules: {},
     trustedSources: [],
+    outsideText: 'ask' as const,
+    strangerTurns: 'ask' as const,
   }));
