@@ -12,8 +12,9 @@
  *   another server's answer, a transcript). Marks on every call that returns. Each entry says why
  *   (`declarations/outside-reads.ts`).
  * - `self`: the tool marks the turn itself, only when what it returned holds outside words: a room
- *   read that returned a stranger's or a mini app's post, a chat read of a chat that held outside
- *   words, a connected app's read (every one).
+ *   read that returned a stranger's or a mini app's post, a connected app's read (every one). A
+ *   read of chats (a chat's words, a received message, chat titles) passes on the sources of what
+ *   those chats read, each judged against the trusted list (fewer-asks §8.2.1).
  * - `answer`: the tool's answer says where its words came from, under {@link READ_MARK}: a source
  *   marks with that source, `null` marks nothing, and an answer that says nothing marks. A run read
  *   of a run whose turn was marked says so, and so does a canvas document that is not the reader's
@@ -195,7 +196,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   tasks_get_run_history: 'answer',
   'tasks.view_runs': 'answer',
   'tasks.view_run': 'answer',
-  // A listed chat that holds outside words, whose title may quote them.
+  // A shown title passes on the sources of its chat's words, which it may quote.
   'audit.running_chats': 'self',
   // The same for an agent's chats, ended ones too (DOR-4970).
   'work-graph.agent_chats': 'self',

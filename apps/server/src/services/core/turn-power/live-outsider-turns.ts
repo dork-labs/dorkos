@@ -155,7 +155,7 @@ export function noteUnsourcedMark(sessionId: string): void {
   unsourced.add(sessionId);
   if (unsourced.size > UNSOURCED_MAX) unsourced.delete(unsourced.values().next().value as string);
   noteReadSource(sessionId, UNKNOWN_READ_SOURCE);
-  noteEverSource(sessionId, UNKNOWN_READ_SOURCE);
+  addEverSources(sessionId, [UNKNOWN_READ_SOURCE]);
   recordTurnMarked(sessionId, undefined, { kind: 'carried' });
 }
 
@@ -321,14 +321,39 @@ export function openEverSources(sessionId: string, ranBefore: boolean): void {
 }
 
 /**
+ * Chats (by first id) whose turns took outside words at their start or mid-turn rather than by a
+ * read (a stranger's message, a carried hold, words that joined a running turn), this process.
+ * Kept apart from {@link everRead}, which decides what a chat's own sends carry, so reading such a
+ * chat later passes on what it took (spec `fewer-asks` §8.2.1) without changing what it sends.
+ */
+const everStartWords = new Set<string>();
+
+/**
  * Add what a chat's turn started with to its ever-read set: the sources a carried hold named, or
- * unknown for a start nothing names.
+ * unknown for a start nothing names. The chat is remembered as one that took outside words.
  *
  * @param sessionId - The chat, by its first id.
  * @param sources - The start's sources.
  */
 export function addEverSources(sessionId: string, sources: readonly ReadMarkSource[]): void {
   for (const source of sources) noteEverSource(sessionId, source);
+  if (sources.length === 0) return;
+  everStartWords.delete(sessionId);
+  everStartWords.add(sessionId);
+  if (everStartWords.size > EVER_READ_MAX) {
+    everStartWords.delete(everStartWords.values().next().value as string);
+  }
+}
+
+/**
+ * Whether any turn of this chat took outside words at its start or mid-turn, this process, even
+ * when a later clean turn holds none (spec `fewer-asks` §8.2.1): a read of the chat's words still
+ * passes on what it took.
+ *
+ * @param sessionId - The chat, by its first id.
+ */
+export function chatEverTookOutsideWords(sessionId: string): boolean {
+  return everStartWords.has(sessionId);
 }
 
 /**
@@ -343,7 +368,7 @@ export function everSourcesOf(sessionId: string): readonly ReadMarkSource[] | un
 
 /**
  * Whether a read in any turn of this chat handed it outside text, so what the chat says may quote
- * it (DOR-3969): `chat_read` of it marks the reader. Unlike {@link sessionReadOutsideText}, a later
+ * it (DOR-3969): `chat_read` of it passes on its sources. Unlike {@link sessionReadOutsideText}, a later
  * clean turn does not end it. Kept for this process; the chat's stored hold covers its latest turn
  * across a restart.
  *
@@ -422,4 +447,5 @@ export function resetLiveOutsiderTurns(): void {
   unsourced.clear();
   everRead.clear();
   everSources.clear();
+  everStartWords.clear();
 }

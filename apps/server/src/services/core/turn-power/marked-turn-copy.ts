@@ -75,13 +75,15 @@ const TRUSTED_READS =
   'Words from a chat that read only such sources carry no mark, while the owner still trusts them.';
 
 /**
- * DorkOS's own words that never mark (fewer-asks §6, spec §13), and Security's habit for a clean
- * start, with a leading space.
+ * DorkOS's own words that never mark (fewer-asks §6, spec §13), what a chat read passes on
+ * (§8.2.1), and Security's habit for a clean start, with a leading space.
  */
 const OWN_WORDS =
   ' Listing your accounts and the actions each allows does not mark a turn, and neither does a ' +
   'scheduled run whose chat never read anything from outside, or a canvas document you wrote in a ' +
-  'clean turn. Start new work in a fresh chat: it carries no earlier marks.';
+  'clean turn. Reading another chat, or a list of chat titles, marks a turn only by what that ' +
+  "chat read, judged the same way, so a chat of your team's own words marks nothing and one " +
+  'DorkOS has no record of marks. Start new work in a fresh chat: it carries no earlier marks.';
 
 /**
  * What a connected-app write or destructive call's agent is told (DOR-3683), as

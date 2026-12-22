@@ -29,6 +29,7 @@ import {
 import {
   carriedLaunchNoteFrom,
   parseCarriedHold,
+  rowCarriedSources,
   rowsHoldOf,
   senderCeilingJson,
 } from '../../../conversations/chat-messages/chat-message-ceiling.js';
@@ -406,6 +407,14 @@ describe('sources a trusted-only sender passes on', () => {
     await deliverThroughNote(worker, [row], WORKER.agentPath, WORKER.agentPath, 'none');
     expect(lastTurnLevelOf(worker)?.outsider).toBe(true);
     expect(await writeAsks(worker)).toBe(true);
+  });
+
+  it('pass on to a reader of the message, or an unknown source when they do not read back', async () => {
+    trustH();
+    const row = sentRow(await senderThatRead(H_READ));
+    expect(rowCarriedSources(row.ceilingJson)).toEqual([H_READ_STORED]);
+    const broken = JSON.stringify([{ carriedTrusted: true, sources: [{ kind: 'secret' }] }]);
+    expect(rowCarriedSources(broken)).toEqual([{ kind: 'unknown' }]);
   });
 
   it('pass on an unknown source when the stored set does not read back', async () => {

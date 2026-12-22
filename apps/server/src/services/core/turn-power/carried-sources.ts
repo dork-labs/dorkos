@@ -24,8 +24,9 @@
  *
  * Whether a source blocks is decided when the hold is checked, against the trusted list then
  * (part c, §8.2.1 option 1, `source-blocks.ts`): the set keeps every source as itself, host and
- * all, and the carried row says which ones passed as trusted at the start. Not here yet: DorkOS
- * reads passing on the sources of what they return (§8.2.1, option 2), at `sendingChatSources`.
+ * all, and the carried row says which ones passed as trusted at the start. DorkOS reads of a chat
+ * pass on the sources of what they return (§8.2.1, `chatReadSources`), so a chat that read
+ * another chat carries that chat's sources here, not an unknown one.
  *
  * @module services/core/turn-power/carried-sources
  */

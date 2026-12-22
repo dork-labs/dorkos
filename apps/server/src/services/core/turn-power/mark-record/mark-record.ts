@@ -433,7 +433,8 @@ function startKindOf(opts: MessageOpts | undefined): MarkStartKind {
 
 /**
  * Write the rows for how a turn started, once it has its id: a `start` row when it started marked,
- * and one for each source it inherited ({@link noteInheritedAtStart}). Called by the level seam
+ * and one for each source it inherited ({@link noteInheritedAtStart}); and hand every turn's start,
+ * marked or not, to {@link setTurnStartedSink}'s sink. Called by the level seam
  * right after the turn's serial is set. Never throws.
  *
  * @param sessionId - The session starting the turn, by its first id.
@@ -446,13 +447,7 @@ export function recordTurnStartMarks(
   level: TurnPermissionLevel
 ): void {
   try {
-    const agent: RowAgent = {
-      place: {
-        ...(opts?.cwd ? { cwd: opts.cwd } : {}),
-        ...(opts?.forAgent ? { forAgent: opts.forAgent } : {}),
-        ...(opts?.roomTurn ? { roomTurn: opts.roomTurn } : {}),
-      },
-    };
+    const agent: RowAgent = { place: placeOf(opts) };
     if (level.outsider === true || opts?.continuationHold === true) {
       writeRow(sessionId, agent, { kind: 'start', startKind: startKindOf(opts) }, 'gates');
     }
@@ -463,6 +458,50 @@ export function recordTurnStartMarks(
     // The record never costs the turn.
     logger.debug('[mark-record] could not record how a turn started', { err: String(err) });
   }
+  // Every turn, marked or not: what memory context it starts with (W4).
+  try {
+    // Taken now, before the sink's async reads, so a mark row the turn writes first still joins it.
+    const startedAt = new Date().toISOString();
+    startedSink?.({ sessionId, turnId: turnIdOf(sessionId), place: placeOf(opts), startedAt });
+  } catch (err) {
+    logger.debug('[mark-record] could not record a turn start', { err: String(err) });
+  }
+}
+
+/** Where a turn stands and who it is dispatched as, read from its options. */
+function placeOf(opts: MessageOpts | undefined): TurnStarted['place'] {
+  return {
+    ...(opts?.cwd ? { cwd: opts.cwd } : {}),
+    ...(opts?.forAgent ? { forAgent: opts.forAgent } : {}),
+    ...(opts?.roomTurn ? { roomTurn: opts.roomTurn } : {}),
+  };
+}
+
+/**
+ * One turn that started, marked or not (spec `fewer-asks` W4): handed to a sink set at startup,
+ * which reads the memory context the turn starts with and writes its `turn.memory_context` row, so
+ * nothing here imports `record/` or `memory/`.
+ */
+export interface TurnStarted {
+  /** The session, by its first id. */
+  sessionId: string;
+  /** `<first session id>#<serial>`, or `null` when this process sent no turn on it. */
+  turnId: string | null;
+  /** Where the turn stands and who it is dispatched as, to name its agent. */
+  place: Pick<MessageOpts, 'cwd' | 'forAgent' | 'roomTurn'>;
+  /** When the turn started (ISO 8601), taken before anything async: what a mark row joins on. */
+  startedAt: string;
+}
+
+let startedSink: ((turn: TurnStarted) => void) | undefined;
+
+/**
+ * Set where every turn's start goes, or `undefined` to send none. Called once at startup.
+ *
+ * @param next - Takes one turn start; never awaited.
+ */
+export function setTurnStartedSink(next: ((turn: TurnStarted) => void) | undefined): void {
+  startedSink = next;
 }
 
 /**
