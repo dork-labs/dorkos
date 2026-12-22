@@ -83,6 +83,10 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   'operator.sidebar_add_to_group': { out: 'the person’s own sidebar; nobody else sees it' },
   'operator.sidebar_remove_from_group': { out: 'the person’s own sidebar; nobody else sees it' },
   'todos.add_as_person': { out: 'a person’s route; no agent can call it' },
+  'ui.configure_doc_channel': {
+    out: 'says which turn a page’s events start (`room:self` is the agent’s own seat); posts nothing, and a person allows the route',
+  },
+  'link.resolve': { out: 'reads' },
   // Reads.
   'rooms.repo_status': { out: 'reads' },
   'rooms.read_history': { out: 'reads' },
@@ -98,13 +102,16 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   'debug.room_bindings': { out: 'reads' },
 };
 
-/** Whether a tool names a room: a room in its arguments, or a verb of the rooms domain. */
+/**
+ * Whether a tool names a room: a verb of the rooms domain, an argument named for a room, or a
+ * `room:` reference anywhere in its arguments' schema (a scope, an address or a default).
+ */
 function namesARoom(capability: { id: string; input: z.ZodType }): boolean {
   if (capability.id.startsWith('rooms.')) return true;
   const schema = JSON.stringify(
     z.toJSONSchema(capability.input, { unrepresentable: 'any', io: 'input' })
   );
-  return /"[A-Za-z]*[Rr]oom[A-Za-z]*":\{/.test(schema);
+  return /"[A-Za-z]*[Rr]oom[A-Za-z]*":\{/.test(schema) || /\broom:/.test(schema);
 }
 
 describe('every way an agent’s words reach a room is held or left out on purpose', () => {
