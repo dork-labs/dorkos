@@ -1,4 +1,4 @@
-name: codeql
+name: security-codeql
 
 # Weekly CodeQL scan of main — security-bug hunting (injection, path
 # traversal, unsafe deserialization and friends), free for public repos.
@@ -46,3 +46,9 @@ jobs:
           build-mode: none
 
       - uses: github/codeql-action/analyze@v4
+        with:
+          # Code scanning matches alerts within a category, and the default
+          # category is "<workflow path>:<job>". This file was codeql.yml, so
+          # the category stays that string: the open and dismissed alerts
+          # carry on instead of closing and reopening under a new one.
+          category: .github/workflows/codeql.yml:analyze

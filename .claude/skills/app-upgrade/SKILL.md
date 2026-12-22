@@ -523,7 +523,7 @@ The evidence bar for a dismissal is a line of code, quoted in the dismissal
 comment. "Probably fine" is a ticket.
 
 Alerts whose `most_recent_instance` points at a line that no longer exists on
-`main` resolve themselves at the next scan (`codeql.yml`, Mondays 06:30 UTC)
+`main` resolve themselves at the next scan (`security-codeql.yml`, Mondays 06:30 UTC)
 — list them as "stale, will self-close" and do nothing.
 
 ---

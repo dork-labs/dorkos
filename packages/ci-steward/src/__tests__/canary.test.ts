@@ -67,7 +67,7 @@ describe('which runs are canary results', () => {
     const runs = [
       run({ path: '.github/workflows/ci-steward.yml', event: 'schedule' }),
       run({ path: '.github/workflows/check-evals.yml', event: 'schedule' }),
-      run({ path: '.github/workflows/codeql.yml', event: 'schedule' }),
+      run({ path: '.github/workflows/security-codeql.yml', event: 'schedule' }),
       // The same suite, on the merge path: the queue's leg is not the canary.
       run({
         path: '.github/workflows/test.yml',

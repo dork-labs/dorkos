@@ -91,7 +91,7 @@ SCHEDULE_STREAK=2
 SCHEDULE_PAGES=3
 # Workflow name|owner for scheduled-run issues; any other is ci-steward's to
 # triage and hand on.
-SCHEDULE_OWNERS='codeql|security-auditor'
+SCHEDULE_OWNERS='security-codeql|security-auditor'
 SCHEDULE_OWNER_DEFAULT=ci-steward
 # Workflow files that keep their own red issue, one per line: the sweep below
 # never reads them, so they never get a second issue from here.

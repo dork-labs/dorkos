@@ -129,9 +129,9 @@ gates:
     source: .github/workflows/cli-smoke-test.yml
     purpose: Boots the hub image against a stand-in for DorkOS Cloud and proves it refuses while pooled, takes an assignment, and admits only front-door traffic.
 
-  # --- codeql.yml ---
-  - id: wf.codeql.analyze
-    source: .github/workflows/codeql.yml
+  # --- security-codeql.yml ---
+  - id: wf.security-codeql.analyze
+    source: .github/workflows/security-codeql.yml
     purpose: Weekly CodeQL security scan of main for injection, path traversal and similar bug classes.
 
   # --- credential-free-build.yml ---
