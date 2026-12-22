@@ -30,7 +30,7 @@ import { DEFINES, pathPieces } from '../../claude-code/shell-guard/shell-expansi
 import type { ShellSegment } from '../../claude-code/shell-guard/shell-words.js';
 import { outsideFileTests, type CallPlace, type OutsideFileTests } from './outside-file-places.js';
 import { dotReadings, hasWildcard } from './outside-file-patterns.js';
-import { climbFrom, climbsAfterName } from './dot-dot-paths.js';
+import { climbFrom, climbsFromStart, firstClimbAfterName } from './dot-dot-paths.js';
 import { segmentFetches } from './shell-network-commands.js';
 import { MAX_SCRIPT_FILES, scriptFileFetches } from './shell-script-files.js';
 import { projectScriptOf } from './project-scripts.js';
@@ -83,20 +83,27 @@ function piecePaths(line: LineReading, piece: string): string[] | null {
 
 /**
  * Where a reading leads when its `..` are taken on disk: the part before the first one is opened
- * as the shell would, then each `..` follows the links before it. `null` marks.
+ * as the shell would, then each `..` follows the links before it. A relative reading also climbs
+ * from the folder the command stands in, which may be a link it `cd`'d through. `null` marks.
  */
 function climbedPaths(line: LineReading, reading: string, cwd: string): string[] | null {
-  if (!climbsAfterName(reading)) return [];
-  const parts = reading.split('/');
-  const first = parts.findIndex(
-    (part, at) => part === '..' && at > 0 && !['', '.', '..'].includes(parts[at - 1]!)
-  );
+  const out: string[] = [];
+  // `$HOME/..` and `~/..` are absolute once expanded: the head below opens them.
+  if (!/^[$~]/.test(reading) && climbsFromStart(reading)) {
+    // Only names are joined on the way: anything the shell would expand first is not known here.
+    if (/[$`]/.test(reading)) return null;
+    const climbed = climbFrom(cwd, reading);
+    if (climbed === null) return null;
+    out.push(...climbed);
+  }
+  const parts = reading.split(/\/+/);
+  const first = firstClimbAfterName(parts);
+  if (first === -1) return out;
   const head = parts.slice(0, first).join('/') || '/';
   // A wildcard or braces before the `..`: where it climbs from is not known without opening it.
   if (hasWildcard(head) || head.includes('{')) return null;
   const heads = line.read.resolve(head, { pieces: true, writingFrom: cwd })?.paths ?? null;
   if (heads === null) return null;
-  const out: string[] = [];
   for (const start of heads) {
     const climbed = climbFrom(start, parts.slice(first).join('/'));
     if (climbed === null) return null;
@@ -315,6 +322,8 @@ function lineReadsOutsideText(
   besidesFetches = false
 ): boolean {
   if (command.length > MAX_COMMAND) return true;
+  // A wildcard is read as skipping hidden names (`wildcard-links.ts`); a line that opens them marks.
+  if (/dotglob|glob_?dots/i.test(command)) return true;
   const home = expandTilde('~');
   // With no working folder known, a relative path names nothing outside.
   const cwd = place.cwd ?? place.agentHome ?? path.join(path.sep, '\0no-working-folder');

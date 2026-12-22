@@ -10,63 +10,81 @@
  *
  * @module services/runtimes/shared/tools/wildcard-links
  */
-import { lstatSync, readdirSync, realpathSync, type Stats } from 'node:fs';
+import { readdirSync, realpathSync, statSync, type Dirent } from 'node:fs';
 import path from 'node:path';
 import { partMatches } from './outside-file-patterns.js';
 
-/** How many links one wildcard is followed through before it counts as reaching outside words. */
+/** How many links out of the own folder one wildcard follows before it marks. */
 const MAX_LINKS = 2000;
 /** How many names one wildcard is matched against before it counts as reaching outside words. */
-const MAX_NAMES = 20_000;
+const MAX_NAMES = 100_000;
+
+/** How a wildcard's links are judged. */
+export interface WildcardLinkTests {
+  /** Whether a resolved path holds outside words. */
+  leadsOut: (real: string) => boolean;
+  /** Whether a resolved path stays inside the agent's own folder: a link there leads nowhere new. */
+  stays: (real: string) => boolean;
+}
 
 /**
  * Whether a wildcard reads through a link that leads somewhere `leadsOut` says holds outside
- * words.
+ * words. As both shells do, `*` and `[…]` skip names that start with a dot unless the part spells
+ * it, and `**` does not recurse into a link. A link that stays in the own folder leads nowhere new.
  *
  * @param base - The folder before the pattern's first wildcard, as written.
  * @param rest - The pattern's parts from its first wildcard on.
- * @param leadsOut - Whether a resolved path holds outside words.
+ * @param tests - Where a link leads out, and where it stays home.
  */
 export function wildcardLinksLeadOut(
   base: string,
   rest: readonly string[],
-  leadsOut: (real: string) => boolean
+  tests: WildcardLinkTests
 ): boolean {
+  const { leadsOut, stays } = tests;
   let links = 0;
   let names = 0;
   const seen = new Set<string>();
-  // `through`: reached through a link, so every name below is judged where it is, not only links.
+  // `through`: reached through a link out, so every name below is judged where it is.
   const queue: Array<{ folder: string; at: number; through: boolean }> = [];
   try {
-    // A base reached through a link is judged like a link's target, from its first name on.
+    // A base reached through a link from outside the own folder is judged like a link's target.
     const realBase = resolvedOrNull(base);
     if (realBase === null) return false;
-    queue.push({ folder: realBase, at: 0, through: realBase !== path.resolve(base) });
+    const moved = realBase !== path.resolve(base) && !stays(realBase);
+    queue.push({ folder: realBase, at: 0, through: moved });
     for (let next = 0; next < queue.length; next += 1) {
       const { folder, at, through } = queue[next]!;
       const key = `${at}\0${through}\0${folder}`;
       if (at >= rest.length || seen.has(key)) continue;
       seen.add(key);
       const part = rest[at]!;
-      if (part === '**') queue.push({ folder, at: at + 1, through });
-      const entries = namesIn(folder);
-      for (const name of entries) {
+      const deep = part === '**';
+      if (deep) queue.push({ folder, at: at + 1, through });
+      for (const dirent of entriesIn(folder)) {
+        const name = dirent.name;
         names += 1;
         if (names > MAX_NAMES) return true;
+        if (name.startsWith('.') && !part.startsWith('.')) continue;
         // A `[…]` is not read here (classes, a leading `]`, negation): it may match any name.
-        if (part !== '**' && !part.includes('[') && !partMatches(part, name)) continue;
+        if (!deep && !part.includes('[') && !partMatches(part, name)) continue;
         let entry = path.join(folder, name);
-        let stat: Stats = lstatSync(entry);
-        const link = stat.isSymbolicLink();
+        let isFolder = dirent.isDirectory();
+        let out = false;
+        const link = dirent.isSymbolicLink();
         if (link) {
-          links += 1;
-          if (links > MAX_LINKS) return true;
           entry = realpathSync.native(entry);
-          stat = lstatSync(entry);
+          isFolder = statSync(entry).isDirectory();
+          out = !stays(entry);
+          if (out) {
+            links += 1;
+            if (links > MAX_LINKS) return true;
+          }
         }
-        if ((link || through) && leadsOut(entry)) return true;
-        if (!stat.isDirectory()) continue;
-        queue.push({ folder: entry, at: part === '**' ? at : at + 1, through: through || link });
+        if ((out || through) && leadsOut(entry)) return true;
+        if (!isFolder) continue;
+        // `**` does not recurse into a link: it opens it once, as `*` (bash without globstar) does.
+        queue.push({ folder: entry, at: deep && !link ? at : at + 1, through: through || out });
       }
     }
     return false;
@@ -86,10 +104,10 @@ function resolvedOrNull(folder: string): string | null {
   }
 }
 
-/** The names in a folder; none when it is not there, since a wildcard then opens to nothing. */
-function namesIn(folder: string): string[] {
+/** The entries in a folder; none when it is not there, since a wildcard then opens to nothing. */
+function entriesIn(folder: string): Dirent[] {
   try {
-    return readdirSync(folder);
+    return readdirSync(folder, { withFileTypes: true });
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code === 'ENOENT' || code === 'ENOTDIR') return [];

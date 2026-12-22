@@ -7,6 +7,7 @@ covers:
   - "fix(turn-power): a wildcard over an agent's own folder is judged by where its links lead (fewer asks)"
   - 'fix(turn-power): a wildcard through a link is judged all the way down, from any base that reaches an own folder (fewer asks)'
   - 'fix(turn-power): a .. after a link is taken where the link leads (fewer asks)'
+  - 'fix(turn-power): a .. after a link is taken on disk however it is spelled, and naming an own folder reads only what is named (fewer asks)'
 ---
 
 ### Changed

@@ -246,6 +246,36 @@ describe.skipIf(process.getuid === undefined)("an agent's own folder under a tem
     }
   });
 
+  it('naming the folder, or many of its files, reads only what is named', () => {
+    const { project, remove } = makeProject(os.tmpdir());
+    const tool = (name: string, input: object) =>
+      toolReadsOutsideText('claude-code', name, input, { cwd: project, agentHome: project });
+    try {
+      rmSync(path.join(project, 'shared'), { recursive: true, force: true });
+      for (let at = 0; at < 70; at += 1) writeFileSync(path.join(project, `n${at}.md`), 'own');
+      // A hard-linked file elsewhere in the tree is not read by naming the folder.
+      for (const command of ['git status', `git -C ${project} log`, 'ls .', `cd ${project}`]) {
+        expect(tool('Bash', { command })).toBe(false);
+      }
+      expect(tool('Shell', { command: 'git status', cwd: project })).toBe(false);
+      // A wildcard over many of its own files, and many files named one by one.
+      rmSync(path.join(project, 'linked.md'), { force: true });
+      expect(tool('Bash', { command: 'cat *.md' })).toBe(false);
+      const named = Array.from({ length: 40 }, (_, at) => `./n${at}.md`).join(' ');
+      expect(tool('Bash', { command: `cat ${named}` })).toBe(false);
+      // A search still reads the whole tree.
+      writeFileSync(path.join(os.tmpdir(), `made-up-other-${path.basename(project)}`), 'theirs');
+      linkSync(
+        path.join(os.tmpdir(), `made-up-other-${path.basename(project)}`),
+        path.join(project, 'deep.md')
+      );
+      expect(tool('Bash', { command: 'grep -r x .' })).toBe(true);
+    } finally {
+      rmSync(path.join(os.tmpdir(), `made-up-other-${path.basename(project)}`), { force: true });
+      remove();
+    }
+  });
+
   it('a folder under the home is judged as before', () => {
     const { project, remove } = makeProject(path.join(HOME, 'Downloads'));
     try {

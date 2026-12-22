@@ -99,9 +99,49 @@ describe("a wildcard over an agent's own folder under the home", () => {
         { cwd: project, agentHome: project }
       );
     expect(read('dl/../y')).toBe(true);
+    // A `.` or an empty part between the link and its `..` climbs the same way.
+    for (const command of ['cat dl/./../y', 'cat dl//../y', 'cat dl/.//../y']) {
+      expect(marks(command)).toBe(true);
+    }
+    expect(read('dl/./../y')).toBe(true);
+    // A `cd` into the link, then a `..`, climbs from where the link leads.
+    for (const command of ['cd dl; cat ../y', 'cd dl && cat ./../y']) {
+      expect(marks(command)).toBe(true);
+    }
     // A `..` through an ordinary folder stays where it is.
     expect(marks('cat docs/../notes.md')).toBe(false);
     expect(read('docs/../notes.md')).toBe(false);
+  });
+
+  it('follows a link that comes after the last `..`', () => {
+    const other = mkdtempSync(path.join(HOME, 'projects', 'made-up-other-'));
+    try {
+      mkdirSync(path.join(other, 'sub'));
+      symlinkSync(path.join(HOME, 'Downloads', 'dropped'), path.join(other, 'z'));
+      symlinkSync(path.join(other, 'sub'), path.join(project, 'dl'));
+      const read = toolReadsOutsideText(
+        'claude-code',
+        'Read',
+        { file_path: `${project}/dl/../z/x` },
+        { cwd: project, agentHome: project }
+      );
+      expect(read).toBe(true);
+    } finally {
+      rmSync(other, { recursive: true, force: true });
+    }
+  });
+
+  it('reads past links that stay home, and hidden names a pattern does not spell', () => {
+    mkdirSync(path.join(project, 'store', 'pkg'), { recursive: true });
+    mkdirSync(path.join(project, 'node_modules'));
+    for (let at = 0; at <= 2000; at += 1) {
+      symlinkSync(path.join(project, 'store', 'pkg'), path.join(project, 'node_modules', `p${at}`));
+    }
+    expect(marks('cat **/*.md')).toBe(false);
+    symlinkSync(path.join(HOME, 'Downloads', 'dropped'), path.join(project, '.dl'));
+    expect(marks('cat */x')).toBe(false);
+    expect(marks('cat .*/x')).toBe(true);
+    expect(marks('shopt -s dotglob; cat */x')).toBe(true);
   });
 
   it('marks a link that leads nowhere it can resolve', () => {
@@ -109,10 +149,16 @@ describe("a wildcard over an agent's own folder under the home", () => {
     expect(marks('cat *.md')).toBe(true);
   });
 
-  it('marks past the link cap', () => {
-    for (let at = 0; at <= 2000; at += 1) {
-      symlinkSync('notes.md', path.join(project, `l${at}.md`));
+  it('marks past the cap on links out of the own folder', () => {
+    const other = mkdtempSync(path.join(HOME, 'projects', 'made-up-other-'));
+    try {
+      writeFileSync(path.join(other, 'notes.md'), 'own words');
+      for (let at = 0; at <= 2000; at += 1) {
+        symlinkSync(path.join(other, 'notes.md'), path.join(project, `l${at}.md`));
+      }
+      expect(marks('cat *.md')).toBe(true);
+    } finally {
+      rmSync(other, { recursive: true, force: true });
     }
-    expect(marks('cat *.md')).toBe(true);
   });
 });

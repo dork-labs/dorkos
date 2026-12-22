@@ -161,13 +161,15 @@ function rootHoldsStill(root: string, uid: number): boolean {
 
 /**
  * Whether a path below a temp folder could only have been written by this user (see the module
- * note). Judged where the filesystem resolves it; a folder with everything below it. A path that
- * is not there yet is judged by the nearest folder above it that is: only someone who can write in
- * that folder could make it. Any other failed look-up answers no.
+ * note). Judged where the filesystem resolves it; a folder read as a tree (a search's root, a
+ * wildcard's base) with everything below it. A path that is not there yet is judged by the nearest
+ * folder above it that is: only someone who can write in that folder could make it. Any other
+ * failed look-up answers no.
  *
  * @param target - An absolute path.
+ * @param tree - Whether a folder is read with everything below it, not only named.
  */
-export function writtenOnlyByThisUser(target: string): boolean {
+export function writtenOnlyByThisUser(target: string, tree = true): boolean {
   try {
     let named = path.resolve(target);
     // A folder that stands in for a path not there yet is judged alone: the path is made in it.
@@ -190,7 +192,7 @@ export function writtenOnlyByThisUser(target: string): boolean {
       if (root === undefined || !onlyThisUserWrote(real, root)) return false;
       const uid = process.getuid!();
       if (!rootHoldsStill(root, uid)) return false;
-      return climbed || !lstatSync(real).isDirectory() || treeIsOwn(real, uid);
+      return climbed || !tree || !lstatSync(real).isDirectory() || treeIsOwn(real, uid);
     }
   } catch {
     return false;

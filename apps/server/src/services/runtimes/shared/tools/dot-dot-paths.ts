@@ -13,27 +13,54 @@ import path from 'node:path';
 /** A part that holds a wildcard. */
 const WILDCARD = /[*?[{]/;
 
+/** Whether a path part names a folder, not `.`, `..` or the empty part of `//`. */
+function isName(part: string): boolean {
+  return !['', '.', '..'].includes(part);
+}
+
+/**
+ * The index of the first `..` that comes after a named folder, however many `.` and `/` sit
+ * between them, or -1.
+ *
+ * @param parts - The path's parts.
+ */
+export function firstClimbAfterName(parts: readonly string[]): number {
+  let named = false;
+  for (const [at, part] of parts.entries()) {
+    if (part === '..' && named) return at;
+    if (isName(part)) named = true;
+  }
+  return -1;
+}
+
 /**
  * Whether a written path takes a `..` after a named folder, the case text folding gets wrong.
  *
  * @param written - The path as written.
  */
-export function climbsAfterName(written: string): boolean {
-  const parts = written.split(/[\\/]+/);
-  return parts.some(
-    (part, at) => part === '..' && at > 0 && !['', '.', '..'].includes(parts[at - 1]!)
-  );
+function climbsAfterName(written: string): boolean {
+  return firstClimbAfterName(written.split(/[\\/]+/)) !== -1;
+}
+
+/**
+ * Whether a relative path climbs out of the folder it is read from. That folder may be a link
+ * the shell `cd`'d through, so its `..` is the folder above where the link leads.
+ *
+ * @param written - The path as written.
+ */
+export function climbsFromStart(written: string): boolean {
+  return !path.isAbsolute(written) && written.split(/[\\/]+/).includes('..');
 }
 
 /**
  * Where a written path leads when each `..` is taken on disk, from a folder; `[]` when it takes no
- * `..` after a named folder, `null` when a wildcard comes before one.
+ * `..` that text folding could get wrong, `null` when a wildcard comes before one.
  *
  * @param from - The absolute folder a relative path is read from.
  * @param written - The path as written, `~` and variables already expanded.
  */
 export function physicalPaths(from: string, written: string): string[] | null {
-  if (!climbsAfterName(written)) return [];
+  if (!climbsAfterName(written) && !climbsFromStart(written)) return [];
   const start = path.isAbsolute(written) ? path.parse(path.resolve(from)).root : path.resolve(from);
   return climbFrom(start, written);
 }

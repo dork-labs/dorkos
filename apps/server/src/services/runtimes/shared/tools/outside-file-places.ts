@@ -303,23 +303,37 @@ export function outsideFileTests(
     // A `..` after a named folder is taken on disk too, through any link before it.
     const climbed = onDisk ? physicalPaths(place.cwd ?? path.sep, named) : [];
     if (spelled === null || climbed === null) return null;
-    return [...spelled, ...climbed];
+    const out = [...spelled];
+    for (const one of climbed) {
+      // A link after the last `..` leads on too.
+      const resolvedToo = spellingsOf(one, true);
+      if (resolvedToo === null) return null;
+      out.push(...resolvedToo);
+    }
+    return out;
   };
 
-  /** Whether only this user could have written a path under a temp folder, looked up once per call. */
+  /**
+   * Whether only this user could have written a path under a temp folder, looked up once per call
+   * and per place on disk, whichever spelling names it. `tree`: a folder is read with all below it.
+   */
   const written = new Map<string, boolean>();
-  const ownWritten = (absolute: string): boolean => {
-    let only = written.get(absolute);
+  const ownWritten = (absolute: string, tree: boolean): boolean => {
+    const key = `${tree ? 'tree' : 'one'}\0${resolvedOnDisk(absolute) ?? absolute}`;
+    let only = written.get(key);
     if (only === undefined) {
       // Each look can walk a whole folder: past the cap, a path counts as someone else's.
-      only = written.size < MAX_WRITER_CHECKS && writtenOnlyByThisUser(absolute);
-      written.set(absolute, only);
+      only = written.size < MAX_WRITER_CHECKS && writtenOnlyByThisUser(absolute, tree);
+      written.set(key, only);
     }
     return only;
   };
 
-  /** Whether one absolute spelling of a path lies in a folder of outside files. */
-  const spelledInside = (absolute: string): boolean => {
+  /**
+   * Whether one absolute spelling of a path lies in a folder of outside files. `tree`: a folder
+   * is read with everything below it (a search's root, a wildcard's base), not only named.
+   */
+  const spelledInside = (absolute: string, tree = false): boolean => {
     if (inProjectedAttachments(absolute)) return true;
     if (scratch.some((folder) => isClaudeCodeTaskOutput(absolute, folder))) return false;
     return folders.some(
@@ -331,7 +345,7 @@ export function outsideFileTests(
           (mine) =>
             isBelow(mine, folder) &&
             isInside(absolute, mine) &&
-            (tempRootOf(mine) === undefined || ownWritten(absolute))
+            (tempRootOf(mine) === undefined || ownWritten(absolute, tree))
         )
     );
   };
@@ -363,11 +377,16 @@ export function outsideFileTests(
     !(walk.ignoreFiles && entry.tree !== undefined && projectionIgnored(entry.tree));
 
   /** Whether any spelling holds outside words, or, for a search, has a folder of them below. */
-  const reaches = (spelled: string[] | null, asRoot: boolean, walk: SearchWalk): boolean =>
+  const reaches = (
+    spelled: string[] | null,
+    asRoot: boolean,
+    walk: SearchWalk,
+    tree = asRoot
+  ): boolean =>
     spelled === null ||
     spelled.some(
       (absolute) =>
-        spelledInside(absolute) ||
+        spelledInside(absolute, tree) ||
         (asRoot &&
           foldersBelow(absolute).some(
             (entry) =>
@@ -427,7 +446,8 @@ export function outsideFileTests(
     if (fixed === -1) return asRoot ? rootReaches(pattern, walk) : holdsPath(pattern, true);
     // The part before the first wildcard is a real folder: where it resolves counts too.
     const base = parts.slice(0, fixed).join(path.sep) || path.sep;
-    if (holdsPath(base, true)) return true;
+    // Read as a tree: the pattern may open anything below it.
+    if (reaches(spellingsOf(base, true), false, ENTERS_ALL, true)) return true;
     const rest = parts.slice(fixed);
     const bases = spellingsOf(base, true);
     if (bases === null) return true;
@@ -441,7 +461,16 @@ export function outsideFileTests(
               patternReachesFolder(rest, path.relative(spelled, mine).split(path.sep), true)))
       )
     );
-    if (ownReached && wildcardLinksLeadOut(base, rest, spelledInside)) return true;
+    const stays = (real: string) => own.some((mine) => isInside(real, mine));
+    if (
+      ownReached &&
+      wildcardLinksLeadOut(base, rest, {
+        leadsOut: (real) => spelledInside(real, true),
+        stays,
+      })
+    ) {
+      return true;
+    }
     return bases.some((spelled) =>
       (asRoot ? foldersBelow(spelled) : folders.map((folder) => ({ folder }))).some((entry) => {
         if (!isBelow(entry.folder, spelled)) return false;
