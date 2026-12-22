@@ -383,10 +383,12 @@ async function fixture(variant: Variant = 'positive', projectPolicy?: 'eligible'
   };
   const harness = createRoomHarness({
     db,
-    // The owner made this agent, so the room is team-only and a marked post may land (fewer asks).
-    isOwnerMadeAgent: () => true,
     agents: agentLookupFor({
-      [home]: { name: 'fixture', displayName: 'Fixture', responseMode: 'mention-only' },
+      [home]: {
+        name: 'fixture',
+        displayName: 'Fixture',
+        responseMode: 'mention-only',
+      },
     }),
     runner,
     turnLimitsEnabled: false,

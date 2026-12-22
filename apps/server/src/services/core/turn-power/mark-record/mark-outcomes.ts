@@ -31,7 +31,6 @@ type MarkCardOutcome = 'asked' | 'card-granted' | 'card-denied' | 'card-expired'
 export type MarkGate =
   | 'memory'
   | 'room-stand-in'
-  | 'room-raise'
   | 'room-seat-decline'
   | 'held-folders'
   | 'cross-agent-schedule'

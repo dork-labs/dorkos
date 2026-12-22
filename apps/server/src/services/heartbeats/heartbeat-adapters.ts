@@ -33,10 +33,7 @@ export interface DeliveryDeps {
   /** The database. */
   db: Db;
   /** Rooms, for `room` raises, and the "nothing is running" notice (DOR-3675). */
-  rooms: Pick<
-    RoomService,
-    'postFromTool' | 'postNotice' | 'findWellKnownRoom' | 'workSpace' | 'teamForReads'
-  >;
+  rooms: Pick<RoomService, 'postFromTool' | 'postNotice' | 'findWellKnownRoom' | 'workSpace'>;
   /** Room authors, to post as the agent. */
   roomAuthors: Pick<AuthorRegistry, 'resolveAgent'>;
   /** The in-app DM seam, when rooms and mesh run. */

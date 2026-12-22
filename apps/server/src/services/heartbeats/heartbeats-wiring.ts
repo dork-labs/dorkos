@@ -49,8 +49,7 @@ import { noteTurnStarted } from './beat-turns.js';
 import { EventWakes, wakeAgent } from './event-wakes.js';
 import { systemClock } from './beat-scheduler.js';
 import { heartbeatStatus } from './heartbeat-status.js';
-import { setMarkedRaisePort, setRaiseRecipientCheck } from './heartbeat-capabilities.js';
-import type { MarkedRaisePort } from './raises/marked-room-raises.js';
+import { setRaiseRecipientCheck } from './heartbeat-capabilities.js';
 import { measureAgent } from './measures/measures.js';
 import { setHeartbeatPageReader } from './measures/page-capability.js';
 import { setHeartbeatStatusReader } from './measures/status-capability.js';
@@ -83,8 +82,6 @@ export interface HeartbeatsWiringDeps extends DeliveryDeps {
   todoPromises: TodoPromiseService;
   /** The turn port's space face a beat starts its turn through; `undefined` before startup wired it. */
   turnPort: () => SpaceTurnPort | undefined;
-  /** How a beat's mark is read and a refusal it causes recorded, for its room raises. */
-  turnMarks: Pick<MarkedRaisePort, 'readOutsideWords' | 'refused'>;
 }
 
 /** What the composition root keeps. */
@@ -196,10 +193,6 @@ export function startHeartbeats(deps: HeartbeatsWiringDeps): HeartbeatsHandle {
   const ownerAccountId = () =>
     auditTrail()?.accounts.owner().accountId ?? OWNER_FALLBACK_ACCOUNT_ID;
   setRaiseRecipientCheck(createRecipientCheck(deps.meshCore, chain, ownerAccountId));
-  setMarkedRaisePort({
-    ...deps.turnMarks,
-    teamOnly: (roomId) => deps.rooms.teamForReads(roomId) !== null,
-  });
   const hours = () => resolveWorkingHours(configManager.get('profile'));
   const agents = agentReader(deps.meshCore);
   const isOwner = (id: string) => chain.canonical(id) === ownerAccountId();
@@ -323,7 +316,6 @@ export function startHeartbeats(deps: HeartbeatsWiringDeps): HeartbeatsHandle {
       idleAlert.stop();
       triage.stop();
       setRaiseRecipientCheck(undefined);
-      setMarkedRaisePort(undefined);
       setHeartbeatStatusReader(undefined);
       setHeartbeatPageReader(undefined);
       setWakersOffReader(undefined);
