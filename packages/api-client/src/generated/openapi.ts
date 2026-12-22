@@ -10579,7 +10579,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a sign-in check
-         * @description After a passkey check when this computer has a passkey, then "Confirm it’s you": removes one passkey or authenticator app and raises a notice. Once one that works from another device has existed, a password alone never signs in from one again.
+         * @description After a passkey check when this computer has a passkey, then "Confirm it’s you": removes one passkey or authenticator app and raises a notice. Once one that works from another device has existed, a password alone never signs in from one again. The call after a `428` sends `{ passkey }`, the browser’s response to its check.
          */
         delete: operations["ownerFactors.delete"];
         options?: never;
@@ -87191,6 +87191,7 @@ export interface operations {
             content: {
                 "application/json": {
                     label?: string;
+                    passkey?: unknown;
                 };
             };
         };
@@ -87313,6 +87314,7 @@ export interface operations {
             content: {
                 "application/json": {
                     label?: string;
+                    passkey?: unknown;
                 };
             };
         };
@@ -87444,7 +87446,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    passkey?: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Removed */
             204: {
