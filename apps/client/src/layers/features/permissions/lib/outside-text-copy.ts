@@ -3,7 +3,11 @@
  *
  * @module features/permissions/lib/outside-text-copy
  */
-import { outsideTextWord, type OutsideTextStop } from '@dorkos/shared/permissions';
+import {
+  outsideTextWord,
+  STRANGER_TURNS_WORD,
+  type OutsideTextStop,
+} from '@dorkos/shared/permissions';
 
 /** The row's name. */
 export const OUTSIDE_TEXT_LABEL = 'Outside text';
@@ -31,14 +35,14 @@ export const OUTSIDE_TEXT_STOP_NOTE: Readonly<Record<OutsideTextStop, string>> =
 };
 
 /** The fixed row under it. */
-export const STRANGER_TURNS_LABEL = 'Messages from outside your team';
+export const STRANGER_TURNS_LABEL = STRANGER_TURNS_WORD;
 
 /** Why the fixed row can't change. */
 export const STRANGER_TURNS_NOTE =
   'Always asks first, so someone outside your team can’t steer your agents.';
 
 /** Why an agent the owner didn't make ignores everyone's stop, in its "why?" popover. */
-export const NOT_OWNER_MADE_WHY = 'Choose a stop here to set one for this agent.';
+export const NOT_OWNER_MADE_WHY = 'Set it here, or turn on Made by you above.';
 
 /** What an agent the owner didn't make inherits, when everyone's stop is looser. */
 export const NOT_OWNER_MADE_INHERITED =
