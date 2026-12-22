@@ -610,22 +610,6 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     category: 'network-reachable',
     reason: 'network-reachable to remove only, which lowers; waits for A5, DOR-5267',
   },
-  // Agents the owner made (fewer-asks §7.3): marking is a raise, refused by the route from the
-  // network; unmarking lowers.
-  {
-    method: 'PUT',
-    path: '/api/agents/:agentId/owner-made',
-    category: 'network-reachable',
-    reason:
-      'network-reachable to unmark only, which lowers (network-raise-guard); waits for A5, DOR-5267',
-  },
-  {
-    method: 'POST',
-    path: '/api/permissions/owner-made/answer',
-    category: 'network-reachable',
-    reason:
-      'a confirm is a raise, refused from the network (network-raise-guard); waits for A5, DOR-5267',
-  },
   networkReachable('POST', '/api/mesh/agents/:id/heartbeat'),
   networkReachable('POST', '/api/agents/lookups'),
   networkReachable('PATCH', '/api/agents/current'),

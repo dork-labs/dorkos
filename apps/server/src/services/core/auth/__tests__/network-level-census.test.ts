@@ -279,9 +279,6 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       // Trusting a source is a raise, refused; removing one lowers (fewer-asks §7.2).
       'POST /api/permissions/trusted-sources',
       'DELETE /api/permissions/trusted-sources/:entryId',
-      // Marking an agent as one you made is a raise, refused; unmarking lowers (fewer-asks §7.3).
-      'PUT /api/agents/:agentId/owner-made',
-      'POST /api/permissions/owner-made/answer',
     ],
   'Settings: front-door settings refused by the route; a looser Files & commands stop too (DOR-3037)':
     ['PATCH /api/config'],

@@ -15,4 +15,3 @@ export * from './affected-agents.js';
 export * from './trust-posture.js';
 export * from './member-check.js';
 export * from './claude-modes.js';
-export * from './owner-made-api-schemas.js';

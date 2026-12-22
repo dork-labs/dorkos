@@ -10,10 +10,6 @@
  */
 import type {
   AgentLevelResponse,
-  AnswerOwnerMadePromptBody,
-  OwnerMadeListResponse,
-  OwnerMadeWriteResponse,
-  SetOwnerMadeBody,
   AgentPermissionsResponse,
   PatchAgentPermissionsBody,
   PatchPermissionDefaultsBody,
@@ -101,34 +97,6 @@ export function createPermissionMethods(baseUrl: string) {
         path: { eventId },
         body,
       })) as UndoPermissionChangeResponse;
-    },
-
-    // Every page, joined: the list, its order and the one-time question want every agent.
-    async listOwnerMade(): Promise<OwnerMadeListResponse> {
-      const agents: OwnerMadeListResponse['agents'] = [];
-      let cursor: string | undefined;
-      for (;;) {
-        const page = (await api.call('permissions.list_owner_made', {
-          query: { limit: 200, ...(cursor ? { cursor } : {}) },
-        })) as OwnerMadeListResponse;
-        agents.push(...page.agents);
-        if (page.nextCursor === null) return { ...page, agents };
-        cursor = page.nextCursor;
-      }
-    },
-
-    // Marking is a raise: the hold's 428 is waited through by the window's `fetch`.
-    async setOwnerMade(agentId: string, body: SetOwnerMadeBody): Promise<OwnerMadeWriteResponse> {
-      return (await api.call('agents.set_owner_made', {
-        path: { agentId },
-        body,
-      })) as OwnerMadeWriteResponse;
-    },
-
-    async answerOwnerMadePrompt(body: AnswerOwnerMadePromptBody): Promise<OwnerMadeWriteResponse> {
-      return (await api.call('permissions.answer_owner_made', {
-        body,
-      })) as OwnerMadeWriteResponse;
     },
   };
 }
