@@ -54,6 +54,58 @@ describe('the event content filter never keeps a secret-looking value', () => {
     expect(normalize(kept).fields).toEqual(kept);
   });
 
+  it('drops one-time-code keys as a whole word or by name, and keeps words with "otp" inside', () => {
+    // Fails if `otp` matches inside `rootPath`/`footprint`, or any of these is kept.
+    const result = normalize({
+      otp: 'zz9-a',
+      OTP: 'zz9-b',
+      otp_code: 'zz9-c',
+      userOtp: 'zz9-d',
+      totp: 'zz9-e',
+      hotp: 'zz9-f',
+      otpauth_uri: 'zz9-g',
+      OTPCode: 'zz9-h',
+      otpcode: 'zz9-i',
+      otpvalue: 'zz9-j',
+      smsotp: 'zz9-k',
+      mfaOTP: 'zz9-l',
+      rootPath: '/srv/app',
+      footprint: 'small',
+    });
+    expect(result.fields).toEqual({ footprint: 'small', rootPath: '/srv/app' });
+    expect(JSON.stringify(result)).not.toContain('zz9');
+  });
+
+  it('keeps an issue key and a country code only at their exact path, as plain values', () => {
+    // Fails if the exemption matches a suffix, keeps an object, or skips the value scan.
+    const result = normalize({
+      issue: { key: 'ENG-123', id: 'i-1' },
+      country_code: 'NZ',
+      fields: { issue: { key: 'zz9-a' } },
+      x: { country_code: 'zz9-b' },
+    });
+    expect(result.fields).toEqual({
+      country_code: 'NZ',
+      'issue.id': 'i-1',
+      'issue.key': 'ENG-123',
+    });
+    expect(JSON.stringify(result)).not.toContain('zz9');
+
+    const shaped = normalize({ issue: { key: FAKE_JWT }, country_code: { raw: 'zz9-c' } });
+    expect(shaped.fields).toEqual({ 'issue.key': '[redacted]' });
+    expect(JSON.stringify(shaped)).not.toContain('zz9');
+
+    // One top-level key named `issue.key` is not the path issue › key.
+    const dotted = normalize({ 'issue.key': 'zz9-e' });
+    expect(dotted.fields).toEqual({});
+    expect(JSON.stringify(dotted)).not.toContain('zz9');
+
+    // A secret key cut or trimmed down to a safe name stays dropped.
+    const padded = normalize({ [`country_code${' '.repeat(120)}password`]: 'zz9-d' });
+    expect(padded.fields).toEqual({});
+    expect(JSON.stringify(padded)).not.toContain('zz9');
+  });
+
   it('redacts secret query parameters in a URL and keeps the rest, in text and fields', () => {
     // Fails if the text line copies the URL raw, or a field keeps the token.
     const url = 'https://example.test/cb?access_token=zz9abc&page=2&code=zz9def#id_token=zz9ghi';

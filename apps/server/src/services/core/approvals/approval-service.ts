@@ -48,6 +48,7 @@ import type {
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { newApprovalRow, APPROVAL_TOKEN_BYTES } from './approval-new-row.js';
 import { approvalStepUpHash } from './model/approval-step-up-binding.js';
+import { approvalMismatch } from './model/approval-mismatch.js';
 import { requestCodeForHash } from '../auth/step-up/request-code.js';
 import { purgeExpiredApprovals } from './approval-retention.js';
 import { and, asc, count, desc, eq, gte, isNotNull, isNull, approvals, type Db } from '@dorkos/db';
@@ -572,16 +573,11 @@ export class ApprovalService {
       return { outcome: 'expired', approvalId: row.id };
     }
 
-    if (
-      row.capabilityId !== binding.capabilityId ||
-      row.inputHash !== binding.inputHash ||
-      (row.authorityBindingDigest ?? undefined) !== binding.authorityBindingDigest
-    ) {
-      return { outcome: 'mismatched', approvalId: row.id };
-    }
+    const differs = approvalMismatch(row, binding);
+    if (differs) return { outcome: 'mismatched', approvalId: row.id, differs };
 
     if (row.state === 'granted' && cannotAllowCard(row))
-      return { outcome: 'mismatched', approvalId: row.id };
+      return { outcome: 'mismatched', approvalId: row.id, differs: 'access' };
 
     if (row.state === 'pending') {
       return {
@@ -1072,7 +1068,7 @@ export class ApprovalService {
    * @returns How many approvals this call settled.
    */
   sweepExpired(): number {
-    return sweepExpiredApprovals(this.db, (id) => this.settle(id, 'expired'));
+    return sweepExpiredApprovals(this.db, (id, askedAt) => this.settle(id, 'expired', askedAt));
   }
 
   /** End unspent approvals of exact obsolete IDs before their migrated surface is admitted. */

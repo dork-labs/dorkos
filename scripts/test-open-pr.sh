@@ -382,6 +382,10 @@ done
 fake=$tmp/fake-main
 mkdir -p "$fake/scripts/provenance"
 cp "$SCRIPT" "$fake/scripts/open-pr.sh"
+# The pre-open read scope (scripts/test-security-read.sh has its cases).
+mkdir -p "$fake/scripts/ci" "$fake/ci/security"
+cp "$repo_root/scripts/ci/security-read.sh" "$fake/scripts/ci/"
+cp "$repo_root/ci/security/lens-refused-paths" "$fake/ci/security/"
 ln -s "$repo_root/.github" "$fake/.github"
 : >"$fake/scripts/provenance/provenance-line.ts"
 echo node_modules/ >"$fake/.gitignore"

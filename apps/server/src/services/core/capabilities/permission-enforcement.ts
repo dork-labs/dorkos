@@ -63,7 +63,10 @@
  *
  * @module services/core/capabilities/permission-enforcement
  */
-import { setAgentPermissionsReader } from '../agent-defaults/agent-execution-defaults.js';
+import {
+  setAgentArrivalReader,
+  setAgentPermissionsReader,
+} from '../agent-defaults/agent-execution-defaults.js';
 import { isAlwaysAskingExtensionTool } from './extension-contribution.js';
 import { fullPersonSettingRefusal } from './person-setting-refusal.js';
 export { fullPersonSettingRefusal, FULL_PERSON_SETTING_REFUSAL } from './person-setting-refusal.js';
@@ -155,6 +158,12 @@ export interface PermissionGateSources {
    * until boot wires it, which reads as `'unknown'`.
    */
   personSetFilesAndCommands?: (agentPath: string) => PermissionStop | null | 'unknown';
+  /**
+   * Whether the agent at this folder is still held as an arrival: its folder's
+   * settings not yet screened, or the folder no registered agent. Absent until
+   * boot wires it, which reads as held.
+   */
+  arrivalPending?: (agentPath: string) => boolean;
 }
 
 /** One agent-reachable action, as the tool-list builders read it. */
@@ -225,6 +234,7 @@ let sources: PermissionGateSources = DEFAULT_SOURCES;
 // this gate's reader and never off the manifest (`agent-execution-defaults.ts`,
 // a port with no domain imports, so it is handed the reader here).
 setAgentPermissionsReader((agentPath) => sources.readAgentPermissions(agentPath));
+setAgentArrivalReader((agentPath) => sources.arrivalPending?.(agentPath) ?? true);
 
 /**
  * Wire the gate to the live config (and, in tests, a manifest reader). Called

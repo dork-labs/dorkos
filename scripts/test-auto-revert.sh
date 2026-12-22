@@ -77,7 +77,7 @@ check 'only main counts' 'skip not-a-push-to-main' "$out"
 d '.sha = "abc"'
 check 'a bad sha is skipped' 'skip bad-sha' "$out"
 
-# A ROLLING run (one run for several merges) is rolling-bisect.yml's from its
+# A ROLLING run (one run for several merges) is ci-rolling-bisect.yml's from its
 # first failure: never re-run here (a re-run of an old push run would join
 # its workflow's `gate` concurrency group and cancel, or be cancelled by, a
 # newer push run), never reverted here. Nov 25, 7878dda.
@@ -164,14 +164,14 @@ check 'a test failure is never re-run here: the bisect has it' 'skip rolling' "$
 # --- the rolling list cannot drift from the workflows that act on it ---
 rolling_list=$(sed -n "s/^ROLLING_WORKFLOWS='\(.*\)'$/\1/p" "$SCRIPT" | jq -c 'sort')
 bisect_list=$(awk '/^on:/{on=1} on && /^  workflow_run:/{wr=1} wr && /^    workflows:/{print; exit}' \
-  "$repo_root/.github/workflows/rolling-bisect.yml" |
+  "$repo_root/.github/workflows/ci-rolling-bisect.yml" |
   sed 's/^ *workflows: *//' | tr -d '[]' | tr ',' '\n' | sed 's/^ *//; s/ *$//' | sed '/^$/d' | jq -Rsc 'split("\n") | map(select(. != "")) | sort')
-check 'ROLLING_WORKFLOWS is rolling-bisect.yml'"'"'s workflows:' "$bisect_list" "$rolling_list"
+check 'ROLLING_WORKFLOWS is ci-rolling-bisect.yml'"'"'s workflows:' "$bisect_list" "$rolling_list"
 check 'test (the unit suite) is in the rolling list (DOR-5254)' yes "$(jq -e 'index("test") != null' <<<"$rolling_list" >/dev/null && echo yes || echo no)"
 check 'the rolling list is not empty' yes "$([ "$(jq length <<<"$rolling_list")" -gt 0 ] && echo yes || echo no)"
-alert_expr=$(grep -E '^ *ROLLING:' "$repo_root/.github/workflows/after-merge-alert.yml")
+alert_expr=$(grep -E '^ *ROLLING:' "$repo_root/.github/workflows/ci-after-merge-alert.yml")
 for w in $(jq -r '.[]' <<<"$rolling_list"); do
-  check "after-merge-alert.yml sets ROLLING=1 for $w" yes "$(grep -qF "== '$w'" <<<"$alert_expr" && echo yes || echo no)"
+  check "ci-after-merge-alert.yml sets ROLLING=1 for $w" yes "$(grep -qF "== '$w'" <<<"$alert_expr" && echo yes || echo no)"
 done
 rm "$tmp/fx/main"
 "$SCRIPT" facts 77 >/dev/null 2>&1

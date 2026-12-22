@@ -47,7 +47,7 @@ export function TourCaption({ caption, chipLabel, isLast, onAdvance, onEnd }: To
         <Button variant="ghost" size="sm" onClick={onEnd}>
           Done
         </Button>
-        <Button variant="default" size="sm" onClick={onAdvance}>
+        <Button variant="primary" size="sm" onClick={onAdvance}>
           {advanceLabel}
         </Button>
       </div>

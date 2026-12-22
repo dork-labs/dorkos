@@ -202,6 +202,8 @@ on:
 # Opt into Node 24 for JavaScript-based actions (checkout) ahead of GitHub's
 # Sept 2026 cutoff for the Node 20 runtime.
 env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
 # Cancel superseded runs on the same ref for PRs only. For push events, group by
@@ -225,7 +227,7 @@ jobs:
   # this same check already succeeded on the entry PR's current head
   # (scripts/attest-pr-check.sh, read from main). It caught no real failure in
   # 457 queue builds (week of Nov 16-22). Any doubt, error or missing run runs
-  # the real check. The push-to-main run plus after-merge-alert.yml are the
+  # the real check. The push-to-main run plus ci-after-merge-alert.yml are the
   # backstop for a two-PR clash. On every other event this job is skipped and
   # the heavy job runs as before.
   #
@@ -329,7 +331,12 @@ jobs:
     # Measured, not guessed (CI Steward phase 0, 2026-09-19): 298 completed
     # runs over 2026-09-07..09-19, p95 1.12 min, max 1.30. Ceiling =
     # max(10, ceil(3 x p95)). Raise it only with new data and a ci/ledger entry.
-    timeout-minutes: 10
+    # Re-measured 2026-12-18 (ledger 261218-004935): 131 runs over
+    # Dec 16-18, success p50 8.7 min, p95 9.9 (pressed against the old 10-min
+    # cap), 16 cut off at the cap. The shell fixture suites step is ~9.5 of it.
+    # 20 is a stopgap well under 3 x p95. The ledger entry tracks the real fix:
+    # split or speed up the suites.
+    timeout-minutes: 20
     outputs:
       harness: ${{ steps.scope.outputs.harness }}
     steps:
@@ -406,9 +413,9 @@ jobs:
         with:
           node-version: 22
 
-      # security-gate.yml checks out the base and runs the base's copy of these
-      # tests, so a gate PR's own code is tested only here.
-      - name: Security gate's own tests
+      # The Security path list's own tests: the list itself, its matcher in
+      # security-gate.mjs, and its parity with tools/security-approve/Policy.swift.
+      - name: Security path list tests
         run: node --test .github/scripts/security-*.test.mjs
 
       # security-findings.sh's round trip needs the real age, so install the

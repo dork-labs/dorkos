@@ -368,7 +368,7 @@ function ErrorCard({
           )}
         </div>
         {!isAuthError && !isCreditsRefusal && retryable && onRetry && (
-          <Button variant="outline" size="sm" onClick={onRetry} className="shrink-0 gap-1.5">
+          <Button variant="secondary" size="sm" onClick={onRetry} className="shrink-0 gap-1.5">
             <RotateCcw className="size-3" />
             Retry
           </Button>

@@ -177,7 +177,7 @@ describe('ApprovalService', () => {
           ...BINDING,
           authorityBindingDigest: 'authority-b',
         })
-      ).toEqual({ outcome: 'mismatched', approvalId: ticket.approvalId });
+      ).toEqual({ outcome: 'mismatched', approvalId: ticket.approvalId, differs: 'access' });
       expect(
         service.consume(ticket.token, {
           ...BINDING,
@@ -252,6 +252,7 @@ describe('ApprovalService', () => {
       expect(service.consume(ticket.token, OTHER_BINDING)).toEqual({
         outcome: 'mismatched',
         approvalId: ticket.approvalId,
+        differs: 'arguments',
       });
       // Still spendable for what it was actually granted for.
       expect(service.consume(ticket.token, BINDING).outcome).toBe('granted');

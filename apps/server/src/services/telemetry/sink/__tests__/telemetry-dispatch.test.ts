@@ -41,7 +41,7 @@ const heartbeat = {
   runtimesConfigured: ['claude-code'],
   tunnelEnabled: false,
   cloudLinked: false,
-  counts: { agents: 1, tasks: 0, relayAdapters: 0 },
+  counts: { agents: '1', tasks: '0', relayAdapters: '0' },
 };
 
 let fetchMock = vi.fn();
@@ -315,5 +315,44 @@ describe('how a request goes', () => {
     expect(printed).toContain('https://posthog.example.test/batch/');
     expect(printed).toContain('[redacted]');
     expect(printed).not.toContain('phc_made_up_project_key');
+  });
+});
+
+describe('install facts on every enveloped event (DOR-5730)', () => {
+  const facts = { installOs: 'linux', installChannel: 'docker' } as const;
+
+  it('stamps this server’s OS and install kind on every enveloped event', async () => {
+    const { deliver } = dispatch({}, { readInstallFacts: () => facts });
+    await deliver('events', [usageEvent]);
+    expect(sent()[0].body).toEqual({ events: [{ ...usageEvent, ...facts }] });
+  });
+
+  it('replaces a sender’s own values, so a relayed browser value never leaves', async () => {
+    const { deliver } = dispatch({}, { readInstallFacts: () => facts });
+    await deliver('events', [{ ...usageEvent, installOs: 'win32', installChannel: 'npm' }]);
+    expect(sent()[0].body).toEqual({ events: [{ ...usageEvent, ...facts }] });
+  });
+
+  it('drops a sender’s values when no facts are installed', async () => {
+    const { deliver } = dispatch({}, { readInstallFacts: () => null });
+    await deliver('events', [{ ...usageEvent, installOs: 'win32', installChannel: 'npm' }]);
+    expect(sent()[0].body).toEqual({ events: [usageEvent] });
+  });
+
+  it('forwards them to an operator’s PostHog as install_os and install_channel', async () => {
+    const { deliver } = dispatch(POSTHOG_ENV, { readInstallFacts: () => facts });
+    await deliver('events', [usageEvent]);
+    const body = sent()[0].body as { batch: Array<{ properties: Record<string, unknown> }> };
+    expect(body.batch[0].properties).toMatchObject({
+      install_os: 'linux',
+      install_channel: 'docker',
+    });
+    expect(body.batch[0].properties).not.toHaveProperty('installOs');
+  });
+
+  it('leaves the heartbeat alone: it has its own fixed shape', async () => {
+    const { deliver } = dispatch({}, { readInstallFacts: () => facts });
+    await deliver('heartbeat', [heartbeat]);
+    expect(sent()[0].body).toEqual(heartbeat);
   });
 });

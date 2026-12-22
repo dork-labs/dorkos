@@ -137,6 +137,8 @@ export function conformanceSampleInputs(
     },
     'page.take_down': { pageId: 'conformance-page' },
     'page.share_password': { pageId: 'conformance-page' },
+    'page.share_link': { pageId: 'conformance-page' },
+    'page.opens': { pageId: 'conformance-page' },
     'page.new_password': { pageId: 'conformance-page' },
     'page.unshare': { pageId: 'conformance-page' },
     'page.publish': {
@@ -247,6 +249,7 @@ export function conformanceSampleInputs(
     'sessions.get_continue_options': { sessionId: 'conformance-not-a-chat-id' },
     // No Tasks running in conformance, so the handler answers its own `TASKS_UNAVAILABLE`.
     'tasks.view_run': { id: 'conformance-no-such-run' },
+    'tasks.view_connector_reads': { id: 'conformance-no-such-task' },
     // A person's writes, valid input for each; the person-only door refuses the anonymous call.
     'todos.add_as_person': { what: 'Conformance', assignee: { kind: 'person', account: 'owner' } },
     'todos.change_as_person': { id: 'conformance-no-such-todo', state: 'kept' },
@@ -316,6 +319,8 @@ export function conformanceSampleInputs(
     'permissions.view_agent': { id: 'conformance-agent' },
     'permissions.view_agent_level': { id: 'conformance-agent' },
     'permissions.view_history': {},
+    'permissions.view_outside_text': {},
+    'permissions.view_agent_outside_text': { id: 'conformance-agent' },
     // Valid input; each person-only door refuses the anonymous call before it runs.
     'mcp.check_global_args': { args: ['--verbose'] },
     'mcp.add_global_server': {

@@ -210,7 +210,7 @@ function UnprovenNote({
         {onKeepFiles && canKeepFiles(unproven) && (
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             className="h-6 px-2 text-xs"
             onClick={onKeepFiles}
             aria-label={`Keep the files ${label ?? 'this package'} kept as mine`}

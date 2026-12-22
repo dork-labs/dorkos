@@ -101,13 +101,18 @@ export function ManagedStatus({
 
       <div className="flex flex-wrap gap-2">
         {CLOSABLE.has(state) && (
-          <Button variant="outline" size="sm" disabled={busy} onClick={() => run(actions.closeNow)}>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={busy}
+            onClick={() => run(actions.closeNow)}
+          >
             Close now
           </Button>
         )}
         {offerOff && (
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={busy}
             onClick={() => run(() => actions.chooseMode('off'))}

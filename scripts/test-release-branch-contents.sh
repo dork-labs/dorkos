@@ -164,10 +164,6 @@ release_commit() {
   printf '# Changelog\n\n## %s\n' "$files" >docs/changelog.mdx
   git rm -q changelog/unreleased/frag-one.md
   git mv changelog/archive/CHANGELOG-v0.1.0-to-v0.0.9.md changelog/archive/CHANGELOG-v0.1.0-to-v0.1.0.md
-  mkdir -p blog
-  printf -- '---\ntitle: DorkOS %s\n---\n' "$files" >"blog/dorkos-${files//./-}.mdx"
-  mkdir -p "apps/site/public/product/archive/v$files"
-  printf 'png' >"apps/site/public/product/archive/v$files/shot-dark.png"
   git add -A
   git commit -q -m "chore(release): v$subject"
 }

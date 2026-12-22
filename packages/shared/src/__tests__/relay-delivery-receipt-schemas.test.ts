@@ -3,7 +3,7 @@ import {
   RELAY_DELIVERY_FAILURE_MESSAGES,
   RelayDeliveryReceiptSchema,
   RelayMessageIdSchema,
-  SendMessageRequestSchema,
+  RelaySendMessageRequestSchema,
 } from '../relay-schemas.js';
 
 const accepted = {
@@ -105,7 +105,7 @@ describe('Relay delivery receipt public contract', () => {
       from: 'relay.human.console',
     };
     expect(
-      SendMessageRequestSchema.parse({
+      RelaySendMessageRequestSchema.parse({
         ...request,
         receiptContext: { ownerUserId: 'forged', onReceiptCreated: 'forged' },
       })

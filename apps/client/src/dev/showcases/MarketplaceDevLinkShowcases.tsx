@@ -61,19 +61,19 @@ function UnlinkDialogDemo() {
   return (
     <div className="flex flex-wrap gap-2">
       <Button
-        variant="outline"
+        variant="secondary"
         onClick={() => setTarget({ name: 'flow', scope: 'global', parked: true })}
       >
         Installed copy set aside
       </Button>
       <Button
-        variant="outline"
+        variant="secondary"
         onClick={() => setTarget({ name: 'release-notes', scope: 'global', parked: false })}
       >
         Nothing set aside
       </Button>
       <Button
-        variant="outline"
+        variant="secondary"
         onClick={() =>
           setTarget({ name: 'release-notes', scope: 'global', parked: false, then: 'install' })
         }

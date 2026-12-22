@@ -116,7 +116,7 @@ export function ProfilePhotoField({ member }: ProfileFieldProps) {
               />
               <Button
                 size="sm"
-                variant="outline"
+                variant="secondary"
                 disabled={uploadAvatar.isPending}
                 onClick={() => fileInput.current?.click()}
               >

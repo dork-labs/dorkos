@@ -512,6 +512,7 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   networkReachable('POST', '/api/tasks/:id/trigger'),
   networkReachable('PATCH', '/api/tasks/runs/:id'),
   networkReachable('POST', '/api/tasks/:id/approve-file'),
+  networkReachable('POST', '/api/tasks/:id/connector-reads'),
   networkReachable('POST', '/api/tasks/:id/undo-agent-mode'),
 
   // Confirm-first connector writes, until a confirm can run what was asked (DOR-5540).
@@ -596,6 +597,22 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     category: 'network-reachable',
     reason: 'network-reachable to lower only, network-raise-guard; waits for A5, DOR-5267',
   },
+  // The owner's trusted sources (fewer-asks §7.2), held with the other permission writes.
+  {
+    method: 'POST',
+    path: '/api/permissions/trusted-sources',
+    category: 'network-reachable',
+    reason: 'a raise, refused from the network (network-raise-guard); waits for A5, DOR-5267',
+  },
+  {
+    method: 'DELETE',
+    path: '/api/permissions/trusted-sources/:entryId',
+    category: 'network-reachable',
+    reason: 'network-reachable to remove only, which lowers; waits for A5, DOR-5267',
+  },
+  // The Outside text switch (fewer-asks §7.1): reachable to tighten only (network-raise-guard).
+  networkReachable('PUT', '/api/permissions/outside-text'),
+  networkReachable('PUT', '/api/agents/:agentId/permissions/outside-text'),
   networkReachable('POST', '/api/mesh/agents/:id/heartbeat'),
   networkReachable('POST', '/api/agents/lookups'),
   networkReachable('PATCH', '/api/agents/current'),

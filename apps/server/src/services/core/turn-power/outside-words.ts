@@ -15,6 +15,10 @@
 import { eq, sessionOutsideWords, type Db } from '@dorkos/db';
 import { logger } from '../../../lib/logger.js';
 
+// What a mark cost, on the record (spec `fewer-asks` §5.3): a gate that reads the note here
+// writes its refusal through this.
+export { recordMarkRefused } from './mark-record/mark-outcomes.js';
+
 /** How many chats are remembered, oldest dropped first (as `turn-levels.ts`). */
 const MEMORY = 10_000;
 

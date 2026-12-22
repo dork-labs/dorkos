@@ -24,12 +24,16 @@
 import { z } from 'zod';
 
 import { COUNT_BUCKETS } from './telemetry-buckets.js';
+import { SEND_TIME_USAGE_FIELDS } from './telemetry-install-group.js';
+import { TELEMETRY_RUNTIMES } from './telemetry-turn-usage.js';
 
 /** Re-exported so a sender buckets with the same edges the schema checks. */
-export { bucketCount, bucketDuration } from './telemetry-buckets.js';
-
-/** The agent runtimes a snapshot can say are on. */
-export const SNAPSHOT_RUNTIMES = ['claude-code', 'codex', 'opencode'] as const;
+export {
+  COUNT_BUCKETS,
+  DURATION_BUCKETS,
+  bucketCount,
+  bucketDuration,
+} from './telemetry-buckets.js';
 
 /** The autonomy presets a snapshot can report (`runtimes.defaultTrustStop`). */
 export const SNAPSHOT_AUTONOMY_PRESETS = ['ask', 'act', 'autonomy'] as const;
@@ -51,7 +55,14 @@ const workspaceSnapshotFields = {
   miniApps: countBucket,
   packages: countBucket,
   workspaces: countBucket,
-  runtimesConfigured: z.array(z.enum(SNAPSHOT_RUNTIMES)).max(SNAPSHOT_RUNTIMES.length),
+  // The one runtime list every usage event shares, `doe` included (DOR-5695),
+  // each at most once: a repeat would count one runtime twice.
+  runtimesConfigured: z
+    .array(z.enum(TELEMETRY_RUNTIMES))
+    .max(TELEMETRY_RUNTIMES.length)
+    .refine((runtimes) => new Set(runtimes).size === runtimes.length, {
+      message: 'each runtime at most once',
+    }),
   cloudLinked: z.boolean(),
   tunnelRunning: z.boolean(),
   pushOn: z.boolean(),
@@ -83,14 +94,15 @@ function sameValue(a: unknown, b: unknown): boolean {
 
 /**
  * The wire properties of `workspace_snapshot`: the snapshot's fields, plus the
- * send-time `$process_person_profile: false` for an unlinked install or a
- * `$set` copy for a linked one. Never both, and a `$set` whose values differ
- * from the event's own is refused.
+ * send-time `$process_person_profile: false` for an unlinked install or, for a
+ * linked one, `$groups` and a `$set` copy. Never both, and a `$set` whose
+ * values differ from the event's own is refused. The event-level `$groups`
+ * rule is `refuseLooseInstallGroup` (`./telemetry-install-group`).
  */
 export const WorkspaceSnapshotWireProperties = z
   .strictObject({
     ...workspaceSnapshotFields,
-    $process_person_profile: z.literal(false).optional(),
+    ...SEND_TIME_USAGE_FIELDS,
     $set: WorkspaceSnapshotPersonSetSchema.optional(),
   })
   .superRefine((properties, ctx) => {

@@ -499,7 +499,7 @@ export function PackageDetailSheet() {
               {/* Metadata chips */}
               <div className="flex flex-wrap gap-2">
                 {version && (
-                  <Badge size="xs" variant="outline" className="font-mono">
+                  <Badge size="xs" className="font-mono">
                     v{version}
                   </Badge>
                 )}
@@ -595,7 +595,7 @@ export function PackageDetailSheet() {
 
               {refused ? null : isInstalled ? (
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   disabled={uninstall.isPending}
                   onClick={() => requestInstall(pkg)}
                   className="flex-1"

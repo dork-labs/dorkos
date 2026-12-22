@@ -70,4 +70,6 @@ export const marketplaceKeys = {
   // Mutation key for applying updates, so every in-flight apply can be found
   // (`useApplyingInstallPaths`) however many rows started one.
   applyUpdates: () => [...marketplaceKeys.all, 'apply-updates'] as const,
+  // Mutation key for undoing an update, so each row finds its own undo in flight (DOR-4852).
+  revertUpdate: () => [...marketplaceKeys.all, 'revert-update'] as const,
 };

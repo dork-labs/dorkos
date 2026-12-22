@@ -4,7 +4,7 @@ title: A pull_request twin re-runs the required workflows on a label change whil
 kind: incident-fix
 status: proposed
 actor: agent
-gates: [wf.required-workflows-on-label-pr.rerun]
+gates: [wf.queue-required-workflows-on-label.rerun]
 prs: []
 hypothesis:
   metric: tracked.label-change-rerun-rate

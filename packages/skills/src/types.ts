@@ -1,6 +1,5 @@
 import type { SkillFrontmatter } from './schema.js';
 import type { ScheduleBlock } from './schedule-schema.js';
-import type { CommandFrontmatter } from './command-schema.js';
 
 /** Discriminated parse result. */
 export type ParseResult<T> =
@@ -59,9 +58,8 @@ export interface TaskDefinition extends Omit<SkillDefinition, 'meta'> {
   projectPath?: string;
 }
 
-/** Parsed command definition with invocation metadata. */
-export interface CommandDefinition extends Omit<SkillDefinition, 'meta'> {
-  meta: CommandFrontmatter;
+/** Parsed command definition with invocation metadata. A command is a skill (ADR `260823-200728`). */
+export interface CommandDefinition extends SkillDefinition {
   /** Namespace prefix (from subdirectory name, if any). */
   namespace?: string;
   /** Full invocation string (e.g., "/frontend:deploy" or "/commit"). */

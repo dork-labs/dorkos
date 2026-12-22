@@ -22,6 +22,14 @@ import {
 import type { ChannelDefault } from '@dorkos/shared/telemetry-consent';
 import { createTelemetryCardRoutes } from '../telemetry-card.js';
 
+// The route reads the kill switches from the server's parsed env, which is read
+// once at import. CI runs with DO_NOT_TRACK on (DOR-5726), so clear both before
+// anything is imported.
+vi.hoisted(() => {
+  vi.stubEnv('DO_NOT_TRACK', '');
+  vi.stubEnv('DORKOS_TELEMETRY_DISABLED', '');
+});
+
 let home: string;
 let channelDefault: ChannelDefault;
 beforeEach(() => {

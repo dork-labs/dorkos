@@ -108,7 +108,7 @@ export function SecurityPanel() {
           {currentUser && (
             <SettingRow label="Signed in" description={currentUser?.email ?? 'Owner account'}>
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => signOut.run()}
                 disabled={signOut.isPending}

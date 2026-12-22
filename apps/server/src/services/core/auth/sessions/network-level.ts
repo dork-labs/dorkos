@@ -261,7 +261,7 @@ export const NETWORK_REFUSED_ROUTES: readonly NetworkRefusedRoute[] = [
     surface: 'host',
     methods: 'writes',
     pattern:
-      /^\/api\/marketplace\/(?:packages\/[^/]+\/(?:install|uninstall|update-checks|keep-files)|held-back\/[^/]+\/decision|updates|dev-links)(?:\/|$)/,
+      /^\/api\/marketplace\/(?:packages\/[^/]+\/(?:install|uninstall|update-checks|keep-files|reversal)|held-back\/[^/]+\/decision|updates|dev-links)(?:\/|$)/,
     reason: `Install and remove packages ${ON_THE_COMPUTER}`,
   },
   {
@@ -353,12 +353,12 @@ export const NETWORK_REFUSED_ROUTES: readonly NetworkRefusedRoute[] = [
     // Publishing puts a copy of this computer's files on the web with the account's
     // DorkOS Publish key (DOR-4841): a preview, a publish and a new version, and the
     // key set or removed, happen where the owner is. So does sharing a page by password or
-    // making a new one, which lets new people in. A take-down and stopping sharing only
+    // by its link, or making a new password, which lets new people in. A take-down and stopping sharing only
     // narrow who can open a page, so they follow the usual rule (Security, PS5 item 3).
     surface: 'publishing',
     methods: 'writes',
     pattern:
-      /^\/api\/(?:(?:page-previews|publishing-key)(?:\/|$)|pages(?:\/[^/]+\/(?:versions|password|new-password))?$)/,
+      /^\/api\/(?:(?:page-previews|publishing-key)(?:\/|$)|pages(?:\/[^/]+\/(?:versions|password|new-password|shared-link))?$)/,
     reason: `Publish and share pages and change the DorkOS Publish key ${ON_THE_COMPUTER}`,
   },
   {

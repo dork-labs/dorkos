@@ -15,7 +15,7 @@ import { filterKickoffHistory } from '@dorkos/shared/kickoff';
 import type { HistoryMessage, PendingInteractionDTO } from '@dorkos/shared/types';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { stopWithRecord } from './sending/recorded-stop.js';
-import { sessionAgentById } from '../../core/agent-identity/session-agent.js';
+import { sessionAgentById, sessionAgentNow } from '../../core/agent-identity/session-agent.js';
 import { marksOf, passedOnLevelOf } from '../../core/turn-power/turn-levels.js';
 import {
   describeSessionFor,
@@ -30,7 +30,10 @@ import {
   setQueuedChatHoldResolver,
   setQueuedChatWordsResolver,
 } from '../../session/message-dispatcher.js';
-import { setQueuedChatJoiner } from '../../session/message-dispatcher/state.js';
+import {
+  setCarriedLaunchNote,
+  setQueuedChatJoiner,
+} from '../../session/message-dispatcher/state.js';
 import { rememberedChatTitle } from '../../session/origin/started-by-origin-overlay.js';
 import { getSessionStartedByStore } from '../chat-origin/session-started-by-store.js';
 import { auditTrail } from '../../record/audit/audit-trail.js';
@@ -51,19 +54,28 @@ import {
 import { logError, logger } from '../../../lib/logger.js';
 import type { ChatCaller } from './chat-message-service.js';
 import { ChatMessageService } from './chat-message-service.js';
-import { rowsCarryHold, rowsCarryWords } from './chat-message-ceiling.js';
+import {
+  carriedLaunchNoteFrom,
+  noteRowsJoinedTurn,
+  rowsCarryWords,
+  rowsHoldOf,
+} from './chat-message-ceiling.js';
 import {
   wireRoomSeatMessageLifetime,
   getRoomSeatReports,
   setChatMessageService,
 } from './chat-message-current.js';
-import { setChatMessageStore, type ChatMessageStore } from './chat-message-store.js';
+import {
+  getChatMessageStore,
+  setChatMessageStore,
+  type ChatMessageStore,
+} from './chat-message-store.js';
 import { stampHistory } from './chat-message-stamps.js';
 import { setChatReportBack } from './chat-message-current.js';
 import { reportStartedAtFromStore, reportTargetFromStore } from './report-back/report-target.js';
-import { randomUUID } from 'node:crypto';
 import { ChatReportBack, type RoomSeatReport } from './chat-report-back.js';
 import { stoppedOnPurposeSince, type HeldWatchHooks } from './report-back/held-work-watch.js';
+import { waitReporter } from './report-back/wait-asks.js';
 import type { ChatReadDeps } from './chat-read.js';
 import { notifyUndeliveredReport } from './report-undelivered.js';
 import { resolveAgentIdForPath } from '../../mesh/agent-path-lookup.js';
@@ -136,7 +148,11 @@ export async function steerChatTurn(
   const holder = runtime.getLockInfo(lockKey)?.clientId;
   if (!holder) return false;
   const result = await deliverSteer({ sessionId, clientId: holder, content, messageId, runtime });
-  return result.authorized && result.delivered;
+  const landed = result.authorized && result.delivered;
+  // What the steering rows carried joins the running chat's sources (Fewer asks §8.2).
+  const rows = landed ? (getChatMessageStore()?.listByQueueMessage(messageId) ?? []) : [];
+  if (landed) noteRowsJoinedTurn(sessionId, rows);
+  return landed;
 }
 
 /**
@@ -299,7 +315,9 @@ export function wireChatMessaging(deps: WireChatMessagingDeps): {
   });
   wireChatReportBack(service, deps.store, deps.wakeHeld);
   setQueuedChatCeilingResolver((messageId) => service.ceilingForQueuedMessage(messageId));
-  setQueuedChatHoldResolver((messageId) => rowsCarryHold(deps.store.listByQueueMessage(messageId)));
+  setQueuedChatHoldResolver((messageId) => rowsHoldOf(deps.store.listByQueueMessage(messageId)));
+  // What a carried hold read from, for the turn seam (spec `fewer-asks` §8.2).
+  setCarriedLaunchNote(carriedLaunchNoteFrom(sessionAgentNow));
   setQueuedChatJoiner((fromRowId, toRowId) => {
     for (const row of deps.store.listByQueueMessage(fromRowId)) {
       deps.store.update(row.id, { queueMessageId: toRowId });
@@ -489,32 +507,26 @@ export function wireChatReportBack(
       })
     );
   });
+  // One open card is one wait, however often it re-announces (DOR-5728).
+  const reportWait = waitReporter(
+    reportBack,
+    (sessionId) => peekProjector(sessionId)?.openAskIds(),
+    (sessionId) => askWhat.get(sessionId)
+  );
   const offAsk = onProjectorInteractionChange((change) => {
-    if (change.type === 'pending') askWhat.set(change.sessionId, describeAsk(change.interaction));
-    else askWhat.delete(change.sessionId);
+    if (change.type !== 'pending') return void askWhat.delete(change.sessionId);
+    askWhat.set(change.sessionId, describeAsk(change.interaction));
+    // A card opening while the chat already waits moves no lifecycle, so it reports from here.
+    void reportWait(change.sessionId);
   });
   // Every way a chat starts waiting on the person — an approval, a question,
   // an MCP form, a DorkOS capability hold — moves its lifecycle to `blocked`.
-  let waits = 0;
-  const waitEpoch = randomUUID();
   const offStatus = onProjectorStatusChange(({ sessionId, status }) => {
     // When each turn starts, so its report reads only the words it wrote.
     if (status.lifecycle === 'streaming' && !turnStarts.has(sessionId)) {
       turnStarts.set(sessionId, Date.now());
     }
-    if (status.lifecycle !== 'blocked') return;
-    waits += 1;
-    void reportBack
-      .onWaiting(sessionId, {
-        key: `${sessionId}:${waitEpoch}:${waits}`,
-        what: askWhat.get(sessionId) ?? 'It is waiting for the person to approve something.',
-      })
-      .catch((err: unknown) =>
-        logger.warn('[chat report-back] a wait could not be reported', {
-          sessionId,
-          ...logError(err),
-        })
-      );
+    if (status.lifecycle === 'blocked') void reportWait(sessionId);
   });
   return () => {
     reportBack.stop();

@@ -54,7 +54,7 @@ describe('sealed turn limits over the real relay path', () => {
           yield { type: 'done', data: {} } as StreamEvent;
         })()
       ),
-      getSdkSessionId: vi.fn().mockReturnValue(undefined),
+      getInternalSessionId: vi.fn().mockReturnValue(undefined),
       approveTool: vi.fn(),
       interruptQuery: vi.fn().mockResolvedValue(true),
     };

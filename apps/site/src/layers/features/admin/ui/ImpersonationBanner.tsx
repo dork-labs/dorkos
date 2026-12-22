@@ -34,7 +34,7 @@ export function ImpersonationBanner() {
       <span>
         You are impersonating <span className="font-semibold">{data?.user?.email}</span>.
       </span>
-      <Button size="sm" variant="outline" onClick={() => void stop()} disabled={pending}>
+      <Button size="sm" variant="secondary" onClick={() => void stop()} disabled={pending}>
         {pending ? 'Stopping…' : 'Stop impersonating'}
       </Button>
     </div>

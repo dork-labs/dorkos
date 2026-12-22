@@ -8,9 +8,11 @@ import type {
 } from 'electron';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readDesktopEnv } from '../env';
 import { applyContextMenu } from './context-menu';
 import { forwardFullscreenState } from './fullscreen';
 import { applyPermissionPolicy } from './permissions';
+import { setupCameraArm } from './permissions/camera-arm';
 import { forwardFocusState } from './window-focus';
 import { serverOrigin } from '../shared/server-address';
 import { bindTabSession, frontTabUrl, type WindowTabs } from './tab-session';
@@ -120,7 +122,7 @@ export function isOwnOrigin(url: string, rendererUrl?: string): boolean {
       return false;
     }
   }
-  const ownOrigin = process.env.ELECTRON_RENDERER_URL || rendererUrl;
+  const ownOrigin = readDesktopEnv().ELECTRON_RENDERER_URL || rendererUrl;
   if (!ownOrigin) return false;
   try {
     return target.origin === new URL(ownOrigin).origin;
@@ -169,7 +171,7 @@ function isAppDocument(url: string, rendererUrl?: string): boolean {
  * @param rendererUrl - The app's own origin right now.
  */
 export function isOwnFrameOrigin(origin: string | undefined, rendererUrl?: string): boolean {
-  const own = process.env.ELECTRON_RENDERER_URL || rendererUrl;
+  const own = readDesktopEnv().ELECTRON_RENDERER_URL || rendererUrl;
   if (!own || !origin || origin === 'null') return false;
   try {
     const expected = new URL(own);
@@ -352,7 +354,7 @@ function applyLinkPolicy(win: BrowserWindow, options: CreateWindowOptions): void
  */
 export function loadRenderer(win: BrowserWindow, options: CreateWindowOptions): void {
   const rendererUrl = options.getRendererUrl?.();
-  const origin = process.env.ELECTRON_RENDERER_URL || rendererUrl;
+  const origin = readDesktopEnv().ELECTRON_RENDERER_URL || rendererUrl;
   if (options.initialUrl) {
     void win.loadURL(options.initialUrl);
   } else if (origin) {
@@ -417,6 +419,13 @@ export function createWindow(options: CreateWindowOptions = {}): BrowserWindow {
   applyPermissionPolicy(win.webContents.session, (url) =>
     isOwnOrigin(url, options.getRendererUrl?.())
   );
+  // The one way past that policy's `media` refusal: a click in this window's
+  // own main frame buys one photo (DOR-4220). Registers once for the app.
+  setupCameraArm(win.webContents, {
+    isOwnFrame: (frame) =>
+      isOwnOrigin(frame.url, options.getRendererUrl?.()) &&
+      isOwnFrameOrigin(frame.origin, options.getRendererUrl?.()),
+  });
   revealWhenReady(win, state);
   // Before the load: the renderer asks for its tabs as its first act, and the
   // load goes straight to the one in front.

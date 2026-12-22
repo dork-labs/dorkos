@@ -157,6 +157,10 @@
       "types": "./src/error-report.ts",
       "default": "./dist/error-report.js"
     },
+    "./error-rate-limit": {
+      "types": "./src/error-rate-limit.ts",
+      "default": "./dist/error-rate-limit.js"
+    },
     "./chat-links": {
       "types": "./src/chat-links.ts",
       "default": "./dist/chat-links.js"
@@ -225,6 +229,18 @@
       "types": "./src/telemetry-destinations.ts",
       "default": "./dist/telemetry-destinations.js"
     },
+    "./telemetry-drop-record": {
+      "types": "./src/telemetry-drop-record.ts",
+      "default": "./dist/telemetry-drop-record.js"
+    },
+    "./telemetry-forget": {
+      "types": "./src/telemetry-forget.ts",
+      "default": "./dist/telemetry-forget.js"
+    },
+    "./telemetry-account-link": {
+      "types": "./src/telemetry-account-link.ts",
+      "default": "./dist/telemetry-account-link.js"
+    },
     "./telemetry-registry": {
       "types": "./src/telemetry-registry.ts",
       "default": "./dist/telemetry-registry.js"
@@ -233,6 +249,14 @@
       "types": "./src/telemetry-snapshot.ts",
       "default": "./dist/telemetry-snapshot.js"
     },
+    "./telemetry-group-identify": {
+      "types": "./src/telemetry-group-identify.ts",
+      "default": "./dist/telemetry-group-identify.js"
+    },
+    "./telemetry-envelope": {
+      "types": "./src/telemetry-envelope.ts",
+      "default": "./dist/telemetry-envelope.js"
+    },
     "./heartbeat-telemetry": {
       "types": "./src/heartbeat-telemetry.ts",
       "default": "./dist/heartbeat-telemetry.js"
@@ -240,6 +264,10 @@
     "./install-ref": {
       "types": "./src/install-ref.ts",
       "default": "./dist/install-ref.js"
+    },
+    "./env-declaration": {
+      "types": "./src/env-declaration.ts",
+      "default": "./dist/env-declaration.js"
     },
     "./extension-id": {
       "types": "./src/extension-id.ts",
@@ -946,6 +974,10 @@
       "types": "./src/space-page/index.ts",
       "default": "./dist/space-page/index.js"
     },
+    "./connector-read-requests": {
+      "types": "./src/connector-read-requests.ts",
+      "default": "./dist/connector-read-requests.js"
+    },
     "./schedule-file-problems": {
       "types": "./src/schedule-file-problems.ts",
       "default": "./dist/schedule-file-problems.js"
@@ -973,8 +1005,6 @@
   "devDependencies": {
     "@dorkos/eslint-config": "workspace:*",
     "@dorkos/typescript-config": "workspace:*",
-    "@stryker-mutator/core": "10.1.1",
-    "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/node": "^24",
     "@types/semver": "^7.8.0",
     "@vitest/coverage-v8": "^4.1.11",

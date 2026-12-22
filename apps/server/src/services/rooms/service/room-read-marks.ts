@@ -1,10 +1,11 @@
 /**
- * A room read that hands an agent words from outside the team marks the turn that read them
- * (DOR-3969, spec §4.7): `read_room_history`, `search_room_history` and `search_member_rooms`.
- * Only when what came back holds such words, by the same rule a room turn answering those posts is
- * marked by (`turn-ceiling.ts`): a stranger on a bridged chat, a non-owner person (behind the same
- * boot flag), a mini app's post or a comment it forwarded, a post held for who was calling, or one
- * written from a chat that had read outside words. A read of the team's own posts stays clean.
+ * A room read passes on the sources of what it returned to the turn that read it (DOR-3969, spec
+ * `fewer-asks` §8.2.1): `read_room_history`, `search_room_history` and `search_member_rooms`,
+ * each hit judged by its own room (`room-read-sources.ts`). A room with anyone outside the team
+ * in it passes on its stranger source when what came back holds outside words, by the same rule a
+ * room turn answering those posts is marked by (`turn-ceiling.ts`). A team-only room passes on
+ * nothing for the team's own words, and for a post written from a chat that had read outside
+ * words, that chat's sources.
  *
  * The room lookups (`list_member_rooms`, `get_room`, `find_room`) return names, not posts. They mark
  * when a room returned has a member on a bridged chat, whose display name (and a bridged direct
@@ -16,17 +17,13 @@
  */
 import type { RoomEntry } from '@dorkos/shared/room-schemas';
 import type { RoomViewer } from '../../core/member-checks/member-gate.js';
-import { env } from '../../../env.js';
-import { readOwnerAccount } from '../../core/auth/index.js';
 import {
   markCallerTurnOutsider,
+  markCallerTurnWithSources,
   type CallerTurn,
 } from '../../core/capabilities/mark-caller-turn.js';
-import {
-  answersOutsideWords,
-  isEntryAuthorExternal,
-  strangerMarkForEntries,
-} from '../limits/turn-ceiling.js';
+import { isEntryAuthorExternal } from '../limits/turn-ceiling.js';
+import { roomReadSources, type ReadMessage } from './room-read-sources.js';
 import type {
   MemberRoomMatch,
   MemberRoomSummary,
@@ -38,38 +35,8 @@ import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import { projectEntry } from './room-entry-projection.js';
 
-/** One message a read returned, with the room it is in. */
-interface ReadMessage {
-  roomId: string;
-  entry: RoomEntry;
-}
-
 /**
- * Whether any message a read returned holds words from outside the team.
- *
- * @param rooms - The rooms service, for its author records.
- * @param read - The messages, each with its room.
- */
-function readHoldsOutsideWords(rooms: RoomService, read: readonly ReadMessage[]): boolean {
-  try {
-    const authors = rooms.authorRegistry;
-    const ownerId = readOwnerAccount()?.id ?? null;
-    const isOwner = (authorId: string) => authors.isOwner(authorId, ownerId);
-    const byRoom = new Map<string, RoomEntry[]>();
-    for (const { roomId, entry } of read)
-      byRoom.set(roomId, [...(byRoom.get(roomId) ?? []), entry]);
-    return [...byRoom].some(
-      ([roomId, entries]) =>
-        strangerMarkForEntries(env.DORKOS_MARK_STRANGER_TURNS, authors, entries, isOwner, roomId)
-          .carriedOutsider === true || answersOutsideWords(authors, entries, roomId)
-    );
-  } catch {
-    return true;
-  }
-}
-
-/**
- * Mark the caller's turn when a room read returned outside words, and project what it returned.
+ * Pass on to the caller's turn the sources of what a room read returned, and project it.
  *
  * @param rooms - The rooms service.
  * @param caller - The verified call.
@@ -87,12 +54,12 @@ export function projectRead(
     caller,
     entries.map((entry) => ({ roomId, entry }))
   );
-  return entries.map((entry) => projectEntry(rooms, entry));
+  return entries.map((entry) => projectEntry(rooms, entry, caller.identity?.agentPath));
 }
 
 /**
- * Mark the caller's turn when a search across rooms returned outside words, and project each match
- * with the room it came from.
+ * Pass on to the caller's turn the sources of what a search across rooms returned, each hit judged
+ * by its own room, and project each match with the room it came from.
  *
  * @param rooms - The rooms service.
  * @param caller - The verified call.
@@ -107,14 +74,16 @@ export function projectMemberMatches(
   return matches.map((match) => ({
     roomId: match.roomId,
     room: sanitizeIdentity(match.name),
-    ...projectEntry(rooms, match.entry),
+    ...projectEntry(rooms, match.entry, caller.identity?.agentPath),
   }));
 }
 
-/** Mark the caller's turn when anything a read returned holds outside words. */
+/**
+ * Pass on to the caller's turn the sources of what a read returned (spec `fewer-asks` §8.2.1,
+ * `room-read-sources.ts`): nothing for the team's own words in a team-only room.
+ */
 function markIfOutside(rooms: RoomService, caller: CallerTurn, read: readonly ReadMessage[]): void {
-  if (read.length > 0 && readHoldsOutsideWords(rooms, read))
-    markCallerTurnOutsider(caller, { kind: 'room' });
+  if (read.length > 0) markCallerTurnWithSources(caller, roomReadSources(rooms, read), 'rooms');
 }
 
 /** Whether any of these rooms has a member on a bridged chat, or one nobody can resolve. */
@@ -140,7 +109,8 @@ export function projectRoomsRead(
   caller: CallerTurn,
   details: readonly RoomDetail[]
 ): Record<string, unknown>[] {
-  if (roomsHoldOutsideNames(rooms, details)) markCallerTurnOutsider(caller, { kind: 'room' });
+  if (roomsHoldOutsideNames(rooms, details))
+    markCallerTurnOutsider(caller, { kind: 'room', tool: 'rooms' });
   return details.map((detail) => projectDetail(rooms, detail));
 }
 
@@ -170,7 +140,7 @@ export function projectMemberRoomList(
   } catch {
     outside = true;
   }
-  if (outside) markCallerTurnOutsider(caller, { kind: 'room' });
+  if (outside) markCallerTurnOutsider(caller, { kind: 'room', tool: 'rooms' });
   return listed.map((room) => ({
     roomId: room.roomId,
     ref: dorkReferenceOrNull('room', room.roomId),

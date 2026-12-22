@@ -238,6 +238,15 @@ describe('resolveAccountLinkConsent', () => {
     ).toBe(false);
   });
 
+  // A no turned back on in Settings (DOR-5723) still loses to every kill switch and to usage off.
+  it('keeps a stored yes off under a kill switch, and while usage is off', () => {
+    const yes = { userHasDecided: true, usage: true, linkAnalyticsToAccount: true };
+    expect(resolveAccountLinkConsent(yes, {}, on())).toBe(true);
+    expect(resolveAccountLinkConsent(yes, { DO_NOT_TRACK: '1' }, on())).toBe(false);
+    expect(resolveAccountLinkConsent(yes, { DORKOS_TELEMETRY_DISABLED: '1' }, on())).toBe(false);
+    expect(resolveAccountLinkConsent({ ...yes, usage: false }, {}, on())).toBe(false);
+  });
+
   it('follows usage when nothing is stored', () => {
     expect(resolveAccountLinkConsent(informed, {}, on())).toBe(true);
     expect(resolveAccountLinkConsent({ userHasDecided: true, usage: false }, {}, on())).toBe(false);
@@ -253,18 +262,28 @@ describe('resolveAccountLinkConsent', () => {
     ).toBe(false);
   });
 
-  it('reads only a stored true with the switch off, as before', () => {
-    expect(resolveAccountLinkConsent(informed, {}, resolveChannelDefault(facts(), false))).toBe(
+  it('never links an unset source build, even with usage on', () => {
+    const sharing = { userHasDecided: true, usage: true };
+    expect(resolveAccountLinkConsent(sharing, {}, resolveChannelDefault(facts(), false))).toBe(
       false
     );
-    expect(resolveAccountLinkConsent(informed, {})).toBe(false);
-    expect(resolveAccountLinkConsent({ linkAnalyticsToAccount: true }, {})).toBe(true);
+    expect(resolveAccountLinkConsent(sharing, {})).toBe(false);
+    expect(resolveAccountLinkConsent(sharing, {}, on({ installKind: 'dev', stamps: [] }))).toBe(
+      false
+    );
+  });
+
+  it('needs usage on for an old stored true, so turning usage off stops the link (DOR-5008)', () => {
+    const ticked = { userHasDecided: true, linkAnalyticsToAccount: true };
+    expect(resolveAccountLinkConsent({ ...ticked, usage: true }, {})).toBe(true);
+    expect(resolveAccountLinkConsent({ ...ticked, usage: true }, {}, on())).toBe(true);
+    expect(resolveAccountLinkConsent({ ...ticked, usage: false }, {})).toBe(false);
+    expect(resolveAccountLinkConsent({ ...ticked, usage: false }, {}, on())).toBe(false);
   });
 
   it('is off under a kill switch', () => {
-    expect(resolveAccountLinkConsent({ linkAnalyticsToAccount: true }, { DO_NOT_TRACK: '1' })).toBe(
-      false
-    );
+    const ticked = { userHasDecided: true, usage: true, linkAnalyticsToAccount: true };
+    expect(resolveAccountLinkConsent(ticked, { DO_NOT_TRACK: '1' })).toBe(false);
   });
 });
 

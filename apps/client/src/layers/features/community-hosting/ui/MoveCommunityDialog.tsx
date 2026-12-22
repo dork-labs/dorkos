@@ -49,7 +49,7 @@ export function moveExplainStep(onNext: () => void, onCancel: () => void): Hosti
     ),
     actions: (
       <>
-        <Button variant="outline" onClick={onCancel}>
+        <Button variant="secondary" onClick={onCancel}>
           Cancel
         </Button>
         <Button onClick={onNext}>I have the file</Button>
@@ -136,7 +136,7 @@ export function moveChooseStep(props: MoveChooseStepProps): HostingStep {
     ),
     actions: (
       <>
-        <Button type="button" variant="outline" onClick={props.onBack}>
+        <Button type="button" variant="secondary" onClick={props.onBack}>
           Back
         </Button>
         <Button type="submit" form={props.formId} disabled={blocked}>
@@ -181,7 +181,7 @@ export function moveSendingStep(
     description: 'Keep this open. The upload then starts on its own.',
     body: <ByteProgress label="Getting the file ready" {...sending} />,
     actions: (
-      <Button variant="outline" onClick={onCancel}>
+      <Button variant="secondary" onClick={onCancel}>
         Cancel
       </Button>
     ),
@@ -221,13 +221,13 @@ export function moveProgressStep(
   const { move } = step;
   const notice = handlers.notice ? <HostingNoticeView notice={handlers.notice} /> : null;
   const cancelMove = (
-    <Button variant="outline" disabled={handlers.busy} onClick={handlers.onCancelMove}>
+    <Button variant="secondary" disabled={handlers.busy} onClick={handlers.onCancelMove}>
       Cancel move
     </Button>
   );
   const startOver = <Button onClick={handlers.onStartOver}>Start again</Button>;
   const close = (
-    <Button variant="outline" onClick={handlers.onClose}>
+    <Button variant="secondary" onClick={handlers.onClose}>
       Close
     </Button>
   );

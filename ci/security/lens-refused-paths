@@ -1,0 +1,26 @@
+# The paths the cloud review refuses to review: a pull request that changes
+# one of these gets no cloud Security verdict, so Security reads it BEFORE it
+# opens and signs a pre-open read marker (namespace dorkos-security-read).
+# The one list both sides read:
+#   - scripts/open-pr.sh refuses to open such a branch without the marker
+#     (--security-read <file>) once main's allowed_signers has the key line;
+#   - pr-gates (scripts/pr-gates-check.sh, main's copy) accepts the marker in
+#     place of the cloud verdict, and only on such a pull request.
+# Both match through scripts/ci/security-read.sh `scope`: one extended regular
+# expression per line, matched against every changed path (a rename by both
+# names), without regard to case. Blank lines and lines starting with # are
+# ignored.
+#
+# Why each path is here:
+#   .github/workflows/claude-code-review.yml  anthropics/claude-code-action
+#     refuses to start when the running workflow differs from the default
+#     branch's copy, so a PR editing it can't review itself
+#     (claude-code-review.yml, "KNOWN LIMITATION" and the workflow_dispatch
+#     note).
+# Not here, on purpose: the review helpers (scripts/review-gh.sh,
+# review-mode.sh) and ci/security/review-lens.md, because the review runs
+# main's copies of them and reviews such a PR normally; a fork PR and a
+# skip-review label, which no path list can see. A path the lens turns out to
+# refuse that is missing here is a bug in this list: add it the same day.
+# A change here goes through Security.
+^\.github/workflows/claude-code-review\.yml$

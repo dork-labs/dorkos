@@ -4,8 +4,7 @@ title: apps/server/src/middleware/ is a Security path
 kind: hygiene
 status: proposed
 actor: agent
-gates:
-  - wf.security-gate.security-gate
+gates: []
 prs: []
 ratchet-release: []
 field-changes: []
@@ -18,3 +17,5 @@ without Security's review (found by the test-sweep session during DOR-4922). The
 alternative becomes `(http|routes|middleware)` in `security-gate.yml`, the reviewed fixture and
 `tools/security-approve/Policy.swift`, kept equal by the parity test, with two path rows; Security updates its
 installed local checker to match. Revert only if the folder stops holding any request gate.
+
+Retired gate ids dropped 2026-12-19 (ledger 261219-225240): wf.security-gate.security-gate; the label-era workflow is gone, its change lives on in .github/scripts/fixtures/ (the Security path lists).

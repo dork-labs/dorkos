@@ -81,6 +81,18 @@ export const pulseSchedules = sqliteTable('pulse_schedules', {
    */
   approvedAllow: text('approved_allow'),
   /**
+   * JSON array of the connector reads the schedule's file asks for, each `<toolkit>:<OPERATION_SLUG>`
+   * (DOR-4832). A cache of the file, rewritten by every sync; NULL when it asks for none.
+   */
+  requestedConnectorReads: text('requested_connector_reads'),
+  /**
+   * JSON array of the connector reads a person approved, each `{ request, connectionId,
+   * operationRevisionId }`: the exact account and revision they saw (DOR-4832). Only a person
+   * writes it, and never a sync. A run gets one only while the file still requests it, so a
+   * package update that drops a read drops its approval, and one that adds a read waits.
+   */
+  approvedConnectorReads: text('approved_connector_reads'),
+  /**
    * What each program an agent put in `approved_allow` was when it was set
    * (DOR-4315): its real path and sha256, and when the task's first list was
    * set. A run whose program no longer matches is refused. Kept when the list

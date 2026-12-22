@@ -254,7 +254,7 @@ function ReconciliationEditor({
                       <div key={value} className="min-w-0">
                         <Button
                           size="sm"
-                          variant={level === label ? 'secondary' : 'outline'}
+                          variant="secondary"
                           aria-pressed={level === label}
                           disabled={unavailable}
                           aria-disabled={unavailable || undefined}
@@ -307,10 +307,10 @@ function ReconciliationEditor({
                               </span>
                               <Badge
                                 size="xs"
-                                variant={
+                                tone={
                                   candidate.capabilityClassification === 'destructive'
-                                    ? 'destructive'
-                                    : 'secondary'
+                                    ? 'error'
+                                    : 'neutral'
                                 }
                               >
                                 {
@@ -319,11 +319,7 @@ function ReconciliationEditor({
                                   ]
                                 }
                               </Badge>
-                              {!candidate.supported && (
-                                <Badge size="xs" variant="outline">
-                                  No longer available
-                                </Badge>
-                              )}
+                              {!candidate.supported && <Badge size="xs">No longer available</Badge>}
                               {older.has(candidate.operationRevisionId) && (
                                 <span className="text-muted-foreground text-xs">Older version</span>
                               )}

@@ -67,7 +67,7 @@ export function TeamRosterToolbar({
                 key={chip.value}
                 type="button"
                 size="xs"
-                variant={filters.kind === chip.value ? 'default' : 'outline'}
+                variant={filters.kind === chip.value ? 'primary' : 'secondary'}
                 aria-pressed={filters.kind === chip.value}
                 onClick={() => onFiltersChange({ kind: chip.value })}
                 className="shrink-0"
@@ -84,7 +84,7 @@ export function TeamRosterToolbar({
                   key={person.id}
                   type="button"
                   size="xs"
-                  variant={filters.owner === person.id ? 'default' : 'outline'}
+                  variant={filters.owner === person.id ? 'primary' : 'secondary'}
                   aria-pressed={filters.owner === person.id}
                   aria-label={`Show only ${person.displayName} and their agents`}
                   onClick={() =>
@@ -105,7 +105,7 @@ export function TeamRosterToolbar({
           <Button
             type="button"
             size="xs"
-            variant={filters.group === 'manager' ? 'default' : 'outline'}
+            variant={filters.group === 'manager' ? 'primary' : 'secondary'}
             aria-pressed={filters.group === 'manager'}
             onClick={() =>
               onFiltersChange({ group: filters.group === 'manager' ? 'none' : 'manager' })

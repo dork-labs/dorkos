@@ -40,3 +40,22 @@ export function markCallerTurnOutsider(caller: CallerTurn, source?: ReadMarkSour
     markRunningTurnOutsider(caller.sessionId, caller.identity?.agentPath, source);
   }
 }
+
+/**
+ * Add to the caller's turn the sources of what a DorkOS read returned (spec `fewer-asks` §8.2.1,
+ * option 2): each one as a read of its own, so each is judged alone against the trusted list and
+ * writes its own `turn.marked` row, and nothing at all for a read whose words came from the team.
+ * Each source keeps where it came from and is named for the read that passed it on, so the record
+ * says which DorkOS read brought it in.
+ *
+ * @param caller - The verified call.
+ * @param sources - The sources of what the read returned, from what the server keeps.
+ * @param tool - The DorkOS read that returned them.
+ */
+export function markCallerTurnWithSources(
+  caller: CallerTurn,
+  sources: readonly ReadMarkSource[],
+  tool: string
+): void {
+  for (const source of sources) markCallerTurnOutsider(caller, { ...source, tool });
+}

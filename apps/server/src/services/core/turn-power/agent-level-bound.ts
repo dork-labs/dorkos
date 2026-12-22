@@ -97,6 +97,7 @@ import {
 import { isChosenMode, isKept } from '../permissions/existing-chats-raise.js';
 import { chatRiseFacts } from './chat-rise-facts.js';
 import { agentReadsOutsideText } from './declared-readers.js';
+import { noteLaunchMarkedBeside } from './carried-sources.js';
 import { logger } from '../../../lib/logger.js';
 
 /** Chats on another computer, which this one cannot vouch for. */
@@ -316,9 +317,10 @@ export async function boundTurnOpts(
     agent = 'unmatched';
   }
   const bounded = await boundToLevel(runtime, sessionId, opts, agent, deps);
-  return (await readsOutsideText(agent, sessionId, deps))
-    ? { ...(bounded ?? {}), carriedMarks: { ...bounded?.carriedMarks, outsider: true } }
-    : bounded;
+  if (!(await readsOutsideText(agent, sessionId, deps))) return bounded;
+  // A mark of its own: what a carried hold read from no longer explains the turn (Fewer asks §8.2).
+  noteLaunchMarkedBeside(opts?.messageId);
+  return { ...(bounded ?? {}), carriedMarks: { ...bounded?.carriedMarks, outsider: true } };
 }
 
 /**

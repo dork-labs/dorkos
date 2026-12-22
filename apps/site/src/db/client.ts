@@ -27,6 +27,7 @@ let cached: NeonHttpDatabase<typeof schema> | null = null;
  */
 export function getDb(): NeonHttpDatabase<typeof schema> {
   if (cached) return cached;
+  // eslint-disable-next-line no-restricted-syntax -- read on first use, not at import, so a build without a database still loads this module (declared in env.ts)
   const url = process.env.DATABASE_URL;
   if (!url) {
     throw new Error(

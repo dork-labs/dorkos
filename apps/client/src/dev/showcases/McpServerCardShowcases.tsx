@@ -95,7 +95,7 @@ function AttentionStatesSection() {
             toggle={<EnableSwitch name="granola" on />}
             actions={
               <>
-                <Button variant="default" size="sm" className="gap-1.5">
+                <Button variant="primary" size="sm" className="gap-1.5">
                   <LogIn className="size-3.5" aria-hidden />
                   Sign in
                 </Button>
@@ -145,7 +145,7 @@ function AttentionStatesSection() {
             toggle={<EnableSwitch name="weather" on />}
             actions={
               <>
-                <Button variant="outline" size="sm">
+                <Button variant="secondary" size="sm">
                   Try again
                 </Button>
                 <OverflowButton name="weather" />
@@ -169,7 +169,7 @@ function AttentionStatesSection() {
             toggle={<EnableSwitch name="browser" on />}
             actions={
               <>
-                <Button variant="outline" size="sm">
+                <Button variant="secondary" size="sm">
                   Try again
                 </Button>
                 <OverflowButton name="browser" />
@@ -266,7 +266,7 @@ function WorkingStatesSection() {
             toggle={<EnableSwitch name="posthog" on />}
             actions={
               <>
-                <Button variant="outline" size="sm">
+                <Button variant="secondary" size="sm">
                   Test
                 </Button>
                 <OverflowButton name="posthog" />
@@ -292,7 +292,7 @@ function WorkingStatesSection() {
             toggle={<EnableSwitch name="internal-api" on />}
             actions={
               <>
-                <Button variant="outline" size="sm">
+                <Button variant="secondary" size="sm">
                   Test
                 </Button>
                 <OverflowButton name="internal-api" />
@@ -333,7 +333,7 @@ function WorkingStatesSection() {
             toggle={<EnableSwitch name="filesystem" on />}
             actions={
               <>
-                <Button variant="outline" size="sm">
+                <Button variant="secondary" size="sm">
                   Test
                 </Button>
                 <OverflowButton name="filesystem" />
@@ -376,7 +376,7 @@ function WorkingStatesSection() {
 /** One card per origin DorkOS does not own. */
 function ElsewhereStatesSection() {
   const addAction = (name: string) => (
-    <Button variant="outline" size="sm" aria-label={`Add ${name} to agent`} className="gap-1.5">
+    <Button variant="secondary" size="sm" aria-label={`Add ${name} to agent`} className="gap-1.5">
       <Plus className="size-3.5" aria-hidden />
       Add to agent
     </Button>

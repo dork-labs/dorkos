@@ -5,7 +5,7 @@ kind: hygiene
 status: proposed
 actor: agent
 gates:
-  - wf.app-frame-browser.gesture-spec
+  - wf.check-app-frame-browser.gesture-spec
 prs: []
 ratchet-release: []
 field-changes: []

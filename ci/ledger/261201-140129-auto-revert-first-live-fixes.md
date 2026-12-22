@@ -4,7 +4,7 @@ title: The first live auto-revert's two failures, a missing label and a report t
 kind: incident-fix
 status: proposed
 actor: agent
-gates: [wf.rolling-bisect.report, wf.rolling-bisect.revert]
+gates: [wf.ci-rolling-bisect.report, wf.ci-rolling-bisect.revert]
 prs: []
 hypothesis:
   metric: tracked.time-to-detect

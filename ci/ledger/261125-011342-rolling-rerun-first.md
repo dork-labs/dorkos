@@ -5,8 +5,8 @@ kind: hygiene
 status: proposed
 actor: agent
 gates:
-  - wf.auto-revert.decide
-  - wf.rolling-bisect.next
+  - wf.ci-auto-revert.decide
+  - wf.ci-rolling-bisect.next
 prs: []
 ratchet-release: []
 field-changes: []

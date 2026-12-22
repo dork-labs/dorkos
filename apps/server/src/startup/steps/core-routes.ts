@@ -3,8 +3,6 @@
  * session list broadcaster, deep health, the agent-created seam and the
  * permission service.
  *
- * Moved out of `index.ts` unchanged; it runs at the same point in `start()`.
- *
  * @module startup/steps/core-routes
  */
 import { setInstructionsReader } from '../../services/runtimes/context-preview/instructions-capability.js';
@@ -31,6 +29,7 @@ import type { SessionOriginResolvers } from '../../services/session/index.js';
 import { getSessionStartedByStore } from '../../services/conversations/chat-origin/session-started-by-store.js';
 import { getSessionTouchStore } from '../../services/conversations/chat-origin/session-touch-store.js';
 import * as heartbeats from '../../services/heartbeats/index.js';
+import { localBirthGuard } from '../computers/agent-run-starts.js';
 import { handOverTurn, turnPort } from '../../services/runs/index.js';
 import { sessionListBroadcaster } from '../../services/session/catalog/session-list-broadcaster.js';
 import { wireSessionVisibility } from '../../services/record/audit/index.js';
@@ -58,7 +57,11 @@ import {
   createArrivalStep,
   createPermissionService,
   seedPersonSetOnBoot,
+  configTrustedSourceStore,
+  setTrustedSourceWrites,
 } from '../../services/core/permissions/index.js';
+import { ownerMadeRecord } from '../../services/core/owner-made.js';
+import { wireOutsideText } from './permissions/outside-text-wiring.js';
 import {
   setOnAgentCreated,
   type CreatedAgentInfo,
@@ -284,6 +287,7 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
   // Agents wake on a beat or an event (spec `heartbeats`); sets the beat-chat
   // label resolver, so it runs before the broadcaster takes its resolvers.
   heartbeats.startHeartbeats({
+    checkFreshChat: localBirthGuard(),
     origins,
     db,
     meshCore: () => refs.meshCore,
@@ -601,6 +605,24 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     personSet: personSetPermissions,
     levelReach: levelReachFor(db, configManager),
   });
+  // The owner's trusted sources (spec `fewer-asks` §7.2): written only by the person-only routes
+  // and the permission Undo, each change one history line and one audit row.
+  setTrustedSourceWrites({
+    store: configTrustedSourceStore(configManager),
+    activity: activityService,
+    audit: recordAudit,
+  });
+  // Outside text (spec `fewer-asks` §7.1): the person-only writes.
+  wireOutsideText({
+    config: configManager,
+    mesh: () => refs.meshCore,
+    registry: () => refs.capabilityRegistry,
+    observer: permissionObserver,
+    arrivals: arrivalRecord,
+    personSet: personSetPermissions,
+    activity: activityService,
+    audit: recordAudit,
+  });
   // The person-set floor is seeded once, on the first boot that has it, from
   // what each agent's file holds and what the history says a person set
   // (DOR-3107). Run by the caller once the capability registry is composed, so
@@ -633,11 +655,12 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
       })
       .catch(() => undefined);
   }
-  // An agent that leaves is forgotten by both records, so a later folder
-  // reusing its id is screened as the newcomer it is.
+  // An agent that leaves is forgotten by these records, so a later folder
+  // reusing its id is screened as the newcomer it is, and is not owner-made.
   refs.meshCore?.onUnregister((agentId) => {
     arrivalRecord.clear(agentId);
     void permissionObserver.forget(agentId);
+    ownerMadeRecord()?.forget(agentId);
   });
   deps.permissions = { permissions: permissionService };
   mountedRouters.push('permissions');

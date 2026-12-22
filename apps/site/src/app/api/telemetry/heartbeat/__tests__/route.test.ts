@@ -19,7 +19,7 @@ const VALID_HEARTBEAT = {
   runtimesConfigured: ['claude-code', 'codex'],
   tunnelEnabled: false,
   cloudLinked: false,
-  counts: { agents: 4, tasks: 2, relayAdapters: 1 },
+  counts: { agents: '2-5', tasks: '2-5', relayAdapters: '1' },
 };
 
 /**
@@ -112,6 +112,27 @@ describe('POST /api/telemetry/heartbeat', () => {
     });
   });
 
+  describe('counts from older installs (DOR-5655)', () => {
+    it('stores an old exact count as its range, field by field, never the number', async () => {
+      const old = { ...VALID_HEARTBEAT, counts: { agents: 37, tasks: '0', relayAdapters: 1 } };
+      expect((await POST(makeRequest(old))).status).toBe(200);
+      expect(db.store.get(VALID_HEARTBEAT.instanceId)).toMatchObject({
+        countAgents: '21-50',
+        countTasks: '0',
+        countRelayAdapters: '1',
+      });
+    });
+
+    it.each([['37'], [-1], [2.5], [2_000_000], ['a few'], ['x'.repeat(65)]])(
+      'refuses a count of %j with 400',
+      async (agents) => {
+        const bad = { ...VALID_HEARTBEAT, counts: { ...VALID_HEARTBEAT.counts, agents } };
+        expect((await POST(makeRequest(bad))).status).toBe(400);
+        expect(db.store.size).toBe(0);
+      }
+    );
+  });
+
   describe('upsert persistence (bounded, last-seen)', () => {
     it('upserts a valid heartbeat and returns 200', async () => {
       const res = await POST(makeRequest(VALID_HEARTBEAT));
@@ -122,9 +143,9 @@ describe('POST /api/telemetry/heartbeat', () => {
       expect(db.store.get(VALID_HEARTBEAT.instanceId)).toMatchObject({
         instanceId: VALID_HEARTBEAT.instanceId,
         dorkosVersion: '0.46.0',
-        countAgents: 4,
-        countTasks: 2,
-        countRelayAdapters: 1,
+        countAgents: '2-5',
+        countTasks: '2-5',
+        countRelayAdapters: '1',
       });
       // The conflict clause refreshes receivedAt and the mutable payload.
       const conflictArgs = db.conflictSpy.mock.calls[0]?.[0] as { set: Record<string, unknown> };

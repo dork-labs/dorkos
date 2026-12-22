@@ -315,8 +315,9 @@ ${T}marketplace_create_package -- all require explicit user confirmation through
      changing any of those on the retry invalidates it.
 
   ${T}marketplace_install(name, marketplace?, projectPath?, confirmationToken?)
-  ${T}marketplace_update(names?, installPaths?, projectPath?, apply?, confirmationToken?) -- without apply, only checks
-     what has a newer version and changes nothing; with apply, reinstalls the stale ones where they are installed
+  ${T}marketplace_update(names?, installPaths?, projectPath?, apply?, revert?, confirmationToken?) -- without apply, only checks
+     what has a newer version and changes nothing; with apply, reinstalls the stale ones where they are installed;
+     with revert and one installPaths entry, undoes the last approved update there (one card; no undo of an undo)
   ${T}marketplace_uninstall(name, purge?, projectPath?, confirmationToken?)
   ${T}marketplace_create_package(name, type, description, author?, categories?, confirmationToken?)
 
@@ -326,8 +327,10 @@ personal marketplace instead. ${T}marketplace_create_package with type "plugin" 
 into <package>/.dork/extensions/<app id>/. For each new version raise "version" in the package's
 .claude-plugin/plugin.json and .dork/manifest.json, and in the app's extension.json. Then
 ${T}marketplace_install (first time) or ${T}marketplace_update with names and apply: true. Each
-version is one install card your owner approves; an app with server code also waits for them to
-allow it in Activity. Never hand anyone a Terminal copy command instead.
+version is one card your owner approves. An update card shows what the version newly reaches
+first, then which files changed, and its yes covers exactly those files: change one after the card
+is shown and it asks again. Server code that is new, or reaches more, also waits for them to allow
+it in Activity. Never hand anyone a Terminal copy command instead.
 </marketplace_tools>`;
 
 const UI_TOOLS_CONTEXT = `<ui_tools>

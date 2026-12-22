@@ -1,4 +1,4 @@
-name: Desktop Smoke
+name: desktop-smoke
 
 # Packages the macOS desktop app, launches it, and proves the packaged runtime
 # actually works — the app's server answers /api/health on the port it opened,
@@ -52,7 +52,7 @@ name: Desktop Smoke
 on:
   # Not on pull requests since DOR-5130 (Dorian, Nov 24): on PRs this leg
   # failed 29 of 108 runs (week of Nov 16-22) and caught nothing the push run would not, so it runs only
-  # after merge, and after-merge-alert.yml tells the author of a merge that
+  # after merge, and ci-after-merge-alert.yml tells the author of a merge that
   # breaks it.
   push:
     branches: [main]
@@ -81,6 +81,8 @@ on:
 # ahead of GitHub's Sept 2026 hard cutoff for the Node 20 runtime. See
 # https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
 env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
 # Cancel superseded runs on the same ref for PRs only. Push events share this

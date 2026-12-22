@@ -9,7 +9,8 @@
  * change first. The git cases build real repositories, and the CLI cases run
  * the script as the workflows do, to show every failure answers "not text only".
  *
- * Reads .github/workflows/security-gate.yml through the classifier, so it is on
+ * Reads the security path list (.github/scripts/fixtures/security-path-pattern.regex)
+ * through the classifier, so it is on
  * REPO_WIDE_SUITES (scripts/repo-wide-suites.ts).
  */
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -569,7 +570,6 @@ describe('the workflows take the text-only lane on a pull request only', () => {
       'package.json': JSON.stringify({ devDependencies: { typescript: '5.0.0' } }),
       'scripts/text-only-scope.mjs': '// the base classifier\n',
       '.github/scripts/x.sh': 'true\n',
-      '.github/workflows/security-gate.yml': 'on: pull_request\n',
     });
     dirs.push(r.dir);
     const git = (...args: string[]) =>

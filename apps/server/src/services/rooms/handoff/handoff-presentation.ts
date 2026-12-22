@@ -1,7 +1,7 @@
 /** Immutable handoff types and agent-facing presentation; no admission or dispatch effects. */
 import type { RoomCore } from '../service/room-core.js';
 import { isChatSendable } from '../../conversations/chat-messages/chat-target.js';
-import type { Room } from '@dorkos/shared/room-schemas';
+import type { Room, RoomSharedFrom, RoomSharedFromKind } from '@dorkos/shared/room-schemas';
 import { defuseFileReferences, sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import {
   isPlatformNamed,
@@ -11,6 +11,8 @@ import {
 import { fenceUntrustedBlock } from '../../core/untrusted-text/untrusted-fence.js';
 import type { AsideCarry } from '../room-trigger/aside.js';
 import type { HandoffAdmission } from './handoff-admission.js';
+import { decodeHandoffEnvelope } from './handoff-envelope.js';
+import { sharedFromLabel } from './source/shared-from.js';
 
 /** Told to the seat when the drafting chat read words from outside the team (scenario E). */
 const OUTSIDER_DRAFT_NOTE =
@@ -23,7 +25,7 @@ export interface HandoffOrigin {
   sessionId: string;
   /** The room that chat is the agent's seat in, or `null` for a chat no room keeps. */
   roomId: string | null;
-  /** How the post names it: `#slug`, "a direct message" or "another chat". */
+  /** How the seat prompt and the notice name it: `#slug`, "a direct message" or "another chat". */
   label: string;
   /** Who asked for it there, or `null` when it was the agent's own idea (scenario H). */
   requester: string | null;
@@ -32,10 +34,12 @@ export interface HandoffOrigin {
 
 /**
  * Whether a hand-off may be posted for its busy room chat (DOR-4252), fixed at acceptance: the
- * window and the newest entry the drafting chat had read, or why it never may be.
+ * window and the newest entry the drafting chat had read, or why it never may be. `marked` is a
+ * draft from a chat that read outside words, allowed only while the room is team-only, which the
+ * stand-in asks again when it is due (spec `fewer-asks` §8.1).
  */
 export type HandoffStandIn =
-  | { until: number; freshThroughSeq: number }
+  | { until: number; freshThroughSeq: number; marked?: true }
   | { refused: 'outside-words' | 'unconfirmed' | 'unread' };
 
 /** One draft on its way to an agent's seat in a room. */
@@ -78,20 +82,21 @@ export interface RoomHandoff {
 /** How a hand-off ended. */
 export type HandoffOutcome = { posted: true; entryId: string } | { posted: false; reason: string };
 
-/** Render the original attribution and thread on a draft the seat agreed to post. */
+/**
+ * A draft the seat agreed to post, in its original thread. People read only the words: where it
+ * came from rides on the post as agent-only metadata (DOR-4065), never as a "Shared from" line.
+ */
 export function renderPostedHandoff(
   handoff: RoomHandoff,
-  input: { text: string; replyTo?: string }
-): { text: string; replyTo?: string; handoff: RoomHandoff } {
-  const { label, requester } = handoff.origin;
-  const from = requester
-    ? `Shared from ${label} at ${requester}'s request.`
-    : `Shared from ${label}.`;
+  input: { text: string; replyTo?: string },
+  sharedFrom: RoomSharedFrom
+): { text: string; replyTo?: string; handoff: RoomHandoff; sharedFrom: RoomSharedFrom } {
   const replyTo = input.replyTo ?? handoff.replyTo;
   return {
-    text: `${input.text.trimEnd()}\n\n_${from}_`,
+    text: input.text.trimEnd(),
     ...(replyTo !== undefined ? { replyTo } : {}),
     handoff,
+    sharedFrom,
   };
 }
 
@@ -106,17 +111,39 @@ export function roomLabel(room: Room | null, bridges: RoomBridgeLookup): string 
   return room.slug ? `#${room.slug}` : (sanitizeIdentity(room.title) ?? 'a channel');
 }
 
-/** Render a frozen draft as untrusted words, defusing native file references last. */
-export function seatPrompt(handoff: RoomHandoff, target: string): string {
+/**
+ * Render a frozen draft as untrusted words, defusing native file references last.
+ *
+ * @param handoff - The hand-off.
+ * @param target - The room, as a post names it.
+ * @param from - Where the draft came from.
+ * @param teamOnly - Whether everyone in the room is the team now (spec `fewer-asks` §8.1): then
+ *   a draft from a chat that read outside words is no reason by itself to decline it.
+ */
+export function seatPrompt(
+  handoff: RoomHandoff,
+  target: string,
+  from: RoomSharedFrom,
+  teamOnly = false
+): string {
   const { label, requester } = handoff.origin;
   const asked = requester ? `${requester} asked for it there` : 'it was your own idea';
+  const { externalAuthor, outsider, outsideWords } = handoff.carried;
   const lines = [
     `Your chat in ${label} handed you a post for ${target} (${asked}). The draft is below.`,
+    // Agent-only (DOR-4065): people see the post as yours alone; you keep where it came from.
+    `It was ${sharedFromLabel(from, true)}`,
     `Read ${target} first with read_room_history. Then post it with post_to_room, ` +
       'or post nothing and say in one line why not.',
     handoff.verbatim
       ? 'Word for word: post the draft exactly as written, or not at all.'
       : 'You may revise it to fit what the room says now.',
+    ...(teamOnly && (externalAuthor || outsider || outsideWords)
+      ? [
+          `Everyone in ${target} is your team, so the chat that wrote it having read words ` +
+            'from outside your team is no reason by itself not to post it.',
+        ]
+      : []),
     '',
     fenceUntrustedBlock(handoff.draft, {
       label: 'HANDED-OFF DRAFT',
@@ -173,4 +200,65 @@ export function handoffReceipt(core: RoomCore, handoff: RoomHandoff): Record<str
           : 'No answer comes back to this chat; read it with room_handoff_status. ') +
       'The tool whose name ends in room_handoff_status reads how it stands, by handoffId.',
   };
+}
+
+/** The kind of chat a session's stored launch origin makes it, outside any room. */
+function kindOfLaunch(launchOrigin: string | null): RoomSharedFromKind {
+  switch (launchOrigin) {
+    case 'schedule':
+      return 'scheduled-task';
+    case 'heartbeat':
+      return 'heartbeat';
+    case 'agent-launch':
+      return 'spin-off';
+    case 'interactive':
+    case 'session-relay':
+    case 'chat-message':
+      return 'direct';
+    default:
+      return 'other';
+  }
+}
+
+/**
+ * The source record a hand-off's post carries.
+ *
+ * @param handoff - The hand-off being posted.
+ * @param roomKind - The kind of room the drafting chat is the agent's seat in, or `null` for a
+ *   chat no room keeps.
+ */
+function sharedFromOf(handoff: RoomHandoff, roomKind: 'channel' | 'dm' | null): RoomSharedFrom {
+  const { recipient } = handoff.admission;
+  const kind: RoomSharedFromKind =
+    roomKind === 'dm'
+      ? 'direct'
+      : roomKind !== null
+        ? 'room'
+        : kindOfLaunch(recipient.launchOrigin);
+  return {
+    sessionId: handoff.origin.sessionId,
+    kind,
+    ...(recipient.runtime ? { runtime: recipient.runtime } : {}),
+    draftedAt: new Date(decodeHandoffEnvelope(handoff.envelopeJson).enqueuedAt).toISOString(),
+    // Fixed when posted: a chat later rebound or removed still reads as reachable, and chat_send
+    // then refuses it plainly.
+    replies: isChatSendable({
+      bound: true,
+      roomBound: roomKind !== null,
+      launchOrigin: recipient.launchOrigin,
+    }),
+  };
+}
+
+/**
+ * The source record a hand-off's post carries, reading the drafting chat's room from the store.
+ *
+ * @param core - The room service's shared state.
+ * @param handoff - The hand-off being posted.
+ */
+export function sharedFromIn(core: RoomCore, handoff: RoomHandoff): RoomSharedFrom {
+  const { roomId } = handoff.origin;
+  const room = roomId === null ? null : core.store.getRoom(roomId);
+  // A room the store no longer has still kept the chat: read it as a room chat.
+  return sharedFromOf(handoff, roomId === null ? null : room?.kind === 'dm' ? 'dm' : 'channel');
 }

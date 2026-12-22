@@ -39,10 +39,8 @@ function AgentRow({ agent }: AgentRowProps) {
       <div className="min-w-0 flex-1">
         <p className="text-foreground truncate text-sm font-medium">{getAgentDisplayName(agent)}</p>
         <div className="flex items-center gap-2">
-          <Badge variant="destructive">Unreachable</Badge>
-          {agent.runtime && (
-            <Badge variant="secondary">{getRuntimeDescriptor(agent.runtime).label}</Badge>
-          )}
+          <Badge tone="error">Unreachable</Badge>
+          {agent.runtime && <Badge>{getRuntimeDescriptor(agent.runtime).label}</Badge>}
         </div>
       </div>
       {agent.lastSeenAt && (
@@ -99,7 +97,7 @@ export function OfflineAgentDetailSheet({ open, onClose }: OfflineAgentDetailShe
         </ScrollArea>
 
         <SheetFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             Close
           </Button>
         </SheetFooter>

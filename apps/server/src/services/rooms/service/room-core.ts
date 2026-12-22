@@ -116,6 +116,8 @@ export interface RoomCore {
   readonly agents: RoomAgentLookup;
   /** Whether the operator has muted a room. Read per post, never captured. */
   readonly isRoomMuted: (roomId: string) => boolean;
+  /** Whether the owner made an agent, by its id; see `RoomServiceDeps.isOwnerMadeAgent`. */
+  readonly isOwnerMadeAgent: (agentId: string) => boolean;
 }
 
 /**
@@ -328,5 +330,6 @@ export function createRoomCore(
     readCursors: deps.readCursors,
     agents: deps.agents,
     isRoomMuted: deps.isRoomMuted,
+    isOwnerMadeAgent: (agentId) => deps.isOwnerMadeAgent?.(agentId) === true,
   };
 }

@@ -129,7 +129,6 @@ const SEALED_GIT_ENV = {
   // The environment of a CHILD PROCESS, not this package's configuration: git
   // needs the real PATH to be found at all, and the two names below are the only
   // things being decided here.
-  // eslint-disable-next-line no-restricted-syntax
   ...process.env,
   GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_CONFIG_SYSTEM: '/dev/null',

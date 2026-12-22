@@ -1,9 +1,6 @@
 /**
- * Session-side services built before any runtime can start a turn: who started
- * a chat, chat messaging, to-dos, the permission observer and gate, the
- * notification pipeline and escalation, and the session watchers.
- *
- * Moved out of `index.ts` unchanged; it runs at the same point in `start()`.
+ * Start chat, to-do, permission, notification and session services before
+ * any runtime can take a turn.
  *
  * @module startup/steps/session-services
  */
@@ -82,12 +79,16 @@ import { wireProgramClaims } from '../../services/conversations/claims/program-c
 import { liveProgramIds } from '../../services/core/auth/programs/program-store.js';
 import { onProgramKeyVerified } from '../../services/core/auth/session-gate.js';
 import { recordAudit } from '../../services/record/audit/audit-trail.js';
+import { ownerMadeRecord, setOwnerMadeRecord } from '../../services/core/owner-made.js';
+import { setTrustedSourcesPort } from '../../services/core/turn-power/mark-record/trusted-sources.js';
 import {
   setOnEveryAgentEnded,
   createEveryAgentEndedRecorder,
 } from '../../services/connectors/every-agent-activity.js';
 import {
   ArrivalRecord,
+  listTrustedSources,
+  OwnerMadeRecord,
   PersonSetPermissions,
   PermissionObserver,
   readAgentPermissionsFromManifest,
@@ -144,6 +145,7 @@ import { getChatLinkStore } from '../../services/session/fleet/chat-link-store.j
 import { followMovedChat } from '../../services/session/turn-port/follow-moved-chat.js';
 import { recordChatAccountOut } from '../../services/session/turn-port/chat-account-out.js';
 import { outAccountOf } from '../accounts/out-account.js';
+import { localBirthGuard, pendingAgentRunBirth } from '../computers/agent-run-starts.js';
 import { describeSessionFor } from '../../services/extensions/agent-send/agent-send-defaults.js';
 import { isChatSendable } from '../../services/conversations/chat-messages/chat-target.js';
 import { localExtensionDestination } from '../computers/extension-starts.js';
@@ -200,6 +202,7 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       extensionStart: localExtensionDestination(db),
       meshCore: () => refs.meshCore,
       roomSessionPlace: () => refs.roomSessionPlacePort,
+      agentRunBirth: (request, home) => pendingAgentRunBirth(db, request, home),
       todoLaunch,
       // What the space side asks this computer about a start (T17c).
       registry: runtimeRegistry,
@@ -247,7 +250,7 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   // since it starts later. Started once the runtimes are registered.
   setAgentSendService(
     new AgentSendService({
-      store: new AgentSendStore(db),
+      store: new AgentSendStore(db, undefined, localBirthGuard()),
       extensionName: (id) => refs.extensionManager?.get(id)?.manifest.name ?? id,
       meshCore: () => refs.meshCore,
       // Wired later in boot; read at call time, like Mesh.
@@ -352,6 +355,26 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     defaults: () => narrowingContext(configManager, refs.capabilityRegistry),
     held: (agentId) => arrivalRecord.isHeld(agentId),
   });
+  // Which agents the owner made, written only when a server creation path
+  // makes one, never read from a manifest (spec `fewer-asks` §7.3).
+  setOwnerMadeRecord(
+    new OwnerMadeRecord({
+      file: path.join(dorkHome, 'permissions', 'owner-made-agents.json'),
+      logger,
+      // Read per check: the mesh is built later in boot. No mesh, no agent counts.
+      agentAt: (folder) => refs.meshCore?.getByPath(folder),
+      audit: recordAudit,
+    })
+  );
+  // The owner's trusted sources (spec `fewer-asks` §7.2), read fresh at every check; only an agent
+  // the owner made takes them (§7.3). No mesh or no record: no agent does.
+  setTrustedSourcesPort({
+    list: listTrustedSources,
+    ownerMadeAt: (agentPath) => {
+      const id = refs.meshCore?.getByPath(agentPath)?.id;
+      return id !== undefined && ownerMadeRecord()?.isOwnerMade(id) === true;
+    },
+  });
   // The tasks and agents that said they read outside text, kept where no agent
   // can write: a file edited back to false never clears one (DOR-3969).
   setDeclaredReaders(
@@ -411,6 +434,12 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       const agentId = refs.meshCore?.listWithPaths().find((a) => a.projectPath === agentPath)?.id;
       if (!agentId) return 'unknown';
       return personSetPermissions.get(agentId)?.filesAndCommands ?? null;
+    },
+    // Whether an agent is still an unscreened arrival (DOR-5746): a Full it only
+    // inherits opens its own folder once it is screened. No registered agent reads as held.
+    arrivalPending: (agentPath) => {
+      const agentId = refs.meshCore?.listWithPaths().find((a) => a.projectPath === agentPath)?.id;
+      return agentId === undefined || arrivalRecord.isPending(agentId);
     },
   });
   // The environment variable wins when set; otherwise the setting (default 365).

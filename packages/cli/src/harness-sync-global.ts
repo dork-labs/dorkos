@@ -130,12 +130,14 @@ export async function runGlobalSync(args: { fix: boolean }, dorkHome: string): P
   const { resolveGlobalScopeInputs, globalRootsFor, boundaryConfigFromDisk } =
     await import('../server/services/harness/global-scope.js');
   const boundaryConfig = boundaryConfigFromDisk(dorkHome);
+  // eslint-disable-next-line no-restricted-syntax -- read at call time: the boundary is checked as it is now, not as it was at start
   const inputs = resolveGlobalScopeInputs(dorkHome, process.env, boundaryConfig);
   const roots = inputs.roots;
   // The directories the ask NAMES are the ones a yes would use, which is not the
   // same set as the ones this run may write to: a machine that has shared with
   // nothing has no user root at all, and the whole point of the question is to
   // say where the links would go if it did.
+  // eslint-disable-next-line no-restricted-syntax -- read at call time: the boundary is checked as it is now, not as it was at start
   const askRoots = globalRootsFor(dorkHome, HARNESS_IDS, process.env, boundaryConfig);
   const plan = projectGlobal({ roots, harnesses: inputs.harnesses });
   const drift = checkGlobalPlan(plan, roots);

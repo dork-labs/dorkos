@@ -60,7 +60,7 @@ export function ActivityEmptyState({
       icon={Activity}
       headline={`No ${buildCategoryLabel(filters.categories)} activity found`}
       description="Try other filters."
-      action={{ label: 'Clear filters', onClick: clearAll, variant: 'outline' }}
+      action={{ label: 'Clear filters', onClick: clearAll, variant: 'secondary' }}
     />
   );
 }

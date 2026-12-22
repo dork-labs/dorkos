@@ -58,7 +58,7 @@ export default function TelemetryPage() {
       <article className="space-y-8">
         <header className="space-y-2">
           <h1 className="text-charcoal font-mono text-3xl font-bold">Telemetry</h1>
-          <p className="text-warm-gray text-lg">Last updated: December 7, 2026</p>
+          <p className="text-warm-gray text-lg">Last updated: December 18, 2026</p>
           <p className="text-warm-gray leading-relaxed">
             DorkOS is made by {company.legalName}. From version 0.148.0, the builds we publish share
             a little anonymous data by default, after telling you first, so we can see roughly how
@@ -93,8 +93,8 @@ export default function TelemetryPage() {
             <li>
               Turn it off any time: run <span className="font-mono">dorkos telemetry disable</span>,
               set <span className="font-mono">DO_NOT_TRACK=1</span>, press{' '}
-              <strong>Turn off sharing</strong> on the card, or use the Privacy and Data tab in
-              settings. A choice you made is kept.
+              <strong>Turn off sharing</strong> on the card, or use Settings › Privacy & data. A
+              choice you made is kept.
             </li>
             <li>
               Crash reports and AI run summaries are separate choices. Each stays off until you turn
@@ -123,7 +123,7 @@ export default function TelemetryPage() {
               <span className="text-charcoal font-mono">instanceId</span>: a random id created once
               on your computer and kept. Every channel and feedback use the same one, so we do not
               double-count you. It is not your name, and it is not tied to your account unless you
-              link analytics to your account (below).
+              link this install to your account while sharing usage data (below).
             </li>
             <li>
               <span className="text-charcoal font-mono">dorkosVersion</span>: which version of
@@ -147,7 +147,8 @@ export default function TelemetryPage() {
             </li>
             <li>
               <span className="text-charcoal font-mono">counts</span>: rough totals of your agents,
-              tasks, and chat connections. Just numbers, never their names or contents.
+              tasks, and chat connections, as ranges like 2-5, never the exact number. Never their
+              names or contents.
             </li>
           </ul>
         </section>
@@ -160,6 +161,10 @@ export default function TelemetryPage() {
             hostname or username, IP address, or anything from your chats. This is what makes it
             anonymous rather than personal. If we ever want to add a field, we change this page
             first.
+          </p>
+          <p className="text-warm-gray leading-relaxed">
+            Before 0.155.0, PostHog added an approximate location (country and city) from the
+            connection. Newer versions don’t. Records from before then still have it.
           </p>
         </section>
 
@@ -224,8 +229,8 @@ export default function TelemetryPage() {
               failed, or was cancelled.
             </li>
             <li>
-              <span className="text-charcoal font-mono">durationMs</span>: how long it took, in
-              milliseconds.
+              <span className="text-charcoal font-mono">duration</span>: how long it took, as a
+              range like 5-30s.
             </li>
             <li>
               <span className="text-charcoal font-mono">errorCode</span>: only when an install
@@ -262,7 +267,8 @@ export default function TelemetryPage() {
             Each event also carries{' '}
             <span className="font-mono">$process_person_profile: false</span>, which tells our
             analytics tool (PostHog) not to build a profile of you, unless you linked this install
-            to a DorkOS account and your usage data is tied to it (below).
+            to a DorkOS account and your usage data is tied to it (below). Then each event also
+            names this install as a group (below).
           </p>
           <p className="text-warm-gray leading-relaxed">
             The install tag comes from a command copied on dorkos.ai by a visitor who allowed
@@ -299,11 +305,20 @@ export default function TelemetryPage() {
               at all, because a message can contain whatever your code put in it. No prompts, no
               code, no file paths, no chat data.
             </li>
+            <li>
+              In the Mac and Windows apps, the same switch covers the app itself, not only the
+              server inside it. The app reads your choice first and sends nothing before it has. The
+              built-in Electron crash reporter, which uploads raw memory dumps, stays off.
+            </li>
+            <li>
+              The same crash sends at most 5 times an hour, so one bug in a loop cannot flood the
+              reports.
+            </li>
           </ul>
           <p className="text-warm-gray leading-relaxed">
             Before anything is sent, home directories and full file paths are stripped (so no
             username leaks), and anything that looks like a key, token, or password is redacted. To
-            turn it on, use the Privacy and Data tab, run{' '}
+            turn it on, use Settings › Privacy & data, run{' '}
             <span className="font-mono">dorkos telemetry enable --channel errors</span>, or set{' '}
             <span className="font-mono">telemetry.errorReporting: true</span> in your config. All
             three change the same setting. Leave it off (the default) and nothing is reported. You
@@ -319,13 +334,15 @@ export default function TelemetryPage() {
           </h2>
           <p className="text-warm-gray leading-relaxed">
             When an agent finishes a turn, DorkOS can send one short summary: the model, the
-            runtime, the input and output token counts, how long it took, and what it cost. For
-            about one turn in ten, and every turn that fails, it also sends an outline: whether the
-            turn failed, and the kind of each tool it used (such as read or shell) with how long it
-            took. Never the name of a tool, what it was given, or what it returned. It carries no
+            runtime, the input and output token counts, how long it took, and what it cost. The
+            model is named only when it is a known public model; any other is sent as{' '}
+            <span className="text-charcoal font-mono">other</span>. For about one turn in ten, and
+            every turn that fails, it also sends an outline: whether the turn failed, and the kind
+            of each tool it used (such as read or shell) with how long it took. Never the name of a
+            tool, what it was given, or what it returned. At most 50 outlines a day. It carries no
             prompt, no code, no file path, and nothing you or the agent said. It is off until you
-            turn it on with <span className="font-mono">telemetry.aiMetadata: true</span> or the
-            Privacy and Data tab.
+            turn it on with <span className="font-mono">telemetry.aiMetadata: true</span> or
+            Settings › Privacy & data.
           </p>
         </section>
 
@@ -339,6 +356,19 @@ export default function TelemetryPage() {
             server checks again and refuses any field that is not on the list. Fields appear here by
             the names they have in the message. Feedback you write and send is separate.
           </p>
+          <p className="text-warm-gray leading-relaxed">
+            Every event here except the daily ping, the install counts and the Test event also names
+            two facts about your install, each from a fixed list:{' '}
+            <span className="text-charcoal font-mono">install_os</span> (your operating system:{' '}
+            <span className="font-mono">darwin</span>, <span className="font-mono">linux</span>,{' '}
+            <span className="font-mono">win32</span> or <span className="font-mono">other</span>)
+            and <span className="text-charcoal font-mono">install_channel</span> (how you installed
+            DorkOS: <span className="font-mono">desktop</span>,{' '}
+            <span className="font-mono">npm</span>, <span className="font-mono">homebrew</span>,{' '}
+            <span className="font-mono">docker</span> or <span className="font-mono">other</span>).
+            Crash reports name them whether they come from the server, the Mac and Windows apps or
+            the command line.
+          </p>
           <TelemetryEventTable />
         </section>
 
@@ -347,17 +377,32 @@ export default function TelemetryPage() {
             Linking analytics to your account
           </h2>
           <p className="text-warm-gray leading-relaxed">
-            When you link DorkOS to a DorkOS account, this install’s usage data can be tied to that
-            account. On the builds we publish, it’s on when feature-usage events are on, and the
-            card says so; while usage data is being shared, the box starts ticked when you link, and
-            you can untick it. On a build from source, it is off until you tick a checkbox when you
-            link. A stored{' '}
-            <span className="font-mono">telemetry.linkAnalyticsToAccount: false</span> always stays
-            off. When it is on, DorkOS sends this install’s random id with the link request. Our
-            analytics then treats your install, your account, and your signed-in visits to dorkos.ai
-            (if you allow analytics cookies there) as one record. That record is no longer anonymous
-            to us. The link uses a random account id, never your name or email. Unlinking stops new
-            links, but it does not undo an earlier one.
+            When you link DorkOS to a DorkOS account while feature-usage events are on, this
+            install’s usage data is tied to that account. It follows feature-usage events unless you
+            turn it off, and the card says so. On a build from source, it is off unless you or an
+            earlier version turned it on. Turn it on or off in Settings › Privacy &amp; data. Only
+            the owner can turn it on, on this computer, after confirming it’s them. A stored{' '}
+            <span className="font-mono">telemetry.linkAnalyticsToAccount: false</span> stays off
+            until you turn it on there. Turning it on sends nothing by itself: the tie starts the
+            next time you link this computer, even if it is linked now. Turning off feature-usage
+            events, setting <span className="font-mono">DO_NOT_TRACK</span>, or unlinking this
+            computer also stops it. When it is on, DorkOS sends this install’s random id with the
+            link request. Our analytics then treats your install, your account, and your signed-in
+            visits to dorkos.ai (if you allow analytics cookies there) as one record. That record is
+            no longer anonymous to us. The link uses a random account id, never your name or email.
+            Unlinking stops new links, but it does not undo an earlier one. If you linked while
+            feature-usage events were off, nothing is tied, and they stay anonymous until you link
+            this computer again.
+          </p>
+          <p className="text-warm-gray leading-relaxed">
+            While linked, each feature-usage event also names this install as a group,{' '}
+            <span className="font-mono">$groups: {'{ install: <instanceId> }'}</span>, so we can
+            count installs per account. It is the same random id, never a space, team or account id.
+            DorkOS also sends <span className="font-mono">$groupidentify</span>, which saves a few
+            facts on that install: the operating system, the processor kind, the DorkOS version, how
+            DorkOS was installed, and which runtimes are on. Each is one of a fixed list or a plain
+            version number. It goes when you first link and again only when one of those changes, at
+            most once a day. An install that is not linked never sends either.
           </p>
         </section>
 
@@ -388,8 +433,8 @@ export default function TelemetryPage() {
               config, so it turns every channel off at once. It also stops the update checks.
             </li>
             <li>
-              Open settings and use the <span className="font-mono">Privacy and Data</span> tab,
-              which has a switch for each channel.
+              Open <span className="font-mono">Settings › Privacy & data</span>, which has a switch
+              for each channel.
             </li>
           </ul>
           <p className="text-warm-gray leading-relaxed">
@@ -528,8 +573,8 @@ export default function TelemetryPage() {
               <span className="font-mono">DO_NOT_TRACK=1</span>,{' '}
               <span className="font-mono">DORKOS_TELEMETRY_DISABLED=1</span>,{' '}
               <span className="font-mono">dorkos telemetry disable</span>,{' '}
-              <strong>Turn off sharing</strong> on the card, and the Privacy and Data tab in
-              settings. To ship an image with the default off, set{' '}
+              <strong>Turn off sharing</strong> on the card, and Settings › Privacy & data. To ship
+              an image with the default off, set{' '}
               <span className="font-mono">DORKOS_TELEMETRY_DEFAULT=off</span>.
             </li>
           </ul>

@@ -153,7 +153,7 @@ function readCertificateFile(file: string): string {
  * @returns What happened, how many certificates were added, and from where.
  */
 export function applyExtraCaCerts(options: ExtraCaOptions = {}): ExtraCaResult {
-  // eslint-disable-next-line no-restricted-syntax -- only to notice the variable Node itself reads, before any env module loads
+  // eslint-disable-next-line no-restricted-syntax -- in the server child, before the server loads: only to notice the variable Node itself reads
   const env = options.env ?? process.env;
   const electron = options.electron ?? Boolean(process.versions.electron);
   const warn = options.warn ?? ((message: string) => console.warn(message));

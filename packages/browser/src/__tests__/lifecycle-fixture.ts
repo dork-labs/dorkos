@@ -60,7 +60,6 @@ export async function configuration(
   nativeFixture = false
 ): Promise<EngineConfiguration> {
   // Standalone explicit fixture configuration must never depend on an app env module.
-  // eslint-disable-next-line no-restricted-syntax
   const fixtureEnvironment = process.env;
   const path = nativeFixture
     ? fixtureEnvironment.DORKOS_BROWSER_FIXTURE_EXECUTABLE

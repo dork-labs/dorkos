@@ -89,7 +89,18 @@ let sent: TelemetryEventInput[];
 let facts: RunFact[];
 
 /** The dispatcher feed as the meter reads it: no Stop recorded on any run. */
-const NO_STOPS = { anyStopAsked: () => false } as unknown as TurnFactsSink['dispatcher'];
+const NO_STOPS = stopsOf([]);
+
+/**
+ * The dispatcher feed over a run's stop requests, as the run record keeps them:
+ * each `true` a stop that counts, each `false` one the runtime answered `failed`.
+ */
+function stopsOf(requests: boolean[]): TurnFactsSink['dispatcher'] {
+  return {
+    anyStopAsked: (_runId: string, since = 0) => requests.slice(since).some(Boolean),
+    stopMark: () => requests.length,
+  } as unknown as TurnFactsSink['dispatcher'];
+}
 
 /** A facts sink that keeps every fact, or throws on each when `throws` is set. */
 function sinkOf(throws = false): TurnFactsSink {
@@ -439,10 +450,45 @@ describe('how a turn ended', () => {
     setTurnFactsSink({
       report: (fact) => void facts.push(fact),
       // The Stop button, a chat stop, the turn port's stop and a pause write it on the run.
-      dispatcher: { anyStopAsked: () => true } as unknown as TurnFactsSink['dispatcher'],
+      dispatcher: {
+        anyStopAsked: () => true,
+        stopMark: () => 0,
+      } as unknown as TurnFactsSink['dispatcher'],
     });
     await drain(watch(fakeRuntime('codex', [ev('text_delta', { text: 'a' }), done()])));
     expect(turns().map((record) => record.ending)).toEqual(['stopped']);
+  });
+
+  it('keeps a finished turn completed when the Stop came after its last event', async () => {
+    const requests: boolean[] = [];
+    setTurnFactsSink({ report: (fact) => void facts.push(fact), dispatcher: stopsOf(requests) });
+    const deps = watch(fakeRuntime('codex', [status({ terminalReason: 'completed' }), done()]));
+    for await (const event of deps.sendMessage('s', 'x', {} as MessageOpts)) {
+      // The Stop button, pressed once the turn has said all it will, before its run ends.
+      if (event.type === 'done') {
+        requests.push(true);
+        await deps.interruptQuery('s');
+      }
+    }
+    expect(turns().map((record) => record.ending)).toEqual(['completed']);
+  });
+
+  it('still counts a Stop asked before the turn finished', async () => {
+    const requests: boolean[] = [];
+    setTurnFactsSink({ report: (fact) => void facts.push(fact), dispatcher: stopsOf(requests) });
+    const deps = watch(fakeRuntime('codex', [ev('text_delta', { text: 'a' }), done()]));
+    for await (const event of deps.sendMessage('s', 'x', {} as MessageOpts)) {
+      if (event.type === 'text_delta') requests.push(true);
+    }
+    expect(turns().map((record) => record.ending)).toEqual(['stopped']);
+  });
+
+  it('never counts a stop left from the run’s earlier try, cut by a pause', async () => {
+    // An unconfirmed Stop the pause cut kept; the run runs again under the same id.
+    setTurnFactsSink({ report: (fact) => void facts.push(fact), dispatcher: stopsOf([true]) });
+    await drain(watch(fakeRuntime('codex', [ev('text_delta', { text: 'a' }), done()])));
+    expect(turns().map((record) => record.ending)).toEqual(['completed']);
+    expect(usage()).toHaveLength(1);
   });
 
   it('tells nothing for a send a paused agent refused', async () => {

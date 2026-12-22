@@ -14,7 +14,7 @@ import {
 } from '@dorkos/shared/convention-files';
 import { CapabilityToolError } from '../capabilities/mcp-envelope.js';
 import { marksOf } from '../turn-power/turn-levels.js';
-import { marksHold } from '../turn-power/turn-marks.js';
+import { marksHold, recordMarkRefused } from '../turn-power/turn-marks.js';
 import { choseFullAutonomy } from '../turn-power/full-autonomy.js';
 
 /** Agent selector shared by capabilities that address one agent by id or directory. */
@@ -214,6 +214,11 @@ export function refuseOutsiderAgentFiles(
   if (!(personSet && fromAgent)) {
     if (!marksHold(marks)) return undefined;
     if (choseFullAutonomy(context.sessionId) && !namesBoundaries(input)) return undefined;
+  }
+  // Only where the mark is the reason: a person's limits refuse every agent, marked or not.
+  if (!(personSet && fromAgent)) {
+    const turn = { sessionId: context.sessionId, agentPath: context.identity?.agentPath };
+    recordMarkRefused(turn, 'operator.update_agent', 'agent-files');
   }
   throw new CapabilityToolError({
     error: AGENT_FILES_OUTSIDER_REFUSAL,

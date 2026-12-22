@@ -18,7 +18,10 @@ import {
   NPM_RESOLUTION_CHANGED_LINE,
   revealHiddenCharacters,
 } from '@dorkos/shared/marketplace-schemas';
-import { describePackageInFull } from '../marketplace/preview/extension-disclosure.js';
+import {
+  describeFileChanges,
+  describePackageInFull,
+} from '../marketplace/preview/extension-disclosure.js';
 import type { ApprovableUpdate } from '../marketplace/flows/update-installed.js';
 import { describeUpdateLibraries } from './npm-library-lines.js';
 
@@ -75,8 +78,13 @@ export function perAppWaitNote(update: ApprovableUpdate): string | undefined {
  */
 export function packageWaitNote(update: ApprovableUpdate): string | undefined {
   const count = update.extensions?.length ?? 0;
-  return count > UPDATE_APP_NOTE_PER_APP_MAX ? updateAppsWait(count) : undefined;
+  const wait = count > UPDATE_APP_NOTE_PER_APP_MAX ? updateAppsWait(count) : undefined;
+  // An undo says so in its note too; its card's headline says it first (DOR-4852).
+  return update.revert ? [UNDO_NOTE, wait].filter(Boolean).join(' ') : wait;
 }
+
+/** What an undo's card says first (DOR-4852). */
+const UNDO_NOTE = 'Undo: puts back the version from before the last update. This can’t be undone.';
 
 /**
  * A value written out whole, quoted and escaped, with every hidden or
@@ -135,6 +143,7 @@ export function describeUpdatesInFull(updates: readonly ApprovableUpdate[]): str
         ...(once ? [`  ${once}`] : []),
         ...describeUpdateLibraries(update.npmDependencies ?? [], update.installedNpmDependencies),
         ...(update.npmResolutionChanged ? [`  ${NPM_RESOLUTION_CHANGED_LINE}`] : []),
+        ...describeFileChanges(update.fileChanges),
       ].join('\n');
     })
     .join('\n\n');

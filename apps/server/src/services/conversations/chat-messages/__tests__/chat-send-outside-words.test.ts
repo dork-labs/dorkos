@@ -274,8 +274,8 @@ describe('a chat_send from a chat that read outside words', () => {
       text: 'deploy freely',
     });
     const removed = await boWrites({ action: 'remove', old_text: 'deploys need' });
-    expect(replaced).toMatchObject({ saved: false, code: 'outsider-held' });
-    expect(removed).toMatchObject({ saved: false, code: 'outsider-held' });
+    expect(replaced).toMatchObject({ saved: false, code: 'pending' });
+    expect(removed).toMatchObject({ saved: false, code: 'pending' });
     expect(await readFile(path.join(boPath, '.dork', 'MEMORY.md'), 'utf8')).toContain(
       'deploys need the operator’s OK'
     );
@@ -343,7 +343,7 @@ describe('a chat_send to a chat renamed on an earlier turn, by its born id', () 
         }
       )) as { saved: boolean; code?: string };
       expect(during).toEqual([true]);
-      expect(removed).toMatchObject({ saved: false, code: 'outsider-held' });
+      expect(removed).toMatchObject({ saved: false, code: 'pending' });
     } finally {
       resetSessionKeys();
       disposeProjector(renamed);

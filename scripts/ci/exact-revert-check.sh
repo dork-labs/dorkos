@@ -4,7 +4,7 @@
 #
 #   scripts/ci/exact-revert-check.sh <pr-number> <head-sha>
 #
-# Why: auto-revert (.github/workflows/auto-revert.yml, scripts/auto-revert.sh
+# Why: auto-revert (.github/workflows/ci-auto-revert.yml, scripts/auto-revert.sh
 # `revert`) opens `auto-revert/<first 12 of sha>` with one commit made by
 # `git revert --no-edit <sha>`, pushed with the dorkos-merge-tail app token.
 # The required `pr-gates` check wants Security's sign-off, and the cloud

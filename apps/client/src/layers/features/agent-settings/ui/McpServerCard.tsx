@@ -117,7 +117,7 @@ function McpScopeBadge({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Badge size="xs" tone="neutral" variant="secondary" className="shrink-0 font-normal">
+        <Badge size="xs" tone="neutral" className="shrink-0 font-normal">
           {scope}
         </Badge>
       </TooltipTrigger>

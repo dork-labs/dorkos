@@ -101,6 +101,11 @@ import type { PermissionStop } from './agent-runtime.js';
 import { AccountUsageSchema } from './account-usage.js';
 import { ProjectRefSchema } from './project-schemas.js';
 import { isSpecificPermissionRule } from './permission-rules.js';
+import {
+  CONNECTOR_READ_ID,
+  isConnectorReadRequest,
+  MAX_CONNECTOR_READ_REQUESTS,
+} from './connector-read-requests.js';
 // A leaf module (zod only), so this value import forms no load-time cycle.
 import {
   ChatMessageStampSchema,
@@ -783,7 +788,7 @@ export const SessionSchema = z
      * `id` is the item identifier; `stage` and `runStatus` are the run's own.
      * ABSENT when no run names this session.
      *
-     * @deprecated since 0.135, remove in 0.155; remove earlier in the first minor release
+     * @deprecated since 0.135, remove in 0.160; remove earlier in the first minor release
      *   at least 60 days after a flow release reads only `trackerItems`, once the
      *   extension seam contract records removal (spec `flow-multiproject` §6.8).
      * Read `trackerItems` for every item, including work this chat started in
@@ -5506,7 +5511,7 @@ export const ServerConfigSchema = z
         }),
         linkAnalyticsToAccount: z.boolean().optional().openapi({
           description:
-            'The stored answer on joining this install to its DorkOS account: true, false (an explicit no), or absent (nothing stored; a no while the per-build default is off)',
+            'The stored answer on joining this install to its DorkOS account: true, false (an explicit no), or absent (nothing stored; a no while the per-build default is off). A stored true joins nothing while `usage` is off or a DO_NOT_TRACK / DORKOS_TELEMETRY_DISABLED kill switch is set. A config write takes only `false`; the owner turns it on with `PUT /api/telemetry-account-link`',
         }),
         aiMetadata: z.boolean().optional().openapi({
           description:
@@ -6128,6 +6133,67 @@ export const TaskPermissionRuleSchema = z
 /** At most twenty exact Claude Code permission rules for one scheduled task. */
 export const TaskPermissionRulesSchema = z.array(TaskPermissionRuleSchema).max(20);
 
+/**
+ * One connector read request matched to an exact account and operation revision (DOR-4832): what
+ * a person saw on the card and approves. The run gets the rule for that pair only while its file
+ * still asks for the request.
+ */
+export const ConnectorReadMatchSchema = z
+  .object({
+    request: z.string().refine(isConnectorReadRequest),
+    connectionId: z.string().regex(CONNECTOR_READ_ID),
+    operationRevisionId: z.string().regex(CONNECTOR_READ_ID),
+  })
+  .openapi('ConnectorReadMatch');
+
+/** A {@link ConnectorReadMatchSchema} a person approved, for the schedule's agent at the time. */
+export const ApprovedConnectorReadSchema = ConnectorReadMatchSchema.extend({
+  /** The agent it was approved for, set by the server; another agent never gets it. */
+  agentId: z.string().min(1),
+}).openapi('ApprovedConnectorRead');
+
+/** What one schedule's `connector-reads` request resolves to for its owner right now. */
+export const TaskConnectorReadSchema = z
+  .object({
+    request: z.string(),
+    /** The app: from DorkOS's grants when matched, else as the request names it. */
+    toolkit: z.string(),
+    /** The operation: from DorkOS's grants when matched, else as the request names it. */
+    operationSlug: z.string(),
+    /**
+     * `approved`: runs now. `ready`: can be approved as shown. `stale`: its approved revision is
+     * no longer granted, and the newest one can be approved instead. `refused`: can't be approved.
+     */
+    status: z.enum(['approved', 'ready', 'stale', 'refused']),
+    /** Why it can't be approved, when `refused`. */
+    reason: z
+      .enum([
+        'no_agent',
+        'no_connection',
+        'several_connections',
+        'not_granted',
+        'not_a_read',
+        'unavailable',
+      ])
+      .optional(),
+    /** The matched account and revision, absent when `refused`. */
+    connectionId: z.string().optional(),
+    connectionLabel: z.string().optional(),
+    operationRevisionId: z.string().optional(),
+    toolkitVersion: z.string().optional(),
+  })
+  .openapi('TaskConnectorRead');
+
+/** `GET /api/tasks/:id/connector-reads`. */
+export const TaskConnectorReadsResponseSchema = z
+  .object({ reads: z.array(TaskConnectorReadSchema) })
+  .openapi('TaskConnectorReadsResponse');
+
+/** `POST /api/tasks/:id/connector-reads`: approve exactly the matches the person saw. */
+export const ApproveTaskConnectorReadsRequestSchema = z
+  .object({ reads: z.array(ConnectorReadMatchSchema).min(1).max(MAX_CONNECTOR_READ_REQUESTS) })
+  .openapi('ApproveTaskConnectorReadsRequest');
+
 export const TaskSchema = z
   .object({
     id: z.string(),
@@ -6277,6 +6343,10 @@ export const TaskSchema = z
     requestedAllow: TaskPermissionRulesSchema.nullable().optional(),
     /** Exact task-run rules a person approved; never written to folder settings. */
     approvedAllow: TaskPermissionRulesSchema.nullable().optional(),
+    /** Connector reads its file asks for, as `<toolkit>:<OPERATION_SLUG>` (DOR-4832). */
+    requestedConnectorReads: z.array(z.string()).max(MAX_CONNECTOR_READ_REQUESTS).optional(),
+    /** Connector reads a person approved, each pinned to an exact account and revision. */
+    approvedConnectorReads: z.array(ApprovedConnectorReadSchema).optional(),
     /** Read-time, person-only preview; absent for older servers and agent callers. */
     ...TaskReviewPresentationSchema.shape,
     /**
@@ -6436,6 +6506,14 @@ export const TaskSchema = z
   .openapi('Task');
 
 export type Task = z.infer<typeof TaskSchema>;
+/** What one of a schedule's connector read requests resolves to for its owner. */
+export type TaskConnectorRead = z.infer<typeof TaskConnectorReadSchema>;
+/** `GET /api/tasks/:id/connector-reads`. */
+export type TaskConnectorReadsResponse = z.infer<typeof TaskConnectorReadsResponseSchema>;
+/** One connector read a person approved. */
+export type ApprovedConnectorRead = z.infer<typeof ApprovedConnectorReadSchema>;
+/** One connector read request matched to an exact account and revision. */
+export type ConnectorReadMatch = z.infer<typeof ConnectorReadMatchSchema>;
 
 /** One Claude account as a run's history names it: its id and what it was called then. */
 const TaskRunAccountSchema = z.object({

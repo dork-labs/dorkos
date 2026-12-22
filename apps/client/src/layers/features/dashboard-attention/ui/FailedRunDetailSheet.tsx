@@ -48,7 +48,6 @@ function formatDuration(ms: number): string {
  */
 function runVerdict(status: TaskRun['status']): {
   label: string;
-  badge: 'destructive' | 'secondary' | 'outline';
   /** Whether the explanation reads as the run failing the person (red) or not. */
   tone: 'error' | 'neutral';
   /** The heading over the explanation box. */
@@ -67,7 +66,6 @@ function runVerdict(status: TaskRun['status']): {
     case 'needs_attention':
       return {
         label: 'Needs attention',
-        badge: 'destructive',
         tone: 'error',
         heading: 'What it needed',
         title: 'Run that was refused a tool',
@@ -75,7 +73,6 @@ function runVerdict(status: TaskRun['status']): {
     case 'failed':
       return {
         label: 'Didn’t finish',
-        badge: 'destructive',
         tone: 'error',
         heading: 'Error',
         title: 'Run that didn’t finish',
@@ -83,7 +80,6 @@ function runVerdict(status: TaskRun['status']): {
     case 'cancelled':
       return {
         label: 'Cancelled',
-        badge: 'secondary',
         tone: 'neutral',
         heading: 'Stopped',
         title: 'Run that was stopped',
@@ -91,7 +87,6 @@ function runVerdict(status: TaskRun['status']): {
     case 'skipped':
       return {
         label: 'Skipped',
-        badge: 'secondary',
         tone: 'neutral',
         heading: 'Why',
         title: 'Run that never started',
@@ -99,7 +94,6 @@ function runVerdict(status: TaskRun['status']): {
     case 'running':
       return {
         label: 'Running',
-        badge: 'secondary',
         tone: 'neutral',
         heading: 'Latest',
         title: 'Run that is still going',
@@ -107,7 +101,6 @@ function runVerdict(status: TaskRun['status']): {
     default:
       return {
         label: 'Completed',
-        badge: 'secondary',
         tone: 'neutral',
         heading: 'Note',
         title: 'Run that finished',
@@ -189,10 +182,8 @@ export function FailedRunDetailSheet({ open, itemId, onClose }: FailedRunDetailS
             <div className="space-y-4">
               {/* Status and trigger badges */}
               <div className="flex gap-2">
-                <Badge variant={verdict!.badge}>{verdict!.label}</Badge>
-                <Badge variant="secondary">
-                  {run.trigger === 'scheduled' ? 'Scheduled' : 'Manual'}
-                </Badge>
+                <Badge tone={verdict!.tone}>{verdict!.label}</Badge>
+                <Badge>{run.trigger === 'scheduled' ? 'Scheduled' : 'Manual'}</Badge>
               </div>
 
               {/* Timeline */}
@@ -240,7 +231,7 @@ export function FailedRunDetailSheet({ open, itemId, onClose }: FailedRunDetailS
 
         <SheetFooter>
           {run?.sessionId && (
-            <Button variant="default" onClick={handleViewSession}>
+            <Button variant="primary" onClick={handleViewSession}>
               View chat
             </Button>
           )}
@@ -253,7 +244,7 @@ export function FailedRunDetailSheet({ open, itemId, onClose }: FailedRunDetailS
               {cancelMutation.isPending ? 'Cancelling…' : 'Cancel run'}
             </Button>
           )}
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             Close
           </Button>
         </SheetFooter>

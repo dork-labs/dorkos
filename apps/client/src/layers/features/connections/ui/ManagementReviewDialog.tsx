@@ -227,7 +227,7 @@ export function ManagementReviewDialog({
           ) : review?.state === 'pending' ? (
             <>
               <Button
-                variant="outline"
+                variant="secondary"
                 onClick={() => decide('denied')}
                 disabled={resolve.isPending}
               >
@@ -347,11 +347,7 @@ function ReviewContext({ context }: { context: ConnectorManagementReviewContext 
                 </span>
                 <Badge
                   size="xs"
-                  variant={
-                    operation.capabilityClassification === 'destructive'
-                      ? 'destructive'
-                      : 'secondary'
-                  }
+                  tone={operation.capabilityClassification === 'destructive' ? 'error' : 'neutral'}
                 >
                   {OPERATION_CLASSIFICATION_LABELS[operation.capabilityClassification]}
                 </Badge>

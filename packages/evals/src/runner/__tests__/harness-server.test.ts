@@ -394,7 +394,7 @@ describe('startChildProcessServer (isolation seam)', () => {
 // `claude`. The key stays in the condition as a second deliberate act, not as
 // the payment instrument.
 //
-// No CI job runs this today: evals.yml's credentialed tier invokes `bin/evals.ts`,
+// No CI job runs this today: check-evals.yml's credentialed tier invokes `bin/evals.ts`,
 // not vitest, and no workflow runs vitest with a model credential in scope. A job
 // that ever wants this test must set both variables.
 // eslint-disable-next-line no-restricted-syntax -- the opt-in flag is the gate itself.

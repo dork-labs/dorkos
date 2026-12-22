@@ -83,7 +83,7 @@ export function FlagEntry({ entryId, author }: { entryId: string; author: string
             />
           </div>
           <div className="row justify-end gap-2">
-            <Button variant="outline" onClick={() => setOpen(false)}>
+            <Button variant="secondary" onClick={() => setOpen(false)}>
               Cancel
             </Button>
             <Button disabled={busy} onClick={() => void send()}>

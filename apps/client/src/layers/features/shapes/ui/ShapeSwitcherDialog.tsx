@@ -254,7 +254,7 @@ export function ShapeSwitcherDialog({ open, onOpenChange }: ShapeSwitcherDialogP
                 <p className="text-muted-foreground text-sm">Shapes set up your whole app.</p>
               </div>
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => {
                   handleOpenChange(false);
@@ -301,9 +301,7 @@ export function ShapeSwitcherDialog({ open, onOpenChange }: ShapeSwitcherDialogP
                       {isPending ? (
                         <Spinner className="text-muted-foreground shrink-0" />
                       ) : shape.active ? (
-                        <Badge variant="secondary" className="shrink-0">
-                          Active
-                        </Badge>
+                        <Badge className="shrink-0">Active</Badge>
                       ) : (
                         <ArrowRight className="text-muted-foreground size-(--size-icon-sm) shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
                       )}
@@ -336,7 +334,7 @@ export function ShapeSwitcherDialog({ open, onOpenChange }: ShapeSwitcherDialogP
                   {showOpenArrival && (
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="secondary"
                       onClick={() => {
                         switchAgent(arrival.projectPath!);
                         handleOpenChange(false);
@@ -348,7 +346,7 @@ export function ShapeSwitcherDialog({ open, onOpenChange }: ShapeSwitcherDialogP
                   {showSetUpArrival && (
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="secondary"
                       onClick={() => {
                         openWithSeed({
                           // Prefill the creation dialog from the Shape's own

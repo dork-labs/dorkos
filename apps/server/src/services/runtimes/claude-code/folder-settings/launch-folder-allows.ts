@@ -20,6 +20,7 @@ import {
   type FolderAllowsTurn,
 } from './apply-folder-allows.js';
 import { runtimeAsks } from '../../computer-asks.js';
+import { isApprovedConnectorReadRule } from '../tool-gate/approved-connector-reads.js';
 import { askForFolderAllows, mayAskAboutFolderAllows } from './folder-allow-approval.js';
 import {
   recordProducer,
@@ -112,12 +113,16 @@ export function computerFolderRulesNotices(
  * Merge a task's person-approved rules into this launch only (DOR-3637), with
  * the same protected-path denies a folder list gets, so an approved rule can
  * never reach the files that would grant every later session more. When those
- * denies cannot be built, none of the task's rules ride.
+ * denies cannot be built, none of the task's rules ride. An exact connector
+ * read never rides: DorkOS enforces it per call (`approved-connector-reads.ts`,
+ * DOR-4832), and the CLI could read it as the whole tool.
  *
  * @param launch - The turn and the launch it rides.
  */
 function applyTaskApprovedAllow(launch: FolderAllowsLaunch): void {
-  const rules = launch.taskApprovedAllow ?? [];
+  const rules = (launch.taskApprovedAllow ?? []).filter(
+    (rule) => !isApprovedConnectorReadRule(rule)
+  );
   if (rules.length === 0) return;
   const home = launch.home ?? launch.cwd;
   const deny = home

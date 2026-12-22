@@ -161,14 +161,14 @@ export function ExportPanel({ scope, idPrefix }: Props) {
               messages and files
             </p>
           )}
-          <Button variant="outline" disabled={busy} onClick={() => void cancel()}>
+          <Button variant="secondary" disabled={busy} onClick={() => void cancel()}>
             <X size={16} /> Cancel
           </Button>
         </div>
       )}
       {current?.state === 'ready' && (
         <div className="export-ready">
-          <Button asChild variant="default" className="max-w-full flex-wrap gap-y-0.5">
+          <Button asChild variant="primary" className="max-w-full flex-wrap gap-y-0.5">
             <a
               href={tenantApiPath(`/api/v1/exports/${current.id}/archive`)}
               download={fileName}
@@ -217,7 +217,7 @@ export function ExportPanel({ scope, idPrefix }: Props) {
             </div>
           )}
           <Button
-            variant="outline"
+            variant="secondary"
             disabled={busy || (owner && !password)}
             onClick={() => void start()}
           >

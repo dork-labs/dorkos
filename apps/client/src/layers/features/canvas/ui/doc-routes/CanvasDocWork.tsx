@@ -101,13 +101,7 @@ function WorkItem({ documentId, item, route, online, onAnnounce }: WorkItemProps
             {workEventCount(item.eventCount)} · {formatRelativeTime(item.since)}
           </p>
         </div>
-        <Badge
-          shape="pill"
-          variant="outline"
-          size="xs"
-          tone={uncertain ? 'warning' : 'neutral'}
-          className="shrink-0"
-        >
+        <Badge size="xs" tone={uncertain ? 'warning' : 'neutral'} className="shrink-0">
           {workStatusLabel(item.status)}
         </Badge>
       </div>
@@ -162,7 +156,7 @@ function WorkItem({ documentId, item, route, online, onAnnounce }: WorkItemProps
           <Button
             ref={replayRef}
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             data-testid={`doc-work-replay-${item.batchId}`}
             disabled={!online || busy || blocked !== null}

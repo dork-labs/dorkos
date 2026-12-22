@@ -66,21 +66,6 @@ export function matchesRecordedKey(current: SourceKey, recorded: SourceKey): boo
 }
 
 /**
- * The host a clone URL points at, for a "couldn't reach" message: the URL's
- * host, the host of an scp-style `git@host:owner/repo`, or the URL itself.
- */
-export function hostOf(cloneUrl: string): string {
-  try {
-    const { host } = new URL(cloneUrl);
-    if (host) return host;
-  } catch {
-    // Not a WHATWG URL — try the scp-style form below.
-  }
-  const scp = /^[^@/\s]+@([^:/\s]+):/.exec(cloneUrl);
-  return scp?.[1] ?? cloneUrl;
-}
-
-/**
  * The {@link SourceKey} of a concrete, fetchable source. A string source is a
  * relative path inside a `file://` marketplace (a remote one was already
  * rewritten to `git-subdir` by `buildFetchableSource`), so it has no key.
@@ -98,7 +83,7 @@ export function sourceKeyOfFetchable(source: PluginSource): SourceKey | undefine
  *
  * `sourceRepo` is recorded exactly as the resolver already represents the
  * source: a bare `owner/repo` for `github`-form entries, a full URL for
- * `url`/`git-subdir` entries and legacy `gitUrl` resolutions, or the
+ * `url`/`git-subdir` entries, or the
  * marketplace's own source URL for same-repo relative-path packages.
  * `sourceRef` is only populated when the source explicitly requested one —
  * the resolvers' implicit `main` default is never recorded here, so its
@@ -114,8 +99,7 @@ export function deriveSourceProvenance(resolved: ResolvedPackageSource): {
 
   const source = resolved.pluginSource;
   if (source === undefined) {
-    // Legacy bare-gitUrl resolution (pre-superset install inputs).
-    return { sourceRepo: resolved.gitUrl };
+    return {};
   }
   if (typeof source === 'string') {
     // Relative-path source: the plugin lives inside the marketplace's own

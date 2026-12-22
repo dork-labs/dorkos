@@ -50,6 +50,13 @@ import {
 export { ComputerRecordActorSchema, type ComputerRecordActor } from './computer-records/base.js';
 export { COMPUTER_NOTICE_KINDS } from './computer-records/notices.js';
 export { REMOTE_TOOL_INPUT_MAX } from './computer-records/audit.js';
+export type {
+  CarriedHoldRead,
+  MarkRecordSource,
+  MarkStartKind,
+  OutsideFilePlace,
+  ReadMarkSource,
+} from './mark-source.js';
 export { COMPUTER_RELAY_ACTIONS } from './computer-records/reports.js';
 
 /**

@@ -96,16 +96,21 @@ export const TelemetryConfigSchema = z
      * (DOR-320; ADR 261122-133041 "Account link"). Read only through
      * `resolveAccountLinkConsent` in `@dorkos/shared/telemetry-consent`:
      *
-     * - `true` is a yes and `false` an explicit no. Every install from before
-     *   DOR-4999 part 2 stored `false` (the old seeded default), and an old
-     *   default cannot be told from a deliberate no, so it stays a no.
+     * - `false` is an explicit no. Every install from before DOR-4999 part 2
+     *   stored `false` (the old seeded default), and an old default cannot be
+     *   told from a deliberate no, so it stays a no. The first-run card's
+     *   "turn off" writes it.
+     * - `true` came from a checkbox earlier versions had, or from the owner's
+     *   door in Settings › Privacy & data (`PUT /api/telemetry-account-link`,
+     *   DOR-5723), the one writer that turns a stored no back on; every general
+     *   config door takes only `false`. It links only while usage sharing is on.
      * - No stored value (new installs: nothing is seeded) is a no while the
      *   per-build default is off, and on an official build follows the usage
      *   channel.
      *
      * The env kill switches (`DO_NOT_TRACK` / `DORKOS_TELEMETRY_DISABLED`)
-     * turn it off. The alias fires at link time, so opting in after already
-     * linking takes effect on a future re-link.
+     * turn it off. The alias fires at link time, so turning usage on after
+     * already linking takes effect on a future re-link.
      */
     linkAnalyticsToAccount: z.boolean().optional(),
     /**

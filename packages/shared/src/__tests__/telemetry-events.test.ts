@@ -173,6 +173,16 @@ describe('telemetry event registry', () => {
       });
       expect(res.success).toBe(false);
     });
+
+    it('caps $ai_latency at one day, like the trace and its spans (DOR-5723)', () => {
+      const at = ($ai_latency: number) =>
+        AiGenerationEventSchema.safeParse({
+          ...VALID_AI_GENERATION,
+          properties: { ...VALID_AI_GENERATION.properties, $ai_latency },
+        }).success;
+      expect(at(86_400)).toBe(true);
+      expect(at(86_401)).toBe(false);
+    });
   });
 
   // The profile never leaves the machine (spec user-profile-onboarding

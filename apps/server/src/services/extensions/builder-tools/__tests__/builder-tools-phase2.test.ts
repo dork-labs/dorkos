@@ -63,7 +63,7 @@ function parseResponse(result: {
 // --- Phase 2 supplementary tests ---
 
 describe('get_extension_api handler (Phase 2 constraints)', () => {
-  it('response is under 10KB to stay within MCP response limits', async () => {
+  it('response is under 12KB to stay within MCP response limits', async () => {
     const handler = createGetExtensionApiHandler(createDeps(undefined));
 
     const result = await handler();
@@ -72,8 +72,8 @@ describe('get_extension_api handler (Phase 2 constraints)', () => {
     const sizeBytes = new TextEncoder().encode(text).byteLength;
     // Increased from 4KB to 8KB to accommodate server-side API documentation,
     // then to 10KB for the tools and skills manifest fields (DOR-2685): the
-    // reference sat within 60 bytes of 8KB before them.
-    expect(sizeBytes).toBeLessThan(10240);
+    // reference sat within 60 bytes of 8KB before them; then to 12KB for ctx.wakes (DOR-3563).
+    expect(sizeBytes).toBeLessThan(12288);
   });
 
   it('contains all ExtensionPointId slot names', async () => {

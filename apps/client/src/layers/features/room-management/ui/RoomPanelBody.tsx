@@ -396,7 +396,7 @@ export function RoomPanelBody({ roomId }: RoomPanelBodyProps) {
         title="That room isn’t here"
         body="It may be deleted, or the link is old."
         action={
-          <Button type="button" size="sm" variant="outline" onClick={view.retry}>
+          <Button type="button" size="sm" variant="secondary" onClick={view.retry}>
             Try again
           </Button>
         }
@@ -570,7 +570,7 @@ export function RoomPanelBody({ roomId }: RoomPanelBodyProps) {
                 <Button
                   type="button"
                   size="sm"
-                  variant="outline"
+                  variant="secondary"
                   onClick={() => useAgentCreationStore.getState().open()}
                 >
                   Create agent

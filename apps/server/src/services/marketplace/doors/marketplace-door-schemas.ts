@@ -98,6 +98,12 @@ export const InstalledPackageSchema = z.object({
     })
     .optional()
     .describe('Present only on an installation a dev link replaces.'),
+  undo: z
+    .object({ version: z.string(), contentHash: z.string() })
+    .optional()
+    .describe(
+      'Present only when DorkOS kept the version a person approved before the last update (DOR-4852). A person undoes it with `POST /api/marketplace/packages/{name}/reversal`; an agent asks with `marketplace_update` and `revert: true`.'
+    ),
   integrity: z
     .union([
       z.object({

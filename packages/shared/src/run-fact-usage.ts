@@ -127,7 +127,16 @@ export const TurnUsageGroupSchema = z.strictObject({
   name: z.string().nullable(),
   /** The agent this group names was removed, so it has no name any more. */
   removed: z.boolean(),
+  /**
+   * For a chat group, the name of the agent its turns ran on, as the space
+   * knows it today; `null` otherwise or when unknown.
+   */
+  agentName: z.string().nullable(),
+  /** For a chat group, when the chat's first kept turn started, ISO 8601; `null` otherwise. */
+  startedAt: z.string().nullable(),
   turns: total,
+  /** Turns in the group that reported no cost, so {@link costUsd} leaves them out. */
+  unpricedTurns: total,
   inputTokens: total,
   outputTokens: total,
   cacheReadTokens: total,
@@ -151,10 +160,35 @@ export const TurnUsageReportSchema = z.strictObject({
   to: z.string(),
   groups: z.array(TurnUsageGroupSchema),
   nextCursor: z.string().nullable(),
+  /**
+   * When the ledger's oldest kept turn was kept, ISO 8601; `null` when it
+   * keeps none, or for a caller held to some chats (an agent).
+   */
+  since: z.string().nullable(),
 });
 
 /** What the ledger's read answers. See {@link TurnUsageReportSchema}. */
 export type TurnUsageReport = z.infer<typeof TurnUsageReportSchema>;
+
+/** What one read of the turn usage history asks for (`GET /api/runs/turn-usage`). */
+export interface TurnUsageReadQuery {
+  /** How to group the turns. */
+  groupBy: TurnUsageGrouping;
+  /** Turns kept at or after this time, ISO 8601. */
+  from: string;
+  /** Turns kept before this time, ISO 8601. */
+  to: string;
+  /** Only this agent's turns. */
+  agentId?: string;
+  /** Only turns of this model id. */
+  model?: string;
+  /** For `day`: the reader's clock as minutes from UTC. */
+  utcOffsetMinutes?: number;
+  /** How many groups the page holds. */
+  limit?: number;
+  /** The previous page's `nextCursor`. */
+  cursor?: string;
+}
 
 /** What one read of the ledger asks for. */
 export interface TurnUsageQuery {
@@ -166,6 +200,19 @@ export interface TurnUsageQuery {
   to: string;
   /** When given, only turns of these chats count: what an agent caller may read. */
   onlyChats?: ReadonlySet<string>;
+  /** When given, only this agent's turns count. */
+  agentId?: string;
+  /** When given, only turns of this model id count. */
+  model?: string;
+  /**
+   * For `day`: minutes to add to UTC before cutting the day, so days follow
+   * the reader's clock (`-360` for UTC-6). `0` when not given.
+   */
+  utcOffsetMinutes?: number;
+  /** Skip this many groups, in the read's order, for a page after the first. `0` when not given. */
+  offset?: number;
+  /** At most this many groups; every group when not given. */
+  limit?: number;
 }
 
 /**
@@ -211,10 +258,13 @@ export interface TurnUsageStore {
    */
   chatsIn(from: string, to: string): string[];
   /**
-   * The turns in a window, grouped and totalled, biggest cost first. An agent
-   * group's name is joined from the agents the space knows today.
+   * The turns in a window, grouped and totalled, biggest cost first, then by
+   * key; `offset` and `limit` cut one page of that order. An agent group's name
+   * is joined from the agents the space knows today.
    *
    * @param query - The grouping, the window and, for an agent caller, its chats.
    */
   summarize(query: TurnUsageQuery): TurnUsageGroup[];
+  /** When the oldest kept row was kept, ISO 8601, or `null` when there is none. */
+  firstAt(): string | null;
 }

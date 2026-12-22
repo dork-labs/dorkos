@@ -27,6 +27,7 @@ import type { InstallRequest } from '../types.js';
 import { assertRunsOnThisDorkos } from '../lib/dorkos-compat.js';
 import { InvalidPackageError } from './errors.js';
 import type { InstallerDeps } from './marketplace-installer.js';
+import type { KeptVersion } from '../previous/kept-version.js';
 
 /** A resolved package, staged on disk and validated, ready to install. @internal */
 export interface StagedPackage {
@@ -39,6 +40,33 @@ export interface StagedPackage {
   sourceKey?: SourceKey;
   /** The version the staged tree declares (`readDeclaredVersion`). */
   declaredVersion?: string;
+  /**
+   * Set when this is an installation's kept previous version, put back by an
+   * undo (DOR-4852): the kept slots move back instead of keeping it again.
+   */
+  restoredFromKept?: true;
+}
+
+/**
+ * Validate a staged tree: its manifest, and that it ships none of DorkOS's
+ * runtime state (settings, secrets, install records), whose files are left out
+ * of the content hash an approval binds (DOR-2306).
+ *
+ * @param packagePath - The staged tree.
+ * @param localSource - A local folder, which may be someone's own git worktree
+ *   whose root `.git` is a `gitdir:` file; staging drops it (DOR-2326).
+ */
+async function validateStaged(packagePath: string, localSource: boolean) {
+  const validation = await validatePackage(packagePath, { localSource });
+  if (!validation.ok || !validation.manifest) {
+    const errorIssues = validation.issues.filter((i) => i.level === 'error');
+    throw new InvalidPackageError(
+      errorIssues.map((i) => i.message),
+      errorIssues.map((i) => i.code)
+    );
+  }
+  await assertShipsNoRuntimeState(packagePath);
+  return { manifest: validation.manifest, declaredVersion: validation.declaredVersion };
 }
 
 /** The installer's resolve → fetch → validate steps, on its dependencies. */
@@ -68,24 +96,7 @@ export class PackageStager {
     req: InstallRequest
   ): Promise<StagedPackage> {
     const staged = await this.stagePackage(resolved, req);
-
-    // A local folder may be someone's own git worktree, whose root `.git` is a
-    // `gitdir:` file; staging drops it (DOR-2326).
-    const validation = await validatePackage(staged.path, {
-      localSource: resolved.kind === 'local',
-    });
-    if (!validation.ok || !validation.manifest) {
-      const errorIssues = validation.issues.filter((i) => i.level === 'error');
-      throw new InvalidPackageError(
-        errorIssues.map((i) => i.message),
-        errorIssues.map((i) => i.code)
-      );
-    }
-    // A package may not ship DorkOS's runtime state (settings, secrets, install
-    // records): files there are left out of the content hash an approval binds,
-    // and a shipped install record must never stand in for ours (DOR-2306).
-    await assertShipsNoRuntimeState(staged.path);
-
+    const validation = await validateStaged(staged.path, resolved.kind === 'local');
     return {
       resolved,
       manifest: validation.manifest,
@@ -97,14 +108,38 @@ export class PackageStager {
   }
 
   /**
+   * Stage an installation's kept previous version for an undo (DOR-4852): its
+   * kept tree, validated as any staged package is, under the source that
+   * version was installed from, as kept with it. Nothing is fetched and the
+   * package is not looked up again, so a package since pulled from its
+   * marketplace can still be undone and a same-named one elsewhere can't
+   * stand in for it.
+   *
+   * @param kept - The kept version.
+   * @internal
+   */
+  async stageKept(kept: KeptVersion): Promise<StagedPackage> {
+    const validation = await validateStaged(kept.treePath, false);
+    const { resolved, sourceKey, commitSha } = kept.facts;
+    return {
+      resolved: resolved as unknown as ResolvedPackageSource,
+      manifest: validation.manifest,
+      packagePath: kept.treePath,
+      ...(commitSha !== undefined && { commitSha }),
+      ...(sourceKey !== undefined && { sourceKey: sourceKey as SourceKey }),
+      declaredVersion: validation.declaredVersion,
+      restoredFromKept: true,
+    };
+  }
+
+  /**
    * Stage the resolved package on disk. Local packages are used in place;
    * remote packages are fetched via the source-aware dispatcher in
    * {@link PackageFetcher.fetchPackage}.
    *
    * Reports the {@link SourceKey} of the concrete source it fetched, computed
    * from the same source handed to the fetcher, so what an install records is
-   * what the update check later recomputes. The local branch and the legacy
-   * bare-`gitUrl` branch record none.
+   * what the update check later recomputes. The local branch records none.
    *
    * @internal
    */
@@ -119,35 +154,23 @@ export class PackageStager {
       return { path: resolved.localPath };
     }
 
-    // Modern path: dispatch via pluginSource (handles all five source types).
-    if (resolved.pluginSource !== undefined) {
-      const source = this.buildFetchableSource(resolved);
-      const fetched = await this.deps.fetcher.fetchPackage({
-        packageName: resolved.packageName,
-        source,
-        marketplaceRoot: resolved.marketplaceRoot,
-        pluginRoot: resolved.pluginRoot,
-        force: req.force,
-      });
-      // A placeholder commit is never recorded as provenance (DOR-147, "never
-      // fabricate"): a remote git fetch reports the commit its checkout holds
-      // (DOR-2248), while file:// and relative-path sources report a sentinel.
-      const commitSha = isRealCommitSha(fetched.commitSha) ? fetched.commitSha : undefined;
-      return { path: fetched.path, commitSha, sourceKey: sourceKeyOfFetchable(source) };
+    // Dispatch via pluginSource (handles all five source types).
+    if (resolved.pluginSource === undefined) {
+      throw new Error(`Resolved ${resolved.kind} package missing pluginSource`);
     }
-
-    // Legacy path: bare gitUrl (deprecated — kept for backward compat with
-    // pre-superset install inputs that resolve directly to a git URL).
-    if (!resolved.gitUrl) {
-      throw new Error(`Resolved ${resolved.kind} package missing gitUrl and pluginSource`);
-    }
-    const fetched = await this.deps.fetcher.fetchFromGit({
+    const source = this.buildFetchableSource(resolved);
+    const fetched = await this.deps.fetcher.fetchPackage({
       packageName: resolved.packageName,
-      gitUrl: resolved.gitUrl,
+      source,
+      marketplaceRoot: resolved.marketplaceRoot,
+      pluginRoot: resolved.pluginRoot,
       force: req.force,
     });
+    // A placeholder commit is never recorded as provenance (DOR-147, "never
+    // fabricate"): a remote git fetch reports the commit its checkout holds
+    // (DOR-2248), while file:// and relative-path sources report a sentinel.
     const commitSha = isRealCommitSha(fetched.commitSha) ? fetched.commitSha : undefined;
-    return { path: fetched.path, commitSha };
+    return { path: fetched.path, commitSha, sourceKey: sourceKeyOfFetchable(source) };
   }
 
   /**

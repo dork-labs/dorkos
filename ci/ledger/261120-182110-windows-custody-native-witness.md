@@ -5,11 +5,11 @@ kind: experiment
 status: proposed
 actor: agent
 gates:
-  - wf.windows-custody-witness.x64-producer
-  - wf.windows-custody-witness.native-arm64
+  - wf.check-windows-custody-witness.x64-producer
+  - wf.check-windows-custody-witness.native-arm64
 prs: []
 hypothesis:
-  metric: gate.wf.windows-custody-witness.x64-producer.duration_p90@pull_request
+  metric: gate.wf.check-windows-custody-witness.x64-producer.duration_p90@pull_request
   baseline: null
   baseline_source: 'The observed main workflow inventory at 2f47b50c7ab2 has no Windows custody witness job. Its advisory harness-windows job runs the TypeScript harness and extension suites, so it has no comparable native witness samples.'
   target: 15

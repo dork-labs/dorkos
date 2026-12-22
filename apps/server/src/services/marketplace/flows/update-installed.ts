@@ -33,6 +33,8 @@ import type { NotifyPluginsChanged, PreviewExtension } from '../types.js';
 import type { NpmDependency } from '../lib/npm-dependencies.js';
 import { verifyInstall } from '../lib/integrity/verify-install.js';
 import type { InstallIntegrity } from '@dorkos/shared/marketplace-schemas';
+import type { MarketplaceFileChanges } from '@dorkos/shared/approval-schemas';
+import type { AppReachPair } from './update-baseline.js';
 import {
   scanInstallationRecords,
   type AgentScopeRef,
@@ -49,6 +51,13 @@ import {
 } from './update-selection.js';
 import type { OwnerConfirmedInstallContent } from '../installer/metadata.js';
 import type { InstallationUpdatesResult } from './update-types.js';
+
+/** An update card's audit rows, for the surface that raises the card (DOR-4852). */
+export { recordUpdateCardStep } from '../lib/record-package-change.js';
+/** Undo an installation's last approved update, for the surface that raises its card (DOR-4852). */
+export { applyApprovedRevert } from './revert-installed.js';
+export { RevertRefusedError } from '../previous/revert-checks.js';
+export { withUndoOffers } from '../previous/undo-offer.js';
 
 /** What the all-packages door needs from the server. */
 export interface InstalledUpdatesDeps {
@@ -227,6 +236,20 @@ export interface ApprovableUpdate {
   /** The new version's extensions, for a summary card. Shown, never bound. */
   extensions?: PreviewExtension[];
   /**
+   * Each mini app on both sides and which files the new version adds, changes
+   * and removes (DOR-4852), set only when the installed files still match
+   * their install record, so the card can say what each app newly reaches, or
+   * that nothing is new. Shown, never bound: {@link contentHash} binds the files.
+   */
+  appReach?: AppReachPair;
+  /** See {@link appReach}. */
+  fileChanges?: MarketplaceFileChanges;
+  /**
+   * An undo (DOR-4852): {@link latestVersion} is the earlier version an
+   * approved update replaced, put back from its kept files.
+   */
+  revert?: true;
+  /**
    * The npm libraries the new version downloads (DOR-2393). Shown, never
    * bound by the disclosure: {@link contentHash} already binds the new
    * version's `package.json`, so a library added after the yes is refused.
@@ -314,6 +337,8 @@ export async function applyApprovedUpdates<R>(
       disclosed: c.disclosed ?? null,
       contentHash: c.contentHash!,
       ...(vouched[i] && { installedDisclosed: c.installedDisclosed }),
+      ...(vouched[i] && c.appReach && { appReach: c.appReach }),
+      ...(vouched[i] && c.fileChanges && { fileChanges: c.fileChanges }),
       ...(c.extensions && { extensions: c.extensions }),
       ...(c.npmDependencies && { npmDependencies: c.npmDependencies }),
       // The check sets it only when the install vouches for its package.json.

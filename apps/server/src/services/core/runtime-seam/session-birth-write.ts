@@ -1,4 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
+import { currentRunBirth, type RunBirth } from './run-birth-source.js';
+export type { TaskRunBirthWriteContext } from './run-birth-source.js';
 import { currentRecoveryBirthSource, type RecoveryBirthContext } from './recovery-birth-source.js';
 /** Synchronous birth transfer. Existing owner routes supply context after their normal admission checks. */
 import {
@@ -35,18 +37,6 @@ export interface ContinuationBirthWriteContext {
   movedRoomRunIsCurrent?: (tx: DbTransaction) => boolean;
 }
 
-/** The exact scheduled run that reserved its own new chat. */
-export interface TaskRunBirthWriteContext {
-  kind: 'task-run';
-  runId: string;
-  scheduleId: string;
-  sessionId: string;
-  runtime: string;
-  allocationCreatedAt: string;
-  /** The task store rechecks the run on this exact transaction. */
-  sourceIsCurrent: (tx: DbTransaction, context: TaskRunBirthWriteContext) => boolean;
-}
-
 /** The exact retained placement that requested a new computer chat. */
 interface ComputerMintBirthContext {
   kind: 'computer-mint';
@@ -64,7 +54,7 @@ export type SessionBirthWriteContext = {
   | RecoveryBirthContext
   | ChatStartBirth
   | ComputerMintBirthContext
-  | TaskRunBirthWriteContext
+  | RunBirth
   | {
       kind: 'todo-turn';
       sessionId: string;
@@ -266,14 +256,15 @@ function assertSource(
       throw new SessionBirthWriteError('source');
     return;
   }
-  if (context.kind === 'task-run') {
+  if (
+    context.kind === 'task-run' ||
+    context.kind === 'heartbeat' ||
+    context.kind === 'agent-send'
+  ) {
     if (
-      source?.kind !== 'task-run' ||
-      source.runId !== context.runId ||
-      source.mintedSessionId !== sessionId ||
       context.sessionId !== sessionId ||
       primaryOf(sessionId) !== sessionId ||
-      context.sourceIsCurrent(tx, context) !== true
+      currentRunBirth(tx, context, source) !== true
     )
       throw new SessionBirthWriteError('source');
     return;

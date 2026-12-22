@@ -17,7 +17,7 @@
 import { z } from 'zod';
 import { type CapabilityHandlerContext } from '../../core/capabilities/index.js';
 import { defineCapability } from '../../core/capabilities/capability-definition.js';
-import { marksHold } from '../../core/turn-power/turn-marks.js';
+import { marksHold, recordMarkRefused } from '../../core/turn-power/turn-marks.js';
 import { lastTurnLevelOf, marksOf } from '../../core/turn-power/turn-levels.js';
 import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 import { callerViewer } from '../service/room-caller-author.js';
@@ -39,6 +39,24 @@ const agentIdField = z
 function callingTurnMarked(context: CapabilityHandlerContext): boolean | undefined {
   if (!context.sessionId || lastTurnLevelOf(context.sessionId) === undefined) return undefined;
   return marksHold(marksOf(context.sessionId, context.identity?.agentPath));
+}
+
+/**
+ * The calling turn's mark, recording the refusal it causes (spec `fewer-asks` §5.3): an agent
+ * asking about its own seat from a marked turn, the one case only the mark refuses.
+ */
+function markedTurnFor(
+  context: CapabilityHandlerContext,
+  action: string,
+  callerId: string,
+  agentId: string
+): boolean | undefined {
+  const marked = callingTurnMarked(context);
+  if (marked === true && callerId === agentId) {
+    const turn = { sessionId: context.sessionId, agentPath: context.identity?.agentPath };
+    recordMarkRefused(turn, action, 'reseat');
+  }
+  return marked;
 }
 
 /** The by-hand re-seat verbs, appended to the rooms domain. */
@@ -76,7 +94,12 @@ export const reseatCapabilities = [
           const called = callerViewer(rooms, context, 'read');
           viewer = called.viewer;
           return rooms.reseatOptions(input.roomId, input.agentId, called.viewer, {
-            markedTurn: callingTurnMarked(context),
+            markedTurn: markedTurnFor(
+              context,
+              'rooms.reseat_options',
+              called.viewer.authorId,
+              input.agentId
+            ),
           });
         },
         () => viewer?.may('rooms.see_error_detail') ?? false
@@ -130,7 +153,12 @@ export const reseatCapabilities = [
           viewer = called.viewer;
           const moved = await rooms.reseatAgent(input.roomId, input.agentId, called.viewer, {
             ...(input.account !== undefined ? { accountId: input.account } : {}),
-            markedTurn: callingTurnMarked(context),
+            markedTurn: markedTurnFor(
+              context,
+              'rooms.reseat',
+              called.viewer.authorId,
+              input.agentId
+            ),
           });
           return { moved: true, ...moved };
         },

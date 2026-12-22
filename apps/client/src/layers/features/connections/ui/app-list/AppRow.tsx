@@ -25,7 +25,7 @@ const ACTION_LABELS: Record<AppRowAction, string> = {
 /** The small "Chat" tag that marks a chat app; the only thing that sets one apart. */
 function ChatTag({ className }: { className?: string }) {
   return (
-    <Badge size="xs" variant="secondary" className={cn('shrink-0', className)}>
+    <Badge size="xs" className={cn('shrink-0', className)}>
       Chat
     </Badge>
   );
@@ -69,7 +69,7 @@ function RowBody({
           <span className="min-w-0 flex-1 truncate text-sm font-medium">{name}</span>
           {chat && <ChatTag className="max-sm:hidden" />}
           {deprecated && (
-            <Badge size="xs" variant="outline" tone="warning" className="shrink-0">
+            <Badge size="xs" tone="warning" className="shrink-0">
               Deprecated
             </Badge>
           )}
@@ -160,7 +160,7 @@ export function YourAppRowView({
         <div className="flex shrink-0 items-center pr-3">
           <Button
             size="sm"
-            variant={row.tone === 'broken' ? 'default' : 'outline'}
+            variant={row.tone === 'broken' ? 'primary' : 'secondary'}
             disabled={actionPending}
             onClick={() => onAction(row)}
             aria-label={`${ACTION_LABELS[row.action]}: ${row.name}`}
@@ -178,7 +178,7 @@ export function YourAppRowView({
 function RowStatus({ row }: { row: YourAppRow }) {
   if (row.waiting > 0) {
     return (
-      <Badge shape="pill" tone="warning" variant="outline" className="shrink-0">
+      <Badge tone="warning" className="shrink-0">
         {row.waiting} waiting
       </Badge>
     );

@@ -8,8 +8,8 @@
  * way, so from Dec 2 no PR got a `security-review` verdict and `security-gate`
  * failed on every security path for six days before anyone traced it.
  *
- * Use `workflow_run` after a `pull_request` workflow (security-review-request.yml
- * and security-review-initialize.yml are the pattern), or `pull_request` itself.
+ * Use `workflow_run` after a `pull_request` workflow (security-verdict.yml after
+ * claude-code-review.yml is the pattern), or `pull_request` itself.
  * Both run the default branch's copy or the PR's, and both still start.
  *
  * A file that must still name the event goes in EXEMPT with its reason and an

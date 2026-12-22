@@ -116,11 +116,7 @@ function LevelOption({
       <div className="space-y-0.5">
         <Label htmlFor={id} className={cn('text-sm', disabled && 'opacity-60')}>
           {title}
-          {comingSoon && (
-            <Badge variant="secondary" className="ml-2">
-              Coming soon
-            </Badge>
-          )}
+          {comingSoon && <Badge className="ml-2">Coming soon</Badge>}
         </Label>
         <p className="text-muted-foreground text-xs">{description}</p>
       </div>
@@ -166,7 +162,7 @@ function LinkedControls({ access, status }: { access: WebAccess; status: Session
       </RadioGroup>
       <div className="flex flex-wrap gap-2">
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           disabled={disabled}
           onClick={() => (status.paused ? access.resume() : access.pause())}
@@ -175,7 +171,7 @@ function LinkedControls({ access, status }: { access: WebAccess; status: Session
         </Button>
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <Button variant="outline" size="sm" disabled={disabled}>
+            <Button variant="secondary" size="sm" disabled={disabled}>
               Unlink
             </Button>
           </AlertDialogTrigger>

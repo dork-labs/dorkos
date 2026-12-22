@@ -14,12 +14,13 @@
 # as notes); this list is where the review happens now.
 #
 # Security reviews the merges that touched a security path, by the gate's own
-# list: main's SECURITY_PATH_PATTERN in .github/workflows/security-gate.yml,
-# matched by touchesSecurity() in .github/scripts/security-gate.mjs (either side
-# of a rename), as security-paths-check.mjs and open-pr.sh call it. A PR on the
-# deep-review list (SECURITY_DEEP_PATH_PATTERN, or a workflow or gate file, as
-# security-verdict.mjs decides) is marked P0. This list does not replace the
-# security-review gate; it is Security's after-merge read.
+# list: main's .github/scripts/fixtures/security-path-pattern.regex, matched by
+# touchesSecurity() in .github/scripts/security-gate.mjs (either side of a
+# rename), as security-paths-check.mjs and open-pr.sh call it. A PR on the
+# deep-review list (security-deep-path-pattern.regex), or that changes a workflow
+# or one of the files that decide the lists (workflowFiles() and judgeFiles() in
+# security-gate.mjs), is marked P0. This list does not replace pr-gates, the
+# merge gate; it is Security's after-merge read.
 #
 # collect: reads every PR merged into main since <since-iso> and writes, per PR,
 #          <out-dir>/<n>/{meta.json,labels.txt,files.txt,patches.txt}. Reads only
@@ -98,9 +99,9 @@ security_needs() {
   # shellcheck disable=SC2016 # the JavaScript is literal; its arguments follow
   node --input-type=module -e '
     import { existsSync, readFileSync } from "node:fs";
-    const [dir, gate, verdict] = process.argv.slice(1);
-    const { securityPathPattern, securityDeepPathPattern, touchesSecurity } = await import(gate);
-    const { workflowFiles, judgeFiles } = await import(verdict);
+    const [dir, gate] = process.argv.slice(1);
+    const { securityPathPattern, securityDeepPathPattern, touchesSecurity, workflowFiles, judgeFiles } =
+      await import(gate);
     const lines = (f) => readFileSync(f, "utf8").split("\n").filter(Boolean);
     const files = existsSync(`${dir}/files.jsonl`)
       ? lines(`${dir}/files.jsonl`).map((l) => JSON.parse(l))
@@ -115,7 +116,7 @@ security_needs() {
     console.log(deep ? "P0" : "security");
     for (const f of hits)
       console.log(`  ${f.previous_filename && f.previous_filename !== f.filename ? `${f.previous_filename} -> ` : ""}${f.filename}`);
-  ' "$1" "file://$gate_dir/security-gate.mjs" "file://$gate_dir/security-verdict.mjs"
+  ' "$1" "file://$gate_dir/security-gate.mjs"
 }
 
 render() {

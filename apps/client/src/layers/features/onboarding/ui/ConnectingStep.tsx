@@ -192,7 +192,7 @@ function PendingCode({ pending }: { pending: FirstRunPendingCode }) {
         </Button>
       </div>
       <Button
-        variant="outline"
+        variant="secondary"
         className="w-full"
         disabled={url === null}
         onClick={() => setOpenFailed(url === null || !openLink(url))}

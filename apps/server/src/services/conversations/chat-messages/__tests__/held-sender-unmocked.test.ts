@@ -11,7 +11,7 @@ import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import { marksOf, recordTurnLevels } from '../../../core/turn-power/turn-levels.js';
-import { parseCarriedHold, rowsCarryHold, senderCeilingJson } from '../chat-message-ceiling.js';
+import { parseCarriedHold, rowsHoldOf, senderCeilingJson } from '../chat-message-ceiling.js';
 
 /** Record one real turn for a chat through the production level recorder. */
 async function recordTurn(sessionId: string, outsider: boolean) {
@@ -64,9 +64,9 @@ describe('a held sender’s row, nothing mocked', () => {
     const held = storeRowFrom(store, 'held-chat', 'm-held');
     expect(held).toHaveLength(1);
     expect(parseCarriedHold(held[0]!.ceilingJson)).toBe(true);
-    expect(rowsCarryHold(held)).toBe(true);
+    expect(rowsHoldOf(held)).not.toBe(false);
 
     const clean = storeRowFrom(store, 'clean-chat', 'm-clean');
-    expect(rowsCarryHold(clean)).toBe(false);
+    expect(rowsHoldOf(clean)).toBe(false);
   });
 });

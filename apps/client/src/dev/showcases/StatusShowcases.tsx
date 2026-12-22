@@ -78,7 +78,7 @@ function RevealDemo({
   const [open, setOpen] = useState(false);
   return (
     <div className="flex items-center gap-2">
-      <Button size="sm" variant="outline" onClick={() => setOpen((o) => !o)}>
+      <Button size="sm" variant="secondary" onClick={() => setOpen((o) => !o)}>
         {label}
       </Button>
       <UsageRevealPopover usage={reading} accountUsage={usage} open={open} onOpenChange={setOpen} />

@@ -9,7 +9,6 @@ import { expect, it } from 'vitest';
 import { startDarwinSupervisorClient } from '../runtime/darwin-supervisor-client.js';
 import { createDarwinEngineProcesses } from '../runtime/darwin-engine-processes.js';
 import { verifiedLibrary } from '../runtime/public-library.js';
-// eslint-disable-next-line no-restricted-syntax
 const fixtureJSON = process.env.DORKOS_DARWIN_SUPERVISOR_FIXTURE;
 it.skipIf(!fixtureJSON || process.platform !== 'darwin')(
   'real private proxy auth refuses upstream credentials and owns service worker targets',

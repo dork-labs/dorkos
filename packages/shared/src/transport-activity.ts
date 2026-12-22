@@ -8,6 +8,7 @@
 import type { ChatActivityResponse } from './chat-messages.js';
 import type { ListActivityQuery, ListActivityResponse } from './activity-schemas.js';
 import type { AuditQuery, AuditQueryResult, AuditTimelineQuery } from './audit-schemas.js';
+import type { TurnUsageReadQuery, TurnUsageReport } from './run-fact-usage.js';
 
 /** Reading what happened: the activity feed, the audit record and chat activity. */
 export interface ActivityTransport {
@@ -40,4 +41,21 @@ export interface ActivityTransport {
    * @param sessionId - The chat.
    */
   getChatActivity(sessionId: string): Promise<ChatActivityResponse>;
+
+  /**
+   * What agent turns on this computer used, grouped, over a window, biggest
+   * cost first. Read from the local turn usage ledger; nothing leaves the
+   * computer.
+   *
+   * @param query - The grouping, the window and any filter.
+   */
+  getTurnUsage(query: TurnUsageReadQuery): Promise<TurnUsageReport>;
+
+  /**
+   * Delete the whole local turn usage history (DOR-5729). It can't be undone;
+   * the chats themselves stay.
+   *
+   * @returns How many turns' usage went.
+   */
+  clearTurnUsage(): Promise<{ removed: number }>;
 }

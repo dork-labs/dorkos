@@ -16,6 +16,7 @@
  */
 import {
   MEMORY_INBOX_NOTE,
+  MEMORY_PENDING_EDITS_NOTE,
   MEMORY_TIDY_MAX_DROP,
   type TidyOp,
   type TidyPlan,
@@ -91,6 +92,9 @@ export function checkTidyPlan(
     }
     if (op.op === 'move' && op.note === MEMORY_INBOX_NOTE) {
       errors.push(`move of ${op.id} names the inbox, which a tidy empties.`);
+    }
+    if (op.op === 'move' && op.note === MEMORY_PENDING_EDITS_NOTE) {
+      errors.push(`move of ${op.id} names the pending edits, which only DorkOS writes.`);
     }
     if (op.op === 'move' && op.description !== undefined) {
       const problem = textProblem(op.description, check);

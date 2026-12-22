@@ -27,11 +27,15 @@
  * @module services/telemetry/reporters/heartbeat-reporter
  */
 
-import type { HeartbeatCounts, HeartbeatPayload } from '@dorkos/shared/telemetry-payloads';
+import {
+  bucketHeartbeatCounts,
+  type HeartbeatCountValues,
+} from '@dorkos/shared/heartbeat-telemetry';
+import type { HeartbeatPayload } from '@dorkos/shared/telemetry-payloads';
 import { checkTelemetryPayload, formatTelemetryDrop } from '@dorkos/shared/telemetry-registry';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
+import { getOrCreateTelemetryId, trackTelemetrySend } from '../../../lib/identity/telemetry-id.js';
 import { logger } from '../../../lib/logger.js';
 import { deliverTelemetry } from '../sink/telemetry-dispatch.js';
 import type { DeliverTelemetry } from '../sink/telemetry-kinds.js';
@@ -69,7 +73,7 @@ export interface HeartbeatInput {
   runtimesConfigured: string[];
   tunnelEnabled: boolean;
   cloudLinked: boolean;
-  counts: HeartbeatCounts;
+  counts: HeartbeatCountValues;
 }
 
 /**
@@ -87,7 +91,7 @@ export function buildHeartbeatPayload(input: HeartbeatInput): HeartbeatPayload {
     runtimesConfigured: input.runtimesConfigured,
     tunnelEnabled: input.tunnelEnabled,
     cloudLinked: input.cloudLinked,
-    counts: input.counts,
+    counts: bucketHeartbeatCounts(input.counts),
   };
 }
 
@@ -126,7 +130,8 @@ export async function sendHeartbeat(
   const checked = checkTelemetryPayload('heartbeat_sent', payload, debug ? printDrop : undefined);
   if (!checked) return;
   try {
-    await deliver('heartbeat', [checked]);
+    // Tracked, so a forget waits for it before asking dorkos.ai to delete.
+    await trackTelemetrySend(deliver('heartbeat', [checked]));
   } catch {
     // Telemetry must never fail user operations.
   }
@@ -190,7 +195,7 @@ export interface HeartbeatOptions {
   /** Whether this instance is cloud-linked. */
   cloudLinked: boolean;
   /** Lazily gather activity counts at send time. Best-effort; may throw (guarded). */
-  collectCounts: () => HeartbeatCounts | Promise<HeartbeatCounts>;
+  collectCounts: () => HeartbeatCountValues | Promise<HeartbeatCountValues>;
 }
 
 /** Read live consent; a reader that throws counts as no. */
@@ -220,7 +225,7 @@ export async function maybeSendHeartbeat(options: HeartbeatOptions): Promise<boo
   // start; a real send still honors the once-a-day cadence.
   if (!options.debug && !isHeartbeatDue(lastSent, now)) return false;
 
-  let counts: HeartbeatCounts = { agents: 0, tasks: 0, relayAdapters: 0 };
+  let counts: HeartbeatCountValues = { agents: 0, tasks: 0, relayAdapters: 0 };
   try {
     counts = await options.collectCounts();
   } catch {
@@ -230,7 +235,7 @@ export async function maybeSendHeartbeat(options: HeartbeatOptions): Promise<boo
   // Read again right before the send: counts can take a moment, and a person
   // may have said no in between.
   if (!liveConsent(options)) return false;
-  const instanceId = await getOrCreateInstanceId(options.dorkHome);
+  const instanceId = await getOrCreateTelemetryId(options.dorkHome);
   const payload = buildHeartbeatPayload({
     instanceId,
     dorkosVersion: options.dorkosVersion,

@@ -22,6 +22,10 @@
  * @module services/tasks/task-append
  */
 import type { Task, TaskRun } from '@dorkos/shared/types';
+import {
+  connectorReadRulesOf,
+  liveConnectorReads,
+} from './connector-reads/connector-read-columns.js';
 
 /**
  * What a run the timer started is told about asks nobody can answer.
@@ -34,6 +38,25 @@ const NOBODY_TO_APPROVE_LINES = [
   'is refused straight away. Carry on without that tool and, at the end, say',
   'plainly what you could not do.',
 ] as const;
+
+/**
+ * The connector reads a person approved for this task (DOR-4832), so the run calls each with
+ * the exact account and revision it may use. Only reads that still apply, at Never ask.
+ *
+ * @param task - The task being run.
+ */
+function approvedReadLines(task: Task): string[] {
+  // The gate honors them at Never ask only, so another mode's run is told nothing it can't use.
+  const reads = task.permissionMode === 'dontAsk' ? liveConnectorReads(task) : [];
+  if (reads.length === 0) return [];
+  return [
+    'Approved connected-app reads. Call connectors_execute_read with these exact ids:',
+    ...reads.map(
+      (read) =>
+        `- ${read.request}: connectionId ${read.connectionId}, operationRevisionId ${read.operationRevisionId}`
+    ),
+  ];
+}
 
 /**
  * Build the system prompt append for a Task-dispatched agent run.
@@ -57,6 +80,7 @@ export function buildTaskAppend(task: Task, run: TaskRun): string {
     'Complete the task described in the prompt efficiently.',
     'Do not ask questions — make reasonable decisions autonomously.',
     ...(run.trigger === 'scheduled' ? NOBODY_TO_APPROVE_LINES : []),
+    ...approvedReadLines(task),
     '=== END TASK CONTEXT ===',
   ].join('\n');
 }
@@ -79,6 +103,16 @@ export function taskTurnOpts(
   return {
     systemPromptAppend: buildTaskAppend(task, run),
     contextPlace: 'task',
-    ...(task.approvedAllow?.length ? { taskApprovedAllow: task.approvedAllow } : {}),
+    ...taskApprovedAllowOf(task),
   };
+}
+
+/**
+ * The rules a run of this task is approved for: its allow list and its approved connector reads.
+ *
+ * @param task - The task being run.
+ */
+function taskApprovedAllowOf(task: Task): { taskApprovedAllow?: readonly string[] } {
+  const rules = [...(task.approvedAllow ?? []), ...connectorReadRulesOf(task)];
+  return rules.length > 0 ? { taskApprovedAllow: rules } : {};
 }

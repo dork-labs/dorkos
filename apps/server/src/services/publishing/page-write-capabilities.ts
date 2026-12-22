@@ -11,10 +11,11 @@
  * `page.publish` and `page.update` copy again and refuse with `source_changed`,
  * carrying the new list, when the copy is not the list the publisher was shown
  * (`expectDigest`), so nothing is saved. A new page is private: no input sets
- * who may open it. Whether an update widens (§9.2) is PS6's, with its card;
- * until then `page.update` refuses (`not_publishable`, reason `page_shared`)
- * on any page someone other than its owner can open, so no call puts new
- * content in front of other people unasked.
+ * who may open it. An update that shows new content to people other than the
+ * owner (`publishNeedsShare`) is sharing, so it is refused while Published
+ * pages is off, from the remote `/mcp` and from a turn that read outside words
+ * (the share tools' own rules), and DorkOS Publish's own `sharing_off` or
+ * `scope_required` is passed on in a person's words.
  *
  * Once DorkOS Publish has saved a change, the change is done: the audit row is
  * written first, and a failure to save the app's own record of it is logged,
@@ -22,7 +23,7 @@
  *
  * @module services/publishing/page-write-capabilities
  */
-import { publishExpectOf } from '@dork-labs/cloud-api';
+import { publishExpectOf, publishNeedsShare } from '@dork-labs/cloud-api';
 import {
   PageIdInputSchema,
   PagePublishInputSchema,
@@ -50,11 +51,12 @@ import { PublishServiceRefusal, type PublishClient } from './publish-client.js';
 import { publishingDepsOf, type PublishingDeps } from './publishing-deps.js';
 import { isAgentCaller, isPersonCalling } from './page-copy.js';
 import {
-  notPublishable,
   onService,
   pageChanged,
   programCannotPublish,
   serviceRefusal,
+  sharedUpdateHeld,
+  sharingOff,
   sourceChanged,
 } from './publishing-refusals.js';
 
@@ -214,7 +216,8 @@ export const pageUpdateCapability = defineCapability({
   title: 'Save a new version of a published page',
   description:
     'Copy a published page`s source again and save it as a new version. Send the digest ' +
-    'page.preview answered for the page, and the page as page.get answered it (`expect`).',
+    'page.preview answered for the page, and the page as page.get answered it (`expect`). ' +
+    'On a shared page, everyone who can open it sees the new version unless one is pinned.',
   tier: 'act',
   area: 'pages',
   input: PageUpdateInputSchema,
@@ -235,9 +238,22 @@ export const pageUpdateCapability = defineCapability({
       publishing,
       async (client) => {
         const { detail, record } = await recordedPage(publishing, client, input.pageId);
-        if (Object.values(detail.page.waysIn).some(Boolean)) throw notPublishable('page_shared');
         const copy = await copyPageSource(publishing, record.source, detail.page.title, context);
         if (copy.preview.digest !== input.expectDigest) throw sourceChanged(copy.preview);
+        // A pinned page keeps showing its pin, so only an unpinned one shows the new list.
+        const page = detail.page;
+        const nextShown = page.pinnedVersion === null ? copy.preview.digest : page.shownDigest;
+        // Showing people who can open the page something new is sharing it: off while a person
+        // has Published pages off. The key's `pages:share` is DorkOS Publish's to check at
+        // commit, so nothing is refused here before trying.
+        if (publishNeedsShare(page.waysIn, page.shownDigest, nextShown)) {
+          if (publishing.sharingOn?.() !== true) throw sharingOff();
+          // The share tools' rules hold here too: never from the remote `/mcp`, and never
+          // from a turn that read outside words, which has no card for this yet.
+          const outside = provenanceOf(publishing, context).readOutsideWords;
+          if (outside) publishing.recordMarkRefused(context, 'page.update');
+          if (context.mcpServer === 'external' || outside) throw sharedUpdateHeld();
+        }
         const done = await againstLivePage(client, input.pageId, () =>
           client.publish(copy.files, { pageId: input.pageId, expect: input.expect })
         );

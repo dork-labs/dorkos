@@ -22,6 +22,9 @@ import { roomTurnReadOutsideWords } from './outside-words.js';
 import { marksOf } from './turn-levels.js';
 
 export { onRunningTurnOutsider } from './running-turn-marks.js';
+// What a mark cost, on the record (spec `fewer-asks` §5.2–§5.3): every gate that reads the mark
+// here writes its refusal or card through these.
+export { recordMarkCard, recordMarkRefused } from './mark-record/mark-outcomes.js';
 
 /**
  * Whether the turn read words from outside the team: its outsider mark, or the outside-words

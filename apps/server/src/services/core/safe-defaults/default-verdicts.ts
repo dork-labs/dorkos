@@ -539,6 +539,13 @@ export const SAFE_DEFAULTS: Readonly<Record<string, unknown>> = {
   'permissions.approvedFolderAllows': [],
   'permissions.refusedFolderAllows': [],
   'permissions.approvedFolderAllowRules': {},
+  // No source is trusted until the owner adds one (fewer-asks §7.2): every read marks as before.
+  // The list itself starts empty, so the path to one entry has no value on a fresh install.
+  'permissions.trustedSources[]': undefined,
+  // Outside text starts at Ask (fewer-asks §7.1): every read marks as before. Turns a stranger
+  // starts take only Ask.
+  'permissions.outsideText': 'ask',
+  'permissions.strangerTurns': 'ask',
   // Nothing DorkOS installed for all your projects is shared into your home
   // directory until you say which agent tools may see it (DOR-1924). An empty
   // list IS off, so the empty default is the closed door.

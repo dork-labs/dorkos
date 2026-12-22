@@ -241,28 +241,49 @@ type UsageTotal =
   | 'durationMs'
   | 'toolCalls';
 
-/** The SQL that names a turn usage row's group, by grouping. */
-function usageGroupKey(groupBy: TurnUsageGrouping): SQL<string | null> {
+/** The SQL that names a turn row's agent: the run's own, else its folder's. */
+const usageAgent = sql<string | null>`coalesce(${turnRuns.agentId}, ${turnRuns.folderAgentId})`;
+
+/**
+ * The SQL that names a turn usage row's group, by grouping. A day is cut on
+ * the reader's clock: `utcOffsetMinutes` is added to UTC first.
+ */
+function usageGroupKey(groupBy: TurnUsageGrouping, utcOffsetMinutes = 0): SQL<string | null> {
   switch (groupBy) {
     case 'agent':
-      return sql<string | null>`coalesce(${turnRuns.agentId}, ${turnRuns.folderAgentId})`;
+      return usageAgent;
     case 'chat':
       return sql<string | null>`${turnRuns.sessionId}`;
     case 'model':
       return sql<string | null>`${turnUsage.model}`;
     case 'runtime':
       return sql<string | null>`${turnUsage.runtime}`;
-    case 'day':
-      return sql<string | null>`substr(${turnUsage.createdAt}, 1, 10)`;
+    case 'day': {
+      // A whole number of minutes, so the modifier is never built from caller text.
+      const shift = `${Math.trunc(utcOffsetMinutes) >= 0 ? '+' : ''}${Math.trunc(utcOffsetMinutes)} minutes`;
+      return sql<string | null>`strftime('%Y-%m-%d', ${turnUsage.createdAt}, ${shift})`;
+    }
   }
 }
 
-/** The turn usage rows a read counts: in its window, and in its chats when it names some. */
-function usageWindow(query: Pick<TurnUsageQuery, 'from' | 'to' | 'onlyChats'>): SQL | undefined {
+/**
+ * The turn usage rows a read counts: in its window, in its chats when it
+ * names some, and of its agent and model when it names them.
+ */
+function usageWindow(
+  query: Pick<TurnUsageQuery, 'from' | 'to' | 'onlyChats' | 'agentId' | 'model'>
+): SQL | undefined {
   return and(
     gte(turnUsage.createdAt, query.from),
     lt(turnUsage.createdAt, query.to),
-    ...(query.onlyChats ? [inArray(turnRuns.sessionId, [...query.onlyChats])] : [])
+    // One bound value however many chats: an IN list of one per chat could pass SQLite's cap.
+    ...(query.onlyChats
+      ? [
+          sql`${turnRuns.sessionId} IN (SELECT value FROM json_each(${JSON.stringify([...query.onlyChats])}))`,
+        ]
+      : []),
+    ...(query.agentId !== undefined ? [sql`${usageAgent} = ${query.agentId}`] : []),
+    ...(query.model !== undefined ? [eq(turnUsage.model, query.model)] : [])
   );
 }
 
@@ -272,20 +293,26 @@ function usageWindow(query: Pick<TurnUsageQuery, 'from' | 'to' | 'onlyChats'>): 
  * agent and the chat are read from the run row, never copied into the ledger.
  *
  * @param db - The database.
- * @param query - The grouping, the window and, for an agent caller, its chats.
+ * @param query - The grouping, the window, for an agent caller its chats, and the page.
  */
 export function selectTurnUsageGroups(
   db: Db,
   query: TurnUsageQuery
-): Omit<TurnUsageGroup, 'name' | 'removed'>[] {
+): (Omit<TurnUsageGroup, 'name' | 'removed' | 'agentName'> & { agentId: string | null })[] {
   if (query.onlyChats?.size === 0) return [];
-  const key = usageGroupKey(query.groupBy);
+  const key = usageGroupKey(query.groupBy, query.utcOffsetMinutes);
   const sum = (column: (typeof turnUsage)[UsageTotal]) =>
     sql<number>`coalesce(sum(${column}), 0)`.mapWith(Number);
+  // No limit asked is every group: SQLite takes no OFFSET without a LIMIT.
+  const limit = query.limit ?? Number.MAX_SAFE_INTEGER;
   return db
     .select({
       key,
       turns: sql<number>`count(*)`.mapWith(Number),
+      unpricedTurns:
+        sql<number>`coalesce(sum(case when ${turnUsage.costUsd} is null then 1 else 0 end), 0)`.mapWith(
+          Number
+        ),
       inputTokens: sum(turnUsage.inputTokens),
       outputTokens: sum(turnUsage.outputTokens),
       cacheReadTokens: sum(turnUsage.cacheReadTokens),
@@ -293,12 +320,22 @@ export function selectTurnUsageGroups(
       costUsd: sum(turnUsage.costUsd),
       durationMs: sum(turnUsage.durationMs),
       toolCalls: sum(turnUsage.toolCalls),
+      // A chat's agent and its first turn, so a chat with no title can still be told apart.
+      agentId: query.groupBy === 'chat' ? sql<string | null>`max(${usageAgent})` : sql<null>`null`,
+      startedAt:
+        query.groupBy === 'chat'
+          ? sql<
+              string | null
+            >`(select min(r2.created_at) from turn_runs r2 where r2.session_id = ${turnRuns.sessionId})`
+          : sql<null>`null`,
     })
     .from(turnUsage)
     .leftJoin(turnRuns, eq(turnRuns.id, turnUsage.runId))
     .where(usageWindow(query))
     .groupBy(key)
     .orderBy(desc(sql`coalesce(sum(${turnUsage.costUsd}), 0)`), key)
+    .limit(limit)
+    .offset(query.offset ?? 0)
     .all();
 }
 

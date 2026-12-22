@@ -121,7 +121,6 @@ describe('DorkOS git in a repo with a submodule', () => {
     const global = path.join(root, 'global.gitconfig');
     fs.writeFileSync(global, '[submodule]\n\trecurse = true\n');
     env = {
-      // eslint-disable-next-line no-restricted-syntax -- git needs PATH; nothing else of this process's environment reaches it.
       PATH: process.env.PATH,
       HOME: root,
       GIT_CONFIG_GLOBAL: global,

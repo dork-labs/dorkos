@@ -364,8 +364,8 @@ describe('ChannelComposer — attaching a file', () => {
   }
 
   /**
-   * The two file inputs the card mounts, in document order: the dropzone's own
-   * (which is what a drop or a paste goes through) and the paperclip's.
+   * The card's file inputs in document order: the dropzone's (drops and
+   * pastes), then the paperclip menu's Photos and, last, Files.
    */
   function fileInputs(): HTMLInputElement[] {
     return Array.from(composerCard().querySelectorAll('input[type="file"]'));
@@ -387,7 +387,7 @@ describe('ChannelComposer — attaching a file', () => {
     ]);
     const field = renderComposer(transport);
 
-    choose(fileInputs()[1]!, [NOTES, LOG]);
+    choose(fileInputs().at(-1)!, [NOTES, LOG]);
     await waitFor(() => expect(screen.getByText('server.log')).toBeInTheDocument());
 
     type(field, 'here they are');
@@ -415,7 +415,7 @@ describe('ChannelComposer — attaching a file', () => {
     );
     const field = renderComposer(transport);
 
-    choose(fileInputs()[1]!, [NOTES]);
+    choose(fileInputs().at(-1)!, [NOTES]);
     await waitFor(() => expect(screen.getByText('notes.txt')).toBeInTheDocument());
 
     type(field, 'first');
@@ -453,7 +453,7 @@ describe('ChannelComposer — attaching a file', () => {
     );
     const field = renderComposer(transport);
 
-    choose(fileInputs()[1]!, [NOTES]);
+    choose(fileInputs().at(-1)!, [NOTES]);
     await waitFor(() => expect(screen.getByText('notes.txt')).toBeInTheDocument());
 
     type(field, 'here it is');
@@ -474,7 +474,7 @@ describe('ChannelComposer — attaching a file', () => {
     vi.mocked(transport.uploadRoomAttachments).mockRejectedValue(new Error('Upload failed'));
     const field = renderComposer(transport);
 
-    choose(fileInputs()[1]!, [NOTES]);
+    choose(fileInputs().at(-1)!, [NOTES]);
     await waitFor(() => expect(screen.getByText('notes.txt')).toBeInTheDocument());
 
     type(field, 'here it is');

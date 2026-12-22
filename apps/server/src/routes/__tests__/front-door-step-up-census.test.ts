@@ -26,6 +26,7 @@ const M3_GROUPS = [
   'shapes',
   'workspaces',
   'task-file-approve',
+  'task-connector-reads',
   'task-mode-undo',
   'runtimes',
   'runtimes-account-eligibility',
@@ -70,6 +71,7 @@ const EXCEPTIONS: Record<string, string> = {
   'remote-access POST /withdraw': 'Withdraws access.',
   'tunnel DELETE /': 'Only closes access.',
   'extensions-trusted-sources DELETE /trusted-sources': 'Removes trust.',
+  'permissions DELETE /permissions/trusted-sources/:entryId': 'Removes trust.',
   'cloud DELETE /link-flows/current': 'Cancels a link.',
   'cloud DELETE /account-link': 'Removes the account link.',
   'cloud POST /account-link/checks': 'Checks an existing link; can only remove it.',
@@ -569,8 +571,6 @@ describe('front-door write census', () => {
       'marketplace/dev-links': '/api/marketplace',
       'marketplace/held-back': '/api/marketplace',
       'marketplace/sources': '/api/marketplace',
-      'task-file-approve': '/api/tasks',
-      'task-mode-undo': '/api/tasks',
       'runtimes-account-eligibility': '/api/runtimes',
       'community-connections': '/api/community-connections',
       'community-answer-in': '/api/community-connections',
@@ -591,9 +591,10 @@ describe('front-door write census', () => {
         .replace('${prefix}', '/connections/:connectionId/events')
         .replace('${BASE}', '/mini-app-access')
         .replace('${action}', 'resume');
-      const path = (
-        (prefixes[group] ?? `/api/${group}`) + (literal === '/' ? '' : literal)
-      ).replace(/:([A-Za-z0-9_]+)/g, '{$1}');
+      // Every `task-*` group is mounted on the Tasks router.
+      const prefix =
+        prefixes[group] ?? (group.startsWith('task-') ? '/api/tasks' : `/api/${group}`);
+      const path = (prefix + literal.replace(/^\/$/, '')).replace(/:([A-Za-z0-9_]+)/g, '{$1}');
       const key = `${method.toLowerCase()} ${path}`;
       if (!HELD_WRITES.has(key)) missing.push(key);
     }

@@ -1,5 +1,6 @@
 import { app } from 'electron';
 import path from 'node:path';
+import { readDesktopEnv } from '../env';
 
 /**
  * Where the desktop app's server keeps its data.
@@ -31,6 +32,7 @@ import path from 'node:path';
  */
 export function resolveDataDirectory(): string {
   if (app.isPackaged) return path.join(app.getPath('home'), '.dork');
-  if (process.env.DORK_HOME) return process.env.DORK_HOME;
+  const { DORK_HOME } = readDesktopEnv();
+  if (DORK_HOME) return DORK_HOME;
   return path.join(process.cwd(), '.temp', '.dork');
 }

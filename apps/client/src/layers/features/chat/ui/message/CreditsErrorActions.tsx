@@ -94,14 +94,14 @@ export function CreditsErrorActions({
   return (
     <div className="mt-2 flex flex-col gap-2" data-testid="credits-error-actions">
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" onClick={onRetry} className="gap-1.5">
+        <Button size="sm" variant="secondary" onClick={onRetry} className="gap-1.5">
           <RotateCcw className="size-3" />
           Retry
         </Button>
         {sessionId && (
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             onClick={useOwnSignIn}
             // Which way back is right depends on the runtime, so it waits for
             // the runtime's capabilities rather than guess.
@@ -113,7 +113,12 @@ export function CreditsErrorActions({
           </Button>
         )}
         {sessionId && reason === FOLDER_SIGN_IN_REASON && (
-          <Button size="sm" variant="outline" onClick={keepCreditsOut} disabled={keepOut.isPending}>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={keepCreditsOut}
+            disabled={keepOut.isPending}
+          >
             Don’t use credits in this project
           </Button>
         )}

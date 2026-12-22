@@ -182,10 +182,14 @@ describe('CONFIG_WRITE_POLICY drift guard', () => {
       'permissions.approvedFolderAllows',
       'permissions.defaults.actions',
       'permissions.defaults.areas',
+      // The Outside text switch (spec `fewer-asks` §7.1): a person's call, never an agent's.
+      'permissions.outsideText',
       'permissions.preset',
       'permissions.refusedFolderAllows',
       'permissions.sharedAppsAppliedAt',
       'permissions.sharedAtUpgrade',
+      'permissions.strangerTurns',
+      'permissions.trustedSources[]',
       'permissions.trustedStoresAppliedAt',
       'permissions.upgradeSweptVersion',
       // The record of WHO wrote the display name, not the name itself — which

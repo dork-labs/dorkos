@@ -36,6 +36,11 @@ import {
 } from './marketplace-install-telemetry.js';
 import type { AiSpanEvent, AiTraceEvent } from './telemetry-ai-trace.js';
 import {
+  GROUP_IDENTIFY_ENTRIES,
+  GROUP_IDENTIFY_EXEMPTIONS,
+  type InstallGroupIdentifyEvent,
+} from './telemetry-group-identify.js';
+import {
   ExceptionEventSchema,
   TELEMETRY_ENVELOPE_FIELDS,
   type AiGenerationEvent,
@@ -53,7 +58,7 @@ import {
 /**
  * How identifying an event may be. `anonymous-ok` events carry only the random
  * per-install id; `identified-only` events may only be sent for an install
- * linked to an account. Every event today is `anonymous-ok`.
+ * linked to an account. `$groupidentify` is the one `identified-only` event (DOR-5009).
  */
 export const TELEMETRY_TIERS = ['anonymous-ok', 'identified-only'] as const;
 
@@ -118,6 +123,7 @@ type UsageWirePayloads = { [N in TelemetryEventName]: Extract<TelemetryEvent, { 
 export interface TelemetryWirePayloads extends UsageWirePayloads {
   heartbeat_sent: HeartbeatPayload;
   package_installed: InstallTelemetryEvent;
+  $groupidentify: InstallGroupIdentifyEvent;
   $exception: ExceptionEvent;
   $ai_generation: AiGenerationEvent;
   $ai_trace: AiTraceEvent;
@@ -169,7 +175,7 @@ export const TELEMETRY_REGISTRY: readonly TelemetryRegistryEntry[] = [
   {
     name: 'heartbeat_sent',
     schema: HeartbeatPayloadSchema,
-    owner: 'analytics',
+    owner: 'DorkOS PM',
     tier: 'anonymous-ok',
     channel: 'heartbeat',
     when: 'About once a day while DorkOS runs.',
@@ -178,7 +184,7 @@ export const TELEMETRY_REGISTRY: readonly TelemetryRegistryEntry[] = [
   {
     name: 'package_installed',
     schema: InstallTelemetryEventSchema,
-    owner: 'marketplace',
+    owner: 'DorkOS Marketplace',
     tier: 'anonymous-ok',
     channel: 'install',
     when: 'After each marketplace install or update.',
@@ -187,7 +193,7 @@ export const TELEMETRY_REGISTRY: readonly TelemetryRegistryEntry[] = [
   {
     name: 'app_started',
     schema: usageEventSchema('app_started'),
-    owner: 'analytics',
+    owner: 'DorkOS PM',
     tier: 'anonymous-ok',
     channel: 'usage',
     when: 'Each time DorkOS starts.',
@@ -196,7 +202,7 @@ export const TELEMETRY_REGISTRY: readonly TelemetryRegistryEntry[] = [
   {
     name: 'session_created',
     schema: usageEventSchema('session_created'),
-    owner: 'analytics',
+    owner: 'DorkOS PM',
     tier: 'anonymous-ok',
     channel: 'usage',
     when: "When a new chat starts, yours or an agent's.",
@@ -205,7 +211,7 @@ export const TELEMETRY_REGISTRY: readonly TelemetryRegistryEntry[] = [
   {
     name: 'first_run_completed',
     schema: usageEventSchema('first_run_completed'),
-    owner: 'analytics',
+    owner: 'DorkOS PM',
     tier: 'anonymous-ok',
     channel: 'usage',
     when: 'Once per install, after you finish or skip setup.',
@@ -214,7 +220,7 @@ export const TELEMETRY_REGISTRY: readonly TelemetryRegistryEntry[] = [
   {
     name: 'instance_active',
     schema: usageEventSchema('instance_active'),
-    owner: 'analytics',
+    owner: 'DorkOS PM',
     tier: 'anonymous-ok',
     channel: 'usage',
     when: 'At most once a day while DorkOS runs.',
@@ -227,7 +233,7 @@ export const TELEMETRY_REGISTRY: readonly TelemetryRegistryEntry[] = [
   {
     name: 'workspace_snapshot',
     schema: usageEventSchema('workspace_snapshot'),
-    owner: 'analytics',
+    owner: 'DorkOS PM',
     tier: 'anonymous-ok',
     channel: 'usage',
     when: 'At most once a day while DorkOS runs.',
@@ -235,10 +241,11 @@ export const TELEMETRY_REGISTRY: readonly TelemetryRegistryEntry[] = [
   },
   ...PRODUCT_LIFECYCLE_ENTRIES,
   ...PRODUCT_WORK_ENTRIES,
+  ...GROUP_IDENTIFY_ENTRIES,
   {
     name: '$exception',
     schema: ExceptionEventSchema,
-    owner: 'reliability',
+    owner: 'DorkOS QA',
     tier: 'anonymous-ok',
     channel: 'errorReporting',
     when: 'When something in DorkOS crashes.',
@@ -248,7 +255,7 @@ export const TELEMETRY_REGISTRY: readonly TelemetryRegistryEntry[] = [
   {
     name: TELEMETRY_DESTINATION_TEST_EVENT,
     schema: TelemetryDestinationTestEventSchema,
-    owner: 'analytics',
+    owner: 'DorkOS PM',
     tier: 'anonymous-ok',
     channel: TELEMETRY_OWNER_TEST_CHANNEL,
     when: 'Only when you press Test on a place you added, and only to that place.',
@@ -453,6 +460,7 @@ export const TELEMETRY_FIELD_EXEMPTIONS: Readonly<
     },
   },
   ...AI_RUN_DATA_EXEMPTIONS,
+  ...GROUP_IDENTIFY_EXEMPTIONS,
 };
 
 // --- The send-side check -----------------------------------------------------
@@ -502,6 +510,18 @@ export function formatTelemetryDrop(name: string, paths: readonly string[]): str
 
 const dropCounts = new Map<string, number>();
 
+let dropListener: ((name: string) => void) | null = null;
+
+/**
+ * Install the one listener told the name of every payload
+ * {@link checkTelemetryPayload} drops. A listener that throws is ignored.
+ *
+ * @param listener - Called with the entry's name; `null` removes it.
+ */
+export function setTelemetryDropListener(listener: ((name: string) => void) | null): void {
+  dropListener = listener;
+}
+
 /**
  * The check every sender runs just before a payload leaves: a strict parse
  * against the payload's registry entry. Returns the parsed payload, which is
@@ -522,6 +542,11 @@ export function checkTelemetryPayload<N extends TelemetryRegistryName>(
   const parsed = parseTelemetryPayload(name, payload);
   if (parsed !== null) return parsed;
   dropCounts.set(name, (dropCounts.get(name) ?? 0) + 1);
+  try {
+    dropListener?.(name);
+  } catch {
+    // Counting a drop must never break the sender.
+  }
   onDrop?.(telemetryRegistryIssues(name, payload));
   return null;
 }

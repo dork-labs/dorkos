@@ -1,11 +1,22 @@
 /**
  * Each bundled mini app on a package card. Reads only preview declarations;
  * displaying them never grants access or creates a schedule.
+ *
+ * On an update card (DOR-4852), each app shows only what the new version
+ * reaches that the installed one did not, in plain words, or no row at all.
+ * Without a vouched-for installed copy the card cannot compare, so every app
+ * is listed whole. Server code that runs inside DorkOS has full access
+ * whatever it declares, so a change to any file it may load is new reach too:
+ * the card's yes is what lets the changed code run.
+ *
  * @module services/marketplace/preview/extension-disclosure
  */
 import { revealHiddenCharacters } from '@dorkos/shared/marketplace-schemas';
 import { runsAnyProgram } from '@dorkos/shared/extension-approval-schemas';
+import type { MarketplaceFileChanges, MarketplaceRisk } from '@dorkos/shared/approval-schemas';
 import type { PreviewExtension } from '../types.js';
+import type { ApprovableUpdate } from '../flows/update-installed.js';
+import { appReachAdded } from './app-reach.js';
 import { describeEffectsInFull, type DisclosedEffects } from './disclosed-effects.js';
 
 /** Quote an entire declaration and reveal hidden characters. */
@@ -81,5 +92,124 @@ export function describePackageInFull(
     ...(effects === null
       ? ['  Background work details were not included in this preview.']
       : describeEffectsInFull(effects, where, mayRunServer)),
+  ];
+}
+
+/** Every app listed whole, as a card that cannot compare shows it. */
+export type WholeAppRows = (
+  extensions: readonly PreviewExtension[] | undefined,
+  change: MarketplaceRisk['change'],
+  appNote?: string
+) => MarketplaceRisk[];
+
+/** The app rows of one update, and what the in-chat cap needs to know. */
+export interface UpdateAppRows {
+  rows: MarketplaceRisk[];
+  /** Apps whose reach is exactly what is installed: counted, not listed. */
+  unchanged: number;
+  /** Screens-only apps among the New or Broader rows, which the code cap skips. */
+  screensOnly: number;
+}
+
+/**
+ * Whether the update may change code an app's server half runs inside DorkOS.
+ * A plugin's app may import, or read at run time, any file the plugin ships,
+ * another app's folder included, so every changed file counts; so does a
+ * change in the libraries npm installs, which the file list leaves out.
+ * Without a file list the card cannot tell, so it says the code changed.
+ */
+function serverCodeMayChange(update: ApprovableUpdate): boolean {
+  const files = update.fileChanges;
+  if (!files || files.more > 0 || update.npmResolutionChanged !== false) return true;
+  return files.added.length + files.changed.length + files.removed.length > 0;
+}
+
+/**
+ * The app rows of one update.
+ *
+ * @param update - The update the card is for.
+ * @param wholeRows - How a card that cannot compare lists every app.
+ * @param appNote - A line said under each app, e.g. that its new code waits.
+ */
+export function updateAppRows(
+  update: ApprovableUpdate,
+  wholeRows: WholeAppRows,
+  appNote?: string
+): UpdateAppRows {
+  const reach = update.appReach;
+  const extensions = update.extensions;
+  if (!reach || !extensions) {
+    const rows = wholeRows(extensions, update.installedDisclosed ? 'broader' : 'new', appNote);
+    const screensOnly = (extensions ?? []).filter((ext) => ext.hasServer === false).length;
+    return { rows, unchanged: 0, screensOnly };
+  }
+  const rows: MarketplaceRisk[] = [];
+  let unchanged = 0;
+  let screensOnly = 0;
+  const ids = extensions.map((ext) => ext.id);
+  for (const ext of extensions) {
+    const before = reach.installed[ext.id];
+    const after = reach.next[ext.id];
+    // New to this package, or unreadable on either side: listed whole.
+    if (!before || !after) {
+      rows.push(...wholeRows([ext], 'new', appNote));
+      if (ext.hasServer === false) screensOnly += 1;
+      continue;
+    }
+    const lines = appReachAdded(before, after);
+    const runsInside = after.hasServer && after.set.runtime === 'in-process';
+    if (runsInside && lines.length === 0 && serverCodeMayChange(update)) {
+      lines.push(
+        'Its server code may have changed. It runs inside DorkOS, with full access to this computer.'
+      );
+    }
+    if (lines.length === 0) {
+      unchanged += 1;
+      continue;
+    }
+    if (!after.hasServer) screensOnly += 1;
+    rows.push({
+      kind: 'extension',
+      change: 'broader',
+      text: `The mini app ${whole(ext.id)} can do more`,
+      items: [...lines, ...(appNote ? [appNote] : [])],
+    });
+  }
+  for (const gone of Object.keys(reach.installed).filter((id) => !ids.includes(id))) {
+    rows.push({
+      kind: 'extension',
+      change: 'removed',
+      text: `The mini app ${whole(gone)} is not in this version`,
+    });
+  }
+  return { rows, unchanged, screensOnly };
+}
+
+/**
+ * One line counting an update's file changes, for a card's short text.
+ *
+ * @param files - What the new version adds, changes and removes.
+ */
+export function fileCountsLine(files: MarketplaceFileChanges): string {
+  const count = (list: readonly string[]) => list.length;
+  const counted = `${count(files.added)} added, ${count(files.changed)} changed, ${count(files.removed)} removed`;
+  return `Files: ${counted}${files.more > 0 ? `, and ${files.more} more` : ''}`;
+}
+
+/**
+ * An update's file changes written out, one line per list, for the full text.
+ *
+ * @param files - What the new version adds, changes and removes, when known.
+ */
+export function describeFileChanges(files: MarketplaceFileChanges | undefined): string[] {
+  if (!files) return [];
+  // Each path already shows its hidden characters (`compareFiles`).
+  const line = (label: string, list: readonly string[]) =>
+    list.length ? [`  ${label}: ${list.map((rel) => JSON.stringify(rel)).join(', ')}`] : [];
+  return [
+    ...line('Files added', files.added),
+    ...line('Files changed', files.changed),
+    ...line('Files removed', files.removed),
+    ...(files.more > 0 ? [`  …and ${files.more} more files`] : []),
   ];
 }

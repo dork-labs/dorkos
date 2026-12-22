@@ -88,7 +88,7 @@ function PlacesRow({
         <span className="flex shrink-0 items-center gap-1.5">
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="xs"
             responsive={false}
             disabled={busy}

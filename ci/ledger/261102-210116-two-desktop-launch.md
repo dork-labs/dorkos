@@ -2,7 +2,7 @@
 id: 261102-210116
 title: The two-desktop job's test app can be launched by Playwright, and a crash still writes a receipt
 kind: hygiene
-status: proposed
+status: reverted
 actor: agent
 gates:
   - wf.community-two-desktop.journey
@@ -28,3 +28,5 @@ Run 41521611799 passed the build, Postgres and steps 1-4 at `v0.129.0`, then die
 Dispatches that fail before step 6 go from 2 of 2 to 0 over the 14 days after merge. QA reads it from the run list; no collector metric covers it yet.
 
 Revert if a dispatch shows the override did not take and the launch still fails.
+
+Closed on 2026-12-17 by 261217-220500: `community-two-desktop.yml` is removed. Its three runs (2026-11-02) all failed. The journey itself still runs locally (`apps/e2e/community-two-desktop`).

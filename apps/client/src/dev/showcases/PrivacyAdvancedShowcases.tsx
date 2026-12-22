@@ -217,9 +217,11 @@ export function PrivacyAdvancedShowcases() {
         <Demo testId="privacy-advanced-env-locked" start={ENV_LOCKED}>
           <AdvancedTelemetrySection defaultOpen />
         </Demo>
-        <ShowcaseLabel>Kill switch on: nothing is sent, tests are off</ShowcaseLabel>
+        <ShowcaseLabel>
+          Kill switch on: one line at the top, every switch off and locked
+        </ShowcaseLabel>
         <Demo testId="privacy-advanced-kill-switch" start={KILL_SWITCH}>
-          <AdvancedTelemetrySection defaultOpen />
+          <PrivacyTab />
         </Demo>
         <ShowcaseLabel>The whole tab: crash reports no longer name dorkos.ai</ShowcaseLabel>
         <Demo testId="privacy-advanced-whole-tab" start={WITH_THREE}>

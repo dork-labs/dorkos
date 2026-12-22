@@ -5,6 +5,7 @@ import nextTs from 'eslint-config-next/typescript';
 import deprecatedRemoval, {
   deprecatedRemovalSoon,
 } from '../../packages/eslint-config/rules/deprecated-removal.js';
+import envErrors from '../../packages/eslint-config/env-errors.js';
 
 const eslintConfig = defineConfig([
   // Core `eslint:recommended` (DOR-169). `eslint-config-next` brings its own
@@ -50,6 +51,12 @@ const eslintConfig = defineConfig([
       'preserve-caught-error': ['error', { requireCatchParameter: true }],
     },
   },
+  // Raw process.env reads are errors: the site reads its variables through src/env.ts (DOR-5716).
+  ...envErrors,
+  { files: ['src/env.ts'], rules: { 'no-restricted-syntax': 'off' } },
+  // The site's scripts (migrations, deploy guards) compose the environment of the
+  // tools they run, the same carve-out the CLI and desktop keep for theirs.
+  { files: ['scripts/**/*.ts'], rules: { 'no-restricted-syntax': 'off' } },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

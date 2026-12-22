@@ -265,7 +265,7 @@ export function Pairing({ search = location.search }: { search?: string }) {
                   Forgot your password? Ask the person running this space for help.
                 </span>
               </div>
-              <Button type="submit" variant="default" className="w-full" disabled={busy}>
+              <Button type="submit" variant="primary" className="w-full" disabled={busy}>
                 {busy ? 'Signing in…' : 'Sign in and review'}
                 <KeyRound size={16} />
               </Button>
@@ -343,14 +343,14 @@ export function Pairing({ search = location.search }: { search?: string }) {
             {status.status === 'pending' ? (
               <div className="row">
                 <Button
-                  variant="default"
+                  variant="primary"
                   disabled={busy || (manage && !consentPassword)}
                   onClick={() => void decide('approve')}
                 >
                   {busy ? 'Working…' : 'Approve connection'}
                   <Check size={17} />
                 </Button>
-                <Button variant="outline" disabled={busy} onClick={() => void decide('decline')}>
+                <Button variant="secondary" disabled={busy} onClick={() => void decide('decline')}>
                   Decline
                 </Button>
               </div>

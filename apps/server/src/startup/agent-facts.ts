@@ -37,6 +37,7 @@ import { renderDocEvents } from '../services/canvas/doc-channel/prompt.js';
 import { listConsentedPluginNames } from '../services/marketplace/consent/global-plugin-consent.js';
 import { getMemoryProvider } from '../services/memory/index.js';
 import { renderMemoryNotesLine } from '../services/memory/notes-line.js';
+import { listPendingEdits, renderPendingEditsLine } from '../services/memory/pending-edits.js';
 import { memoryProviderStatus } from '../services/memory/registry.js';
 import {
   agentBrowserGap,
@@ -74,11 +75,14 @@ export const agentFacts: AgentFactsPort = {
   }),
   memorySnapshot: (agentId, home) => getMemoryProvider().getSnapshot({ agentId, agentPath: home }),
   memoryNotesLine: async (agentId, home) => {
-    const list = await getMemoryProvider().listNotes({ agentId, agentPath: home }, { limit: 3 });
+    const ref = { agentId, agentPath: home };
+    const list = await getMemoryProvider().listNotes(ref, { limit: 3 });
     if (list.status === 'error') {
       logger.warn('[Memory] Could not list notes for agent %s: %s', agentId, list.error);
     }
-    return renderMemoryNotesLine(list);
+    // Edits a marked turn left wait here for the agent's clean turn (spec `fewer-asks` §8.3).
+    const pending = renderPendingEditsLine(await listPendingEdits(ref).catch(() => []));
+    return [renderMemoryNotesLine(list), pending].filter(Boolean).join('\n');
   },
   renderDocEvents: (context) => renderDocEvents(context),
   taskAppend: (task, run) => buildTaskAppend(task, run),

@@ -53,17 +53,6 @@ already have. A full run takes about seven minutes after the build.
 | `DORKOS_TWO_DESKTOP_BROWSER_CHANNEL`   | `chrome`                                | Playwright browser channel. Empty means bundled Chromium                                                                                                                                                                                                                                                                    |
 | `DORKOS_TWO_DESKTOP_COMMUNITY_HANDOFF` | unset                                   | The absolute path of a held live community's `handoff.json`. Runs in remote mode (see below)                                                                                                                                                                                                                                |
 
-## On a GitHub macOS runner
-
-`.github/workflows/community-two-desktop.yml` runs the journey on demand, at a
-release tag, on GitHub's `macos-15` runner, so a packaged app never has to be
-launched on a person's Mac. Start it from the Actions tab, or with
-`gh workflow run community-two-desktop.yml -f tag=v0.129.0`. Those runners
-have no Docker, so it installs Homebrew Postgres and sets
-`DORKOS_TWO_DESKTOP_PG_URL`. It builds the tag, but runs this folder from the
-workflow's own commit, so an older tag can still be tested. It uses no
-secrets, and uploads only `receipt.json`, `steps.log` and the console output.
-
 ## What it proves
 
 A owns "Desktop Proof" and invites B. A also owns "Isolation Proof", which B

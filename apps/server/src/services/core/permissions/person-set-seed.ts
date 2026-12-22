@@ -68,6 +68,9 @@ export function personSetFromHistory(items: readonly HistoryItem[]): Map<string,
         if (change.after)
           next.filesAndCommands = change.after as AgentPermissions['filesAndCommands'];
         else delete next.filesAndCommands;
+      } else if (key.kind === 'outside-text') {
+        if (change.after) next.outsideText = change.after as AgentPermissions['outsideText'];
+        else delete next.outsideText;
       } else if (key.kind === 'area') {
         const areas = { ...next.areas };
         if (change.after)

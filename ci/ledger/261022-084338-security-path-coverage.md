@@ -4,7 +4,7 @@ title: Cover approval and remote trust paths in the security preflight
 kind: hygiene
 status: proposed
 actor: agent
-gates: [wf.security-gate.security-gate, wf.security-review-initialize.initialize]
+gates: []
 prs: []
 ratchet-release: []
 field-changes: []
@@ -47,3 +47,5 @@ workflows pin checkout/setup-node to the verified v4 commit SHAs. This is hygien
 no required context, timeout, retry, permission or ruleset changes. The current
 CI snapshot is healthy (collected 2026-10-23); headroom remains its constraint.
 Multi-entry queue behavior remains unproven until a live capture.
+
+Retired gate ids dropped 2026-12-19 (ledger 261219-225240): wf.security-gate.security-gate, wf.security-review-initialize.initialize; the label-era workflow is gone, its change lives on in .github/scripts/fixtures/ (the Security path lists).

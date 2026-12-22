@@ -81,7 +81,7 @@ Ruleset 19893973 is the **only** protection on `main`. Every context is pinned t
 <!-- ci-steward:required-checks:end -->
 <!-- prettier-ignore-end -->
 
-`codex-sandbox-macos` and `harness` report on every PR and queue build but run their suites only when a scope script read from the base commit says the change can reach them (`scripts/codex-macos-scope.sh`, `scripts/scripts-test-scope.sh`). In the queue each skips when it already passed on the PR head, and each runs again on `main` after a merge in scope, where `after-merge-alert.yml` reports a red to the author.
+`codex-sandbox-macos` and `harness` report on every PR and queue build but run their suites only when a scope script read from the base commit says the change can reach them (`scripts/codex-macos-scope.sh`, `scripts/scripts-test-scope.sh`). In the queue each skips when it already passed on the PR head, and each runs again on `main` after a merge in scope, where `ci-after-merge-alert.yml` reports a red to the author.
 
 To ask the live repo which checks are required:
 
@@ -94,7 +94,7 @@ Queue settings: squash, `ALLGREEN`, build up to 5 at a time, merge at least 3 (a
 
 **Required workflows from main.** A named status check alone lets a PR replace its own workflow, so `pr-gates`, `not-held`, `release-window` and `docs-openapi-check.yml` are also required through organization "Require workflows to pass" rules sourced from `dork-labs/dorkos` at `refs/heads/main`. `ci/required-checks.json` lists them apart from named contexts; `pnpm ci:census --live` checks the live rules. GitHub runs a ruleset's copy of the workflow under another workflow id (`.github/scripts/required-workflow-runs.jq`), so find its runs by id, never by file.
 
-**Security's merge gate is `pr-gates`, run from main.** `security-gate` and the `security-review` status are records, not required checks (ledger `261209-095931`). The history and the original design are in [Security gate promotion](../ci/security-gate-promotion.md). To have `security-review` judged again without a push (a missing or stale verdict): `gh workflow run security-review-initialize.yml -R dork-labs/dorkos -f pr=<number> -f sha=<head sha>`. It runs main's copy and judges nothing unless the PR's head is still that SHA; a fork PR is judged only this way. `scripts/ci/gate-start-alarm.sh` names, each hour, any run that failed to start, any run stuck in the queue for an hour, and any gate that never ran on a fresh PR head (ledger `261208-120500`). When the head the previous hour flagged has since been replaced by one whose gates started, it says `healed:` instead, and exits 3 when heals are all it found (ledger `261212-190000`).
+**Security's merge gate is `pr-gates`, run from main.** It passes on Security's signed review marker, the cloud Security lens's passing `security-verdict` status, or Security's pre-open read where the cloud review cannot run. How the verdict's poster can move to a dedicated App: [The verdict App](../ci/security-verdict-app.md). `scripts/ci/gate-start-alarm.sh` names, each hour, any run that failed to start, any run stuck in the queue for an hour, and any gate that never ran on a fresh PR head (ledger `261208-120500`). When the head the previous hour flagged has since been replaced by one whose gates started, it says `healed:` instead, and exits 3 when heals are all it found (ledger `261212-190000`). A gate counts as run if any run of it exists on the head in any status but `startup_failure`, or, when the runs list lacks it, a GitHub Actions check-run does; a PR whose mergeability GitHub has not worked out yet is read again before it is judged. A head that seems to miss a gate is read again first, and a cut-off runs list exits 2 (ledgers `261222-150000`, `261222-170000`).
 
 ## Two gates: local and Actions
 
@@ -125,7 +125,7 @@ Queue settings: squash, `ALLGREEN`, build up to 5 at a time, merge at least 3 (a
 - **`test` on a PR** runs the suites the change can reach: those whose turbo task hash it moved (`scripts/pr-test-plan.sh`), or every suite when it touches how tests are chosen or run (`turbo.json`, any `package.json`, the lockfile, `.github/`, `scripts/`, `ci/`). Not `--affected`, which ignores declared `inputs`, so a test that reads a file outside its package must name it in `turbo.json`. Two shards, or six when the change reaches `apps/server` or `packages/shared`.
 - **`test` in the queue** runs the same plan, computed from the entry's own change (`HEAD^1..HEAD`) on the combined tree, on ten, six or two shards. `assert-tests-executed.sh` and `assert-shard-union.sh` prove the planned set really ran (turbo replays a full cache hit in under a second while printing "successful"; never weaken those steps without reading their headers).
 - **`browser-test`** on a PR and in the queue runs the Playwright specs tagged `@smoke`, scoped to the change (`scripts/browser-smoke-scope.sh`). Every failure blocks.
-- **On `main` after each merge (rolling):** the full ten-shard `test` sweep, the binary suites, `community-pg`, and the full browser suite with `first-run`. One run is in flight and only the newest `main` waits. A red run blocks no merge: `after-merge-alert.yml` names the merges in its range, `rolling-bisect.yml` finds and reverts the first bad one, and the daily release ships only a green commit. A new rolling workflow joins `ROLLING_WORKFLOWS` in `scripts/auto-revert.sh` and rolling-bisect's `workflows:` in the same PR (`scripts/test-auto-revert.sh` enforces it).
+- **On `main` after each merge (rolling):** the full ten-shard `test` sweep, the binary suites, `community-pg`, and the full browser suite with `first-run`. One run is in flight and only the newest `main` waits. A red run blocks no merge: `ci-after-merge-alert.yml` names the merges in its range, `ci-rolling-bisect.yml` finds and reverts the first bad one, and the daily release ships only a green commit. A new rolling workflow joins `ROLLING_WORKFLOWS` in `scripts/auto-revert.sh` and ci-rolling-bisect's `workflows:` in the same PR (`scripts/test-auto-revert.sh` enforces it).
 - **Read a red `test` off the shard**, not off `test`: `test` is only the fan-in. Only `test` is a required context; never make a shard one.
 - **Real-CLI suites** (`*.binary.test.ts`) run beside the shards: `codex-sandbox` for Codex, `test-binary` for the rest. `test` requires both, and the union check requires every binary suite by name. A new binary suite needs no workflow edit.
 - **`lint`** is the full monorepo `turbo lint` plus `pnpm lint:root` (`eslint .` at the root, for `scripts/`, `.claude/`, `.agents/` and `templates/`). Its first step is `pnpm format:check`, so a red `lint` is often prettier.
@@ -133,6 +133,15 @@ Queue settings: squash, `ALLGREEN`, build up to 5 at a time, merge at least 3 (a
 - **Other checks:** `fragment-present` and `no-fragment-under-skip-label` (changelog); `scripts-test` (its `fixtures` job is required; `harness` is scoped by `scripts/scripts-test-scope.sh`); the repo-wide `scripts/` suites also run in `typecheck` (`scripts/repo-wide-suites.ts`); CLI smoke and integration tests on push to `main` and on PRs touching what they package. Advisory checks (`site-build`, `harness-windows`, the Claude `review`) never block the queue.
 - **Adding a shell fixture suite** is adding the file: `scripts/run-scripts-suites.sh` finds every `scripts/test-*.sh` and `.agents/skills/*/scripts/test-*.sh`. A suite runs in the required `fixtures` job unless its first 15 lines say `# scripts-suite-lane: harness`.
 - **Capacity.** The org has 60 concurrent jobs. One push to a PR starts about 14 to 20 jobs plus four browser shards; twenty agents pushing once fill the pool several times over. That is why no remedy here is "push an empty commit".
+
+## Telemetry in test runs
+
+**Every test, QA and CI run of DorkOS sets `DO_NOT_TRACK=1`.** It is the kill switch in `packages/shared/src/telemetry-consent.ts`, and it turns every outbound channel off whatever the config says.
+
+- **What sends by default.** Only a build stamped by an official release workflow: the published npm package (and Homebrew, which installs it), the signed desktop app, and the official Docker image. It sends only on an install nobody has answered for, only outside the regions that need a choice (there it waits for a yes), and only after the first-run notice or card has been shown. A source build, a local pack, a local image and a local desktop package carry no stamp and send nothing (`resolveChannelDefault`).
+- **So the runs that need the switch** are the ones that start a published or packaged build: a QA cold boot of `npx dorkos`, release checks, upgrade tests, and packaged probes in CI. A fresh home from them looks like a real install in analytics.
+- **Workflows.** Each file in `.github/workflows/` sets `DO_NOT_TRACK: '1'` in its top-level `env:`, once, so no step can forget. `pnpm check:ci-do-not-track` fails the required `typecheck` job on a workflow without it (job-level and step-level `env:` do not count). A new workflow starts with the line. The one exemption is `claude-code-review.yml`, which only runs the review action and never DorkOS code (`EXEMPT_WORKFLOWS` in `scripts/ci/do-not-track.ts`).
+- **Harnesses started by hand.** The e2e server helper (`apps/e2e/throwaway-home.ts`), the two-desktop launcher, the desktop proof scripts and the shell smoke scripts set it themselves, so a local run is covered too. A new harness that starts a packaged or published build sets it in the child's environment. A unit test that needs telemetry on clears the switch itself with `vi.stubEnv('DO_NOT_TRACK', '')`, because CI runs with it set.
 
 ## Ratchets
 
@@ -160,7 +169,7 @@ A ratchet is a count held in a committed baseline file that may only fall: files
 
 Releases ship from short-lived `release/v<X.Y.Z>` branches cut from a main commit the gate passed (DOR-4636); QA checks that commit after the cut. Main keeps merging meanwhile. A change reaches a release branch only by pull request, and only as one of two things: the release commit, or a cherry-pick of a commit already on main. **Fix on main first, then cherry-pick.** There is no merge queue on `release/*`, so the pull request itself runs the full gate, and it merges rebase-only.
 
-Release Publish (`release-publish.yml`) proves the branch, then runs main's `scripts/release-gate.sh` for the release point P right before npm, and publishes only on its exact answer `SHIP`. The gate also refuses unless QA's GO, in a comment on a `release-ok` issue that carries QA's agent provenance line, names this version and P's full SHA, however small the release (DOR-5689; the line format is in `/system-release`). It checks that every merge since the previous release passed `pr-gates` at its merged head, read run by run, since an admin or hand merge skips the queue, and that Security read each one (a passing `security-verdict` or Security's signed review on each merged head, and Security's CHECKED marker where a `security-conditions` status was ever set), and checks each cherry-pick through its source on main. Security's signed RELEASE-OK for a version and P stands in for the merges, never for the picks. Every signed marker verifies against main's `ci/security/allowed_signers`. The daily release's tag step asks the same gate, with the branch tip, and tags only that tip once the answer is `SHIP`; while it waits for QA's GO alone, the run opens (or finds) a `release-ok` issue titled `QA GO needed: vX.Y.Z at <P>` and links it from its summary. QA posts the GO there and closes it. **Who says go** (PM, Dec 16): a routine daily release ships on QA's GO at the exact P plus the gate's `SHIP`, with no PM go per release. The PM's own GO naming P is still needed for a database or config migration, a permission, trust or auth change, a breaking or removed user feature, a default flipped, or a public claim (pricing, sharing, privacy); the `QA GO needed` issue lists these, and QA holds its GO until the PM's go when the range has one. After publish, `release-watch.yml` checks the release where people install it, hourly for 24 hours, and opens a `release-watch` issue per failing check group.
+Release Publish (`release-publish.yml`) proves the branch, then runs main's `scripts/release-gate.sh` for the release point P right before npm, and publishes only on its exact answer `SHIP`. The gate also refuses unless QA's GO, in a comment on a `release-ok` issue that carries QA's agent provenance line, names this version and P's full SHA, however small the release (DOR-5689; the line format is in `/system-release`). It checks that every merge since the previous release passed `pr-gates` at its merged head, read run by run, since an admin or hand merge skips the queue, and that Security read each one (a passing `security-verdict` or Security's signed review on each merged head, and Security's CHECKED marker where a `security-conditions` status was ever set), and checks each cherry-pick through its source on main. Security's signed RELEASE-OK for a version and P stands in for the merges, never for the picks. Every signed marker verifies against main's `ci/security/allowed_signers`. The daily release's tag step asks the same gate, with the branch tip, and tags only that tip once the answer is `SHIP`; while it waits for QA's GO alone, the run opens (or finds) a `release-ok` issue titled `QA GO needed: vX.Y.Z at <P>` and links it from its summary. QA posts the GO there and closes it. **Who says go** (PM, Dec 16): a routine daily release ships on QA's GO at the exact P plus the gate's `SHIP`, with no PM go per release. The PM's own GO naming P is still needed for a database or config migration, a permission, trust or auth change, a breaking or removed user feature, a default flipped, or a public claim (pricing, sharing, privacy); the `QA GO needed` issue lists these, and QA holds its GO until the PM's go when the range has one. After publish, `release-watch.yml` checks the release where people install it, hourly for 24 hours, and opens a `release-watch` issue per failing check group. `release-postpub.yml` runs QA's post-publish check (`scripts/release-qa/postpub.sh`) on GitHub's latest release once it is published and as each publish workflow finishes, and comments one PASS, or one FAIL per distinct set of failing rows, on that version's `QA GO needed` issue.
 
 **Rollback rolls forward:** `gh workflow run daily-release.yml -f action=rollback -f bad_version=X.Y.Z` (newest npm version only) cuts `release/vX.Y.(Z+1)` at the previous release's commit and opens a `release-hold` issue that holds new daily cuts until someone closes it once the fix is on main. The rollback needs no new GO when it goes back to a commit that already shipped: the GO that version got for that same commit still counts. A rollback built at a new commit waits for a fresh GO.
 
@@ -177,16 +186,83 @@ Release Publish (`release-publish.yml`) proves the branch, then runs main's `scr
 | `typecheck`, `lint`, `db-check`, `fixtures` | Unchanged.                                                                                                                        |
 | `credential-free-build`                     | Affected-only against the PR's base SHA.                                                                                          |
 | `version-outranks-base`                     | Compares the skill-pack version with the release branch's tip.                                                                    |
-| `security-gate`                             | Judges at the head itself; a release PR has no `security-review` status to wait for.                                              |
 
 In workflow conditions, "a release PR" is a `pull_request` whose `github.base_ref` starts with `release/`. Step bodies see it as `EVENT=release_pull_request`.
 
 **The rule is one rule:** `packages/cli/scripts/release-branch/check-picks.ts`, the same function the publish runs. The `release-branch-contents` workflow runs **main's** copy of it through **main's** `scripts/ci/release-branch-contents.sh`, so a PR cannot edit the rule that grades it. Every commit in `base..head` must be:
 
 - **A cherry-pick of main**, made with `git cherry-pick -x`, carrying exactly one `(cherry picked from commit <sha>)` line that names a commit on `origin/main` the branch does not already hold and main has not reverted, with a byte-exact matching patch.
-- **Or the release commit**: subject exactly `chore(release): v<X.Y.Z>`, setting `VERSION`, touching only release metadata (`VERSION`, the changelogs, the five `package.json` versions, fragment deletions, the blog post for the version, and the product archive for the version). Runnable code, config migrations included, lands on main by a normal PR before the cut. Its PR comes from the head branch `release-commit/vX.Y.Z`.
+- **Or the release commit**: subject exactly `chore(release): v<X.Y.Z>`, setting `VERSION`, touching only release metadata (`VERSION`, the changelogs, the five `package.json` versions, fragment deletions, and the rolling changelog archive). The blog post and the product media archive are not release files: they ship afterwards in the notes PR. Runnable code, config migrations included, lands on main by a normal PR before the cut. Its PR comes from the head branch `release-commit/vX.Y.Z`.
 
 **A conflict-resolved cherry-pick is refused, with no waiver in the check.** Land a preparatory commit on main and pick it first, or land the backport itself on main. When neither works, it is a Security decision (a ruleset bypass recorded on the PR), never an edit to the rule. Fixtures: `scripts/test-release-branch-contents.sh`.
+
+## The daily release, end to end
+
+A daily release runs on GitHub from the first check to the post-publish verdict. No person's Mac is in the path. `daily-release.yml` is a state machine: every run reads GitHub's state fresh (`scripts/daily-release.sh facts`) and takes at most one step, so it resumes after any failure. Rollback dispatch and the manual cut are the only steps a person starts.
+
+**The steps.** `due` asks one question: may a new cut happen now? `plan` runs on every trusted wake, reads the facts, and `decide` names the next step. The `cut` and `advance` jobs do it.
+
+| Step        | What happens                                                                                                                                                               |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cut`       | Pick P, check deprecations and the fallback Chromium at P, write the release commit, cut `release/vX.Y.Z`, open the release PR.                                            |
+| `qa`        | Release PR merged and only QA's GO is missing: dispatch `release-qa.yml` and open the `QA GO needed` issue.                                                                |
+| `tag`       | The gate says `SHIP` for P and the branch tip: tag that tip and start the native artifact.                                                                                 |
+| `publish`   | Artifact green, not on npm yet: dispatch Release Publish once. A second dispatch never happens for one version.                                                            |
+| `surfaces`  | On npm: create the draft GitHub release, then dispatch Desktop Release and Publish Docker Image.                                                                           |
+| `homebrew`  | Release published with its `.dmg`: dispatch Update Homebrew Formula.                                                                                                       |
+| `backmerge` | Pick the tagged release commit onto main and open its PR with auto-merge. A conflicting back-merge PR is closed and rebuilt (`rebackmerge`) twice, then it opens an issue. |
+
+**What wakes it.** The 12:07 UTC cron, a net at :17, :37 and :57 every hour, and `workflow_run` on the workflows that matter: CLI Smoke Test, Browser Native Release Artifact, Release Publish, Desktop Release, Publish Docker Image, Update Homebrew Formula and release-qa. Four more scheduled workflows are wakes too, because they run on their own clock and never once per pull request: red-budget, release-watch, review-redispatch and ci-steward. A wake while a sub-workflow still runs dispatches nothing. A failed Release Publish is refused, never re-dispatched.
+
+**Trust rule.** A wake is only a wake. `due` goes on only for a finished run that a `schedule`, `workflow_dispatch`, `workflow_run` or `push` started, from this repository, on `main` or an exact `vX.Y.Z` tag. A pull request's, comment's, issue's or fork's run never reaches `plan`. Nothing else of the waking run is read. The CI fixtures in `scripts/test-daily-release.sh` fail if a workflow in the wake list can start from anything else.
+
+**The gate and QA's GO.** `scripts/release-gate.sh` needs Security's sign on the merges, and QA's GO for the exact version, P and branch tip. QA's GO is either of two things:
+
+- **A green `release-qa.yml` run.** `daily-release` dispatches it on `main`. The run title is `release-qa v<X.Y.Z> <P> <tip>`, and the gate checks every field of the run, not the title alone (path, `main`, `workflow_dispatch`, this repository, completed, success). It is bound to the release branch tip it tested: a pick that lands later moves the tip, the old run no longer counts, and the `qa` step dispatches the new tip.
+- **QA's signed comment** on the `release-ok` issue, as before.
+
+A run still going waits. **A failed `release-qa` run means REFUSE.** It is never dispatched again on its own: a person fixes the cause or acts on the issue. A gate rule for the PM's GO is planned and not built: today the gate does not read a PM GO, and the `QA GO needed` issue only lists the changes that need one.
+
+**The dispatch token.** The merge-tail app's token with `actions: write` is used only on the dispatch lines, so a dispatched run's finish starts a `workflow_run` (a `GITHUB_TOKEN` dispatch starts none). Until the app has Actions: write, the mint step warns and dispatches with the workflow token. Nothing breaks: the finish wakes nothing, and the next step waits for the next wake, so the release is slower. Each dispatch is confirmed by run id, never by the run list: the run `gh workflow run` prints must read back with the dispatched workflow's path, event `workflow_dispatch` and the ref named (`vX.Y.Z` for the native artifact, `main` for the rest), within 90 seconds. A mismatch fails the step, and the next wake reads the state again.
+
+**After publish.**
+
+- `publish-community.yml` builds on the `vX.Y.Z` tag push. Its `attach-to-release` job runs apart from the build and waits up to two hours (120 checks, a minute apart) for the draft release that `surfaces` creates, then attaches the signed manifest. It never creates a release.
+- `release-postpub.yml` runs QA's `scripts/release-qa/postpub.sh` when the release is published, when each of the five publish workflows finishes, and on an hourly net at :43. It comments one PASS, or one FAIL per distinct set of failing rows, on the `QA GO needed` issue. A release with no verdict 24 hours after publish turns the next run red.
+- `release-watch.yml` still checks the release where people install it, hourly for 24 hours.
+
+**Known limits.**
+
+- **GitHub drops scheduled ticks.** On 2026-12-20 and 21 the release's own crons fired 7 times in 26 hours. The extra scheduled wakes make a late start less likely; they do not rule it out. Whether an outside timer should start the cut is an open question.
+- **Deprecations due.** `plan` runs `scripts/release-checks/deprecations-due.ts` on P at the planned version. A `@deprecated ... remove in 0.y` marker due at that version is exit 7: no cut, and the summary names the first five `file:line`. A check that could not read the markers is exit 8 and never passes. A marker due within the next three minors is a warning. The check sees P, not main, so a marker added to main after P can still red the back-merge.
+- **One pending run per concurrency group.** A rollback dispatched while an advance runs can be replaced by the next wake. After a rollback dispatch, check that it started.
+
+### What still runs on this Mac
+
+Nothing in the release path. The cut, the Chromium check, QA's rows, the tag, every publish, the back-merge, the post-publish check and the 24-hour watch all run on GitHub, and a release needs no one's computer on. What stays local is outside the path:
+
+- **QA's real-data upgrade run on a pull request.** A PR that touches config, migration or upgrade-floor paths needs QA's `qa-real-data` label, added after the head (`scripts/qa-real-data.sh`). The label gates that PR's merge, not a release. This guide does not say where QA runs that check, only that the gate is label-based.
+- **Hand dispatches** (`gh workflow run daily-release.yml ...`) for a rollback or a manual cut. A person can start them from anywhere.
+- **The release lead's human parts**: the notes, the blog post and the feedback sweep (`/system-release`).
+
+If you find a step that needs a Mac, that is a bug in this section: file it.
+
+## Late and dropped schedules
+
+**Never trust a `schedule:` trigger to run on time, or at all.** GitHub queues scheduled runs behind everyone else's and drops some when it is busy. What we measured (`gh run list`, 2026-12-17):
+
+- `daily-release.yml`'s cron started 2 to 22 hours after its slot, about 10 hours in the middle case.
+- The 2026-12-02 slot got no run at all (the run created that day was the 12-01 slot, 22 hours late). The 2026-12-07 slot ran 13 hours late.
+- `review-redispatch.yml`'s 10-minute cron fired 14 times out of 1,008 in 7 days.
+
+Others see the same: [GitHub community discussion #201738](https://github.com/orgs/community/discussions/201738) reports a daily cron starting 8 to 14 hours late, with a day dropped.
+
+So a once-a-day workflow here does four things (ledger `261124-161126`, `261217-220709`):
+
+1. **Its cron sits off minute 0**, the busiest minute: `daily-release.yml` at 12:07 UTC (06:07 Chicago in winter, 07:07 in summer), `review-daily-sweep.yml` at 17:13 UTC. The release slot is early so a late start usually still leaves the working day to tag and publish.
+2. **Backstops** run the same file after every `CLI Smoke Test` on `main`, after the release's own workflows, and after four other scheduled workflows (see "The daily release, end to end"), so any one of them starts the day's slot when the cron did not.
+3. **A `due` job** (`scripts/timed-slot.sh`) lets a run go on only once today's slot has passed and no run has done it yet. So the cron and the backstop never do the slot twice.
+4. **A hand dispatch** still works at any time. A dispatched cut takes the day's slot. The day is the UTC day, so a cut by hand after 00:00 UTC (18:00 Chicago in winter) uses up the next day's slot.
 
 ## Merging: auto-merge at open, the PR-side gates, and the door
 
@@ -204,7 +280,7 @@ In workflow conditions, "a release PR" is a `pull_request` whose `github.base_re
 
 **Where Security signs by hand.** Only where the lens cannot settle a PR: Dependabot and fork PRs, outside PRs changing workflows, scripts, manifests or lockfiles (`OUTSIDE_REVIEW_PATHS` in `scripts/pr-gates-check.sh`), edits to the review's own workflow, lens outages, and a lens false alarm Security confirms. Those PRs wait for Security's signed review. Only Security's `label-pr.sh` adds or removes `security-*` labels and posts the signed marker; a label alone is never a sign-off. `pr-gates` prints QA's `qa-real-data` and the designer's `design-ok` as notes only: QA and design sweep each day's merges.
 
-**Holds.** Apply `hold` to keep a green PR from merging: `not-held` is required, so the label stops auto-merge and fails a queue entry by itself. A hold always carries a comment starting `hold:` saying why, which working agent or person lifts it, and by when (`scripts/open-pr.sh --hold "<reason>"` posts it). The owner must be someone working now. A hold older than 24 hours goes to @dorkos-pm with a recommendation; the PM takes to Dorian only what needs him. Only the lane that owns a hold takes it off; arming never clears it (`not-held` and `security-gate` keep failing a held PR). The advisory `hold-reason` workflow flags a held PR with no `hold:` comment.
+**Holds.** Apply `hold` to keep a green PR from merging: `not-held` is required, so the label stops auto-merge and fails a queue entry by itself. A hold always carries a comment starting `hold:` saying why, which working agent or person lifts it, and by when (`scripts/open-pr.sh --hold "<reason>"` posts it). The owner must be someone working now. A hold older than 24 hours goes to @dorkos-pm with a recommendation; the PM takes to Dorian only what needs him. Only the lane that owns a hold takes it off; arming never clears it (`not-held` keeps failing a held PR). The advisory `queue-hold-reason` workflow flags a held PR with no `hold:` comment.
 
 **Releases never hold main** (ledger `261206-013548`). What ships is the tagged commit P, which the ship gate re-proves. Only one PR changes `VERSION` on main, alone in the queue: the proven release back-merge (the hand release path is gone, DOR-5612). **`MERGE_FREEZE` is an emergency brake for incidents only.** Whoever sets or lifts it (`gh variable set MERGE_FREEZE --body "<pr> <reason>"`, or `"- <reason>"` for everything; `gh variable delete MERGE_FREEZE`) adds a line to the freeze log in `ci/ledger/261206-013548-release-window-no-freeze.md`. After a lift, `gh workflow run release-window-refresh.yml` re-runs the PRs it held.
 
@@ -224,12 +300,30 @@ Only the required checks and the door bind. The Claude review's findings do not,
 
 **No admin credential exists in GitHub Actions**, so no automated change can un-require a check. Workflows that write use a short-lived token for the `dorkos-merge-tail` GitHub App, which has no Administration or actions permission.
 
+### Secrets and environments
+
+A secret that can sign, publish or write lives in one GitHub environment that deploys from `main` only, never at repository level, where any job of any workflow can read it (DOR-4030):
+
+| Environment       | Secrets                                                                   | Read by                                                                          |
+| ----------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `release`         | `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` | `desktop-release.yml` (signed runs)                                              |
+| `release-mirrors` | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `HOMEBREW_TAP_TOKEN`             | `publish-docker.yml`, `update-homebrew.yml`                                      |
+| `automation`      | `MERGE_TAIL_APP_CLIENT_ID`, `MERGE_TAIL_APP_PRIVATE_KEY`, `NEON_API_KEY`  | the merge-tail App's workflows, `daily-release.yml`, `ci-neon-preview-sweep.yml` |
+
+The list lives in `ci/config.yaml` (`secret_environments`), and three checks read it:
+
+- **The CI Steward census** (in `typecheck`) fails when a job reads one of these secrets without naming its environment, when a workflow-level `env:` reads one, or when any job uses `secrets: inherit`, `toJSON(secrets)` or a computed `secrets[...]` name (`packages/ci-steward/src/environment-jobs.ts`).
+- **The daily collector** turns the day red when an environment is gone, lets admins bypass it, or deploys a ref it should not. Its token may not list secrets, so it leaves the rest to Security.
+- **`bash scripts/secrets-scope-check.sh`** is that rest. Run with a token that may list secrets, it exits 0 only when each environment holds its secrets and no copy is left at repository, organization or Dependabot level. It reads names and settings only.
+
+Moving a secret is the owner's step in the repository's settings. Add it to the environment first, then delete the repository copy, or the jobs that read it lose it. Then rotate it: moving a secret does not replace the value.
+
 ## CI Steward: how the pipeline itself changes
 
 Every pipeline change is an experiment: a ledger entry with a metric, a baseline, a target and a date, and code later computes whether it worked. The reference is [ci-steward.md](ci-steward.md); the method is the `stewarding-ci-pipeline` skill.
 
 - **Ledger coverage.** A PR that touches a gate source, a script a gate invokes, `turbo.json`, `lefthook.yml`, `.claude/settings.json`, a `ci/` hand file, `packages/ci-steward/src/**` or the `creating-pull-requests` skill must add a ledger entry (`pnpm ci:ledger-new --slug <slug>`), or add its PR number to an existing entry's `prs:`. Dependabot PRs are exempt.
-- **The census** (`pnpm ci:census`, a step of the required `typecheck` job) fails when YAML and `ci/gates.yaml` disagree, a job has no `timeout-minutes`, a generated block drifted (`pnpm ci:census --fix`), or a required check can deadlock: a context with no job of that name, a workflow without both `pull_request` and `merge_group`, a `paths:` filter, or an `if:` or `continue-on-error` that can skip or hide it.
+- **The census** (`pnpm ci:census`, a step of the required `typecheck` job) fails when YAML and `ci/gates.yaml` disagree, a job has no `timeout-minutes`, a generated block drifted (`pnpm ci:census --fix`), a workflow breaks the naming rules (below), or a required check can deadlock: a context with no job of that name, a workflow without both `pull_request` and `merge_group`, a `paths:` filter, or an `if:` or `continue-on-error` that can skip or hide it.
 - **An allowlist expiry is a deadline for a person, never a switch.** When a `ci/census-allowlist.yaml` entry expires, the census fails on every PR until a PR removes it. A behaviour change on a date goes in `ci/config.yaml` for the tool to read.
 
 ### Changing the required set
@@ -239,6 +333,18 @@ The ruleset is edited by hand with the operator's admin session; nothing in Acti
 1. **PR:** the ledger entry (with `field-changes`), the `ci/required-checks.json` change, the regenerated blocks, and, when adding a check, the job itself reporting on both `pull_request` and `merge_group`.
 2. **Ruleset edit**, after that PR is on `main`.
 3. **When removing a check,** a later PR deletes the job, once the ruleset no longer requires it.
+
+### Naming workflows
+
+The census checks three rules (`packages/ci-steward/src/naming.ts`):
+
+1. **`name:` is the file stem**, in kebab-case: `name: ci-red-budget` in `ci-red-budget.yml`. Then `workflow_run` lists, `gh run list --workflow`, the Actions sidebar and issue titles all use one word. `run-name:` stays free text.
+2. **The stem starts with a group prefix:** `ci-` (pipeline upkeep and main's health), `check-` (a check that is not required), `queue-` (merge queue and PR flow), `release-`, `security-`, `review-` (automated code review) or `desktop-`. Two kinds of file keep a plain name:
+   - **Required checks.** A workflow with a job that reports a required context keeps the word people see on every PR (`typecheck`, `lint`, `test` and the rest). This is worked out from `ci/required-checks.json`, not listed.
+   - **Pinned paths.** `ci/workflow-names.yaml` lists under `pinned`, each with its reason, the files that keep their path: mostly because something outside the repo depends on it (the org ruleset, npm trusted publishing, shipped CLIs).
+3. **Every `workflow_run: workflows:` entry names a workflow that exists.** GitHub matches the `name:`, and a name that matches nothing fails silently: the listener never fires. Renaming a `name:` means changing its listeners in the same PR.
+
+Files that broke a rule when the rules landed are listed under `pending` in `ci/workflow-names.yaml`. That list may only shrink: each rename PR removes its own row, and the census fails on a row that now conforms, names no file, or was added later. A rename also rewrites the file's `wf.<stem>.*` gate ids and the live ledger entries that name them, and starts a fresh run history.
 
 **Report copy is terse by rule.** The steward's report strings are deterministic code: shortest words that keep the meaning, lead with the number, never drop a number, unit, name or caveat. The full rule is in [ci-steward.md](ci-steward.md), `packages/ci-steward/templates/report.html` and the `stewarding-ci-pipeline` skill.
 

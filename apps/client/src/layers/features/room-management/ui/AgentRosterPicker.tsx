@@ -54,7 +54,7 @@ export function AgentRosterPicker({ roster, exclude, ...picker }: AgentRosterPic
         <p className="text-muted-foreground text-xs">
           Couldn’t load your agents. They’re all still there.
         </p>
-        <Button type="button" size="sm" variant="outline" onClick={roster.retry}>
+        <Button type="button" size="sm" variant="secondary" onClick={roster.retry}>
           Try again
         </Button>
       </div>

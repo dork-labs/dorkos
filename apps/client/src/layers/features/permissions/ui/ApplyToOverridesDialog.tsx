@@ -123,7 +123,7 @@ export function ApplyToOverridesDialog({
         </ResponsiveDialogBody>
         <ResponsiveDialogFooter className="gap-2">
           <Button
-            variant="outline"
+            variant="secondary"
             onClick={() => {
               setSelected(new Set());
               onKeep();

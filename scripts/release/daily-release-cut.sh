@@ -15,7 +15,11 @@
 #   plan.err, and prints the step outputs: rollback=, previous=, exit=, and
 #   version= when exit is 0. For ROLLBACK, previous is P's VERSION. For
 #   RESUME <X.Y.Z>, the plan must come to X.Y.Z, or exit is 1. Once the plan
-#   passes, main's scripts/release-checks/chromium-age.ts (Security's DOR-3876
+#   passes, main's scripts/release-checks/deprecations-due.ts reads P's
+#   `@deprecated ... remove in` markers as the lint rule does (DOR-5744): one
+#   due at the planned version is exit 7, a check that could not read them is
+#   exit 8, and one due within three minor versions is a ::warning:: only.
+#   Then main's scripts/release-checks/chromium-age.ts (Security's DOR-3876
 #   condition, `/system-release` Check 8) measures the fallback Chromium pinned
 #   in P's playwright-backend.ts: its exit 1 with its `STOP.` verdict (over the
 #   limit) is exit 4, an exit 1 without it (a crash or a throw: the check
@@ -76,6 +80,40 @@ chromium() {
   esac
 }
 
+# deprecations <checkout of P> <X.Y.Z>: main's deprecations-due.ts on P's files
+# (DOR-5744). A marker due at X.Y.Z would turn the back-merge's lint red once
+# VERSION moves, after npm: returns 7 and names the count and the first five.
+# 8 when the markers could not be read: a check that cannot read never passes.
+# Markers due within the next three minor versions print one ::warning:: to
+# stderr and return 0. The verdict goes to stdout.
+deprecations() {
+  local out rc due soon n
+  out=$("$NODE" "$TOOLS/scripts/release-checks/deprecations-due.ts" --dir "$1" --version "$2" --ahead 3 2>&1)
+  rc=$?
+  due=$(grep '^due ' <<<"$out" | cut -d' ' -f2-)
+  soon=$(grep '^soon ' <<<"$out" | cut -d' ' -f2-)
+  if [ -n "$soon" ]; then
+    n=$(wc -l <<<"$soon" | tr -d ' ')
+    echo "::warning::daily-release: $n deprecation marker(s) fall due within three releases of v$2; remove them on main first: $(paste -sd';' - <<<"$soon" | sed 's/;/; /g')" >&2
+  fi
+  case "$rc" in
+    0) echo "No deprecation marker is due at v$2." ;;
+    1)
+      if [ -z "$due" ]; then
+        echo "deprecations-due.ts exit 1 with no marker listed: the deprecation check failed, so no cut. ${out//[$'\r\n']/ }"
+        return 8
+      fi
+      n=$(wc -l <<<"$due" | tr -d ' ')
+      echo "$n deprecation marker(s) fall due at v$2, so its back-merge would fail lint; remove them on main, then cut. First: $(head -n 5 <<<"$due" | paste -sd';' - | sed 's/;/; /g')"
+      return 7
+      ;;
+    *)
+      echo "deprecations-due.ts exit $rc: the deprecation markers at P could not be checked, so no cut. ${out//[$'\r\n']/ }"
+      return 8
+      ;;
+  esac
+}
+
 plan_release() {
   local dir=$1 p=$2 out=$3 previous=${PREVIOUS:-} want='' rc got rollback=() chosen=()
   # A dispatch's version (checked by `inputs` and `inputs-cut`): a CUT only.
@@ -110,6 +148,10 @@ plan_release() {
       echo "release/v$want is at P, but P plans v$got, so nothing is written for it; it needs a hand." >"$out/plan.err"
       rc=1
     fi
+  fi
+  if [ "$rc" -eq 0 ]; then
+    deprecations "$dir" "$(jq -r .version "$out/plan.json")" >"$out/plan.err"
+    rc=$?
   fi
   if [ "$rc" -eq 0 ]; then
     chromium "$dir" >"$out/plan.err"

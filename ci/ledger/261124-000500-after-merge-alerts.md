@@ -5,7 +5,7 @@ kind: hygiene
 status: proposed
 actor: agent
 gates:
-  - wf.after-merge-alert.alert
+  - wf.ci-after-merge-alert.alert
 prs: []
 ratchet-release: []
 field-changes: []

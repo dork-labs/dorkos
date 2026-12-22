@@ -59,6 +59,7 @@ export function outsiderStartCeiling(
 } {
   const bound = services.markedBoundOf(caller.chat?.sessionId, caller.agentPath);
   // A named calling chat answers for itself, never through its agent's other chats (DOR-4698).
+  // A spin-off's start carries no sources, so trusted reads still hold here (fewer-asks §8.2).
   const chat = caller.chat?.sessionId;
   const carried = chat
     ? services.sendingChatHolds(chat, services.lastTurnLevelOf(chat) !== undefined)

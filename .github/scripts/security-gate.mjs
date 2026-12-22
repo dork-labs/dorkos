@@ -1,23 +1,25 @@
-/* global console, fetch, process, setTimeout, URL */
-import { execFile } from 'node:child_process';
-import { appendFileSync, readFileSync } from 'node:fs';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import {
-  HOLD_LABEL,
-  REVIEW_LABEL,
-  approvalMode,
-  labelAtHead,
-  labelNewerThanHead,
-} from './security-label-at-head.mjs';
-import { REQUIRED_RULESET_NAME, lastRequiredCheck } from './security-required-checks.mjs';
-
-const CONTEXT = 'security-review';
-
+/* global console, fetch, URL */
 /**
- * The second label a P0 identity path needs at its head (#dorkos, 2026-11-02 02:04):
- * Security's deep review, on top of `security-reviewed`. A push voids it the same way.
+ * Security's path lists, and the read-only GitHub helpers the design-token
+ * guard uses.
+ *
+ * - The lists: `fixtures/security-path-pattern.regex` (one entry per line) and
+ *   `fixtures/security-deep-path-pattern.regex` (the P0 deep-review list, one
+ *   pattern). {@link securityPathPattern}, {@link securityDeepPathPattern} and
+ *   {@link touchesSecurity} are how every reader matches them: scripts/open-pr.sh,
+ *   scripts/text-only-scope.mjs, scripts/security-paths-check.mjs,
+ *   scripts/daily-sweep.sh and packages/ci-steward. tools/security-approve
+ *   keeps a copy of the main list that security-path-parity.test.mjs holds equal.
+ * - {@link workflowFiles} and {@link judgeFiles}: the files that put a merged PR on
+ *   the daily sweep's P0 list beside the deep-review list.
+ * - {@link githubApi}, {@link groupMembers} and {@link queuedSensitiveDiff}: what
+ *   scripts/design-tokens/rule-guard.ts reads to judge its own override label.
+ *
+ * Node built-ins only: the daily sweep checks out this file and the two lists alone.
+ *
+ * @module security-gate
  */
-export const DEEP_LABEL = 'security-deep-reviewed';
+import { readFileSync } from 'node:fs';
 
 /**
  * A one-entry-per-line security path list, joined into one pattern: each
@@ -25,8 +27,8 @@ export const DEEP_LABEL = 'security-deep-reviewed';
  * `|`. A line is refused (and the whole list with it) when it does not compile
  * alone, holds a `|` outside any group (two entries on one line), or repeats
  * another line, so a list cannot be read as something other than its lines.
- * Every home of the list (the gate workflow, the reviewed fixture,
- * `tools/security-approve/Policy.swift`) is read through this rule.
+ * Both homes of the list (the reviewed fixture and
+ * `tools/security-approve/Policy.swift`) are read through this rule.
  *
  * @param {string | undefined} text - The list, one entry per line.
  * @returns {string} The joined pattern.
@@ -40,7 +42,7 @@ export function joinPathEntries(text) {
   if (entries.length === 0) throw new Error('Security path list missing');
   const seen = new Set();
   for (const entry of entries) {
-    // A comment is content inside a YAML literal block: refused, never matched as text.
+    // A comment line is refused, never matched as text.
     if (entry.startsWith('#')) throw new Error(`Security path list line is a comment: ${entry}`);
     if (seen.has(entry)) throw new Error(`Security path list repeats an entry: ${entry}`);
     seen.add(entry);
@@ -80,79 +82,46 @@ function hasTopLevelBar(entry) {
 }
 
 /**
- * The lines of a workflow `env` literal block (`  NAME: |-`, then lines indented
- * four spaces), or undefined when the workflow has no such block.
- *
- * @param {string} text - The workflow file.
- * @param {string} name - The variable.
+ * The security path list's one home: one entry per line, each a pattern alone,
+ * joined by {@link joinPathEntries}. Every reader goes through
+ * {@link securityPathPattern}; `tools/security-approve/Policy.swift` keeps a copy
+ * that security-path-parity.test.mjs holds equal to it.
  */
-function literalBlock(text, name) {
-  const lines = text.split('\n');
-  const start = lines.indexOf(`  ${name}: |-`);
-  if (start === -1) return undefined;
-  const body = [];
-  let blank = false;
-  for (const line of lines.slice(start + 1)) {
-    if (line.trim() === '') {
-      blank = true;
-      continue;
-    }
-    if (!line.startsWith('    ')) break;
-    // YAML keeps reading a literal block past a blank line; a reader that stopped
-    // there would see a shorter list than the env does. One is never allowed.
-    if (blank) throw new Error('Security path list has a blank line inside it');
-    body.push(line.slice(4));
-  }
-  return body.join('\n');
-}
+export const SECURITY_PATH_LIST = new URL(
+  './fixtures/security-path-pattern.regex',
+  import.meta.url
+);
 
-/**
- * The security path pattern from the gate's env: the list, one entry per line,
- * joined by {@link joinPathEntries}. The single-line spelling the list was
- * written as before is no longer read (#4699 bridged the switch).
- *
- * @param {string | undefined} value - The list.
- * @returns {string} The pattern.
- */
-export function pathPatternOf(value) {
-  return joinPathEntries(value);
-}
+/** The P0 deep-review list's one home: a single pattern on one line. */
+export const SECURITY_DEEP_PATH_LIST = new URL(
+  './fixtures/security-deep-path-pattern.regex',
+  import.meta.url
+);
 
-/** The workflow is the sole security-path list, shared by both read-only tools. */
+/** The security path pattern, from {@link SECURITY_PATH_LIST}. */
 export function securityPathPattern() {
-  return pathPatternFromWorkflow(
-    readFileSync(new URL('../workflows/security-gate.yml', import.meta.url), 'utf8')
-  );
+  return joinPathEntries(readFileSync(SECURITY_PATH_LIST, 'utf8'));
+}
+
+/** The P0 deep-review pattern, from {@link SECURITY_DEEP_PATH_LIST}. */
+export function securityDeepPathPattern() {
+  return deepPatternOf(readFileSync(SECURITY_DEEP_PATH_LIST, 'utf8'));
 }
 
 /**
- * The security path pattern a gate workflow's text holds: its
- * `SECURITY_PATH_PATTERN` literal block, one entry per line.
+ * The deep-review pattern a list file holds: exactly one non-empty line, with no
+ * space or carriage return around it, that compiles as a regex.
  *
- * @param {string} text - The workflow file.
+ * @param {string} text - The file.
  * @returns {string} The pattern.
  */
-export function pathPatternFromWorkflow(text) {
-  return joinPathEntries(literalBlock(text, 'SECURITY_PATH_PATTERN'));
-}
-
-/** The P0 deep-review list, read from the same workflow file as {@link securityPathPattern}. */
-export function securityDeepPathPattern() {
-  const text = readFileSync(new URL('../workflows/security-gate.yml', import.meta.url), 'utf8');
-  const pattern = /^ {2}SECURITY_DEEP_PATH_PATTERN: '(.+)'$/m.exec(text)?.[1];
-  if (!pattern) throw new Error('Security deep-review path list missing');
-  return pattern;
-}
-
-/** The approval mode's bot id, read from the same workflow file, never from the event. */
-export function trustedBotUserId() {
-  const text = readFileSync(new URL('../workflows/security-gate.yml', import.meta.url), 'utf8');
-  return /^ {2}SECURITY_APPROVAL_BOT_USER_ID: '([^']+)'$/m.exec(text)?.[1];
-}
-
-/** GitHub returns statuses newest first. An older success never overrides a refusal. */
-export function latestReview(statuses) {
-  return statuses.find((status) => status.context === CONTEXT);
+export function deepPatternOf(text) {
+  const lines = text.split('\n').filter(Boolean);
+  if (lines.length !== 1 || !lines[0] || lines[0] !== lines[0].trim()) {
+    throw new Error('Security deep-review path list must be one pattern on one line');
+  }
+  new RegExp(lines[0]);
+  return lines[0];
 }
 
 // Match marketplace S3b's expansion fold in addition to RegExp's simple Unicode
@@ -161,6 +130,15 @@ function fullFold(path) {
   return path.normalize('NFC').toLowerCase().toUpperCase().toLowerCase();
 }
 
+/**
+ * Whether any file, by either name of a rename, matches `pattern`: the exact match
+ * first, then Unicode case-insensitive and fully folded forms. Folding only adds
+ * matches.
+ *
+ * @param {{filename: string, previous_filename?: string}[]} files The changed files.
+ * @param {string} pattern A path list, as {@link securityPathPattern} returns it.
+ * @returns {boolean} Whether any file is on the list.
+ */
 export function touchesSecurity(files, pattern) {
   const exact = new RegExp(pattern);
   const matcher = new RegExp(pattern, 'iu');
@@ -201,336 +179,42 @@ export function groupMembers(entries, group) {
   return members;
 }
 
-function hasApproval(review, sensitive, botUserId) {
-  if (review?.state !== 'success') return false;
-  // Preserve the trusted initializer's automatic classification, never a user's
-  // imitation. Sensitive approvals always require the dedicated App.
-  if (!sensitive && review.description === 'no security paths')
-    return review.creator?.login === 'github-actions[bot]';
-  return Boolean(
-    Number.isSafeInteger(Number(botUserId)) &&
-    Number(botUserId) > 0 &&
-    review.creator?.id === Number(botUserId) &&
-    review.description !== 'no security paths'
-  );
-}
-
-/** How a PR run's result starts when the PR has no Security label to judge; the job still succeeds. */
-// Never "waiting" (Dec 16): no PR waits for Security unless the lens can't
-// settle it, and `pr-gates`, not this status, decides the merge (Nov 30).
-export const WAITING_PREFIX = 'security-review (not required; pr-gates decides):';
+/** A workflow file, by path. Reusable workflows live here too. */
+const WORKFLOW_FILE = /^\.github\/workflows\/[^/]+\.ya?ml$/i;
 
 /**
- * How every non-success `security-review` status on a PR head opens (Dec 16).
- * The status is not required: `pr-gates` decides, on the cloud Security review
- * or Security's signed marker. Worded so nobody reads it as a wait: 70 of 109
- * post-open Security signs Dec 2-16 followed a `hold` "waiting on Security".
+ * The files that decide what counts as a security path: the scripts under
+ * `.github/scripts/` named `security-*` and the two path lists in its `fixtures/`.
  */
-export const NOT_REQUIRED = 'Not required: pr-gates decides (cloud review or signed marker)';
-
-/** {@link NOT_REQUIRED} cut short, for a status that must also name the label state in 140 characters. */
-export const NOT_REQUIRED_SHORT = 'Not required: pr-gates decides';
+const JUDGE_FILE = /^\.github\/scripts\/(?:fixtures\/)?security-[^/]*$/i;
 
 /**
- * Whether a Security label is acceptable to leave unjudged while `hold` is on:
- * absent, covering the head, or merely older than the last push (Security
- * re-labels before hold comes off). A label a bot put on, one with no labelled
- * event, or an unreadable push time is wrong and is never hidden by `hold`. A
- * reason this does not recognise is treated as wrong, so drift only refuses more.
- */
-function deferrableUnderHold(input, name) {
-  if (!input.labels.some((label) => label.name === name)) return true;
-  const verdict = labelNewerThanHead({ ...input, name });
-  return (
-    verdict.passed ||
-    verdict.reason === `${name} is older than the last push; remove it and add it again`
-  );
-}
-
-/**
- * Why an open PR is only waiting, or `null` when it is not. Main's
- * `security-review` still refuses it and the merge queue still refuses it; this
- * keeps the PR's own check from going red over something that simply has not
- * happened yet (Security's required-checks plan, step 4; DOR-4459):
- * - a Security label it needs has never been put on, with no `hold`;
- * - `hold` is on, so the PR is not asking to merge, and no Security label on it
- *   is wrong (see {@link deferrableUnderHold}). Removing `hold` re-runs the gate,
- *   which then judges the head in full.
- * A stale label with no `hold`, or a bot's label, still fails.
- * `security-verdict.mjs` uses the same rule to post `pending` rather than `failure`.
+ * The workflow files a PR touches, either side of a rename, removals included.
  *
- * @param {object} pr The PR, as `GET /pulls/{n}` returns it.
- * @param {object} input The label-at-head input.
- * @param {boolean} deep Whether the diff touches a P0 identity path.
+ * @param {{filename: string, previous_filename?: string}[]} files The PR's changed files.
+ * @returns {string[]} The current names of those files.
  */
-export function awaitingReview(pr, input, deep) {
-  if (pr.merged_at || pr.state === 'closed') return null;
-  const has = (name) => input.labels.some((label) => label.name === name);
-  if (has(HOLD_LABEL))
-    return [REVIEW_LABEL, DEEP_LABEL].every((name) => deferrableUnderHold(input, name))
-      ? `the ${HOLD_LABEL} label is on (judged in full when it comes off)`
-      : null;
-  if (!has(REVIEW_LABEL)) return `no ${REVIEW_LABEL} label`;
-  if (deep && !has(DEEP_LABEL) && labelAtHead(input).passed) return `no ${DEEP_LABEL} label`;
-  return null;
-}
-
-/** The labels the verdict judges. Any label change makes it write a new status; these change its answer. */
-const VERDICT_LABELS = [REVIEW_LABEL, DEEP_LABEL, HOLD_LABEL];
-
-/** The one base main's verdict judges (`security-review-initialize.yml` runs only for it). */
-const VERDICT_BASE = 'main';
-
-/**
- * How long a PR run waits for main's verdict on its head (DOR-3710). The gate and
- * `security-review-initialize` start on the same label event, and the gate read
- * the old status 1-5s before the verdict wrote the new one, so the first run
- * after a label went red. One 90s deadline covers the whole run, base-move
- * restarts included, so the script refuses with its own message well inside
- * the job's 5 minutes.
- */
-export const VERDICT_POLL = {
-  intervalMs: 5000,
-  timeoutMs: 90_000,
-  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-  now: () => Date.now(),
-};
-
-/**
- * The time main's verdict for this head must be newer than: the newest change to
- * a label it reads, a force push or base change on the timeline, the head's
- * newest push in the activity feed, and `floor`, the triggering event's
- * `pull_request.updated_at`, in case its own label event is not on the timeline
- * yet. NaN when any is unreadable or the push is missing, which refuses.
- */
-export function verdictDue({ sha, ref, timeline, activity }, floor) {
-  const pushes = activity
-    .filter((entry) => entry.after === sha && entry.ref === `refs/heads/${ref}`)
-    .map((entry) => entry.timestamp);
-  if (!pushes.length) return NaN;
-  const changes = timeline
-    .filter(
-      (event) =>
-        (['labeled', 'unlabeled'].includes(event.event) &&
-          VERDICT_LABELS.includes(event.label?.name)) ||
-        ['head_ref_force_pushed', 'base_ref_changed'].includes(event.event)
+export function workflowFiles(files) {
+  return files
+    .filter((file) =>
+      [file.filename, file.previous_filename].some((path) => path && WORKFLOW_FILE.test(path))
     )
-    .map((event) => event.created_at);
-  return Math.max(...[...pushes, ...changes, floor].map((value) => Date.parse(value)));
+    .map((file) => file.filename);
 }
 
 /**
- * The PR run's label-at-head verdict: the labels it can see must cover the head,
- * and then main's `security-review` must say `success` in a status written after
- * {@link verdictDue}. A stale or pending status is polled, never judged on; when
- * the bound runs out it refuses. A status is read for this exact SHA only.
- */
-async function judgeFreshReview(api, sha, input, deep, wait, lastRequired) {
-  const verdict = labelsAfterRequired(input, deep, lastRequired);
-  if (!verdict.passed) return verdict;
-  const due = verdictDue(input, wait.eventTime);
-  if (Number.isNaN(due))
-    return { passed: false, reason: `cannot read when ${sha}'s labels or push last changed` };
-  for (let poll = 1; ; poll += 1) {
-    const review = latestReview(await api.statuses(sha));
-    // One line per read, so a job log shows whether the wait ran and how long.
-    console.log(
-      `security-review poll ${poll}: ${review ? `${review.state} at ${review.created_at}` : 'no status'}; needs a finished status newer than ${new Date(due).toISOString()}`
-    );
-    if (review && review.state !== 'pending' && Date.parse(review.created_at) > due)
-      return review.state === 'success'
-        ? verdict
-        : { passed: false, reason: `security-review is ${review.state}` };
-    if (!(wait.now() + wait.intervalMs <= wait.deadline))
-      return {
-        passed: false,
-        reason: `security-review verdict not yet written for this head (none newer than ${new Date(due).toISOString()}); run security-review-initialize for this PR (gh workflow run security-review-initialize.yml -f pr=<number> -f sha=<head sha>), then security-gate`,
-      };
-    await wait.sleep(wait.intervalMs);
-  }
-}
-
-function labelsAfterRequired(input, deep, lastRequired) {
-  let verdict = labelAtHead(input);
-  if (!verdict.passed) return verdict;
-  verdict = labelAtHead({ ...input, after: [lastRequired.at] });
-  if (!verdict.passed)
-    return {
-      passed: false,
-      reason: `${REVIEW_LABEL} went on before the last required check (${lastRequired.name}) finished; remove it and add it again`,
-    };
-  if (!deep) return verdict;
-  verdict = labelNewerThanHead({ ...input, name: DEEP_LABEL });
-  if (!verdict.passed) return verdict;
-  verdict = labelNewerThanHead({
-    ...input,
-    name: DEEP_LABEL,
-    after: [lastRequired.at],
-  });
-  if (!verdict.passed)
-    return {
-      passed: false,
-      reason: `${DEEP_LABEL} went on before the last required check (${lastRequired.name}) finished; remove it and add it again`,
-    };
-  return verdict;
-}
-
-async function requiredAtHead(api, sha, statuses) {
-  const rulesets = await api.rulesets();
-  if (!Array.isArray(rulesets)) throw new Error('Incomplete ruleset list');
-  const matches = rulesets.filter((ruleset) => ruleset?.name === REQUIRED_RULESET_NAME);
-  if (matches.length !== 1)
-    throw new Error(
-      `${matches.length ? 'More than one' : 'No'} ruleset named ${REQUIRED_RULESET_NAME}`
-    );
-  const ruleset = await api.ruleset(matches[0].id);
-  if (!Array.isArray(ruleset?.rules)) throw new Error('Incomplete required ruleset');
-  const contexts = [];
-  for (const rule of ruleset.rules.filter(
-    (candidate) => candidate?.type === 'required_status_checks'
-  )) {
-    const checks = rule.parameters?.required_status_checks;
-    if (!Array.isArray(checks)) throw new Error('Incomplete required status checks');
-    for (const check of checks) {
-      if (typeof check?.context !== 'string' || !check.context)
-        throw new Error('Incomplete required status check');
-      contexts.push(check.context);
-    }
-  }
-  if (!contexts.length) throw new Error(`No required checks in ${REQUIRED_RULESET_NAME}`);
-  return lastRequiredCheck({
-    contexts: [...new Set(contexts)],
-    checkRuns: await api.checkRuns(sha),
-    statuses,
-    sha,
-  });
-}
-
-/** A Security label put on after the PR merged, which reviewed nothing. `null` if none. */
-function labelAfterMerge(pr, timeline) {
-  if (!pr.merged_at) return null;
-  const merged = Date.parse(pr.merged_at);
-  const late = timeline.find(
-    (event) =>
-      event.event === 'labeled' &&
-      [REVIEW_LABEL, DEEP_LABEL].includes(event.label?.name) &&
-      !(Date.parse(event.created_at) <= merged)
-  );
-  return late ? `${late.label.name} was added after the merge` : null;
-}
-
-/**
- * Label-at-head for a sensitive diff while no App is set; App mode everywhere else.
- * A diff on a P0 identity path (`deep`) also needs {@link DEEP_LABEL} at the head.
- * With `waitForReview`, an open PR that is only waiting for its labels passes as
- * `{ passed: true, waiting }`, and one into main whose labels cover it waits for
- * main's fresh verdict (`wait`, see {@link VERDICT_POLL}). A PR into any other base
- * gets no verdict to wait for and keeps the old lines; the merge queue never sets it,
- * and with no App set the queue does not call this at all (`queuedSignoff`).
- */
-async function verifyApproval(
-  api,
-  number,
-  sha,
-  review,
-  sensitive,
-  botUserId,
-  deep = false,
-  waitForReview = false,
-  wait = undefined,
-  statuses = [],
-  requireFreshChecks = true
-) {
-  if (!sensitive || approvalMode(botUserId) !== 'label-at-head') {
-    const passed = hasApproval(review, sensitive, botUserId);
-    return { passed, reason: 'security-review pending' };
-  }
-  const timeline = await api.timeline(number);
-  const pr = await api.pr(number);
-  const activity = await api.activity(pr.head.ref);
-  const input = { sha, ref: pr.head.ref, labels: pr.labels ?? [], timeline, activity };
-  const late = labelAfterMerge(pr, timeline);
-  if (late) return { passed: false, reason: late };
-  const waiting = waitForReview && awaitingReview(pr, input, deep);
-  if (waiting) return { passed: true, waiting };
-  const lastRequired = requireFreshChecks ? await requiredAtHead(api, sha, statuses) : undefined;
-  if (lastRequired && !lastRequired.passed) return lastRequired;
-  if (waitForReview && pr.base?.ref === VERDICT_BASE)
-    return judgeFreshReview(api, sha, input, deep, wait, lastRequired);
-  // A PR into another base (and the queue in App mode) judges the status it reads,
-  // unchanged by DOR-3710. The queue with no App set never gets here: it takes
-  // pr-gates' sign-off instead (`queuedSignoff`, DOR-5119).
-  // The initializer's pending is every sensitive head's start; a refusal still refuses.
-  if (review && review.state !== 'pending' && review.state !== 'success')
-    return { passed: false, reason: `security-review is ${review.state}` };
-  if (!lastRequired) {
-    const verdict = labelAtHead(input);
-    if (!verdict.passed || !deep) return verdict;
-    return labelNewerThanHead({ ...input, name: DEEP_LABEL });
-  }
-  return labelsAfterRequired(input, deep, lastRequired);
-}
-
-/** pr-gates' own decision script, from the same (base) checkout as this file. */
-const PR_GATES_CHECK = fileURLToPath(new URL('../../scripts/pr-gates-check.sh', import.meta.url));
-
-/**
- * Security's sign-off for one queued PR at its exact head, by the rule `pr-gates`
- * applies when the PR enters the queue (DOR-5119): Security's signed review marker for
- * that head, verified against main's key, or the cloud Security lens's passing verdict
- * on it (a signed review only, for an outside contribution to workflows or scripts).
- * One decision, `scripts/pr-gates-check.sh signoff`, so the queue never asks for more
- * or less than the queue's door did. Exit 0 is a pass, 1 a refusal with its reason;
- * anything else, or a malformed argument, throws, so the queue fails closed.
+ * The files a PR touches that decide what counts as a security path ({@link
+ * JUDGE_FILE}), either side of a rename.
  *
- * @param {number} number - The queued PR.
- * @param {string} sha - Its head as the queue entry pinned it.
- * @param {typeof execFile} [run] - Replaced in tests.
- * @returns {Promise<{ passed: boolean, reason: string }>}
+ * @param {{filename: string, previous_filename?: string}[]} files The PR's changed files.
+ * @returns {string[]} The current names of those files.
  */
-export function prGatesSignoff(number, sha, run = execFile) {
-  if (!Number.isSafeInteger(number) || number < 1) throw new Error(`Bad PR number ${number}`);
-  if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error(`Bad head ${sha}`);
-  return new Promise((resolve, reject) => {
-    run(
-      'bash',
-      [PR_GATES_CHECK, 'signoff', String(number), sha],
-      { env: process.env, timeout: 60_000, maxBuffer: 1 << 20 },
-      (error, stdout, stderr) => {
-        const said = `${stdout ?? ''}\n${stderr ?? ''}`
-          .split('\n')
-          .filter((line) => line.startsWith('SIGNOFF '))
-          .at(-1);
-        console.log(`pr-gates-check signoff #${number} ${sha}: ${said ?? '(no verdict line)'}`);
-        if (!error && said?.startsWith('SIGNOFF pass:')) resolve({ passed: true, reason: said });
-        else if (error?.code === 1 && said?.startsWith('SIGNOFF none:'))
-          resolve({ passed: false, reason: said.slice('SIGNOFF none: '.length) });
-        else
-          reject(
-            new Error(
-              `PR #${number}: could not decide Security's sign-off at ${sha} (${error?.code ?? 'no verdict'}): ${`${stderr ?? ''}`.trim().split('\n').at(-1) ?? ''}`
-            )
-          );
-      }
-    );
-  });
-}
-
-/**
- * A queued PR on a security path while no App is set: `hold` still refuses (it only
- * ever refuses more), then the sign-off `pr-gates` checks at entry decides. The
- * `security-reviewed` label is not read here; a label proves nothing about who put it on.
- */
-async function queuedSignoff(pr, number, sha, signoff) {
-  if ((pr.labels ?? []).some((label) => label?.name === HOLD_LABEL))
-    return { passed: false, reason: `the ${HOLD_LABEL} label is on` };
-  return signoff(number, sha);
-}
-
-/** Whether a diff touches a P0 identity path. No list refuses, never reads as none. */
-function touchesDeep(files, deepPattern) {
-  if (!deepPattern) throw new Error('Security deep-review path list missing');
-  return touchesSecurity(files, deepPattern);
+export function judgeFiles(files) {
+  return files
+    .filter((file) =>
+      [file.filename, file.previous_filename].some((path) => path && JUDGE_FILE.test(path))
+    )
+    .map((file) => file.filename);
 }
 
 function validateFiles(files) {
@@ -550,113 +234,15 @@ function validateFiles(files) {
 }
 
 /**
- * A PR's whole changed-file list, refusing a truncated or malformed one.
+ * Whether a queued entry's own diff, compared between its pinned base and head,
+ * touches `pattern`. Any incomplete or unreadable file list refuses (throws).
  *
- * @param {object} api The GitHub client.
- * @param {number} number The PR number.
- * @param {{changed_files: number}} pr The PR, for its file count.
- * @param {string} pattern The security path list; a missing one refuses.
+ * @param {object} api A client from {@link githubApi}.
+ * @param {string} base The entry's base commit.
+ * @param {string} sha The entry's head commit.
+ * @param {string} pattern The path pattern to match.
+ * @returns {Promise<boolean>} Whether the diff touches the pattern.
  */
-export async function prFiles(api, number, pr, pattern) {
-  if (!pattern) throw new Error('Security path list missing');
-  const files = await api.files(number);
-  // The files endpoint is capped at 3,000; never classify a truncated diff as safe.
-  if (
-    !Number.isSafeInteger(pr.changed_files) ||
-    pr.changed_files < 0 ||
-    pr.changed_files >= 3000 ||
-    validateFiles(files).length !== pr.changed_files
-  )
-    throw new Error('Incomplete PR file list');
-  return files;
-}
-
-/** How many times a PR run starts over when its base moves under it. */
-const BASE_MOVE_RUNS = 3;
-
-/**
- * The PR verifier, and the initializer's write. A base that moves mid-run, as a
- * stacked layer's does whenever its parent is pushed, starts the run over on the
- * current base (DOR-3680); a head that moves still refuses.
- *
- * @param {object} api The GitHub client.
- * @param {object} event The `pull_request` or `pull_request_target` event.
- * @param {string} pattern The security path list.
- * @param {object} [options] `write`, `requireApproval`, `botUserId`, `deepPattern`, and
- *   `poll` to override {@link VERDICT_POLL}.
- */
-export async function checkPullRequest(api, event, pattern, options = {}) {
-  // One deadline for every run below, so restarts never stack their waits.
-  const wait = { ...VERDICT_POLL, ...options.poll, eventTime: event.pull_request.updated_at };
-  wait.deadline = wait.now() + wait.timeoutMs;
-  for (let run = 1; ; run += 1) {
-    const result = await checkPullRequestOnce(api, event, pattern, { ...options, wait });
-    if (!result.baseMoved) return result.said;
-    if (run === BASE_MOVE_RUNS)
-      throw new Error(`PR #${event.pull_request.number} base kept moving; rerun security-gate`);
-  }
-}
-
-async function checkPullRequestOnce(
-  api,
-  event,
-  pattern,
-  { write = false, requireApproval = true, botUserId, deepPattern, wait }
-) {
-  const number = event.pull_request.number;
-  const sha = event.pull_request.head.sha;
-  const pr = await api.pr(number);
-  if (pr.head.sha !== sha) throw new Error(`PR #${number} head moved`);
-  const files = await prFiles(api, number, pr, pattern);
-  const sensitive = touchesSecurity(files, pattern);
-  const statuses = await api.statuses(sha);
-  let review = latestReview(statuses);
-  if (write && (!sensitive || !hasApproval(review, sensitive, botUserId))) {
-    const state = sensitive ? 'pending' : 'success';
-    if (
-      review?.state !== state ||
-      (!sensitive &&
-        (review?.description !== 'no security paths' ||
-          review?.creator?.login !== 'github-actions[bot]'))
-    ) {
-      review = await api.setStatus(sha, state, sensitive ? NOT_REQUIRED : 'no security paths');
-    }
-  }
-  if (write) audit(number, sha, review);
-  // Only ABSENT status permits computed clearance. Never bypass an explicit
-  // pending/failure (or reused automatic approval on a now-sensitive diff).
-  const computed = !write && !review && !sensitive;
-  const verdict =
-    requireApproval && !computed
-      ? await verifyApproval(
-          api,
-          number,
-          sha,
-          review,
-          sensitive,
-          botUserId,
-          sensitive && touchesDeep(files, deepPattern),
-          true,
-          wait,
-          statuses
-        )
-      : { passed: true };
-  const current = await api.pr(number);
-  if (current.head.sha !== sha) throw new Error(`PR #${number} head moved`);
-  // The files and the verdict were read against the old base: judge the new one.
-  if (current.base.ref !== pr.base.ref || current.base.sha !== pr.base.sha)
-    return { baseMoved: true };
-  if (!verdict.passed)
-    throw new Error(
-      `PR #${number}: ${verdict.reason} on ${sha}; security-review is not required (pr-gates decides the merge), so this refuses only the label state`
-    );
-  if (verdict.waiting)
-    return {
-      said: `${WAITING_PREFIX} ${verdict.waiting} on ${sha}. Not an approval; nobody needs to wait for a label`,
-    };
-  return { said: computed ? 'no security paths (computed)' : 'Security status verified' };
-}
-
 export async function queuedSensitiveDiff(api, base, sha, pattern) {
   return touchesSecurity(await queuedFiles(api, base, sha, pattern), pattern);
 }
@@ -739,124 +325,13 @@ async function queuedCommitFiles(api, base, sha, compared) {
 }
 
 /**
- * Who set the `security-review` status on this head, for the record: one line in
- * the job log, never a PR comment. The per-head comment ("security-review =
- * pending") read as a wait, and agents put `hold` on PRs "waiting on Security"
- * that `pr-gates` already judged (Dec 16: 70 of 109 post-open signs, Dec 2-16).
- * Nothing reads the old `<!-- security-gate:` marker; the status itself keeps its
- * creator and id in the API.
+ * Minimal read-only GitHub client. Follows every page; API errors never become
+ * empty results. The one POST is the GraphQL merge-queue read.
+ *
+ * @param {string} repository `owner/name`.
+ * @param {string} token A token that can read the repository.
+ * @param {string} [apiUrl] The API root.
  */
-function audit(number, sha, review) {
-  // The creator is the status author, NOT the person who triggered this run.
-  console.log(
-    `security-gate audit: PR #${number} ${CONTEXT} = ${review?.state ?? 'missing'} on ${sha}, set by ${review?.creator?.login ?? 'unknown'}, status id ${review?.id ?? 'unknown'}`
-  );
-}
-
-/**
- * How long a merge-group run re-reads the queue for its own commit (DOR-3564).
- * A group stacked on another entry's group starts its run before GitHub fills
- * in its entry's `headCommit`: 20-30s after creation the walk found nothing and
- * the gate refused a group that had done nothing wrong. Only that one miss is
- * re-read; every other refusal stands, and when the time runs out it still fails
- * closed with the same message. 60s keeps the run well inside the job's limit.
- */
-export const QUEUE_POLL = {
-  intervalMs: 5000,
-  timeoutMs: 60_000,
-  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-  now: () => Date.now(),
-};
-
-/** Resolve the group's entries, re-reading the queue only while its commit is not in it yet. */
-async function resolveGroup(api, group, poll) {
-  const deadline = poll.now() + poll.timeoutMs;
-  for (;;) {
-    try {
-      return groupMembers(await api.queue(group.base_ref), group);
-    } catch (error) {
-      const notYet = /^Cannot resolve queued commit /.test(error.message);
-      if (!notYet || !(poll.now() + poll.intervalMs <= deadline)) throw error;
-      // One line per read, so a job log shows whether the re-read ran and how long.
-      console.log(`${error.message}; reading the merge queue again in ${poll.intervalMs / 1000}s`);
-      await poll.sleep(poll.intervalMs);
-    }
-  }
-}
-
-export async function checkMergeGroup(api, event, pattern, botUserId, deepPattern, options = {}) {
-  const group = event.merge_group;
-  const members = await resolveGroup(api, group, { ...QUEUE_POLL, ...options.poll });
-  // The walk starts at the event's head and ends at its base. Every SHA judged
-  // below is bound to those two, never taken from queue state alone.
-  if (
-    members.at(-1).headCommit.oid !== group.head_sha ||
-    members[0].baseCommit.oid !== group.base_sha
-  )
-    throw new Error('Merge group does not match its event');
-  const results = [];
-  for (const entry of members) {
-    const { number, headRefOid: sha } = entry.pullRequest;
-    const pr = await api.pr(number);
-    if (pr.base.ref !== group.base_ref.replace(/^refs\/heads\//, ''))
-      throw new Error(`PR #${number} base moved`);
-    // Never borrow the current PR's files for the queued commit. Both SHA
-    // arguments are pinned by the merge-group event/entry snapshot.
-    const files = await queuedFiles(api, entry.baseCommit.oid, entry.headCommit.oid, pattern);
-    const sensitive = touchesSecurity(files, pattern);
-    const statuses = await api.statuses(sha);
-    const review = latestReview(statuses);
-    const computed = !review && !sensitive;
-    // No App set: the queue asks what `pr-gates` asked at entry (DOR-5119), per PR, at
-    // that PR's own pinned head, so a batch never borrows another entry's sign-off.
-    const signedOff = sensitive && approvalMode(botUserId) === 'label-at-head';
-    // A missing P0 list still refuses here, as it always has: config that cannot be read
-    // never reads as none, even where the queue no longer needs the list to decide.
-    const deep = sensitive && touchesDeep(files, deepPattern);
-    const verdict = computed
-      ? { passed: true }
-      : signedOff
-        ? await queuedSignoff(pr, number, sha, options.signoff ?? prGatesSignoff)
-        : await verifyApproval(
-            api,
-            number,
-            sha,
-            review,
-            sensitive,
-            botUserId,
-            deep,
-            false,
-            undefined,
-            statuses,
-            options.requiredChecks !== false
-          );
-    if (!verdict.passed)
-      throw new Error(
-        signedOff
-          ? `PR #${number}: no Security sign-off at ${sha} (${verdict.reason})`
-          : `PR #${number}: no security-review success on ${sha}; pending Security approval (${verdict.reason})`
-      );
-    const current = await api.pr(number);
-    if (pr.head.sha !== sha || current.head.sha !== sha)
-      throw new Error(`PR #${number} head moved`);
-    if (current.base.ref !== pr.base.ref || current.base.sha !== pr.base.sha)
-      throw new Error(`PR #${number} base moved`);
-    results.push(
-      `PR #${number}: ${computed ? 'no security paths (computed)' : signedOff ? `Security sign-off verified (${verdict.reason})` : 'Security status verified'}`
-    );
-  }
-  // The merge-queue run re-judges every queued PR, so a required check re-run
-  // after the label refuses here until the PR is re-labelled. A check_suite
-  // trigger cannot enforce that: GitHub does not start workflows for check
-  // suites that GitHub Actions created.
-  // A push can dequeue/rebuild an entry while statuses are being read.
-  const current = groupMembers(await api.queue(group.base_ref), group);
-  if (JSON.stringify(current) !== JSON.stringify(members))
-    throw new Error('Merge queue changed during security review');
-  return results.join('\n');
-}
-
-/** Minimal GitHub client. Follow every page; API errors never become empty results. */
 export function githubApi(repository, token, apiUrl = 'https://api.github.com') {
   const root = `${apiUrl}/repos/${repository}`;
   async function request(url, body) {
@@ -875,7 +350,7 @@ export function githubApi(repository, token, apiUrl = 'https://api.github.com') 
       next: /<([^>]+)>; rel="next"/.exec(response.headers.get('link') ?? '')?.[1],
     };
   }
-  async function pages(path, key) {
+  async function pages(path) {
     const values = [];
     const seen = new Set();
     let url = `${root}${path}${path.includes('?') ? '&' : '?'}per_page=100`;
@@ -883,7 +358,7 @@ export function githubApi(repository, token, apiUrl = 'https://api.github.com') 
       if (seen.has(url)) throw new Error('Repeated pagination cursor');
       seen.add(url);
       const result = await request(url);
-      const page = key ? result.data?.[key] : result.data;
+      const page = result.data;
       if (!Array.isArray(page)) throw new Error('Incomplete GitHub list response');
       values.push(...page);
       url = result.next;
@@ -892,7 +367,6 @@ export function githubApi(repository, token, apiUrl = 'https://api.github.com') 
   }
   return {
     pr: async (number) => (await request(`${root}/pulls/${number}`)).data,
-    files: (number) => pages(`/pulls/${number}/files`),
     compare: async (base, sha) =>
       (
         await request(
@@ -906,14 +380,6 @@ export function githubApi(repository, token, apiUrl = 'https://api.github.com') 
           `${root}/commits/${encodeURIComponent(sha)}?per_page=100&page=${encodeURIComponent(page)}`
         )
       ).data,
-    statuses: (sha) => pages(`/commits/${sha}/statuses`),
-    // Every attempt, not only the newest: lastRequiredCheck dates a check by when it turned green.
-    checkRuns: (sha) =>
-      pages(`/commits/${encodeURIComponent(sha)}/check-runs?filter=all`, 'check_runs'),
-    rulesets: () => pages('/rulesets'),
-    ruleset: async (id) => (await request(`${root}/rulesets/${encodeURIComponent(id)}`)).data,
-    setStatus: async (sha, state, description) =>
-      (await request(`${root}/statuses/${sha}`, { context: CONTEXT, state, description })).data,
     timeline: (number) => pages(`/issues/${number}/timeline`),
     commit: async (sha) => (await request(`${root}/commits/${encodeURIComponent(sha)}`)).data,
     // Not a bare list, so not `pages`. One page of 100; a longer list refuses.
@@ -926,7 +392,6 @@ export function githubApi(repository, token, apiUrl = 'https://api.github.com') 
       return data.check_suites;
     },
     activity: (ref) => pages(`/activity?ref=${encodeURIComponent(ref)}`),
-    // No comment reads or writes (Dec 16): the gate posts nothing on a PR.
     async queue(baseRef) {
       const [owner, name] = repository.split('/');
       const entries = [];
@@ -953,71 +418,4 @@ export function githubApi(repository, token, apiUrl = 'https://api.github.com') 
       return entries;
     },
   };
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  let waiting;
-  try {
-    const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
-    const api = githubApi(
-      process.env.GITHUB_REPOSITORY,
-      process.env.GH_TOKEN,
-      process.env.GITHUB_API_URL
-    );
-    if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
-      const said = await checkPullRequest(
-        api,
-        event,
-        pathPatternOf(process.env.SECURITY_PATH_PATTERN),
-        {
-          botUserId: process.env.SECURITY_APPROVAL_BOT_USER_ID,
-          deepPattern: process.env.SECURITY_DEEP_PATH_PATTERN,
-        }
-      );
-      console.log(said);
-      // A waiting run succeeds, so say so where people look: an annotation on the
-      // run and a line in its summary. It approves nothing (DOR-4459).
-      if (said.startsWith(WAITING_PREFIX)) {
-        waiting = said;
-        console.log(
-          // A property value may not hold `:` or `,` unescaped, so not NOT_REQUIRED itself.
-          `::notice title=security-review is not required; pr-gates decides the merge::${said}`
-        );
-      }
-    } else if (process.env.GITHUB_EVENT_NAME === 'pull_request_target') {
-      // The base-copy writer is security-verdict.mjs, in its own workflow and
-      // identity; this verifier never writes.
-      throw new Error('pull_request_target runs security-verdict.mjs, not the verifier');
-    } else if (process.env.GITHUB_EVENT_NAME === 'merge_group') {
-      console.log(
-        await checkMergeGroup(
-          api,
-          event,
-          pathPatternOf(process.env.SECURITY_PATH_PATTERN),
-          process.env.SECURITY_APPROVAL_BOT_USER_ID,
-          process.env.SECURITY_DEEP_PATH_PATTERN
-        )
-      );
-    } else {
-      throw new Error('Unsupported security gate event');
-    }
-    console.log(
-      waiting
-        ? 'Security gate: not required, pr-gates decides; this is not an approval'
-        : 'Security gate passed'
-    );
-  } catch (error) {
-    console.error(error.message);
-    process.exitCode = 1;
-  }
-  // The verifier's env names the mode; the initializer has no bot id here and writes no summary.
-  if (process.env.GITHUB_STEP_SUMMARY && process.env.SECURITY_APPROVAL_BOT_USER_ID) {
-    const mode = approvalMode(process.env.SECURITY_APPROVAL_BOT_USER_ID);
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `Security gate mode: **${mode}**\n`);
-    if (waiting)
-      appendFileSync(
-        process.env.GITHUB_STEP_SUMMARY,
-        `\n**${NOT_REQUIRED}.** ${waiting}. Nobody needs to wait for a label; this run approves nothing.\n`
-      );
-  }
 }

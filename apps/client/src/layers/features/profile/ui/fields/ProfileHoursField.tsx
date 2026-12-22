@@ -182,7 +182,7 @@ export function ProfileHoursField() {
                 Time zone
               </label>
               <Select value={draft.timezone} onValueChange={(value) => edit({ timezone: value })}>
-                <SelectTrigger id="profile-timezone" className="h-8 text-sm" responsive={false}>
+                <SelectTrigger id="profile-timezone" className="h-8 text-sm" density="compact">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

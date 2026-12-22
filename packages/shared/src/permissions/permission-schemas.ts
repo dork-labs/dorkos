@@ -22,6 +22,8 @@ import {
   RENAMED_PERMISSION_ACTIONS,
   renameRetiredActionIds,
 } from './permission-ids.js';
+import { TrustedSourceSchema } from './trusted-source-shape.js';
+import { OUTSIDE_TEXT_STOPS } from './outside-text.js';
 
 extendZodWithOpenApiOnce();
 
@@ -77,6 +79,9 @@ export const PermissionOverridesSchema = z
 /** The changes a person made on top of the preset, per area and per action. */
 export type PermissionOverrides = z.infer<typeof PermissionOverridesSchema>;
 
+/** An "Outside text" stop (spec `fewer-asks` §7.1). */
+export const OutsideTextStopSchema = z.enum(OUTSIDE_TEXT_STOPS).openapi('OutsideTextStop');
+
 /** The per-agent trust stop, the "Files & commands" row. */
 export const PermissionStopSchema = z.enum(PERMISSION_STOPS).openapi('PermissionStop');
 
@@ -92,6 +97,11 @@ export const AgentPermissionsSchema = z
     actions: z.record(PermissionActionIdSchema, PermissionStateSchema).optional(),
     /** Per-agent trust stop, the "Files & commands" row. Absent = inherit. */
     filesAndCommands: PermissionStopSchema.optional(),
+    /**
+     * Per-agent "Outside text" stop (spec `fewer-asks` §7.1). Absent = inherit. Read through the
+     * person-set floor, so the agent's own file can only tighten it.
+     */
+    outsideText: OutsideTextStopSchema.optional(),
   })
   .openapi('AgentPermissions');
 
@@ -209,6 +219,17 @@ export const PermissionChangeKeySchema = z.discriminatedUnion('kind', [
     /** What the person calls the account, for the history's sentence. */
     accountName: z.string(),
   }),
+  /**
+   * One trusted source (spec `fewer-asks` §7.2): `before` and `after` are `'trusted'` (on the
+   * list) or `null` (not on it). The entry is kept whole, so the Undo of a removal puts the same
+   * entry back.
+   */
+  z.object({ kind: z.literal('trusted-source'), entry: TrustedSourceSchema }),
+  /**
+   * The "Outside text" stop (spec `fewer-asks` §7.1), for everyone or one agent: `before` and
+   * `after` are stops, `null` for an agent's inherited one.
+   */
+  z.object({ kind: z.literal('outside-text') }),
 ]);
 
 /** One change inside a `permission.changed` event. */

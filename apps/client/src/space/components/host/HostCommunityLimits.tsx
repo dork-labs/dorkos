@@ -135,7 +135,7 @@ export function HostCommunityLimits({ communityId, name }: { communityId: string
           <p className="small muted">
             A lower limit removes nothing. It only stops new members or files once it is reached.
           </p>
-          <Button type="submit" variant="outline" disabled={busy}>
+          <Button type="submit" variant="secondary" disabled={busy}>
             Save limits
           </Button>
           <span className="small ml-2" aria-live="polite">

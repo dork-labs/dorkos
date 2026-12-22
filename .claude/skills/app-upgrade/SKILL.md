@@ -307,7 +307,7 @@ gh run view <run-id> --log-failed | grep -E '##\[error\]|ERR_PNPM|error TS' | he
 
 | Signature                                                                  | Diagnosis                                                                                                                                                                                                                                                                                     |
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ERR_PNPM_LOCKFILE_CONFIG_MISMATCH` on every job                           | Dependabot dropped the overrides block and `dependabot-lockfile-repair.yml` has not run (or failed). Check for the `chore: repair pnpm-lock.yaml for Dependabot` commit; if it is missing, Lane 6 owns the workflow question, and this lane repairs by `pnpm install` on the takeover branch. |
+| `ERR_PNPM_LOCKFILE_CONFIG_MISMATCH` on every job                           | Dependabot dropped the overrides block and `ci-dependabot-lockfile-repair.yml` has not run (or failed). Check for the `chore: repair pnpm-lock.yaml for Dependabot` commit; if it is missing, Lane 6 owns the workflow question, and this lane repairs by `pnpm install` on the takeover branch. |
 | A bumped spec in the diff, but the lockfile still resolves the old version | **Override masking.** A dedupe override pins the package (e.g. `lucide-react`). Move the override with the bump — same version, same commit — or the manifest lies.                                                                                                                           |
 | A wall of type errors in one package that names neither bumped package     | **Duplicated peer instance.** Two resolved copies of one transitive dep (the `better-auth` / `jose` shape). Find the fork in the lockfile before reading a single type error.                                                                                                                 |
 | Errors inside a file that imports a bumped package                         | That package changed its types. Either fix the call sites (if a sibling already did — check `main` for a fix PR in flight) or hold the package.                                                                                                                                               |
@@ -523,7 +523,7 @@ The evidence bar for a dismissal is a line of code, quoted in the dismissal
 comment. "Probably fine" is a ticket.
 
 Alerts whose `most_recent_instance` points at a line that no longer exists on
-`main` resolve themselves at the next scan (`codeql.yml`, Mondays 06:30 UTC)
+`main` resolve themselves at the next scan (`security-codeql.yml`, Mondays 06:30 UTC)
 — list them as "stale, will self-close" and do nothing.
 
 ---
@@ -546,7 +546,7 @@ Read each failed run's log and classify:
 
 For each open Dependabot PR that touched `pnpm-lock.yaml`, the commit
 `chore: repair pnpm-lock.yaml for Dependabot` must be present. If it is not
-and `dependabot-lockfile-repair` failed (it cannot mint its `dorkos-merge-tail`
+and `ci-dependabot-lockfile-repair` failed (it cannot mint its `dorkos-merge-tail`
 app token when the `MERGE_TAIL_APP_CLIENT_ID` or `MERGE_TAIL_APP_PRIVATE_KEY`
 secret is missing or wrong), that is a headline + notification: every
 Dependabot PR will be red until a person fixes the secret.
@@ -583,7 +583,7 @@ scripts/open-pr.sh --title "<subject of the first commit>" --body-file <body-fil
 ```
 
 `scripts/open-pr.sh` picks the review depth from the diff. `package.json` and
-`pnpm-lock.yaml` are Security paths (`security-gate.yml`), so a dependency PR
+`pnpm-lock.yaml` are Security paths (`.github/scripts/fixtures/security-path-pattern.regex`), so a dependency PR
 gets `review:deep` and merges only after `pr-gates` passes: the cloud Security
 lens's verdict, or Security's signed review for a Dependabot PR. Dependency PRs are
 not user-facing, so add `skip-changelog` with `--extra-label`; a `fix/codeql-`

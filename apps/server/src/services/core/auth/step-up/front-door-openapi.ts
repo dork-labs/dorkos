@@ -40,6 +40,8 @@ export const HELD_WRITES = new Set([
   // replacing an MCP server every agent gets, DOR-4978): their 428 is added here too.
   'put /api/heartbeats/triage-credits',
   'post /api/mcp-servers',
+  // A person's undo of a package update (DOR-4852).
+  'post /api/marketplace/packages/{name}/reversal',
   'put /api/mcp-servers/{name}',
   // Letting more agents run one of them holds mid-write (`routes/mcp-servers.ts`).
   'patch /api/mcp-servers/{name}',
@@ -47,6 +49,8 @@ export const HELD_WRITES = new Set([
   'post /api/telemetry-destinations',
   'patch /api/telemetry-destinations/{id}',
   'put /api/telemetry-destinations/built-in',
+  // Turning a stored "no" to linking usage data back on (DOR-5723).
+  'put /api/telemetry-account-link',
   // Making a program, and giving one more (DOR-5313).
   'post /api/programs',
   'patch /api/programs/{programId}',
@@ -84,6 +88,11 @@ export const HELD_WRITES = new Set([
   'patch /api/permissions/defaults',
   'patch /api/agents/{agentId}/permissions',
   'post /api/permissions/history/{eventId}/reversal',
+  // Trusting a source; removing one answers at once.
+  'post /api/permissions/trusted-sources',
+  // A looser Outside text stop; a stricter one answers at once.
+  'put /api/permissions/outside-text',
+  'put /api/agents/{agentId}/permissions/outside-text',
   'put /api/extensions/{id}/enabled',
   // Raising or removing the limit; lowering it answers at once.
   'put /api/community-connections/{ref}/teammate-spend',
@@ -118,6 +127,7 @@ export const HELD_WRITES = new Set([
   'post /api/workspaces',
   'delete /api/workspaces/{id}',
   'post /api/tasks/{id}/approve-file',
+  'post /api/tasks/{id}/connector-reads',
   'post /api/tasks/{id}/undo-agent-mode',
   'post /api/runtimes/opencode/openrouter/key',
   'post /api/runtimes/opencode/openrouter/oauth-flows',

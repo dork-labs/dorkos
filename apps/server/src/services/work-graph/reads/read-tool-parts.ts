@@ -37,10 +37,11 @@ export interface WorkGraphReadPorts {
   readable: (reader: AuditReader, chatIds: readonly string[]) => ReadonlySet<string>;
   /** A chat's title, or null. */
   titleOf: (chatId: string) => Promise<string | null>;
-  /** Whether a chat holds outside words a title of it may quote (DOR-3969). */
-  holdsOutsideText: (chatId: string) => boolean;
-  /** Mark the calling turn as one that read outside words, from a chat. */
-  markOutside: (context: CapabilityInvocationContext) => void;
+  /**
+   * Pass on to the calling turn where the words of these chats came from, since a title shown may
+   * quote them (DOR-3969, spec `fewer-asks` §8.2.1): nothing for chats of the team's words alone.
+   */
+  markTitleSources: (context: CapabilityInvocationContext, chatIds: readonly string[]) => void;
   /**
    * Whether the call is the owner's own: only `request.personOnRestPath` (a
    * person's read on the capability's REST path, with no program credential)

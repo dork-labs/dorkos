@@ -53,6 +53,7 @@ import {
   reportStartLifecycle,
   type InstallChannel,
 } from './lifecycle-events.js';
+import { configuredRuntimes } from './configured-runtimes.js';
 import { reportCliChoice, usageAnsweredOn } from './telemetry-choice.js';
 import { isUsageReporterActive, reportUsageEvent } from './usage-reporter.js';
 import { buildWorkspaceSnapshot, type ReadWorkspaceCounts } from './workspace-snapshot.js';
@@ -94,6 +95,11 @@ export interface InstallFunnelOptions {
   installChannel?: InstallChannel;
   /** Whether this build asked for an explicit sharing choice. Defaults to no. */
   regionGated?: () => boolean;
+  /**
+   * Whether DorkOS's engine counts as on, by local state only (`doeCountsAsOn`
+   * in the runtime's folder). Read at each send. Defaults to no.
+   */
+  doeOn?: () => boolean;
 }
 
 /** When the first run ended (finished or dismissed), or `null` while it is still open. */
@@ -115,8 +121,8 @@ function onboardingFacts(onboarding: UserConfig['onboarding']) {
   };
 }
 
-/** Read the region-gated flag; a reader that is missing or throws counts as no. */
-function readRegionGated(read: (() => boolean) | undefined): boolean {
+/** Read a yes/no option; a reader that is missing or throws counts as no. */
+function readFlag(read: (() => boolean) | undefined): boolean {
   try {
     return read?.() === true;
   } catch {
@@ -148,8 +154,7 @@ export function startInstallFunnel(options: InstallFunnelOptions): () => void {
     event: 'app_started',
     properties: {
       os: `${process.platform}-${process.arch}`,
-      runtimesConfigured:
-        1 + (runtimes.codex.enabled ? 1 : 0) + (runtimes.opencode.enabled ? 1 : 0),
+      runtimesConfigured: configuredRuntimes(runtimes, readFlag(options.doeOn)).length,
     },
   });
 
@@ -163,7 +168,7 @@ export function startInstallFunnel(options: InstallFunnelOptions): () => void {
   reportCliChoice(
     options.dorkHome,
     usageAnsweredOn(config.get('telemetry')),
-    readRegionGated(options.regionGated)
+    readFlag(options.regionGated)
   );
 
   // Upgrade guard: no state yet, and the first run ended outside the window.
@@ -219,9 +224,13 @@ export function startInstallFunnel(options: InstallFunnelOptions): () => void {
       const properties = buildWorkspaceSnapshot(counts, {
         runtimes: config.get('runtimes'),
         onboarding: config.get('onboarding'),
+        doeOn: readFlag(options.doeOn),
       });
-      reportUsageEvent({ event: 'workspace_snapshot', properties });
-      updateFunnelState(statePath, () => ({ lastSnapshotDay: today }));
+      // A dropped snapshot (refused by the registry, or usage turned off just
+      // now) is tried again at the next check, so only a queued one marks the day.
+      if (reportUsageEvent({ event: 'workspace_snapshot', properties })) {
+        updateFunnelState(statePath, () => ({ lastSnapshotDay: today }));
+      }
     } catch {
       // Telemetry must never surface to the user; the next check tries again.
     } finally {

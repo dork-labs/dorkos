@@ -2,7 +2,7 @@ name: red-budget
 
 # The red-main budget (DOR-5579, plan-thin-gates guardrail 1). Every 30
 # minutes, scripts/red-budget.sh reads the main-red issues that the red-main
-# alarm (main-red-alarm.yml) keeps, one per workflow per red stretch, and
+# alarm (ci-main-red-alarm.yml) keeps, one per workflow per red stretch, and
 # measures main over the trailing 24 hours: the share of it main was red (the
 # union of the workflows' red intervals), the red stretches begun, and the
 # longest stretch. Over 25%, over 6 stretches, or one stretch over 4 hours is a
@@ -33,6 +33,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
 jobs:

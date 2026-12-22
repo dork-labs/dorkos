@@ -2,6 +2,7 @@ import { app, dialog } from 'electron';
 import { join } from 'node:path';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import log from 'electron-log';
+import { readDesktopEnv } from '../../env';
 import { cancelPreconfirmedQuit, preconfirmQuit } from '../quit-guard';
 import { markAppRestart } from '../tab-session';
 
@@ -267,7 +268,7 @@ function moveToApplications(location: string): boolean {
 export async function offerMoveToApplications(): Promise<boolean> {
   // First, and before any detection: an explicit instruction to stay quiet
   // outranks every reason this module might have to speak.
-  if (process.env[SUPPRESS_INSTALL_PROMPT_ENV] === '1') {
+  if (readDesktopEnv()[SUPPRESS_INSTALL_PROMPT_ENV] === '1') {
     log.info(`[install] Not offering the move: ${SUPPRESS_INSTALL_PROMPT_ENV} is set.`);
     return false;
   }

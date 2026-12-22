@@ -113,7 +113,7 @@ export function YourBrowserPicker() {
                   </p>
                 </div>
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   className="min-h-11 shrink-0"
                   aria-label={`Use ${NAMES[profile.browser]} · ${profile.displayName}`}
                   onClick={() => {

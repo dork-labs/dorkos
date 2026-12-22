@@ -454,7 +454,7 @@ function TryIt({ detail }: { detail: ConnectorConnectionDetail }) {
         {prompts.map((prompt) => (
           <Button
             key={prompt}
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="h-auto min-h-8 justify-start py-1.5 text-left whitespace-normal"
             disabled={!target || !navigate}

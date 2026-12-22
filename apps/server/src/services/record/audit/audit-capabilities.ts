@@ -43,10 +43,10 @@ import {
 } from '../../core/capabilities/capability-definition.js';
 import {
   listRunningChats,
-  runningChatsHandOutsideWords,
+  runningChatsReadSources,
   type RunningChatSources,
 } from '../../conversations/chat-messages/screen/running-chats.js';
-import { markCallerTurnOutsider } from '../../core/capabilities/mark-caller-turn.js';
+import { markCallerTurnWithSources } from '../../core/capabilities/mark-caller-turn.js';
 import type { MeshCore } from '@dorkos/mesh';
 import type { AuditLog } from './audit-log.js';
 import type { AccountIds } from './account-ids.js';
@@ -343,10 +343,12 @@ export const auditDomain: CapabilityDomain = {
           audit.runningChatSources,
           { withoutTitles }
         );
-        // A title from a chat that holds outside words may quote them (DOR-3969).
-        if (runningChatsHandOutsideWords(running, withoutTitles)) {
-          markCallerTurnOutsider(context, { kind: 'chat' });
-        }
+        // A title passes on where its chat's words came from (DOR-3969, fewer-asks §8.2.1).
+        markCallerTurnWithSources(
+          context,
+          runningChatsReadSources(running, withoutTitles),
+          'audit.running_chats'
+        );
         return running;
       },
     }),

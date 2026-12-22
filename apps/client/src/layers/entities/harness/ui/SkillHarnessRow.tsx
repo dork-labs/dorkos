@@ -255,7 +255,7 @@ export function SkillHarnessRow({
           <div>
             <Button
               size="sm"
-              variant="outline"
+              variant="secondary"
               className="h-6 text-xs"
               disabled={adopt.isPending}
               onClick={() => setConfirmOpen(true)}

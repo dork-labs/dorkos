@@ -78,24 +78,24 @@ export function telemetryAgentTemplate(source: string | undefined): TelemetryAge
 }
 
 /**
- * Report `agent_created`. An agent from a marketplace package counts as
- * `custom`; a runtime off the fixed list is not reported.
+ * Report `agent_created` for an agent made new, blank or from a template. The
+ * caller never reports a marketplace install or an adopted folder. A runtime
+ * off the fixed list is not reported.
  *
- * @param created - The template source, the runtime, and whether a marketplace install made it.
+ * @param created - The template source the agent started from, and its runtime.
  */
 export function reportAgentCreated(created: {
   templateSource: string | undefined;
   runtime: string;
-  fromMarketplace: boolean;
 }): void {
   safely(() => {
     if (!isTelemetryRuntime(created.runtime)) return;
-    const template = created.fromMarketplace
-      ? 'custom'
-      : telemetryAgentTemplate(created.templateSource);
     reportUsageEvent({
       event: 'agent_created',
-      properties: { template, runtime: created.runtime },
+      properties: {
+        template: telemetryAgentTemplate(created.templateSource),
+        runtime: created.runtime,
+      },
     });
   });
 }

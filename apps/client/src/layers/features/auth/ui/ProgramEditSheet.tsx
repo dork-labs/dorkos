@@ -181,7 +181,7 @@ function SheetBody({ program, onClose }: { program: ProgramView; onClose: () => 
           onRevoke={revokeIt}
         />
         <div className="flex gap-2">
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
           <Button

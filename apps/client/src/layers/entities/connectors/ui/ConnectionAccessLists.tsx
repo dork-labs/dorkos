@@ -89,11 +89,7 @@ export function AgentConnectionAccessList({
                     {connection.everyAgent && ' · given to every agent'}
                   </p>
                 </div>
-                <Badge
-                  size="xs"
-                  variant={usable ? 'secondary' : 'outline'}
-                  title={usable ? undefined : connection.readiness.copy.owner}
-                >
+                <Badge size="xs" title={usable ? undefined : connection.readiness.copy.owner}>
                   {usable ? 'Available' : 'Unavailable'}
                 </Badge>
               </li>
@@ -234,7 +230,7 @@ function SessionConnectionRow({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-sm font-medium">{name}</span>
-            <Badge size="xs" variant={ready ? 'secondary' : 'outline'}>
+            <Badge size="xs">
               {ready ? SESSION_SOURCE_COPY[connection.source] : 'Not available'}
             </Badge>
           </div>

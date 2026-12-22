@@ -75,11 +75,9 @@ export function AgentDefaultCard({ d }: { d: AgentDemoData }) {
         <HealthDot status={d.healthStatus} />
       </div>
       <div className="mt-1 flex flex-wrap gap-1">
-        <Badge size="xs" variant="secondary">
-          {d.runtime}
-        </Badge>
+        <Badge size="xs">{d.runtime}</Badge>
         {d.capabilities.slice(0, 3).map((cap) => (
-          <Badge size="xs" key={cap} variant="outline">
+          <Badge size="xs" key={cap}>
             {cap}
           </Badge>
         ))}
@@ -115,11 +113,9 @@ export function AgentExpandedCard({ d }: { d: AgentDemoData }) {
         <HealthDot status={d.healthStatus} />
       </div>
       <div className="mt-1 flex flex-wrap gap-1">
-        <Badge size="xs" variant="secondary">
-          {d.runtime}
-        </Badge>
+        <Badge size="xs">{d.runtime}</Badge>
         {d.capabilities.slice(0, 3).map((cap) => (
-          <Badge size="xs" key={cap} variant="outline">
+          <Badge size="xs" key={cap}>
             {cap}
           </Badge>
         ))}
@@ -146,11 +142,7 @@ export function AgentExpandedCard({ d }: { d: AgentDemoData }) {
       )}
       <div className="mt-1 flex items-center gap-2">
         {d.lastSeenAt && <span className="text-muted-foreground text-3xs">{d.lastSeenAt}</span>}
-        {d.behavior && (
-          <Badge size="xs" variant="outline">
-            {d.behavior.responseMode}
-          </Badge>
-        )}
+        {d.behavior && <Badge size="xs">{d.behavior.responseMode}</Badge>}
       </div>
     </div>
   );

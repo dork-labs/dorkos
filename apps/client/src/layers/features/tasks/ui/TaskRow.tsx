@@ -312,7 +312,7 @@ export function TaskRow({
                   {getAgentDisplayName(agent)}
                 </span>
                 {isSystem && (
-                  <Badge size="xs" variant="outline" className="px-1 leading-tight">
+                  <Badge size="xs" className="px-1 leading-tight">
                     <Shield className="mr-0.5 size-2.5" />
                     System
                   </Badge>
@@ -563,7 +563,7 @@ export function TaskRow({
                     {/* Wraps rather than overflowing the row on a narrow phone. */}
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="secondary"
                       size="xs"
                       className="h-auto min-h-6 min-w-0 shrink whitespace-normal"
                       onClick={handleResetTiming}

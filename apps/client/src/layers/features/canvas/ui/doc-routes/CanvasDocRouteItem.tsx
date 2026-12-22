@@ -206,8 +206,6 @@ export function CanvasDocRouteItem({
           </p>
         </div>
         <Badge
-          shape="pill"
-          variant="outline"
           size="xs"
           tone={STATE_TONES[route.state]}
           data-testid={`doc-route-state-${route.id}`}
@@ -238,7 +236,7 @@ export function CanvasDocRouteItem({
           {granted ? (
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
               data-testid={`doc-route-turn-off-${route.id}`}
               disabled={!online || revoke.isPending}
@@ -249,7 +247,7 @@ export function CanvasDocRouteItem({
           ) : (
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
               data-testid={`doc-route-review-button-${route.id}`}
               disabled={!online}

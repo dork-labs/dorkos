@@ -231,6 +231,10 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'DELETE /api/telemetry-destinations/:id',
       'POST /api/telemetry-destinations/:id/test-events',
       'PUT /api/telemetry-destinations/built-in',
+      // Forgetting this install (DOR-5010): the same bars as the destination doors.
+      'POST /api/telemetry-forget',
+      // The account link (DOR-5723): the same bars.
+      'PUT /api/telemetry-account-link',
       // Clearing the turn usage history (DOR-5017): `act`, no network mode, so refused.
       'DELETE /api/runs/turn-usage',
     ],
@@ -266,10 +270,18 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'POST /api/tasks/:id/undo-agent-mode',
       // Approving a changed SKILL file lifts a cap, so it is an approval: refused (DOR-3703, M4).
       'POST /api/tasks/:id/approve-file',
+      // Approving a schedule's connected-app reads is an approval: refused (DOR-4832).
+      'POST /api/tasks/:id/connector-reads',
       'PATCH /api/permissions/defaults',
       'PUT /api/permissions/preset',
       'PATCH /api/agents/:agentId/permissions',
       'POST /api/permissions/history/:eventId/reversal',
+      // Trusting a source is a raise, refused; removing one lowers (fewer-asks §7.2).
+      'POST /api/permissions/trusted-sources',
+      'DELETE /api/permissions/trusted-sources/:entryId',
+      // A looser Outside text stop is a raise, refused; a stricter one lowers (fewer-asks §7.1).
+      'PUT /api/permissions/outside-text',
+      'PUT /api/agents/:agentId/permissions/outside-text',
     ],
   'Settings: front-door settings refused by the route; a looser Files & commands stop too (DOR-3037)':
     ['PATCH /api/config'],

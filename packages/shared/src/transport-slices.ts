@@ -24,6 +24,7 @@ import type { AgentPauseTransport } from './transport-agent-pause.js';
 import type { HeartbeatTransport } from './transport-heartbeats.js';
 import type { FeedbackTransport } from './transport-feedback.js';
 import type { UpdateNoticesTransport } from './transport-update-notices.js';
+import type { PackageUndoTransport } from './transport-package-undo.js';
 import type { RemoteAccessTransport } from './transport-remote-access.js';
 import type { ComputerTransport } from './transport-computers.js';
 import type { LocalBrowserTransport } from './transport-local-browser.js';
@@ -42,6 +43,7 @@ import type { AccountAutoMoveTransport } from './transport-account-auto-move.js'
 import type { AccountWaitsTransport } from './transport-account-waits.js';
 import type { FrameBridgeTransport } from './transport-frame-bridge.js';
 import type { AgentLevelTransport } from './transport-agent-level.js';
+import type { OutsideTextTransport } from './transport-outside-text.js';
 import type { AgentInstructionsTransport } from './transport-agent-instructions.js';
 import type { ApprovalTransport } from './transport-approvals.js';
 import type { TaskModeUndoTransport, TaskRunPageTransport } from './transport-task-mode.js';
@@ -51,6 +53,8 @@ import type { ProgramsTransport } from './transport-programs.js';
 import type { ShellCheckTransport } from './transport-shell-check.js';
 import type { TelemetryCardTransport } from './transport-telemetry-card.js';
 import type { TelemetryDestinationsTransport } from './transport-telemetry-destinations.js';
+import type { TelemetryForgetTransport } from './transport-telemetry-forget.js';
+import type { TelemetryAccountLinkTransport } from './transport-telemetry-account-link.js';
 import type { LoadGateTransport } from './transport-load-gate.js';
 import type { QueuedChatTransport } from './transport-queued-chat.js';
 import type { ConnectorSpendingTransport } from './transport-connector-spending.js';
@@ -82,6 +86,7 @@ export interface TransportSlices
     HeartbeatTransport,
     FeedbackTransport,
     UpdateNoticesTransport,
+    PackageUndoTransport,
     RemoteAccessTransport,
     OnboardingTransport,
     ComputerTransport,
@@ -101,6 +106,7 @@ export interface TransportSlices
     AccountWaitsTransport,
     FrameBridgeTransport,
     AgentLevelTransport,
+    OutsideTextTransport,
     AgentInstructionsTransport,
     TaskModeUndoTransport,
     TaskRunPageTransport,
@@ -110,6 +116,8 @@ export interface TransportSlices
     ShellCheckTransport,
     TelemetryCardTransport,
     TelemetryDestinationsTransport,
+    TelemetryForgetTransport,
+    TelemetryAccountLinkTransport,
     LoadGateTransport,
     QueuedChatTransport,
     ConnectorSpendingTransport,

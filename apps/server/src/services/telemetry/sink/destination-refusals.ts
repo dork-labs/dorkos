@@ -27,6 +27,7 @@ export const DESTINATION_SENTENCES = {
   otlpOff: 'OTEL_SDK_DISABLED turns off OTLP destinations on this computer.',
   rateLimited: 'Wait a few seconds before testing again.',
   changed: 'This destination changed while you were confirming. Look again, then retry.',
+  settingChanged: 'This setting changed while you were confirming. Look again, then retry.',
 } as const;
 
 /** One refusal: its problem code, an HTTP status when not the code's own, and its sentences. */
@@ -69,6 +70,7 @@ export const TELEMETRY_DESTINATION_TOOL_REFUSALS: Readonly<Record<string, Destin
     TELEMETRY_DESTINATION_CHANGED: {
       code: 'precondition_failed',
       detail: DESTINATION_SENTENCES.changed,
+      alsoSays: [DESTINATION_SENTENCES.settingChanged],
     },
   };
 

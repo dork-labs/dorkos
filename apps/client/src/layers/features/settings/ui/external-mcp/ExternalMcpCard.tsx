@@ -114,16 +114,12 @@ export function ExternalMcpCard({ mcp, authEnabled, ownerExists = false }: Exter
 
   const statusBadge = mcp.enabled ? (
     mcp.authConfigured ? (
-      <Badge variant="outline" tone="success">
-        Enabled
-      </Badge>
+      <Badge tone="success">Enabled</Badge>
     ) : (
-      <Badge variant="outline" tone="warning">
-        Not protected
-      </Badge>
+      <Badge tone="warning">Not protected</Badge>
     )
   ) : (
-    <Badge variant="secondary">Disabled</Badge>
+    <Badge>Disabled</Badge>
   );
 
   return (
@@ -234,7 +230,7 @@ function McpAuthRow({
         label="Authentication"
         description="Protected by the MCP_API_KEY environment variable."
       >
-        <Badge variant="outline">Environment variable</Badge>
+        <Badge>Environment variable</Badge>
       </SettingRow>
     );
   }
@@ -259,9 +255,7 @@ function McpAuthRow({
         label="Authentication"
         description="Couldn’t make a token for other apps. Use a personal API key instead."
       >
-        <Badge variant="outline" tone="warning">
-          No key yet
-        </Badge>
+        <Badge tone="warning">No key yet</Badge>
       </SettingRow>
     );
   }
@@ -342,7 +336,7 @@ function LocalTokenAuthRow({
         </div>
         <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
           <AlertDialogTrigger asChild>
-            <Button variant="outline" size="sm">
+            <Button variant="secondary" size="sm">
               Rotate
             </Button>
           </AlertDialogTrigger>
@@ -399,7 +393,7 @@ function LocalTokenAuthRow({
           <CopyButton value={revealedToken} />
         </div>
       ) : (
-        <Button variant="outline" size="sm" onClick={handleReveal} disabled={isRevealing}>
+        <Button variant="secondary" size="sm" onClick={handleReveal} disabled={isRevealing}>
           {isRevealing ? 'Revealing…' : 'Reveal token'}
         </Button>
       )}

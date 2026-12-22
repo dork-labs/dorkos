@@ -22,7 +22,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createKeepAwake, type KeepAwake } from '../keep-awake.js';
 import type { ChildLike, SpawnLike } from '../holders/types.js';
 
-// eslint-disable-next-line no-restricted-syntax -- a test-only opt-in flag; this package has no env.ts
 const ARMED = process.env.DORKOS_KEEP_AWAKE_SMOKE === '1' && process.platform === 'darwin';
 
 /** One caffeinate assertion as `pmset -g assertions` lists it. */

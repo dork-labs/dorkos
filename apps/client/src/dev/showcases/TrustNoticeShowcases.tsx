@@ -15,7 +15,7 @@ function RailDemo() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+      <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
         Open the notice
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>

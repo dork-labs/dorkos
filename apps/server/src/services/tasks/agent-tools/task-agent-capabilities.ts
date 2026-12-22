@@ -69,6 +69,7 @@ import {
 } from './task-tool-copy.js';
 import type { CallerAgentResolver, CallerMarksResolver } from './task-tool-parts.js';
 import { reachOf } from './task-tool-reach.js';
+import { withRunReadMark } from '../history/run-read-marks.js';
 
 /**
  * The schedule tools' names, for the tests that list them beside this domain.
@@ -248,7 +249,7 @@ async function readHistory(
       error: 'Reading schedule history after outside messages needs approval.',
     });
   }
-  return runTool(
+  const result = await runTool(
     deps,
     'tasks_get_run_history',
     input,
@@ -259,6 +260,15 @@ async function readHistory(
           ...(scope !== 'full' && { narrowedReads: true as const }),
         }
       : context
+  );
+  // A list it cannot read marks: one run with no chat holds.
+  if (!result || typeof result !== 'object') return result;
+  const runs = (result as { runs?: unknown }).runs;
+  return withRunReadMark(
+    result,
+    Array.isArray(runs) ? runs : [{}],
+    toolDepsOf(deps)?.tasksReach?.runHoldsOutsideText,
+    'tasks_get_run_history'
   );
 }
 

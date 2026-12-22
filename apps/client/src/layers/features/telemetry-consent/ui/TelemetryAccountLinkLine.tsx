@@ -10,16 +10,17 @@ interface TelemetryAccountLinkLineProps {
 
 /**
  * The account link, said on the card (ADR 261122-133041, "Account link"):
- * there is no second switch for it, so the card states where it stands. A
- * stored "no" stays a no, and the line says so.
+ * it follows usage sharing, with no switch on the card (DOR-5008), so the
+ * card states where it stands. A stored "no" stays a no until the owner turns
+ * it back on in Settings › Privacy & data (DOR-5723), and the line says so.
  */
 export function TelemetryAccountLinkLine({ turnedOff, variant }: TelemetryAccountLinkLineProps) {
   const Icon = turnedOff ? Link2Off : Link2;
   const text = turnedOff
     ? 'Not tied to your DorkOS account. You turned that off.'
     : variant === 'inform'
-      ? 'If you link a DorkOS account, this data is tied to it.'
-      : 'If you share and link a DorkOS account, this data is tied to it.';
+      ? 'Sharing includes tying this data to your DorkOS account, if you link one.'
+      : 'Sharing also ties this data to your DorkOS account, if you link one.';
   return (
     <p className="text-muted-foreground flex items-start gap-2 text-xs">
       <Icon className="mt-0.5 size-(--size-icon-xs) shrink-0" aria-hidden />

@@ -36,6 +36,7 @@ import { packageContentEntries } from '../lib/content-hash.js';
 import { coveredTreeOf, installFolderDigest } from '../lib/install-digest.js';
 import { OWNED_PATH_CANDIDATES } from '../lib/records/installed-files.js';
 import { fileSha256Hex, isAtOrUnder } from '../lib/records/tree-scan.js';
+import { appReachOf } from '../preview/app-reach.js';
 
 /** One approval an update may carry, as planned. */
 export interface PlannedApproval {
@@ -160,8 +161,35 @@ async function shippedFiles(approved: ApprovedPackage): Promise<Map<string, stri
 }
 
 /**
+ * The apps whose approval must not move to the new version (DOR-4852), so its
+ * code asks in Activity as a first one would: one that gains a server half
+ * (an approval of screens alone covers no server code), and one whose data
+ * proxy sends a secret to another host or sends another secret (the approved
+ * permission set does not record the proxy).
+ */
+async function mustAskAgain(
+  installRoot: string,
+  packagePath: string,
+  ids: readonly string[]
+): Promise<Set<string>> {
+  // The installed side needs no integrity check here: the plan carries only
+  // an approval pinned to this folder's digest as it is now, so a folder
+  // anyone changed carries nothing anyway.
+  const [before, after] = await Promise.all([appReachOf(installRoot), appReachOf(packagePath)]);
+  const proxyMoved = (id: string) =>
+    !!after[id]?.proxy &&
+    (after[id]!.proxy!.origin !== before[id]?.proxy?.origin ||
+      after[id]!.proxy!.secret !== before[id]?.proxy?.secret);
+  // Fail closed: an app whose new manifest DorkOS could not read counts.
+  return new Set(
+    ids.filter((id) => (after[id]?.hasServer !== false && !before[id]?.hasServer) || proxyMoved(id))
+  );
+}
+
+/**
  * Plan what an approved update of the plugin at `installRoot` may carry. Call
- * it before anything is removed.
+ * it before anything is removed. An app {@link mustAskAgain} names is never
+ * carried.
  *
  * @param installRoot - The plugin folder about to be updated.
  * @param ids - The extension ids the new version carries.
@@ -179,7 +207,13 @@ export async function planApprovalCarry(
   const before = await digestOf(installRoot);
   if (!before) return undefined;
   await port.ready?.();
-  const planned = port.plan(installRoot, before, ids);
+  const gains = await mustAskAgain(installRoot, approved.packagePath, ids).catch(() => null);
+  if (!gains) return undefined;
+  const planned = port.plan(
+    installRoot,
+    before,
+    ids.filter((id) => !gains.has(id))
+  );
   if (planned.size === 0) return undefined;
   const shipped = await shippedFiles(approved).catch(() => null);
   const kept = await keysOf(installRoot);

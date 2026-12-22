@@ -107,7 +107,7 @@ export function TaskOpenScheduleButton({
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="secondary"
       size="xs"
       data-slot="task-open-schedule"
       aria-label={`Open schedule ${task.displayName ?? task.name}`}

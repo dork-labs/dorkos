@@ -79,7 +79,7 @@ function RecoveryToastDemo() {
   const [signedOut, setSignedOut] = useState(true);
   useSigninRecoveryToast(signedOut ? [subject] : []);
   return (
-    <Button variant="outline" size="sm" onClick={() => setSignedOut((out) => !out)}>
+    <Button variant="secondary" size="sm" onClick={() => setSignedOut((out) => !out)}>
       {signedOut ? 'Play Claude5 signing in again' : 'Sign Claude5 out again'}
     </Button>
   );

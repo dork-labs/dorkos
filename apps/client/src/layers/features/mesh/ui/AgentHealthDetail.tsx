@@ -115,9 +115,7 @@ export function AgentHealthDetail({ agentId, onClose }: AgentHealthDetailProps) 
 
         <div>
           <span className="text-muted-foreground">Runs on: </span>
-          <Badge size="xs" variant="secondary">
-            {runtimeLabel(health.runtime)}
-          </Badge>
+          <Badge size="xs">{runtimeLabel(health.runtime)}</Badge>
         </div>
 
         <div>
@@ -130,7 +128,7 @@ export function AgentHealthDetail({ agentId, onClose }: AgentHealthDetailProps) 
             <span className="text-muted-foreground mb-1 block">Capabilities:</span>
             <div className="flex flex-wrap gap-1">
               {health.capabilities.map((cap: string) => (
-                <Badge size="xs" key={cap} variant="outline">
+                <Badge size="xs" key={cap}>
                   {cap}
                 </Badge>
               ))}

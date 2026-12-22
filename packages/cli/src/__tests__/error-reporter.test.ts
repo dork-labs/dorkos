@@ -8,17 +8,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { telemetryInstallOs } from '@dorkos/shared/telemetry-envelope';
 
 import {
   initCliErrorReporting,
   installCliErrorHandlers,
   readErrorReportingConsent,
+  readTelemetryId,
   type CliErrorReporter,
 } from '../lib/error-reporter.js';
 
 // These tests intentionally set and read process.env kill switches / debug to
 // exercise the gate, so the "read env via env.ts" rule does not apply here.
-/* eslint-disable no-restricted-syntax */
 
 function makeDorkHome(config?: unknown): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-err-'));
@@ -47,6 +48,31 @@ describe('readErrorReportingConsent', () => {
   });
 });
 
+describe('readTelemetryId (DOR-5010)', () => {
+  it('reads the usage-data id when there is one, never the install id', () => {
+    const dir = makeDorkHome();
+    fs.writeFileSync(path.join(dir, 'telemetry-install-id'), 'install-1');
+    fs.writeFileSync(path.join(dir, 'telemetry-id'), 'usage-1\n');
+    expect(readTelemetryId(dir)).toBe('usage-1');
+  });
+
+  it('uses the install id while the usage-data id has never been seeded', () => {
+    const dir = makeDorkHome();
+    fs.writeFileSync(path.join(dir, 'telemetry-install-id'), 'install-1');
+    expect(readTelemetryId(dir)).toBe('install-1');
+  });
+
+  it('a forgotten id that is not remade yet gives a random id, not the install id', () => {
+    const dir = makeDorkHome();
+    fs.writeFileSync(path.join(dir, 'telemetry-install-id'), 'install-1');
+    fs.writeFileSync(path.join(dir, 'telemetry-id.seeded'), '');
+    const id = readTelemetryId(dir);
+    expect(id).not.toBe('install-1');
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(fs.readdirSync(dir).sort()).toEqual(['telemetry-id.seeded', 'telemetry-install-id']);
+  });
+});
+
 describe('initCliErrorReporting — consent + env gate', () => {
   const savedEnv = { ...process.env };
 
@@ -55,6 +81,8 @@ describe('initCliErrorReporting — consent + env gate', () => {
     delete process.env.DORKOS_TELEMETRY_DISABLED;
     delete process.env.DORKOS_TELEMETRY_DEBUG;
     delete process.env.DORKOS_TELEMETRY_SINK;
+    process.env.DORKOS_DISTRIBUTION = savedEnv.DORKOS_DISTRIBUTION;
+    if (savedEnv.DORKOS_DISTRIBUTION === undefined) delete process.env.DORKOS_DISTRIBUTION;
     process.env.NODE_ENV = savedEnv.NODE_ENV;
     vi.restoreAllMocks();
   });
@@ -103,6 +131,40 @@ describe('initCliErrorReporting — consent + env gate', () => {
     expect(body).not.toContain('sk-abcdefgh12345678');
     expect(body).toContain('"event":"$exception"');
     expect(body).toContain('"surface":"cli"');
+    vi.unstubAllGlobals();
+  });
+
+  it('capture names the install: its operating system and how the CLI was installed (DOR-5731)', async () => {
+    const dorkHome = makeDorkHome({ telemetry: { errorReporting: true } });
+    delete process.env.DORKOS_DISTRIBUTION;
+    const cases = [
+      ['/opt/homebrew/Cellar/dorkos/1.0.0/libexec/bin/cli.js', 'homebrew'],
+      ['/usr/lib/node_modules/dorkos/dist/bin/cli.js', 'npm'],
+      ['/srv/checkout/packages/cli/dist/bin/cli.js', 'other'],
+    ] as const;
+    for (const [entryPath, installChannel] of cases) {
+      const fetchSpy = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+      vi.stubGlobal('fetch', fetchSpy);
+      const reporter = initCliErrorReporting({ dorkHome, version: '0.46.0', entryPath });
+      await reporter!.capture(new Error('boom'));
+      const [, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+      const { events } = JSON.parse(init.body as string) as { events: Record<string, unknown>[] };
+      expect(events[0], entryPath).toMatchObject({
+        installOs: telemetryInstallOs(process.platform),
+        installChannel,
+      });
+    }
+    // The one inherited kind kept is the Docker image's own.
+    process.env.DORKOS_DISTRIBUTION = 'docker';
+    const fetchSpy = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal('fetch', fetchSpy);
+    const entryPath = cases[1][0];
+    await initCliErrorReporting({ dorkHome, version: '0.46.0', entryPath })!.capture(
+      new Error('x')
+    );
+    expect(String((fetchSpy.mock.calls[0]![1] as RequestInit).body)).toContain(
+      '"installChannel":"docker"'
+    );
     vi.unstubAllGlobals();
   });
 

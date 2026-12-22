@@ -179,7 +179,7 @@ export function CommunityChooser({ signedOut }: { signedOut: () => ReactNode }) 
           <Notice role="alert" tone="error">
             <p className="mb-3">{error}</p>
             <Button
-              variant="outline"
+              variant="secondary"
               type="button"
               onClick={() => {
                 setError('');
@@ -210,7 +210,7 @@ export function CommunityChooser({ signedOut }: { signedOut: () => ReactNode }) 
                 <li key={membership.communityId}>
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     className="community-choice"
                     aria-disabled={choice.available ? undefined : true}
                     aria-describedby={choice.reason ? reasonId : undefined}

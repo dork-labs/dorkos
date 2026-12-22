@@ -59,14 +59,23 @@ import * as turnStarts from './turn-start-marks.js';
 import {
   endReadMark,
   noteReadMark,
+  noteTrustedRead,
   noteUnsourcedMark,
   sessionReadOutsideText,
   startTurnReadSources,
   type ReadMarkSource,
 } from './live-outsider-turns.js';
 
+import { advanceTurnSerial, aliasTurnSerial } from './turn-serials.js';
+import { recordTurnMarked, recordTurnStartMarks } from './mark-record/mark-record.js';
+import { trustedSourceFor } from './mark-record/trusted-sources.js';
+import { noteCarriedStart } from './carried-sources.js';
+// What a launch's carried hold read from, which this seam reads at the turn's start (Fewer asks §8.2).
+export { noteCarryJoinedTurn, noteWordsWithoutSource } from './turn-start-marks.js';
+
 /** The room turn's outside-words note travels with its level; a room runner sets both here. */
 export { noteRoomTurnWords } from './outside-words.js';
+export { turnSerialOf } from './turn-serials.js';
 export { chainOriginOf, noteRoomChainOrigin } from './turn-start-marks.js';
 import { aliasChosenTurn, noteChosenTurn, ownLevelBounds } from './full-autonomy.js';
 import {
@@ -89,8 +98,8 @@ export const TURN_LEVEL_MEMORY = 10_000;
 const AUTO_MODE_ID = 'auto';
 const AUTO_FALLBACK_MODE_ID = 'default';
 
-// Existing level-map residency owns security capture. Legacy turnSerials below
-// deliberately keeps its independent counter-guard lifetime and eviction policy.
+// Existing level-map residency owns security capture. Turn serials (`turn-serials.ts`)
+// deliberately keep their independent counter-guard lifetime and eviction policy.
 const turnLevels = new Map<string, RecordedTurn>();
 /**
  * Each conversation's latest turn's level WITHOUT a stranger's hold, kept only when the hold
@@ -105,9 +114,6 @@ const entryLevels = new Map<string, TurnPermissionLevel>();
 const entryMarks = new Map<string, TurnMarks>();
 /** Posts whose turns are held to the runtime's default (a network sign-in's, DOR-3037); insertion-ordered. */
 const heldEntries = new Set<string>();
-/** How many turns this process has sent on each conversation, so a per-turn count knows when a turn is new. */
-const turnSerials = new Map<string, number>();
-let nextTurnSerial = 0;
 
 /** Set a key as the newest, dropping the oldest past the bound. */
 function remember<T>(map: Map<string, T>, key: string, level: T) {
@@ -176,17 +182,6 @@ export function unknownLevelMarks(
   if (named.length > 0 || agentPath === undefined) return NO_MARKS;
   const { teammate } = agentMarksRunning(agentPath);
   return teammate !== undefined ? { teammate } : NO_MARKS;
-}
-
-/**
- * Which turn a conversation is on: a number that changes each time a turn is
- * sent on it, or `undefined` when this process sent none. Lets a count kept per
- * turn tell one turn from the next without a hook of its own.
- *
- * @param sessionId - The id the turn was sent under.
- */
-export function turnSerialOf(sessionId: string): number | undefined {
-  return turnSerials.get(sessionId);
 }
 
 /**
@@ -385,6 +380,12 @@ export function markRunningTurn(sessionId: string, read: TurnMarks): void {
  *   agent (`live-outsider-turns`);
  * - the chat's stored hold, so a turn that picks the chat up on its own after a restart is held.
  *
+ * A read from a source the owner trusts (spec `fewer-asks` §7.2, `trusted-sources.ts`) marks
+ * nothing: it writes its `turn.marked` row with `effect: 'trusted'` and the entry that covered it,
+ * so the read still shows, and joins the chat's ever-read history, where the carried-hold check
+ * judges it against the list at that time. Each read is judged alone, so a turn that also read an
+ * untrusted source is marked by that one.
+ *
  * @param sessionId - The conversation, from the verified caller.
  * @param agentPath - The calling agent's home, from its verified identity.
  * @param source - Where the text came from, kept in memory with the read record (DOR-4794).
@@ -394,6 +395,12 @@ export function markRunningTurnOutsider(
   agentPath?: string,
   source?: ReadMarkSource
 ): void {
+  const trusted = source ? trustedSourceFor(source, { agentPath }) : undefined;
+  if (source && trusted) {
+    recordTurnMarked(primaryOf(sessionId), agentPath, source, 'trusted', trusted);
+    noteTrustedRead(primaryOf(sessionId), source);
+    return;
+  }
   const marks: TurnMarks = { outsider: true };
   for (const id of new Set([sessionId, primaryOf(sessionId)])) {
     const record = turnLevels.get(id);
@@ -531,8 +538,7 @@ export function aliasTurnLevel(from: string, to: string): void {
   const handOff = handOffLevels.get(from);
   if (handOff !== undefined && from !== to) remember(handOffLevels, to, handOff);
   if (strangerHeld.has(from) && from !== to) strangerHeld.add(to);
-  const serial = turnSerials.get(from);
-  if (serial !== undefined && from !== to) turnSerials.set(to, serial);
+  aliasTurnSerial(from, to);
   // Like the level: only a turn this process recorded under `from` replaces what `to` holds.
   if (record !== undefined) aliasChosenTurn(from, to);
   // The room turn's outside words go with it, or every check reading the new id sees none (DOR-4023).
@@ -824,10 +830,10 @@ function recordLevels(
           startTurnReadSources(primaryOf(sessionId));
           const level = recordTurn(target, sessionId, stored, opts);
           turnStarts.noteChainOriginAtStart(sessionId, opts, level); // DOR-5645
+          noteCarriedStart(primaryOf(sessionId), sessionId, opts, level); // Fewer asks §8.2
           // Kept on the chat's row, for the turns that later pick it up on their own. A turn a
           // continuation's hold clamped read no new words, so it leaves the answer the last real
-          // turn gave (DOR-3203). A bridged chat's record of whose words it holds rides the same
-          // turns (DOR-4593).
+          // turn gave (DOR-3203); a bridged chat's record of whose words it holds too (DOR-4593).
           if (opts?.continuationHold !== true) {
             noteTurnHold(sessionId, level.outsider === true);
             noteBridgedSender(sessionId, {
@@ -835,16 +841,9 @@ function recordLevels(
               bridged: opts?.turnStarter === 'telegram' || opts?.turnStarter === 'slack',
             });
           }
-          // Under the id the turn was sent with AND the conversation's first
-          // id, so a turn sent under a renamed id is the newest by either.
-          const serial = ++nextTurnSerial;
-          for (const id of new Set([sessionId, primaryOf(sessionId)])) {
-            turnSerials.delete(id);
-            turnSerials.set(id, serial);
-          }
-          while (turnSerials.size > TURN_LEVEL_MEMORY) {
-            turnSerials.delete(turnSerials.keys().next().value!);
-          }
+          const serial = advanceTurnSerial([sessionId, primaryOf(sessionId)]);
+          // Now the turn has its id: write why it started marked, if it did (Fewer asks §5.1).
+          recordTurnStartMarks(primaryOf(sessionId), opts, level);
           const recorded = turnLevels.get(sessionId);
           if (recorded?.level === level) {
             recorded.capture.serial = serial;

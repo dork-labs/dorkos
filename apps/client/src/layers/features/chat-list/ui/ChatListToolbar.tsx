@@ -81,7 +81,7 @@ export function ChatListToolbar({
           </SegmentedControl>
         )}
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           className="w-full shrink-0 max-sm:order-first sm:ml-auto sm:w-auto"
           onClick={onNewChat}

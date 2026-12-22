@@ -60,7 +60,7 @@ export const RETENTION: ReadonlyArray<readonly [what: string, howLong: string]> 
   ],
   [
     'A link emailed to open a page, and the pass it gives',
-    'A link works for 15 minutes and a pass for 30. Each is deleted 7 days after it is used, runs out or is cancelled',
+    'A link works for 15 minutes and a pass for 12 hours. Each is deleted 7 days after it is used, runs out or is cancelled',
   ],
   ['Our record of sending one of those links', '7 days after it is sent or given up, then deleted'],
   [

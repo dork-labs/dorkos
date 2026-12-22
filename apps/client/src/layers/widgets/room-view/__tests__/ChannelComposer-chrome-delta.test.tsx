@@ -187,12 +187,15 @@ const LANE_CLASSES_ADDED = ['left-0', 'right-0'];
  * Every attach node, in the order a walk of the tree meets them.
  *
  * Asserted rather than assumed: the stripping below is only honest if what it
- * removed is exactly this and nothing else. A fifth entry means the wiring grew
+ * removed is exactly this and nothing else. An extra entry means the wiring grew
  * something nobody reviewed; a missing one means attach is not mounted at all
- * and the empty diff that follows would be proving nothing.
+ * and the empty diff that follows would be proving nothing. The inputs are the
+ * dropzone's, then the paperclip menu's Photos and Files (DOR-4220; Camera's
+ * own input exists only on a touch-only device).
  */
 const ATTACH_NODES = [
   'the card’s dropzone attributes',
+  '<input type="file">',
   '<input type="file">',
   '<input type="file">',
   '<button> Attach file',
@@ -201,7 +204,7 @@ const ATTACH_NODES = [
 /**
  * The composer with the files taken back out.
  *
- * Removes the four nodes DOR-947 added and the two attributes react-dropzone
+ * Removes the attach nodes DOR-947 and DOR-4220 added and the two attributes react-dropzone
  * puts on the card, naming each one as it goes, so what remains can be compared
  * against a baseline recorded before any of it existed.
  *

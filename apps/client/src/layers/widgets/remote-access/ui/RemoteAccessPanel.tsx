@@ -67,7 +67,7 @@ function LinkBlock({ url }: { url: string }) {
         {url}
       </p>
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         className="mt-2 w-full gap-1.5"
         onClick={() => void copy(url)}

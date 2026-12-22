@@ -8,8 +8,8 @@ gates:
   - wf.browser-test.browser-smoke
   - wf.browser-test.browser-shard
   - wf.browser-test.first-run
-  - wf.app-frame-browser.gesture-spec
-  - wf.harness-windows.harness-windows
+  - wf.check-app-frame-browser.gesture-spec
+  - wf.check-harness-windows.harness-windows
 prs: []
 hypothesis:
   metric: 'tracked.cache-hit-rate'
@@ -46,6 +46,6 @@ about every two days, so a weekly save covers the current lockfile only part of 
 Expected within 7 days: no `playwright-chromium-*` or `pnpm-store-Windows-*` entry on any
 non-main ref; main holds a `pnpm-store-Windows-*` entry after the first Monday run; total use
 under 10 GB once the tag's buildkit entries age out (they are outside this change). Watch
-`gate.wf.harness-windows.harness-windows.duration_p50@merge_group` beside the hit rate. Revert
+`gate.wf.check-harness-windows.harness-windows.duration_p50@merge_group` beside the hit rate. Revert
 the schedule if it costs more Windows runner time than the queue installs it saves, or if
 Playwright browsers on PRs go cold for longer than a canary interval after a version bump.

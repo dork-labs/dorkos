@@ -12,7 +12,6 @@ import { expect, it } from 'vitest';
 import { startDarwinSupervisorClient } from '../runtime/darwin-supervisor-client.js';
 import { createDarwinEngineProcesses } from '../runtime/darwin-engine-processes.js';
 // Explicit private fixture input; no browser download, accounts, paid inference or default test effects.
-// eslint-disable-next-line no-restricted-syntax
 const fixtureJSON = process.env.DORKOS_DARWIN_SUPERVISOR_FIXTURE;
 it.skipIf(!fixtureJSON || process.platform !== 'darwin')(
   'real owned Chromium endpoint, page RPC and original closure',

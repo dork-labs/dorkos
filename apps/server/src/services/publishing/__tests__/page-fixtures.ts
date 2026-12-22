@@ -168,6 +168,8 @@ export interface HarnessOptions {
   readonly copy: PublishCopyPort;
   /** The limits the test service states. */
   readonly limits?: Partial<PublishLimits>;
+  /** Whether the test service lets a page open by link alone; it does by default. */
+  readonly linkAvailable?: boolean;
   /** The app's records, over the harness's data directory; the real store by default. */
   readonly records?: (home: string) => PageRecordStore;
   /** The agents on this home, id to folder; Juniper at the fake folder by default. */
@@ -239,7 +241,11 @@ export class PageHarness {
         abilities: ['pages:read'],
       },
     ];
-    this.service = createPublishTestService({ keys: this.serviceKeys, limits: o.limits ?? {} });
+    this.service = createPublishTestService({
+      keys: this.serviceKeys,
+      limits: o.limits ?? {},
+      ...(o.linkAvailable === false ? { linkAvailable: false } : {}),
+    });
     const agents = o.agents ?? { [JUNIPER_ID]: JUNIPER_FOLDER };
     this.registry = composeRegistry([pageDomain, publishingDomain], {
       logger: this.recordingLogger(),
@@ -257,6 +263,7 @@ export class PageHarness {
         agentFolderOf: (id) => agents[id],
         agentIdOf: (folder) => Object.entries(agents).find(([, at]) => at === folder)?.[0],
         turnReadOutsideWords: () => this.readOutside,
+        recordMarkRefused: () => undefined,
         markOutside: (context) => void this.marked.push(context),
         audit: (context, input) => void this.audits.push({ context, input }),
         fetch: (input, init) => this.service.fetch(new Request(input, init)),

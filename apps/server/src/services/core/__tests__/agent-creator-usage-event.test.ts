@@ -1,7 +1,8 @@
 /**
- * The anonymous `agent_created` usage event (DOR-5002): one per agent that is
- * new to the team, naming only its template and runtime; an adopted agent that
- * never left the team sends nothing.
+ * The anonymous `agent_created` usage event (DOR-5002): one per agent made new,
+ * naming only its template and runtime. A marketplace install, adopted or not,
+ * sends nothing (DOR-5723). A built-in template is covered in
+ * `agent-templates/__tests__/template-gate.test.ts`, which fakes the download.
  *
  * Real config, real filesystem, sealed in one temp tree (`DORK_HOME` and
  * `HOME` both point inside it), like `agent-creator-marketplace.test.ts`.
@@ -50,21 +51,31 @@ describe('agent_created usage event', () => {
     ]);
   });
 
-  it('sends nothing for an adopted agent that is already on the team', async () => {
+  // DOR-5723: a marketplace install is counted by the package install event,
+  // never as an agent made new, whether or not the folder was an agent already.
+  it('sends nothing for a marketplace agent install', async () => {
     const directory = path.join(tmpRoot, 'agents', 'ledger');
     await fs.mkdir(path.join(directory, '.dork'), { recursive: true });
-    const input = { directory, name: 'ledger', skipTemplateDownload: true };
-    const first = await createAgentWorkspace(input, undefined, { marketplace: true });
-    expect(events).toEqual([
-      { event: 'agent_created', properties: { template: 'custom', runtime: 'claude-code' } },
-    ]);
+    await createAgentWorkspace(
+      { directory, name: 'ledger', skipTemplateDownload: true },
+      undefined,
+      {
+        marketplace: true,
+      }
+    );
+
+    expect(events).toEqual([]);
+  });
+
+  it('sends nothing when a marketplace install adopts the agent a folder already is', async () => {
+    const directory = path.join(tmpRoot, 'agents', 'keeper');
+    await fs.mkdir(path.join(directory, '.dork'), { recursive: true });
+    const input = { directory, name: 'keeper', skipTemplateDownload: true };
+    await createAgentWorkspace(input, undefined, { marketplace: true });
     events.length = 0;
 
-    const mesh = {
-      syncFromDisk: vi.fn().mockResolvedValue({ status: 'synced' }),
-      getByPath: () => ({ id: first.manifest.id }),
-    };
-    const again = await createAgentWorkspace(input, mesh as never, { marketplace: true });
+    // Not on the team yet: the folder's own agent.json is adopted, not made new.
+    const again = await createAgentWorkspace(input, undefined, { marketplace: true });
 
     expect(again.adopted).toBe(true);
     expect(events).toEqual([]);

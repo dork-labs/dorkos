@@ -11,9 +11,9 @@ gates:
   - wf.browser-test.browser-smoke
   - wf.browser-test.browser-shard
   - wf.browser-test.first-run
-  - wf.app-frame-browser.gesture-spec
+  - wf.check-app-frame-browser.gesture-spec
   - wf.credential-free-build.credential-free-build
-  - wf.harness-windows.harness-windows
+  - wf.check-harness-windows.harness-windows
   - wf.scripts-test.fixtures
 prs: [3852]
 hypothesis:
@@ -54,7 +54,7 @@ installs from the registry until someone dispatches it on `main` for the current
 
 Expected: Actions cache use falls under 10 GB and stays there, `main` keeps a
 `turbo-test-builds-*` entry between canaries, and queue shards' turbo restore logs a hit rather
-than "Cache not found". Watch beside it: `gate.wf.harness-windows.harness-windows.duration_p50`
+than "Cache not found". Watch beside it: `gate.wf.check-harness-windows.harness-windows.duration_p50`
 (cold Windows installs) and the pnpm install step time on queue builds right after a lockfile
 change. Revert if the cache stays over budget after 7 days, or if cold installs in the queue cost
 more than the evicted build cache saved.

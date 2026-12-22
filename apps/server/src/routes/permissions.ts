@@ -30,7 +30,11 @@
  */
 import { Hono, type Context } from 'hono';
 import {
+  AddTrustedSourceBodySchema,
+  OUTSIDE_TEXT_RANK,
   PatchAgentPermissionsBodySchema,
+  SetAgentOutsideTextBodySchema,
+  SetOutsideTextBodySchema,
   PatchPermissionDefaultsBodySchema,
   SetPermissionPresetBodySchema,
   UndoPermissionChangeBodySchema,
@@ -64,9 +68,15 @@ import {
 import { resolveAnswererName } from '../services/identity/operator-profile.js';
 import type { RequestUser } from '../services/core/auth/session-gate.js';
 import {
+  addTrustedSource,
   PermissionError,
   type PermissionErrorCode,
   personWriter,
+  readAgentOutsideText,
+  readOutsideTextOverview,
+  removeTrustedSource,
+  setAgentOutsideText,
+  setEveryoneOutsideText,
   type PermissionService,
   type PermissionWriter,
 } from '../services/core/permissions/index.js';
@@ -183,6 +193,19 @@ const PERMISSION_PROBLEM: Record<PermissionErrorCode, { code: ProblemCode; detai
     code: 'precondition_failed',
     detail: 'This has changed since. Set it back anyway?',
   },
+  UNKNOWN_TRUSTED_SOURCE: { code: 'not_found', detail: 'That source isn’t on the trusted list.' },
+  TRUSTED_SOURCE_NEVER_MATCHES: {
+    code: 'invalid_request',
+    detail: 'A path only narrows github.com, gitlab.com or bitbucket.org. Trust the host instead.',
+  },
+  TRUSTED_SOURCE_NOT_YET: {
+    code: 'invalid_request',
+    detail: 'An MCP server can’t be trusted yet. Trust a connected account, a host or a folder.',
+  },
+  TOO_MANY_TRUSTED_SOURCES: {
+    code: 'conflict',
+    detail: 'The trusted list is full. Remove a source first.',
+  },
 };
 
 /**
@@ -216,8 +239,8 @@ export interface PermissionsRouterDeps {
  * registered, so the group answers nothing else under `/api`.
  *
  * @param deps - See {@link PermissionsRouterDeps}.
- * @returns The routes serving `/permissions*` and `PATCH /agents/:agentId/permissions`; one agent's
- *   reads and the history are capabilities (`services/core/permissions/agent-permission-views.ts`).
+ * @returns The routes serving `/permissions*` (the trusted sources' add and remove among them) and
+ *   `PATCH /agents/:agentId/permissions`; one agent's reads and the history are capabilities (`services/core/permissions/agent-permission-views.ts`).
  */
 export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
@@ -319,6 +342,111 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
       c,
       true,
       { target: eventId, input: body.data, reason: 'Undo a change to what agents may do.' },
+      run
+    );
+  });
+
+  // Trust a source (spec `fewer-asks` §7.2): a read from it stops marking a turn, which loosens
+  // what holds an agent, so it is a raise. Removing one tightens, and answers at once.
+  router.post('/permissions/trusted-sources', async (c) => {
+    const caller = person(c);
+    if ('refusal' in caller) return caller.refusal;
+    const body = AddTrustedSourceBodySchema.safeParse(readJsonBody(c));
+    if (!body.success) return validationProblem(c, body.error);
+    if (fromNetwork(c)) {
+      return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
+    }
+    const run = async () => {
+      try {
+        return c.json(await addTrustedSource(body.data.entry, caller.writer, body.data.surface));
+      } catch (err) {
+        return sendPermissionError(c, err);
+      }
+    };
+    return raiseOrRun(
+      c,
+      true,
+      {
+        target: 'trusted-sources',
+        input: body.data,
+        reason: 'Trust a source, so reading it no longer marks a turn.',
+      },
+      run
+    );
+  });
+
+  router.delete('/permissions/trusted-sources/:entryId', async (c) => {
+    const caller = person(c);
+    if ('refusal' in caller) return caller.refusal;
+    try {
+      return c.json(await removeTrustedSource(c.req.param('entryId'), caller.writer));
+    } catch (err) {
+      return sendPermissionError(c, err);
+    }
+  });
+
+  // Outside text for everyone (spec `fewer-asks` §7.1): a looser stop lets reads through
+  // unmarked, so it is a raise, refused from the network and confirmed first. A stricter one
+  // answers at once.
+  router.put('/permissions/outside-text', async (c) => {
+    const caller = person(c);
+    if ('refusal' in caller) return caller.refusal;
+    const body = SetOutsideTextBodySchema.safeParse(readJsonBody(c));
+    if (!body.success) return validationProblem(c, body.error);
+    const raises =
+      OUTSIDE_TEXT_RANK[body.data.stop] < OUTSIDE_TEXT_RANK[readOutsideTextOverview().stop];
+    if (fromNetwork(c) && raises) {
+      return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
+    }
+    const run = async () =>
+      c.json(await setEveryoneOutsideText(body.data.stop, caller.writer, body.data.surface));
+    return raiseOrRun(
+      c,
+      raises,
+      {
+        target: 'outside-text',
+        input: body.data,
+        reason: 'Let agents’ reads of outside text through without holding them.',
+      },
+      run
+    );
+  });
+
+  // One agent's Outside text (spec `fewer-asks` §7.1, §7.3): judged against the stop it follows
+  // now, so a reset that would inherit a looser stop is a raise too.
+  router.put('/agents/:agentId/permissions/outside-text', async (c) => {
+    const caller = person(c);
+    if ('refusal' in caller) return caller.refusal;
+    const body = SetAgentOutsideTextBodySchema.safeParse(readJsonBody(c));
+    if (!body.success) return validationProblem(c, body.error);
+    const id = c.req.param('agentId');
+    let raises: boolean;
+    try {
+      const now = readAgentOutsideText(id);
+      raises = OUTSIDE_TEXT_RANK[body.data.stop ?? now.inherited] < OUTSIDE_TEXT_RANK[now.stop];
+    } catch (err) {
+      return sendPermissionError(c, err);
+    }
+    if (fromNetwork(c) && raises) {
+      return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
+    }
+    const run = async () => {
+      try {
+        return c.json(
+          await setAgentOutsideText(id, body.data.stop, caller.writer, body.data.surface)
+        );
+      } catch (err) {
+        return sendPermissionError(c, err);
+      }
+    };
+    return raiseOrRun(
+      c,
+      raises,
+      {
+        target: id,
+        input: body.data,
+        reason: 'Let this agent’s reads of outside text through without holding them.',
+      },
       run
     );
   });

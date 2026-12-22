@@ -64,8 +64,8 @@ mac:
     schemes:
       - dorkos
   # Electron's bundled Info.plist ships default usage-description strings
-  # for capabilities this app never requests (camera, microphone,
-  # Bluetooth, audio capture). electron-builder's extendInfo is
+  # for capabilities this app never requests (microphone, Bluetooth, audio
+  # capture). electron-builder's extendInfo is
   # Object.assign'd onto the packaged Info.plist, and any resulting null
   # value is then deleted (app-builder-lib's macPackager.applyCommonInfo) —
   # so setting these to `null` cleanly strips them rather than shipping
@@ -77,11 +77,18 @@ mac:
   # agent asked to sort a USB drive simply fails. macOS shows each string in
   # the access prompt, so they are user-facing copy (writing-app-copy). macOS
   # grants access to the whole app, so each string says the answer covers
-  # every agent. These five are the only usage strings the app ships; adding
-  # another is a Security review. src/main/permissions/__tests__/
-  # info-plist-usage-strings.test.ts pins both halves.
+  # every agent.
+  #
+  # The camera string is the composer's Camera row (DOR-4220, Security
+  # 2026-12-16): one photo per click in the app's own window, never the
+  # microphone, never an agent (src/main/permissions/camera-arm.ts). It needs
+  # the `device.camera` entitlement too (build/entitlements.mac.plist).
+  #
+  # These six are the only usage strings the app ships; adding another is a
+  # Security review. src/main/permissions/__tests__/
+  # info-plist-usage-strings.test.ts pins every half.
   extendInfo:
-    NSCameraUsageDescription: null
+    NSCameraUsageDescription: Lets you take a photo to add to a message. Agents can’t turn the camera on.
     NSMicrophoneUsageDescription: null
     NSBluetoothAlwaysUsageDescription: null
     NSBluetoothPeripheralUsageDescription: null

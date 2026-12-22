@@ -290,6 +290,18 @@ export function creatorField(): { createdBy?: string } {
 }
 
 /**
+ * The mesh id of the agent creating something right now: the registered agent
+ * the current audit scope names (a tool call or a request that ran as it).
+ * `null` for a person, a program, a peer credential, DorkOS itself, and an
+ * agent DorkOS could not name. Read by the owner-made record (spec
+ * `fewer-asks` §7.3), which never takes a person from the scope.
+ */
+export function currentCreatorAgentId(): string | null {
+  const actor = currentAuditActor()?.actor;
+  return actor?.kind === 'agent' ? creatorFromActor(actor) : null;
+}
+
+/**
  * The `createdBy` value an actor stands for.
  *
  * @param actor - Who is acting.

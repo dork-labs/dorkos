@@ -38,12 +38,13 @@ This is the shape to recognize, because the error never points at the cause: **a
 
 **Transient security pins** — the only reason is an unpatched advisory reachable through a transitive dependency we do not control. **Drop each one as soon as the dependency that pulls it in ships a version that resolves past it**; `pnpm audit` is the check.
 
-`lodash-es`, `dompurify`, `hono`, `axios`, `fast-uri`, `undici`, `form-data`, `@electron/rebuild>node-gyp` and `app-builder-lib>tar` (see below), `tmp`, `@xmldom/xmldom`, `brace-expansion@1|2|5`, `js-yaml@4`, `fflate@0.4`, `nanoid@5`, `uuid@11`, `linkify-it`, `ip-address`, `qs`, `body-parser`, `@babel/core`, `cross-spawn`, `ws`.
+`lodash-es`, `dompurify`, `hono`, `axios`, `fast-uri`, `undici`, `form-data`, `@electron/rebuild>node-gyp` and `app-builder-lib>tar` (see below), `tmp`, `@xmldom/xmldom`, `brace-expansion@1|2|5`, `js-yaml@4`, `fflate@0.4`, `nanoid@5`, `uuid@11`, `linkify-it`, `ip-address`, `qs`, `body-parser`, `@babel/core`, `cross-spawn`, `semver@6|7`, `ws`.
 
 Two shapes worth copying when you add to this group:
 
 - **Per-major scoping.** `brace-expansion@1`, `@2` and `@5` are separate entries because each line has consumers a blanket range would break (`js-yaml@3` had its own entry the same way until `gray-matter`, its only consumer, was removed in DOR-2311). Same for `uuid@11` (the direct `uuid` 13 dependency must not move), and for `fflate@0.4`: a bare `fflate` entry would drag the 0.8.x consumers down to the 0.4 line.
-- **Transitive-only.** `uuid@11` pins a transitive copy; the workspace's own `uuid` stays on 13. `ws` is the same shape: server and desktop declare `^8.23.0` themselves, and the override exists only to lift jsdom's copy.
+- **Transitive-only.** `uuid@11` pins a transitive copy; the workspace's own `uuid` stays on 13. `ws` is the same shape: server and desktop declare `^8.23.0` themselves, and the override exists only to lift jsdom's copy. `semver@6|7` too: server and shared declare `^7.8.6`, and the two entries lift every transitive copy past the ReDoS fix (GHSA-rfgr-cjwv-66j6: 6.3.2, 7.8.6). That includes runtime copies (`@composio/core`, `conf`, `sharp`, and `electron-updater` inside the desktop app), and it moves `electron-updater` and `app-builder-lib` outside their own `~7.7.3` range, because no patched 7.7.x exists. **Drop** each entry when no consumer's range admits a vulnerable version. The 5.x line already resolves to 5.7.3, the patched version, and has no entry.
+- **Outside the pnpm workspace.** The OpenCode test fixture `apps/server/src/services/runtimes/opencode/__tests__/project-plugin-settlement/plugin-dependencies/` is installed with `npm ci`, so the root `cross-spawn` override does not reach it. Its own `package.json` carries an npm `overrides` entry for `cross-spawn ^7.1.2`, because `@opencode-ai/sdk` 1.19.3 pins `cross-spawn` 7.0.6 exactly. **Drop** it when the fixture's `@opencode-ai/sdk` stops pinning a vulnerable `cross-spawn`; relock with `npm install --package-lock-only --ignore-scripts` in that folder.
 
 ### `tar` 8 — two scoped pins, not a blanket one
 

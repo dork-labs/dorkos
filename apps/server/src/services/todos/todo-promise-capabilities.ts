@@ -39,7 +39,7 @@ import { z } from 'zod';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { marksOf, passedOnLevelOf } from '../core/turn-power/turn-levels.js';
 import { callerAgentId } from './caller.js';
-import { marksHold } from '../core/turn-power/turn-marks.js';
+import { marksHold, recordMarkRefused } from '../core/turn-power/turn-marks.js';
 import { markedTurnRunsAtFull } from '../core/turn-power/full-autonomy.js';
 import {
   TODO_PROMISE_LIST_MAX,
@@ -294,6 +294,8 @@ export const todoPromisesDomain: CapabilityDomain = {
             ...(context.sessionId ? { sessionId: context.sessionId } : {}),
           })
         ) {
+          const turn = { sessionId: context.sessionId, agentPath: context.identity?.agentPath };
+          recordMarkRefused(turn, 'todo_promises.add', 'todos');
           return OUTSIDER_PROMISE;
         }
         const todoPromiseDeps = requireTodoPromiseDeps(deps);

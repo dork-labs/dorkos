@@ -2,7 +2,7 @@
 id: 261102-144348
 title: security-review is decided by main's copy of the gate, on every label and push, and on the merge queue's own SHA
 kind: hygiene
-status: proposed
+status: reverted
 actor: agent
 gates:
   - wf.security-review-initialize.initialize
@@ -35,3 +35,5 @@ On `merge_group`, the workflow file comes from the merge commit, which includes 
 `security-review` must not become a required check while its source is GitHub Actions (integration 15368): anyone with push can forge it from an `on: push` workflow with `statuses: write`. Making it required needs the Security App, its key in an environment limited to `main`, and the ruleset pinned to the App's ID (Security, 2026-11-02). One shared token still means a person-only label says who clicked, not who reviewed (Security's item 22).
 
 Revert if a correctly labelled PR is refused by the verdict, or the queue stalls waiting on `security-review`.
+
+Retired 2026-12-19 with the workflow it changed (ledger 261219-225240): pr-gates is Security's only check.

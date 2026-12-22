@@ -194,7 +194,7 @@ function BottomSlotInPanel() {
           <Button
             key={option}
             size="sm"
-            variant={state === option ? 'default' : 'outline'}
+            variant={state === option ? 'primary' : 'secondary'}
             onClick={() => setState(option)}
           >
             {option}
@@ -311,7 +311,7 @@ function BottomSlotAboveComposer() {
           <Button
             key={option}
             size="sm"
-            variant={offer === option ? 'default' : 'outline'}
+            variant={offer === option ? 'primary' : 'secondary'}
             onClick={() => setOffer(option)}
           >
             {option}
@@ -364,7 +364,7 @@ function OverrideControls() {
         <div className="flex items-center gap-2">
           <span className="text-muted-foreground text-xs font-medium">Global toggle:</span>
           <Button
-            variant={promoEnabled ? 'default' : 'outline'}
+            variant={promoEnabled ? 'primary' : 'secondary'}
             size="sm"
             onClick={() => setPromoEnabled(!promoEnabled)}
           >
@@ -376,7 +376,7 @@ function OverrideControls() {
           <span className="text-muted-foreground text-xs font-medium">
             Dismissed ({dismissedPromoIds.length}):
           </span>
-          <Button variant="outline" size="sm" onClick={resetDismissals}>
+          <Button variant="secondary" size="sm" onClick={resetDismissals}>
             Reset dismissals
           </Button>
         </div>
@@ -408,7 +408,7 @@ function OverrideControls() {
           return (
             <Button
               key={promo.id}
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={isDismissed}
               onClick={() => dismissPromo(promo.id)}
@@ -438,7 +438,7 @@ function DialogPreviews() {
         {dialogPromos.map((promo) => (
           <Button
             key={promo.id}
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => setOpenPromoId(promo.id)}
           >

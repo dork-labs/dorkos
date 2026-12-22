@@ -29,8 +29,10 @@
  *
  * ## Outside words
  *
- * When the message carries its sender's outside words, or the sending chat holds them, reading it
- * marks the calling turn exactly as `chat_read` does, and `outsideWords` is true.
+ * When the message carries its sender's outside words, or the sending chat holds them,
+ * `outsideWords` is true. Reading it passes on where those words came from, exactly as `chat_read`
+ * does (spec `fewer-asks` §8.2.1): the sources the row's hold names, unknown when it names none,
+ * and what the sending chat holds now. A source the owner trusts marks nothing.
  *
  * @module services/conversations/chat-messages/chat-received-message
  */
@@ -42,9 +44,12 @@ import {
   defineCapability,
   type CapabilityDeps,
 } from '../../core/capabilities/capability-definition.js';
-import type { markCallerTurnOutsider } from '../../core/capabilities/mark-caller-turn.js';
-import type { chatHoldsOutsideText } from '../../core/turn-power/chat-outside-words.js';
-import { parseCarriedWords } from './chat-message-ceiling.js';
+import type { markCallerTurnWithSources } from '../../core/capabilities/mark-caller-turn.js';
+import type {
+  chatHoldsOutsideText,
+  chatReadSources,
+} from '../../core/turn-power/chat-outside-words.js';
+import { parseCarriedWords, rowCarriedSources } from './chat-message-ceiling.js';
 
 /**
  * The outside-words reads the chat domain already makes for `chat_read`, handed in by
@@ -53,8 +58,10 @@ import { parseCarriedWords } from './chat-message-ceiling.js';
 export interface ReceivedMessageMarks {
   /** Whether a chat's messages may hold words from outside the team. */
   readonly chatHoldsOutsideText: typeof chatHoldsOutsideText;
-  /** Mark the verified caller's running turn as one that read outside text. */
-  readonly markCallerTurnOutsider: typeof markCallerTurnOutsider;
+  /** Where a chat's words came from, as a read of them passes on. */
+  readonly chatReadSources: typeof chatReadSources;
+  /** Add those sources to the verified caller's running turn. */
+  readonly markCallerTurnWithSources: typeof markCallerTurnWithSources;
 }
 
 /** The longest message id the read accepts; every real one is a UUID. */
@@ -99,7 +106,10 @@ const ReceivedMessageSchema = z.object({
   sentAt: z.string().describe('When it was sent (ISO 8601).'),
   outsideWords: z
     .boolean()
-    .describe('Whether it may carry words from outside your team. When true, this turn is marked.'),
+    .describe(
+      'Whether it may carry words from outside your team. When true, this turn is marked, ' +
+        'unless every place they came from is one your owner trusts.'
+    ),
 });
 
 /** The sender of a stored row: an agent chat's, from its recorded columns only. */
@@ -138,7 +148,7 @@ export const viewReceivedMessageCapability = (marks: ReceivedMessageMarks) =>
       'every message. An agent’s yes fits only a hand-off between agents, and only with ' +
       '`outsideWords` false and `replyToId` equal to the script’s own question. When ' +
       '`outsideWords` is true the message may carry words from outside your team, and this turn ' +
-      'is marked as having read them.',
+      'is marked as having read them, unless every place they came from is one your owner trusts.',
     tier: 'observe',
     area: 'messages',
     input: z
@@ -174,12 +184,12 @@ export const viewReceivedMessageCapability = (marks: ReceivedMessageMarks) =>
       if (!row || row.kind === 'stop' || receivingChat !== callerChat) throw notFound();
       const outsideWords =
         parseCarriedWords(row.ceilingJson) || marks.chatHoldsOutsideText(row.fromSessionId);
-      if (outsideWords) {
-        marks.markCallerTurnOutsider(
-          { sessionId: turn.chatId, identity: { agentPath: turn.agentPath } },
-          { kind: 'chat' }
-        );
-      }
+      // What the row carried when it was sent, and what its sender's chat holds now.
+      marks.markCallerTurnWithSources(
+        { sessionId: turn.chatId, identity: { agentPath: turn.agentPath } },
+        [...rowCarriedSources(row.ceilingJson), ...marks.chatReadSources(row.fromSessionId)],
+        'chat.view_received_message'
+      );
       return {
         id: row.id,
         kind: row.kind,

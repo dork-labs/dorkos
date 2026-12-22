@@ -143,8 +143,9 @@ expect_mode() { # <mode> <want> <label> <paths...>
   fi
 }
 for path in \
-  .github/workflows/security-gate.yml \
+  .github/workflows/pr-gates.yml \
   .github/scripts/fixtures/security-path-pattern.regex \
+  .github/scripts/fixtures/security-deep-path-pattern.regex \
   .github/scripts/security-path-parity.test.mjs \
   tools/security-approve/Policy.swift \
   .github/workflows/lint.yml \
@@ -163,7 +164,7 @@ done
 expect_mode fixtures false 'app code outside the CI surface' apps/client/src/a.ts apps/site/src/b.tsx docs/c.mdx
 expect_mode fixtures false 'an empty list' ''
 expect_mode fixtures false 'a .github look-alike outside the root' apps/server/.github/x.yml
-expect_mode harness false 'harness keeps its own list: the gate workflow' .github/workflows/security-gate.yml
+expect_mode harness false 'harness keeps its own list: the gate workflow' .github/workflows/pr-gates.yml
 expect_mode harness true 'harness by name is the default list' scripts/a.sh
 
 # --- the openapi mode: openapi-fresh's own list, not harness's -----------------

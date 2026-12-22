@@ -253,8 +253,9 @@ async function labelCovers(
  * Whether a `guard-rule-change` label covers this run's rule changes.
  *
  * - `pull_request`: the PR's own label, newer than its head.
- * - `merge_group`: a group has no labels, so each PR in it is read the way the
- *   security gate's `checkMergeGroup` reads them. Every PR whose queued diff
+ * - `merge_group`: a group has no labels, so each PR in it is read on its own:
+ *   `groupMembers` walks the queue's commit chain, and `queuedSensitiveDiff`
+ *   reads each entry's pinned diff. Every PR whose queued diff
  *   touches the gate file needs its own fresh label, at least one must touch
  *   it, and the queue must not change while it is read.
  * - anything else has no PR to read a label from, and refuses.

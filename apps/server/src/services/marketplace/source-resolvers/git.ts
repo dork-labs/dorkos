@@ -25,13 +25,13 @@ import { assertPackageInTree } from '../lib/package-paths.js';
  *
  * @param resolved - A `github`, `url` or `git-subdir` descriptor from
  *   `resolvePluginSource`.
- * @param opts - The original {@link FetchPackageOptions}; `packageName` and
- *   `force` are forwarded.
+ * @param opts - The `packageName` and `force` of the original
+ *   {@link FetchPackageOptions}, forwarded as they are.
  * @param deps - Injected fetcher dependencies.
  */
 export async function gitResolver(
   resolved: GitSourceDescriptor,
-  opts: FetchPackageOptions,
+  opts: Pick<FetchPackageOptions, 'packageName' | 'force'>,
   deps: FetcherDeps
 ): Promise<FetchedPackage> {
   const key = sourceKeyOf(resolved);

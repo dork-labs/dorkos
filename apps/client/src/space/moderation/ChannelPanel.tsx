@@ -32,7 +32,7 @@ export function ChannelPanel({
         <>
           <div className="row">
             <Button
-              variant="outline"
+              variant="secondary"
               disabled={busy}
               onClick={() => {
                 const name = window.prompt('Channel name', channel.name);
@@ -49,7 +49,7 @@ export function ChannelPanel({
               Rename
             </Button>
             <Button
-              variant="outline"
+              variant="secondary"
               disabled={busy}
               onClick={() =>
                 void perform(
@@ -69,7 +69,7 @@ export function ChannelPanel({
       )}
       {channel.joined && me.role !== 'owner' && (
         <Button
-          variant="outline"
+          variant="secondary"
           className="mt-3"
           disabled={busy}
           onClick={() =>

@@ -1,15 +1,18 @@
 /**
- * Stable anonymous instance identifier for telemetry.
+ * Stable anonymous identifier for this DorkOS installation.
  *
  * A single random UUID stored as one line of text in
  * `<dorkHome>/telemetry-install-id`. It identifies a single DorkOS
- * installation — not a user — so telemetry sinks can de-duplicate noisy
- * retries without any PII. Every channel that sends to dorkos.ai
- * (marketplace install events, the daily heartbeat) shares this one id.
+ * installation, not a user. It names this computer's connections, the owner in
+ * the audit log, and the provenance host hash.
+ *
+ * It is never sent as a usage-data id. Every usage-data channel sends the
+ * separate id in `lib/identity/telemetry-id.ts` (DOR-5010), which "Forget this install"
+ * can change; this one cannot. That id is seeded from this one once, so usage
+ * data sent before the split keeps one id.
  *
  * The file name is kept as `telemetry-install-id` for backward compatibility:
- * marketplace install telemetry created it first, and reusing the same file
- * keeps a single stable id per machine across all channels.
+ * marketplace install telemetry created it first.
  *
  * **The file now also carries agent identity, so it must never be reset.** An
  * agent whose file names an id that is not a ULID gets one folded from this id
@@ -32,8 +35,8 @@ export const INSTANCE_ID_FILENAME = 'telemetry-install-id';
  * first call.
  *
  * The id is **not** tied to the user — it identifies a single DorkOS
- * installation so a telemetry endpoint can de-duplicate retries without
- * storing any PII. Shared by every opt-in dorkos.ai channel.
+ * installation. Never sent as a usage-data id; that is
+ * `getOrCreateTelemetryId` in `lib/identity/telemetry-id.ts`.
  *
  * @param dorkHome - The resolved dorkHome path. Must be a real directory or a
  * path the server has permission to create.
@@ -64,7 +67,7 @@ export async function getOrCreateInstanceId(dorkHome: string): Promise<string> {
       if (raced) return raced;
     }
   }
-  // A telemetry id for this run only, written nowhere.
+  // An id for this run only, written nowhere.
   return (processOnlyId ??= randomUUID());
 }
 

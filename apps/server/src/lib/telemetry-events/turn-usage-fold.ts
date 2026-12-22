@@ -84,6 +84,8 @@ export interface TurnUsageFoldOptions {
 export interface TurnUsageFold {
   /** Fold one event. Never throws. */
   see(event: StreamEvent): void;
+  /** Whether the turn's window is open: no `done` yet, or something reopened it since. */
+  readonly open: boolean;
   /** The harvest, once the stream has ended. */
   harvest(end: StreamEnd, durationMs: number, stopRequested: boolean): RunUsageHarvest;
 }
@@ -222,6 +224,9 @@ export function createTurnUsageFold(options: TurnUsageFoldOptions): TurnUsageFol
       } catch {
         // A fold that cannot read an event skips it; the turn never sees it.
       }
+    },
+    get open() {
+      return open;
     },
     harvest(end, durationMs, stopRequested) {
       // A running session total is never one turn's cost (as in `ai-metadata.ts`).

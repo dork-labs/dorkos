@@ -107,6 +107,8 @@ Rules today:
 
 **Filing an issue means triaging it** ([contributing/prioritization.md](contributing/prioritization.md)): a MoSCoW priority, a size, a project, proof, a "done when" and a duplicate check. A review finding is fixed in its PR, noted as a `## Left out` line in the PR body, or, only if it is a Must the PR can't fix, filed and worked at once by the lead that found it ("Review findings" in that file).
 
+**What's next comes from `flow next`**, never a hand pick: one function ranks every ticket from Linear fields ("How the order is computed" in that file).
+
 If compaction fires mid-`/flow`, keep verbatim: the work item id and title, stage and sub-step, gate state, spec dir, worktree path and branch, `flow-state.json`, open PR, and your assumptions.
 
 ## Worktrees

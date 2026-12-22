@@ -43,8 +43,7 @@ function harness(over: Partial<UsageBreakdownReach> = {}) {
     agentPathsOf: () => new Map([[PARENT, '/work/builder']]),
     readableBy: (_context, ids) => new Set(ids.filter((id) => id !== OWN)),
     titleOf: vi.fn(async (id: string) => (id === PARENT ? 'Build the sign-up page' : 'Private')),
-    holdsOutsideText: () => true,
-    markOutside: vi.fn(),
+    markTitleSources: vi.fn(),
     ...over,
   };
   const tools = {
@@ -103,8 +102,8 @@ describe('accounts_usage_breakdown', () => {
     ]);
     expect(answer.chats[1]!.link).toContain(PARENT);
     expect(reach.titleOf).toHaveBeenCalledTimes(1);
-    // A listed title may quote outside words, so the calling turn is marked.
-    expect(reach.markOutside).toHaveBeenCalledWith(AGENT_CALL);
+    // A listed title may quote its chat's words, so it passes on where they came from.
+    expect(reach.markTitleSources).toHaveBeenCalledWith(AGENT_CALL, [PARENT]);
   });
 
   it('counts the last week when the weekly window has no reading, and gives no shares', async () => {
@@ -120,7 +119,7 @@ describe('accounts_usage_breakdown', () => {
 
     expect(answer.window.from).toBe('2026-11-24T15:00:00.000Z');
     expect(answer.agents.every((row) => row.sharePct === null)).toBe(true);
-    expect(reach.markOutside).not.toHaveBeenCalled();
+    expect(reach.markTitleSources).not.toHaveBeenCalled();
   });
 
   it('refuses an account it does not know, and a call with nothing wired', async () => {

@@ -261,7 +261,9 @@ RUN pnpm --config.allow-unused-patches=true --filter @dorkos/community deploy --
 # runtime SDK, a terminal or the DorkOS server.
 COPY scripts/space-image scripts/space-image
 RUN node scripts/space-image/runtime-packages.mjs /runtime --prune
-RUN cp -R apps/space/dist apps/space/dist-server apps/space/migrations /runtime/
+# env-names.json lands at /app/env-names.json: every env name the space server reads, so a host
+# can check its settings against the image it runs (DOR-5718). Keep the path: hosts read it.
+RUN cp -R apps/space/dist apps/space/dist-server apps/space/migrations apps/space/env-names.json /runtime/
 
 FROM node:24-bookworm-slim AS space
 WORKDIR /app

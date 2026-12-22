@@ -10,6 +10,7 @@ import {
   assertNoGetHashesUnder,
   undiciSriNoGetHashesPlugin,
 } from './bundle-guards/undici-sri-plugin.ts';
+import { nodeHttpViaRequirePlugin } from './bundle-guards/node-http-via-require-plugin.ts';
 import { windowsOwnerBuildDefines } from './release-gate/windows-owner-artifact.mjs';
 import fs from 'fs/promises';
 import { cpSync, readFileSync, readdirSync } from 'fs';
@@ -439,7 +440,7 @@ async function buildCLI() {
       'zod',
       '@inquirer/prompts',
     ],
-    plugins: [dorkosSourcePlugin(), undiciSriNoGetHashesPlugin()],
+    plugins: [dorkosSourcePlugin(), undiciSriNoGetHashesPlugin(), nodeHttpViaRequirePlugin()],
     define: {
       __CLI_VERSION__: JSON.stringify(version),
       __COMMUNITY_MIGRATION_COMPATIBILITY_ID__: JSON.stringify(communityMigrationId),
@@ -483,6 +484,11 @@ async function buildCLI() {
   // the pre-migration snapshot (which reads meta/_journal.json) go through that one function.
   cpSync(path.join(ROOT, 'packages/db/drizzle'), path.join(OUT, 'drizzle'), { recursive: true });
   console.log('  ✓ Copied Drizzle migrations to dist/drizzle/');
+
+  // 2.55: Ship the list of env names the server reads (DOR-5718). Docker images keep it at
+  // /usr/local/lib/node_modules/dorkos/dist/env-names.json; hosts read it there, so keep the path.
+  cpSync(path.join(ROOT, 'apps/server/env-names.json'), path.join(OUT, 'env-names.json'));
+  console.log('  ✓ Copied env-names.json to dist/');
 
   // 2.6: Copy bundled core-extension source (hello-world, linear-issues,
   // marketplace) alongside the CLI package — NOT inside dist/.
@@ -548,12 +554,24 @@ async function buildCLI() {
       // it at runtime from the CLI's node_modules, mirroring better-sqlite3.
       'node-pty',
     ],
-    plugins: [dorkosSourcePlugin(), serverServicesRedirectPlugin(), undiciSriNoGetHashesPlugin()],
+    plugins: [
+      dorkosSourcePlugin(),
+      serverServicesRedirectPlugin(),
+      undiciSriNoGetHashesPlugin(),
+      nodeHttpViaRequirePlugin(),
+    ],
     define: {
       __CLI_VERSION__: JSON.stringify(version),
       __COMMUNITY_MIGRATION_COMPATIBILITY_ID__: JSON.stringify(communityMigrationId),
     },
-    banner: { js: '#!/usr/bin/env node' },
+    // A real `require`, as the server bundle has. The CLI inlines CommonJS
+    // packages (grammy, node-fetch and others, reached through `config set`'s
+    // server modules) that call `require('http')`; in an ES bundle without one,
+    // esbuild's stand-in throws `Dynamic require of "http" is not supported`
+    // and `dorkos config set` saved nothing (DOR-5735).
+    banner: {
+      js: "#!/usr/bin/env node\nimport { createRequire as __cjsRequire } from 'module'; const require = __cjsRequire(import.meta.url);",
+    },
   });
 
   await assertNoUnexpectedWarnings('CLI', cliBundle.warnings);

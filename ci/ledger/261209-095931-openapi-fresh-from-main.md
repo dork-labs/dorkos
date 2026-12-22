@@ -7,7 +7,6 @@ actor: agent
 gates:
   - wf.docs-openapi-check.attest
   - wf.docs-openapi-check.openapi-fresh
-  - wf.security-gate.security-gate
 prs: []
 ratchet-release: []
 field-changes:
@@ -15,10 +14,6 @@ field-changes:
     field: required
     from: "required status check openapi-fresh in ruleset 19893973 (the PR's own copy of the workflow decides it)"
     to: 'also org required-workflow rule "DorkOS openapi-fresh from main", .github/workflows/docs-openapi-check.yml at refs/heads/main, no bypass actors, pull_request + merge_group'
-  - gate: wf.security-gate.security-gate
-    field: required
-    from: 'intended: org required-workflow rule "DorkOS security gate from main" (ledger 261031-204856), never created'
-    to: 'not required; intent closed as superseded by pr-gates'
 ---
 
 ## Why
@@ -76,3 +71,5 @@ that. `openapi-fresh`'s own numbers are unchanged by which copy of the file runs
 
 Revert (this entry, then the org rule set to Disabled) if the ruleset copy of `openapi-fresh`
 fails or goes missing where the repository's copy passed, on more than one PR in a week.
+
+Retired gate ids dropped 2026-12-19 (ledger 261219-225240): wf.security-gate.security-gate; the label-era workflow is gone, its change lives on in docs-openapi-check.yml's rule from main.

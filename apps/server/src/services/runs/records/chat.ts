@@ -8,6 +8,7 @@
 import type { ComputerRecordOf } from '@dorkos/shared/computer-records';
 import { agentOfRecord } from './audit.js';
 import { portOf, type RecordContext, type RecordPorts } from './ports.js';
+import type { ReadMarkSource } from '../../core/turn-power/mark-record/mark-source.js';
 
 /**
  * One mark on a run's or a chat's turn. Each only adds: outside words are
@@ -47,7 +48,11 @@ export function writeMark(
   if (raised.mark === 'outsider') {
     const outsider = portOf(ports, 'outsider', kind);
     if (chatId === undefined) return false;
-    outsider(chatId, agentOfRecord(record, ports)?.path, raised.source);
+    // An older computer names any runtime tool `tool`; the space reads that as unknown.
+    const given = raised.source;
+    const source = (given?.kind === 'tool' ? { ...given, kind: 'unknown' } : given) as
+      ReadMarkSource | undefined;
+    outsider(chatId, agentOfRecord(record, ports)?.path, source);
     return true;
   }
   const roomWords = portOf(ports, 'roomWords', kind);

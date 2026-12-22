@@ -9,7 +9,7 @@
  */
 import { and, eq, isNull } from 'drizzle-orm';
 import { pulseSchedules, type Db } from '@dorkos/db';
-import type { Task, TaskRun } from '@dorkos/shared/types';
+import type { ApprovedConnectorRead, Task, TaskRun } from '@dorkos/shared/types';
 import { outsideAuditScope } from '../../record/audit/audit-context.js';
 import { parsePins, serializePins, type AllowListPins } from '../allow-list/allow-list-pins.js';
 
@@ -23,6 +23,8 @@ export interface RunControlsWrite {
   allowListPins?: AllowListPins;
   /** Whether it is a one-shot task. */
   runOnce?: boolean;
+  /** The connector reads a person approved (DOR-4832); empty clears them. */
+  approvedConnectorReads?: readonly ApprovedConnectorRead[];
 }
 
 /** The run controls of every task in one database. */
@@ -46,6 +48,10 @@ export class TaskRunControls {
     if (controls.allowListPins !== undefined)
       set.allowListPins = serializePins(controls.allowListPins);
     if (controls.runOnce !== undefined) set.runOnce = controls.runOnce;
+    if (controls.approvedConnectorReads !== undefined) {
+      const reads = controls.approvedConnectorReads;
+      set.approvedConnectorReads = reads.length > 0 ? JSON.stringify(reads) : null;
+    }
     if (Object.keys(set).length === 0) return false;
     set.updatedAt = new Date().toISOString();
     return (

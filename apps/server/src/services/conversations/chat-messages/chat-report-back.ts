@@ -100,6 +100,7 @@ import {
 import { deliverReport } from './report-back/deliver-report.js';
 import { isBusy, isHolding, stoppedByParent } from './report-back/report-chat-state.js';
 import { HeldWorkWatch, type HeldWatchHooks } from './report-back/held-work-watch.js';
+import { WaitAsks, wentToParent } from './report-back/wait-asks.js';
 
 export { lastTurnText } from './report-back/report-text.js';
 export { spinOffBriefing } from './spin-off-briefing.js';
@@ -228,7 +229,7 @@ export class ChatReportBack {
   private readonly now: () => number;
   private readonly later: (ms: number, run: () => void) => void;
   /** Waits already reported, so one wait sends one report. */
-  private readonly reportedAsks = new Set<string>();
+  private readonly asks = new WaitAsks();
   /** Reports waiting on background work, by chat. */
   private readonly deferred = new Map<string, DeferredReport>();
 
@@ -625,6 +626,16 @@ export class ChatReportBack {
   }
 
   /**
+   * Whether a wait on the person has reported, so a card opening beside one
+   * that already did gets its own key (DOR-5728).
+   *
+   * @param key - The wait.
+   */
+  hasReported(key: string): boolean {
+    return this.asks.has(key);
+  }
+
+  /**
    * A chat started waiting on the person (an approval, a question, a DorkOS
    * capability hold). Reports once per wait, after a short settle and only if
    * it is still waiting, so an ask answered at once wakes nobody.
@@ -636,34 +647,30 @@ export class ChatReportBack {
   async onWaiting(sessionId: string, wait: { key: string; what: string }): Promise<boolean> {
     if (this.stopped) return false;
     const target = this.deps.reportTargetOf(sessionId);
-    if (!target) return false;
-    const marks = this.marksOfTurn(sessionId);
-    if (this.reportedAsks.has(wait.key)) return false;
-    const job = this.durable.save(
-      sessionId,
-      target,
-      'needs-you',
-      marks,
-      {},
-      'waiting',
-      wait.what,
-      `ask:${wait.key}`
-    );
-    if (job && job.state !== 'collecting') return false;
-    this.reportedAsks.add(wait.key);
-    if (this.reportedAsks.size > 5_000) {
-      const oldest = this.reportedAsks.values().next().value;
-      if (oldest !== undefined) this.reportedAsks.delete(oldest);
+    if (!target || !this.asks.begin(wait.key)) return false;
+    // Marked reported only once the report went or is queued: a failed send leaves it open.
+    let went = false;
+    try {
+      const marks = this.marksOfTurn(sessionId);
+      const job = this.asks.save(wait.key, this.deps.outbox?.reports, (key) =>
+        this.durable.save(sessionId, target, 'needs-you', marks, {}, 'waiting', wait.what, key)
+      );
+      if (job === 'went') {
+        went = true;
+        return false;
+      }
+      await this.delay(REPORT_SETTLE_MS);
+      if (this.stopped) return false;
+      if (this.deps.statusOf(sessionId)?.lifecycle !== 'blocked') {
+        if (job) this.deps.outbox?.reports.finish(job.id, 'delivered', this.now());
+        return false;
+      }
+      const text = lastTurnText(await this.deps.history(sessionId).catch(() => []));
+      went = await this.report(sessionId, target, 'needs-you', marks, text, wait.what, job?.id);
+      return went;
+    } finally {
+      this.asks.end(wait.key, went);
     }
-    await this.delay(REPORT_SETTLE_MS);
-    if (this.stopped) return false;
-    if (this.deps.statusOf(sessionId)?.lifecycle !== 'blocked') {
-      if (job) this.deps.outbox?.reports.finish(job.id, 'delivered', this.now());
-      return false;
-    }
-    const text = lastTurnText(await this.deps.history(sessionId).catch(() => []));
-    await this.report(sessionId, target, 'needs-you', marks, text, wait.what, job?.id);
-    return true;
   }
 
   /**
@@ -671,6 +678,8 @@ export class ChatReportBack {
    * cannot be delivered. Never throws. Every try carries the marks read when the
    * turn ended: the chat's next turn may have none, and these words are still marked.
    * `toTarget` keeps every try on `target` rather than reading the chat's parent afresh.
+   *
+   * @returns Whether it reached the parent, or is queued in the outbox to go.
    */
   private async report(
     sessionId: string,
@@ -681,18 +690,18 @@ export class ChatReportBack {
     detail?: string,
     jobId?: string,
     toTarget = false
-  ): Promise<void> {
-    if (this.stopped) return;
+  ): Promise<boolean> {
+    if (this.stopped) return false;
     const message = composeReport(reason, text, detail);
     if (jobId && reason !== 'started-late') {
       const journal = this.deps.outbox!.reports;
       const row = journal.get(jobId);
-      if (!row) return;
+      if (!row) return false;
       const saved = { ...journal.decode(row), reason, message };
       if (!journal.update(jobId, 'ready', saved, row.waitDeadlineAt ?? this.now() + 60 * 60_000))
-        return;
+        return false;
       await this.durable.deliverSaved(journal.get(jobId)!, saved, target.parentSessionId);
-      return;
+      return wentToParent(journal, journal.get(jobId));
     }
     for (let attempt = 0; !this.stopped; attempt += 1) {
       // Read afresh: a parent carried to another account while this waited gets it there.
@@ -707,7 +716,7 @@ export class ChatReportBack {
           message,
           outsideWords: this.durable.fallbackOutsideWords(),
         });
-        return;
+        return true;
       } catch (err) {
         const wait = DELIVERY_RETRY_MS[attempt];
         const fields = { sessionId, parent, reason, attempt: attempt + 1, ...logError(err) };
@@ -723,7 +732,7 @@ export class ChatReportBack {
               ...logError(notifyError),
             });
           }
-          return;
+          return false;
         }
         logger.warn('[chat report-back] a spin-off could not report to the chat that started it', {
           ...fields,
@@ -732,5 +741,6 @@ export class ChatReportBack {
         await this.delay(wait);
       }
     }
+    return false;
   }
 }

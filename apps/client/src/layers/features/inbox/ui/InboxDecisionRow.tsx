@@ -244,7 +244,7 @@ function InlineAnswer({
         </Button>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="xs"
           responsive={false}
           disabled={busy || sending || trimmed.length === 0}
@@ -452,7 +452,7 @@ export function InboxDecisionRow({
                     <Button
                       key={choice.id}
                       type="button"
-                      variant="outline"
+                      variant="secondary"
                       size="xs"
                       responsive={false}
                       disabled={busy}

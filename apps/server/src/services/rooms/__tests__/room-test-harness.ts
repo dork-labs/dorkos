@@ -325,6 +325,8 @@ export function createRoomHarness(opts: {
    * own, over a `Set` it can mutate mid-test the way a real toggle would.
    */
   isRoomMuted?: (roomId: string) => boolean;
+  /** Which agents the owner made, by id (spec `fewer-asks` §7.3); absent, none. */
+  isOwnerMadeAgent?: (agentId: string) => boolean;
   /**
    * The message-index write-through, for the one test that needs it to FAIL.
    *
@@ -524,6 +526,7 @@ export function createRoomHarness(opts: {
     readCursors,
     isRoomMuted,
     ...(opts.introduceAgents ? { introduceAgents: () => true } : {}),
+    ...(opts.isOwnerMadeAgent ? { isOwnerMadeAgent: opts.isOwnerMadeAgent } : {}),
   });
   // **The runner's voice, bound now that there is something to speak through.**
   // A scripted turn says what it says by calling the real posting capability,

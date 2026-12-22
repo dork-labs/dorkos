@@ -23,6 +23,8 @@ changelog/
 ├── README.md              # this file
 ├── unreleased/            # one fragment per change (compiled + deleted at release)
 │   └── <id>-<slug>.md
+├── parked/                # fragments held out of the next release; the compiler never reads it.
+│                          #   Move one back into unreleased/ when its claim may ship.
 └── archive/               # released version sections aged out of CHANGELOG.md
     └── CHANGELOG-vA-to-vB.md
 ```

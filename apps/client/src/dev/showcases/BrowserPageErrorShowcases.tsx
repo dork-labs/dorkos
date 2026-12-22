@@ -91,7 +91,7 @@ function LoadingDemo() {
   return (
     <div className="flex flex-col items-start gap-3">
       <PageArea loading={loading} />
-      <Button size="sm" variant="outline" onClick={() => setLoading((now) => !now)}>
+      <Button size="sm" variant="secondary" onClick={() => setLoading((now) => !now)}>
         {loading ? 'Finish the load' : 'Start a load'}
       </Button>
     </div>

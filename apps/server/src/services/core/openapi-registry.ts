@@ -71,6 +71,8 @@ import {
   HistoryReadSchema,
   TaskItemSchema,
   TaskSchema,
+  TaskConnectorReadsResponseSchema,
+  ApproveTaskConnectorReadsRequestSchema,
   CancelTaskRunRequestSchema,
   CancelTaskRunResponseSchema,
   CreateTaskRequestSchema,
@@ -86,7 +88,7 @@ import {
   RelayEnvelopeSchema,
   RelayDeliveryReceiptSchema,
   RelayMessageIdSchema,
-  SendMessageRequestSchema as RelaySendMessageRequestSchema,
+  RelaySendMessageRequestSchema,
   MessageListQuerySchema,
   InboxQuerySchema,
   DeadLetterQuerySchema,
@@ -208,7 +210,12 @@ import {
   ConnectorReconnectRequestSchema,
 } from '@dorkos/shared/connector-resource-schemas';
 import {
+  AddTrustedSourceBodySchema,
+  AgentOutsideTextChangeResponseSchema,
   AgentPermissionsResponseSchema,
+  OutsideTextChangeResponseSchema,
+  SetAgentOutsideTextBodySchema,
+  SetOutsideTextBodySchema,
   PatchAgentPermissionsBodySchema,
   PatchPermissionDefaultsBodySchema,
   UndoConflictResponseSchema,
@@ -216,6 +223,7 @@ import {
   UndoPermissionChangeResponseSchema,
   PermissionsResponseSchema,
   SetPermissionPresetBodySchema,
+  TrustedSourcesChangeResponseSchema,
 } from '@dorkos/shared/permissions';
 import { z } from 'zod';
 import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
@@ -1495,6 +1503,37 @@ registry.registerPath({
     403: problemResponse('Only a person can do this'),
     404: problemResponse('Schedule not found'),
     412: problemResponse('`precondition_failed`: the file changed again since the cap you saw'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/tasks/{id}/connector-reads',
+  operationId: 'tasks.approveConnectorReads',
+  tags: ['Tasks'],
+  summary: 'Approve a schedule’s connected-app reads',
+  description:
+    'Approves the matches you saw: each names its request, account and exact operation ' +
+    'revision, which must still be what `GET` answers (DOR-4832). Its Never ask runs may then ' +
+    'make that read, and only that one, while the file still asks for it. An approval never ' +
+    'moves to a newer revision by itself. Only a person can use it, never from the network, ' +
+    'and it waits for the owner to confirm it’s them.',
+  request: {
+    params: z.object({ id: z.string() }),
+    body: {
+      content: { 'application/json': { schema: ApproveTaskConnectorReadsRequestSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Each request, as it matches now',
+      content: { 'application/json': { schema: TaskConnectorReadsResponseSchema } },
+    },
+    400: problemResponse('The body names no read, or the schedule has no agent'),
+    403: problemResponse('Only a person can do this, and not from the network'),
+    404: problemResponse('Schedule not found'),
+    409: problemResponse('Connected apps are off on this computer'),
+    412: problemResponse('`precondition_failed`: a read changed since you looked'),
   },
 });
 
@@ -3499,6 +3538,108 @@ registry.registerPath({
       },
     },
     404: problemResponse('`agent_not_found`: no such agent'),
+    ...PERMISSION_WRITE_REFUSALS,
+  },
+});
+
+// The owner's trusted sources (spec `fewer-asks` §7.2). An Undo of either goes through
+// `POST /api/permissions/history/{eventId}/reversal`.
+registry.registerPath({
+  method: 'post',
+  path: '/api/permissions/trusted-sources',
+  operationId: 'permissions.add_trusted_source',
+  tags: ['Permissions'],
+  summary: 'Trust a source',
+  description:
+    'Adds a place the owner says only the team can write to: one connected account, a host ' +
+    '(optionally one `owner` or `owner/name` on it), or a local path; an MCP server is refused ' +
+    'for now. ' +
+    'A read from it no longer marks the turn of an agent the owner made; it is still recorded. ' +
+    'A place already listed is answered as it is. Records one `permission.changed` event with ' +
+    "an Undo, and one audit row. Refused from your network; elsewhere the owner confirms it's " +
+    'them first. Person-only; there is no MCP tool for it.',
+  request: {
+    body: { content: { 'application/json': { schema: AddTrustedSourceBodySchema } } },
+  },
+  responses: {
+    200: {
+      description: 'The change, and every trusted source after it',
+      content: { 'application/json': { schema: TrustedSourcesChangeResponseSchema } },
+    },
+    409: problemResponse('`conflict`: the list is full'),
+    ...PERMISSION_WRITE_REFUSALS,
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/permissions/trusted-sources/{entryId}',
+  operationId: 'permissions.remove_trusted_source',
+  tags: ['Permissions'],
+  summary: 'Stop trusting a source',
+  description:
+    'Removes one trusted source by its id, so reads from it mark again. Answers at once. ' +
+    'Records one `permission.changed` event with an Undo, and one audit row. Person-only.',
+  request: { params: z.object({ entryId: z.string() }) },
+  responses: {
+    200: {
+      description: 'The change, and every trusted source after it',
+      content: { 'application/json': { schema: TrustedSourcesChangeResponseSchema } },
+    },
+    404: problemResponse('`not_found`: no trusted source has that id'),
+    ...PERMISSION_WRITE_REFUSALS,
+  },
+});
+
+// The Outside text switch (spec `fewer-asks` §7.1). Both reads are capabilities; an Undo goes
+// through `POST /api/permissions/history/{eventId}/reversal`.
+registry.registerPath({
+  method: 'put',
+  path: '/api/permissions/outside-text',
+  operationId: 'permissions.set_outside_text',
+  tags: ['Permissions'],
+  summary: 'Set Outside text for everyone',
+  description:
+    'What a read of text DorkOS can’t vouch for does to an agent’s turn: `ask` holds it (the ' +
+    'default), `record-only` records the read and carries it on to chats the agent messages, ' +
+    '`off` records it and holds nothing. Agents the owner didn’t make stay at `ask` until a ' +
+    'person sets them. Turns a stranger starts always ask. Records one `permission.changed` ' +
+    'event with an Undo, and one audit row; a stop already set records nothing. A looser stop ' +
+    "is refused from your network; elsewhere the owner confirms it's them first. Person-only; " +
+    'there is no MCP tool for it.',
+  request: {
+    body: { content: { 'application/json': { schema: SetOutsideTextBodySchema } } },
+  },
+  responses: {
+    200: {
+      description: 'The change, and the setting after it',
+      content: { 'application/json': { schema: OutsideTextChangeResponseSchema } },
+    },
+    ...PERMISSION_WRITE_REFUSALS,
+  },
+});
+
+registry.registerPath({
+  method: 'put',
+  path: '/api/agents/{agentId}/permissions/outside-text',
+  operationId: 'permissions.set_agent_outside_text',
+  tags: ['Permissions'],
+  summary: 'Set Outside text for one agent',
+  description:
+    'Sets this agent’s own Outside text stop, or `null` to follow what it inherits: everyone’s ' +
+    'stop, or `ask` for an agent the owner didn’t make. Records one `permission.changed` event ' +
+    'with an Undo, and one audit row. A stop looser than the one it follows now is refused from ' +
+    "your network; elsewhere the owner confirms it's them first. Person-only.",
+  request: {
+    params: z.object({ agentId: z.string() }),
+    body: { content: { 'application/json': { schema: SetAgentOutsideTextBodySchema } } },
+  },
+  responses: {
+    200: {
+      description: 'The change, and the agent’s setting after it',
+      content: { 'application/json': { schema: AgentOutsideTextChangeResponseSchema } },
+    },
+    404: problemResponse('`agent_not_found`: no agent has that id'),
     ...PERMISSION_WRITE_REFUSALS,
   },
 });
