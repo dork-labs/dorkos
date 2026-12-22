@@ -20,9 +20,9 @@
  *   A native runtime needs its exact live turn. An operator without a chat
  *   keeps the agent's own stop. Whether the call came through a card is the gate's own view
  *   (`permissionAsked`), never resolved again in the handler.
- * - **Who is offered it.** Claude Code's in-session server and the external
- *   `/mcp` server; the loopback listener hides it from Codex, OpenCode and Doe
- *   ({@link START_SPIN_OFF_TOOL_NAMES}) until C12c.
+ * - **Who is offered it.** Claude Code's in-session server, the external
+ *   `/mcp` server, and Codex, OpenCode and Doe through the loopback tools port
+ *   (C12c), each native call pinned to its live turn.
  *
  * The handler stays with the launch path it drives and is handed in through
  * `AgentToolDeps.coreReach`; with nothing wired the tool refuses.
@@ -44,6 +44,7 @@ import type { CapabilityHandlerContext } from '../../capabilities/registry.js';
 import type { ConnectorRuntimePrincipalPort } from '../../connections-lease/index.js';
 import { preparationOf, SPIN_OFF_ID } from './prepare-spin-off.js';
 import { coreReachOf } from './core-tool-reach.js';
+import { START_SPIN_OFF_TOOL_NAMES } from '../../tool-names/tool-names.js';
 
 declare module '../../capabilities/capability-definition.js' {
   interface CapabilityDeps {
@@ -55,8 +56,8 @@ declare module '../../capabilities/capability-definition.js' {
   }
 }
 
-/** `session_start`'s MCP name, which the loopback listener hides until C12c. */
-export const START_SPIN_OFF_TOOL_NAMES = ['session_start'] as const;
+/** `session_start`'s MCP name (kernel, C12c). */
+export { START_SPIN_OFF_TOOL_NAMES };
 
 /** What a call answers when the registry was composed without the tool deps. */
 const NOTHING_WIRED = 'The DorkOS tools are still starting on this server.';

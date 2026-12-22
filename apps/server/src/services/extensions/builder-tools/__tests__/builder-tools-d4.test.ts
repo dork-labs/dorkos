@@ -293,6 +293,23 @@ describe('the mini app builder tools beside one another (D4)', () => {
       });
     });
 
+    it('holds a native call, which carries no live facts, out of its own folder (C12k)', async () => {
+      manager.createExtension.mockClear();
+      // What the loopback listener hands in: the verified agent and chat, no live facts.
+      const native = { identity: AGENT, sessionId: 'ses-clean', mcpServer: 'in-session' };
+      const result = await invokeCapabilityAsMcpResult(
+        registry,
+        'extensions.create_extension',
+        { name: 'card' },
+        native as Record<string, unknown>
+      );
+      expect(manager.createExtension).not.toHaveBeenCalled();
+      expect(JSON.parse((result.content[0] as { text: string }).text)).toMatchObject({
+        status: 'not_created',
+        reason: 'own_folder_read_only',
+      });
+    });
+
     it('never approves anything created over /mcp, which cannot carry the session facts', async () => {
       const opts = await create({ ...inSession('ses-clean'), mcpServer: 'external' });
       expect(opts.approveIfTrusted).toBe(false);

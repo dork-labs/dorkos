@@ -3,9 +3,8 @@
  * account's window, by agent and by chat. A read at the observe tier, on the
  * in-session and external MCP servers, beside `accounts_usage` and gated like
  * it: no permission area switches it off, it needs the local token on the
- * login-off `/mcp` server (`GUARDED_READ_ONLY_TOOL_NAMES`), and the loopback
- * listener hides it from Codex, OpenCode and Doe with the other account tools
- * until C12b. Its own domain, because `./account-agent-capabilities.ts` holds
+ * login-off `/mcp` server (`GUARDED_READ_ONLY_TOOL_NAMES`), and Codex, OpenCode
+ * and Doe see it with the other account tools (C12b). Its own domain, because `./account-agent-capabilities.ts` holds
  * only the tools that moved off the hand gate.
  *
  * @module services/core/operator/agent-tools/usage-breakdown-capability
@@ -23,8 +22,10 @@ import {
   USAGE_BREAKDOWN_OUTPUT,
 } from './usage-breakdown-tool.js';
 
-/** The tool's MCP name, which the loopback listener hides until C12b. */
-export const USAGE_BREAKDOWN_TOOL_NAMES = ['accounts_usage_breakdown'] as const;
+import { USAGE_BREAKDOWN_TOOL_NAMES } from '../../tool-names/tool-names.js';
+
+/** The tool's MCP name (kernel, C12b). */
+export { USAGE_BREAKDOWN_TOOL_NAMES };
 
 /** Who used a Claude account's window, on the in-session and external MCP servers. */
 export const runtimesUsageBreakdownDomain: CapabilityDomain = {

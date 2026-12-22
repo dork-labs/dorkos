@@ -25,9 +25,11 @@
  * - **Where they run.** Everywhere: the extension system has no switch, so
  *   nothing is required. With no extension manager (a failed start) each answers
  *   that the extension system is not available, as the external copy did.
- * - **Who is offered them.** Claude Code's in-session server and the external
- *   `/mcp` server; the loopback listener hides them from Codex, OpenCode and
- *   Doe ({@link EXTENSION_BUILDER_TOOL_NAMES}) until C12k.
+ * - **Who is offered them.** Claude Code's in-session server, the external
+ *   `/mcp` server, and Codex, OpenCode and Doe through the loopback tools port
+ *   (C12k). A native turn carries no live facts, so `create_extension` reads it
+ *   as not Full and held: it never writes the agent's own folder there and
+ *   answers with the personal marketplace route instead.
  *
  * @module services/extensions/builder-tools/builder-tool-capabilities
  */
@@ -62,15 +64,10 @@ import {
   type ExtensionCreatorResolver,
 } from './create-extension-tool.js';
 
-/** The six tools' MCP names, which the loopback listener hides until C12k. */
-export const EXTENSION_BUILDER_TOOL_NAMES = [
-  'get_extension_api',
-  'list_extensions',
-  'get_extension_errors',
-  'create_extension',
-  'reload_extensions',
-  'test_extension',
-] as const;
+import { EXTENSION_BUILDER_TOOL_NAMES } from '../../core/tool-names/tool-names.js';
+
+/** The six tools' MCP names (kernel, C12k). */
+export { EXTENSION_BUILDER_TOOL_NAMES };
 
 type BuilderTool = (typeof EXTENSION_BUILDER_TOOL_NAMES)[number];
 

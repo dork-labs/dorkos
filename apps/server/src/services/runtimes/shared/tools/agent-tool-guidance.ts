@@ -1,11 +1,17 @@
 import { RELAY_MESSAGE_TOOL_NAMES, RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
 import {
+  ACCOUNT_TOOL_NAMES,
   BINDING_TOOL_NAMES,
+  CORE_AGENT_TOOL_NAMES,
+  CREATE_AGENT_TOOL_NAMES,
   dorkosToolNameFor,
+  EXTENSION_BUILDER_TOOL_NAMES,
   HOME_SKILL_TOOL_NAME,
   MESH_AGENT_TOOL_NAMES,
   RELAY_SETTINGS_TOOL_NAMES,
+  START_SPIN_OFF_TOOL_NAMES,
   TASKS_AGENT_TOOL_NAMES,
+  USAGE_BREAKDOWN_TOOL_NAMES,
 } from '../../../core/tool-names/tool-names.js';
 
 type AgentToolRuntime = 'codex' | 'opencode' | 'doe';
@@ -20,6 +26,12 @@ export const AGENT_PROMPT_TOOL_NAMES = [
   ...BINDING_TOOL_NAMES,
   ...TASKS_AGENT_TOOL_NAMES,
   ...MESH_AGENT_TOOL_NAMES,
+  ...CORE_AGENT_TOOL_NAMES,
+  ...ACCOUNT_TOOL_NAMES,
+  ...USAGE_BREAKDOWN_TOOL_NAMES,
+  ...START_SPIN_OFF_TOOL_NAMES,
+  ...CREATE_AGENT_TOOL_NAMES,
+  ...EXTENSION_BUILDER_TOOL_NAMES,
 ];
 
 const settingsGuidance = {
@@ -55,6 +67,39 @@ const directoryGuidance = {
   mesh_query_topology: 'Read the agent network layout',
 } satisfies Record<(typeof MESH_AGENT_TOOL_NAMES)[number], string>;
 
+const serverGuidance = {
+  ping: 'Check that DorkOS answers',
+  get_server_info: 'Read the DorkOS version and kind before giving update steps',
+  get_session_count: "Count an agent's chats",
+  get_agent: "Read an agent's manifest by id or folder",
+} satisfies Record<(typeof CORE_AGENT_TOOL_NAMES)[number], string>;
+
+const accountGuidance = {
+  accounts_usage: 'Read Claude account usage',
+  accounts_probe: "Refresh one Claude account's usage",
+  accounts_usage_breakdown: "Read who used a Claude account's window",
+} satisfies Record<
+  (typeof ACCOUNT_TOOL_NAMES)[number] | (typeof USAGE_BREAKDOWN_TOOL_NAMES)[number],
+  string
+>;
+
+const agentGuidance = {
+  session_start: 'Start a spin-off chat for long work',
+  create_agent: 'Create a new agent',
+} satisfies Record<
+  (typeof START_SPIN_OFF_TOOL_NAMES)[number] | (typeof CREATE_AGENT_TOOL_NAMES)[number],
+  string
+>;
+
+const miniAppGuidance = {
+  get_extension_api: 'Read the mini app reference before building one',
+  list_extensions: 'List installed mini apps',
+  get_extension_errors: "Read a mini app's errors",
+  create_extension: 'Create a mini app',
+  reload_extensions: 'Reload mini apps after an edit',
+  test_extension: 'Test a mini app',
+} satisfies Record<(typeof EXTENSION_BUILDER_TOOL_NAMES)[number], string>;
+
 function renderGroup(
   tag:
     | 'delivery_diagnostics'
@@ -62,7 +107,11 @@ function renderGroup(
     | 'chat_connections'
     | 'chat_routes'
     | 'schedules'
-    | 'agent_directory',
+    | 'agent_directory'
+    | 'dorkos_server'
+    | 'claude_accounts'
+    | 'agents_and_chats'
+    | 'mini_apps',
   runtime: AgentToolRuntime,
   lines: string[]
 ): string {
@@ -123,6 +172,10 @@ export function renderAgentToolGuidance(
     renderGroup('chat_routes', runtime, actions(routeGuidance)),
     renderGroup('schedules', runtime, actions(scheduleGuidance)),
     renderGroup('agent_directory', runtime, actions(directoryGuidance)),
+    renderGroup('dorkos_server', runtime, actions(serverGuidance)),
+    renderGroup('claude_accounts', runtime, actions(accountGuidance)),
+    renderGroup('agents_and_chats', runtime, actions(agentGuidance)),
+    renderGroup('mini_apps', runtime, actions(miniAppGuidance)),
   ]
     .filter(Boolean)
     .join('\n\n');
