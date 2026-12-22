@@ -673,11 +673,11 @@ describe('contract: the /mcp endpoint with MCP_API_KEY, a leftover config key an
       },
     });
     // Refused before the limiter: no local token applies, so the 401 points at
-    // the credential that does.
+    // the credential that does. The leftover `mcp.apiKey` is just a wrong key.
     await check(server, {
       method: 'POST',
       path: '/mcp',
-      headers: { ...MCP_CLIENT, authorization: 'Bearer dork_mcp_not_the_key' },
+      headers: { ...MCP_CLIENT, authorization: `Bearer ${LEFTOVER_KEY}` },
       body: MUTATING_CALL,
       expect: { status: 401, headers: NOT_COUNTED, body: NEEDS_SERVER_KEY },
     });
@@ -685,14 +685,6 @@ describe('contract: the /mcp endpoint with MCP_API_KEY, a leftover config key an
       method: 'POST',
       path: '/mcp',
       headers: MCP_CLIENT,
-      body: MUTATING_CALL,
-      expect: { status: 401, headers: NOT_COUNTED, body: NEEDS_SERVER_KEY },
-    });
-    // The leftover `mcp.apiKey` value is just a wrong bearer: refused, not counted.
-    await check(server, {
-      method: 'POST',
-      path: '/mcp',
-      headers: { ...MCP_CLIENT, authorization: `Bearer ${LEFTOVER_KEY}` },
       body: MUTATING_CALL,
       expect: { status: 401, headers: NOT_COUNTED, body: NEEDS_SERVER_KEY },
     });

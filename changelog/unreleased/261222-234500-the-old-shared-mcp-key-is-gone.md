@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(auth): remove the shared MCP key from before sign-in (DOR-5614)'
+  - 'fix(auth): keep the line and import ratchets honest after the MCP key removal (DOR-5614)'
 ---
 
 ### Changed
