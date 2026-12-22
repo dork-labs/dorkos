@@ -88,8 +88,12 @@ import {
   type ResolvedPermission,
 } from '@dorkos/shared/permissions';
 
-import { turnReadOutsideWords } from '../turn-power/outsider-turn.js';
-import { choseFullAutonomy, recordMarkedFullAction } from '../turn-power/full-autonomy.js';
+import { turnReadOutsideWords, keptGateHolds } from '../turn-power/outsider-turn.js';
+import {
+  choseFullAutonomy,
+  recordMarkedFullAction,
+  turnHasNobodyToAsk,
+} from '../turn-power/full-autonomy.js';
 import { HELD_IN_A_MARKED_TURN, markedTurnCardArea } from './marked-turn-holds.js';
 import { connectorWriteAnswer, type ConnectorGateFacts } from '../prompts/should-ask.js';
 export { connectorGateFacts } from '../prompts/connector-gate-facts.js';
@@ -426,10 +430,15 @@ export async function resolveCallPermission(
   // latest turn, or for a caller with no session, any running turn of its agent.
   // The outside-words note counts as the mark does (DOR-4587): a room turn that
   // answered a mini app's post carries the note and no mark.
-  const marked =
-    turnReadOutsideWords(request.sessionId, identity?.agentPath) ||
-    (principalTurn !== undefined &&
-      turnReadOutsideWords(principalTurn.sessionId, principalTurn.agentPath));
+  const markedBy = (held: (sessionId: string | undefined, agentPath?: string) => boolean) =>
+    held(request.sessionId, identity?.agentPath) ||
+    (principalTurn !== undefined && held(principalTurn.sessionId, principalTurn.agentPath));
+  // A send that reaches people outside the team, and a write in a turn nobody is watching, are
+  // gates the Outside text switch never lifts (D9): a read it let through counts as marked for
+  // them. Every other card follows the switch.
+  const kept =
+    request.outward !== false || turnHasNobodyToAsk(request.sessionId ?? principalTurn?.sessionId);
+  const marked = markedBy(kept ? keptGateHolds : (s, a) => turnReadOutsideWords(s, a));
   // A chat set to Full autonomy asks nobody anything (DOR-3394): its mark holds nothing here.
   // Only a named chat can say it is set to Full; a caller with none keeps the mark's holds.
   const full =

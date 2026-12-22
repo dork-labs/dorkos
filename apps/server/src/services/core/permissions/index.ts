@@ -61,6 +61,7 @@ export { ArrivalRecord } from './arrival-record.js';
 export { PersonSetPermissions } from './person-set-permissions.js';
 export { OwnerMadeRecord } from './owner-made-record.js';
 export {
+  outsideTextStopAt,
   readAgentOutsideText,
   readOutsideTextOverview,
   setAgentOutsideText,

@@ -18,7 +18,7 @@ import {
 } from '../../core/turn-power/turn-levels.js';
 import { carryRoomPostWords } from '../../core/turn-power/outside-words.js';
 import { carryWriterChats } from '../limits/chain-origin.js';
-import { chatReadOutsideWords } from '../../core/turn-power/chat-outside-words.js';
+import { chatCarriesOutsideWords } from '../../core/turn-power/chat-outside-words.js';
 import { NO_MARKS, marksOfLevel, type TurnMarks } from '../../core/turn-power/turn-marks.js';
 import { ulid } from 'ulidx';
 import { roomEntries, type DbTransaction } from '@dorkos/db';
@@ -405,7 +405,7 @@ export class RoomEntryWriter {
     // insert's own transaction (DOR-4593), so a crash can never leave the row unmarked.
     const carries =
       opts?.carryWordsFrom?.some(
-        (id) => typeof id === 'string' && id !== '' && chatReadOutsideWords(id)
+        (id) => typeof id === 'string' && id !== '' && chatCarriesOutsideWords(id)
       ) === true;
     const level = typeof kept === 'object' && !('marks' in kept) ? kept : undefined;
     const rowMarks: TurnMarks | undefined = !carries
@@ -488,7 +488,7 @@ export class RoomEntryWriter {
       else noteEntryMarks(entry.id, { outsider: true }, roomId);
     } else if (!held) noteEntryLevel(entry.id, kept as TurnPermissionLevel | undefined, roomId);
     if (opts?.carryWordsFrom) {
-      carryRoomPostWords(entry.id, opts.carryWordsFrom, (id) => chatReadOutsideWords(id));
+      carryRoomPostWords(entry.id, opts.carryWordsFrom, (id) => chatCarriesOutsideWords(id));
     }
     carryWriterChats(entry.id, opts?.carryWordsFrom, standIn !== undefined, chainOriginOf);
     this.publisher.publishEntry(entry, opts?.attachments ?? []);

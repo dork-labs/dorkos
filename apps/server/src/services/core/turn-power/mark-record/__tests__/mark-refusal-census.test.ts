@@ -22,7 +22,7 @@ const MARK_HOME = 'services/core/turn-power/';
  * the mark itself read off a record.
  */
 const READS_MARK =
-  /\b(?:turnReadOutsideWords|marksHold|outsideWordsHold|ceilingHoldsForOutsider|chatReadOutsideWords|roomTurnReadOutsideWords|ownExtensionsHeldByMark|readsOutsiderWords)\(|\.outsider === true|\.readOutsideWords\b/;
+  /\b(?:turnReadOutsideWords|marksHold|outsideWordsHold|ceilingHoldsForOutsider|chatReadOutsideWords|roomTurnReadOutsideWords|ownExtensionsHeldByMark|readsOutsiderWords|keptGateHolds|keptMarksOf|keptOutsideWordsHold|turnIsClean|chatCarriesOutsideWords)\(|\.outsider === true|\.readOutsideWords\b/;
 
 /** The recorders: the helper itself, and what a gate was handed or wraps it in. */
 const RECORDERS =

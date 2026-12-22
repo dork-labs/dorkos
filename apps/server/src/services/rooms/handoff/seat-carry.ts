@@ -8,7 +8,7 @@
 import type { TurnPermissionBound, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import type { Room, RoomEntry } from '@dorkos/shared/room-schemas';
 import { marksOf } from '../../core/turn-power/turn-levels.js';
-import { chatReadOutsideWords } from '../../core/turn-power/chat-outside-words.js';
+import { chatCarriesOutsideWords } from '../../core/turn-power/chat-outside-words.js';
 import {
   ceilingCarrying,
   marksHold,
@@ -104,7 +104,7 @@ export function carryFrom(sessionId: string, agentPath: string, atTurnEnd?: Turn
     ...(ceiling !== undefined ? { permissionCeiling: ceiling } : {}),
     ...(marks.teammate !== undefined && marks.teammate.length > 0 ? { teammate: true } : {}),
     ...(marksHold(marks) ? { outsider: true } : {}),
-    ...(chatReadOutsideWords(sessionId, agentPath) ? { outsideWords: true } : {}),
+    ...(chatCarriesOutsideWords(sessionId, agentPath) ? { outsideWords: true } : {}),
   };
 }
 

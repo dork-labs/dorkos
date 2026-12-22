@@ -31,10 +31,15 @@ import type { MarkRecordSource, MarkStartKind } from './mark-source.js';
 
 /**
  * What a mark did: `gates` holds what the turn does next; `trusted` is a read from a source the
- * owner trusts (spec `fewer-asks` §7.2), which did not mark the turn. Later phases add
- * `record-only` and `off`.
+ * owner trusts (spec `fewer-asks` §7.2), which did not mark the turn; `record-only` and `off` are
+ * reads the agent's "Outside text" switch (§7.1) let through unmarked, recorded all the same.
  */
-export type MarkEffect = 'gates' | 'trusted';
+export type MarkEffect = 'gates' | 'trusted' | 'record-only' | 'off';
+
+/** Whether a row's read left the turn unmarked, so no card or refusal links to it. */
+function leftUnmarked(effect: MarkEffect): boolean {
+  return effect !== 'gates';
+}
 
 /**
  * The trusted source a `trusted` row names: its id and kind, and the place it matched by name (a
@@ -144,7 +149,7 @@ export function setTurnMarkedSink(next: TurnMarkedSink | undefined): void {
  */
 const written = new Map<
   string,
-  { turnId: string | null; keys: Set<string>; ids: string[]; trusted: number }
+  { turnId: string | null; keys: Set<string>; ids: string[]; unmarked: number }
 >();
 
 /** A turn's serial → the session (first id) its rows are kept under. */
@@ -264,6 +269,8 @@ function summaryOf(fields: MarkSourceFields, effect: MarkEffect = 'gates'): stri
     }
   })();
   if (effect === 'trusted') return `A turn ${what}, a source you trust, so it stays unmarked.`;
+  if (effect === 'record-only') return `A turn ${what}. Outside text is Record only: nothing held.`;
+  if (effect === 'off') return `A turn ${what}. Outside text is Off: nothing held.`;
   return `A turn ${what}, so DorkOS can't vouch for what it says next.`;
 }
 
@@ -280,15 +287,17 @@ function writeRow(
 ): void {
   const turnId = turnIdOf(sessionId);
   const fields = markSourceFields(source);
-  // A trusted read and a marking one from the same place are two rows: what each did differs.
-  const key = `${recordKey(fields)}${effect === 'trusted' ? `|trusted:${trusted?.id ?? ''}` : ''}`;
+  // A read left unmarked and a marking one from the same place are two rows: what each did differs.
+  const key = `${recordKey(fields)}${
+    effect === 'trusted' ? `|trusted:${trusted?.id ?? ''}` : effect === 'gates' ? '' : `|${effect}`
+  }`;
   let kept = written.get(sessionId);
-  if (!kept || kept.turnId !== turnId) kept = { turnId, keys: new Set(), ids: [], trusted: 0 };
-  // Trusted reads have their own budget, so many of them never crowd out the row of one that marks.
-  const used = effect === 'trusted' ? kept.trusted : kept.keys.size - kept.trusted;
+  if (!kept || kept.turnId !== turnId) kept = { turnId, keys: new Set(), ids: [], unmarked: 0 };
+  // Unmarked reads have their own budget, so many of them never crowd out the row of one that marks.
+  const used = leftUnmarked(effect) ? kept.unmarked : kept.keys.size - kept.unmarked;
   if (kept.keys.has(key) || used >= MAX_SOURCES_PER_TURN) return;
   kept.keys.add(key);
-  if (effect === 'trusted') kept.trusted += 1;
+  if (leftUnmarked(effect)) kept.unmarked += 1;
   remember(written, sessionId, kept);
   const serial = turnSerialOf(sessionId);
   if (serial !== undefined) remember(sessionOfSerial, String(serial), sessionId);
@@ -304,8 +313,8 @@ function writeRow(
     },
     summary: summaryOf(fields, effect),
   });
-  // Cards and refusals link to what marked the turn; a trusted read marked nothing.
-  if (id !== undefined && effect !== 'trusted') kept.ids.push(id);
+  // Cards and refusals link to what marked the turn; an unmarked read marked nothing.
+  if (id !== undefined && !leftUnmarked(effect)) kept.ids.push(id);
 }
 
 /**

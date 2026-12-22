@@ -36,8 +36,8 @@ import { logger } from '../../../../lib/logger.js';
 import { readDevLinks } from '../../../marketplace/dev-links/registry.js';
 import {
   onRunningTurnOutsider,
-  outsideWordsHold,
   recordMarkRefused,
+  keptOutsideWordsHold,
 } from '../../../core/turn-power/outsider-turn.js';
 import {
   ceilingCarriesOutsider,
@@ -152,7 +152,8 @@ export function folderHold(
     return ceilingCarriesOutsider(ceiling) ? 'mark' : 'limit';
   }
   if (session.backgroundPermissionCeiling !== undefined) return 'background';
-  return outsideWordsHold(sessionId, agentHome);
+  // Setup folders: a gate the Outside text switch never lifts (D9).
+  return keptOutsideWordsHold(sessionId, agentHome);
 }
 
 /** The holds a mark placed: a stranger's start, a carried mark, the mark, the outside-words note. */

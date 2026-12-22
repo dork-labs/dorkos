@@ -32,6 +32,8 @@ import {
 import {
   chatEverReadOutsideText,
   everSourcesOf,
+  recordOnlyReadInTurn,
+  switchLetReadThrough,
   type ReadMarkSource,
 } from './live-outsider-turns.js';
 import { startSourcesOf } from './carried-sources.js';
@@ -63,6 +65,45 @@ export function chatReadOutsideWords(
   markStrangerTurns = env.DORKOS_MARK_STRANGER_TURNS
 ): boolean {
   return readChatOutsideWords(sessionId, agentPath, markStrangerTurns) !== false;
+}
+
+/**
+ * Whether what a chat sends on now (a room post, a hand-off, a report, a spin-off) carries outside
+ * words: {@link chatReadOutsideWords}, or a read its current turn made at Record only (spec
+ * `fewer-asks` §7.1), which holds nothing in the turn itself but carries like a mark. Only for
+ * what the chat hands on, never for what holds the chat's own turn.
+ *
+ * @param sessionId - The sending chat, from the verified caller; none reads as clean.
+ * @param agentPath - The sending agent's home, from its verified identity.
+ * @param markStrangerTurns - DOR-3858's boot flag; this boot's value by default.
+ */
+export function chatCarriesOutsideWords(
+  sessionId: string | null | undefined,
+  agentPath?: string,
+  markStrangerTurns = env.DORKOS_MARK_STRANGER_TURNS
+): boolean {
+  if (!sessionId) return false;
+  return (
+    chatReadOutsideWords(sessionId, agentPath, markStrangerTurns) ||
+    recordOnlyReadInTurn(primaryOf(sessionId))
+  );
+}
+
+/**
+ * Whether the "Outside text" switch let a read through in this turn (Record only or Off): the
+ * turn holds nothing, but it is not clean. For what must never trust such a turn, never for a
+ * gate: an agent it creates is not owner-made (spec `fewer-asks` §7.3), and a memory note it
+ * writes is stamped. With no chat named, any of the agent's current turns counts.
+ *
+ * @param sessionId - The calling chat, from the verified caller, when known.
+ * @param agentPath - The calling agent's home, from its verified identity.
+ */
+export function turnLetOutsideTextThrough(
+  sessionId: string | null | undefined,
+  agentPath: string | undefined
+): boolean {
+  const chat = typeof sessionId === 'string' && sessionId !== '' ? primaryOf(sessionId) : undefined;
+  return switchLetReadThrough(chat, agentPath);
 }
 
 /**

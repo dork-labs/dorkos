@@ -612,7 +612,7 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     activity: activityService,
     audit: recordAudit,
   });
-  // Outside text (spec `fewer-asks` §7.1): the person-only writes.
+  // Outside text (spec `fewer-asks` §7.1): the person-only writes, and the switch the mark reads.
   wireOutsideText({
     config: configManager,
     mesh: () => refs.meshCore,

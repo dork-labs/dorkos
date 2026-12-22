@@ -14,6 +14,7 @@ import {
   BLOCKED_IS_NOT_A_SANDBOX,
   RULES_DONT_HIDE_FOLDER_FILES,
   DefaultFilesAndCommandsRow,
+  DefaultOutsideTextRow,
   NewAgentRecordNotice,
   PermissionHistory,
   PermissionList,
@@ -74,6 +75,7 @@ export function PermissionsTab() {
         <FieldCard>
           <FieldCardContent>
             <FilesAndCommandsSetting />
+            <DefaultOutsideTextRow />
             <PermissionList scope={{ kind: 'default' }} />
           </FieldCardContent>
         </FieldCard>

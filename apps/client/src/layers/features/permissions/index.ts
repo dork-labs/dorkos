@@ -16,6 +16,7 @@ export {
   DefaultFilesAndCommandsRow,
   type DefaultFilesAndCommandsRowProps,
 } from './ui/FilesAndCommandsRow';
+export { DefaultOutsideTextRow } from './ui/OutsideTextRow';
 export { PermissionWhy } from './ui/PermissionWhy';
 export { AgentCanDo } from './ui/AgentCanDo';
 export {

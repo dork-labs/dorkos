@@ -1240,7 +1240,9 @@ If DorkOS ever has to replace a damaged config file with a fresh one, it keeps y
 
 `permissions.trustedSources` lists places you say only your team can write to, such as one connected account, a host or a folder. When an agent you made reads from one, its turn isn't marked as having read outside text, so it asks you less. The list starts empty. Only you can change it, and each change has an Undo in the permission history.
 
-Each agent's own differences live in its `.dork/agent.json`, under `permissions` (`areas`, `actions`, and its own `filesAndCommands` stop).
+`permissions.outsideText` decides what happens when an agent reads text DorkOS can't vouch for, such as a web page or a connected app. `ask`, the default, marks the turn, so some actions after it ask first. `record-only` records the read and passes it on to chats the agent messages, but holds nothing in that turn. `off` records the read and holds nothing. An agent you didn't make stays at `ask` until you set it on that agent's own page. `permissions.strangerTurns` is always `ask`: a turn started by someone outside your team is marked either way. Change both in Settings → Permissions, not here.
+
+Each agent's own differences live in its `.dork/agent.json`, under `permissions` (`areas`, `actions`, and its own `filesAndCommands` and `outsideText` stops).
 
 ### Full autonomy
 

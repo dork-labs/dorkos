@@ -1,6 +1,6 @@
 /**
  * Wire the "Outside text" permission (spec `fewer-asks` §7.1): its reads and person-only writes
- * (`outside-text-writes.ts`). Stored only: nothing reads the switch yet.
+ * (`outside-text-writes.ts`), and the switch the mark reads per read (`outside-text-switch.ts`).
  *
  * @module startup/steps/permissions/outside-text-wiring
  */
@@ -13,6 +13,7 @@ import {
   narrowingContext,
   narrowingReader,
   observedPermissionReader,
+  outsideTextStopAt,
   setOutsideTextWrites,
   type ArrivalRecord,
   type PermissionObserver,
@@ -20,6 +21,7 @@ import {
 } from '../../../services/core/permissions/index.js';
 import type { CapabilityRegistry } from '../../../services/core/capabilities/index.js';
 import { ownerMadeRecord } from '../../../services/core/owner-made.js';
+import { setOutsideTextPort } from '../../../services/core/turn-power/mark-record/outside-text-switch.js';
 
 /** What the Outside text setting reads and writes through. */
 export interface OutsideTextWiring {
@@ -34,7 +36,7 @@ export interface OutsideTextWiring {
 }
 
 /**
- * Set the Outside text readers and writers.
+ * Set the Outside text readers and writers, and the switch the mark reads.
  *
  * @param wiring - The live config, mesh, permission records, Activity and audit writers.
  */
@@ -66,4 +68,5 @@ export function wireOutsideText(wiring: OutsideTextWiring): void {
     activity: wiring.activity,
     audit: wiring.audit,
   });
+  setOutsideTextPort({ stopAt: outsideTextStopAt });
 }
