@@ -16,8 +16,6 @@ pinned:
   claude-code-review.yml: The review action refuses any PR that changes this file, so a rename gets no automated review and waits on Security's signed review; its name already equals its stem.
 
 pending:
-  - after-merge-alert.yml
-  - auto-revert.yml
   - browser-native-release-artifact.yml
   - claude.yml
   - cli-smoke-test.yml
@@ -25,11 +23,8 @@ pending:
   - daily-release.yml
   - daily-sweep.yml
   - desktop-release.yml
-  - evals.yml
-  - main-red-alarm.yml
   - publish-community.yml
   - publish-docker.yml
   - red-budget.yml
   - release-publish.yml
-  - rolling-bisect.yml
   - update-homebrew.yml

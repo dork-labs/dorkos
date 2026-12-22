@@ -527,7 +527,7 @@ prefix every sandbox stamps, not on quarantine or pass/fail.
 evals:local` (or `pnpm evals`) on your own machine and the retained sandbox
 itself sits on disk — `sweep` is a deliberate step, not automatic — so
 `retainedSandbox` is a real, walkable path until you run it. Dispatch the
-credentialed workflow (`.github/workflows/evals.yml`) instead and the runner is
+credentialed workflow (`.github/workflows/check-evals.yml`) instead and the runner is
 ephemeral: nothing under `retainedSandbox` survives past the job. The uploaded
 `eval-results-credentialed-*` artifact is what does, and its glob deliberately
 includes `**/logs/**` alongside `results.json` and the transcripts — without
@@ -938,7 +938,7 @@ a run. Without the image, `auto` falls back to a child process and says so.
 
 ## What runs in CI
 
-See `.github/workflows/evals.yml`. Nothing runs on a pull request unless someone
+See `.github/workflows/check-evals.yml`. Nothing runs on a pull request unless someone
 adds the `run-evals` label. A nightly job runs the free structural suites — both
 of them, `core` and `rooms`, as two steps, because `--suite` takes one name. The
 credentialed suite is manual only, and promoting a case out of quarantine stays a

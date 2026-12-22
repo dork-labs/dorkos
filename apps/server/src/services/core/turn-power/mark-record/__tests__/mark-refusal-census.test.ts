@@ -152,6 +152,8 @@ const NOT_GATES: Record<string, string> = {
   'services/session/message-dispatcher/launch.ts': 'carries the mark onto the launched turn',
   'services/session/message-dispatcher/owner-send.ts': 'a marked send is never the owner’s own',
   'services/session/message-dispatcher/pause-hold.ts': 'lowers a held row to the default',
+  'services/session/message-dispatcher/state.ts':
+    'tells the seam whether anything beside a carried hold marks a launch',
 };
 
 /**

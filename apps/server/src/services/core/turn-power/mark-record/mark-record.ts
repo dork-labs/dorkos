@@ -89,8 +89,16 @@ const FIELD_PATTERNS = {
 
 type FieldName = keyof typeof FIELD_PATTERNS;
 
-/** A source as a row records it: its kind and every field that fits its pattern. */
-type MarkSourceFields = { kind: MarkRecordSource['kind'] } & Partial<Record<FieldName, string>>;
+/** One source a carried hold names (spec `fewer-asks` §8.2): `connector:<id>`, or a kind. */
+const CARRIED_SOURCE_PATTERN = /^(?:connector:[\w:.-]{1,200}|[a-z-]{1,40})$/;
+
+/**
+ * A source as a row records it: its kind, every field that fits its pattern, and for a carried
+ * hold the sources it named.
+ */
+type MarkSourceFields = { kind: MarkRecordSource['kind'] } & Partial<Record<FieldName, string>> & {
+    sources?: string[];
+  };
 
 /** One `turn.marked` row, as the mark record hands it to the audit log. */
 export interface TurnMarkedRow {
@@ -168,6 +176,13 @@ export function markSourceFields(source: MarkRecordSource): MarkSourceFields {
       fields[name] = name === 'host' ? value.toLowerCase() : value;
     }
   }
+  const carried = (source as { sources?: unknown }).sources;
+  if (source.kind === 'carried' && Array.isArray(carried)) {
+    const keys = carried.filter(
+      (key): key is string => typeof key === 'string' && CARRIED_SOURCE_PATTERN.test(key)
+    );
+    fields.sources = [...new Set(keys)].slice(0, MAX_SOURCES_PER_TURN);
+  }
   return fields;
 }
 
@@ -176,7 +191,7 @@ function recordKey(fields: MarkSourceFields): string {
   return JSON.stringify(
     (Object.keys(FIELD_PATTERNS) as FieldName[])
       .map((name) => fields[name] ?? null)
-      .concat(fields.kind)
+      .concat(fields.kind, fields.sources?.join(',') ?? null)
   );
 }
 
@@ -239,7 +254,9 @@ function summaryOf(fields: MarkSourceFields, effect: MarkEffect = 'gates'): stri
       case 'start':
         return START_WORDS[fields.startKind as MarkStartKind] ?? 'started marked';
       case 'carried':
-        return 'took a mark carried over from another conversation';
+        return fields.sources
+          ? `took a hold another chat's message carried, read from ${fields.sources.join(', ') || 'no recorded source'}`
+          : 'took a mark carried over from another conversation';
       case 'previous-turn':
         return 'kept the mark its previous turn left';
       default:
@@ -356,6 +373,18 @@ export function noteInheritedAtStart(
 ): void {
   if (sources.length === 0) pendingAtStart.delete(sessionId);
   else remember(pendingAtStart, sessionId, [...sources]);
+}
+
+/**
+ * Add one source to what a turn about to start inherits, beside the ones already noted
+ * ({@link noteInheritedAtStart}): a hold another chat's message carried (spec `fewer-asks` §8.2,
+ * condition 4).
+ *
+ * @param sessionId - The session about to start a turn, by its first id.
+ * @param source - What the turn inherits.
+ */
+export function addInheritedAtStart(sessionId: string, source: MarkRecordSource): void {
+  remember(pendingAtStart, sessionId, [...(pendingAtStart.get(sessionId) ?? []), source]);
 }
 
 /**

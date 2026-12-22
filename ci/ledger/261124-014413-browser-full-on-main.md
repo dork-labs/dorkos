@@ -9,7 +9,7 @@ gates:
   - wf.browser-test.browser-smoke
   - wf.browser-test.first-run
   - wf.browser-test.browser-test
-  - wf.after-merge-alert.alert
+  - wf.ci-after-merge-alert.alert
 prs: []
 ratchet-release: []
 field-changes: []

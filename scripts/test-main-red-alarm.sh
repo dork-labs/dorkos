@@ -9,7 +9,7 @@ set -uo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 SCRIPT=$repo_root/scripts/main-red-alarm.sh
-WORKFLOW=$repo_root/.github/workflows/main-red-alarm.yml
+WORKFLOW=$repo_root/.github/workflows/ci-main-red-alarm.yml
 tmp=$(mktemp -d -t main-red-alarm-test.XXXXXX)
 trap 'rm -rf "$tmp"' EXIT
 pass=0
@@ -283,7 +283,7 @@ run_act
 check 'all green: act exits 0' 0 "$rc"
 check 'all green: no write at all' '' "$(writes)"
 check 'Evals is read by its schedule runs on main' 1 \
-  "$(grep -c 'repos/made-up/repo/actions/workflows/evals.yml/runs?branch=main&event=schedule&' "$FX/reads")"
+  "$(grep -c 'repos/made-up/repo/actions/workflows/check-evals.yml/runs?branch=main&event=schedule&' "$FX/reads")"
 check 'a workflow naming no event is read by its push runs on main' 1 \
   "$(grep -c 'repos/made-up/repo/actions/workflows/test.yml/runs?branch=main&event=push&' "$FX/reads")"
 
@@ -391,12 +391,12 @@ check '... after the others were still handled' \
   'api --method POST repos/made-up/repo/issues -f title=main is red: test -f body=@1 -f labels[]=main-red' "$(writes)"
 
 reset_act
-runs_fx evals.yml '1 success 2026-11-26T08:00:00Z' '2 failure 2026-11-26T11:00:00Z'
+runs_fx check-evals.yml '1 success 2026-11-26T08:00:00Z' '2 failure 2026-11-26T11:00:00Z'
 run_act
 check 'Evals red: one issue' \
-  'api --method POST repos/made-up/repo/issues -f title=main is red: Evals -f body=@1 -f labels[]=main-red' "$(writes)"
+  'api --method POST repos/made-up/repo/issues -f title=main is red: check-evals -f body=@1 -f labels[]=main-red' "$(writes)"
 check 'Evals red: the body names its schedule run' yes \
-  "$(line 1 '`Evals` is red on main: its newest completed schedule run failed.')"
+  "$(line 1 '`check-evals` is red on main: its newest completed schedule run failed.')"
 
 # --- scheduled workflows found on main (Dec 8) ---
 sched_fx() { # "name|file" per workflow: one schedule run each, as the list API returns them
@@ -407,7 +407,7 @@ sched_fx() { # "name|file" per workflow: one schedule run each, as the list API 
   jq -n --argjson r "$json" '{workflow_runs: $r}' >"$FX/schedule-runs"
 }
 reset_act
-sched_fx 'ci-steward|ci-steward.yml' 'Evals|evals.yml' 'ci-steward|ci-steward.yml' 'bad`name|x.yml' 'odd|dynamic/thing' \
+sched_fx 'ci-steward|ci-steward.yml' 'check-evals|check-evals.yml' 'ci-steward|ci-steward.yml' 'bad`name|x.yml' 'odd|dynamic/thing' \
   'desktop-windows-package-dry-run|desktop-windows-package-dry-run.yml'
 runs_fx ci-steward.yml '1 success 2026-11-25T05:00:00Z' '2 failure 2026-11-26T05:00:00Z'
 run_act
@@ -415,7 +415,7 @@ check 'found workflow, one red run: no write' '0 ' "$rc $(writes)"
 check 'found workflow: read by its schedule runs on main, once' 1 \
   "$(grep -c 'repos/made-up/repo/actions/workflows/ci-steward.yml/runs?branch=main&event=schedule&' "$FX/reads")"
 check 'a workflow WORKFLOWS reads by schedule is not read twice' 1 \
-  "$(grep -c 'repos/made-up/repo/actions/workflows/evals.yml/runs' "$FX/reads")"
+  "$(grep -c 'repos/made-up/repo/actions/workflows/check-evals.yml/runs' "$FX/reads")"
 check 'a SELF_ALERTING workflow is never read' 0 \
   "$(grep -c 'workflows/desktop-windows-package-dry-run.yml' "$FX/reads")"
 check 'names or paths outside the safe shape are skipped' 0 \
@@ -502,8 +502,8 @@ for f in $(sed -n "/^WORKFLOWS='/,/'$/p" "$SCRIPT" | sed "s/'//g" | cut -d'|' -f
 done
 check 'the job acts only on push or scheduled runs on main, the schedule, or a dispatch' yes \
   "$(grep -q "(github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule')" "$WORKFLOW" && grep -q 'head_branch == github.event.repository.default_branch' "$WORKFLOW" && echo yes || echo no)"
-check 'Evals is read by its schedule runs' 'Evals|evals.yml|schedule' \
-  "$(sed -n "/^WORKFLOWS='/,/'$/p" "$SCRIPT" | sed "s/'//g; s/^WORKFLOWS=//" | grep '^Evals|')"
+check 'Evals is read by its schedule runs' 'check-evals|check-evals.yml|schedule' \
+  "$(sed -n "/^WORKFLOWS='/,/'$/p" "$SCRIPT" | sed "s/'//g; s/^WORKFLOWS=//" | grep '^check-evals|')"
 check 'every other workflow names no event, so it is read by its push runs' 1 \
   "$(sed -n "/^WORKFLOWS='/,/'$/p" "$SCRIPT" | sed "s/'//g; s/^WORKFLOWS=//" | grep -c '|.*|')"
 check 'a schedule every 30 minutes' "- cron: '7,37 * * * *'" "$(grep -o "\- cron: .*" "$WORKFLOW")"

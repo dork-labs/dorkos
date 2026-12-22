@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fixture suite for scripts/rolling-bisect-next.sh (Dec 1): rolling-bisect.yml's
+# Fixture suite for scripts/rolling-bisect-next.sh (Dec 1): ci-rolling-bisect.yml's
 # `next` job waits for the bisect run it started and decides again, because a
 # bisect run's completion wakes nothing and the schedule sweep had started 0
 # times. A stubbed `gh` (GH=...) answers from fixture files that hooks change
@@ -13,7 +13,7 @@ set -uo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 NEXT=$repo_root/scripts/rolling-bisect-next.sh
-WFYML=$repo_root/.github/workflows/rolling-bisect.yml
+WFYML=$repo_root/.github/workflows/ci-rolling-bisect.yml
 tmp=$(mktemp -d -t rolling-bisect-wait.XXXXXX)
 trap 'rm -rf "$tmp"' EXIT
 pass=0

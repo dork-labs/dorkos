@@ -87,8 +87,9 @@ describe('checkEnvironmentJobs on the real workflows', () => {
         [...readFileSync(path.join(dir, n), 'utf8').matchAll(USES)].map((m) => [n, m[1]])
       );
     expect(uses.map(([n]) => n).sort()).toEqual([
-      'auto-revert.yml',
+      'ci-auto-revert.yml',
       'ci-dependabot-lockfile-repair.yml',
+      'ci-rolling-bisect.yml',
       // One mint per write step: the cut, the tag, and advance's SURFACES, BACKMERGE and
       // REBACKMERGE (DOR-5574), plus advance's dispatches, actions: write only (DOR-5739).
       'daily-release.yml',
@@ -100,7 +101,6 @@ describe('checkEnvironmentJobs on the real workflows', () => {
       'queue-reentry.yml',
       'queue-repeat-guard.yml',
       'review-redispatch.yml',
-      'rolling-bisect.yml',
       'security-verdict.yml',
     ]);
     expect(new Set(uses.map(([, ref]) => ref))).toEqual(new Set([APP_TOKEN_SHA]));

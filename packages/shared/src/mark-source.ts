@@ -68,6 +68,13 @@ export type ReadMarkSource =
   /** A read nobody could name. */
   | { readonly kind: 'unknown'; readonly tool?: string };
 
+/**
+ * What the chat messages behind a launching message carried (spec `fewer-asks` §8.2): no hold
+ * (`false`), a hold whose sources were not recorded (`true`), or a hold and the sources every
+ * carrying message named.
+ */
+export type CarriedHoldRead = boolean | { readonly sources: readonly ReadMarkSource[] };
+
 /** How a turn that started marked was started. */
 export type MarkStartKind =
   'stranger' | 'room-turn' | 'relayed' | 'task' | 'heartbeat' | 'handoff' | 'restart' | 'unknown';
@@ -75,8 +82,12 @@ export type MarkStartKind =
 /**
  * Everything the mark record writes a row for: a read, how a turn started marked, a mark carried
  * from another conversation (`carried`), and a read record an earlier turn left (`previous-turn`).
+ * A hold another chat's message carried names the sources it carried (spec `fewer-asks` §8.2,
+ * condition 4), as keys: `connector:<connection id>`, or a kind. A carried hold whose sources
+ * were not recorded names none.
  */
 export type MarkRecordSource =
   | ReadMarkSource
   | { readonly kind: 'start'; readonly startKind: MarkStartKind }
-  | { readonly kind: 'carried' | 'previous-turn' };
+  | { readonly kind: 'carried'; readonly sources?: readonly string[] }
+  | { readonly kind: 'previous-turn' };

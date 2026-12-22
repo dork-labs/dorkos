@@ -17,12 +17,12 @@
 #   passed: the workflow is green on main again, so its open groups are closed
 #           with a comment naming the run.
 #   blame:  a rolling run's failure was bisected to <culprit-sha>
-#           (rolling-bisect.yml, DOR-5122): comments once on the culprit's PR,
+#           (ci-rolling-bisect.yml, DOR-5122): comments once on the culprit's PR,
 #           and once on every open group of the workflow, assigning its author.
 #   note:   the bisect of run <run-id> could not name a merge: <text> goes once
 #           on every open group of the workflow.
 #
-# The red-main alarm (main-red-alarm.yml) keeps one issue per red workflow,
+# The red-main alarm (ci-main-red-alarm.yml) keeps one issue per red workflow,
 # assigned to Dorian.
 #
 # ROLLING=1 (DOR-5130) is for a workflow that runs once for several merges (the

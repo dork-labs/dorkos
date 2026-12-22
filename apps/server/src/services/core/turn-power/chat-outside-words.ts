@@ -29,7 +29,12 @@ import {
   chatRecordKnown,
   lastTurnHeld,
 } from './continuation-hold.js';
-import { chatEverReadOutsideText } from './live-outsider-turns.js';
+import {
+  chatEverReadOutsideText,
+  everSourcesOf,
+  type ReadMarkSource,
+} from './live-outsider-turns.js';
+import { startSourcesOf } from './carried-sources.js';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { outsideWordsDbReady, readRoomTurnWords } from './outside-words.js';
 import { marksOf } from './turn-levels.js';
@@ -129,4 +134,24 @@ export function sendingChatHolds(sessionId: string, levelKnown: boolean): boolea
   if (chatEverReadOutsideText(first) || lastTurnHeld(sessionId)) return true;
   if (chatLaunchedByBinding(sessionId) && chatHeldStrangerWords(sessionId)) return true;
   return !levelKnown && !chatRecordKnown(sessionId);
+}
+
+/**
+ * The sources a held message from this chat carries (spec `fewer-asks` §8.2, condition 1): every
+ * source the chat ever read (`live-outsider-turns.ts`), or `undefined` when its set was not
+ * recorded: no set (a restart, forgotten), an empty one, a stranger on its bridge, or an
+ * outside-words note its latest start does not explain (`carried-sources.ts`). Read from the
+ * sending chat alone, like {@link sendingChatHolds}.
+ *
+ * @param sessionId - The sending chat, from the verified caller.
+ */
+export function sendingChatSources(sessionId: string): readonly ReadMarkSource[] | undefined {
+  const first = primaryOf(sessionId);
+  const sources = everSourcesOf(first);
+  if (sources === undefined || sources.length === 0) return undefined;
+  if (chatLaunchedByBinding(sessionId) && chatHeldStrangerWords(sessionId)) return undefined;
+  if (readRoomTurnWords(sessionId) !== false && startSourcesOf(first) === undefined) {
+    return undefined;
+  }
+  return sources;
 }

@@ -5,7 +5,7 @@ on:
     branches: [main]
   # Not on pull requests since DOR-5130 (Dorian, Nov 24): on PRs these five jobs
   # caught nothing in ~550 runs a week (~5,000 runner-minutes), so they run only
-  # after merge, and after-merge-alert.yml tells the author of a merge that
+  # after merge, and ci-after-merge-alert.yml tells the author of a merge that
   # breaks them.
   workflow_dispatch:
 

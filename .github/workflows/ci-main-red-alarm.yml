@@ -1,4 +1,4 @@
-name: main-red-alarm
+name: ci-main-red-alarm
 
 # The red-main alarm (DOR-5579, plan-thin-gates step 2). When a workflow behind
 # main's required checks finishes a push run on main, and every 30 minutes,
@@ -41,7 +41,7 @@ on:
       - docs-openapi-check
       - scripts-test
       - codex-binary-macos
-      - Evals
+      - check-evals
     # Evals runs on main only by schedule; the script reads its schedule runs.
     types: [completed]
   schedule:

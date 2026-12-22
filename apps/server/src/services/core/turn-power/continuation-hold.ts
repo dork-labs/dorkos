@@ -469,6 +469,40 @@ export function lastTurnHeld(sessionId: string): boolean {
   }
 }
 
+/** When this process started: a chat row older than this has history this process never saw. */
+const PROCESS_STARTED_AT = Date.now();
+
+/**
+ * Whether a chat may hold history this process never kept the sources of (spec `fewer-asks`
+ * §8.2): this process wrote its hold, its row holds one, its row is older than this process, or it
+ * has no row at all. Only a chat born in this process, with no turn recorded, has none. `true`
+ * when the record cannot be read; `false` with no database, where nothing records a chat either.
+ *
+ * @param sessionId - The chat.
+ */
+export function chatRanBefore(sessionId: string): boolean {
+  if (written.has(primaryOf(sessionId))) return true;
+  const handle = db;
+  if (!handle) return false;
+  try {
+    const rows = chatKeys(sessionId).flatMap((key) => {
+      const row = handle
+        .select({ held: sessionMetadata.lastTurnHeld, createdAt: sessionMetadata.createdAt })
+        .from(sessionMetadata)
+        .where(eq(sessionMetadata.sessionId, key))
+        .get();
+      return row ? [row] : [];
+    });
+    if (rows.length === 0) return true;
+    return rows.some((row) => {
+      const born = Date.parse(row.createdAt);
+      return row.held !== null || !(born >= PROCESS_STARTED_AT);
+    });
+  } catch {
+    return true;
+  }
+}
+
 /**
  * The ceiling a turn that picks a chat up on its own carries, as the spread a
  * dispatch takes: the runtime's default when the chat's latest turn was held,
