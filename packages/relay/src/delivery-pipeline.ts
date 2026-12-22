@@ -116,7 +116,7 @@ export class DeliveryPipeline {
   ): Promise<EndpointDeliveryResult> {
     beforeEffect?.();
     // 1. Backpressure check
-    const newCount = this.deps.sqliteIndex.countNewByEndpoint(endpoint.hash);
+    const newCount = this.deps.sqliteIndex.countNewByEndpoint(endpoint.subject);
     const bpResult = checkBackpressure(newCount, this.backpressureConfig);
 
     if (bpResult.pressure >= this.backpressureConfig.pressureWarningAt) {
@@ -132,18 +132,18 @@ export class DeliveryPipeline {
     if (!bpResult.allowed) {
       return {
         delivered: false,
-        rejected: { endpointHash: endpoint.hash, reason: 'backpressure' },
+        rejected: { endpointHash: endpoint.subject, reason: 'backpressure' },
         pressure: bpResult.pressure,
       };
     }
 
     beforeEffect?.();
     // 2. Circuit breaker check
-    const cbResult = this.deps.circuitBreaker.check(endpoint.hash);
+    const cbResult = this.deps.circuitBreaker.check(endpoint.subject);
     if (!cbResult.allowed) {
       return {
         delivered: false,
-        rejected: { endpointHash: endpoint.hash, reason: 'circuit_open' },
+        rejected: { endpointHash: endpoint.subject, reason: 'circuit_open' },
         pressure: bpResult.pressure,
       };
     }
@@ -153,14 +153,14 @@ export class DeliveryPipeline {
     if (!budgetResult.allowed) {
       beforeEffect?.();
       await this.deps.deadLetterQueue.reject(
-        endpoint.hash,
+        endpoint.subject,
         envelope,
         budgetResult.reason ?? 'budget enforcement failed',
         beforeEffect
       );
       return {
         delivered: false,
-        rejected: { endpointHash: endpoint.hash, reason: 'budget_exceeded' },
+        rejected: { endpointHash: endpoint.subject, reason: 'budget_exceeded' },
         pressure: bpResult.pressure,
       };
     }
@@ -173,12 +173,12 @@ export class DeliveryPipeline {
 
     // 4. Deliver to Maildir
     beforeEffect?.();
-    const deliverResult = await this.deps.maildirStore.deliver(endpoint.hash, deliveryEnvelope);
+    const deliverResult = await this.deps.maildirStore.deliver(endpoint.subject, deliveryEnvelope);
     beforeEffect?.();
     if (!deliverResult.ok) {
-      this.deps.circuitBreaker.recordFailure(endpoint.hash);
+      this.deps.circuitBreaker.recordFailure(endpoint.subject);
       await this.deps.deadLetterQueue.reject(
-        endpoint.hash,
+        endpoint.subject,
         envelope,
         `delivery failed: ${deliverResult.error}`,
         beforeEffect
@@ -187,14 +187,14 @@ export class DeliveryPipeline {
     }
 
     // Record successful delivery for circuit breaker
-    this.deps.circuitBreaker.recordSuccess(endpoint.hash);
+    this.deps.circuitBreaker.recordSuccess(endpoint.subject);
 
     // Index in SQLite
     beforeEffect?.();
     this.deps.sqliteIndex.insertMessage({
       id: deliverResult.messageId,
       subject: deliveryEnvelope.subject,
-      endpointHash: endpoint.hash,
+      endpointHash: endpoint.subject,
       status: 'pending',
       createdAt: deliveryEnvelope.createdAt,
       expiresAt: deliveryEnvelope.budget.ttl
@@ -228,7 +228,7 @@ export class DeliveryPipeline {
     if (handlers.length === 0) return;
 
     // Claim the message (move from new/ to cur/)
-    const claimResult = await this.deps.maildirStore.claim(endpoint.hash, messageId);
+    const claimResult = await this.deps.maildirStore.claim(endpoint.subject, messageId);
     beforeEffect?.();
     if (!claimResult.ok) return;
 
@@ -245,14 +245,14 @@ export class DeliveryPipeline {
       // Preserve watcher/recovery and ordinary untracked delivery behavior.
       try {
         await Promise.all(handlers.map((handler) => handler(claimResult.envelope)));
-        await this.deps.maildirStore.complete(endpoint.hash, messageId);
-        this.deps.sqliteIndex.updateStatus(messageId, endpoint.hash, 'delivered');
+        await this.deps.maildirStore.complete(endpoint.subject, messageId);
+        this.deps.sqliteIndex.updateStatus(messageId, endpoint.subject, 'delivered');
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
-        const result = await this.deps.maildirStore.fail(endpoint.hash, messageId, reason);
+        const result = await this.deps.maildirStore.fail(endpoint.subject, messageId, reason);
         if (result.ok) {
-          this.deps.sqliteIndex.updateStatus(messageId, endpoint.hash, 'failed');
-          this.deps.circuitBreaker.recordFailure(endpoint.hash);
+          this.deps.sqliteIndex.updateStatus(messageId, endpoint.subject, 'failed');
+          this.deps.circuitBreaker.recordFailure(endpoint.subject);
         }
       }
       return;
@@ -276,18 +276,18 @@ export class DeliveryPipeline {
 
     beforeEffect?.();
     if (!handlerFailure) {
-      await this.deps.maildirStore.complete(endpoint.hash, messageId);
+      await this.deps.maildirStore.complete(endpoint.subject, messageId);
       beforeEffect?.();
-      this.deps.sqliteIndex.updateStatus(messageId, endpoint.hash, 'delivered');
+      this.deps.sqliteIndex.updateStatus(messageId, endpoint.subject, 'delivered');
     } else {
       // If cur/ was already settled concurrently, do not fabricate a failure.
       const error = handlerFailure.error;
       const reason = error instanceof Error ? error.message : String(error);
-      const failResult = await this.deps.maildirStore.fail(endpoint.hash, messageId, reason);
+      const failResult = await this.deps.maildirStore.fail(endpoint.subject, messageId, reason);
       beforeEffect?.();
       if (failResult.ok) {
-        this.deps.sqliteIndex.updateStatus(messageId, endpoint.hash, 'failed');
-        this.deps.circuitBreaker.recordFailure(endpoint.hash);
+        this.deps.sqliteIndex.updateStatus(messageId, endpoint.subject, 'failed');
+        this.deps.circuitBreaker.recordFailure(endpoint.subject);
       }
     }
   }

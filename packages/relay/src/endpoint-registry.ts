@@ -239,7 +239,6 @@ export class EndpointRegistry {
 
     const info: EndpointInfo = {
       subject,
-      hash: subject,
       maildirPath,
       registeredAt: new Date().toISOString(),
       ...(owner !== undefined ? { owner } : {}),
@@ -347,7 +346,7 @@ export class EndpointRegistry {
    */
   getEndpointByHash(hash: string): EndpointInfo | undefined {
     for (const info of this.endpoints.values()) {
-      if (info.hash === hash) {
+      if (info.subject === hash) {
         return info;
       }
     }

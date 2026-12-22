@@ -183,11 +183,10 @@ export async function withDeadline<T>(promise: Promise<T>, ms: number, what: str
  * injected, so no test below this line touches the filesystem at all — the
  * exception is the real-filesystem smoke test, which builds its own tmpdir.
  */
-export function createEndpoint(hash = 'hash-test', subject = 'relay.agent.test'): EndpointInfo {
+export function createEndpoint(subject = 'relay.agent.test'): EndpointInfo {
   return {
     subject,
-    hash,
-    maildirPath: path.join('/virtual/relay/endpoints', hash),
+    maildirPath: path.join('/virtual/relay/endpoints', subject),
     registeredAt: '2026-02-24T00:00:00.000Z',
   };
 }
