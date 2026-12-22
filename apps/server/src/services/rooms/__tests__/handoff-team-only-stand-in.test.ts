@@ -25,7 +25,11 @@ import {
 } from '../../core/turn-power/mark-record/mark-outcomes.js';
 import { noteRoomOwnWords, recordTurnLevels } from '../../core/turn-power/turn-levels.js';
 import { noteReadMark } from '../../core/turn-power/live-outsider-turns.js';
-import { allowOwnRoomReply, markNotFromRoom } from '../../core/turn-power/marks-from.js';
+import {
+  allowOwnRoomReply,
+  forgetOwnRoomReply,
+  markNotFromRoom,
+} from '../../core/turn-power/marks-from.js';
 import { setOwnRoomReplyCheck } from '../limits/own-room-reply.js';
 import { noteRoomTurnWords } from '../../core/turn-power/outside-words.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
@@ -324,6 +328,7 @@ describe('a marked draft in a team-only room (fewer asks §8.1)', () => {
       allow: allowOwnRoomReply,
       wouldAllow: (sessionId, agentPath, roomId) =>
         markNotFromRoom(sessionId, roomId, agentPath) === undefined,
+      forget: forgetOwnRoomReply,
     });
     noteRoomOwnWords('community-turn', room.id);
     noteRoomTurnWords(chat, true);

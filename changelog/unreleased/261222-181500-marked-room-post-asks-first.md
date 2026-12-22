@@ -10,6 +10,7 @@ covers:
   - 'fix(rooms): a moved room seat keeps what its old chat read, and a stand-in records its reply once posted (fewer asks)'
   - 'fix(rooms): a read the Outside text switch lets through keeps a same-room reply carded, and the packaged proof runs for the room post hold (fewer asks)'
   - "fix(rooms): a community room seat that took only its room's words still replies there after a restart (fewer asks)"
+  - 'fix(rooms): a same-room reply that attaches a file not its own still asks, and is recorded only once it posts (fewer asks)'
 ---
 
 ### Changed

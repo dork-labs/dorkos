@@ -14,7 +14,8 @@
  */
 import { eq, sessionOutsideWords, type Db } from '@dorkos/db';
 import { logger } from '../../../lib/logger.js';
-import { setOwnRoomDb } from './mark-record/own-room-words.js';
+import { recordTurnMarked, rowSessionOf } from './mark-record/mark-record.js';
+import { ownRoomSource, setOwnRoomDb, takeOwnRoomReply } from './mark-record/own-room-words.js';
 
 // What a mark cost, on the record (spec `fewer-asks` §5.3): a gate that reads the note here
 // writes its refusal through this.
@@ -178,6 +179,13 @@ export function carryRoomPostWords(
   writers: readonly (string | null | undefined)[],
   readOutside: (sessionId: string) => boolean = roomTurnReadOutsideWords
 ): void {
+  // A reply the same-room rule let through goes on the record now that it landed (§8.2.1).
+  for (const sessionId of writers) {
+    const reply = typeof sessionId === 'string' ? takeOwnRoomReply(sessionId) : undefined;
+    if (reply === undefined) continue;
+    const source = ownRoomSource(reply.roomId);
+    recordTurnMarked(rowSessionOf(sessionId!), reply.agentPath, source, 'own-room-reply');
+  }
   if (!writers.some((sessionId) => typeof sessionId === 'string' && readOutside(sessionId))) return;
   posts.add(entryId);
   if (posts.size > MEMORY) posts.delete(posts.values().next().value!);

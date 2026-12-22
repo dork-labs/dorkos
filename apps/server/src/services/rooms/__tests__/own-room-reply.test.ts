@@ -37,6 +37,7 @@ import { resetCarriedSources } from '../../core/turn-power/carried-sources.js';
 import { resetOwnRoomWords } from '../../core/turn-power/mark-record/own-room-words.js';
 import {
   allowOwnRoomReply,
+  forgetOwnRoomReply,
   markNotFromRoom,
   setLetThroughReads,
 } from '../../core/turn-power/marks-from.js';
@@ -51,6 +52,7 @@ import { resetFreshnessForTests } from '../messages/room-freshness.js';
 import { LocalRoomAttachmentStore } from '../attachments/local-room-attachment-store.js';
 import { setRoomAttachmentStores } from '../attachments/attachment-stores.js';
 import { roomWorktreeSlug } from '../../core/room-worktree-name/room-worktree-name.js';
+import { PROJECTED_ATTACHMENTS_ROOT } from '@dorkos/shared/room-attachment-paths';
 import { registerClaudeCodeFacts } from '../../../startup/register-claude-code-facts.js';
 import { initConfigManager } from '../../core/config-manager.js';
 import { initBoundary } from '../../../lib/boundary.js';
@@ -142,6 +144,7 @@ describe("a community room turn's reply into its own room (fewer asks §8.2.1)",
       allow: allowOwnRoomReply,
       wouldAllow: (sessionId, agentPath, roomId) =>
         markNotFromRoom(sessionId, roomId, agentPath) === undefined,
+      forget: forgetOwnRoomReply,
     });
     setTurnMarkedSink((row) => {
       marked.push(row);
@@ -259,42 +262,79 @@ describe("a community room turn's reply into its own room (fewer asks §8.2.1)",
     await expect(postInto(room)).resolves.toMatchObject({ posted: true });
   });
 
-  it('refuses a file from another room’s folder, even where the reply itself may post', async () => {
-    setRoomAttachmentStores({
-      attachments: new LocalRoomAttachmentStore(join(temporaryHome, 'bytes')),
-      rows: harness.attachments,
-    });
-    initConfigManager(temporaryHome);
-    const home = realpathSync(temporaryHome);
-    await initBoundary(home);
-    const cwd = join(home, 'bo-home');
-    mkdirSync(cwd, { recursive: true });
-    // Bo's own copy of the OTHER room's files: R2's words, which must never reach R.
-    const otherCopy = join(
-      home,
-      'rooms',
-      otherRoom.id,
-      'worktrees',
-      roomWorktreeSlug('Bo', '/agents/bo')
-    );
-    mkdirSync(otherCopy, { recursive: true });
-    writeFileSync(join(otherCopy, 'plan.txt'), 'the other room’s plan');
-    await communityTurn(room.id, true);
-    await expect(
+  describe('with files', () => {
+    let home: string;
+    let cwd: string;
+
+    /** Post into R as the seat, standing in Bo's home, attaching `files`. */
+    const postWith = (files: string[]) =>
       registry.invoke(
         'rooms.post',
-        {
-          roomId: room.id,
-          text: 'From the other room.',
-          confirm: true,
-          attachments: [join(otherCopy, 'plan.txt')],
-        },
+        { roomId: room.id, text: 'Here is what I saw.', confirm: true, attachments: files },
         { identity: BO, sessionId: seat, cwd, retryChannel: 'mcp-argument' } as Parameters<
           CapabilityRegistry['invoke']
         >[2]
-      )
-    ).rejects.toMatchObject({ payload: { code: 'ATTACHMENT_PATH_REFUSED' } });
-    expect(postsIn(room)).toHaveLength(0);
+      );
+
+    beforeEach(async () => {
+      setRoomAttachmentStores({
+        attachments: new LocalRoomAttachmentStore(join(temporaryHome, 'bytes')),
+        rows: harness.attachments,
+      });
+      initConfigManager(temporaryHome);
+      home = realpathSync(temporaryHome);
+      await initBoundary(home);
+      cwd = join(home, 'bo-home');
+      mkdirSync(cwd, { recursive: true });
+      await communityTurn(room.id, true);
+    });
+
+    it('posts a file from the agent’s own folder, and records it once it lands', async () => {
+      writeFileSync(join(cwd, 'notes.txt'), 'what I saw');
+      await expect(postWith(['notes.txt'])).resolves.toMatchObject({ posted: true });
+      expect(postsIn(room)).toHaveLength(1);
+      expect(ownRoomRows()).toHaveLength(1);
+    });
+
+    it('asks before attaching another room’s file projected into the agent’s folder', async () => {
+      // Every room's attachments land in one folder of the agent's own, not split by room.
+      const projected = join(cwd, PROJECTED_ATTACHMENTS_ROOT, 'entry-from-r2');
+      mkdirSync(projected, { recursive: true });
+      writeFileSync(join(projected, 'plan.txt'), 'the other room’s plan');
+      await expect(postWith([join(projected, 'plan.txt')])).rejects.toMatchObject({
+        decision: { payload: { status: 'approval_required' } },
+      });
+      expect(postsIn(room)).toHaveLength(0);
+      expect(ownRoomRows()).toEqual([]);
+    });
+
+    it('asks before attaching a file from its copy of another room’s files', async () => {
+      const otherCopy = join(
+        home,
+        'rooms',
+        otherRoom.id,
+        'worktrees',
+        roomWorktreeSlug('Bo', '/agents/bo')
+      );
+      mkdirSync(otherCopy, { recursive: true });
+      writeFileSync(join(otherCopy, 'plan.txt'), 'the other room’s plan');
+      await expect(postWith([join(otherCopy, 'plan.txt')])).rejects.toMatchObject({
+        decision: { payload: { status: 'approval_required' } },
+      });
+      expect(postsIn(room)).toHaveLength(0);
+    });
+
+    it('records nothing for a reply let through whose post is refused later', async () => {
+      mkdirSync(join(cwd, 'a-folder'));
+      await expect(postWith(['a-folder'])).rejects.toThrow();
+      expect(postsIn(room)).toHaveLength(0);
+      expect(ownRoomRows()).toEqual([]);
+      // Nor does a later post from the same chat pick it up.
+      await expect(postInto(otherRoom)).rejects.toMatchObject({
+        decision: { payload: { status: 'approval_required' } },
+      });
+      expect(ownRoomRows()).toEqual([]);
+    });
   });
 
   it('asks when the rule was never wired, as before startup sets it', async () => {

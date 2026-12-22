@@ -14,8 +14,8 @@
 import { sourceKey } from './live-outsider-turns.js';
 import { sourceBlocksWriteTo } from './mark-record/source-blocks.js';
 import { roomTurnReadOutsideWords } from './outside-words.js';
-import { recordTurnMarked, rowSessionOf } from './mark-record/mark-record.js';
-import { isOwnRoomSource, ownRoomSource } from './mark-record/own-room-words.js';
+
+import { isOwnRoomSource, noteOwnRoomReply } from './mark-record/own-room-words.js';
 import { turnReadOutsideWords } from './outsider-turn.js';
 import { lastTurnLevelOf } from './turn-levels.js';
 import {
@@ -133,9 +133,10 @@ export function markNotFromRoom(
 
 /**
  * Whether a marked turn's post into room R may go without a card by the same-room reply rule
- * ({@link markNotFromRoom}), writing the `turn.marked` row with effect `own-room-reply` when it may
- * (spec `fewer-asks` §5.1). For the seat's own post and the stand-in that posts a hand-off for a
- * busy seat alike; nothing else asks it.
+ * ({@link markNotFromRoom}). When it may, the `turn.marked` row with effect `own-room-reply`
+ * (spec `fewer-asks` §5.1) is written once the post lands (`outside-words.ts`), never before; when
+ * it may not, any earlier note for the chat is cleared. For the seat's own post and the stand-in
+ * that posts a hand-off for a busy seat alike; nothing else asks it.
  *
  * @param sessionId - The chat whose words the post carries.
  * @param agentPath - The posting agent's home, from its verified identity.
@@ -146,9 +147,18 @@ export function allowOwnRoomReply(
   agentPath: string | undefined,
   roomId: string
 ): boolean {
-  if (markNotFromRoom(sessionId, roomId, agentPath) !== undefined) return false;
-  recordTurnMarked(rowSessionOf(sessionId), agentPath, ownRoomSource(roomId), 'own-room-reply');
-  return true;
+  const allowed = markNotFromRoom(sessionId, roomId, agentPath) === undefined;
+  noteOwnRoomReply(sessionId, agentPath, allowed ? roomId : undefined);
+  return allowed;
+}
+
+/**
+ * Forget a reply the rule let through whose post did not land.
+ *
+ * @param sessionId - The chat.
+ */
+export function forgetOwnRoomReply(sessionId: string): void {
+  noteOwnRoomReply(sessionId, undefined, undefined);
 }
 
 /**
