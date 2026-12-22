@@ -18,7 +18,7 @@ import {
 } from '../../core/turn-power/turn-levels.js';
 import { carryRoomPostWords } from '../../core/turn-power/outside-words.js';
 import { carryWriterChats } from '../limits/chain-origin.js';
-import { chatReadOutsideWords } from '../../core/turn-power/chat-outside-words.js';
+import { chatReadOutsideWords, chatReadSources } from '../../core/turn-power/chat-outside-words.js';
 import { NO_MARKS, marksOfLevel, type TurnMarks } from '../../core/turn-power/turn-marks.js';
 import { ulid } from 'ulidx';
 import { roomEntries, type DbTransaction } from '@dorkos/db';
@@ -474,11 +474,10 @@ export class RoomEntryWriter {
       bindTransactional
     );
 
-    // The level the author's turn runs at, kept with the post BEFORE anything it triggers is
-    // dispatched: a turn this post starts runs no looser than the turn that wrote it (spec
-    // `trusted-by-default-flip` §4). A level, or only marks when the level is unknown (DOR-3107); a
-    // hold to the default (DOR-3037) is kept beside the marks, never instead of them. The carried
-    // outsider mark, already on the row, is kept in memory the same way.
+    // The author's turn's level, kept with the post BEFORE anything it triggers is dispatched: a
+    // turn it starts runs no looser than the one that wrote it (`trusted-by-default-flip` §4). A
+    // level, or only marks when it is unknown (DOR-3107); a hold to the default (DOR-3037) sits
+    // beside the marks, never instead. The carried outsider mark is kept in memory the same way.
     if (held) noteEntryHeldToDefault(entry.id);
     if (keptMarks) {
       noteEntryMarks(entry.id, carries ? { ...keptMarks, outsider: true } : keptMarks, roomId);
@@ -490,7 +489,13 @@ export class RoomEntryWriter {
     if (opts?.carryWordsFrom) {
       carryRoomPostWords(entry.id, opts.carryWordsFrom, (id) => chatReadOutsideWords(id));
     }
-    carryWriterChats(entry.id, opts?.carryWordsFrom, standIn !== undefined, chainOriginOf);
+    carryWriterChats(
+      entry.id,
+      opts?.carryWordsFrom,
+      standIn !== undefined,
+      chainOriginOf,
+      chatReadSources
+    );
     this.publisher.publishEntry(entry, opts?.attachments ?? []);
     // Anonymous usage (DOR-5002): a person's or an agent's post, never a system line or moment.
     if (author && author.kind !== 'system' && !input.moment) {
@@ -498,27 +503,22 @@ export class RoomEntryWriter {
       const surface = author.kind === 'agent' ? 'agent' : external ? 'chat-app' : 'app';
       reportMessageSent(surface, (opts?.attachments?.length ?? 0) > 0);
     }
-    // Never on the transaction, never before the entry is durable: a notification is the least
-    // important thing this write does, and it must never be able to delay or fail the post that
-    // produced it (mirrors the dispatch try/catch immediately below).
+    // Never on the transaction, never before the entry is durable: a notification must never delay
+    // or fail the post that produced it (as the dispatch try/catch below).
     this.notifier.notifyRoomMessage(room, entry, author, mentions);
-    // Trigger-only, both ways: the post reaches its readers now, and whoever it
-    // addresses answers on their own schedule. Deliberately not awaited — the
-    // HTTP 202 must not wait on a model call, and the reply arrives on the same
-    // SSE stream as everything else when it comes.
+    // Trigger-only, both ways: the post reaches its readers now, and whoever it addresses answers
+    // on their own schedule. Deliberately not awaited — the HTTP 202 must not wait on a model
+    // call, and the reply arrives on the same SSE stream as everything else when it comes.
     //
-    // **A committed post must never fail because dispatching from it did.** The
-    // entry above is written, published and gone; `dispatch` runs its target
-    // selection SYNCHRONOUSLY, so anything it throws — a SQLite write under
-    // contention, most plausibly — surfaced at the route as a 500 for a message
-    // that is sitting in the log. The poster saw their own successful message
-    // fail. Losing the replies to it is bad and visible in the room; losing the
-    // message is worse and looks like a broken product.
+    // **A committed post must never fail because dispatching from it did.** The entry above is
+    // written, published and gone; `dispatch` runs its target selection SYNCHRONOUSLY, so anything
+    // it throws — a SQLite write under contention, most plausibly — surfaced at the route as a 500
+    // for a message that is sitting in the log. Losing the replies to it is bad and visible in
+    // the room; losing the message is worse and looks like a broken product.
     //
-    // What it hands back is the same synchronous decision it has always made,
-    // now said out loud: who the message reached, and who it reached and will not
-    // be answered by. A throw leaves that unanswerable, so the caller is told
-    // nothing rather than told "nobody" — the post stands either way.
+    // What it hands back is the same synchronous decision it has always made, now said out loud:
+    // who the message reached, and who it reached and will not be answered by. A throw leaves
+    // that unanswerable, so the caller is told nothing rather than "nobody"; the post stands.
     let dispatch: RoomDispatchSummary | null = null;
     try {
       if (!mirrorWrite) dispatch = this.triggers.dispatch(room, entry, addressed.unreachable);
