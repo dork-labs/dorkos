@@ -1025,13 +1025,12 @@ export class SessionTurnWindows {
     try {
       await this.opts.pump.dispatch(batch);
     } catch (err) {
-      // A turn that never began must leave NO trace: no observer has seen this
-      // window, so none has to be told it closed.
+      // No trace of a turn that never began. One whose process died starting was
+      // closed by `onCrash`: re-held, its crash replayed into the next turn (DOR-4724).
+      if (this.current === record) this.rehold(record.channel.takePending());
       this.current = undefined;
-      this.rehold(record.channel.takePending());
       record.channel.end();
-      // Nothing observed this window, so nothing will be told it closed — but a
-      // waiter must never be left parked on a window that no longer exists.
+      // A waiter must never be left parked on a window that no longer exists.
       record.markSettled();
       throw err;
     }
