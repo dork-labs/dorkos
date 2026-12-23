@@ -22529,6 +22529,9 @@ export interface components {
                 slots?: string[];
                 wakes?: boolean;
                 watchTools?: string[];
+                connectionEvents?: {
+                    [key: string]: string[];
+                };
             };
             expectedDigest?: string;
         };
@@ -23085,6 +23088,9 @@ export interface components {
                         slots?: string[];
                         wakes?: boolean;
                         watchTools?: string[];
+                        connectionEvents?: {
+                            [key: string]: string[];
+                        };
                     };
                 };
             }[];
@@ -23094,6 +23100,9 @@ export interface components {
                 agentTools: string[];
                 agents: string[];
                 wakes?: string[];
+                connectionEvents?: {
+                    [key: string]: string[];
+                };
                 network: {
                     anything: boolean;
                     hosts: string[];
@@ -23114,6 +23123,9 @@ export interface components {
             agents: boolean;
             wakes?: boolean;
             watchTools?: string[];
+            connectionEvents?: {
+                [key: string]: string[];
+            };
             hasPage: boolean;
             slots?: string[];
             writes?: ("data" | "canvas" | "inbox" | "work" | "files" | "rooms" | "forward")[];
@@ -23167,6 +23179,9 @@ export interface components {
             slots?: string[];
             wakes?: boolean;
             watchTools?: string[];
+            connectionEvents?: {
+                [key: string]: string[];
+            };
         } | null;
         ExtensionAgentToolSummary: {
             name: string;
@@ -23696,6 +23711,9 @@ export interface components {
                     slots?: string[];
                     wakes?: boolean;
                     watchTools?: string[];
+                    connectionEvents?: {
+                        [key: string]: string[];
+                    };
                 };
             }[];
             setHash: string;
@@ -23995,6 +24013,10 @@ export interface operations {
                                 problem: "unreachable" | "refused" | "changed" | "cancelled" | "expired" | "unknown_outcome" | null;
                             } | null;
                             chatSessionId: string | null;
+                            miniApp?: {
+                                id: string;
+                                name: string;
+                            };
                         }[];
                         nextCursor?: string;
                     };
@@ -24055,6 +24077,7 @@ export interface operations {
                     requestId: string;
                     /** @default false */
                     manageExistingTrigger?: boolean;
+                    extensionId?: string;
                 };
             };
         };
@@ -24095,6 +24118,10 @@ export interface operations {
                             problem: "unreachable" | "refused" | "changed" | "cancelled" | "expired" | "unknown_outcome" | null;
                         } | null;
                         chatSessionId: string | null;
+                        miniApp?: {
+                            id: string;
+                            name: string;
+                        };
                     };
                 };
             };
@@ -24134,6 +24161,10 @@ export interface operations {
                             problem: "unreachable" | "refused" | "changed" | "cancelled" | "expired" | "unknown_outcome" | null;
                         } | null;
                         chatSessionId: string | null;
+                        miniApp?: {
+                            id: string;
+                            name: string;
+                        };
                     };
                 };
             };
@@ -24210,6 +24241,12 @@ export interface operations {
                         /** Format: uri */
                         endpoint: string | null;
                         reason: string | null;
+                        /** @description Only running mini apps that declare this service's events and hold a read grant for this connection, sorted by name, then id. Each lists at most 16 event types. Absent when none qualify. */
+                        miniApps?: {
+                            id: string;
+                            name: string;
+                            eventTypes: string[];
+                        }[];
                     };
                 };
             };
@@ -24274,6 +24311,12 @@ export interface operations {
                         /** Format: uri */
                         endpoint: string | null;
                         reason: string | null;
+                        /** @description Only running mini apps that declare this service's events and hold a read grant for this connection, sorted by name, then id. Each lists at most 16 event types. Absent when none qualify. */
+                        miniApps?: {
+                            id: string;
+                            name: string;
+                            eventTypes: string[];
+                        }[];
                     };
                 };
             };

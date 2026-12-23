@@ -24,6 +24,7 @@ import { ExtensionSecretStore } from '../../lib/secret-store/extension-secrets.j
 import { ExtensionSettingsStore } from './settings/extension-settings.js';
 import { eventFanOut } from '../core/event-fan-out.js';
 import type { HostConnectionsApi } from './connections/extension-connections-ctx.js';
+import { createCtxConnections } from './connections/ctx-connections.js';
 import type { WakesApi } from '@dorkos/extension-api/server';
 import { stoppedGuard } from './wakes/extension-wakes.js';
 import { registerAccountAdvisor, toExtensionAccountUsage } from '../core/usage/account-advisor.js';
@@ -390,6 +391,13 @@ export function createDataProviderContext(deps: CreateContextDeps): {
   );
   const { agent, release: releaseAgent } = createAgentApi(extensionId);
   const tools = createToolBinding(extensionId, deps.toolChecks ?? []);
+  const connections =
+    deps.connections &&
+    createCtxConnections(extensionId, deps.connections, {
+      disposed: () => disposed,
+      inert,
+      signal: stopReads.signal,
+    });
 
   // Every way this instance can start something that outlives the call.
   const guardedAccounts = accounts && {
@@ -469,16 +477,7 @@ export function createDataProviderContext(deps: CreateContextDeps): {
     agent: guardedAgent,
     tools: tools.api,
     personRecord: createPersonRecordApi(extensionId),
-    // A given-up instance reads nothing: the read would outlive the extension.
-    ...(deps.connections && {
-      connections: {
-        read: (operation: string, params?: Record<string, unknown>) =>
-          disposed
-            ? Promise.reject(new Error('This extension was stopped, so it cannot read apps.'))
-            : deps.connections!.read(operation, params, stopReads.signal),
-        status: () => deps.connections!.status(),
-      },
-    }),
+    ...(connections && { connections: connections.api }),
     // A given-up instance makes and fires no watch.
     ...(deps.wakes && { wakes: stoppedGuard(deps.wakes, () => disposed) }),
   };
@@ -489,6 +488,7 @@ export function createDataProviderContext(deps: CreateContextDeps): {
     releaseInbox();
     releaseProjectSettings();
     releaseAgent();
+    connections?.release();
   };
 
   return {
