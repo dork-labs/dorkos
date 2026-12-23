@@ -114,7 +114,7 @@ export interface ChatCaller {
 
 /** What `chat_send` takes. */
 export interface ChatSendInput {
-  /** A chat id or an agent id. */
+  /** A chat id, an agent id, or a `dork:agent:` reference. */
   to: string;
   /** The words (markdown). */
   message: string;

@@ -2,8 +2,10 @@
  * Where a `chat_send` goes, and which chats a chat may write into or stop
  * (spec `spin-off-chats` §4).
  *
- * `to` is tried as a Mesh agent id first: the message goes to the DM chat the
- * sending agent keeps with that agent. Otherwise it is a chat id, which must be
+ * `to` is tried as an agent first, through the one send resolver
+ * (`@dorkos/shared/send-target`): an agent id or a `dork:agent:`
+ * reference sends to the DM chat the sending agent keeps with that agent. A
+ * `dork:` name that is no agent is refused there. Otherwise it is a chat id, which must be
  * one this server bound and one a chat may write into
  * ({@link CHAT_SENDABLE_ORIGINS}). One exception: an answer to a message a
  * scheduled run or a beat sent ({@link CHAT_UNATTENDED_ORIGINS}) goes to the
@@ -15,6 +17,8 @@
  * @module services/conversations/chat-messages/chat-target
  */
 import type { MeshCore } from '@dorkos/mesh';
+import { DORK_SCHEME } from '@dorkos/shared/dork-ref';
+import { ADDRESSES_NOT_YET, resolveSendTarget, SEND_TO_AN_AGENT } from '@dorkos/shared/send-target';
 import type { ChatMessageKind } from '@dorkos/shared/chat-messages';
 import type { SessionFacts } from '../../extensions/agent-send/agent-send-defaults.js';
 import { ChatMessageError } from './chat-message-error.js';
@@ -152,7 +156,7 @@ export function replyTargetOf(
  *
  * @param deps - What it reads.
  * @param caller - The calling chat.
- * @param to - A chat id or an agent id.
+ * @param to - A chat id, an agent id, or a `dork:agent:` reference.
  * @param replyTo - The message the send answers, when named.
  * @param kind - What is being sent; a report also reaches {@link takesReportsAsChat}.
  * @throws ChatMessageError when the target cannot take the message.
@@ -165,8 +169,8 @@ export async function resolveChatTarget(
   kind: ChatSendKind = 'message'
 ): Promise<ChatTarget> {
   const mesh = deps.meshCore();
-  const agentPath = mesh?.get(to) ? mesh.getProjectPath(to) : undefined;
-  if (agentPath) return agentTarget(deps, caller, { id: to, path: agentPath });
+  const agent = await agentNamed(mesh, to);
+  if (agent) return agentTarget(deps, caller, agent);
   if (to === caller.sessionId || (await sameChat(deps, to, caller.sessionId))) {
     throw new ChatMessageError(
       'SELF',
@@ -184,6 +188,35 @@ export async function resolveChatTarget(
     throw err;
   }
   return { sessionId: to };
+}
+
+/**
+ * The agent `to` names, through the shared resolver, with the folder its DM chat opens in;
+ * null for a bare string no agent has, which is then read as a chat id. A `dork:` name that
+ * resolves to no agent here is refused: no chat id starts with the scheme.
+ * `chat.send` between agents is not a direct send, so no send policy is asked (spec
+ * `send-to-an-agent` §10.1).
+ */
+async function agentNamed(
+  mesh: Pick<MeshCore, 'get' | 'getProjectPath'> | undefined,
+  to: string
+): Promise<{ id: string; path: string } | null> {
+  const found = mesh ? await resolveSendTarget({ agentRecord: (id) => mesh.get(id) }, to) : null;
+  if (found?.ok) {
+    const path = mesh?.getProjectPath(found.agentId);
+    if (path) return { id: found.agentId, path };
+  }
+  if (!to.startsWith(DORK_SCHEME)) return null;
+  if (!mesh) {
+    throw new ChatMessageError('UNAVAILABLE', 'Agents aren’t loaded yet. Try again in a moment.');
+  }
+  if (found && !found.ok && found.reason === 'not-an-agent') {
+    throw new ChatMessageError('INVALID_INPUT', `${SEND_TO_AN_AGENT} Pass a chat by its id.`);
+  }
+  if (found && !found.ok && found.reason === 'address-unsupported') {
+    throw new ChatMessageError('INVALID_INPUT', ADDRESSES_NOT_YET);
+  }
+  throw new ChatMessageError('NOT_FOUND', 'There is no agent with that name here.');
 }
 
 /**
