@@ -102,7 +102,7 @@
     "globals": "^16.5.0",
     "knip": "^6.45.1",
     "lefthook": "^2.2.2",
-    "prettier": "^3.9.9",
+    "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "tsx": "4.23.15",
     "turbo": "2.10.13",
