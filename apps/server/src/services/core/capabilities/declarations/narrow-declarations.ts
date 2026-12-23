@@ -9,6 +9,7 @@ import { FRONT_DOOR_SUBJECTS, runsPersonBar } from '@dorkos/shared/capabilities'
 import { assertRaisedHintsOnly } from './annotation-hints.js';
 import type { CapabilityDefinition, CapabilityNetworkMode } from '../capability-definition.js';
 import type { ConfirmFirstBar } from './confirm-first.js';
+import { assertStepUpHold } from './step-up-hold.js';
 import { assertGateActionId } from './gate-action.js';
 import { assertRequires } from './requires.js';
 import { assertExperiment } from './experiment-gate.js';
@@ -169,16 +170,25 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> 
  * @param capability - The capability being composed.
  * @throws When it declares `cancelWindow`, a `network` mode or `confirmFirst`
  *   without being listed for it, a caller bar it may not ({@link assertCallerBar}), a confirm-first bar other than its listed one, `person-held` or `confirmFirst` on a
- *   capability any agent may call, or `handler-rules` with an MCP surface or the account-owner hold.
+ *   capability any agent may call, or `handler-rules` with an MCP surface or the account-owner hold;
+ *   or an `http.stepUp` hold it may not declare ({@link assertStepUpHold}).
  */
 export function assertNarrowDeclarations(
   capability: Pick<
     CapabilityDefinition,
-    'id' | 'cancelWindow' | 'network' | 'confirmFirst' | 'surfaces' | 'gateActionId' | 'requires'
+    | 'id'
+    | 'cancelWindow'
+    | 'network'
+    | 'confirmFirst'
+    | 'stepUpHold'
+    | 'surfaces'
+    | 'gateActionId'
+    | 'requires'
   >
 ): void {
   const { id } = capability;
   assertCallerBar(capability);
+  assertStepUpHold(capability);
   assertGateActionId(capability);
   assertRequires(capability);
   assertExperiment(capability);
@@ -235,8 +245,9 @@ export function assertNarrowDeclarations(
  * no pass with the hold (`routes/capability-confirm-first.ts`). Never with the
  * `account-owner` hold, which runs its own owner bar in its own words. Each
  * bar names its own fixed words: `account-decision` its `owner_only`
- * sentence, `person` and `this-computer` their person copy, `account-owner` its two whole
- * sentences, `front-door` its subject; no bar takes another's.
+ * sentence, `person` and `this-computer` their person copy, `account-owner` and
+ * `person-at-this-computer` their two whole sentences, `front-door` its subject; no bar takes
+ * another's.
  *
  * @param capability - The capability being composed.
  * @throws Naming what the declaration may not have.
@@ -259,6 +270,9 @@ function assertCallerBar(
   if (http?.accountOwnerCopy !== undefined && bar !== 'account-owner') {
     fail('names account-owner sentences but not the account-owner bar');
   }
+  if (http?.personAtThisComputerCopy !== undefined && bar !== 'person-at-this-computer') {
+    fail('names person-at-this-computer sentences but not the person-at-this-computer bar');
+  }
   if (http?.frontDoorSubject !== undefined && bar !== 'front-door') {
     fail('names a front-door subject but not the front-door bar');
   }
@@ -274,6 +288,9 @@ function assertCallerBar(
   }
   if (bar === 'account-owner' && http!.accountOwnerCopy === undefined) {
     fail('has the account-owner bar, so it names its own sentences');
+  }
+  if (bar === 'person-at-this-computer' && http!.personAtThisComputerCopy === undefined) {
+    fail('has the person-at-this-computer bar, so it names its own sentences');
   }
   if (bar === 'front-door' && !FRONT_DOOR_SUBJECTS.some((s) => s === http!.frontDoorSubject)) {
     fail('has the front-door bar, so it names its subject from the closed list');

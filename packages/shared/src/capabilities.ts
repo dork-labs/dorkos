@@ -20,7 +20,10 @@ import type {
   AccountDecisionOwnerOnly,
   AccountOwnerCopy,
   FrontDoorSubject,
+  PersonAtThisComputerCopy,
   HttpCallerBar,
+  HttpInputRefusal,
+  HttpStepUp,
   PersonBarCopy,
 } from './capability-caller-bars.js';
 import type { HttpExperiment } from './capability-experiments.js';
@@ -243,42 +246,36 @@ export interface HttpSurface {
   /** HTTP method for the route. */
   method: HttpMethod;
   /**
-   * What the route promises outside callers, emitted as `x-stability`. Absent,
-   * it is `internal` in a route group the document marks internal and
-   * `preview` everywhere else: a route is promised `stable` only by this line.
-   * See {@link ApiStability} and `contributing/api-reference.md`.
+   * What the route promises outside callers, emitted as `x-stability`. Absent, it is `internal`
+   * in a group the document marks internal and `preview` elsewhere: a route is promised `stable`
+   * only by this line. See {@link ApiStability} and `contributing/api-reference.md`.
    */
   stability?: ApiStability;
   /** Route path in OpenAPI form, e.g. `/api/agents/{agentId}/pause`. */
   path: string;
   /**
-   * Which input field each `{segment}` of {@link HttpSurface.path} fills, keyed
-   * by segment name. A segment not listed fills the input field of its own
-   * name, so declare an entry only when the two names differ.
+   * Which input field each `{segment}` of {@link HttpSurface.path} fills, keyed by segment name.
+   * A segment not listed fills the input field of its own name: declare one only when they differ.
    */
   params?: Readonly<Record<string, string>>;
   /**
-   * The input fields read from the query string. Defaults to every field the
-   * path does not carry for `get` and `delete`, and to none for `post`, `put`
-   * and `patch`, whose remaining fields come from the JSON body.
+   * The input fields read from the query string. Defaults to every field the path does not carry
+   * for `get` and `delete`, and to none for `post`, `put` and `patch` (they read the JSON body).
    */
   query?: readonly string[];
   /**
-   * The status a successful call answers with. Defaults to `200`; `204` sends
-   * no body. An approval the caller must wait for is always `202`, whatever
-   * this says.
+   * The status a successful call answers with. Defaults to `200`; `204` sends no body. An
+   * approval the caller must wait for is always `202`, whatever this says.
    */
   success?: HttpSuccessStatus;
   /**
-   * The `Location` a created thing answers with on this path, built from the
-   * answer: each `{name}` filled from the answer's string field of that name,
-   * e.g. `/api/pages/{pageId}`. Sent only on this path, never on `/invoke`.
+   * The `Location` a created thing answers with on this path, built from the answer: each `{name}`
+   * filled from its string field of that name (`/api/pages/{pageId}`). Never sent on `/invoke`.
    */
   location?: string;
   /**
-   * Refuse a body field that the path also fills when the two differ, rather
-   * than let the path's value win quietly (`400 invalid_request`). Opt-in:
-   * other surfaces keep the path-wins rule.
+   * Refuse a body field that the path also fills when the two differ, rather than let the path's
+   * value win quietly (`400 invalid_request`). Opt-in: other surfaces keep the path-wins rule.
    */
   bodyMustMatchPath?: true;
   /**
@@ -305,6 +302,8 @@ export interface HttpSurface {
    * - `chat-turn` (never with an audience): the handler reads `context.chatTurn`.
    * - `program` (never with an audience): the handler reads `context.caller`, a program.
    * - `account-owner`, `front-door` (`audience: 'person'`): `accountOwnerCopy`, `frontDoorSubject`.
+   * - `person-at-this-computer` (with `audience: 'person'`): a person here or on an encrypted
+   *   connection (`personAtThisComputerCopy`).
    */
   callerBar?: HttpCallerBar;
   /** With `callerBar: 'account-decision'`, its `owner_only` sentence ({@link ACCOUNT_DECISION_OWNER_ONLY}). */
@@ -313,8 +312,14 @@ export interface HttpSurface {
   personCopy?: PersonBarCopy;
   /** With `callerBar: 'account-owner'`, its two whole sentences ({@link AccountOwnerCopy}). */
   accountOwnerCopy?: AccountOwnerCopy;
+  /** With `callerBar: 'person-at-this-computer'`, its two whole sentences ({@link PersonAtThisComputerCopy}). */
+  personAtThisComputerCopy?: PersonAtThisComputerCopy;
   /** With `callerBar: 'front-door'`, what it guards ({@link FrontDoorSubject}). */
   frontDoorSubject?: FrontDoorSubject;
+  /** "Confirm it's you" through the hand routes' own hold helpers ({@link HttpStepUp}). */
+  stepUp?: HttpStepUp;
+  /** Its route's own `400` for input that fails its schema ({@link HttpInputRefusal}). */
+  inputRefusal?: HttpInputRefusal;
   /** A check that answers first, before any bar. See {@link HttpPrecheck}. */
   precheck?: HttpPrecheck;
   /**

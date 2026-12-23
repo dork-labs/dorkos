@@ -7,7 +7,6 @@ import {
   registerConnectorAccessibleOpenApi,
   registerConnectorEventOpenApi,
 } from '../../connectors/events/openapi.js';
-import { registerConnectorSpendingOpenApi } from '../../connectors/spending/openapi.js';
 import { registerSessionContinueOpenApi } from '../../session/fleet/continue-openapi.js';
 import { registerSessionLocationsOpenApi } from '../../session/resolution/session-locations-openapi.js';
 import { registerProjectsOpenApi } from '../../projects/projects-openapi.js';
@@ -65,7 +64,6 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerProblemOpenApi(registry);
   registerConnectorEventOpenApi(registry);
   registerConnectorAccessibleOpenApi(registry);
-  registerConnectorSpendingOpenApi(registry);
   registerSessionContinueOpenApi(registry);
   registerSessionLocationsOpenApi(registry);
   registerProjectsOpenApi(registry);

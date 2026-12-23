@@ -58,8 +58,13 @@ export function frontDoorProblem(c: Context, refusal: OperatorCookieRefusal): Re
   return problem(c, 'operator_only', { detail: refusal.error });
 }
 
-/** The JSON response a held write returns through the confirmation route. */
-async function resultOf(response: Response): Promise<StepUpCommitResult> {
+/**
+ * The JSON response a held write returns through the confirmation route.
+ *
+ * @param response - The write's own answer.
+ * @returns Its status and parsed body.
+ */
+export async function resultOf(response: Response): Promise<StepUpCommitResult> {
   const text = await response.text();
   let body: unknown = null;
   if (text) {
