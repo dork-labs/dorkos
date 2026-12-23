@@ -9,6 +9,7 @@ import { parse as parseYaml } from 'yaml';
 import type { z } from 'zod';
 import type { Finding } from './finding.ts';
 import {
+  AlarmsSchema,
   AllowlistSchema,
   ConfigSchema,
   GatesSchema,
@@ -18,6 +19,7 @@ import {
   SlosSchema,
   StewardOwnedPathsSchema,
   describeZodError,
+  type Alarms,
   type Allowlist,
   type Config,
   type Gates,
@@ -41,6 +43,8 @@ export interface HandFiles {
   ratchets?: Ratchets;
   stewardOwnedPaths?: StewardOwnedPaths;
   allowlist?: Allowlist;
+  /** `ci/alarms.yaml`; absent when the config names none, or it failed to load. */
+  alarms?: Alarms;
 }
 
 function readStructured(root: string, rel: string): unknown {
@@ -119,6 +123,7 @@ export function loadHandFiles(root: string): { files?: HandFiles; findings: Find
       findings
     ),
     allowlist: loadOne(root, h.census_allowlist, AllowlistSchema, 'AllowlistSchema', findings),
+    alarms: h.alarms ? loadOne(root, h.alarms, AlarmsSchema, 'AlarmsSchema', findings) : undefined,
   };
   return { files, findings };
 }

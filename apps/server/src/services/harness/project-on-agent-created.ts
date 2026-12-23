@@ -129,7 +129,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { validateBoundaryOrDorkHome } from '../../lib/boundary.js';
 import { logger } from '../../lib/logger.js';
-import { configManager } from '../core/config-manager.js';
+import { configReader } from '../core/config-port.js';
 import { dorkosHarness } from './dorkos-harness.js';
 import { storedPresetIsFull } from './hook-consent.js';
 import { provenDorkosInstallsIfFull, type ProvenInstall } from './dorkos-installed.js';
@@ -226,7 +226,7 @@ export async function runAgentCreatedProjection(
     return;
   }
 
-  if (!configManager.get('harness').autoSync) {
+  if (!configReader().get('harness').autoSync) {
     logger.debug('[HarnessSync] Auto-projection disabled (harness.autoSync=false)', {
       agent: name,
       path,

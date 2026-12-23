@@ -517,9 +517,9 @@ export class AgentSendService {
   }
 
   /**
-   * Whether `extensionId` may reach chat `chatId` by the one rule its messages
-   * meet (`chat-reach.ts`): `null` when it may, otherwise why not. A watch's
-   * `register` asks this, so the two can never answer differently.
+   * Whether `extensionId` may wake chat `chatId` by the one rule its messages
+   * meet (`chat-reach.ts`), for a wake: `null` when it may, otherwise why not.
+   * A watch's `register` asks this, so the two read the same facts.
    *
    * @param extensionId - The mini app asking.
    * @param chatId - The chat, as the surface bound it.
@@ -527,7 +527,8 @@ export class AgentSendService {
   async reachOf(extensionId: string, chatId: string): Promise<ChatReachRefusal | null> {
     return mayAppReachChat(
       extensionId,
-      this.reachFacts(chatId, await this.describeSession(chatId))
+      this.reachFacts(chatId, await this.describeSession(chatId)),
+      'wake'
     );
   }
 

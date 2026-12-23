@@ -5,9 +5,9 @@ import {
   recordMarkRefused,
   roomTurnReadOutsideWords,
 } from '../../core/turn-power/outside-words.js';
-import { marksOf } from '../../core/turn-power/turn-levels.js';
 import { turnStart, type TurnStart } from '../../core/turn-power/turn-start-marks.js';
 import type { OutsideTurnCheck } from './handover.js';
+import { keptMarksOf } from '../../core/turn-power/outsider-turn.js';
 
 /**
  * Launch origins whose every turn is a stranger's: a bridged Telegram or Slack
@@ -27,7 +27,7 @@ export interface OutsideTurnSources {
   /** The chat's stored launch origin, or null when none is stored. */
   launchOriginOf: (sessionId: string) => string | null;
   /** The turn's marks; a network sign-in's hold sets `outsider`, and so does a read (DOR-3969). */
-  marksOf: typeof marksOf;
+  marksOf: (sessionId: string, agentPath: string | undefined) => ReturnType<typeof keptMarksOf>;
   /** How the turn STARTED: marked, clean, or not recorded. A read never changes it. */
   startedMarked: (sessionId: string) => TurnStart;
 }
@@ -36,7 +36,8 @@ const LIVE_SOURCES: OutsideTurnSources = {
   // A chat bound without an agent is its folder's agent's (DOR-5035), by the one resolver (DOR-5038).
   agentPathOf: async (sessionId) => (await sessionAgentFacts().ofChat(sessionId)) ?? null,
   launchOriginOf: (sessionId) => runtimeRegistry.getSessionLaunchOrigin(sessionId),
-  marksOf,
+  // The agent browser reaches real sites, so outside sends: a gate the switch never lifts (D9).
+  marksOf: keptMarksOf,
   startedMarked: turnStart,
 };
 

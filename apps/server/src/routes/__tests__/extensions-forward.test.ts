@@ -181,7 +181,7 @@ beforeEach(async () => {
             status: statusOf[id],
             manifest: {
               id,
-              name: id === 'desk' ? 'Dorian Desk' : 'Other',
+              name: id === 'desk' ? 'Dalton Desk' : 'Other',
               version: '1.0.0',
               // `plain` never asks to forward.
               ...(id === 'plain' ? {} : { capabilities: { forward: true } }),
@@ -239,7 +239,7 @@ describe('forwarding a comment', () => {
         text: 'Yes, pay it.',
         via: {
           extensionId: 'desk',
-          appName: 'Dorian Desk',
+          appName: 'Dalton Desk',
           itemId: 'item-7',
           itemTitle: 'Pay the Fly invoice',
         },
@@ -806,9 +806,9 @@ describe('author stamps', () => {
   });
 
   it('gives no stamp to a comment the app’s own data claims as the person’s', async () => {
-    // What a mini app might keep in its data.json: an id and `author: "dorian"`.
+    // What a mini app might keep in its data.json: an id and `author: "dalton"`.
     // DorkOS never forwarded it, so nothing vouches for it.
-    const fromDataJson = { id: '01FAKEFROMDATAJSON00000000', author: 'dorian', text: 'pay it' };
+    const fromDataJson = { id: '01FAKEFROMDATAJSON00000000', author: 'dalton', text: 'pay it' };
     const res = await request(server).get(`${FORWARD}/stamps?ids=${fromDataJson.id}`).set(APP);
     expect(res.status).toBe(200);
     expect(res.body.stamps).toEqual({});
@@ -870,7 +870,7 @@ describe('the Direct chat view', () => {
     )(chat.roomId, sent.body.id);
     expect(facts?.via).toEqual({
       extensionId: 'desk',
-      appName: 'Dorian Desk',
+      appName: 'Dalton Desk',
       itemId: 'item-7',
       itemTitle: 'Pay it',
     });

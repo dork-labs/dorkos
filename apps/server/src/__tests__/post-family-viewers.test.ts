@@ -81,7 +81,10 @@ const CALLERS: readonly (readonly [string, string, string, string, readonly [str
     'post',
     'viewer',
     'input.authorId',
-    ['services/rooms/handoff/seat-stand-in.ts', 'port.post(\n      handoff.roomId,\n      viewer,'],
+    [
+      'services/rooms/handoff/seat-stand-in.ts',
+      'port.post(\n        handoff.roomId,\n        viewer,',
+    ],
   ],
   [
     'services/rooms/messages/room-system-posts.ts',

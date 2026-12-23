@@ -306,6 +306,14 @@ tracked:
       the reading. Read by hand with `scripts/queue-reentry.sh sweep
       --dry-run` (an `ARM` line for a pull request opened that long ago is
       one); not computed by the daily collector. Lower is better.
+  - id: tracked.review-head-resolve-failures
+    unit: count
+    definition: >-
+      claude-code-review runs in the window that failed at "Resolve target
+      PR" for a same-repository pull request whose head GitHub reports
+      normally (a fork refusal or a non-numeric dispatch input is not one).
+      Read by hand from the workflow's failed runs; not computed by the
+      daily collector. Lower is better.
   - id: tracked.desktop-release-wall-clock
     unit: minutes
     definition: >-
@@ -566,6 +574,27 @@ tracked:
       1440. Read by hand from the release-ok issues and `gh run list -w
       release-postpub.yml` (ledger 261221-192745); not computed by the daily
       collector.
+  - id: tracked.warnings-per-failure-key
+    unit: count
+    definition: >-
+      Mean CI warnings per distinct failure key over the window. A warning
+      is any automated or agent-posted issue, comment, PR or room post that
+      reports a CI failure (main-red, after-merge-failure, red-budget and
+      ci-alert issues and their repeat comments, after-merge, bisect,
+      queue-ejection and repeat-queue-failure notes, auto-revert PRs,
+      digest items). A key is check + first failing test id + normalised
+      error line. Read by hand with the baseline scripts in ci-steward's
+      docs/baselines/ (ledger 261223-132842); not computed by the daily
+      collector.
+  - id: tracked.repeat-keys-owned-within-1wd
+    unit: ratio
+    definition: >-
+      Share of failure keys (as in tracked.warnings-per-failure-key) with 2
+      or more warnings in the window that got a named owner within 1
+      working day of the first one: an Owner line in the alert, a non-bot
+      comment, or a room post naming the owner. The shared GitHub login
+      never counts as an owner. Read by hand with the same scripts; not
+      computed by the daily collector.
 
 slo_metrics:
   - headroom

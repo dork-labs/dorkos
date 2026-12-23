@@ -100,6 +100,9 @@ export function isGateExemptPath(path: string, exactPath: string, role: ServerRo
     path.startsWith('/api/health/') ||
     // Signed-token-authorized embedded-browser content (the session gate's module doc).
     path.startsWith('/api/workbench/serve/') ||
+    // The owner's own page copy, for the same reason: a frame with no cookie, and a
+    // signed token in the path minted only for the install's owner (`routes/page-owner-view.ts`).
+    path.startsWith('/api/page-views/') ||
     // A video an app's frame plays, by its ticket (the session gate's module doc).
     MEDIA_TICKET_PATH.test(exactPath) ||
     // A computer redeeming a link code, on a hub only (the session gate's module doc).

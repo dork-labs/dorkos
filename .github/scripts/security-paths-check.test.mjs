@@ -4,6 +4,37 @@ import { checkPaths } from '../../scripts/security-paths-check.mjs';
 import { securityPathPattern, touchesSecurity } from './security-gate.mjs';
 const pairs = [
   [
+    'apps/server/src/startup/compose/role-policy.ts',
+    'apps/server/src/startup/composex/role-policy.ts',
+  ],
+  ['apps/server/src/harness-boot.ts', 'apps/server/src/harness-bootx.ts'],
+  ['apps/server/src/services/core/config-port.ts', 'apps/server/src/services/core/config-portx.ts'],
+  [
+    'apps/server/src/services/core/config-manager.ts',
+    'apps/server/src/services/core/config-managerx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/connect/credentials.ts',
+    'apps/server/src/services/runtimes/connect/credentialsx.ts',
+  ],
+  [
+    'apps/server/src/services/core/runtime-seam/session-birth-write.ts',
+    'apps/server/src/services/core/runtime-seam/session-birth-writex.ts',
+  ],
+  [
+    'apps/server/src/services/core/runtime-seam/bind-session-write.ts',
+    'apps/server/src/services/core/runtime-seam/bind-session-writex.ts',
+  ],
+  [
+    'apps/server/src/services/core/runtime-seam/attach-turn-rules.ts',
+    'apps/server/src/services/core/runtime-seam/attach-turn-rulesx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/messaging/launch/required-launch.ts',
+    'apps/server/src/services/runtimes/claude-code/messaging/launch/required-launchx.ts',
+  ],
+  ['packages/shared/src/turn-start-hooks.ts', 'packages/shared/src/turn-start-hooksx.ts'],
+  [
     'apps/server/src/services/runtimes/claude-code/tool-gate/x.ts',
     'apps/server/src/services/runtimes/claude-code/tool-gatex/x.ts',
   ],
@@ -105,6 +136,7 @@ const pairs = [
     'packages/shared/src/extension-approval-schemasx.ts',
   ],
   ['packages/shared/src/cloud-origin.ts', 'packages/shared/src/cloud-originx.ts'],
+  ['packages/shared/src/turn-rules.ts', 'packages/shared/src/turn-rulesx.ts'],
   ['apps/desktop/src/preload/index.ts', 'apps/desktopx/src/preload/index.ts'],
   ['apps/server/src/services/core/approvals/x.ts', 'apps/server/src/services/core/approvalsx/x.ts'],
   [

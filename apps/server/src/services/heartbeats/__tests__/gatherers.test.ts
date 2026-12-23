@@ -112,16 +112,16 @@ beforeEach(() => {
   seq = 0;
   author('a-juno', 'agent', AGENT_PATH, 'Juno');
   author('a-otto', 'agent', '/agents/otto', 'Otto');
-  author('h-dorian', 'human', 'owner:acct-1', 'Dorian');
+  author('h-dalton', 'human', 'owner:acct-1', 'Dalton');
   author('x-stranger', 'human', 'platform:telegram:bot1:555', 'Stranger');
 });
 
 describe('addressed', () => {
   it('finds a local mention and a DM, without copying any body', async () => {
-    room('r-general', 'channel', 'general', ['a-juno', 'h-dorian', 'a-otto']);
-    room('r-dm', 'dm', 'Dorian', ['a-juno', 'h-dorian']);
-    const mention = post('r-general', 'h-dorian', '2026-10-12T09:10:00Z', ['a-juno']);
-    const dm = post('r-dm', 'h-dorian', '2026-10-12T09:20:00Z');
+    room('r-general', 'channel', 'general', ['a-juno', 'h-dalton', 'a-otto']);
+    room('r-dm', 'dm', 'Dalton', ['a-juno', 'h-dalton']);
+    const mention = post('r-general', 'h-dalton', '2026-10-12T09:10:00Z', ['a-juno']);
+    const dm = post('r-dm', 'h-dalton', '2026-10-12T09:20:00Z');
 
     const changes = await createAddressedGatherer(db)(ctx());
     expect(changes.map((c) => c.key).sort()).toEqual(
@@ -132,10 +132,10 @@ describe('addressed', () => {
   });
 
   it('never counts a post written from the network, read from its row after a restart (DOR-3037)', async () => {
-    room('r-dm', 'dm', 'Dorian', ['a-juno', 'h-dorian']);
-    const held = post('r-dm', 'h-dorian', '2026-10-12T09:10:00Z');
+    room('r-dm', 'dm', 'Dalton', ['a-juno', 'h-dalton']);
+    const held = post('r-dm', 'h-dalton', '2026-10-12T09:10:00Z');
     db.update(roomEntries).set({ heldToDefault: true }).where(eq(roomEntries.id, held)).run();
-    const plain = post('r-dm', 'h-dorian', '2026-10-12T09:20:00Z');
+    const plain = post('r-dm', 'h-dalton', '2026-10-12T09:20:00Z');
     const changes = await createAddressedGatherer(db)(ctx());
     expect(changes.map((c) => c.key)).toEqual([`room-entry:${plain}`]);
   });

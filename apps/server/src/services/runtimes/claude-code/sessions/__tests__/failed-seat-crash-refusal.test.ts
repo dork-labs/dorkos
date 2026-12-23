@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { eq, roomSeatFailures } from '@dorkos/db';
 import { runtimeRegistry } from '../../../../core/runtime-registry.js';
+import { requiredLaunchStore } from '../../../../rooms/reseat/required-launch-owner.js';
 import type { FailedSeatRecord } from '../../../../rooms/reseat/failed-seat-ledger.js';
 import { SessionCrashRecovery } from '../session-crash-recovery.js';
 
@@ -47,7 +48,7 @@ describe('crash-loop refusal of a failed room chat', () => {
   it('spends the record written under the re-minted id when the process key differs', () => {
     const db = createTestDb();
     runtimeRegistry.setDb(db);
-    runtimeRegistry.requiredLaunches().failures.record('sdk-new', RECORD);
+    requiredLaunchStore().failures.record('sdk-new', RECORD);
     const policy = policyFor('request-key', 'sdk-new');
     policy.handleCrash(crash('request-key'));
     const consumed = () =>

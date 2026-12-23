@@ -372,6 +372,7 @@ apps/server/src/
 │   │   ├── streams/             # Durable WebSocket/SSE plumbing (stream-adapter, stream-socket, durable-stream-sink)
 │   │   ├── approvals/           # Approval service, expiry sweep, decision authority
 │   │   ├── capabilities/        # Capability defs, MCP/OpenAPI projection, permission enforcement
+│   │   ├── capability-kit/      # Computer tools kit (kernel): tools run on the computer, gated on the home
 │   │   ├── cloud/               # DorkOS Cloud client (credits-inference, hosted-communities, plan)
 │   │   ├── agent-identity/, auth/, external-mcp/, operator/, permissions/, safe-defaults/,
 │   │   │   usage/               # Narrower core sub-domains, one folder each

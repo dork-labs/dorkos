@@ -39,41 +39,38 @@ export type ConnectionEventHandler = (
 ) => void | Promise<void>;
 
 /** What a delivery came to. */
-export type ConnectionEventDelivery = 'delivered' | 'no_handler';
+type ConnectionEventDelivery = 'delivered' | 'no_handler';
 
-/** The registry the delivery worker and a mini app's `ctx` share. */
-export interface ExtensionConnectionEvents {
+/**
+ * The registry the delivery worker and a mini app's `ctx` share. The server
+ * holds one, {@link extensionConnectionEvents}.
+ */
+export class ExtensionConnectionEvents {
+  private readonly handlers = new Map<string, ConnectionEventHandler>();
+
   /** Register `extensionId`'s handler; the returned function removes it. One handler per mini app. */
-  register(extensionId: string, handler: ConnectionEventHandler): () => void;
+  register(extensionId: string, handler: ConnectionEventHandler): () => void {
+    this.handlers.set(extensionId, handler);
+    return () => {
+      if (this.handlers.get(extensionId) === handler) this.handlers.delete(extensionId);
+    };
+  }
+
   /**
    * Hand one event to `extensionId`'s handler, with the worker's `signal`.
    * Rejects when the handler throws.
    */
-  deliver(
+  async deliver(
     extensionId: string,
     event: ConnectionEventForApp,
     signal?: AbortSignal
-  ): Promise<ConnectionEventDelivery>;
-}
-
-/** Build a registry. The server holds one, {@link extensionConnectionEvents}. */
-export function createExtensionConnectionEvents(): ExtensionConnectionEvents {
-  const handlers = new Map<string, ConnectionEventHandler>();
-  return {
-    register(extensionId, handler) {
-      handlers.set(extensionId, handler);
-      return () => {
-        if (handlers.get(extensionId) === handler) handlers.delete(extensionId);
-      };
-    },
-    async deliver(extensionId, event, signal) {
-      const handler = handlers.get(extensionId);
-      if (!handler) return 'no_handler';
-      await handler(structuredClone(event), signal);
-      return 'delivered';
-    },
-  };
+  ): Promise<ConnectionEventDelivery> {
+    const handler = this.handlers.get(extensionId);
+    if (!handler) return 'no_handler';
+    await handler(structuredClone(event), signal);
+    return 'delivered';
+  }
 }
 
 /** The server's one registry. */
-export const extensionConnectionEvents = createExtensionConnectionEvents();
+export const extensionConnectionEvents = new ExtensionConnectionEvents();

@@ -379,7 +379,7 @@ export function isSamePermissionSet(
  *
  * @param manifest - The parsed `extension.json`.
  */
-export function wakeGrantsOf(
+function wakeGrantsOf(
   manifest: ExtensionManifest
 ): Pick<ApprovedPermissionSet, 'wakes' | 'watchTools'> {
   const caps = manifest.serverCapabilities;

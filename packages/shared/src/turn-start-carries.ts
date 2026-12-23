@@ -121,3 +121,33 @@ export function strictestOrigin(origins: Iterable<ChainOrigin>): ChainOrigin {
   }
   return seen && !unknown ? 'team' : 'unknown';
 }
+
+// A room seat's required launch (spec `computer-side-starts-alone` §5.8, C19): the space side
+// stores it (`rooms/reseat/required-launch-store.ts`, which validates it with its own schema) and
+// the computer reads it at a turn's start and launch.
+
+/** Positively established previous-turn launch authority, without credentials. */
+export interface RecoveryAuthority {
+  runtime: 'claude-code';
+  root: string;
+  accountId: string | null;
+  inference: 'credits' | 'own-account';
+  billing: 'subscription' | 'per-token';
+}
+
+/** Immutable identity used by the common mover's publication transaction. */
+export interface RecoveryLaunchInput extends RecoveryAuthority {
+  id: string;
+  destinationSessionId: string;
+  sourceSessionId: string;
+  sourceDispatchId: string;
+  startSeq: number;
+  endSeq: number;
+  roomId: string;
+  authorId: string;
+}
+
+/** A validated launch restriction, including lifecycle state. */
+export interface RequiredRoomLaunch extends RecoveryLaunchInput {
+  state: 'pending' | 'settled' | 'refused';
+}

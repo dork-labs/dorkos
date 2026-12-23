@@ -128,6 +128,19 @@ export function noteCarryJoinedTurn(
 }
 
 /**
+ * Give a chat that replaces another (a moved room seat) every source the old chat ever took
+ * outside words from, or an unknown one when its set was not recorded (spec `fewer-asks` §8.2.1):
+ * the new chat is seeded with what the old one said. A rename within one chat shares its set.
+ *
+ * @param from - The chat being replaced, by any id it answers to here.
+ * @param to - The chat replacing it.
+ */
+export function carryEverSources(from: string, to: string): void {
+  const [source, target] = [primaryOf(from), primaryOf(to)];
+  if (source !== target) addEverSources(target, everSourcesOf(source) ?? [UNKNOWN_READ_SOURCE]);
+}
+
+/**
  * Every source the chat ever took outside text from, this process (`live-outsider-turns.ts`),
  * under any id the chat answers to here, or `undefined` when its set was not recorded.
  *
@@ -196,6 +209,35 @@ const strangerSeats = new Map<string, true>();
  * older seat be `team` again; until then this fails closed.
  */
 const seatsBornHere = new Map<string, true>();
+/**
+ * Chats whose latest turn this process saw start, from a start that can't carry a stranger's
+ * words unmarked: the owner's own clean send, a room turn proven `team`, or a plain start (a
+ * schedule, a heartbeat, another chat's message), never a continuation, a staged or steered turn,
+ * a bridged one, or a room turn not proven `team`. Only these take the "Outside text" switch
+ * (spec `fewer-asks` §7.1, bar 3): `unknown` alone may be a stranger's chain this process
+ * forgot. Fails closed like the rest: a restart, an eviction or an id nobody linked reads as not
+ * known.
+ */
+const knownStarts = new Map<string, true>();
+/**
+ * Chats whose next start runs a schedule a marked turn once made or edited (Security's condition
+ * on the switch): that start is never plain, whoever approved the schedule since. Taken at the
+ * start it was noted for.
+ */
+const flaggedStarts = new Map<string, true>();
+
+/**
+ * Note that the turn about to start in this chat runs a schedule a marked turn once made or
+ * edited, so it never takes the "Outside text" switch. Called by the scheduler just before it
+ * opens the run's turn.
+ *
+ * @param sessionId - The chat the run starts in.
+ */
+export function noteFlaggedStart(sessionId: string): void {
+  for (const id of new Set([sessionId, primaryOf(sessionId)])) {
+    rememberOrigin(flaggedStarts, id, true);
+  }
+}
 
 /**
  * Note that a room seat chat's first turn is launching in this process, so its whole history is
@@ -259,6 +301,7 @@ function roomOriginOnSeat(sessionId: string, origin: ChainOrigin): ChainOrigin {
 function loosenChainOrigin(sessionId: string): void {
   for (const id of new Set([sessionId, primaryOf(sessionId)])) {
     if (origins.get(id) === 'team') rememberOrigin(origins, id, 'unknown');
+    knownStarts.delete(id);
   }
 }
 
@@ -308,7 +351,59 @@ export function noteChainOriginAtStart(
   if (opts?.roomTurn !== undefined) origin = roomOriginOnSeat(sessionId, origin);
   // Words another chat staged ride this turn as context: not the owner's alone, whoever sent it.
   const staged = opts?.additionalContext?.some((entry) => entry.kind === 'staged_context');
-  noteChat(sessionId, origin === 'team' && staged === true ? 'unknown' : origin);
+  const final = origin === 'team' && staged === true ? 'unknown' : origin;
+  noteChat(sessionId, final);
+  const ids = [...new Set([sessionId, primaryOf(sessionId)])];
+  const flagged = ids.some((id) => flaggedStarts.has(id));
+  for (const id of ids) flaggedStarts.delete(id);
+  noteKnownStart(
+    sessionId,
+    !flagged && (final === 'team' || (final === 'unknown' && plainStart(opts, staged)))
+  );
+}
+
+/**
+ * A start nothing about it can tie to a stranger: not resumed, steered, staged, a room's, or
+ * started from outside (a bridged message, a webhook, a message from outside), as
+ * `mark-record.ts` names stranger starts.
+ */
+function plainStart(opts: MessageOpts | undefined, staged: boolean | undefined): boolean {
+  if (opts?.continuationHold === true || opts?.roomTurn !== undefined || staged === true) {
+    return false;
+  }
+  const starter = opts?.turnStarter;
+  return (
+    starter !== 'telegram' &&
+    starter !== 'slack' &&
+    starter !== 'webhook' &&
+    starter !== 'outside-message'
+  );
+}
+
+function noteKnownStart(sessionId: string, known: boolean): void {
+  for (const id of new Set([sessionId, primaryOf(sessionId)])) {
+    if (known) rememberOrigin(knownStarts, id, true);
+    else knownStarts.delete(id);
+  }
+}
+
+/**
+ * Whether the "Outside text" switch may let a read through in this chat's turn: its chain is
+ * `team`, or this process saw its latest turn start plainly ({@link knownStarts}). Never for a
+ * `stranger` chain, nor one this process can't place.
+ *
+ * @param sessionId - The chat, by any id it answers to here.
+ */
+export function startTakesOutsideTextSwitch(sessionId: string): boolean {
+  const origin = chainOriginOf(sessionId);
+  if (origin === 'team') return true;
+  if (origin === 'stranger') return false;
+  const ids = [...new Set([sessionId, primaryOf(sessionId)])];
+  // Some id says known, and no id holds a record that isn't.
+  return (
+    ids.some((id) => knownStarts.has(id)) &&
+    ids.every((id) => knownStarts.has(id) || !origins.has(id))
+  );
 }
 
 function originAtStart(
@@ -359,11 +454,19 @@ export function aliasChainOrigin(from: string, to: string): void {
   const origin = origins.get(from);
   if (from === to || origin === undefined) return;
   const existing = origins.get(to);
+  carryKnownStart(from, to, existing === undefined);
   rememberOrigin(
     origins,
     to,
     existing === undefined ? origin : strictestOrigin([existing, origin])
   );
+}
+
+/** The new id is a known start only when the old one was and the new one held no other record. */
+function carryKnownStart(from: string, to: string, toWasEmpty: boolean): void {
+  if (knownStarts.has(from) && (toWasEmpty || knownStarts.has(to))) {
+    rememberOrigin(knownStarts, to, true);
+  } else knownStarts.delete(to);
 }
 
 /**
@@ -377,6 +480,7 @@ export function carryChainOrigin(from: string, to: string): void {
   const origin = origins.get(from);
   if (from === to || origin === undefined) return;
   const existing = origins.get(to);
+  carryKnownStart(from, to, existing === undefined);
   rememberOrigin(
     origins,
     to,
@@ -395,4 +499,6 @@ export function resetChainOrigins(): void {
   pendingRoom.clear();
   strangerSeats.clear();
   seatsBornHere.clear();
+  knownStarts.clear();
+  flaggedStarts.clear();
 }

@@ -56,8 +56,8 @@ base() {
     labels: {nodes: [{name: "review:deep"}]},
     labelEvents: {nodes: []},
     events: {nodes: [
-      {__typename: "AutoMergeEnabledEvent", createdAt: "2026-11-24T09:00:00Z", actor: {login: "doriancollier"}},
-      {__typename: "AddedToMergeQueueEvent", createdAt: "2026-11-24T11:00:00Z", actor: {login: "doriancollier"}},
+      {__typename: "AutoMergeEnabledEvent", createdAt: "2026-11-24T09:00:00Z", actor: {login: "daltonpryce"}},
+      {__typename: "AddedToMergeQueueEvent", createdAt: "2026-11-24T11:00:00Z", actor: {login: "daltonpryce"}},
       {__typename: "RemovedFromMergeQueueEvent", createdAt: "2026-11-24T12:00:00Z", reason: "failed_checks", actor: {login: "github-merge-queue"}}]},
     removals: {nodes: [
       {createdAt: "2026-11-24T12:00:00Z", reason: "failed_checks",
@@ -80,7 +80,7 @@ verdict_of() { # jq filter applied to base(), then the verdict
 # Events helpers for the filters below.
 BOT='{login: "github-merge-queue"}'
 APP='{login: "dorkos-merge-tail"}'
-ME='{login: "doriancollier"}'
+ME='{login: "daltonpryce"}'
 
 # --- verdict ------------------------------------------------------------------
 
@@ -529,9 +529,9 @@ check 'no REPO: a warning, exit 0' "yes 0" "$(has "$out" '::warning::') $rc"
 NOW=$(jq -n '"2026-12-07T12:00:00Z" | fromdateiso8601')
 export QUEUE_REENTRY_NOW=$NOW
 stuck_base() {
-  base | jq '.autoMergeRequest = {enabledAt: "2026-12-05T06:11:00Z", enabledBy: {login: "doriancollier"}}
+  base | jq '.autoMergeRequest = {enabledAt: "2026-12-05T06:11:00Z", enabledBy: {login: "daltonpryce"}}
     | .isInMergeQueue = false | .mergeStateStatus = "CLEAN"
-    | .events.nodes = [{__typename: "AutoMergeEnabledEvent", createdAt: "2026-12-05T06:11:00Z", actor: {login: "doriancollier"}}]
+    | .events.nodes = [{__typename: "AutoMergeEnabledEvent", createdAt: "2026-12-05T06:11:00Z", actor: {login: "daltonpryce"}}]
     | .commits.nodes[0].commit.checkSuites = {totalCount: 1, nodes: [
         {createdAt: "2026-12-05T06:12:00Z", workflowRun: {event: "pull_request", workflow: {databaseId: 102}}}]}
     | .commits.nodes[0].commit.statusCheckRollup.contexts.nodes |= map(
@@ -681,7 +681,7 @@ relist_all() {
 relist_all
 
 sweep --dry-run
-check 'stuck dry run: #21 would be queued, with who armed it' yes "$(has "$out" 'PR #21 -> ENQUEUE: auto-merge armed by doriancollier at 2026-12-05T06:11:00Z, head '"$HEAD"' (dry run: not queued)')"
+check 'stuck dry run: #21 would be queued, with who armed it' yes "$(has "$out" 'PR #21 -> ENQUEUE: auto-merge armed by daltonpryce at 2026-12-05T06:11:00Z, head '"$HEAD"' (dry run: not queued)')"
 check 'stuck dry run: nothing queued' no "$(has "$log" ENQUEUE)"
 check 'stuck dry run: nothing posted' no "$(has "$log" POST)"
 
@@ -690,7 +690,7 @@ check 'stuck sweep: exit 0' 0 "$rc"
 check 'stuck sweep: #21 queued once, pinned to the head it judged' 1 "$(grep -cx "ENQUEUE PR_21 $HEAD" <<<"$log")"
 check 'stuck sweep: #24 (BLOCKED, all green) queued once' 1 "$(grep -cx "ENQUEUE PR_24 $HEAD" <<<"$log")"
 check 'stuck sweep: oldest arming first' "24 21" "$(grep '^ENQUEUE' <<<"$log" | sed -E 's/ENQUEUE PR_([0-9]+).*/\1/' | tr '\n' ' ' | sed 's/ $//')"
-check 'stuck sweep: logs who armed it before the call' yes "$(has "$out" 'PR #21 -> ENQUEUE: auto-merge armed by doriancollier at 2026-12-05T06:11:00Z')"
+check 'stuck sweep: logs who armed it before the call' yes "$(has "$out" 'PR #21 -> ENQUEUE: auto-merge armed by daltonpryce at 2026-12-05T06:11:00Z')"
 check 'stuck sweep: #21 marker written' yes "$(has "$(cat "$fix/comments-21.txt")" "<!-- queue-reentry enqueue head=$HEAD -->")"
 check 'stuck sweep: #22 armed 20 minutes ago: not even read' no "$(has "$log" 'STUCK 22')"
 check 'stuck sweep: #23 read, a check still running: not queued' "yes no" "$(has "$log" 'STUCK 23') $(has "$log" 'PR_23')"
@@ -761,7 +761,7 @@ check 'next sweep: the 2 deferred are queued' "ENQUEUE PR_36 $HEAD ENQUEUE PR_37
 # suite is from 10:00; auto-merge was never on and it was never queued.
 arm_base() {
   base | jq '.author = {__typename: "Bot", login: "dependabot"} | .isInMergeQueue = false
-    | .events = {totalCount: 0, nodes: []}
+    | .events = {filteredCount: 0, nodes: []}
     | .commits.nodes[0].commit.checkSuites = {nodes: [{createdAt: "2026-12-22T10:00:00Z"}]}
     | del(.removals, .labelEvents)'
 }
@@ -771,7 +771,7 @@ arm_of() { # jq filter applied to arm_base(), then the verdict
   rc=$?
 }
 # shellcheck disable=SC2016  # $e is a jq variable
-AEV='.events = {totalCount: 1, nodes: [$e]}'
+AEV='.events = {filteredCount: 1, nodes: [$e]}'
 arm_ev() { # one event, then the verdict
   arm_of "$1 as \$e | $AEV"
 }
@@ -785,7 +785,7 @@ arm_of '(.commits.nodes[0].commit.statusCheckRollup.contexts.nodes[] | select(.n
 check 'arm: pr-gates red (Security has not signed): armed anyway, pr-gates holds it' ARM "$out"
 arm_of '.author = {__typename: "User", login: "dependabot"}'
 check 'arm: a user named dependabot is not the bot' 'SKIP not-dependabot' "$out"
-arm_of '.author = {__typename: "User", login: "doriancollier"}'
+arm_of '.author = {__typename: "User", login: "daltonpryce"}'
 check 'arm: not Dependabot, auto-merge never on: not this path' 'SKIP not-dependabot' "$out"
 arm_of '.author = {__typename: "Bot", login: "renovate"}'
 check 'arm: another bot: not this path' 'SKIP not-dependabot' "$out"
@@ -831,8 +831,12 @@ arm_ev "{__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-12-22T10:05:00
 check 'arm: the app already armed this head: one try a head' 'SKIP already-armed' "$out"
 arm_ev "{__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-12-22T09:00:00Z\", actor: $APP}"
 check 'arm: the app armed an older head: this head gets its try' ARM "$out"
-arm_of '.events.totalCount = 150'
+arm_of '.events.filteredCount = 150'
 check 'arm: more history than was read: left alone' 'SKIP history-unknown' "$out"
+arm_of '.events.totalCount = 17'
+check 'arm: totalCount counts every timeline item, not the read types: armed (#6061)' ARM "$out"
+arm_of '.events = {nodes: []}'
+check 'arm: no filteredCount: left alone' 'SKIP history-unknown' "$out"
 arm_of '.events = null'
 check 'arm: history unreadable: left alone' 'SKIP history-unknown' "$out"
 arm_of '.commits.nodes[0].commit.checkSuites.nodes = []'
@@ -862,9 +866,9 @@ arm_pr 42 '.isCrossRepository = true'
 arm_pr 43 '.isDraft = true'
 arm_pr 44 '.labels.nodes += [{name: "do-not-merge"}]'
 arm_pr 45 '.mergeable = "CONFLICTING"'
-arm_pr 46 ".events = {totalCount: 2, nodes: [{__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-12-22T10:05:00Z\", actor: $APP}, {__typename: \"AutoMergeDisabledEvent\", createdAt: \"2026-12-22T10:20:00Z\", actor: $ME}]}"
-arm_pr 47 '.author = {__typename: "User", login: "doriancollier"}'
-arm_pr 48 ".events = {totalCount: 1, nodes: [{__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-12-22T10:05:00Z\", actor: $APP}]}"
+arm_pr 46 ".events = {filteredCount: 2, nodes: [{__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-12-22T10:05:00Z\", actor: $APP}, {__typename: \"AutoMergeDisabledEvent\", createdAt: \"2026-12-22T10:20:00Z\", actor: $ME}]}"
+arm_pr 47 '.author = {__typename: "User", login: "daltonpryce"}'
+arm_pr 48 ".events = {filteredCount: 1, nodes: [{__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-12-22T10:05:00Z\", actor: $APP}]}"
 arm_pr 49 '.'
 relist_all
 

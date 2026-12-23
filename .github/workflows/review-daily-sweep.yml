@@ -1,7 +1,7 @@
 name: review-daily-sweep
 
 # The day's merges, for QA's, the designer's and Security's batch review
-# (DOR-5120, under DOR-5098; Dorian, Nov 23: no local agent reviews an open PR,
+# (DOR-5120, under DOR-5098; the owner, Nov 23: no local agent reviews an open PR,
 # so QA, the designer and Security review everything merged since the last
 # release, once a day).
 #

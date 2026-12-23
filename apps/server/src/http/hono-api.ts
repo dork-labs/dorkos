@@ -90,6 +90,7 @@ import { createMarketplaceRoutes, type MarketplaceRouteDeps } from '../routes/ma
 import {
   mountMarketplaceOff,
   mountMarketplaceOffWhen,
+  withMarketplacePrecheck,
   type MarketplaceOff,
 } from '../routes/marketplace-off.js';
 import { createMcpRoutes, type McpServerFactory } from '../routes/mcp.js';
@@ -141,9 +142,10 @@ import type { GlobalMcpStore } from '../services/mesh/global-mcp/global-mcp-stor
 import type { GlobalMcpToolLedger } from '../services/mesh/global-mcp/global-mcp-tools.js';
 import eventsRoutes from '../routes/events.js';
 import uploadRoutes from '../routes/uploads.js';
+import pageOwnerViewRoutes from '../routes/page-owner-view.js';
 import workbenchServeRoutes from '../routes/workbench-serve.js';
 import workspaceRoutes from '../routes/workspaces.js';
-import { isAgentComputer } from '../services/core/server-role/role-checks.js';
+import { serverRolePolicy } from '../startup/compose/role-policy.js';
 
 /**
  * The groups that are only mounted when the server hands over what they read.
@@ -343,7 +345,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     beforeBodyParsing: (early) => {
       // A sealed agent computer mounts nothing ahead of its gate (DOR-2940): no
       // sign-in, and no webhook for a connection, since none starts there.
-      if (isAgentComputer()) return;
+      if (serverRolePolicy().isAgentComputer) return;
       if (auth) mountBetterAuth(early, { auth, maxAttempts: env.DORKOS_AUTH_SIGNIN_RATE_LIMIT });
       if (auth) mountDesktopSignIn(early, auth);
       if (auth) mountNetworkSignIn(early, auth);
@@ -368,7 +370,8 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   app.use('/api/runtime-control/starts/*', leasePathOnly);
   const capabilityRoutes = mountedCapabilities();
   const registry = () => deps.capabilities;
-  const ports = withRelayPrechecks(deps.capabilityPorts, deps); // the Relay-off 404 (DOR-4978)
+  // The Relay-off 404 and the marketplace-off 503 (DOR-4978).
+  const ports = withMarketplacePrecheck(withRelayPrechecks(deps.capabilityPorts, deps), deps);
   app.route('/', createCapabilityHttpRoutes({ registry, capabilities: capabilityRoutes, ports }));
   app.route('/api/health', createHealthRoutes(deps));
   app.route('/api/your-browser', createYourBrowserRoutes());
@@ -401,12 +404,11 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   app.route('/api/files', createFileRoutes());
   app.route('/api/diff', diffRoutes);
   app.route('/api/workbench', workbenchServeRoutes);
+  app.route('/api/page-views', pageOwnerViewRoutes);
   app.route('/api/uploads', uploadRoutes);
-  // Always mounted; the account rules inside it record their changes in the
-  // activity feed when it was handed over.
+  // Always mounted; its account rules record changes in the activity feed when handed one.
   app.route('/api/runtimes', createRuntimesRoutes({ activity: deps.activity }));
-  // The person's own tunnel, managed remote access and the DorkOS account:
-  // the Owner-only front-door settings, behind the same chain as every route.
+  // Owner-only front doors (tunnel, remote access, DorkOS account), behind the same chain.
   app.route('/api/tunnel', tunnelRoutes);
   app.route('/api/remote-access', createRemoteAccessRoutes());
   app.route('/api/lan-access', createLanAccessRoutes());

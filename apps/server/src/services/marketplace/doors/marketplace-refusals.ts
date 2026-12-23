@@ -84,6 +84,15 @@ export const MARKETPLACE_TOOL_REFUSALS = {
     code: 'internal_error',
     detail: "Couldn't raise the approval card. Try again.",
   },
+  // "Check now" on one source (`marketplace-source-refresh-capability.ts`), as its hand route said them.
+  MARKETPLACE_SOURCE_NOT_FOUND: {
+    code: 'not_found',
+    detail: 'There is no package source by that name.',
+  },
+  MARKETPLACE_SOURCE_NOT_REFRESHED: {
+    code: 'upstream_unavailable',
+    detail: "Couldn't fetch that source's listing, and none is saved. Try again.",
+  },
   MARKETPLACE_PROJECT_PATH_REPEATED: {
     code: 'invalid_request',
     detail: 'Send `projectPath` only once.',

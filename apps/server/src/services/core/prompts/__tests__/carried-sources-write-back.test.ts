@@ -103,7 +103,7 @@ async function deliver(
 }
 
 /** Whether the receiver's write back to a connection raises a card. */
-async function writeAsks(receiver: string, connectionId = C) {
+async function writeAsks(receiver: string, connectionId = C, writesBackUnasked = true) {
   const answer = await resolveCallPermission({
     action: WRITE,
     identity: WORKER,
@@ -112,7 +112,7 @@ async function writeAsks(receiver: string, connectionId = C) {
       connectionId,
       toolkit: 'linear',
       classification: 'write',
-      writesBackUnasked: true,
+      writesBackUnasked,
     },
   });
   return answer?.state === 'ask';
@@ -271,6 +271,56 @@ describe('a carried hold that names its sources', () => {
     );
     expect(carried).toHaveLength(1);
     expect(carried[0]!.markSource.sources).toEqual([`connector:${C}`]);
+  });
+});
+
+// Security's carried write-back ruling: the owner's chosen exemption kept across one hop.
+describe('a carried Linear write back', () => {
+  const carriedRows = (chat: string) =>
+    rows.filter((row) => row.sessionId === chat && row.markSource.effect === 'write-back-carried');
+
+  it('passes with one write-back-carried row when the hold and the turn read only C', async () => {
+    const sender = await senderThatRead({ kind: 'connector', connectionId: C, toolkit: 'linear' });
+    const worker = fresh('worker');
+    await deliver(worker, [sentRow(sender)]);
+    // The turn's own operations list and its own write's answer are reads of C.
+    for (const tool of ['connectors.list_granted_operations', 'connectors.execute_write']) {
+      markRunningTurnOutsider(worker, WORKER.agentPath, {
+        kind: 'connector',
+        connectionId: C,
+        tool,
+      });
+    }
+    expect(await writeAsks(worker)).toBe(false);
+    expect(await writeAsks(worker)).toBe(false);
+    expect(carriedRows(worker).map((row) => row.markSource)).toEqual([
+      expect.objectContaining({ kind: 'connector', connectionId: C, toolkit: 'linear' }),
+    ]);
+  });
+
+  it('cards with write-back off, for another connection, beside a web read, or an unknown', async () => {
+    const linearOnly = await senderThatRead({ kind: 'connector', connectionId: C });
+    const off = fresh('worker');
+    await deliver(off, [sentRow(linearOnly)]);
+    expect(await writeAsks(off, C, false)).toBe(true);
+    const elsewhere = fresh('worker');
+    await deliver(elsewhere, [sentRow(linearOnly)]);
+    expect(await writeAsks(elsewhere, D)).toBe(true);
+    for (const other of [{ kind: 'web', host: 'example.com' }, { kind: 'unknown' }] as const) {
+      const sender = await senderThatRead({ kind: 'connector', connectionId: C }, other);
+      const worker = fresh('worker');
+      await deliver(worker, [sentRow(sender)]);
+      expect(await writeAsks(worker), other.kind).toBe(true);
+      expect(carriedRows(worker)).toEqual([]);
+    }
+  });
+
+  it('writes no carried row for a turn that started clean', async () => {
+    const worker = fresh('worker');
+    await turn(worker);
+    markRunningTurnOutsider(worker, WORKER.agentPath, { kind: 'connector', connectionId: C });
+    expect(await writeAsks(worker)).toBe(false);
+    expect(carriedRows(worker)).toEqual([]);
   });
 });
 

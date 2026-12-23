@@ -133,7 +133,7 @@ export const INBOX_ACTION_BOUND_MS = 5_000;
  * bound (`APP_EVENT_BOUND_MS` in `connectors/events/app-delivery.ts`), which
  * stays well under the worker's pass and row lease.
  */
-export const CONNECTION_EVENT_BOUND_MS = 10_000;
+const CONNECTION_EVENT_BOUND_MS = 10_000;
 
 /** The methods an advisor may have, in the order `AccountAdvisor` lists them. */
 export const ADVISOR_METHODS = Object.freeze([

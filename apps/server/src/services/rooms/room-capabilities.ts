@@ -44,7 +44,7 @@
  * every other word an agent puts in a room.
  *
  * **`set_up_room_files` gives a member's room files of its own** (DOR-3468,
- * Dorian's call: agents set this up without asking). It sits in the Rooms
+ * The owner's call: agents set this up without asking). It sits in the Rooms
  * permission area like merging, and it opens only the setup: merging someone
  * else's copy and repairing the shared copy stay owner-only, and the install's
  * `rooms.repo.enabled` switch stays a person's.
@@ -205,7 +205,7 @@ import {
 import { configManager } from '../core/config-manager.js';
 import { POST_TO_ROOM_DESCRIPTION } from './handoff/room-post-description.js';
 import { registerRoomPreGateChecks } from './attachments/protected-file-checks.js';
-import { callerViewer, requireAgentCwd, toolCallerOf } from './service/room-caller-author.js';
+import { callerViewer, requireAgentCwd, toolPostCallerOf } from './service/room-caller-author.js';
 import { UNTRUSTED_NOTE } from './service/room-entry-projection.js';
 import {
   projectMemberMatches,
@@ -293,7 +293,7 @@ registerRoomPreGateChecks();
  */
 export const roomsDomain: CapabilityDomain = {
   name: 'rooms',
-  assertDeps: requireRoomDeps,
+  assertDeps: registerRoomPreGateChecks,
   capabilities: [
     defineCapability({
       id: 'rooms.post',
@@ -424,7 +424,7 @@ export const roomsDomain: CapabilityDomain = {
                 ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
                 // The session the in-session server verified, never an argument,
                 // and whether a verified agent token stood behind the call.
-                ...toolCallerOf(context),
+                ...toolPostCallerOf(context, input),
               },
               seat.handoff ? rooms.handoffs.bindPosted(seat.handoff) : undefined
             )
@@ -1350,7 +1350,7 @@ export const roomsDomain: CapabilityDomain = {
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
         const called = callerViewer(rooms, context, 'read');
-        return answeringAsync(() => readRoomCanvas(rooms, input, called, context.cwd));
+        return answeringAsync(() => readRoomCanvas(rooms, input, called, context));
       },
     }),
     ...seatCapabilities,

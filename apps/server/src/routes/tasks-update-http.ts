@@ -82,7 +82,7 @@ import {
   agentEditMayStayLive,
   settleHttpTaskEdit,
 } from '../services/tasks/agent-mode/agent-mode-record.js';
-import { marksOf } from '../services/core/turn-power/turn-levels.js';
+import { keptMarksOf } from '../services/core/turn-power/outsider-turn.js';
 import { marksHold } from '../services/core/turn-power/turn-marks.js';
 import * as taskApprovalActor from './task-approval-actor.js';
 import type { TasksRouterDeps } from './tasks-deps.js';
@@ -376,8 +376,9 @@ export async function updateTaskHttp(
   // always park for a person (DOR-3651). The park is then picked up by the
   // "entered `pending_approval`" edge below like any other.
   let settled: WorkChangeSettlement = 'unchanged';
-  // The turn's marks, read once: a marked edit parks below, and keeps no account move.
-  const marks = caller.agentIdentity ? marksOf(undefined, caller.agentIdentity.agentPath) : {};
+  // The turn's marks, read once: a marked edit parks below, and keeps no account move. A
+  // read the "Outside text" switch let through counts, as for any schedule (fewer asks D9).
+  const marks = caller.agentIdentity ? keptMarksOf(undefined, caller.agentIdentity.agentPath) : {};
   // A move to another account a person left open keeps the approval: an
   // identified agent, an unmarked turn, not on Careful, never off credits (DOR-5097).
   const agentHome = existing.agentId ? meshCore?.getProjectPath(existing.agentId) : undefined;

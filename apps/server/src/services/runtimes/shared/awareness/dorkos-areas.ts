@@ -79,6 +79,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'runs.',
       'work-graph.',
       'sessions.',
+      'wakes.',
     ],
     areas: ['agents', 'messages', 'own_chat'],
   },
@@ -353,6 +354,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'instructions.',
       'capabilities.list',
       'operator.feedback_draft',
+      // This install's own feedback reports (DOR-4978) ride beside the draft with no words of their own.
+      'feedback.list_mine',
       // The app's crash reports (DOR-4978) ride here with no words of their own.
       'errors.report',
       // Closing a terminal (DOR-4978) rides here with no words of its own: it only narrows,

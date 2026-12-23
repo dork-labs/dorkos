@@ -41,7 +41,7 @@ import {
   type SubscribeKind,
 } from '../ctx-protocol.js';
 import { toolHandleProblem, type ToolHandleCheck } from '../../agent-tools/tool-handle-rules.js';
-import { replacingHandler } from './replacing-handler.js';
+import { replacingHandler } from './tracked-send.js';
 import {
   PERSON_VERDICT_HEADER,
   parsePersonVerdict,

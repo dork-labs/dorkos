@@ -28,12 +28,12 @@ name: ci-rolling-bisect
 #
 # The verdict:
 #   - culprit: the merge failed twice in the same job as H and the merge before
-#     it passed. after-merge-alert.sh comments on its PR and on the failure-
-#     group issues; when the repo variable AUTO_REVERT is `on`, auto-revert.sh's
+#     it passed. after-merge-alert.sh comments on its PR and edits a Culprit
+#     line into the failure-key issues (DOR-5648); when the repo variable AUTO_REVERT is `on`, auto-revert.sh's
 #     revert path opens the revert PR (never the release commit), exactly as
 #     ci-auto-revert.yml does.
 #   - inconclusive (flaky, budget exhausted, more than 16 merges, the workflow
-#     file changed since G, ...): said once on the failure-group issues. Never
+#     file changed since G, ...): a Bisect line on the failure-key issues. Never
 #     a revert on doubt.
 # Bisecting and reporting run whatever AUTO_REVERT says.
 #

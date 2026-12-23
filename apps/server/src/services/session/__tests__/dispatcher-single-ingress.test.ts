@@ -77,6 +77,12 @@ const ALLOWED = new Map<string, string>([
       'the caller asked for, starting nothing of its own.',
   ],
   [
+    'apps/server/src/services/core/runtime-seam/attach-turn-rules.ts',
+    'A decorator at the registration seam, on the terms `turn-levels.ts` is ' +
+      'one: it builds and holds the turn’s rules object, then hands back the ' +
+      'generator the caller asked for, starting nothing of its own.',
+  ],
+  [
     'apps/server/src/services/core/turn-power/turn-marks.ts',
     'A decorator at the registration seam, on the terms `turn-levels.ts` is ' +
       'one: it applies the marks a turn carries and hands back the generator ' +

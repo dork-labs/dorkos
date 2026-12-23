@@ -47,7 +47,7 @@ export function context(overrides: Partial<RoomContextData> = {}): RoomContextDa
     room: { id: ROOM_ID, kind: 'channel', name: '#build', topic: 'shipping v1', bridged: false },
     thread: null,
     members: [
-      { handle: 'dorian', displayName: 'You', isPerson: true, isSelf: false, origin: 'local' },
+      { handle: 'dalton', displayName: 'You', isPerson: true, isSelf: false, origin: 'local' },
       {
         handle: 'ana',
         displayName: 'Ana',
@@ -77,7 +77,7 @@ export function context(overrides: Partial<RoomContextData> = {}): RoomContextDa
     pending: [
       {
         id: DEPLOY_ENTRY_ID,
-        authorHandle: 'dorian',
+        authorHandle: 'dalton',
         authorDisplayName: 'You',
         authorIsPerson: true,
         authorOrigin: 'local',
@@ -140,7 +140,7 @@ export function context(overrides: Partial<RoomContextData> = {}): RoomContextDa
 export function said(text: string): RoomContextData['pending'][number] {
   return {
     id: '01M0SAID00000000000000000D',
-    authorHandle: 'dorian',
+    authorHandle: 'dalton',
     authorDisplayName: 'You',
     authorIsPerson: true,
     authorOrigin: 'local',

@@ -7,7 +7,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createCtxConnections, type CtxConnectionsOptions } from '../ctx-connections.js';
 import {
-  createExtensionConnectionEvents,
+  ExtensionConnectionEvents,
   type ConnectionEventForApp,
 } from '../extension-connection-events.js';
 
@@ -23,7 +23,7 @@ const EVENT: ConnectionEventForApp = {
 
 /** One instance's connections over a fresh registry. */
 function build(overrides: Partial<CtxConnectionsOptions> = {}) {
-  const events = createExtensionConnectionEvents();
+  const events = new ExtensionConnectionEvents();
   const inert = vi.fn(() => () => undefined);
   const host = {
     read: vi.fn(async () => ({ status: 'success' as const, data: 1 })),

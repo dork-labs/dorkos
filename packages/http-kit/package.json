@@ -20,7 +20,7 @@
     "@dorkos/shared": "workspace:*",
     "@hono/node-server": "^2.1.8",
     "body-parser": "^2.4.0",
-    "hono": "^4.13.19",
+    "hono": "^4.13.26",
     "zod": "^4.6.6"
   },
   "devDependencies": {

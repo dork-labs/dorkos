@@ -237,7 +237,7 @@ describe('Community launch journal', () => {
       ...journal(runId),
       pendingIntent: {
         provider: 'neon',
-        organizationId: 'org-dorian',
+        organizationId: 'org-dalton',
         resourceName: 'community-a',
         provenanceMarker: '7f3e0b9c4d2a41e8a6c5b3f1d0e9c21a',
         requestedAt: '2026-09-23T10:31:03.000Z',

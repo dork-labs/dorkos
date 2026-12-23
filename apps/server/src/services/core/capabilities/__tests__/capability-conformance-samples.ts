@@ -309,6 +309,8 @@ export function conformanceSampleInputs(
     'workspaces.pin': { id: 'conformance-workspace', pinned: true },
     'marketplace.review_held_back': { name: 'nonexistent-conformance-pkg' },
     'marketplace.check_files': { name: 'nonexistent-conformance-pkg' },
+    // No source by that name, so the refresh answers its own `MARKETPLACE_SOURCE_NOT_FOUND`.
+    'marketplace.create_source_refresh': { name: 'nonexistent-conformance-source' },
     // Outside a beat, so the handler answers its own `NOT_A_BEAT` refusal.
     'heartbeat.end_beat': { summary: 'A conformance beat.' },
     // A valid answer; the person-only door refuses the anonymous call before it runs.
@@ -489,6 +491,8 @@ export function conformanceSampleInputs(
     // A chat id is required, so `{}` would be a ZodError. With no run record
     // wired here, the handler answers its own `NOT_READY` refusal.
     'runs.chat_runs': { id: '00000000-0000-4000-8000-0000000c0a55' },
+    // A watch id is required. With no run record wired here, it answers its own `NOT_READY`.
+    'wakes.cancel': { registrationId: '01JZZZZZZZZZZZZZZZZZZZZZZZ' },
     // A computer's id is required. With no records installed here, each answers its own
     // `NOT_READY`; the rename refuses the caller first (W5).
     'space-computers.get': { hostId: '01JZZZZZZZZZZZZZZZZZZZZZZZ' },

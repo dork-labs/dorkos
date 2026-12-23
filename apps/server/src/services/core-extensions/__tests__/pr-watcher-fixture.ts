@@ -3,7 +3,7 @@
  * `ctx.connections`, and a `ctx.wakes` that keeps fires by event id the way
  * the wake store does, so a repeat is one wake.
  */
-import { vi } from 'vitest';
+import { vi, type Mock } from 'vitest';
 import type {
   DataProviderContext,
   ExtensionConnectionEvent,
@@ -88,7 +88,7 @@ export function wakeStore() {
           return { status: 'saved' as const, fireId: input.eventId };
         }
       ),
-      cancel: vi.fn(),
+      cancel: vi.fn() as Mock,
       list: vi.fn(async (input?: { registrationIds?: readonly string[] }) =>
         [...regs.values()].filter(
           (r) => !input?.registrationIds || input.registrationIds.includes(r.id)

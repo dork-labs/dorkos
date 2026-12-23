@@ -16,16 +16,23 @@ let maxQueueBytes = 65_536
 let maxReviewBytes = 1_048_576
 /// Small enough that the whole list fits in the system confirm dialog.
 let maxBatch = 8
-/// The gate's sensitive-path pattern, copied verbatim so Dorian sees which files
+/// The gate's sensitive-path pattern, copied verbatim so the owner sees which files
 /// the gate itself treats as sensitive. Parity tests pin it to
 /// `.github/scripts/fixtures/security-path-pattern.regex`.
 let gatePathEntries = #"""
 ^\.claude/hooks/
 ^\.claude/settings\.json$
-^apps/server/src/services/core/(auth|person-gate|turn-power|capabilities|agent-defaults|session-relay|approvals|permissions|operator|config|lan-access|remote|hub|hub-relay|cloud|safe-defaults|secret-file-scan|sign-in-landing|server-role|session-relay-doors|runtime-doors)/
+^apps/server/src/services/core/(auth|person-gate|turn-power|capabilities|capability-kit|agent-defaults|session-relay|approvals|permissions|operator|config|lan-access|remote|hub|hub-relay|cloud|safe-defaults|secret-file-scan|sign-in-landing|server-role|session-relay-doors|runtime-doors)/
 ^apps/server/src/services/core/mcp-tool-gate\.ts$
+^apps/server/src/services/core/config-(manager|port)\.ts$
+^apps/server/src/startup/compose/
+^apps/server/src/(harness-boot|startup/steps/config-and-database)\.ts$
+^apps/server/src/services/runtimes/connect/(credentials|doe-credentials|persist-provider-credential)\.ts$
 ^apps/server/src/services/core/(protected-paths|untrusted-text)/
-^apps/server/src/services/core/runtime-seam/(session-location-store|person-draft-settings)\.ts$
+^apps/server/src/services/core/runtime-seam/(session-location-store|person-draft-settings|session-birth-write|bind-session-write|recovery-birth-source|fresh-dm-birth|attach-turn-rules)\.ts$
+^apps/server/src/services/runtimes/claude-code/messaging/launch/required-launch\.ts$
+^packages/shared/src/turn-start-(hooks|carries)\.ts$
+^apps/server/src/__tests__/setup/space-sources\.ts$
 ^apps/server/src/services/runtimes/claude-code/(folder-secrets|folder-settings|secret-files|shell-guard)/
 ^apps/server/src/services/runtimes/claude-code/audit-tool-hooks\.ts$
 ^apps/server/src/services/runtimes/(codex/policy|shared/policy|shared/tools)/
@@ -47,7 +54,8 @@ let gatePathEntries = #"""
 ^apps/server/src/services/session/turn-context/index\.ts$
 ^apps/server/src/services/runs/(recovery/continue-after-restart|effects/start-payload)\.ts$
 ^packages/shared/src/turn-port\.ts$
-^packages/shared/src/(tools-port|computer-records)\.ts$
+^packages/shared/src/turn-rules\.ts$
+^packages/shared/src/(tools-port|computer-records|computer-kit)\.ts$
 ^packages/shared/src/computer-records/
 ^apps/server/src/services/runs/records/
 ^apps/server/src/services/runs/wire-receipts/
@@ -71,7 +79,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/core/usage/account-eligibility\.ts$
 ^apps/server/src/services/runtimes/claude-code/credits-root\.ts$
 ^apps/server/src/services/runtimes/claude-code/claude-config-dir\.ts$
-^apps/server/src/services/runtimes/claude-code/accounts/account-login-metadata\.ts$
+^apps/server/src/services/runtimes/claude-code/accounts/(account-login-metadata|account-probe|account-probe-kit-tool)\.ts$
 ^apps/server/src/services/health/account-signin-policy\.ts$
 ^packages/shared/src/turn-account\.ts$
 ^apps/server/src/startup/turn-account-facts\.ts$
@@ -312,7 +320,7 @@ func touchesGate(_ path: String) -> Bool {
 
 /// First 16 hex (64 bits, so it cannot be ground) of SHA-256 over the sorted
 /// `<pr> <sha>` lines, each ending in a newline, shown as four groups of four. `enqueue.sh --digest` computes the same value from Security's side;
-/// Dorian approves only when the two match.
+/// The owner approves only when the two match.
 func listDigest(_ entries: [QueueEntry]) -> String {
   let text = Set(entries.map { "\($0.pr) \($0.sha)" }).sorted().map { $0 + "\n" }.joined()
   let hex = SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
@@ -333,7 +341,7 @@ func terminalSafe(_ text: String, limit: Int = 72) -> String {
 }
 
 /// A HINT, not proof: any agent can write the review folder. It filters honest
-/// mistakes; the file list Dorian reads and the list digest are the real checks.
+/// mistakes; the file list the owner reads and the list digest are the real checks.
 /// Matches only `pr-<n>.md` or `pr-<n>-….md` that names the exact SHA.
 func reviewNamesSHA(fileName: String, contents: Data, pr: Int, sha: String) -> Bool {
   guard fileName.range(of: "^pr-\(pr)([^0-9][^/]*)?\\.md$", options: .regularExpression) != nil

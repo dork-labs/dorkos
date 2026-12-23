@@ -11,7 +11,7 @@
  *
  * A domain is included only when its service handles are present in `deps`:
  * `operatorDeps` gates the operator domain, `marketplaceDeps` the marketplace
- * domain, `roomDeps` the rooms domain, `sessionCompactionDeps` the session
+ * domain, `roomDeps` the rooms domain, a kit runner that runs it the session
  * domain, `chatMessageDeps` the chat domain, `auditDeps` the audit domain, `agentPauseDeps` the agent pause domain, `linkDeps` the link domain, `localBrowserDeps` the local browser domain, and the memory, `ui` and self-description
  * domains are always present. Every included domain's `assertDeps` runs inside
  * `composeRegistry`, so a domain admitted without its deps fails fast at boot.
@@ -41,7 +41,8 @@ import { connectorHoldDomain } from '../../connectors/execution/hold-capabilitie
 import { mcpDomain } from '../../mesh/mcp-capabilities.js';
 import { roomsDomain } from '../../rooms/room-capabilities.js';
 import { memoryDomain } from '../../memory/memory-capabilities.js';
-import { sessionDomain } from '../../session/agent-compaction/compaction-capabilities.js';
+import { kitDomain, kitRuns } from '../capabilities/kit/kit-capabilities.js';
+import { compactionKitTool } from '../../session/agent-compaction/compaction-capabilities.js';
 import { chatDomain } from '../../conversations/chat-messages/chat-capabilities.js';
 import { todoPromisesDomain } from '../../todos/todo-promise-capabilities.js';
 import { todosDomain } from '../../todos/todo-capabilities.js';
@@ -61,6 +62,7 @@ import { notificationReadDomain } from '../../notifications/reads/notification-r
 import { pushDoorDomain } from '../../notifications/doors/push-door-capabilities.js';
 import { continueOptionsDomain } from '../../core/runtime-doors/continue-options-capability.js';
 import { clientErrorDomain } from '../../telemetry/reporters/client-error-capability.js';
+import { feedbackHistoryDomain } from '../../telemetry/reporters/feedback-history-capability.js';
 import { workbenchPortCheckDomain } from '../runtime-doors/port-check-capability.js';
 import { terminalCloseDomain } from '../runtime-doors/terminal-close-capability.js';
 import { profileDoorDomain } from '../../identity/doors/profile-capabilities.js';
@@ -73,6 +75,7 @@ import { programNamesOf } from '../auth/programs/program-store.js';
 import { workGraphDomain } from '../../work-graph/work-graph-capabilities.js';
 import { heartbeatDomain } from '../../heartbeats/heartbeat-capabilities.js';
 import { runsDomain } from '../../runs/run-capabilities.js';
+import { wakesDomain } from '../../runs/wakes/wake-capabilities.js';
 import { runtimeMoveDomain } from '../runtime-doors/runtime-move-capabilities.js';
 import { spaceComputersDomain } from '../../space-computers/space-computer-capabilities.js';
 import { taskViewDomain } from '../../tasks/view/task-view-capabilities.js';
@@ -93,10 +96,8 @@ import {
 } from '../operator/agent-tools/account-agent-capabilities.js';
 import { runtimesUsageBreakdownDomain } from '../operator/agent-tools/usage-breakdown-capability.js';
 import { runtimesMaxAgentChatsDomain } from '../operator/agent-chats/max-agent-chats-capability.js';
-import {
-  CAPABILITY_SERVICES,
-  type CapabilityService,
-} from '../capabilities/declarations/requires.js';
+import { CAPABILITY_SERVICES } from '../capabilities/declarations/requires.js';
+import { runningServicesOf } from './running-services.js';
 import { createSessionReadsDomain } from '../../session/reads/session-read-capabilities.js';
 import { auditTrail } from '../../record/audit/audit-trail.js';
 import { runtimeRegistry } from '../runtime-registry.js';
@@ -118,9 +119,10 @@ import {
 } from '../runtime-doors/turn-control-capabilities.js';
 import { chatWindowDomain } from '../runtime-doors/chat-window-capabilities.js';
 import { filesDomain } from '../directory/file-capabilities.js';
-import { uiDomain } from '../../session/browser-seat/ui-capabilities.js';
+import { docChannelDomain } from '../../canvas/doc-channel/grant-capabilities.js';
+import { browserSeatKitTools } from '../../session/browser-seat/ui-capabilities.js';
 import { capabilitiesDomain } from './capabilities-domain.js';
-import { instructionsDomain } from '../../runtimes/context-preview/instructions-capability.js';
+import { agentInstructionsKitTool } from '../../runtimes/context-preview/instructions-capability.js';
 import { permissionsDomain } from '../permissions/permission-capabilities.js';
 import { permissionViewsDomain } from '../permissions/agent-permission-views.js';
 import { auditDomain, readerFor } from '../../record/audit/audit-capabilities.js';
@@ -132,12 +134,19 @@ import { createWorkGraphReadDomain } from '../../work-graph/reads/work-graph-rea
 import { agentPauseDomain } from '../../mesh/pause/pause-capabilities.js';
 import { approvalsDomain } from '../approvals/approval-withdraw-capability.js';
 import { linkDomain } from '../links/link-capabilities.js';
-import { createLocalBrowserDomain } from '../../session/local-browser/capabilities.js';
+import { createLocalBrowserKitTools } from '../../session/local-browser/capabilities.js';
+import type { LocalBrowserService } from '../../session/local-browser/service.js';
 import { directoryDomain } from '../directory/directory-capabilities.js';
 import { createDocumentsDomain } from '../../docs/doors/doc-link-capabilities.js';
 import { docReads } from '../../docs/doc-reads.js';
-import { diffDomain } from '../../diff/diff-capabilities.js';
-import { workspacesDomain } from '../../workspace/workspace-capabilities.js';
+import { diffKitTools } from '../../diff/diff-capabilities.js';
+import { kitHomeDomain } from '../capabilities/kit/kit-home-capabilities.js';
+import { createInProcessKitRunner } from '../capability-kit/capability-kit.js';
+import {
+  chatReadCheck,
+  workspaceChatsFilter,
+} from '../../record/audit/chat-read/chat-read-check.js';
+import { workspaceKitTools } from '../../workspace/workspace-capabilities.js';
 import { templatesDomain } from '../agent-templates/template-catalog.js';
 import { homeSkillDomain } from '../runtime-doors/home-skill-capability.js';
 import { harnessStatusDomain } from '../runtime-doors/harness-status-capability.js';
@@ -145,7 +154,75 @@ import { mcpConfigDomain } from '../runtime-doors/mcp-config-capability.js';
 import { shapeListDomain } from '../../shapes/shape-list-capability.js';
 import { sessionRelayDomain } from '../session-relay-doors/session-relay-capabilities.js';
 import { createLanAccessReadDomain } from '../lan-access/lan-access-capabilities.js';
-import { createRemoteAccessReadDomain } from '../remote/reads/remote-access-report-capability.js';
+import { createRemoteAccessDomain } from '../remote/reads/remote-access-report-capability.js';
+
+/** `compact_my_session`, a computer tools kit tool, listed where a kit runner runs it (§5.9). */
+const sessionDomain = kitDomain('session', [compactionKitTool]);
+/** `agent_instructions`, a kit tool: it reads this computer's runtimes, and needs no service. */
+const instructionsRunner = createInProcessKitRunner([agentInstructionsKitTool], {
+  logger: noopLogger,
+});
+const instructionsDomain = kitDomain(
+  'instructions',
+  [agentInstructionsKitTool],
+  instructionsRunner
+);
+/**
+ * The diff review: kit tools run on the home only, after its chat check (ruling 3a).
+ *
+ * @internal Exported for tests, which compose it alone; production composes it here.
+ */
+export const diffDomain = kitHomeDomain('diff', diffKitTools, {
+  check: chatReadCheck('DIFF_SESSION_NOT_FOUND'),
+});
+declare module '../capabilities/capability-definition.js' {
+  interface CapabilityDeps {
+    /** Present when the local browser service can accept an explicit human choice. */
+    localBrowserDeps?: LocalBrowserService;
+  }
+}
+
+/**
+ * The Agent browser's tools: home-only kit tools until W15.
+ *
+ * @param service - The Agent browser service.
+ */
+export function createLocalBrowserDomain(service: LocalBrowserService): CapabilityDomain {
+  return kitHomeDomain('local_browser', createLocalBrowserKitTools(service));
+}
+
+/**
+ * The browser seat's tools: home-only kit tools, out of `kit.call` until W15.
+ *
+ * @internal Exported for tests, which compose it alone; production composes it here.
+ */
+export const uiDomain = kitHomeDomain('ui', browserSeatKitTools);
+
+/**
+ * The workspace reads and the pin: home-only kit tools; the home filters the list's chats.
+ *
+ * @internal Exported for tests, which compose it alone; production composes it here.
+ */
+export const workspacesDomain = kitHomeDomain('workspaces', workspaceKitTools, (id) =>
+  id === 'workspaces.list'
+    ? { filter: workspaceChatsFilter }
+    : id === 'workspaces.get'
+      ? {
+          listing: {
+            httpErrors: { 404: { description: '`not_found`: no workspace has that id.' } },
+          },
+        }
+      : id === 'workspaces.read_ports'
+        ? {
+            listing: {
+              httpErrors: {
+                404: { description: '`not_found`: the folder is in no managed workspace.' },
+              },
+              network: 'handler-rules',
+            },
+          }
+        : {}
+);
 
 /**
  * The chat family with a person's "Stop all background work" beside
@@ -304,7 +381,7 @@ export function composeDorkOsCapabilityRegistry(
   // manager is off, each path's precheck answers the `/api` 404 first (DOR-4978).
   domains.push(...RELAY_BUS_DOMAINS);
   if (deps.roomDeps) domains.push(roomsDomain);
-  if (deps.sessionCompactionDeps) domains.push(sessionDomain);
+  if (kitRuns(deps, sessionDomain)) domains.push(sessionDomain);
   if (deps.chatMessageDeps) domains.push(chatDomainWithStops);
   if (deps.todoPromiseDeps) domains.push(todoPromisesDomain);
   // The promise list and a person's "add a promise", on their REST paths (DOR-4978).
@@ -337,7 +414,7 @@ export function composeDorkOsCapabilityRegistry(
   domains.push(memoryDomain);
   // Unconditional for the same reason: there is no handle to switch off. Every
   // session has a window, and the canvas it reads is resolved per call.
-  domains.push(uiDomain);
+  domains.push(uiDomain, docChannelDomain);
   domains.push(capabilitiesDomain);
   // Unconditional too: every agent already receives the text it reads, and the
   // builders it reaches need no service handle (spec `context-viewer` phase 3).
@@ -353,7 +430,7 @@ export function composeDorkOsCapabilityRegistry(
   // Unconditional too: a chat's runs are read from the run record every server
   // keeps, and before startup wires it the read says DorkOS is still starting.
   // A person continues a started chat on another runtime (ADR 261130-135004).
-  domains.push(runsDomain, runtimeMoveDomain);
+  domains.push(runsDomain, wakesDomain, runtimeMoveDomain);
   // Unconditional too: the computer record's doors say DorkOS is still starting until boot
   // installs the store (spec `space-computer-contract` §8, W5).
   domains.push(spaceComputersDomain);
@@ -397,7 +474,7 @@ export function composeDorkOsCapabilityRegistry(
   // Where network access stands, on every server as the hand route was (DOR-4978).
   domains.push(createLanAccessReadDomain(readLanAccessStatus));
   // Where remote access stands, on every server as the hand route was (DOR-4978).
-  domains.push(createRemoteAccessReadDomain(readRemoteAccessReport));
+  domains.push(createRemoteAccessDomain(readRemoteAccessReport));
   // A person stops a chat or a task, reads its queue, a window's reads and report (starting until
   // the session routes wire them), where a chat out of usage could continue, the DorkOS account's
   // reads and doors, and DorkBot's welcome, on every server as the hand routes were (DOR-4978).
@@ -423,6 +500,8 @@ export function composeDorkOsCapabilityRegistry(
   // agent, each where its hand route answered (DOR-4978); the template list reads the data
   // directory the template routes write.
   if (deps.clientErrorDeps) domains.push(clientErrorDomain);
+  // This install's own feedback reports, where the feedback routes were mounted: every server.
+  if (deps.feedbackHistoryDeps) domains.push(feedbackHistoryDomain);
   if (deps.portCheckDeps) domains.push(workbenchPortCheckDomain);
   if (deps.terminalCloseDeps) domains.push(terminalCloseDomain);
   if (deps.defaultAgentDeps) domains.push(defaultAgentDomain);
@@ -539,12 +618,14 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     createLocalBrowserDomain({} as NonNullable<CapabilityDeps['localBrowserDeps']>),
     memoryDomain,
     uiDomain,
+    docChannelDomain,
     capabilitiesDomain,
     instructionsDomain,
     permissionsDomain,
     permissionViewsDomain,
     heartbeatDomain,
     runsDomain,
+    wakesDomain,
     runtimeMoveDomain,
     spaceComputersDomain,
     taskViewDomain,
@@ -554,7 +635,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     projectsDomain,
     teamDomain,
     createLanAccessReadDomain(readLanAccessStatus),
-    createRemoteAccessReadDomain(readRemoteAccessReport),
+    createRemoteAccessDomain(readRemoteAccessReport),
     turnControlDomain,
     chatWindowDomain,
     continueOptionsDomain,
@@ -576,6 +657,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     homeSkillDomain,
     shapeListDomain,
     clientErrorDomain,
+    feedbackHistoryDomain,
     workbenchPortCheckDomain,
     terminalCloseDomain,
   ];
@@ -599,6 +681,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     pushDoorDeps: {} as CapabilityDeps['pushDoorDeps'],
     continueOptionsDeps: {} as CapabilityDeps['continueOptionsDeps'],
     clientErrorDeps: {} as CapabilityDeps['clientErrorDeps'],
+    feedbackHistoryDeps: {} as CapabilityDeps['feedbackHistoryDeps'],
     portCheckDeps: {} as CapabilityDeps['portCheckDeps'],
     terminalCloseDeps: {} as CapabilityDeps['terminalCloseDeps'],
     profileDoorDeps: {} as CapabilityDeps['profileDoorDeps'],
@@ -608,7 +691,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     relaySetupReadDeps: {} as CapabilityDeps['relaySetupReadDeps'],
     claimFeedDeps: {} as CapabilityDeps['claimFeedDeps'],
     roomDeps: {} as CapabilityDeps['roomDeps'],
-    sessionCompactionDeps: {} as CapabilityDeps['sessionCompactionDeps'],
+    kit: { runner: { runs: () => true } } as unknown as CapabilityDeps['kit'],
     chatMessageDeps: {} as CapabilityDeps['chatMessageDeps'],
     todoPromiseDeps: {} as CapabilityDeps['todoPromiseDeps'],
     todoDeps: {} as CapabilityDeps['todoDeps'],
@@ -635,21 +718,4 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
   // Every service runs for the documentation projection, so the docs list every capability.
   deps.runningServices = () => new Set(CAPABILITY_SERVICES);
   return composeRegistry(domains, deps);
-}
-
-/**
- * Which services run, read from the tool deps boot built (C9b): Relay while
- * its core was handed in (boot hands it in only once Relay has started), and
- * the chat-connection manager while one was, to the tools or the HTTP routes.
- * Absent counts as not running.
- *
- * @param deps - The registry's deps.
- */
-function runningServicesOf(deps: CapabilityDeps): ReadonlySet<CapabilityService> {
-  const toolDeps = deps.operatorDeps;
-  const running = new Set<CapabilityService>();
-  if (toolDeps?.relayCore) running.add('relay');
-  // The HTTP routes' manager counts too (DOR-4978): it runs wherever they were mounted.
-  if (toolDeps?.adapterManager || deps.relaySetupReadDeps) running.add('chat-connections');
-  return running;
 }

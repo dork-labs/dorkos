@@ -88,9 +88,17 @@ import {
   type ResolvedPermission,
 } from '@dorkos/shared/permissions';
 
-import { turnReadOutsideWords } from '../turn-power/outsider-turn.js';
-import { choseFullAutonomy, recordMarkedFullAction } from '../turn-power/full-autonomy.js';
-import { HELD_IN_A_MARKED_TURN, markedTurnCardArea } from './marked-turn-holds.js';
+import { turnReadOutsideWords, keptGateHolds } from '../turn-power/outsider-turn.js';
+import {
+  choseFullAutonomy,
+  recordMarkedFullAction,
+  turnHasNobodyToAsk,
+} from '../turn-power/full-autonomy.js';
+import {
+  HELD_IN_A_MARKED_TURN,
+  markedTurnAsksInArea,
+  markedTurnCardArea,
+} from './marked-turn-holds.js';
 import { connectorWriteAnswer, type ConnectorGateFacts } from '../prompts/should-ask.js';
 export { connectorGateFacts } from '../prompts/connector-gate-facts.js';
 import type { PermissionStop } from '@dorkos/shared/agent-runtime';
@@ -426,16 +434,23 @@ export async function resolveCallPermission(
   // latest turn, or for a caller with no session, any running turn of its agent.
   // The outside-words note counts as the mark does (DOR-4587): a room turn that
   // answered a mini app's post carries the note and no mark.
-  const marked =
-    turnReadOutsideWords(request.sessionId, identity?.agentPath) ||
-    (principalTurn !== undefined &&
-      turnReadOutsideWords(principalTurn.sessionId, principalTurn.agentPath));
+  const markedBy = (held: (sessionId: string | undefined, agentPath?: string) => boolean) =>
+    held(request.sessionId, identity?.agentPath) ||
+    (principalTurn !== undefined && held(principalTurn.sessionId, principalTurn.agentPath));
+  // A send that reaches people outside the team, and a write in a turn nobody is watching, are
+  // gates the Outside text switch never lifts (D9): a read it let through counts as marked for
+  // them. Every other card follows the switch.
+  const kept =
+    request.outward !== false || turnHasNobodyToAsk(request.sessionId ?? principalTurn?.sessionId);
+  const marked = markedBy(kept ? keptGateHolds : (s, a) => turnReadOutsideWords(s, a));
   // A chat set to Full autonomy asks nobody anything (DOR-3394): its mark holds nothing here.
   // Only a named chat can say it is set to Full; a caller with none keeps the mark's holds.
   const full =
     choseFullAutonomy(request.sessionId) ||
     (principalTurn !== undefined && choseFullAutonomy(principalTurn.sessionId));
   const strangerTurn = marked && !full;
+  // At Full, a call that reaches outside the team or can't be undone (DOR-3683), such as a send.
+  const outwardAtFull = marked && full && request.outward !== false;
   /**
    * One Activity line when a marked turn in a Full chat runs what a marked turn below Full is
    * asked about (a draft, a label or a standing change; a send still asks, DOR-3683): no card was
@@ -506,11 +521,10 @@ export async function resolveCallPermission(
     return keeperRefused(FULL_PERMISSION_REFUSAL);
   }
   if (areas.length === 0) {
-    // An action with no area that a marked turn must still ask about (DOR-3390): a card, filed
-    // under the area it acts in, every time. At Full the mark still asks before one that reaches
-    // people outside the team or cannot be undone (DOR-3683): a send, an event change, a new event with invitees.
-    const outwardAtFull = marked && full && request.outward !== false;
-    const cardArea = strangerTurn || outwardAtFull ? markedTurnCardArea(action.id) : undefined;
+    // An action with no area a marked turn still asks about (DOR-3390), filed under its area; at
+    // Full, only one that reaches outside the team or can't be undone.
+    const cardArea =
+      strangerTurn || outwardAtFull ? markedTurnCardArea(action.id, request) : undefined;
     // A write back to the app the turn read (DOR-4794), or one an agent's yes covers (DOR-5645).
     const ask = cardArea && connectorWriteAnswer(request);
     if (cardArea !== undefined && ask !== 'allow') {
@@ -591,6 +605,8 @@ export async function resolveCallPermission(
     }
   }
 
+  // Held in a marked turn, or for these arguments (a merge into a room with a guest).
+  const heldWhenMarked = markedTurnAsksInArea(action.id, request, { strangerTurn, outwardAtFull });
   const [own, ...reached] = areas.map((area, index) =>
     resolvePermission({
       area,
@@ -606,7 +622,7 @@ export async function resolveCallPermission(
             action.permissionDirectionForInput?.(request.input) !== 'narrow') ||
           isAlwaysAskingExtensionTool(action) ||
           action.alwaysAsksForInput?.(request.input) === true ||
-          (strangerTurn && HELD_IN_A_MARKED_TURN.has(action.id)))) ||
+          heldWhenMarked)) ||
       index > 0
         ? { alwaysAsks: true }
         : {}),
@@ -624,7 +640,7 @@ export async function resolveCallPermission(
     })
   );
   const resolved: CallPermission = reached.reduce(stricter, own!);
-  if (resolved.state === 'ask' && strangerTurn && HELD_IN_A_MARKED_TURN.has(action.id)) {
+  if (resolved.state === 'ask' && heldWhenMarked) {
     resolved.forOutsideWords = true;
   }
   if (resolved.state === 'ask' && action.permissionDirectionForInput?.(request.input) === 'narrow')

@@ -35,9 +35,9 @@ import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
 import type { ExtensionsConfig } from '../../../extensions/extension-enable-resolution.js';
 import { logger } from '../../../../lib/logger.js';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
-import { configManager } from '../../../core/config-manager.js';
+import { configReader } from '../../../core/config-port.js';
 import { heldToACeiling } from '../turn-permission.js';
-import { turnReadOutsideWords } from '../../../core/turn-power/outsider-turn.js';
+import { keptGateHolds } from '../../../core/turn-power/outsider-turn.js';
 import { relativeOnDisk } from '../tool-gate/held-turn-reads.js';
 import {
   addLaunchDenyRules,
@@ -222,7 +222,8 @@ export function ownExtensionsWritable(
 export function ownExtensionsHeldByMark(sessionId: string | undefined, ownHome: string): boolean {
   // The outsider mark or the outside-words note, as every held-folder rule reads it (DOR-5023,
   // `turnHoldsFolders` in `dev-link-deny.ts`): the mark alone let a turn with only the note write here.
-  return turnReadOutsideWords(sessionId, ownHome);
+  // The extensions folder: a gate the Outside text switch never lifts (D9).
+  return keptGateHolds(sessionId, ownHome);
 }
 
 /**
@@ -258,7 +259,7 @@ export function otherAgentHomesOf(
  */
 export function storedAgentHomesOf(registry: Parameters<typeof otherAgentHomesOf>[0]): string[] {
   // Config not loaded yet (a test, or startup) records no approvals, rather than failing the ask.
-  return otherAgentHomesOf(registry, configManager?.get('extensions') ?? {});
+  return otherAgentHomesOf(registry, configReader()?.get('extensions') ?? {});
 }
 
 /**

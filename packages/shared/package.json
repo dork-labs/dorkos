@@ -633,6 +633,10 @@
       "types": "./src/wire/tools.ts",
       "default": "./dist/wire/tools.js"
     },
+    "./wire/kit": {
+      "types": "./src/wire/kit.ts",
+      "default": "./dist/wire/kit.js"
+    },
     "./session-relay-link": {
       "types": "./src/session-relay-link.ts",
       "default": "./dist/session-relay-link.js"
@@ -641,13 +645,25 @@
       "types": "./src/run-schemas.ts",
       "default": "./dist/run-schemas.js"
     },
+    "./wake-schemas": {
+      "types": "./src/wake-schemas.ts",
+      "default": "./dist/wake-schemas.js"
+    },
     "./turn-port": {
       "types": "./src/turn-port.ts",
       "default": "./dist/turn-port.js"
     },
+    "./turn-rules": {
+      "types": "./src/turn-rules.ts",
+      "default": "./dist/turn-rules.js"
+    },
     "./tools-port": {
       "types": "./src/tools-port.ts",
       "default": "./dist/tools-port.js"
+    },
+    "./computer-kit": {
+      "types": "./src/computer-kit.ts",
+      "default": "./dist/computer-kit.js"
     },
     "./computer-records": {
       "types": "./src/computer-records.ts",

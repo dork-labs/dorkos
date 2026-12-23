@@ -41,6 +41,7 @@ import { turnPort } from '../../services/runs/index.js';
 import { getMessageQueueStore } from '../../services/session/message-queue-store.js';
 import { wireProtectedStarts } from '../protected-starts.js';
 import { handBackProtectedLaunches } from '../../services/session/turn-port/protected-line.js';
+import { registerRoomWriteHolds } from './capability-wiring/room-write-holds.js';
 
 /** What {@link wireDocDelivery} reads from the startup steps before it. */
 export interface WireDocDeliveryInput {
@@ -114,6 +115,8 @@ export function wireDocDelivery(refs: ServerRefs, built: WireDocDeliveryInput) {
     activityService,
     sessionConnectorAttachmentStore,
   } = built;
+  // A marked turn's canvas write into a room with anyone outside the team asks first.
+  registerRoomWriteHolds({ channelScope: (id) => docChannelHttp.channels.getChannel(id)?.scope });
   const docPump = new DocBatchDeliveryPump({
     db,
     store: docChannelHttp.channels,

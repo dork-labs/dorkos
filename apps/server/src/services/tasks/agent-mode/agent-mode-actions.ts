@@ -45,7 +45,7 @@ export const AGENT_MODE_WITHOUT_A_PERSON: PermissionMode = 'dontAsk';
 /**
  * Whether a task whose current content a PERSON approved keeps running when its
  * own agent changes only its mode, to a mode looser than Don't ask and within
- * the agent's ceiling. `true` follows Dorian's rule (Nov 2: "If an agent is set
+ * the agent's ceiling. `true` follows the owner's rule (Nov 2: "If an agent is set
  * to fully autonomous / bypass permissions, then they should be able to set the
  * schedule's permissions at the same level, or lower"). A Security/PM ruling on
  * this one case is pending: `false` parks it for a person instead. A new task,

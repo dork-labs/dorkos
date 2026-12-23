@@ -433,7 +433,7 @@ export function TeamMemberCard({
               onClick={() => onSelectOwner(owner.id)}
               // The visible text names the owner; the label names what pressing
               // it does, which is the part a screen reader cannot infer from
-              // "by @dorian".
+              // "by @dalton".
               aria-label={`Show only ${owner.displayName} and their agents`}
               // `relative` lifts this above the name button's card-wide
               // overlay: positioned, and later in the DOM, so it paints on top
@@ -463,7 +463,7 @@ export function TeamMemberCard({
               // short as "@miguel.telegram" on a narrow window. So the echo is
               // taken out of flow entirely — `absolute left-full` off a `w-fit`
               // row — and only `opacity` moves. The row is exactly the width of
-              // "by @dorian", hovered or not, at every width measured.
+              // "by @dalton", hovered or not, at every width measured.
               //
               // The residual, stated rather than discovered: out of flow means
               // nothing stops the echo crossing the card's right edge. Measured

@@ -5,7 +5,7 @@
 #   scripts/auto-revert.sh facts <run-id>
 #   scripts/auto-revert.sh revert <sha> <pr> <workflow-name> <run-url>
 #
-# DOR-5122, under DOR-5098 (Dorian, Nov 23: release fast, fix forward; a bot
+# DOR-5122, under DOR-5098 (the owner, Nov 23: release fast, fix forward; a bot
 # may revert a merge that turns main red, never the release commit). The
 # decision behind .github/workflows/ci-auto-revert.yml.
 #

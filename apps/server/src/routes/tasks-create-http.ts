@@ -39,7 +39,7 @@ import { readJsonBody } from '@dorkos/http-kit';
 import { taskProblem } from './task-problem.js';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
 import { operatorOnlyTaskRefusal, namesCredits } from './task-route-answers.js';
-import { marksOf } from '../services/core/turn-power/turn-levels.js';
+import { keptMarksOf } from '../services/core/turn-power/outsider-turn.js';
 import * as taskApprovalActor from './task-approval-actor.js';
 import type { TasksRouterDeps } from './tasks-deps.js';
 
@@ -108,8 +108,10 @@ export async function createTaskHttp(
       ...(trusted && { createdBy: taskApprovalActor.personTaskApprover(caller) }),
       callerIsOurAgent: agentIdentity != null,
       // An agent's HTTP call names no chat, so its turn is read through its
-      // agent: the marks of any marked turn of it running now (DOR-3036).
-      ...(agentIdentity ? { originMarks: marksOf(undefined, agentIdentity.agentPath) } : {}),
+      // agent: the marks of any marked turn of it running now (DOR-3036). A
+      // schedule is a gate the "Outside text" switch never lifts (fewer asks
+      // D9), so a read it let through counts as marked here.
+      ...(agentIdentity ? { originMarks: keptMarksOf(undefined, agentIdentity.agentPath) } : {}),
       // An unidentified caller leaves this null, and the approval card
       // honestly says it does not know who asked.
       proposal: { agentPath: agentIdentity?.agentPath ?? null },

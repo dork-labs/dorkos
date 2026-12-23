@@ -181,7 +181,7 @@ describe('Direct messages — an agent is its direct message', () => {
           kind: 'dm',
           title: 'cardamom, saffron',
           participants: [
-            person('person:dorian', 'Dorian'),
+            person('person:dalton', 'Dalton'),
             agentMember(CARDAMOM, 'cardamom'),
             agentMember(SAFFRON, 'saffron'),
           ],

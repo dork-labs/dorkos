@@ -37,7 +37,7 @@ import {
   type CapabilityDeps,
 } from '../capabilities/capability-definition.js';
 import { registerPreGateRefusal } from '../capabilities/pre-gate-refusals.js';
-import { recordMarkRefused, turnReadOutsideWords } from './outside-words/outside-words-turn.js';
+import { recordMarkRefused, turnIsClean } from './outside-words/outside-words-turn.js';
 import { redactSecretsInText } from '../approvals/approval-summary.js';
 import { hasHiddenCardCharacters } from '../../harness/hook-card.js';
 import { validateBoundaryOrDorkHome } from '../../../lib/boundary.js';
@@ -157,7 +157,8 @@ async function realOrResolved(p: string): Promise<string> {
 registerPreGateRefusal(ID, (input, caller) => {
   // The wider signal DOR-4587 reads: a mark, a room turn that answered a
   // stranger, an outside launch origin, or a hop from any of those.
-  if (turnReadOutsideWords(caller)) {
+  // Config: a gate the Outside text switch never lifts (D9).
+  if (!turnIsClean(caller)) {
     recordMarkRefused(caller, ID, 'agent-config');
     return OUTSIDER_REFUSAL;
   }

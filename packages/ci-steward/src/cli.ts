@@ -6,6 +6,7 @@
  *   node packages/ci-steward/src/cli.ts ledger-check
  *   node packages/ci-steward/src/cli.ts ledger-check --coverage --base <sha> [--branch <name>]
  *   node packages/ci-steward/src/cli.ts ledger-new --slug <slug> [--kind <kind>] [--title <title>]
+ *   node packages/ci-steward/src/cli.ts alarm-health [--schedules <file>]
  *
  * Every command also takes `--root <dir>` (default: the nearest directory, from
  * the working directory up, holding `ci/config.yaml`) and `--now <ISO time>` (the
@@ -17,6 +18,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { alarmHealthMain } from './alarm-health.ts';
 import { runCensus, discoverGates } from './census.ts';
 import { createGh } from './gh.ts';
 import { checkLiveWorkflows } from './required-workflows.ts';
@@ -68,6 +70,11 @@ commands:
   ledger-new --slug <kebab-slug> [--kind experiment|incident-fix|hygiene] [--title <text>]
       Scaffold ci/ledger/<YYMMDD-HHMMSS>-<slug>.md with a fresh id and print its path.
       --kind defaults to experiment; hygiene entries get no hypothesis block.
+  alarm-health [--schedules <file>]
+      Alarms that are off, pending approval or stale: every scheduled workflow
+      (state and newest schedule run, read through gh) and every DorkOS
+      schedule in ci/alarms.yaml, judged from --schedules (DorkOS tasks_list
+      saved as JSON). A source it cannot read counts as unknown, a finding.
 
 observe (phase 1; GitHub through the gh CLI, git for the data branch):
   collect --data <dir> [--day YYYY-MM-DD]... [--today]
@@ -426,6 +433,7 @@ export function main(
         evidence: { type: 'string' },
         ledger: { type: 'string' },
         publish: { type: 'boolean' },
+        schedules: { type: 'string' },
         help: { type: 'boolean', short: 'h' },
       },
     });
@@ -472,6 +480,8 @@ export function main(
       });
     case 'ledger-new':
       return ledgerNew(root, io, now, values);
+    case 'alarm-health':
+      return alarmHealthMain(root, io, now, values.schedules, deps);
     case 'collect':
     case 'verdicts':
     case 'triage':

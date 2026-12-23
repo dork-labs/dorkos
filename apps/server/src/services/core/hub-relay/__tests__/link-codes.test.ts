@@ -17,7 +17,7 @@ import {
   LinkCodeBook,
 } from '../link-codes.js';
 
-const OWNER = { accountId: 'acct_owner', kind: 'person', name: 'Dorian' } as const;
+const OWNER = { accountId: 'acct_owner', kind: 'person', name: 'Dalton' } as const;
 
 /** A code book on a clock the test moves. */
 function book() {

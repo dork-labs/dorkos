@@ -15,6 +15,7 @@ import type { ExtensionConnectionsApi } from '@dorkos/extension-api/server';
 import type { HostConnectionsApi } from './extension-connections-ctx.js';
 import {
   extensionConnectionEvents,
+  type ConnectionEventHandler,
   type ExtensionConnectionEvents,
 } from './extension-connection-events.js';
 
@@ -66,7 +67,7 @@ export function createCtxConnections(
       // One handler per extension: the registry replaces the last one, so
       // forget ours too, or `release` would keep a stale entry.
       for (const remove of [...releases]) remove();
-      const remove = events.register(extensionId, handler);
+      const remove = events.register(extensionId, handler as ConnectionEventHandler);
       let removed = false;
       const once = () => {
         if (removed) return;

@@ -69,7 +69,7 @@ describe('ClaudeCodeAdapter', () => {
   it('inserts Sender: then Chat: lines immediately after From: when the payload carries both', async () => {
     await adapter.start(relay);
     const envelope = createTestEnvelope({
-      payload: { content: 'Run the budget report', senderName: 'Dorian', channelName: '#ops' },
+      payload: { content: 'Run the budget report', senderName: 'Dalton', channelName: '#ops' },
     });
 
     await adapter.deliver(envelope.subject, envelope);
@@ -77,7 +77,7 @@ describe('ClaudeCodeAdapter', () => {
     const prompt = vi.mocked(agentManager.sendMessage).mock.calls[0][1];
     const lines = prompt.split('\n');
     const fromIdx = lines.indexOf('From: relay.human.console');
-    expect(lines[fromIdx + 1]).toBe('Sender: Dorian');
+    expect(lines[fromIdx + 1]).toBe('Sender: Dalton');
     expect(lines[fromIdx + 2]).toBe('Chat: #ops');
     expect(lines[fromIdx + 3]).toBe('Message-ID: msg-001');
   });

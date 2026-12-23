@@ -40,7 +40,7 @@ export {
 export { parseScreenshotDataUrl, type DevtoolsReadStore } from './devtools-reads.js';
 export { emitToSession } from './session-reach.js';
 export { reachesPastTheScreen, uiActionRefusalMessage } from './ui-surface-consent.js';
-// **`uiDomain` is deliberately NOT re-exported here.** It is reached by its own
+// **`browserSeatKitTools` is deliberately NOT re-exported here.** It is reached by its own
 // path, from the one place that composes it (`core/self-description/dorkos-registry.ts`).
 // Putting it on this barrel widens the graph of everything that imports this
 // barrel — and `services/session/index.ts` re-exports from here, which

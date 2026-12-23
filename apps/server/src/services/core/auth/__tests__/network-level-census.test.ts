@@ -143,6 +143,9 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     'POST /api/workbench/port-checks',
     'POST /api/workbench/bridge',
     'POST /api/workbench/sign',
+    // The owner's own view of a published page: mints a 30-minute read address into a fresh
+    // copy, as `/api/workbench/sign` does; it publishes and shares nothing (canvas-html).
+    'POST /api/pages/:pageId/view-token',
     'POST /api/marketplace/packages/:name/previews',
     'POST /api/marketplace/packages/:name/check-files',
     'POST /api/marketplace/held-back/:name/review',
@@ -199,6 +202,8 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'POST /api/sessions/:sessionId/interrupt',
       'DELETE /api/sessions/:sessionId/tasks/:taskId',
       'POST /api/sessions/:sessionId/background-stops',
+      // DOR-3563: a person or the asking agent stops a watch; `lowers-power`, it only takes power away.
+      'DELETE /api/wakes/:registrationId',
       'POST /api/todos',
       'PATCH /api/todos/:id',
       'POST /api/todos/:id/runs',
