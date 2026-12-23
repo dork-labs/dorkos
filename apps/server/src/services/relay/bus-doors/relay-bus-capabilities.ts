@@ -324,7 +324,7 @@ const getDeliveryMetricsCapability = defineCapability({
 });
 
 /** Relay's message doors, served on `/api/relay` by the mount. */
-export const relayBusDomain: CapabilityDomain = {
+const relayBusDomain: CapabilityDomain = {
   name: 'relay',
   capabilities: [
     listMessagesCapability,

@@ -12,7 +12,7 @@
 import type { ProblemCode } from '@dorkos/shared/problem';
 
 /** Every sentence the doors refuse with, as the hand routes said it. */
-export const RELAY_BUS_SENTENCES = {
+const RELAY_BUS_SENTENCES = {
   /**
    * Relay is off or did not start: the `/api` 404's own sentence (`http/problems/api-not-found.ts`),
    * kept word for word, as the paths answered with their hand routes unmounted.

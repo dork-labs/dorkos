@@ -1,7 +1,7 @@
 ---
 covers:
-  - "feat(api): Relay's message reads, mailboxes, dead-letter reads and four connection doors move onto the capability mount (DOR-4978)"
-  - 'feat(api): fourteen Relay routes move onto the capability mount (DOR-4978)'
+  - 'feat(api): fourteen Relay routes move onto the capability mount, behind a Relay-off check (DOR-4978)'
+  - "fix(api): clear the Relay move's vocab, knip and fragment reds (DOR-4978)"
 ---
 
 ### Changed
