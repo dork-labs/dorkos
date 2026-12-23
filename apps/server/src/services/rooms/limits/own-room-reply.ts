@@ -17,7 +17,7 @@ import { resolveDorkHome } from '../../../lib/dork-home.js';
 /** The rule, as startup hands it in. */
 export interface OwnRoomReplyCheck {
   /** Whether the post may go without a card. Read only: it records nothing. */
-  allow(sessionId: string, agentPath: string | undefined, roomId: string): boolean;
+  allow(sessionId: string, roomId: string): boolean;
   /** Whether a post is a reply the rule let through from this seat chat into this room. */
   isOwnPost(entryId: string, roomId: string, sessionId: string): boolean;
 }
@@ -68,7 +68,7 @@ export function ownRoomReplyAllowed(
   if (check === undefined) return false;
   let allowed: boolean;
   try {
-    allowed = check.allow(sessionId, agentPath, roomId);
+    allowed = check.allow(sessionId, roomId);
   } catch {
     allowed = false;
   }

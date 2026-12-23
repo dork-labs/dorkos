@@ -76,52 +76,20 @@ export function markNotFrom(
   return other ? `other-source:${other.kind}` : undefined;
 }
 
-/** Whether the "Outside text" switch let a read through in a chat or its agent's chats. */
-type LetThroughReads = (sessionId: string, agentPath: string | undefined) => boolean;
-
-let letThroughReads: LetThroughReads | undefined;
-
-/**
- * Set how the same-room reply rule learns that the "Outside text" switch let a read through
- * without marking the turn (spec `fewer-asks` §7.1): such a read leaves the chat's known sources
- * as the room alone, so it counts as a second source here. Wired where the switch lives; with
- * none set, no read was let through.
- *
- * @param next - The check, or `undefined`.
- */
-export function setLetThroughReads(next: LetThroughReads | undefined): void {
-  letThroughReads = next;
-}
-
-/** Whether a read was let through; a check that throws says one was. */
-function letThroughRead(sessionId: string, agentPath: string | undefined): boolean {
-  try {
-    return letThroughReads?.(sessionId, agentPath) === true;
-  } catch {
-    return true;
-  }
-}
-
 /**
  * Why a marked turn's post into room R still asks, or `undefined` when every source it ever took
  * outside words from is R's own words (spec `fewer-asks` §8.2.1, the same-room reply rule): its
  * level is its own, and the chat's whole ever-read set, its carried sources and its earlier turns
  * among them, names R and nothing else. An unrecorded or empty set, an unknown source, a room read
  * that names no room, another room, a page, an attachment, a temp file, a command or a connector
- * each keep the card. So does a read the "Outside text" switch let through without a mark
- * ({@link setLetThroughReads}). Judged at the call, from what the server recorded.
+ * each keep the card. Judged at the call, from what the server recorded. (The "Outside text" switch
+ * lets no read through unmarked today; when it does, such a read must count as a source here.)
  *
  * @param sessionId - The posting chat.
  * @param roomId - The room R the post goes to.
- * @param agentPath - The posting agent's home, from its verified identity.
  */
-export function markNotFromRoom(
-  sessionId: string,
-  roomId: string,
-  agentPath?: string
-): string | undefined {
+function markNotFromRoom(sessionId: string, roomId: string): string | undefined {
   if (lastTurnLevelOf(sessionId) === undefined) return 'no-level';
-  if (letThroughRead(sessionId, agentPath)) return 'switch-let-read-through';
   const sources = chatEverSources(sessionId);
   if (sources === undefined) return 'unrecorded';
   if (sources.length === 0) return 'marked-by-another-chat';
@@ -139,15 +107,10 @@ export function markNotFromRoom(
  * and the stand-in that posts a hand-off for a busy seat alike; nothing else asks it.
  *
  * @param sessionId - The chat whose words the post carries.
- * @param agentPath - The posting agent's home, from its verified identity.
  * @param roomId - The room R the post goes to.
  */
-export function allowOwnRoomReply(
-  sessionId: string,
-  agentPath: string | undefined,
-  roomId: string
-): boolean {
-  return markNotFromRoom(sessionId, roomId, agentPath) === undefined;
+export function allowOwnRoomReply(sessionId: string, roomId: string): boolean {
+  return markNotFromRoom(sessionId, roomId) === undefined;
 }
 
 export { isOwnRoomPost } from './mark-record/own-room-words.js';

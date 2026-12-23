@@ -38,11 +38,7 @@ import {
   isOwnRoomPost,
   resetOwnRoomWords,
 } from '../../core/turn-power/mark-record/own-room-words.js';
-import {
-  allowOwnRoomReply,
-  markNotFromRoom,
-  setLetThroughReads,
-} from '../../core/turn-power/marks-from.js';
+import { allowOwnRoomReply } from '../../core/turn-power/marks-from.js';
 import { carrySessionMarks } from '../../core/turn-power/seat-marks.js';
 import { noteOwnersCleanSend } from '../../core/turn-power/held-chat-mark.js';
 import { setOwnRoomReplyCheck } from '../limits/own-room-reply.js';
@@ -244,21 +240,6 @@ describe("a community room turn's reply into its own room (fewer asks §8.2.1)",
     });
   });
 
-  it('asks when the Outside text switch let a read through without marking the turn', async () => {
-    await communityTurn(room.id, true);
-    // At Don't ask a page read leaves the known sources as the room alone; it still counts.
-    setLetThroughReads((sessionId, agentPath) => sessionId === seat && agentPath === '/agents/bo');
-    try {
-      await expect(postInto(room)).rejects.toMatchObject({
-        decision: { payload: { status: 'approval_required' } },
-      });
-      expect(postsIn(room)).toHaveLength(0);
-    } finally {
-      setLetThroughReads(undefined);
-    }
-    await expect(postInto(room)).resolves.toMatchObject({ posted: true });
-  });
-
   describe('with files', () => {
     let home: string;
     let cwd: string;
@@ -380,10 +361,10 @@ describe("a community room turn's reply into its own room (fewer asks §8.2.1)",
     seat = moved;
     await communityTurn(room.id, true);
     // The moved chat still holds the page; a chat that only ever took this room's words passes.
-    expect(markNotFromRoom(moved, room.id)).toBe('other-source:unknown');
+    expect(allowOwnRoomReply(moved, room.id)).toBe(false);
     seat = fresh;
     await communityTurn(room.id, true);
-    expect(markNotFromRoom(fresh, room.id)).toBeUndefined();
+    expect(allowOwnRoomReply(fresh, room.id)).toBe(true);
   });
 
   describe('across a restart', () => {
