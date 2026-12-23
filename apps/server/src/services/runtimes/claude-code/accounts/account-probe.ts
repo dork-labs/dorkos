@@ -25,7 +25,8 @@ import { isNeverUseClaudeFolder } from '../../../health/account-signin-policy.js
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { query } from '@anthropic-ai/claude-agent-sdk';
-import type { AccountUsage } from '@dorkos/shared/account-usage';
+import type { AccountUsage, LedgerWindowObservation } from '@dorkos/shared/account-usage';
+import type { AccountProbeReading } from '@dorkos/shared/computer-kit';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { logger } from '../../../../lib/logger.js';
 import { noteSigninProven } from '../../../telemetry/index.js';
@@ -116,6 +117,12 @@ export interface AccountProbeDeps {
    * so the check at the reset probes again (see {@link probeForReset}).
    */
   floorResetAt?: number;
+  /**
+   * Reads the account at a folder without writing anything (default:
+   * {@link readAccountProbe} in this process). The home passes the kit
+   * runner's read, so the computer reads and the home writes (§5.9).
+   */
+  read?: (root: string) => Promise<AccountProbeReading>;
 }
 
 /** The shortest gap between two probes of one account. */
@@ -199,24 +206,46 @@ export async function probeAccount(
   return flight;
 }
 
-/** One probe of a resolved account. */
+/** One probe of a resolved account: the read, then the home writes what it read. */
 async function runProbe(
   account: RuntimeAccount,
   store: AccountUsageStore,
   deps: AccountProbeDeps
 ): Promise<AccountProbeResult> {
+  const root = account.path;
+  const read = deps.read ?? ((at: string) => readAccountProbe(at, deps));
+  const reading: AccountProbeReading = !root
+    ? { probe: 'failed', reason: 'not-an-account' }
+    : await read(root).catch((err: unknown) => ({ probe: 'failed', reason: shortReason(err) }));
+  if (reading.probe !== 'ok' || !root)
+    return { account: store.usageOfAccount(account), ...reading };
+  store.record('claude-code', { path: root }, reading.observations as LedgerWindowObservation[], {
+    subscriptionType: reading.subscriptionType,
+  });
+  // The binary read this account's plan limits, so its sign-in works.
+  noteSigninProven('claude-code', root, reading.startedAt, 'probe');
+  return { account: store.usageOfAccount(account), probe: 'ok' };
+}
+
+/**
+ * Read one Claude account's usage at its folder, writing nothing: the
+ * computer side of a probe (the `accounts_probe` kit read). Never rejects for
+ * a probe failure: that reads as `failed`.
+ *
+ * @param root - The account's folder.
+ * @param deps - Injectable collaborators (the store is not read).
+ */
+export async function readAccountProbe(
+  root: string,
+  deps: AccountProbeDeps = {}
+): Promise<AccountProbeReading> {
   // The wall clock the sign-in watch dates failures with, not `deps.now`: a
   // probe that began before a failure was noticed must not clear it.
   const startedAt = Date.now();
-  const failed = (reason: string): AccountProbeResult => ({
-    account: store.usageOfAccount(account),
-    probe: 'failed',
-    reason,
-  });
-  const root = account.path;
-  if (root && isNeverUseClaudeFolder(root)) return failed('excluded-account');
+  const failed = (reason: string): AccountProbeReading => ({ probe: 'failed', reason });
+  if (isNeverUseClaudeFolder(root)) return failed('excluded-account');
   const isAccountRoot = deps.isAccountRoot ?? isClaudeAccountRoot;
-  if (!root || !isAccountRoot(root)) return failed('not-an-account');
+  if (!isAccountRoot(root)) return failed('not-an-account');
 
   const queryFactory = deps.queryFactory ?? query;
   const timeoutMs = deps.timeoutMs ?? PROBE_TIMEOUT_MS;
@@ -254,24 +283,22 @@ async function runProbe(
         timer = setTimeout(() => reject(new ProbeTimeoutError()), timeoutMs);
       }),
     ]);
-    if (response.rate_limits_available === false) {
-      // An API key or a cloud platform, not a Claude plan: no plan limits to read.
-      return { account: store.usageOfAccount(account), probe: 'unavailable' };
-    }
+    // An API key or a cloud platform, not a Claude plan: no plan limits to read.
+    if (response.rate_limits_available === false) return { probe: 'unavailable' };
     const observations = mapSdkUsageWindows(response, new Date((deps.now ?? Date.now)()));
     // Plan limits apply but no window carried a reading: nothing to record, and
     // `ok` would claim a check that learned nothing.
     if (observations.length === 0) return failed('no-readings');
-    store.record('claude-code', { path: root }, observations, {
+    return {
+      probe: 'ok',
+      observations,
       subscriptionType: response.subscription_type ?? null,
-    });
-    // The binary read this account's plan limits, so its sign-in works.
-    noteSigninProven('claude-code', root, startedAt, 'probe');
-    return { account: store.usageOfAccount(account), probe: 'ok' };
+      startedAt,
+    };
   } catch (err) {
     if (err instanceof ProbeTimeoutError) return failed('timeout');
     logger.debug('[account-probe] probe failed; nothing recorded', {
-      accountId: account.id,
+      root,
       error: err instanceof Error ? err.message : String(err),
     });
     return failed(shortReason(err));

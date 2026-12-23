@@ -64,3 +64,43 @@ export const KitOutcomeSchema = RelayToolCallAnswerSchema;
 
 /** See {@link KitOutcomeSchema}. */
 export type KitOutcome = z.infer<typeof KitOutcomeSchema>;
+
+/**
+ * What a computer read when it probed one Claude account (the `accounts_probe`
+ * kit read): plain readings, never written there. The home writes `ok`
+ * readings to its usage store from this outcome.
+ */
+export const AccountProbeReadingSchema = z.discriminatedUnion('probe', [
+  z.strictObject({
+    probe: z.literal('ok'),
+    observations: z.array(z.looseObject({ key: z.string().min(1) })).min(1),
+    subscriptionType: z.string().nullable(),
+    startedAt: z.number().int().nonnegative(),
+  }),
+  z.strictObject({ probe: z.literal('unavailable') }),
+  z.strictObject({ probe: z.literal('failed'), reason: z.string().min(1).max(200) }),
+]);
+
+/** See {@link AccountProbeReadingSchema}. */
+export type AccountProbeReading = z.infer<typeof AccountProbeReadingSchema>;
+
+/** What a computer read when it counted the chats in one folder (the `get_session_count` kit read). */
+export const ChatCountReadingSchema = z.strictObject({
+  runtimes: z.array(
+    z.strictObject({
+      runtime: z.string().min(1),
+      count: z.number().int().nonnegative(),
+      complete: z.boolean(),
+    })
+  ),
+  backgroundWork: z.number().int().nonnegative(),
+});
+
+/** See {@link ChatCountReadingSchema}. */
+export type ChatCountReading = z.infer<typeof ChatCountReadingSchema>;
+
+/** The computer-side kit reads, by their capabilities' ids, which the home calls them by. */
+export const KIT_READ_IDS = {
+  chatCount: 'operator.count_agent_chats',
+  accountProbe: 'runtimes.probe_account_usage',
+} as const;
