@@ -158,6 +158,16 @@ export const RATCHETS: readonly Ratchet[] = [
     prePush: true,
   },
   {
+    name: 'computer-closure',
+    script: 'scripts/computer-closure/check-computer-closure.ts',
+    baselines: ['scripts/computer-closure/baseline.json'],
+    // The computer entry's import graph before C23 (spec computer-side-starts-alone
+    // §7.4): what the computer side's roots reach, its space side, core/auth, routes/.
+    owner: 'architecture',
+    takenDownBy: 'DOR-5158',
+    prePush: true,
+  },
+  {
     name: 'in-session-direct',
     script: 'scripts/in-session-direct/check-in-session-direct.ts',
     baselines: ['scripts/in-session-direct/baseline.json'],

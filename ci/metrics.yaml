@@ -139,6 +139,14 @@ tracked:
       main, read by `pnpm check:computer-wall` (DOR-5158). It only goes down; each
       seam step lowers it and `--update` locks the drop in. Read by hand from the
       baseline; not computed by the daily collector.
+  - id: tracked.computer-closure-files
+    unit: count
+    definition: >-
+      The files the computer side's roots reach by relative value imports:
+      `files` in scripts/computer-closure/baseline.json on main, read by
+      `pnpm check:computer-closure` (DOR-5158, ahead of C23). It only goes down;
+      `--update` locks a drop in. Read by hand from the baseline; not computed by
+      the daily collector.
   - id: tracked.owner-checks-counted
     unit: count
     definition: >-
