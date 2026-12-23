@@ -30,6 +30,8 @@ Every capacity limit, now and later, follows five rules:
 4. **Every limit shows in Control Center:** its use, its size and why it is that size.
 5. **One place decides.** Waits are decided at admission (`runs/admission.ts`) for every runtime, or as a runtime's wait for its own processes. An adapter never refuses because something is full.
 
+Programs are one resource, so turns with Warm agents off (`runtimes.claudeCode.persistentSession: false`) wait on the same warm ceiling: each such turn starts its own program, and it starts only while warm processes plus those turns are below the ceiling (`slot-wait/cold-turn-slots.ts`). That matters because room turns never count toward "Agent chats at once" (`countsTowardCap` leaves out every room turn, whether a person posted or another agent @mentioned), so before this the 50 records were their only bound on that path.
+
 So the session-record refusal is gone. Records follow processes: past a soft size of `SESSIONS.RECORDS_PER_WARM_PROCESS` (4) times the warm ceiling, idle records are cleared least recently used first. A busy record is never cleared and never refused. When busy records reach that same line, it is logged and reported as a likely leak (`likelyLeak` in the running-chats read), and the chat still starts. `capacity-refusal-census.test.ts` fails if a runtime adapter grows a capacity refusal.
 
 ## Consequences
@@ -43,5 +45,4 @@ So the session-record refusal is gone. Records follow processes: past a soft siz
 
 - A real leak of busy records no longer stops at 50. It grows until the alarm, which only logs and reports. The four-hour ceilings on parked prompts and background work still free every record eventually.
 - The warm-slot wait still gives up after `SESSIONS.WARM_SLOT_WAIT_MS` (45 minutes). That is a wait on a real resource with a long bound, kept as it is. The census names it as the one allowed give-up.
-- With Warm agents off (`runtimes.claudeCode.persistentSession: false`, on by default), each turn starts its own Claude program outside the warm ceiling. Turns an agent starts on its own are still held by "Agent chats at once". Room turns are not: `countsTowardCap` leaves out every room turn, whether a person posted or another agent @mentioned. So room turns and a person's own turns on that path had only the 50 records as a cap, and now have none. A Must follow-up linked from DOR-5754 puts those turns behind the same warm wait and counts them in Control Center.
-- The waiting text (`SLOT_WAIT_TEXT`) does not yet name its limit and setting, as rule 3 asks. The same follow-up covers it.
+- The waiting text (`SLOT_WAIT_TEXT`) does not yet name its limit and setting, as rule 3 asks. A follow-up from DOR-5754 covers it, with a check of Codex's MCP servers per thread.

@@ -5,9 +5,8 @@
  * capped (ADR 261223-012246). Above a soft size, idle records are cleared least
  * recently used first. A busy record is never cleared and never refused: what
  * bounds busy records is the two real limits, agent chats at once and warm
- * processes, plus what people are typing. With Warm agents off, room turns and
- * a person's own turns run outside the warm limit; a follow-up to DOR-5754
- * puts them behind it (ADR 261223-012246). When busy records grow far past the
+ * processes (turns with Warm agents off wait on the same ceiling,
+ * `slot-wait/cold-turn-slots.ts`), plus what people are typing. When busy records grow far past the
  * warm ceiling anyway, that is a likely leak: it is logged and reported, and the
  * chat still starts.
  *

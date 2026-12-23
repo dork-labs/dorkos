@@ -27,6 +27,7 @@ import {
   resolveMaxWarmSessions,
   warmCeilingSource,
 } from './sessions/slot-wait/warm-ceiling-size.js';
+import { coldTurnsRunning } from './sessions/slot-wait/cold-turn-slots.js';
 import type { PersistentDispatch } from './sessions/persistent-dispatch.js';
 
 /** What ending a session needs from `ClaudeCodeRuntime`. */
@@ -107,7 +108,7 @@ export function sessionCapacityPolicy(readPort: () => SessionEndingPort): Sessio
     },
     warmCeiling: () => resolveMaxWarmSessions(),
     warmCeilingSource: () => warmCeilingSource(),
-    liveProcesses: () => readPort().pumps.liveCount(),
+    liveProcesses: () => readPort().pumps.liveCount() + coldTurnsRunning(),
   };
 }
 

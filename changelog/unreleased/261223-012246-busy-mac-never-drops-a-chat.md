@@ -2,6 +2,7 @@
 covers:
   - 'fix(runtimes): a busy computer never drops a chat for "All 50 chats are busy" (DOR-5754)'
   - 'fix(runtimes): review fixes for DOR-5754: true copy, record floor, named give-up'
+  - 'fix(runtimes): turns with Warm agents off wait on the warm ceiling (DOR-5754)'
 ---
 
 ### Fixed
