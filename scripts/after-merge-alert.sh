@@ -8,40 +8,66 @@
 #
 # DOR-5121, under DOR-5098 (the owner, Nov 23: release fast, fix forward). Checks
 # that rarely catch real failures run after merge, on `push` to main. When one
-# fails, the author must hear about it without anyone watching main:
+# fails, the author must hear about it without anyone watching main, and hear it
+# once (DOR-5648: one failure, one warning):
 #
-#   failed: finds the merged PR behind <head-sha>, comments on it once per run
-#           (check, failed jobs, run link), and opens or updates ONE issue per
-#           failure group (workflow + failed job), labelled after-merge-failure
-#           and assigned to the author when GitHub allows it.
-#   passed: the workflow is green on main again, so its open groups are closed
-#           with a comment naming the run.
+#   failed: for each failed or timed-out job of the run (at most MAX_GROUPS),
+#           reads the job's log and keys it with scripts/ci/failure-key.sh
+#           (check + first failing test + normalised error). One open issue per
+#           key, labelled after-merge-failure and found by the marker
+#           `<!-- ci-failure-key v1 k=<key> -->` in its body:
+#             - no open issue for the key: opens one (Test, Key, Hits: 1, First
+#               and Last lines), assigned to the author when GitHub allows it;
+#             - an open issue: edits its Hits and Last lines in place, no
+#               comment. A run is counted once (`<!-- ci-failure-key-run <id> -->`),
+#               so re-running the alert for one run changes nothing.
+#           Skipped, with the reason printed: the workflow's summary job (job
+#           name = workflow name, any case) when another job of the run failed,
+#           since it only reports its siblings; a job the key calls cancelled; a
+#           run with no failed or timed-out job at all (cancelled, or never
+#           started). An unreadable log is keyed on the check alone (test `-`).
+#           An infra key (outage signature) is filed the same way, with a Class
+#           line; DOR-5648 step 4 will fold outages into one issue.
+#           The merged PR behind <head-sha> gets one comment per run, only when
+#           the run names that single PR AND at least one key of the run had no
+#           open issue before it: a key already open is not this merge's doing.
+#   passed: the workflow is green on main again, so its open issues are closed
+#           with a comment naming the run (an all-clear, not a warning).
 #   blame:  a rolling run's failure was bisected to <culprit-sha>
 #           (ci-rolling-bisect.yml, DOR-5122): comments once on the culprit's PR,
-#           and once on every open group of the workflow, assigning its author.
-#   note:   the bisect of run <run-id> could not name a merge: <text> goes once
-#           on every open group of the workflow.
+#           and edits a `Culprit:` line into every open issue of the workflow
+#           (no comment there), assigning its author.
+#   note:   the bisect of run <run-id> could not name a merge: edits a
+#           `Bisect: <text>` line into every open issue of the workflow.
+#
+# Body edits rewrite only the lines this script owns (Hits, Last, Culprit,
+# Bisect and the run marker) and keep the rest. A later Hits/Last edit keeps
+# the Culprit line.
 #
 # The red-main alarm (ci-main-red-alarm.yml) keeps one issue per red workflow,
 # assigned to the owner.
 #
 # ROLLING=1 (DOR-5130) is for a workflow that runs once for several merges (the
 # full browser suite on main: one run in flight, the newest main next). Its
-# failure may belong to any merge since its previous push run, so the issue
+# failure may belong to any merge since its previous push run, so a new issue
 # lists every merged PR in that range, and the PR comment goes out only when
 # the range is a single PR. An unreadable range lists nobody and says so.
 #
-# Text written here is public: only workflow names, job names, run links and the
-# author's handle. Never a log line.
+# Text written here is public: only workflow names, job names, test ids (code
+# names), the failure key, run links, shas and the author's handle. Never a log
+# line: the key's hash stands for the error.
 #
-# GH overrides the gh binary. REPO defaults to $GITHUB_REPOSITORY, then
-# dork-labs/dorkos. Writes only issue comments, issues and the label.
+# GH overrides the gh binary; FAILURE_KEY the key script (default
+# scripts/ci/failure-key.sh next to this one; it needs node). REPO defaults to
+# $GITHUB_REPOSITORY, then dork-labs/dorkos. Reads job logs (actions: read).
+# Writes only issue comments, issues, issue bodies, assignees and the label.
 # Exit codes: 0 done (including nothing to do); 2 usage or a failed GitHub call.
 # Fixtures: scripts/test-after-merge-alert.sh.
 set -uo pipefail
 
 GH=${GH:-gh}
 REPO=${REPO:-${GITHUB_REPOSITORY:-dork-labs/dorkos}}
+FAILURE_KEY=${FAILURE_KEY:-$(dirname "${BASH_SOURCE[0]}")/ci/failure-key.sh}
 LABEL=after-merge-failure
 MAX_GROUPS=5
 
@@ -56,21 +82,61 @@ err() {
 
 title_for() { printf 'After merge: %s / %s fails on main' "$1" "$2"; }
 
-# Number of the open group issue with exactly this title, or empty.
-find_issue() {
-  "$GH" api --paginate "repos/$REPO/issues?state=open&labels=$LABEL&per_page=100" \
-    --jq ".[] | select(.pull_request == null and .title == $(jq -Rn --arg t "$1" '$t')) | .number" |
-    head -n 1
-}
-
 ensure_label() {
   "$GH" api "repos/$REPO/labels/$LABEL" >/dev/null 2>&1 && return 0
   "$GH" api --method POST "repos/$REPO/labels" -f name="$LABEL" -f color=d93f0b \
     -f description="A check failed on main after merge (DOR-5121)" >/dev/null 2>&1 || true
 }
 
+# Open issues of the label, one compact JSON object {number, title, body} a line.
+open_issues() {
+  "$GH" api --paginate "repos/$REPO/issues?state=open&labels=$LABEL&per_page=100" \
+    --jq '.[] | select(.pull_request == null) | {number, title, body: (.body // "")}'
+}
+
+# The body of issue <n> from open_issues output <json>.
+body_of() { jq -r --argjson n "$2" 'select(.number == $n) | .body' <<<"$1"; }
+
+# <body> with its first line starting <prefix> replaced by <line>; if none,
+# <line> goes after the Last: line, else at the end. Everything else is kept.
+set_line() {
+  printf '%s\n' "$1" | P=$2 L=$3 awk '
+    { line[NR] = $0 }
+    !hit && index($0, ENVIRON["P"]) == 1 { hit = NR }
+    !last && index($0, "Last: ") == 1 { last = NR }
+    END {
+      for (i = 1; i <= NR; i++) {
+        print (i == hit ? ENVIRON["L"] : line[i])
+        if (!hit && i == last) print ENVIRON["L"]
+      }
+      if (!hit && !last) print ENVIRON["L"]
+    }
+  '
+}
+
+hash12() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum; else /usr/bin/shasum -a 256; fi | cut -c1-12
+}
+
+# Print "test<TAB>key<TAB>class" for check <1> from log file <2>.
+key_of() {
+  local check=$1 log=$2 out test key class
+  if out=$(bash "$FAILURE_KEY" "$check" <"$log" 2>/dev/null); then
+    test=$(sed -n 's/^test: //p' <<<"$out")
+    key=$(sed -n 's/^key: //p' <<<"$out")
+    class=$(sed -n 's/^class: //p' <<<"$out")
+  fi
+  if ! [[ "${key:-}" =~ ^[0-9a-f]{12}$ ]]; then
+    # The key script itself failed: key on the check alone, never fail the alert.
+    test=-
+    class='test'
+    key=$(printf 'v1\n%s\n-\nlog unreadable' "$(sed -E 's/ \([0-9]+\/[0-9]+\)$//' <<<"$check")" | hash12)
+  fi
+  printf '%s\t%s\t%s\n' "${test:--}" "$key" "${class:-test}"
+}
+
 failed() {
-  local run=$1 sha=$2 wf=$3 url=$4 pr author jobs marker existing body title n job
+  local run=$1 sha=$2 wf=$3 url=$4 pr author marker existing body title n
   [[ "$run" =~ ^[1-9][0-9]*$ ]] && [[ "$sha" =~ ^[0-9a-f]{40}$ ]] && [ -n "$wf" ] && [ -n "$url" ] || usage
 
   local line
@@ -78,7 +144,8 @@ failed() {
     --jq '[.[] | select(.merged_at != null)] | first | if . == null then "" else "\(.number) \(.user.login)" end') ||
     err "could not read the PR behind ${sha:0:7}"
   read -r pr author <<<"$line"
-  local range_note=""
+  local range_note="" where=""
+  [[ "${pr:-}" =~ ^[1-9][0-9]*$ ]] && where="#$pr"
   if [ "${ROLLING:-}" = 1 ]; then
     local meta wfid created prev prs count
     meta=$("$GH" api "repos/$REPO/actions/runs/$run" --jq '"\(.workflow_id) \(.created_at)"' 2>/dev/null) || meta=
@@ -100,65 +167,100 @@ failed() {
     count=$(grep -c . <<<"$prs" || true)
     if [ "$count" -gt 1 ]; then
       range_note="This run covers $count merges since the previous full run (${prev:0:7}..${sha:0:7}): $(paste -sd, - <<<"$prs" | sed 's/,/, /g'). Any of them may have caused it."
+      where="${prev:0:7}..${sha:0:7} ($count merges)"
       pr=
       author=
     elif [ "$count" -eq 0 ]; then
       range_note="Could not list the merges since the previous full run, so no author was named."
+      where="an unlisted range of merges"
       pr=
       author=
     fi
   fi
+  [ -n "$where" ] || where="no merged PR"
+
+  local jobs others
   jobs=$("$GH" api --paginate "repos/$REPO/actions/runs/$run/jobs?per_page=100" \
-    --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .name') ||
+    --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | "\(.id)\t\(.name)"') ||
     err "could not read the jobs of run $run"
-  [ -n "$jobs" ] || jobs=$wf
-  jobs=$(head -n "$MAX_GROUPS" <<<"$jobs")
-
-  if [[ "${pr:-}" =~ ^[1-9][0-9]*$ ]]; then
-    marker="<!-- after-merge-alert run=$run -->"
-    existing=$("$GH" api --paginate "repos/$REPO/issues/$pr/comments?per_page=100" \
-      --jq ".[] | select(.body | contains($(jq -Rn --arg m "$marker" '$m'))) | .id") ||
-      err "could not read the comments of #$pr"
-    if [ -z "$existing" ]; then
-      body="$marker
-@$author \`$wf\` failed on main after this PR merged (${sha:0:7}): $url
-
-Failed: $(paste -sd, - <<<"$jobs" | sed 's/,/, /g').
-
-Please fix forward with a new PR. If main is red, an auto-revert may follow."
-      "$GH" api --method POST "repos/$REPO/issues/$pr/comments" -f body="$body" >/dev/null ||
-        err "could not comment on #$pr"
-      echo "Commented on #$pr."
-    else
-      echo "#$pr already has the alert for run $run."
-    fi
-  else
-    if [ -n "$range_note" ]; then
-      echo "Rolling run, no single PR to comment on. $range_note"
-    else
-      echo "No merged PR behind ${sha:0:7}; no PR comment."
-    fi
-    author=
+  if [ -z "$jobs" ]; then
+    echo "Run $run has no failed or timed-out job (cancelled, or it never started): nothing filed."
+    return 0
   fi
+  # The summary job only reports its siblings: skip it when one of them failed.
+  others=$(awk -F'\t' -v w="$(tr '[:upper:]' '[:lower:]' <<<"$wf")" 'tolower($2) != w' <<<"$jobs")
+  if [ -n "$others" ] && [ "$others" != "$jobs" ]; then
+    echo "Skipped the summary job $wf: a sibling job failed."
+    jobs=$others
+  fi
+  jobs=$(head -n "$MAX_GROUPS" <<<"$jobs")
+  [[ "${pr:-}" =~ ^[1-9][0-9]*$ ]] || author=
 
-  ensure_label
-  while IFS= read -r job; do
+  local open now id job check k test key class kmark first hits new_jobs="" seen=" " labelled=
+  open=$(open_issues) || err "could not list the open $LABEL issues"
+  now=$(date -u +%Y-%m-%dT%H:%MZ)
+  LOGF=$(mktemp)
+  trap 'rm -f "$LOGF"' EXIT
+  local logf=$LOGF
+  while IFS=$'\t' read -r -u 3 id job; do
     [ -n "$job" ] || continue
-    title=$(title_for "$wf" "$job")
-    n=$(find_issue "$title") || err "could not list the open $LABEL issues"
+    check="$wf / $job"
+    local unreadable=
+    if ! [[ "$id" =~ ^[0-9]+$ ]] || ! "$GH" api "repos/$REPO/actions/jobs/$id/logs" >"$logf" 2>/dev/null; then
+      : >"$logf"
+      unreadable=1
+    fi
+    k=$(key_of "$check" "$logf")
+    IFS=$'\t' read -r test key class <<<"$k"
+    [ -n "$unreadable" ] && test=-
+    if [ "$class" = cancelled ]; then
+      echo "$check was cancelled, not failed: no issue."
+      continue
+    fi
+    if [[ "$seen" == *" $key "* ]]; then
+      echo "$check has the same key ($key) as another job of this run: counted once."
+      continue
+    fi
+    seen+="$key "
+    kmark="<!-- ci-failure-key v1 k=$key -->"
+    n=$(jq -r --arg m "$kmark" 'select(.body | contains($m)) | .number' <<<"$open" | head -n 1)
+    local last="Last: ${sha:0:7} after $where at $now, run $url"
     if [ -n "$n" ]; then
-      "$GH" api --method POST "repos/$REPO/issues/$n/comments" \
-        -f body="Failed again at ${sha:0:7}${pr:+ (after #$pr)}: $url${range_note:+ $range_note}" >/dev/null ||
+      body=$(body_of "$open" "$n")
+      first=$(sed -n 's/^<!-- ci-failure-key-first \([0-9]*\) -->$/\1/p' <<<"$body" | head -n 1)
+      # The run that opened the issue, alerted again: its key is still new.
+      [ "$first" = "$run" ] && new_jobs+="$job"$'\n'
+      if grep -qxF "<!-- ci-failure-key-run $run -->" <<<"$body"; then
+        echo "#$n already counts run $run ($check)."
+        continue
+      fi
+      hits=$(sed -n 's/^Hits: \([0-9][0-9]*\).*/\1/p' <<<"$body" | head -n 1)
+      hits=$((${hits:-1} + 1))
+      body=$(set_line "$body" "Hits: " "Hits: $hits")
+      body=$(set_line "$body" "Last: " "$last")
+      body=$(set_line "$body" "<!-- ci-failure-key-run " "<!-- ci-failure-key-run $run -->")
+      "$GH" api --method PATCH "repos/$REPO/issues/$n" -f body="$body" >/dev/null ||
         err "could not update #$n"
-      echo "Updated #$n: $title"
+      echo "Updated #$n in place (Hits: $hits): $check"
     else
-      body="\`$wf\` / \`$job\` failed on main at ${sha:0:7}${pr:+, after #$pr by @$author}.
+      [ -n "$labelled" ] || { ensure_label; labelled=1; }
+      title=$(title_for "$wf" "$job")
+      local class_line=
+      [ "$class" = infra ] && class_line=$'\nClass: infra (looks like an outage; step 4 groups these)'
+      body="$kmark
+<!-- ci-failure-key-first $run -->
+<!-- ci-failure-key-run $run -->
+\`$wf\` / \`$job\` failed on main at ${sha:0:7}${pr:+, after #$pr by @$author}.
 
-Run: $url
+Test: \`$test\`${unreadable:+ (log unreadable)}
+Key: $key$class_line
+Hits: 1
+First: ${sha:0:7} after $where at $now, run $url
+$last
 ${range_note:+
 $range_note
 }
-One issue per failure group (DOR-5121). It closes itself when \`$wf\` is green on main again."
+One issue per failure key (DOR-5648): a repeat edits Hits and Last above instead of commenting. It closes itself when \`$wf\` is green on main again."
       local args=(-f title="$title" -f body="$body" -f "labels[]=$LABEL")
       [ -n "${author:-}" ] && [[ "$author" != *"[bot]" ]] && args+=(-f "assignees[]=$author")
       if ! n=$("$GH" api --method POST "repos/$REPO/issues" "${args[@]}" --jq .number 2>/dev/null); then
@@ -166,9 +268,41 @@ One issue per failure group (DOR-5121). It closes itself when \`$wf\` is green o
         n=$("$GH" api --method POST "repos/$REPO/issues" -f title="$title" -f body="$body" \
           -f "labels[]=$LABEL" --jq .number) || err "could not open an issue for $title"
       fi
-      echo "Opened #$n: $title"
+      new_jobs+="$job"$'\n'
+      echo "Opened #$n: $title (key $key${unreadable:+, log unreadable})"
     fi
-  done <<<"$jobs"
+  done 3<<<"$jobs"
+
+  if ! [[ "${pr:-}" =~ ^[1-9][0-9]*$ ]]; then
+    if [ -n "$range_note" ]; then
+      echo "Rolling run, no single PR to comment on. $range_note"
+    else
+      echo "No merged PR behind ${sha:0:7}; no PR comment."
+    fi
+    return 0
+  fi
+  new_jobs=$(grep -v '^$' <<<"$new_jobs")
+  if [ -z "$new_jobs" ]; then
+    echo "Every failure of run $run was already open before #$pr merged: no PR comment."
+    return 0
+  fi
+  marker="<!-- after-merge-alert run=$run -->"
+  existing=$("$GH" api --paginate "repos/$REPO/issues/$pr/comments?per_page=100" \
+    --jq ".[] | select(.body | contains($(jq -Rn --arg m "$marker" '$m'))) | .id") ||
+    err "could not read the comments of #$pr"
+  if [ -n "$existing" ]; then
+    echo "#$pr already has the alert for run $run."
+    return 0
+  fi
+  body="$marker
+@$author \`$wf\` failed on main after this PR merged (${sha:0:7}): $url
+
+Failed: $(paste -sd, - <<<"$new_jobs" | sed 's/,/, /g').
+
+Please fix forward with a new PR. If main is red, an auto-revert may follow."
+  "$GH" api --method POST "repos/$REPO/issues/$pr/comments" -f body="$body" >/dev/null ||
+    err "could not comment on #$pr"
+  echo "Commented on #$pr."
 }
 
 passed() {
@@ -188,10 +322,27 @@ passed() {
   [ -n "$nums" ] || echo "No open $LABEL issues for $wf."
 }
 
-# Open group issues of one workflow.
+# Open issues of one workflow, as open_issues prints them.
 groups_of() {
-  "$GH" api --paginate "repos/$REPO/issues?state=open&labels=$LABEL&per_page=100" \
-    --jq ".[] | select(.pull_request == null and (.title | startswith($(jq -Rn --arg p "After merge: $1 / " '$p')))) | .number"
+  local all
+  all=$(open_issues) || return 1
+  jq -c --arg p "After merge: $1 / " 'select(.title | startswith($p))' <<<"$all"
+}
+
+# Set the line starting <prefix> to <line> in the body of every issue in
+# <groups>; an issue whose body already reads so is left alone.
+edit_groups() {
+  local groups=$1 prefix=$2 line=$3 n body new
+  for n in $(jq -r .number <<<"$groups"); do
+    body=$(body_of "$groups" "$n")
+    new=$(set_line "$body" "$prefix" "$line")
+    if [ "$new" = "$body" ]; then
+      echo "#$n already says: $line"
+      continue
+    fi
+    "$GH" api --method PATCH "repos/$REPO/issues/$n" -f body="$new" >/dev/null || err "could not update #$n"
+    echo "Edited #$n: $line"
+  done
 }
 
 # Post <body> on issue or PR <n> unless a comment there already carries <marker>.
@@ -210,7 +361,7 @@ $body" >/dev/null || err "could not comment on #$n"
 }
 
 blame() {
-  local run=$1 sha=$2 wf=$3 url=$4 line pr author marker nums n
+  local run=$1 sha=$2 wf=$3 url=$4 line pr author marker groups n
   [[ "$run" =~ ^[1-9][0-9]*$ ]] && [[ "$sha" =~ ^[0-9a-f]{40}$ ]] && [ -n "$wf" ] && [ -n "$url" ] || usage
   line=$("$GH" api "repos/$REPO/commits/$sha/pulls" \
     --jq '[.[] | select(.merged_at != null)] | first | if . == null then "" else "\(.number) \(.user.login)" end') ||
@@ -223,23 +374,28 @@ blame() {
   comment_once "$pr" "$marker" "@$author \`$wf\` failed on main in a rolling run ($url), and a bisect found this PR (${sha:0:7}) as the first merge it fails on: the merge before it passed.
 
 Please fix forward with a new PR. If AUTO_REVERT is on, a revert PR follows."
-  nums=$(groups_of "$wf") || err "could not list the open $LABEL issues"
-  for n in $nums; do
-    comment_once "$n" "$marker" "Bisected: \`$wf\` first fails at ${sha:0:7}, after #$pr by @$author; the merge before it passed. Run: $url"
-    [[ "$author" != *"[bot]" ]] &&
-      { "$GH" api --method POST "repos/$REPO/issues/$n/assignees" -f "assignees[]=$author" >/dev/null 2>&1 || true; }
-  done
-  [ -n "$nums" ] || echo "No open $LABEL issues for $wf."
+  groups=$(groups_of "$wf") || err "could not list the open $LABEL issues"
+  if [ -z "$groups" ]; then
+    echo "No open $LABEL issues for $wf."
+    return 0
+  fi
+  edit_groups "$groups" "Culprit: " "Culprit: #$pr by @$author (bisect of run $url)"
+  if [[ "$author" != *"[bot]" ]]; then
+    for n in $(jq -r .number <<<"$groups"); do
+      "$GH" api --method POST "repos/$REPO/issues/$n/assignees" -f "assignees[]=$author" >/dev/null 2>&1 || true
+    done
+  fi
 }
 
 note() {
-  local run=$1 wf=$2 url=$3 text=$4 nums n
+  local run=$1 wf=$2 url=$3 text=$4 groups
   [[ "$run" =~ ^[1-9][0-9]*$ ]] && [ -n "$wf" ] && [ -n "$url" ] && [ -n "$text" ] || usage
-  nums=$(groups_of "$wf") || err "could not list the open $LABEL issues"
-  for n in $nums; do
-    comment_once "$n" "<!-- after-merge-alert bisect-note run=$run -->" "$text Run: $url"
-  done
-  [ -n "$nums" ] || echo "No open $LABEL issues for $wf. $text"
+  groups=$(groups_of "$wf") || err "could not list the open $LABEL issues"
+  if [ -z "$groups" ]; then
+    echo "No open $LABEL issues for $wf. $text"
+    return 0
+  fi
+  edit_groups "$groups" "Bisect: " "Bisect: $text Run: $url"
 }
 
 case "${1:-}" in

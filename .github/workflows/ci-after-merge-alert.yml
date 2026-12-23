@@ -3,9 +3,12 @@ name: ci-after-merge-alert
 # Tells the author when a check fails on main after their merge (DOR-5121,
 # under DOR-5098: release fast, fix forward). Checks that rarely catch real
 # failures run after merge, on `push` to main; this is how their failures reach
-# a person: a comment on the merged PR, and one issue per failure group
-# (workflow + job), labelled after-merge-failure, assigned to the author. When
-# the workflow is green on main again, its groups close. The red-main alarm
+# a person: one issue per failure key (check + first failing test + normalised
+# error, from the failed job's log by scripts/ci/failure-key.sh; DOR-5648),
+# labelled after-merge-failure, assigned to the author. A repeat edits the
+# issue's Hits and Last lines in place. The merged PR gets a comment only when
+# the run names that one PR and its failure is new. When the workflow is green
+# on main again, its issues close. The red-main alarm
 # (ci-main-red-alarm.yml) keeps one issue per red workflow, assigned to the owner.
 # scripts/after-merge-alert.sh has the rules.
 #
@@ -34,6 +37,7 @@ on:
 
 permissions:
   contents: read
+  # Job lists and job logs (the failure key is read from the failed job's log).
   actions: read
   # A comment on a pull request needs pull-requests write; issues write alone
   # gets "Resource not accessible by integration" (403) on a PR number. The
@@ -63,7 +67,10 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
-          sparse-checkout: scripts/after-merge-alert.sh
+          # failure-key.sh runs on the runner's own node (ubuntu-latest has it).
+          sparse-checkout: |
+            scripts/after-merge-alert.sh
+            scripts/ci/failure-key.sh
           sparse-checkout-cone-mode: false
 
       - name: Alert the author, or close the groups once green
