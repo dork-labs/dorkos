@@ -106,8 +106,21 @@ const RUNS_NEXT = words(
 /** A `NAME=value` setting written before the command. */
 const isSetting = (word: string) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(word);
 
-/** A word with its surrounding quotes removed. */
-const unquoted = (word: string) => word.replace(/^["']+|["']+$/g, '');
+/** Whether a character is a straight quote. */
+const isQuote = (char: string | undefined) => char === '"' || char === "'";
+
+/**
+ * A word with its surrounding quotes removed; an all-quotes word becomes ''.
+ * A loop rather than a regex, so a long run of quotes inside a word costs one
+ * pass, not one per quote.
+ */
+function unquoted(word: string): string {
+  let start = 0;
+  let end = word.length;
+  while (start < end && isQuote(word[start])) start += 1;
+  while (end > start && isQuote(word[end - 1])) end -= 1;
+  return word.slice(start, end);
+}
 
 /**
  * Whether what follows a program that runs code lets anything run: a wildcard
