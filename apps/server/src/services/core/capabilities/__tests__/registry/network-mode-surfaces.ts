@@ -46,6 +46,20 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
     '/api/cloud/credits/undo-filled',
     'person',
   ],
+  // The agent computer's writes (DOR-4978): the owner on another device, as the hand routes let them.
+  ['computers.create', 'handler-rules', 'post', '/api/computers', 'person'],
+  [
+    'computers.open_sign_in_window',
+    'handler-rules',
+    'post',
+    '/api/computers/sign-in-window',
+    'person',
+  ],
+  ['computers.send_input', 'handler-rules', 'post', '/api/computers/input', 'person'],
+  ['computers.start', 'handler-rules', 'put', '/api/computers/running', 'person'],
+  ['computers.start_chat', 'handler-rules', 'post', '/api/computers/sessions', 'person'],
+  ['computers.stop', 'handler-rules', 'delete', '/api/computers/running', 'person'],
+  ['computers.take_control', 'handler-rules', 'post', '/api/computers/control', 'person'],
   [
     'config.set_default_agent',
     'handler-rules',

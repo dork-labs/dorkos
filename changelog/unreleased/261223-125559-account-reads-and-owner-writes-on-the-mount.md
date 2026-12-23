@@ -2,7 +2,6 @@
 covers:
   - "feat(api): the DorkOS account's organization, credits and hosted-space reads and its owner writes move onto the capability mount (DOR-4978)"
   - 'fix(api): the six cloud owner-write rows name the account-owner bar, as Security ruled (DOR-4978)'
-  - "fix(server): class the agent computer's doors for outside-text marks (DOR-4978)"
   - 'fix(client): read the link-flow stop and link check answers as their types (DOR-4978)'
 ---
 

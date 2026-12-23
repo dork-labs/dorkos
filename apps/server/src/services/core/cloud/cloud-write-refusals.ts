@@ -1,8 +1,8 @@
 /**
  * The answers a DorkOS account write gives when it did not happen, as plain
- * values: shared by the hand routes (`routes/cloud-write-answers.ts`,
- * `routes/cloud-communities-common.ts`) and the account doors the capability
- * mount serves (`cloud-account-capabilities.ts`), so the two say the same.
+ * values: shared by the hand routes (`routes/cloud-communities-common.ts`) and
+ * the account doors the capability mount serves (`cloud-account-capabilities.ts`,
+ * `doors/cloud-owner-writes.ts`), so the two say the same.
  *
  * **They answer 200.** A refusal a plan change would lift is an answer the
  * write obtained, not a failure of the route: the client's `fetchJSON` throws

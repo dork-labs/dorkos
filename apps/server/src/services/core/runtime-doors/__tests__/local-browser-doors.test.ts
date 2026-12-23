@@ -9,10 +9,14 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { noopLogger } from '@dorkos/shared/logger';
 
 import { composeRegistry } from '../../capabilities/index.js';
+import type { CapabilityDeps } from '../../capabilities/capability-definition.js';
 import { localBrowserPassed } from '../../capabilities/context/owner-authority.js';
 import { createLocalBrowserProfileStore } from '../../../session/local-browser/profile-store.js';
 import { profileLeaseFixture } from '../../../session/local-browser/__tests__/agent-profile-fixture.js';
-import { localBrowserDoorDomain, type LocalBrowserDoorDeps } from '../local-browser-doors.js';
+import { localBrowserDoorDomain } from '../local-browser-doors.js';
+
+/** What the doors read from the composition root. */
+type LocalBrowserDoorDeps = NonNullable<CapabilityDeps['localBrowserDoorDeps']>;
 
 /** The mount's pass, as the bar mints it for the app. */
 const PASS = { personBar: localBrowserPassed('person') };

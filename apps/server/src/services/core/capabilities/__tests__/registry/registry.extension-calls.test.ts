@@ -206,7 +206,7 @@ describe('only a reviewed list runs from the network, each in its one mode (ADR 
     );
   });
 
-  it('pins the exact set of surfaces with any network mode: the pause, the three chat stops, the watch stop, the owner’s three connection lowers, a person’s five to-do writes, a person’s three memory tidy writes, the credits answer and thirty-two handler-rules doors', () => {
+  it('pins the exact set of surfaces with any network mode: the pause, the three chat stops, the watch stop, the owner’s three connection lowers, a person’s five to-do writes, a person’s three memory tidy writes, the credits answer and thirty-nine handler-rules doors', () => {
     const declaring = composeCapabilityRegistryForDocs()
       .capabilities.filter((capability) => capability.network !== undefined)
       .map((capability) => [

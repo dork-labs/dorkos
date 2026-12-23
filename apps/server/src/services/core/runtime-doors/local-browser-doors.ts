@@ -35,7 +35,7 @@ import {
 } from '../capabilities/capability-definition.js';
 
 /** What the doors read from the composition root. */
-export interface LocalBrowserDoorDeps {
+interface LocalBrowserDoorDeps {
   /** The browser modes this computer has (`LocalBrowserService.capabilities`). */
   modes: () => LocalBrowserCapabilities;
   /** The named profiles and who may use them (`LocalBrowserProfileStore`). */

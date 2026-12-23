@@ -22,7 +22,7 @@ import {
 } from '../cloud-account-schemas.js';
 
 /** What a read answers when this computer is not linked, or the service does not serve it. */
-export const Unavailable = z.object({ available: z.literal(false) });
+const Unavailable = z.object({ available: z.literal(false) });
 
 /** `GET /api/cloud/orgs`: the organizations, or nothing to show. */
 export const CloudOrgsSchema = z.union([
@@ -116,7 +116,7 @@ export const CloudLinkStatusSchema = z.object({
 });
 
 /** One move, as the service reports it, plus how the upload from this computer is going. */
-export const CloudMoveSchema = z.object({
+const CloudMoveSchema = z.object({
   moveId: z.string(),
   communityId: z
     .string()

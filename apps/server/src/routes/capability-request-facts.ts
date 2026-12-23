@@ -30,7 +30,7 @@ import type { CallerBarCheck } from './capability-person-bars.js';
  * @param facts - The real inbound request's facts.
  * @returns The id, or `undefined` when the header is missing or not a valid id.
  */
-export function clientIdOf(facts: Pick<RequestFacts, 'headers'>): string | undefined {
+function clientIdOf(facts: Pick<RequestFacts, 'headers'>): string | undefined {
   const raw = facts.headers[CLIENT_ID_HEADER];
   return typeof raw === 'string' && CLIENT_ID_PATTERN.test(raw) ? raw : undefined;
 }
