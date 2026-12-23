@@ -188,6 +188,8 @@ export function markScheduleOrigin(db: Db, id: string, marks: TurnMarks): boolea
     .set({
       originMarks: JSON.stringify(mergeStored(parseOriginMarks(row.originMarks), added)),
       status: 'pending_approval',
+      // Kept past the approval that clears the marks (fewer asks §7.1).
+      flaggedOrigin: true,
       approvedContentKey: null,
       ...CLEARED_APPROVAL_RECEIPT,
       ...CLEARED_RUN_GRANTS,

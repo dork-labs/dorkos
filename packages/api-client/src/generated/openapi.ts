@@ -12463,7 +12463,7 @@ export interface paths {
         };
         /**
          * Read the Outside text setting
-         * @description What a read of text DorkOS can’t vouch for does to an agent’s turn, for everyone: Ask first (it is held), Flag only or Don’t ask (recorded, nothing held). Counts the agents set differently. Turns a stranger starts always ask.
+         * @description What a read of text DorkOS can’t vouch for does to an agent’s turn, for everyone: Ask first (it is held), Flag only or Don’t ask (recorded, nothing held). Counts the agents set differently. Messages from outside your team always ask first.
          */
         get: operations["permissions.view_outside_text"];
         /**
@@ -18101,6 +18101,8 @@ export interface components {
              */
             reasonSource: "dorkos" | null;
             originMarks?: components["schemas"]["ScheduleOriginMarks"];
+            /** @enum {boolean} */
+            flaggedOrigin?: true;
             agentModeRecord?: components["schemas"]["TaskAgentModeRecord"];
             fileCap?: components["schemas"]["TaskFileCap"];
             fileReview?: components["schemas"]["TaskFileReview"];

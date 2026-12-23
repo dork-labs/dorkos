@@ -25,6 +25,7 @@ export function restoreHandoff(row: HandoffOutboxRow): RoomHandoff {
         ? 'admission-current'
         : 'conservative-fallback',
     wordEvidence: envelope.evidence.wordEvidence,
+    ...(envelope.evidence.switchRead ? { switchRead: true as const } : {}),
     carried,
   });
   return {

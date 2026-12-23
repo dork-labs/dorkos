@@ -37,6 +37,19 @@ import {
   type SQL,
 } from '@dorkos/db';
 import { logger } from '../../../lib/logger.js';
+import {
+  dropKeptOfEndedWatch,
+  keepFireForBeat,
+  keptForBeat,
+  readKeptFire,
+  refuseFireForBeat,
+  stillKeptFires,
+  type AppOn,
+  type BeatItemRefusedLine,
+  type BeatItemsDroppedLine,
+  type BeatOfChat,
+  type KeptBeatItem,
+} from './beat-items.js';
 import { checkedDeadline, checkedLabel, watchesRefOf } from './wake-checks.js';
 import { deadlineEffect, endedLineFor, writeEndedNotice } from './wake-ended.js';
 import {
@@ -65,6 +78,7 @@ import {
 
 export * from './wake-types.js';
 export type { WakeFire, WakeFireAnswer, WakeFireInput } from './wake-fire.js';
+export type { BeatOfChat, KeptBeatItem } from './beat-items.js';
 
 const nextWakeId = monotonicFactory();
 
@@ -87,16 +101,23 @@ export interface WakeStoreOptions {
   chatLock?: ChatLock;
   /** A mini app's manifest name, for an ended notice's fence; its id when absent. */
   appNameOf?: (extensionId: string) => string | undefined;
-  /** Where a `chat_gone` end is recorded, since nobody is told (§4.5): the audit trail. */
+  /**
+   * The audit trail: where a `chat_gone` end is recorded, since nobody is told
+   * (§4.5), and where a beat's kept items dropped past their bound are (§10.4).
+   */
   audit?: (line: WakeAuditLine) => void;
 }
 
 /**
- * One audit line the store writes, in the shape the audit trail takes.
+ * One audit line the store writes, in the shape the audit trail takes: a
+ * watch that ended with nobody told, or a beat's kept items dropped past their bound.
  *
  * @internal Exported for testing.
  */
-export interface WakeAuditLine {
+export type WakeAuditLine = WatchEndedAuditLine | BeatItemsDroppedLine | BeatItemRefusedLine;
+
+/** The audit line for a watch that ended `chat_gone`. */
+interface WatchEndedAuditLine {
   source: { surface: 'system' };
   action: 'wake.watch_ended';
   operation: 'modify';
@@ -330,6 +351,8 @@ export class WakeStore {
       .set({ state: to, endedBy: by, endedAt })
       .where(and(eq(wakeRegistrations.id, current.id), eq(wakeRegistrations.state, 'active')))
       .run();
+    // A person's Stop, or its app's, takes the fires it kept for a beat; its ended notice still goes.
+    dropKeptOfEndedWatch(this.db, current.id, by);
     if (line !== undefined && this.effects) {
       const appName = this.appNameFor(current.extensionId);
       writeEndedNotice(
@@ -521,6 +544,68 @@ export class WakeStore {
       .set({ outcome: 'expired' })
       .where(and(eq(wakeFires.id, fireId), isNull(wakeFires.runId), isNull(wakeFires.outcome)))
       .run();
+  }
+
+  /**
+   * Keep a fire for its beat's next tick instead of starting a turn (§10.4
+   * gap 4): its watch is held by a beat's chat. The agent's oldest kept fires
+   * past the bound are dropped, with one audit line.
+   *
+   * @param fireId - The fire.
+   * @param beat - The agent whose beat the chat is, and its beat chats.
+   * @returns Whether it was kept now, and how many older ones were dropped.
+   */
+  keepFireForBeat(fireId: string, beat: BeatOfChat): { kept: boolean; dropped: number } {
+    return this.transaction(() => keepFireForBeat(this.db, fireId, beat, this.audit));
+  }
+
+  /**
+   * The kept fires these beat chats' watches hold, oldest first (§10.4 gap 4).
+   * With `appOn`, those of a mini app that is off or gone are dropped, not shown.
+   *
+   * @param chatKeys - An agent's beat chats.
+   * @param limit - At most this many.
+   * @param appOn - Whether a mini app is on.
+   */
+  keptForBeat(chatKeys: readonly string[], limit: number, appOn?: AppOn): KeptBeatItem[] {
+    return this.transaction(() => keptForBeat(this.db, chatKeys, limit, appOn));
+  }
+
+  /**
+   * Which of a beat's fires are still kept as its turn starts (O13): one
+   * dropped while the beat waited, or whose mini app is off, is not.
+   *
+   * @param fireIds - The fires the beat's prompt carried.
+   * @param appOn - Whether a mini app is on.
+   */
+  stillKept(fireIds: readonly string[], appOn?: AppOn): Set<string> {
+    return this.transaction(() => stillKeptFires(this.db, fireIds, appOn));
+  }
+
+  /**
+   * Drop a fire for a beat's chat that DorkOS could not confirm was the beat's
+   * own agent's watch, end that watch `chat_gone`, and record it (Security, O13).
+   *
+   * @param fireId - The fire.
+   * @param registrationId - Its registration.
+   * @returns Whether the watch ended now.
+   */
+  refuseFireForBeat(fireId: string, registrationId: string): boolean {
+    const endedAt = new Date(this.now()).toISOString();
+    return this.transaction(() =>
+      refuseFireForBeat(this.db, fireId, registrationId, endedAt, this.audit)
+    );
+  }
+
+  /**
+   * Mark a kept fire read by the beat's run that read it, once.
+   *
+   * @param fireId - The fire.
+   * @param runId - The beat's run.
+   * @returns Whether it was still kept.
+   */
+  readKeptFire(fireId: string, runId: string): boolean {
+    return this.transaction(() => readKeptFire(this.db, fireId, runId));
   }
 
   /**

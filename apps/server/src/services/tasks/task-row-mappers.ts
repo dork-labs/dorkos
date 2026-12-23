@@ -210,6 +210,7 @@ export function mapTaskRow(row: typeof pulseSchedules.$inferSelect): Task {
     origin: row.origin ?? null,
     reasonSource: row.reasonSource ?? null,
     originMarks: parseOriginMarks(row.originMarks),
+    ...(row.flaggedOrigin === true ? { flaggedOrigin: true } : {}),
     // What an agent last armed here, when one did (DOR-3703).
     ...withAgentModeRecord(row.agentModeRecord),
     // Whether its next run is capped until a person approves its file (DOR-3703, M4).

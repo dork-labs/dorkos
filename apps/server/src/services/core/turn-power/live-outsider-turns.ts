@@ -42,6 +42,7 @@ import {
   type ReadMarkSource,
 } from './mark-record/mark-source.js';
 import { noteInheritedAtStart, recordTurnMarked } from './mark-record/mark-record.js';
+import { endSwitchReads, resetSwitchReads } from './mark-record/switch-reads.js';
 import { keepOwnRoomRecord, ownRoomSource, savedOwnRoom } from './mark-record/own-room-words.js';
 
 /** The key a turn whose agent could not be resolved is counted under. */
@@ -228,7 +229,8 @@ export function noteReadMark(
 }
 
 /**
- * Record a read from a source the owner trusts (spec `fewer-asks` §7.2): it does not mark the
+ * Record a read that leaves the turn unmarked: from a source the owner trusts (spec `fewer-asks`
+ * §7.2), or let through by the agent's "Outside text" switch (§7.1). It does not mark the
  * current turn, but the chat still read it, so it joins the chat's ever-read history as itself,
  * host and all, never dropped and never made unknown. Whether it blocks what the chat sends
  * later is decided when that hold is checked, against the trusted list then (§8.2.1, option 1),
@@ -408,6 +410,7 @@ export function endReadMark(sessionId: string): void {
   readMarks.delete(sessionId);
   readSources.delete(sessionId);
   unsourced.delete(sessionId);
+  endSwitchReads(sessionId);
   if (!entry) return;
   // The read-marked turn is over: path trust asks whether one ran since a moment, not only now.
   noteEnded(entry.key, entry.token.marks);
@@ -454,6 +457,7 @@ export function resetLiveOutsiderTurns(): void {
   readMarks.clear();
   readSources.clear();
   unsourced.clear();
+  resetSwitchReads();
   everRead.clear();
   everSources.clear();
   everStartWords.clear();

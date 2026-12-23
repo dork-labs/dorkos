@@ -186,8 +186,9 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'rooms.list_member_rooms': 'self',
   'rooms.get_room': 'self',
   'rooms.find_room': 'self',
-  // A canvas document reads clean only as the reader's own words, written clean (fewer-asks §6).
-  'rooms.read_canvas': 'answer',
+  // A room canvas passes on its room's sources (`rooms/canvas/read-room-canvas.ts`); a chat's own
+  // canvas reads clean only as its words, written clean, and its answer says so (fewer-asks §6).
+  'rooms.read_canvas': 'self',
   'ui.read_canvas_document': 'answer',
   'canvas.read_session_document': 'local', // inner read only; its outer answer carries the mark
   'canvas.read_session_state': 'local', // inner read only, for get_ui_state

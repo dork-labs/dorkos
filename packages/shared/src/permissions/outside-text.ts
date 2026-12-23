@@ -40,6 +40,12 @@ export type StrangerTurnStop = (typeof STRANGER_TURN_STOPS)[number];
 /** A stored "Turns a stranger starts" stop. */
 export const StrangerTurnStopValueSchema = z.enum(STRANGER_TURN_STOPS);
 
+/**
+ * What people see the "Turns a stranger starts" row called: its row, and any history or Activity
+ * line about it, read this one string.
+ */
+export const STRANGER_TURNS_WORD = 'Messages from outside your team';
+
 /** How strict a stop is: a higher rank holds more. */
 export const OUTSIDE_TEXT_RANK: Readonly<Record<OutsideTextStop, number>> = {
   off: 0,

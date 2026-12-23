@@ -29,11 +29,12 @@ import {
   markedBoundOf,
 } from '../../services/core/turn-power/turn-levels.js';
 import {
-  chatReadOutsideWords,
+  chatCarriesOutsideWords,
   recordMarkRefused,
   sendingChatHolds,
 } from '../../services/core/turn-power/chat-outside-words.js';
 import { marksForTurn } from '../../services/core/turn-power/turn-marks.js';
+import { noteSpinOffLaunch } from '../../services/core/turn-power/mark-record/start-kind.js';
 import { isInsideRoomsDir } from '../../services/core/agent-identity/index.js';
 import {
   creditsModelRefusal,
@@ -59,10 +60,12 @@ export const startServices: StartServices = {
   carriedHoldOf: (...args) => carriedHoldOf(...args),
   lastTurnLevelOf: (...args) => lastTurnLevelOf(...args),
   markedBoundOf: (...args) => markedBoundOf(...args),
-  chatReadOutsideWords: (...args) => chatReadOutsideWords(...args),
+  // Only `startCarriesWords` reads it: what a spin-off carries, so a Record only read counts.
+  chatReadOutsideWords: (...args) => chatCarriesOutsideWords(...args),
   recordMarkRefused: (...args) => recordMarkRefused(...args),
   sendingChatHolds: (...args) => sendingChatHolds(...args),
   marksForTurn: (...args) => marksForTurn(...args),
+  noteSpinOffLaunch: (...args) => noteSpinOffLaunch(...args),
   isInsideRoomsDir: (...args) => isInsideRoomsDir(...args),
   creditsModelRefusal: (...args) => creditsModelRefusal(...args),
   sessionRunsOnCredits: (...args) => sessionRunsOnCredits(...args),
