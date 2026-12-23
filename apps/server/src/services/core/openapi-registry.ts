@@ -84,14 +84,10 @@ import {
   WorkbenchBridgeStatusResponseSchema,
 } from '@dorkos/shared/schemas';
 import {
-  RelayEnvelopeSchema,
   RelayDeliveryReceiptSchema,
   RelayMessageIdSchema,
   RelaySendMessageRequestSchema,
-  MessageListQuerySchema,
   InboxQuerySchema,
-  DeadLetterQuerySchema,
-  EndpointRegistrationSchema,
   RelayFlowEventSchema,
   RelayFlowDirectionSchema,
   ClaimUnclaimedChatRequestSchema,
@@ -1648,112 +1644,6 @@ registry.registerPath({
   },
 });
 
-/** A single derived index row for a relay message (per endpoint). */
-const IndexedMessageSchema = z.object({
-  id: z.string(),
-  subject: z.string(),
-  endpointHash: z.string(),
-  status: z.enum(['pending', 'delivered', 'failed']),
-  createdAt: z.string(),
-  expiresAt: z.string().nullable(),
-  sender: z.string().nullable().optional(),
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/relay/messages',
-  tags: ['Relay'],
-  summary: 'List relay messages',
-  request: {
-    query: MessageListQuerySchema,
-  },
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'One page of index rows, and the cursor of the next page when there is one',
-      content: {
-        'application/json': {
-          schema: z.object({
-            messages: z.array(IndexedMessageSchema),
-            nextCursor: z.string().optional(),
-          }),
-        },
-      },
-    },
-  },
-});
-
-/**
- * A message's honest, joined detail: a representative row plus every
- * per-endpoint delivery row sharing the envelope id.
- */
-const RelayMessageDetailSchema = IndexedMessageSchema.extend({
-  deliveries: z.array(IndexedMessageSchema),
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/relay/messages/{messageId}',
-  tags: ['Relay'],
-  summary: 'Get a specific message',
-  request: {
-    params: z.object({ messageId: z.string() }),
-  },
-  responses: {
-    200: {
-      description: 'Message details with per-endpoint delivery breakdown',
-      content: { 'application/json': { schema: RelayMessageDetailSchema } },
-    },
-    404: problemResponse('Message not found'),
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/relay/endpoints',
-  tags: ['Relay'],
-  summary: 'List registered endpoints',
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'Array of endpoints',
-      content: {
-        'application/json': {
-          schema: z.array(z.object({ subject: z.string(), description: z.string().optional() })),
-        },
-      },
-    },
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/relay/endpoints',
-  tags: ['Relay'],
-  summary: 'Register an endpoint',
-  request: {
-    body: {
-      content: { 'application/json': { schema: EndpointRegistrationSchema } },
-    },
-  },
-  responses: {
-    201: {
-      description: 'The registered endpoint',
-      content: {
-        'application/json': {
-          schema: z.object({
-            subject: z.string(),
-            maildirPath: z.string(),
-            registeredAt: z.string(),
-            owner: z.string().optional(),
-          }),
-        },
-      },
-    },
-    400: problemResponse('Validation error'),
-  },
-});
-
 registry.registerPath({
   method: 'delete',
   path: '/api/relay/endpoints/{subject}',
@@ -1813,57 +1703,6 @@ registry.registerPath({
       },
     },
     404: problemResponse('Endpoint not found'),
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/relay/dead-letters',
-  tags: ['Relay'],
-  summary: 'List dead-letter messages',
-  request: {
-    query: DeadLetterQuerySchema,
-  },
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'The dead letters, as a list',
-      content: {
-        'application/json': {
-          schema: z.array(
-            z.object({
-              messageId: z.string(),
-              endpointHash: z.string(),
-              reason: z.string(),
-              failedAt: z.string(),
-              envelope: RelayEnvelopeSchema.nullable().describe('Null when it can’t be read'),
-            })
-          ),
-        },
-      },
-    },
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/relay/metrics',
-  tags: ['Relay'],
-  summary: 'Relay system metrics',
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'Metrics data',
-      content: {
-        'application/json': {
-          schema: z.object({
-            totalMessages: z.number(),
-            byStatus: z.record(z.string(), z.number()),
-            bySubject: z.array(z.object({ subject: z.string(), count: z.number() })),
-          }),
-        },
-      },
-    },
   },
 });
 
