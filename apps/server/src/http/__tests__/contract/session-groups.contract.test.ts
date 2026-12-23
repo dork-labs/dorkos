@@ -1549,9 +1549,8 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
 
     const stream = await held(`${S}/${sessionId}/events`);
     expect(stream.status).toBe(200);
-    for (const [name, want] of Object.entries(STREAM_HEADERS)) {
+    for (const [name, want] of Object.entries(STREAM_HEADERS))
       expect(stream.headers[name], `header ${name}`).toBe(want);
-    }
     expect(stream.headers['content-length']).toBeUndefined();
     expect(stream.headers['access-control-allow-origin']).toBeUndefined();
 
@@ -1568,8 +1567,8 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
       'queuedMessages',
       'canvas',
       'cursor',
-      // Decorated after the runtime's snapshot, beside the canvas (DOR-5212).
-      'runs',
+      'runs', // Decorated after the runtime's snapshot, beside the canvas (DOR-5212).
+      'wakes', // The chat's watches, decorated beside its runs (DOR-3563).
     ]);
     const cursor = snapshot!.data.cursor as number;
     expect(snapshot!.data.messages).toEqual([
