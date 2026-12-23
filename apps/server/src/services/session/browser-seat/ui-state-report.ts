@@ -125,10 +125,8 @@ async function roomUiStateReport(
   roomTurn: UiRoomTurn,
   subCall: UiSubCall
 ): Promise<UiStateOutcome> {
-  const outcome = await subCall('rooms.read_room_canvas_state', {
-    roomId: roomTurn.roomId,
-    authorId: roomTurn.authorId,
-  });
+  // The room only: the inner read takes its author from this call's own identity.
+  const outcome = await subCall('rooms.read_room_canvas_state', { roomId: roomTurn.roomId });
   const read = outcome.ok ? innerStateOf(outcome.output) : undefined;
   if (outcome.ok && read === undefined) return { answer: outcome.output };
   if (read?.kind !== 'state') {

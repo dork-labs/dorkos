@@ -576,7 +576,7 @@ export function conformanceSampleInputs(
     'ui.read_canvas_document': { documentId: 'conformance-document' },
     'canvas.read_session_document': { documentId: 'conformance-document' }, // refuses: no sub-call
     'canvas.read_session_state': {}, // refuses: no sub-call
-    'rooms.read_room_canvas_state': { roomId: 'conformance-room', authorId: 'conformance-author' },
+    'rooms.read_room_canvas_state': { roomId: 'conformance-room' }, // refuses: no sub-call
     'ui.configure_doc_channel': { documentId: 'conformance-document', channel: { routes: [] } },
     'ui.approve_doc_route': {
       documentId: 'conformance-document',

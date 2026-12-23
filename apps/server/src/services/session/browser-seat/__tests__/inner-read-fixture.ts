@@ -2,9 +2,11 @@
  * The tools port's sub-call door, for tests that call the browser seat's
  * handlers directly: it runs the internal canvas and rooms capabilities in process, as an
  * inner call (`subCallOf` set), and hands its answer back as the port does,
- * as plain JSON (spec `computer-side-starts-alone` §5.11).
+ * as plain JSON (spec `computer-side-starts-alone` §5.11). The caller's
+ * identity, when the test names one, rides the inner context as the port's does.
  */
 import type { ToolsPortOutcome } from '@dorkos/shared/tools-port';
+import type { AgentIdentity } from '../../../core/agent-identity/agent-identity-service.js';
 import { canvasSeatDomain } from '../../../canvas/seat/session-document-capability.js';
 import { roomsSeatDomain } from '../../../rooms/seat/room-canvas-state-capability.js';
 
@@ -15,7 +17,7 @@ const INNER = [...canvasSeatDomain.capabilities, ...roomsSeatDomain.capabilities
  *
  * @param context - The caller facts the test passes.
  */
-export function withInnerReads<T extends { sessionId?: string }>(
+export function withInnerReads<T extends { sessionId?: string; identity?: AgentIdentity }>(
   context: T
 ): T & { subCall: (tool: string, input: unknown) => Promise<ToolsPortOutcome> } {
   return {
@@ -25,6 +27,7 @@ export function withInnerReads<T extends { sessionId?: string }>(
       if (!capability) return { ok: false, code: 'tool_not_found', message: 'No such tool.' };
       const output = await capability.invoke({} as never, capability.input.parse(input), {
         ...(context.sessionId !== undefined ? { sessionId: context.sessionId } : {}),
+        ...(context.identity !== undefined ? { identity: context.identity } : {}),
         subCallOf: 'call-under-test',
       });
       return { ok: true, output: JSON.parse(JSON.stringify(output)) };

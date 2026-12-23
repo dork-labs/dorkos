@@ -59,6 +59,8 @@ vi.mock('../../../session/browser-seat/session-reach.js', () => ({
 
 const ANA = '/agents/ana';
 const SESSION = 'sess-room-turn';
+/** Ana's verified identity, as the tools port carries it onto an inner call. */
+const ANA_IDENTITY = { agentPath: ANA, displayName: 'Ana', createdAt: '2026-01-01T00:00:00.000Z' };
 const agents = agentLookupFor({
   [ANA]: { name: 'ana', displayName: 'Ana', responseMode: 'always' },
 });
@@ -167,10 +169,9 @@ describe('the `ui.control` handler, inside a room turn', () => {
       action: 'open_canvas',
       content: { type: 'json', data: {}, title: 'notes' },
     });
-    const state = (await getUiState(withInnerReads({ sessionId: SESSION }))) as Record<
-      string,
-      unknown
-    >;
+    const state = (await getUiState(
+      withInnerReads({ sessionId: SESSION, identity: ANA_IDENTITY })
+    )) as Record<string, unknown>;
     expect(state).toMatchObject({
       surface: 'room',
       roomId,
@@ -195,10 +196,9 @@ describe('the `ui.control` handler, inside a room turn', () => {
       action: 'open_canvas',
       content: { type: 'json', data: {}, title: 'notes' },
     });
-    const roomState = (await getUiState(withInnerReads({ sessionId: SESSION }))) as Record<
-      string,
-      unknown
-    >;
+    const roomState = (await getUiState(
+      withInnerReads({ sessionId: SESSION, identity: ANA_IDENTITY })
+    )) as Record<string, unknown>;
 
     // The session arm, over the same registered writer the harness stood up.
     const canvas = peekCanvasService();

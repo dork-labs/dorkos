@@ -5,20 +5,22 @@
  * the tools port.
  *
  * It reads one room's shared table: its documents, its live readers, and the
- * last document this turn's author put there. The room and the author are the
- * ones the room turn's runner recorded, which the outer handler read off its
- * turn facts; no agent argument reaches this input.
+ * last document the caller put there. The room is an input (the outer handler
+ * reads it off the turn the runner recorded); **the author never is**: it is the
+ * outer caller's own verified agent identity, carried on the inner call's
+ * context, and the room is read only when that author is on its roster in the
+ * home's membership record ({@link ./seat-room-caller}).
  *
  * @module services/rooms/seat/room-canvas-state-capability
  */
 import { z } from 'zod';
 import {
-  CapabilityToolError,
   defineCapability,
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import { logger } from '../../../lib/logger.js';
 import { getRoomService } from '../index.js';
+import { requireSeatRoomMember, refuseOutsideSubCall } from './seat-room-caller.js';
 
 /** The internal capability's id. */
 export const READ_ROOM_CANVAS_STATE = 'rooms.read_room_canvas_state';
@@ -43,16 +45,21 @@ export type RoomCanvasStateRead =
     };
 
 /**
- * Read one room's shared table. A rooms subsystem this process never stood up
- * degrades to `unreachable`, which the outer tool turns into a sentence.
+ * Read one room's shared table for a member of it. A rooms subsystem this
+ * process never stood up degrades to `unreachable`, which the outer tool turns
+ * into a sentence.
  *
  * @param roomId - The room the turn is answering in.
- * @param authorId - The turn's author, as the runner resolved it.
+ * @param context - The inner call's context, whose identity names the author.
+ * @throws {CapabilityToolError} `ROOM_NOT_FOUND` when the caller is not a member.
  */
-function readRoomCanvasState(roomId: string, authorId: string): RoomCanvasStateRead {
-  let canvas;
+function readRoomCanvasState(
+  roomId: string,
+  context: Parameters<typeof requireSeatRoomMember>[2]
+): RoomCanvasStateRead {
+  let rooms;
   try {
-    canvas = getRoomService().canvas;
+    rooms = getRoomService();
   } catch (err) {
     logger.warn('[canvas] a room’s table could not be read for get_ui_state', {
       roomId,
@@ -60,6 +67,8 @@ function readRoomCanvasState(roomId: string, authorId: string): RoomCanvasStateR
     });
     return { kind: 'unreachable' };
   }
+  const authorId = requireSeatRoomMember(rooms, roomId, context);
+  const canvas = rooms.canvas;
   const documents = canvas.list(roomId);
   return {
     kind: 'state',
@@ -84,18 +93,13 @@ const readRoomCanvasStateCapability = defineCapability({
   tier: 'observe',
   area: null,
   areaNote: "the agent's own window seat, read for get_ui_state",
-  input: z.object({ roomId: z.string().min(1), authorId: z.string().min(1) }),
+  // No author field: an `authorId` a caller sends is stripped by the parse and never read.
+  input: z.object({ roomId: z.string().min(1) }),
   output: z.unknown(),
   surfaces: {},
   invoke: async (_deps, input, context) => {
-    // Only the tools port sets `subCallOf`; no surface copies it from a request (§5.11).
-    if (context.subCallOf === undefined) {
-      throw new CapabilityToolError({
-        code: 'INTERNAL_CAPABILITY',
-        error: `${READ_ROOM_CANVAS_STATE} is reached only from inside another DorkOS tool.`,
-      });
-    }
-    return readRoomCanvasState(input.roomId, input.authorId);
+    refuseOutsideSubCall(READ_ROOM_CANVAS_STATE, context);
+    return readRoomCanvasState(input.roomId, context);
   },
 });
 

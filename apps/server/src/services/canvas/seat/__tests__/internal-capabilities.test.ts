@@ -41,7 +41,7 @@ describe('internal capabilities', () => {
     const inputs: Record<string, unknown> = {
       'canvas.read_session_document': { documentId: 'doc-demo' },
       'canvas.read_session_state': {},
-      'rooms.read_room_canvas_state': { roomId: 'room-demo', authorId: 'author-demo' },
+      'rooms.read_room_canvas_state': { roomId: 'room-demo' },
     };
     for (const id of INTERNAL_CAPABILITY_IDS) {
       const capability = registry.get(id)!;
