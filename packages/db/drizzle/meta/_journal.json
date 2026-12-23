@@ -1807,13 +1807,6 @@
       "when": 1798008738808,
       "tag": "20261223065218_dor5171_kept_beat_fires",
       "breakpoints": true
-    },
-    {
-      "idx": 258,
-      "version": "6",
-      "when": 1798026595549,
-      "tag": "20261223114955_dor5311_connector_event_app_routes",
-      "breakpoints": true
     }
   ]
 }
