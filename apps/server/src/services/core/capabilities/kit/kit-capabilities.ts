@@ -88,23 +88,30 @@ function resultOf(outcome: KitOutcome): unknown {
 }
 
 /** The bag's runner, or a boot-time wiring error. */
-function runnerOf(deps: CapabilityDeps): KitRunner {
-  if (!deps.kit) throw new Error('A kit capability was invoked without a kit runner in the bag.');
-  return deps.kit.runner;
+function runnerOf(deps: CapabilityDeps, fallback?: KitRunner): KitRunner {
+  const runner = deps.kit?.runner ?? fallback;
+  if (!runner) throw new Error('A kit capability was invoked without a kit runner in the bag.');
+  return runner;
 }
 
 /**
  * A kit tool as a capability of the home's registry.
  *
  * @param tool - The kit tool.
+ * @param fallback - The runner to use when the bag has none (see {@link kitDomain}).
  */
-export function kitCapability(tool: KitToolDefinition): CapabilityDefinition {
+export function kitCapability(tool: KitToolDefinition, fallback?: KitRunner): CapabilityDefinition {
   const { run: _run, assertDeps: _assertDeps, ...listing } = tool;
   return {
     ...listing,
     invoke: async (deps, input, context) =>
       resultOf(
-        await runnerOf(deps).call(tool.id, input, kitCallContext(deps, context), context.signal)
+        await runnerOf(deps, fallback).call(
+          tool.id,
+          input,
+          kitCallContext(deps, context),
+          context.signal
+        )
       ),
   };
 }
@@ -115,13 +122,19 @@ export function kitCapability(tool: KitToolDefinition): CapabilityDefinition {
  *
  * @param name - The domain name, each tool's id prefix.
  * @param tools - The kit tools.
+ * @param fallback - For a domain listed on every registry (one that needs no
+ *   service, like `instructions`): the runner used when the bag carries none.
  */
-export function kitDomain(name: string, tools: readonly KitToolDefinition[]): CapabilityDomain {
+export function kitDomain(
+  name: string,
+  tools: readonly KitToolDefinition[],
+  fallback?: KitRunner
+): CapabilityDomain {
   return {
     name,
-    capabilities: tools.map(kitCapability),
+    capabilities: tools.map((tool) => kitCapability(tool, fallback)),
     assertDeps(deps) {
-      const runner = runnerOf(deps);
+      const runner = runnerOf(deps, fallback);
       const missing = tools.find((tool) => !runner.runs(tool.id));
       if (missing) throw new Error(`The kit runner does not run "${missing.id}".`);
     },

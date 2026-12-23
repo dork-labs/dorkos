@@ -13,6 +13,7 @@ import type { CapabilityDeps } from '../../../services/core/capabilities/capabil
 import { runtimeRegistry } from '../../../services/core/runtime-registry.js';
 import { AgentCompactionService } from '../../../services/session/agent-compaction/agent-compaction-service.js';
 import { compactionKitTool } from '../../../services/session/agent-compaction/compaction-capabilities.js';
+import { agentInstructionsKitTool } from '../../../services/runtimes/context-preview/instructions-capability.js';
 
 /**
  * The capability bag's kit entry for this process.
@@ -20,7 +21,7 @@ import { compactionKitTool } from '../../../services/session/agent-compaction/co
  * @param meshCore - The agent registry, read per call.
  */
 export function kitDepsFor(meshCore: () => MeshCore | undefined): Pick<CapabilityDeps, 'kit'> {
-  const runner = createInProcessKitRunner([compactionKitTool], {
+  const runner = createInProcessKitRunner([compactionKitTool, agentInstructionsKitTool], {
     logger,
     sessionCompactionDeps: {
       compaction: new AgentCompactionService({

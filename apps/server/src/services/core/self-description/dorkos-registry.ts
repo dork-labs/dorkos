@@ -120,7 +120,7 @@ import { chatWindowDomain } from '../runtime-doors/chat-window-capabilities.js';
 import { filesDomain } from '../directory/file-capabilities.js';
 import { uiDomain } from '../../session/browser-seat/ui-capabilities.js';
 import { capabilitiesDomain } from './capabilities-domain.js';
-import { instructionsDomain } from '../../runtimes/context-preview/instructions-capability.js';
+import { agentInstructionsKitTool } from '../../runtimes/context-preview/instructions-capability.js';
 import { permissionsDomain } from '../permissions/permission-capabilities.js';
 import { permissionViewsDomain } from '../permissions/agent-permission-views.js';
 import { auditDomain, readerFor } from '../../record/audit/audit-capabilities.js';
@@ -136,7 +136,10 @@ import { createLocalBrowserDomain } from '../../session/local-browser/capabiliti
 import { directoryDomain } from '../directory/directory-capabilities.js';
 import { createDocumentsDomain } from '../../docs/doors/doc-link-capabilities.js';
 import { docReads } from '../../docs/doc-reads.js';
-import { diffDomain } from '../../diff/diff-capabilities.js';
+import { diffKitTools } from '../../diff/diff-capabilities.js';
+import { kitHomeDomain } from '../capabilities/kit/kit-home-capabilities.js';
+import { createInProcessKitRunner } from '../capability-kit/capability-kit.js';
+import { chatReadCheck } from '../../record/audit/chat-read/chat-read-check.js';
 import { workspacesDomain } from '../../workspace/workspace-capabilities.js';
 import { templatesDomain } from '../agent-templates/template-catalog.js';
 import { homeSkillDomain } from '../runtime-doors/home-skill-capability.js';
@@ -149,6 +152,19 @@ import { createRemoteAccessReadDomain } from '../remote/reads/remote-access-repo
 
 /** `compact_my_session`, a computer tools kit tool, listed where a kit runner runs it (§5.9). */
 const sessionDomain = kitDomain('session', [compactionKitTool]);
+/** `agent_instructions`, a kit tool: it reads this computer's runtimes, and needs no service. */
+const instructionsRunner = createInProcessKitRunner([agentInstructionsKitTool], {
+  logger: noopLogger,
+});
+const instructionsDomain = kitDomain(
+  'instructions',
+  [agentInstructionsKitTool],
+  instructionsRunner
+);
+/** The diff review: kit tools run on the home only, after its chat check (ruling 3a). */
+export const diffDomain = kitHomeDomain('diff', diffKitTools, {
+  check: chatReadCheck('DIFF_SESSION_NOT_FOUND'),
+});
 
 /**
  * The chat family with a person's "Stop all background work" beside

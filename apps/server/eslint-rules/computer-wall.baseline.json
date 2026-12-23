@@ -92,7 +92,7 @@
       "tables": 0
     },
     "src/services/diff/diff-capabilities.ts": {
-      "space": 5,
+      "space": 1,
       "frontDoor": 0,
       "tables": 0
     },
@@ -357,11 +357,6 @@
       "tables": 0
     },
     "src/services/runtimes/connector-mcp/router.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/context-preview/instructions-capability.ts": {
       "space": 1,
       "frontDoor": 0,
       "tables": 0
