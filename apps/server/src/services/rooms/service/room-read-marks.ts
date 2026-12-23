@@ -15,6 +15,7 @@
  *
  * @module services/rooms/service/room-read-marks
  */
+import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import type { RoomEntry } from '@dorkos/shared/room-schemas';
 import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 import {
@@ -84,6 +85,17 @@ export function projectMemberMatches(
  */
 function markIfOutside(rooms: RoomService, caller: CallerTurn, read: readonly ReadMessage[]): void {
   if (read.length > 0) markCallerTurnWithSources(caller, roomReadSources(rooms, read), 'rooms');
+}
+
+/**
+ * Pass on to the caller's turn the sources of what a canvas read returned
+ * (`canvas/read-room-canvas.ts`, the room-read rule).
+ *
+ * @param caller - The verified call.
+ * @param sources - The sources of the documents it returned.
+ */
+export function markCanvasRead(caller: CallerTurn, sources: readonly ReadMarkSource[]): void {
+  markCallerTurnWithSources(caller, sources, 'rooms.read_canvas');
 }
 
 /** Whether any of these rooms has a member on a bridged chat, or one nobody can resolve. */
