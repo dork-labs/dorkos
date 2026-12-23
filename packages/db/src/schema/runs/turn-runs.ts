@@ -29,6 +29,7 @@ export const TURN_RUN_ENDINGS = [
   'refused',
   'shutdown',
   'process_died',
+  'lost_contact',
 ] as const;
 
 /** Why a queued run waits (§4.1). Mirrors `WaitReasonSchema`. */
@@ -40,6 +41,11 @@ export const TURN_RUN_WAIT_REASONS = [
   'held_after_restart',
   'source_deferred',
   'account_out',
+  'computer_not_ready',
+  'computer_away',
+  'computer_busy',
+  'moving',
+  'bound_elsewhere',
 ] as const;
 
 /** Who opened a run (§4.1). */

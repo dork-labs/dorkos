@@ -1821,6 +1821,13 @@
       "when": 1798034243581,
       "tag": "20261223135723_w10_rules_version",
       "breakpoints": true
+    },
+    {
+      "idx": 260,
+      "version": "6",
+      "when": 1798038863474,
+      "tag": "20261223151423_w15_remote_turns",
+      "breakpoints": true
     }
   ]
 }
