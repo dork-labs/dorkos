@@ -24,9 +24,9 @@ Read top to bottom. Stop early when there is nothing to do. Most beats should be
 - [ ] A lead or worker chat freed up? It takes `picked[0]` from `flow next --for-project <its project> --json`; if `picked` is empty, it readies what `makeReady` names or reports `held`. New leads start from `flow order --projects`: the top Started project with no lead. Never pick by hand (DOR-5064, `contributing/prioritization.md`, "How the order is computed").
 - [ ] Quote the work order in the report: the top five of `flow order -n 5 --json` with its `generatedAt` time, and whether `flow order --check-order` passed.
 - [ ] Room check (DOR-4466): did I post status or relay a lane in a room since the last sweep? Move that kind of update to a DM next time. Rooms get started, blocked on Dorian, or shipped.
-- [ ] My open PRs, and red required checks on `main`: re-arm once, rerun once, or fix.
+- [ ] Red required checks on `main`? Make sure whoever broke it is fixing it. Open PRs: the landing-prs skill.
 - [ ] A PR of mine merged or closed? Remove its lane's worktree, plus any Docker container or image the lane built (`docker ps -a`, `docker images`), unless it's running or another container still uses it (PM 11-12).
-- [ ] Any PR on `hold` for over 24h (`gh pr list --label hold`)? Send it to @dorkos-pm with a recommendation (ci.md "Merging", "Holds"). A hold must name a working owner and a time in its `hold:` comment; one that only waits on Security or design is retired: ask its owner to lift it. Never lift a hold you did not set.
+- [ ] Any PR on `hold` (`gh pr list --label hold`)? The landing-prs skill says who lifts it.
 - [ ] A lane posted a question meant for Cloud or Dorian? Make sure it reached them.
 
 ## Daily (morning)

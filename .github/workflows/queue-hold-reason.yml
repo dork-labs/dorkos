@@ -3,10 +3,10 @@ name: queue-hold-reason
 # Advisory, never required: a pull request carrying `hold` should also carry a
 # comment starting `hold:` that says why, and who lifts it.
 #
-# merge-tail and the arm script refuse a held PR and neither lifts `hold`, so a
-# hold with no reason names nobody to lift it. On 2026-11-20 a coordinator brief
-# told agents to open security-path PRs with `hold` while the arm script refused
-# it, and 19 PRs sat for 9 hours. scripts/open-pr.sh posts the reason itself
+# The required not-held check stops a held PR and nothing lifts `hold` by
+# itself, so a hold with no reason names nobody to lift it. On 2026-11-20 a
+# coordinator brief told agents to open security-path PRs with `hold` while the
+# arming of that time refused it, and 19 PRs sat for 9 hours. scripts/open-pr.sh posts the reason itself
 # (`--hold "<reason>"`), and .claude/hooks/pr-create-guard.mjs steers Claude
 # sessions to it; this check covers every other way a hold goes on, including
 # Codex and OpenCode agents, which run no Claude hooks. The decision is
@@ -22,7 +22,7 @@ name: queue-hold-reason
 #
 # No `concurrency:` group on purpose: `gh pr create --label a --label hold`
 # raises one `labeled` event per label at once, and a cancelled run is a
-# cancelled check, which merge-tail refuses to arm past.
+# cancelled check, and a cancelled check is not a pass.
 
 on:
   pull_request:

@@ -251,7 +251,7 @@ const UI_ACTION_CATALOG: Record<UiCommand['action'], UiActionEntry> = {
   browser_navigate: {
     args: '{ url: string }',
     sentence:
-      "Open a page in the workbench's embedded browser: a local dev server, a local HTML file in the working directory, or an external URL. Use it to show a live preview of something you built. It opens as a new browser document; a URL that is already open is just brought back to the front.",
+      "Open a page in the workbench's embedded browser: a local dev server, a local HTML file in the working directory, or an external URL. Use it to show a live preview of something you built. It opens as a new browser document; a URL that is already open is just brought back to the front. On a room's canvas, a local HTML file is copied into the room so every member sees it; keep it self-contained, since files beside it are not copied. Before opening an https page, DorkOS asks its site once whether it may be shown inside the app, and refuses one that says no.",
   },
   show_toast: {
     args: '{ message: string, level?: "success"|"error"|"info"|"warning", description?: string }',

@@ -37,10 +37,9 @@ name: check-harness-windows
 #     prefix are things only the operating system knows. `realpathSync.native` is
 #     asked on both sides for exactly that reason, and only here does that matter.
 #
-# ADVISORY TODAY. A red here does not block a merge — see NOT REQUIRED YET below
-# — but it does block `merge-tail.yml` from ARMING auto-merge, because
-# scripts/should-arm-automerge.sh requires every check settled green. That is the
-# same half-gate `lint` lived in until 2026-09-02 and `site-build` lives in now.
+# ADVISORY TODAY. A red here does not block a merge — see NOT REQUIRED YET below.
+# Auto-merge and the queue wait only on required checks, so it is a signal for
+# the PR's author, as `site-build` is.
 #
 # THE SCOPE DECISION IS INSIDE THE JOB, NOT A WORKFLOW-LEVEL `paths:` FILTER,
 # and that is the whole reason this workflow can ever be promoted. GitHub's

@@ -596,9 +596,14 @@ const MAX_REMEMBERED_PLACES = 10_000;
  * helper's report), which are watched for reads of outside text the same way (DOR-5747).
  *
  * @param runtime - The runtime to wrap.
+ * @param recordedAgentOf - The agent recorded for a session at launch, for a turn the runtime
+ *   starts on a session no sent turn here named a place for.
  * @returns A proxy over the runtime that watches its tool events.
  */
-export function recordToolUse(runtime: AgentRuntime): AgentRuntime {
+export function recordToolUse(
+  runtime: AgentRuntime,
+  recordedAgentOf?: (sessionId: string) => Promise<string | null | undefined>
+): AgentRuntime {
   // Where each session's latest sent turn stood, so a turn its agent starts later is recorded as,
   // and marked against, the same agent. Per wrapper: the registry wraps one per runtime type.
   // A turn under an id no sent turn used reads its folder from the runtime instead; the mark
@@ -623,6 +628,28 @@ export function recordToolUse(runtime: AgentRuntime): AgentRuntime {
       return place;
     }
   };
+  /**
+   * A turn the runtime started, watched where it stands. With no place remembered (an id no sent
+   * turn used, or one forgotten), the agent recorded for the session names it, so a mark it gets
+   * reaches callers that can name only the agent.
+   */
+  async function* ownTurn(
+    target: AgentRuntime,
+    sessionId: string,
+    events: AsyncIterable<StreamEvent>
+  ): AsyncGenerator<StreamEvent> {
+    let place = placeOf(target, sessionId);
+    // A folder that is already an agent's home names the agent itself.
+    if (!places.has(sessionId) && recordedAgentOf && !homeOf(resolveAgentHome(place.cwd))) {
+      try {
+        const forAgent = await recordedAgentOf(sessionId);
+        if (forAgent) place = { ...place, forAgent };
+      } catch {
+        // No recorded agent: the folder alone names it, as before.
+      }
+    }
+    yield* recordDuring(target, sessionId, place, events);
+  }
   return new Proxy(runtime, {
     get(target, prop) {
       if (prop === 'sendMessage') {
@@ -643,9 +670,7 @@ export function recordToolUse(runtime: AgentRuntime): AgentRuntime {
       if (prop === 'onRuntimeTurn' && typeof target.onRuntimeTurn === 'function') {
         const subscribe = target.onRuntimeTurn.bind(target);
         return (listener: (sessionId: string, events: AsyncIterable<StreamEvent>) => void) =>
-          subscribe((sessionId, events) =>
-            listener(sessionId, recordDuring(target, sessionId, placeOf(target, sessionId), events))
-          );
+          subscribe((sessionId, events) => listener(sessionId, ownTurn(target, sessionId, events)));
       }
       // The real target, not the proxy, so methods touching private fields resolve on their owner.
       const value = Reflect.get(target, prop, target);

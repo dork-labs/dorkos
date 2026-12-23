@@ -26,7 +26,6 @@
  */
 import { documentFrontDoorStepUps } from './auth/step-up/front-door-openapi.js';
 import { registerSessionApprovalOpenApi } from '../session/asks/session-approval-openapi.js';
-import { ChatActivityResponseSchema } from '@dorkos/shared/chat-messages';
 import { CreateAgentOptionsSchema } from '@dorkos/shared/mesh-schemas';
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { env } from '../../env.js';
@@ -1039,25 +1038,8 @@ registry.registerPath({
 // `POST /api/sessions/{sessionId}/stream-health` is `sessions.report_stream_health`, described
 // by the mount (DOR-4978).
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/sessions/{sessionId}/chat-messages',
-  tags: ['Sessions'],
-  summary: 'What a chat sent other chats, and who stopped it',
-  description:
-    'The messages this chat sent other chats with `chat_send` or `session_start`, with ' +
-    'where each one is now (queued, working, delivered, replied, failed), and the times ' +
-    'another chat stopped this one with `chat_stop`. The app re-reads it whenever the ' +
-    "session's event stream carries a `chat_activity` event.",
-  request: { params: z.object({ sessionId: z.string().uuid() }) },
-  responses: {
-    200: {
-      description: "The chat's messaging",
-      content: { 'application/json': { schema: ChatActivityResponseSchema } },
-    },
-    400: problemResponse('Invalid session id'),
-  },
-});
+// `GET /api/sessions/{sessionId}/chat-messages` is `sessions.get_chat_activity`, described by
+// the mount (DOR-4978).
 
 registry.registerPath({
   method: 'patch',
