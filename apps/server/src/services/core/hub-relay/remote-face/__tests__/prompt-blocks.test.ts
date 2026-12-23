@@ -47,7 +47,7 @@ describe('buildPromptBlocks', () => {
       buildPromptBlocks(facts, {
         request: { agentId: AGENT, docEvents },
         computerId: 'computer-1',
-        placedOn: 'computer-1',
+        placement: () => 'computer-1',
         agentHome: HOME,
         task,
       })
@@ -65,7 +65,7 @@ describe('buildPromptBlocks', () => {
       const blocks = await buildPromptBlocks(facts, {
         request: { agentId: AGENT },
         computerId: 'computer-1',
-        placedOn,
+        placement: () => placedOn,
         agentHome: HOME,
       });
       expect(blocks).toEqual({ unmarkedTurnClause: 'carries no outsider mark' });
@@ -81,7 +81,7 @@ describe('buildPromptBlocks', () => {
     const blocks = await buildPromptBlocks(facts, {
       request: { agentId: AGENT },
       computerId: 'computer-1',
-      placedOn: 'computer-1',
+      placement: () => 'computer-1',
       agentHome: HOME,
     });
     expect(blocks.memory).toEqual({

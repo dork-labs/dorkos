@@ -9,8 +9,9 @@
  * them). Nothing here renders a block a second way.
  *
  * **The agent's memory goes only to the computer the agent is placed on.**
- * For any other computer the memory is never read, and the start carries
- * none.
+ * The placement is the home's own record, read here, when the start is sent;
+ * nothing the computer reports is an input. For any other computer the memory
+ * is never read, and the start carries none.
  *
  * @module services/core/hub-relay/remote-face/prompt-blocks
  */
@@ -32,8 +33,8 @@ export interface PromptBlocksFor {
   readonly request: Pick<TurnStartRequest, 'agentId' | 'docEvents'>;
   /** The computer the start goes to. */
   readonly computerId: string;
-  /** The computer the agent is placed on, or `null` when none. */
-  readonly placedOn: string | null;
+  /** The home's record of where an agent is placed, read when the start is sent; `null` for none. */
+  readonly placement: (agentId: string) => string | null;
   /** The agent's home on this home, which its memory is read under. */
   readonly agentHome?: AgentHome;
   /** The task and its run, for a task's turn. */
@@ -61,7 +62,7 @@ export async function buildPromptBlocks(
 ): Promise<TurnPromptBlocks> {
   const blocks: TurnPromptBlocks = { unmarkedTurnClause: facts.unmarkedTurnClause() };
   const agentId = turn.request.agentId;
-  const placedHere = agentId !== undefined && turn.placedOn === turn.computerId;
+  const placedHere = agentId !== undefined && turn.placement(agentId) === turn.computerId;
   if (placedHere && turn.agentHome !== undefined) {
     const home = turn.agentHome;
     // As a Mac's turn reads them: a notes line that cannot be listed is none,

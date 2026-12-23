@@ -3,14 +3,17 @@
  * W15): the computer face for one linked computer, over its channel. The
  * `start_turn` handler asks it, as it asks this Mac's own face.
  *
- * - **`start`** sends the run's rules copy first (`rules.put`, through the
+ * - **`start`** builds the run's prompt blocks at send time (the home's
+ *   placement is read then, `prompt-blocks.ts`), then sends the run's rules copy first (`rules.put`, through the
  *   home's `HomeRules`) and waits for its acknowledgement, then the whole
  *   `turn.start`. It answers the computer's answer; `not_sent` when nothing
  *   of the start left (the computer is away, the copy was not acknowledged,
  *   the start does not fit, or the feature is not agreed); and `no_answer`
  *   when the start may have reached the computer but no answer came. After
  *   `no_answer` the handler writes nothing and waits for the computer's
- *   status: it never cancels a run that may be running (§5.2 item 5).
+ *   status: it never cancels a run that may be running (§5.2 item 5). A
+ *   start sent again for the same run carries the blocks it first carried:
+ *   a placement change during a turn sends nothing new for that turn.
  * - **`holds`** is answered on the home: from the start's send until the
  *   run's `ended` fact, or its decision after lost contact or a new boot
  *   ({@link RemoteComputerFace.release}).
@@ -28,6 +31,7 @@ import type { RelayError } from '@dorkos/shared/session-relay';
 import {
   encodeTurnStartFrame,
   parseTurnStartAnswer,
+  type TurnPromptBlocks,
   type TurnStartRun,
 } from '@dorkos/shared/wire/turns';
 import type { ComputerReportRuns } from '../computer-status/computer-reports.js';
@@ -57,13 +61,14 @@ export interface RemoteFaceDeps {
 }
 
 /**
- * What a remote start sends: the request, the run's prompt switches and text
- * blocks (`prompt-blocks.ts` builds them), and its copy's fields.
+ * What a remote start sends: the request, the run's prompt switches, how to
+ * build its text blocks at send time (`buildPromptBlocks`), and its copy's
+ * fields.
  */
 export interface RemoteStart {
   readonly request: TurnStartRequest;
   readonly promptFacts: TurnStartRun['promptFacts'];
-  readonly blocks: TurnStartRun['blocks'];
+  readonly blocks: () => Promise<TurnPromptBlocks>;
   readonly copy: RulesCopyRun;
 }
 
@@ -74,6 +79,8 @@ const START_FEATURES = ['turn.start', 'turn.start.run'] as const;
 export class RemoteComputerFace {
   /** Each run whose start left the home, by the boot it was sent to (`null`: none heard yet). */
   private readonly sent = new Map<string, string | null>();
+  /** The blocks each sent run's start carried, so a start sent again carries the same. */
+  private readonly sentBlocks = new Map<string, TurnPromptBlocks>();
 
   /**
    * Build one computer's face.
@@ -88,11 +95,13 @@ export class RemoteComputerFace {
    * @param start - The run's request, prompt facts and copy fields.
    */
   async start(start: RemoteStart): Promise<RemoteStartOutcome> {
+    const runId = start.request.runId;
+    const blocks = this.sentBlocks.get(runId) ?? (await start.blocks());
     const request: TurnStartRun = {
       op: 'turn.start',
       run: start.request,
       promptFacts: start.promptFacts,
-      blocks: start.blocks,
+      blocks,
     };
     // Checked before anything is sent: a start that cannot be encoded never leaves.
     if (encodeTurnStartFrame('0', request) === null) return notSent('too_large');
@@ -100,7 +109,8 @@ export class RemoteComputerFace {
     if (channel === null) return notSent('computer_away');
     const put = await this.deps.rules.putRules(channel, start.copy);
     if (!put.ok) return notSent('rules_refused', put);
-    this.sent.set(start.request.runId, this.deps.latest()?.bootId ?? null);
+    this.sent.set(runId, this.deps.latest()?.bootId ?? null);
+    this.sentBlocks.set(runId, blocks);
     const answer = await channel.sendControl(
       START_FEATURES,
       (id) => encodeTurnStartFrame(id, request),
@@ -108,7 +118,7 @@ export class RemoteComputerFace {
     );
     if (answer.ok) return { kind: 'answered', answer: answer.body as TurnStartAnswer };
     if (answer.error.code === 'needs_update') {
-      this.sent.delete(start.request.runId);
+      this.release(runId);
       return notSent('needs_update');
     }
     return { kind: 'no_answer', error: answer.error };
@@ -156,6 +166,7 @@ export class RemoteComputerFace {
    */
   release(runId: string): void {
     this.sent.delete(runId);
+    this.sentBlocks.delete(runId);
   }
 }
 
