@@ -10,10 +10,12 @@
  */
 import type {
   AgentLevelResponse,
+  AnswerOwnerMadeMovedBody,
   AgentOutsideTextChangeResponse,
   AgentOutsideTextResponse,
   AnswerOwnerMadePromptBody,
   OwnerMadeListResponse,
+  OwnerMadeMovedResponse,
   OwnerMadeWriteResponse,
   SetOwnerMadeBody,
   AgentPermissionsResponse,
@@ -161,6 +163,12 @@ export function createPermissionMethods(baseUrl: string) {
       return (await api.call('permissions.answer_owner_made', {
         body,
       })) as OwnerMadeWriteResponse;
+    },
+
+    async answerOwnerMadeMoved(body: AnswerOwnerMadeMovedBody): Promise<OwnerMadeMovedResponse> {
+      return (await api.call('permissions.answer_owner_made_moved', {
+        body,
+      })) as OwnerMadeMovedResponse;
     },
   };
 }

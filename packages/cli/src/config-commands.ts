@@ -2,7 +2,7 @@ import { childEnvironment } from '@dorkos/shared/child-environment';
 import { USER_CONFIG_DEFAULTS } from '@dorkos/shared/config-schema';
 import type { UserConfig } from '@dorkos/shared/config-schema';
 import { execFileSync } from 'child_process';
-import { USE_PERMISSIONS_API_CODE, writeOrExplain } from './config-write.js';
+import { runsInAgentShell, USE_PERMISSIONS_API_CODE, writeOrExplain } from './config-write.js';
 import type { CliConfigWriter } from './config-write.js';
 import { env } from './env.js';
 
@@ -290,10 +290,20 @@ export function handleConfigList(store: ConfigStore): void {
  * `contributing/configuration.md` lists it among the writers that still leave no
  * line, with this reasoning, so nobody reads the silence as an oversight.
  *
+ * A one-section reset is literal, though: it keeps no protection a person
+ * moved. So in an agent's shell a reset that reaches `runtimes` is refused
+ * (DOR-5752): it would put back a chat cap or load limit a person lowered.
+ *
  * @param store - Config storage instance
  * @param key - Optional specific key to reset; omit to reset all
  */
 export function handleConfigReset(store: ConfigStore, key?: string): void {
+  if (key && runsInAgentShell() && (key === 'runtimes' || key.startsWith('runtimes.'))) {
+    console.error(
+      `An agent can't reset ${key}: it could raise a limit a person lowered. Ask the person to do it.`
+    );
+    process.exit(1);
+  }
   if (key) {
     store.reset(key);
     const defaultVal = getDefault(key);

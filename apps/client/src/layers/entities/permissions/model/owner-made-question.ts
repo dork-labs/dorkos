@@ -25,3 +25,14 @@ export function isOwnerMadeUndecided(agent: OwnerMadeAgent): boolean {
 export function isOwnerMadeQuestionOpen(list: OwnerMadeListResponse | undefined): boolean {
   return Boolean(list?.askPerson) && (list?.agents.some(isOwnerMadeUndecided) ?? false);
 }
+
+/**
+ * The marked agents that moved and that the person hasn't left as they are
+ * since: one Inbox notice says so, whether the one-time question was answered
+ * or not. Never an agent nobody marked, or one a person unmarked.
+ *
+ * @param list - The "Agents you made" list, if read.
+ */
+export function ownerMadeMovedAgents(list: OwnerMadeListResponse | undefined): OwnerMadeAgent[] {
+  return list?.agents.filter((agent) => agent.movedNotice) ?? [];
+}

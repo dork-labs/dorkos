@@ -24,7 +24,7 @@ import { useOwnerMadeDialogStore } from '../model/owner-made-dialog-store';
  * @param props.onAnswer - Called as the dialog opens, to close the Inbox.
  */
 export function OwnerMadeQuestionItem({ open, onAnswer }: { open: boolean; onAnswer: () => void }) {
-  const setOpen = useOwnerMadeDialogStore((state) => state.setOpen);
+  const show = useOwnerMadeDialogStore((state) => state.show);
   const reduced = useReducedMotion();
   return (
     <AnimatePresence initial={false}>
@@ -44,7 +44,7 @@ export function OwnerMadeQuestionItem({ open, onAnswer }: { open: boolean; onAns
               onClick: () => {
                 onAnswer();
                 // The Inbox's own sheet closes first, so two sheets never stack on a phone.
-                window.setTimeout(() => setOpen(true), reduced ? 0 : INBOX_CLOSE_MS);
+                window.setTimeout(() => show('question'), reduced ? 0 : INBOX_CLOSE_MS);
               },
             }}
           />
@@ -54,8 +54,8 @@ export function OwnerMadeQuestionItem({ open, onAnswer }: { open: boolean; onAns
   );
 }
 
-/** How long the Inbox takes to close before the question opens. */
-const INBOX_CLOSE_MS = 300;
+/** How long the Inbox takes to close before the question, or the moved list, opens. */
+export const INBOX_CLOSE_MS = 300;
 
 /**
  * Put focus back on the Inbox button when the question closes (Save, Skip or
@@ -69,9 +69,20 @@ function focusInbox(event: Event): void {
   trigger.focus();
 }
 
-/** The question's dialog, mounted beside the Inbox so closing the Inbox keeps it. */
+/**
+ * The question's dialog, mounted beside the Inbox so closing the Inbox keeps
+ * it. It also lists the marked agents that moved, from that notice's Choose.
+ */
 export function OwnerMadeQuestionHost() {
   const open = useOwnerMadeDialogStore((state) => state.open);
+  const mode = useOwnerMadeDialogStore((state) => state.mode);
   const setOpen = useOwnerMadeDialogStore((state) => state.setOpen);
-  return <OwnerMadePromptDialog open={open} onOpenChange={setOpen} onCloseAutoFocus={focusInbox} />;
+  return (
+    <OwnerMadePromptDialog
+      open={open}
+      mode={mode}
+      onOpenChange={setOpen}
+      onCloseAutoFocus={focusInbox}
+    />
+  );
 }

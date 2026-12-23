@@ -12,8 +12,10 @@ import { describe, expect, it } from 'vitest';
 import { SLOT_WAIT_STATUS } from '@dorkos/shared/schemas';
 import type { TurnOrigin } from '@dorkos/shared/turn-port';
 import { admit, type AdmissionDeps } from '../admission.js';
-import { runTurnEvents, type RunTurnFace } from '../run-turn-stream.js';
+import { agentChatCapHolds, runTurnEvents, type RunTurnFace } from '../run-turn-stream.js';
 import type { RunStore, TurnRun } from '../run-store.js';
+import { StartTurns } from '../effects/start-turns.js';
+import type { EffectStore } from '../effects/effect-store.js';
 
 /** No limit is full; each case fills the one it is about. */
 const ROOMY: AdmissionDeps = {
@@ -68,6 +70,31 @@ describe('which full limit a waiting run names', () => {
   it('names nothing for a scheduled run the scheduler’s limit holds', async () => {
     const data = await firstWaitStatus({ kind: 'schedule' }, { scheduleFull: () => true }, true);
     expect(data).not.toHaveProperty('reason');
+  });
+
+  it('drops the note when a waiting run is cancelled and no stream watched it', () => {
+    // Purpose: fails if only a stream seeing the end cleared it, so each cancelled wait leaked.
+    const run = {
+      id: 'run-cancelled-while-waiting',
+      sessionId: 'chat-cancelled',
+      agentId: null,
+      chatSeq: 1,
+      notAfter: null,
+      status: 'queued',
+      origin: { kind: 'agent-launch' },
+    } as unknown as TurnRun & { origin: TurnOrigin };
+    admit(run, {}, { ...ROOMY, machineFull: () => true });
+    expect(agentChatCapHolds(run.id)).toBe(true);
+
+    const effects = { endStartOf: () => undefined, cutStartField: () => undefined };
+    const starts = new StartTurns(
+      {} as RunStore,
+      effects as unknown as EffectStore,
+      () => undefined,
+      () => 0
+    );
+    starts.onRunMoved({ ...run, status: 'cancelled', endingDetail: {} } as TurnRun, 'queued');
+    expect(agentChatCapHolds(run.id)).toBe(false);
   });
 
   it('names nothing for a new chat from the web its own limit holds', async () => {

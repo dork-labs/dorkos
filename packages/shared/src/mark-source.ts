@@ -10,8 +10,11 @@
  * @module shared/mark-source
  */
 
-/** The kinds of folder whose files hold outside text (`outside-file-places.ts`). */
-export type OutsideFilePlace = 'temp' | 'downloads' | 'room-attachments';
+/**
+ * The kinds of folder whose files hold outside text (`outside-file-places.ts`). `own-folder-in-temp`
+ * is the agent's own working folder when it sits under a temp folder, which reads as temp does.
+ */
+export type OutsideFilePlace = 'temp' | 'own-folder-in-temp' | 'downloads' | 'room-attachments';
 
 /**
  * Where a mid-turn read's outside text came from (DOR-4794). Kept in memory beside the read record,
