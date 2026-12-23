@@ -41,7 +41,7 @@ const TOOLKIT_NAME = /^[\w.-]{1,80}$/;
  *
  * @param typed - What the person typed.
  */
-export function normalizeHost(typed: string): string {
+function normalizeHost(typed: string): string {
   return typed
     .trim()
     .toLowerCase()
