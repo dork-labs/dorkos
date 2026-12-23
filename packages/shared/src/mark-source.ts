@@ -138,4 +138,9 @@ export interface ClearedReadOwed {
   since: number | undefined;
   /** The launcher's sources, as a read of its words passes them on; never empty. */
   sources: readonly ReadMarkSource[];
+  /**
+   * The Claude config folder the chat was launched on (its account's own `CLAUDE.md`, skills and
+   * plugins), when it runs on Claude Code; absent for another runtime.
+   */
+  claudeRoot?: string;
 }
