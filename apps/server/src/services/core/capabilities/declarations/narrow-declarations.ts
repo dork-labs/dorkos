@@ -50,6 +50,8 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['sessions.interrupt', 'lowers-power'],
   ['sessions.stop_task', 'lowers-power'],
   ['chat.stop_background_work', 'lowers-power'],
+  // Stopping a watch: nothing more can wake the chat (one-wake §8.1, DOR-3563).
+  ['wakes.cancel', 'lowers-power'],
   // The owner's connection writes that only take power away (DOR-4977, Security t2d 12-04).
   ['connectors.leave_agent_out', 'lowers-power'],
   ['connectors.stop_every_agent_share', 'lowers-power'],

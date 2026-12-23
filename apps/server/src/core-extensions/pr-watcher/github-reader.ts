@@ -5,6 +5,7 @@
  */
 import type { ExtensionConnectionsApi } from '@dorkos/extension-api/server';
 import {
+  REVIEWS_PER_PAGE,
   WatchReadError,
   type CheckRunSnapshot,
   type CommentSnapshot,
@@ -93,9 +94,9 @@ export function connectionReader(connections: ExtensionConnectionsApi): GitHubRe
         conclusion: typeof r.conclusion === 'string' ? r.conclusion : null,
       }));
     },
-    async reviews(ref): Promise<ReviewSnapshot[]> {
+    async reviews(ref, page): Promise<ReviewSnapshot[]> {
       const list = unwrap(
-        await read(OPS.reviews, { ...base(ref), pull_number: ref.number, per_page: 100 })
+        await read(OPS.reviews, { ...base(ref), pull_number: ref.number, per_page: REVIEWS_PER_PAGE, page })
       ) as Raw[];
       return (Array.isArray(list) ? list : []).map((r) => ({
         id: Number(r.id),

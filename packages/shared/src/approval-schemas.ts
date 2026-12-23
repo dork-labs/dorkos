@@ -91,9 +91,17 @@ export const APPROVAL_SUBJECT_PLACE_MAX_LENGTH = 160;
  * not a subject kind: it needs the app, the account, the action and its
  * arguments, which {@link ApprovalServiceActionSchema} carries instead. A published
  * page has no resolver: the page capabilities name it themselves
- * (`describeApprovalSubject`), by its title on DorkOS Publish.
+ * (`describeApprovalSubject`), by its title on DorkOS Publish. Neither has a
+ * watch (`wake`): `wakes.cancel` names it itself, by the label it was saved with.
  */
-export const APPROVAL_SUBJECT_KINDS = ['agent', 'task', 'room', 'agent_request', 'page'] as const;
+export const APPROVAL_SUBJECT_KINDS = [
+  'agent',
+  'task',
+  'room',
+  'agent_request',
+  'page',
+  'wake',
+] as const;
 
 /** What kind of thing an approval acts on. */
 export type ApprovalSubjectKind = (typeof APPROVAL_SUBJECT_KINDS)[number];

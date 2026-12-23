@@ -139,10 +139,7 @@ const EXCEPTIONS: Record<string, string> = {
   'extensions PUT /:id/settings/:key':
     'An extension’s own non-secret settings; its secrets are held separately.',
   'extensions DELETE /:id/settings/:key': 'Removes an extension’s setting.',
-  'relay-adapters POST /adapters/reloads':
-    'Re-reads the chat connections a person already saved; adds none.',
   'extensions DELETE /:id/enabled': 'Turns an extension off.',
-  'relay-adapters DELETE /adapters/:id/enabled': 'Turns a chat connection off.',
   'relay-adapters POST /bindings/:id/tests': 'Sends a test message on a saved chat route.',
 };
 const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {

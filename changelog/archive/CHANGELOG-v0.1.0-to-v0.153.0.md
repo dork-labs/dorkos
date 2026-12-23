@@ -1,7 +1,37 @@
-# Changelog archive: v0.1.0 – v0.152.0
+# Changelog archive: v0.1.0 – v0.153.0
 
 Released versions aged out of the top-level [CHANGELOG.md](../../CHANGELOG.md).
 See [changelog/README.md](../README.md) for the fragment workflow.
+
+## [0.153.0] - 2026-12-12
+
+### Added
+
+- See the pages you published, in one list. Each shows its address, who can open it, its version and when it last changed. Open one, take it down, or update it from the same files while only you can open it. It's an experiment, off by default: turn on **Published pages** in Settings → Advanced → Experiments. (DOR-5302)
+- Coming soon: share a published page with a password, from the Published pages list. **Share** turns a password on and shows it once to copy. **New password** replaces it. **Stop sharing** makes the page yours alone again. Agents can share too, but never see a password, and an agent whose chat read words from outside your team asks you first. It's part of the Published pages experiment, off by default, and works only once DorkOS Publish turns sharing on, which it hasn't yet. (DOR-5302)
+
+### Changed
+
+- DorkOS's diagnostic reads (who is working, recent refusals, live chats, a room's conversations, one delivery's steps and the document metrics) now go through the same door as DorkOS's other reads. The addresses, the answers and who may read them stay the same.
+- The document metrics still answer only the owner, in the DorkOS app. When they refuse someone, the answer now says why, like other owner-only pages: an agent or a program gets `person_only`, a page from another site gets `origin_not_allowed`, and another signed-in person still gets `owner_only`. Before, every refusal said `owner_only`.
+- In the API document, these seven reads have new operation names: `debug.listDispatches` is now `debug.dispatches`, `debug.listRefusals` is `debug.refusals`, `debug.listPhantomCancellations` is `debug.phantom_cancellations`, `debug.getProjectors` is `debug.projectors`, `debug.getRoomsBindings` is `debug.room_bindings`, `debug.getRelayTraces` is `debug.relay_trace` and `debug.getDocChannels` is `debug.doc_channel_metrics`. A generated client needs regenerating.
+- Read agent turns in any OpenTelemetry tool with the current standard names. Runtime spans now carry `gen_ai.provider.name`, `gen_ai.operation.name`, `gen_ai.conversation.id`, and prompt cache counts. Thinking tokens moved to `gen_ai.usage.reasoning.output_tokens`. `gen_ai.system` still works for now and will be removed in a later release.
+- Reading where you left off in a thread, and listing the rooms a team member is in, now go through the same door as DorkOS's other reads. The addresses, the answers and who may read them stay the same.
+- In the API document, these two reads have new operation names: `readCursors.get` is now `read-cursors.get`, and `team.getRooms` is now `team.member_rooms`. A generated client needs regenerating.
+- Compacting a chat no longer sends a "finished" notification. (DOR-5152)
+- Reading which MCP servers an agent folder has, and copying a file or folder in the file browser, now go through the same door as DorkOS's other reads and file changes. Nothing changes for you: the addresses, the answers and who may use them are the same.
+- In the API document, two operations have new names: `mcpConfig.get` is now `mcp.config`, and `files.createCopies` is now `files.copy`. A generated client needs regenerating.
+- Reading one agent, its health, the agents it may reach, and the list of agent folders now go through the same door as DorkOS's other reads. Nothing changes for you: the addresses, the answers and who may read them are the same.
+- In the API document, these four reads have new operation names: `mesh.getAgents` is now `mesh.get_agent`, `mesh.getAgentsHealth` is now `mesh.agent_health`, `mesh.getAgentsAccess` is now `mesh.list_reachable_agents`, and `mesh.getAgentsPaths` is now `mesh.list_agent_paths`. A generated client needs regenerating.
+- On Claude Code, a helper an agent starts can keep using DorkOS tools for up to four hours after the agent's reply ends. Its DorkOS tools stop working sooner when you stop or pause the agent, lower its level, remove it from the room, archive the room, or move the chat. A helper also loses them as soon as the agent starts its next reply in that chat.
+- Adding and removing an agent template now go through the same door as DorkOS's other actions. The addresses, the answers and who may use them are the same. A template id longer than 64 characters is shortened, ending in "…", when an error message repeats it.
+- When a connected app sends your agent an event, the agent now sees its details too, such as a pull request's title and state, not just the event's headline.
+
+### Fixed
+
+- See the right totals for OpenCode turns in your own traces. A turn with several replies used to show only the last reply's cost and no output count. Your traces now match the turn usage DorkOS keeps.
+- If you turned on sharing AI usage counts with DorkOS, OpenCode turns now send their output count and the whole turn's cost, not just the last reply's. Nothing new is shared.
+- Linking from the command line (`dorkos cloud login`) now follows the same account-link choice as linking in the app. Before, the command line left usage unlinked unless you had turned linking on by hand.
 
 ## [0.152.0] - 2026-12-11
 
@@ -10125,6 +10155,7 @@ save also made DorkOS reload that file. Now it writes only when something actual
 - Keyboard shortcuts for navigation
 - Directory picker for working directory selection
 
+[0.153.0]: https://github.com/dork-labs/dorkos/compare/v0.152.0...v0.153.0
 [0.152.0]: https://github.com/dork-labs/dorkos/compare/v0.151.0...v0.152.0
 [0.151.0]: https://github.com/dork-labs/dorkos/compare/v0.150.0...v0.151.0
 [0.149.0]: https://github.com/dork-labs/dorkos/compare/v0.148.0...v0.149.0

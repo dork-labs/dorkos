@@ -105,6 +105,7 @@ import projectRoutes from '../routes/projects.js';
 import { createRuntimesRoutes } from '../routes/runtimes.js';
 import type { PushDoorDeps } from '../services/notifications/doors/push-door-capabilities.js';
 import { createRelayRoutes, type RelayRouteDeps } from '../routes/relay.js';
+import { withRelayPrechecks } from '../routes/relay-prechecks.js';
 import { relayWebhookBodyRule } from '../routes/relay-webhooks.js';
 import roomRoutes from '../routes/rooms.js';
 import { setHandleRenameActivity } from '../services/rooms/handles/rename-author-handle.js';
@@ -370,7 +371,8 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   app.use('/api/runtime-control/starts/*', leasePathOnly);
   const capabilityRoutes = mountedCapabilities();
   const registry = () => deps.capabilities;
-  const ports = withMarketplacePrecheck(deps.capabilityPorts, deps); // the marketplace-off 503 (DOR-4978)
+  // The Relay-off 404 and the marketplace-off 503 (DOR-4978).
+  const ports = withMarketplacePrecheck(withRelayPrechecks(deps.capabilityPorts, deps), deps);
   app.route('/', createCapabilityHttpRoutes({ registry, capabilities: capabilityRoutes, ports }));
   app.route('/api/health', createHealthRoutes(deps));
   app.route('/api/your-browser', createYourBrowserRoutes());

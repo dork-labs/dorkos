@@ -64,21 +64,30 @@ describe('listRunningChats', () => {
   });
   afterEach(() => resetSessionVisibility());
 
-  it('reports admission capacity and the all-live refusal without leaking private chat identities', async () => {
+  it('reports both real limits without leaking private chat identities', async () => {
     const capacity = {
       runtime: 'claude-code',
-      limit: 50,
-      records: 50,
-      live: 50,
-      available: 0,
-      message: 'All 50 chats are busy. Wait for one to finish, then try again.',
+      used: 12,
+      size: 12,
+      sizedBy: 'memory' as const,
+      setting: 'runtimes.claudeCode.maxWarmProcesses',
+      records: 60,
+      busyRecords: 60,
+      recordAlarmAt: 48,
+      likelyLeak: true,
     };
+    const agentChats = { used: 8, size: 8, setting: 'runtimes.maxAgentChats' as const };
     const result = await listRunningChats(
       ROSTER,
       AGENT_READER,
-      sources({ statuses: () => live('mine'), capacity: () => [capacity] })
+      sources({
+        statuses: () => live('mine'),
+        capacity: () => [capacity],
+        agentChats: () => agentChats,
+      })
     );
     expect(result.capacity).toEqual([capacity]);
+    expect(result.agentChats).toEqual(agentChats);
     expect(JSON.stringify(result.capacity)).not.toContain('mine');
     expect(result.agents.flatMap((agent) => agent.chats)).toEqual([]);
   });

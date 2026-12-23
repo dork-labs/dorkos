@@ -45,14 +45,18 @@ export interface TeamBoardCapacity {
   maxAgentChats: number | null;
   loadAverage: number | null;
   freeDiskBytes: number | null;
+  /** Claude programs running, their ceiling and where it came from. */
+  warmProcesses: { used: number; size: number; sizedBy: 'setting' | 'memory' } | null;
 }
 
 /** One figure in the top line. */
 export interface TeamBoardFigure {
-  key: 'chats' | 'load' | 'disk';
+  key: 'chats' | 'programs' | 'load' | 'disk';
   text: string;
   /** Past its limit: drawn amber, and `text` names the limit. */
   over: boolean;
+  /** Why the limit is that size, shown on hover. */
+  hint?: string;
 }
 
 /**
@@ -107,7 +111,7 @@ export function teamBoardFigures(
   runningChats: number,
   capacity: TeamBoardCapacity
 ): TeamBoardFigure[] {
-  const { maxAgentChats, loadAverage, freeDiskBytes } = capacity;
+  const { maxAgentChats, loadAverage, freeDiskBytes, warmProcesses } = capacity;
   const figures: TeamBoardFigure[] = [];
 
   if (maxAgentChats === null) {
@@ -115,7 +119,27 @@ export function teamBoardFigures(
   } else {
     const over = runningChats >= maxAgentChats;
     const count = `${runningChats} of ${maxAgentChats} chats running`;
-    figures.push({ key: 'chats', text: over ? `${count}, at the limit` : count, over });
+    figures.push({
+      key: 'chats',
+      text: over ? `${count}, at the limit` : count,
+      over,
+      hint: 'Set under Agent chats at once',
+    });
+  }
+
+  if (warmProcesses !== null) {
+    const { used, size, sizedBy } = warmProcesses;
+    const over = used >= size;
+    const count = `${used} of ${size} Claude programs`;
+    figures.push({
+      key: 'programs',
+      text: over ? `${count}, at the limit` : count,
+      over,
+      hint:
+        sizedBy === 'setting'
+          ? 'Set in your config file (maxWarmProcesses)'
+          : "Sized to this computer's memory",
+    });
   }
 
   if (loadAverage !== null) {

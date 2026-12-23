@@ -8,6 +8,14 @@
  * why instead of a bare "permission denied". It only ever refuses, never allows: an unheld turn,
  * a file outside every dev-linked folder, or any other tool gets no answer from it.
  *
+ * Held is read under every id the turn is known by, the one it launched with and the runtime's
+ * once known, so a mark recorded under either holds it. A turn held at launch keeps the folders
+ * linked then refused for the process's life, as its deny rules do; a folder linked since is
+ * refused while a turn is held.
+ *
+ * The hook covers file-tool writes into each linked folder's own paths, by every spelling it
+ * knows: as recorded, through its real path and through its slot.
+ *
  * @module services/runtimes/claude-code/tool-gate/dev-link-hook
  */
 import path from 'node:path';
@@ -19,9 +27,10 @@ import { isInsideAnyFolder } from '../folder-settings/agent-extensions-deny.js';
 import {
   devLinkFolderNames,
   devLinkReadOnlyMessage,
-  folderHold,
+  folderHoldOfTurn,
+  type FolderHold,
   openHomePath,
-  turnHoldsFolders,
+  type turnHoldsFolders,
 } from '../folder-settings/dev-link-deny.js';
 import { ownExtensionsMatcher } from './own-extensions-hook.js';
 
@@ -54,24 +63,38 @@ export function createDevLinkHook(
   recordRefusal?: FileRefusalRecorder
 ): HookCallback {
   const home = turn.agentHome ?? undefined;
-  const heldNow = (): boolean => {
+  /** What holds the turn now, under either id it is known by, or `'unreadable'`. */
+  const readHold = (): FolderHold | 'unreadable' | undefined => {
     try {
-      return turnHoldsFolders(session, session.sdkSessionId || turn.sessionId, home);
+      return folderHoldOfTurn(session, turn.sessionId, home);
     } catch {
-      // Unreadable: it is asked only for a write into a dev-linked folder, so refuse that one.
-      return true;
+      return 'unreadable';
     }
   };
+  /** What holds the turn now, for the audit line (DOR-5023). */
+  const holdNow = (): FolderHold | undefined => {
+    const hold = readHold();
+    return hold === 'unreadable' ? undefined : hold;
+  };
+  // Unreadable counts as held: it is asked only for a write into a dev-linked folder, so refuse it.
+  const heldNow = (): boolean => readHold() !== undefined;
   const heldAtLaunch = heldNow();
-  /** What holds the turn now, or held it at launch, for the audit line (DOR-5023). */
-  const holdNow = () => {
-    try {
-      return folderHold(session, session.sdkSessionId || turn.sessionId, home);
-    } catch {
-      return undefined;
-    }
-  };
   const launchHold = holdNow();
+  // The folders linked when a held launch began: the ones its deny rules name. Those rules
+  // normally keep the process from carrying an unheld turn (a changed rule set relaunches), so
+  // the launch's hold covers these for the process's life; a folder linked since is refused while
+  // a turn is held. When a rule could not be written the rule sets can match, and the launch's
+  // hold then refuses a little more. `undefined` when the links could not be read then: the
+  // launch's hold covers every folder.
+  const launchFolders: Promise<readonly string[] | undefined> = heldAtLaunch
+    ? turn.devLinkFolders().catch(() => undefined)
+    : Promise.resolve([]);
+  /** Whether the launch's hold covers `file`: a held launch, and a folder linked then. */
+  const launchHolds = async (file: string): Promise<boolean> => {
+    if (!heldAtLaunch) return false;
+    const atLaunch = await launchFolders;
+    return atLaunch === undefined || isInsideAnyFolder(file, atLaunch);
+  };
   return async (hookInput) => {
     if (hookInput.hook_event_name !== 'PreToolUse') return {};
     if (!isEditFamilyTool(hookInput.tool_name)) return {};
@@ -82,7 +105,7 @@ export function createDevLinkHook(
     const folders = await turn.devLinkFolders();
     const folder = folders.find((name) => isInsideAnyFolder(file, [name]));
     if (folder === undefined) return {};
-    if (!heldAtLaunch && !heldNow()) return {};
+    if (!heldNow() && !(await launchHolds(file))) return {};
     recordRefusal?.({
       toolName: hookInput.tool_name,
       toolUseId: hookInput.tool_use_id,
