@@ -28,8 +28,10 @@ import {
   PREVIEW_HEALTH_PATH,
   WORKBENCH_SANDBOX_EXTERNAL,
   WORKBENCH_SANDBOX_ISOLATED,
+  ROOM_PAGE_SANDBOX,
 } from '../lib/browser-url';
 import { probeDirect } from '../lib/probe-direct';
+import { checkRoomPage } from '../lib/room-page-check';
 
 /**
  * Why there is no frame, in enough detail to say something useful about it.
@@ -40,6 +42,8 @@ export type ResolveError =
   | { kind: 'no-session' }
   | { kind: 'unsupported' }
   | { kind: 'failed' }
+  | { kind: 'file-gone' }
+  | { kind: 'unreachable' }
   | { kind: 'no-upstream' }
   | { kind: 'tunnel' }
   | { kind: 'no-port' }
@@ -93,7 +97,10 @@ export interface UseResolvedFrame {
  * @param ownOrigins - The server's own other origins, from its config.
  */
 function withoutThisAppsOrigin(frame: ResolvedFrame, ownOrigins: readonly string[]): ResolvedFrame {
-  if (frame.sandbox === WORKBENCH_SANDBOX_ISOLATED) return frame;
+  // Both are already opaque-origin: neither carries `allow-same-origin`.
+  if (frame.sandbox === WORKBENCH_SANDBOX_ISOLATED || frame.sandbox === ROOM_PAGE_SANDBOX) {
+    return frame;
+  }
   if (!isThisAppsAddress(frame.src, window.location, ownOrigins)) return frame;
   return {
     src: frame.src,
@@ -262,6 +269,22 @@ export function useResolvedFrame({
         publishResolved({
           src: target.url,
           sandbox: WORKBENCH_SANDBOX_EXTERNAL,
+          previewOrigin: null,
+          bridgeEligibility: null,
+        });
+        return;
+      }
+      if (target.mode === 'room-page') {
+        const state = await checkRoomPage(target.url);
+        if (cancelled) return;
+        if (state === 'gone') return setResolveError({ kind: 'file-gone' });
+        if (state === 'unreachable') return setResolveError({ kind: 'unreachable' });
+        // The room's own copy, on this app's origin: opaque-origin sandbox, so
+        // the page never runs as the person looking at it. The server sends the
+        // same sandbox as a header, so opening the address directly is no wider.
+        publishResolved({
+          src: target.url,
+          sandbox: ROOM_PAGE_SANDBOX,
           previewOrigin: null,
           bridgeEligibility: null,
         });
