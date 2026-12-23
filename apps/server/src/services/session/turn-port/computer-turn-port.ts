@@ -92,7 +92,7 @@ import { chatMessageLaunchOf, type TodoLaunchReader } from './chat-message-launc
 import { protectedRuntimeMoved, protectedTurnOf } from './protected-start.js';
 import { markLaunchDead } from './protected-line.js';
 import { stopRunTurn } from './run-events.js';
-import type { AnswerRuntime } from '@dorkos/shared/turn-answer';
+import type { AnswerRuntime } from '../../../lib/computer/answer-at-runtime.js';
 import { answerRunTurnWith } from './intents/answer-run-turn.js';
 import { stopChatBackground } from './stop-background-work.js';
 import { launchReadsOf, watcherWakeRefusal, type LaunchRegistry } from './launch-reads.js';

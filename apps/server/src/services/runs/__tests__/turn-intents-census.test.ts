@@ -45,6 +45,8 @@ const TO_MOVE: Record<string, number> = {
 const COMPUTER_SIDE: Record<string, number> = {
   // The space face's fallback for a turn the port did not start (§3.6 item 3).
   'services/runs/intents/stop-chat-turn.ts': 1,
+  // The one mapping from an answer to a runtime's answer methods.
+  'lib/computer/answer-at-runtime.ts': 3,
   'services/session/turn-port/room-launch.ts': 1,
   'services/session/message-dispatcher/turn-deps.ts': 5,
   'services/session/runtime-turns/runtime-turn.ts': 1,

@@ -20,7 +20,8 @@
  *
  * @module services/runs/intents/answer-chat-turn
  */
-import { answerAtRuntime, type AnswerRuntime, type TurnAnswer } from '@dorkos/shared/turn-answer';
+import type { TurnAnswer } from '@dorkos/shared/turn-answer';
+import { answerAtRuntime, type AnswerRuntime } from '../../../lib/computer/answer-at-runtime.js';
 import { getRunRecord } from '../index.js';
 
 /**

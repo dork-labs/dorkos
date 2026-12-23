@@ -4,7 +4,7 @@
  * on, given to the runtime that turn runs on here. Kept beside
  * `computer-turn-port.ts` (which may not grow), in its own folder.
  *
- * The runtime is asked through `answerAtRuntime` (`@dorkos/shared/turn-answer`),
+ * The runtime is asked through `answerAtRuntime` (`lib/computer/answer-at-runtime.ts`),
  * which the space face's fallback for a turn the port did not start asks too,
  * so the mapping from an answer to the runtime's call is written once. Nothing
  * here checks who answered: every caller has already checked the person's
@@ -12,7 +12,8 @@
  *
  * @module services/session/turn-port/intents/answer-run-turn
  */
-import { answerAtRuntime, type AnswerRuntime, type TurnAnswer } from '@dorkos/shared/turn-answer';
+import type { TurnAnswer } from '@dorkos/shared/turn-answer';
+import { answerAtRuntime, type AnswerRuntime } from '../../../../lib/computer/answer-at-runtime.js';
 import { runTurnChatOf } from '../run-events.js';
 
 /**
