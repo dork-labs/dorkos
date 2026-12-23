@@ -23,7 +23,7 @@ import { buildRoomContext } from '../room-context.js';
 import { marksForShown } from '../limits/context-entries.js';
 import { env } from '../../../env.js';
 import { roomLaunchStepFor } from '../repo/room-launch-step.js';
-import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
+import type { ProtectedHandoffCarry } from '@dorkos/shared/turn-start-carries';
 import { pendingSeatLaunch, settleSeatLaunch } from './reseat.js';
 import type { TurnFailure } from '../turn-guards/turn-waits.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
@@ -34,24 +34,7 @@ import { refusePausedRoomTurn, pausedRefusalOf } from '../turn-guards/paused-tur
  * What a room hand-off's turn carries from the chat that wrote the draft (DOR-3397): the marks
  * that chat's turn held, so words a stranger reached are held the same way in the seat.
  */
-export interface AsideCarry {
-  /** Whether a stranger's words reached the chat the draft came from. */
-  externalAuthor: boolean;
-  /** The loosest level the seat's turn may run at, carrying the drafting chat's marks. */
-  permissionCeiling?: TurnPermissionCeiling;
-  /** Set when a teammate's words reached that chat. */
-  teammate?: true;
-  /**
-   * Set when that chat's turn carries a mark that holds (a network sign-in's, `marksHold`): the
-   * seat's turn is marked too, so it is refused a raise, and keeps its level (DOR-3561).
-   */
-  outsider?: true;
-  /**
-   * Set when that chat had read words from outside the team (`chatReadOutsideWords`, DOR-4029):
-   * the runner notes the seat's turn as one that read them, as it does a room turn answering one.
-   */
-  outsideWords?: true;
-}
+export type AsideCarry = ProtectedHandoffCarry;
 
 /** One aside: the agent, the room, the entry it is about, and what it is asked. */
 export interface AsideInput {

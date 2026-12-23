@@ -1,9 +1,15 @@
-/** First-turn evidence rides the existing runtime output watcher, never synthetic turn_start. */
+/**
+ * A spin-off's first-turn evidence rides the existing runtime output watcher, never a
+ * synthetic `turn_start`. The space side that waits for it hands in its observer
+ * (`@dorkos/shared/turn-start-hooks`, C19).
+ *
+ * @module services/session/launch/spin-off-turn-watch
+ */
 import type { StreamEvent } from '@dorkos/shared/types';
 import { isWaitingToStart } from '@dorkos/shared/run-time-limit';
-import type { SessionStateProjector } from '../../../session/session-state-projector.js';
-import { watchNotStarted, type WatchedTurn } from '../../../session/launch/turn-not-started.js';
-import { getSpinOffStartup } from './spin-off-startup.js';
+import { spinOffStartupObserver } from '@dorkos/shared/turn-start-hooks';
+import type { SessionStateProjector } from '../session-state-projector.js';
+import { watchNotStarted, type WatchedTurn } from './turn-not-started.js';
 
 /**
  * Keep refusal detection and startup proof on the same runtime stream, following its current id.
@@ -19,7 +25,7 @@ export function watchSpinOffTurn(
     let waiting = false;
     try {
       for await (const event of source) {
-        const startup = getSpinOffStartup();
+        const startup = spinOffStartupObserver();
         if (isWaitingToStart(event)) {
           startup?.waitingToStart(projector.sessionId);
           waiting = true;
@@ -32,12 +38,12 @@ export function watchSpinOffTurn(
     } finally {
       // A turn that ends, throws or is dropped mid-wait is out of line too: the
       // clock runs again, so a launch that never got a slot is still reported.
-      if (waiting) getSpinOffStartup()?.doneWaiting(projector.sessionId);
+      if (waiting) spinOffStartupObserver()?.doneWaiting(projector.sessionId);
     }
   }
   return watchNotStarted(
     tapped(),
-    () => getSpinOffStartup()?.started(projector.sessionId),
+    () => spinOffStartupObserver()?.started(projector.sessionId),
     onActed
   );
 }
