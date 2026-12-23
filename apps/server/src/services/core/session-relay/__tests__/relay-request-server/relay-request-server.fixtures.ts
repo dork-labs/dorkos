@@ -134,7 +134,7 @@ export function harness(
     recordAudit: (input) => {
       audits.push(input);
     },
-    owner: () => ({ accountId: 'acct-owner', kind: 'person', name: 'Ikechi' }),
+    owner: () => ({ accountId: 'acct-owner', kind: 'person', name: 'Dalton' }),
     approvalKeys: () => null,
     approvalPin: () => null,
     pendingApproval: () => null,

@@ -64,8 +64,8 @@ describe('an agent moving its own seat (byHand, byAgent)', () => {
   });
 
   it('never applies the 80% limit to a person', async () => {
-    expect(await at(10).m.byHand(SEAT, { by: 'Ikechi', hideAccounts: false })).toMatchObject({
-      reason: { kind: 'by-hand', by: 'Ikechi' },
+    expect(await at(10).m.byHand(SEAT, { by: 'Dalton', hideAccounts: false })).toMatchObject({
+      reason: { kind: 'by-hand', by: 'Dalton' },
     });
   });
 
@@ -92,7 +92,7 @@ describe('an agent moving its own seat (byHand, byAgent)', () => {
     const moved = { reason: { kind: 'by-hand', to: 'claude' } };
     const allowed = at(90, ranking, { mainForAgents: () => true });
     expect(await allowed.m.byHand(SEAT, AGENT)).toMatchObject(moved);
-    const person = { by: 'Ikechi', hideAccounts: false, accountId: 'claude' };
+    const person = { by: 'Dalton', hideAccounts: false, accountId: 'claude' };
     expect(await at(90, ranking).m.byHand(SEAT, person)).toMatchObject(moved);
   });
 
@@ -102,7 +102,7 @@ describe('an agent moving its own seat (byHand, byAgent)', () => {
     expect(await at(90, ranking).m.byHand(SEAT, { ...AGENT, accountId: 'claude-ab1' })).toBeNull();
     expect(
       await at(90, ranking).m.byHand(SEAT, {
-        by: 'Ikechi',
+        by: 'Dalton',
         hideAccounts: false,
         accountId: 'claude-ab1',
       })

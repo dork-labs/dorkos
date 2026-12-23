@@ -582,8 +582,7 @@ function requestsFor(route: string): [method: string, path: string][] {
     .split('/')
     .map((segment) => (segment.startsWith(':') ? 'p1' : segment === '*' ? 'x' : segment))
     .join('/');
-  const methods = method === 'ALL' ? WRITE_METHODS : [method];
-  return methods.map((m) => [m, concrete]);
+  return (method === 'ALL' ? WRITE_METHODS : [method]).map((m) => [m, concrete]);
 }
 
 const AS_AGENT = { host: '127.0.0.1:4242', 'x-dorkos-agent': 'agent-live' };

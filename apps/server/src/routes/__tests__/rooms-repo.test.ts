@@ -140,7 +140,7 @@ describe('POST /api/rooms/:id/repo', () => {
         getRoom: (roomId, viewer) => rooms.service.getRoom(roomId, viewer),
         isOwnerAuthor: (authorId) =>
           rooms.authors.isOwner(authorId, readOwnerAccount()?.id ?? null),
-        operatorGitName: () => 'Ikechi',
+        operatorGitName: () => 'Dalton',
         getAuthor: (authorId) => rooms.authors.getById(authorId),
         pinRoomMd: () => {},
         caps: () => ({ ...ROOM_REPO_CAP_DEFAULTS }),
@@ -365,7 +365,7 @@ describe('POST /api/rooms/:id/repo', () => {
       expect(created.status).toBe(201);
       const roomId = created.body.id as string;
       expect(await gitInRepo(['ls-files'], store, roomId)).toBe('ROOM.md');
-      expect(await gitInRepo(['log', '--format=%an'], store, roomId)).toBe('Ikechi');
+      expect(await gitInRepo(['log', '--format=%an'], store, roomId)).toBe('Dalton');
       // The button now has nothing to do.
       expect((await request(testServer).post(`/api/rooms/${roomId}/repo`)).status).toBe(409);
       // No "set up files" line in a room nobody has spoken in yet.
@@ -492,7 +492,7 @@ describe('the room repo routes', () => {
       enabled: () => filesOn,
       getRoom: (roomId, viewer) => rooms.service.getRoom(roomId, viewer),
       isOwnerAuthor: (authorId) => rooms.authors.isOwner(authorId, readOwnerAccount()?.id ?? null),
-      operatorGitName: () => 'Ikechi',
+      operatorGitName: () => 'Dalton',
       getAuthor: () => null,
       pinRoomMd: () => {},
       caps: () => ({ ...ROOM_REPO_CAP_DEFAULTS }),

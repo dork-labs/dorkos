@@ -20,7 +20,7 @@ import { resolveAgentVisual } from '@/layers/shared/lib';
 import { teamMemberFace } from '../lib/team-member-face';
 
 const SELF = MOCK_TEAM_ROSTER.find((member) => member.isSelf)!;
-const PHOTO = '/api/profile/avatar/person-ikechi?v=abc123';
+const PHOTO = '/api/profile/avatar/person-dalton?v=abc123';
 
 /** Every surface that draws a `TeamMember`'s disc, relative to `src/layers/`. */
 const ROSTER_SURFACES = [
@@ -50,7 +50,7 @@ describe('teamMemberFace', () => {
     // defeat the fallback ladder rather than feed it.
     const face = teamMemberFace(SELF);
     expect(face.imageUrl).toBeUndefined();
-    expect(face.fallback).toBe('I');
+    expect(face.fallback).toBe('D');
   });
 
   it('passes the kind through, so an agent still draws as an agent', () => {

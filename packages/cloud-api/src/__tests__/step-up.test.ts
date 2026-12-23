@@ -34,7 +34,7 @@ function approval(extra: Partial<Record<keyof StepUpStatementV1, unknown>> = {})
     t: 'dorkos.relay.approval.v1',
     challengeId: '01KJXYKJYW4N8QGQ5W4GB6YM9J',
     computerId: 'computer-1',
-    computerName: 'Ikechi’s MacBook',
+    computerName: 'Dalton’s MacBook',
     hubOrigin: 'https://hub.example.test',
     sessionId: '3f1c2b7a-8d4e-4f6a-9b0c-1d2e3f4a5b6c',
     toolCallId: 'toolu_01',

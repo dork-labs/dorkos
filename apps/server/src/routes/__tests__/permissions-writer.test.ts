@@ -8,7 +8,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const state = vi.hoisted(() => ({
-  account: { id: 'owner-1', email: 'ikechi@example.com', name: '' },
+  account: { id: 'owner-1', email: 'dalton@example.com', name: '' },
   displayName: null as string | null,
 }));
 
@@ -33,29 +33,29 @@ const SIGNED_IN = { userId: 'owner-1' } as Parameters<typeof writerForPosture>[1
 
 describe('writerForPosture labels the signed-in owner', () => {
   beforeEach(() => {
-    state.account = { id: 'owner-1', email: 'ikechi@example.com', name: '' };
+    state.account = { id: 'owner-1', email: 'dalton@example.com', name: '' };
     state.displayName = null;
   });
 
   it('uses the email when the account has no name and the profile has none', () => {
     expect(writerForPosture('signed-in-operator', SIGNED_IN).actorLabel).toBe(
-      'You (signed in as ikechi@example.com)'
+      'You (signed in as dalton@example.com)'
     );
   });
 
   it('prefers the profile name over an account name that is only the email', () => {
-    state.account.name = 'ikechi@example.com';
-    state.displayName = 'Ikechi';
+    state.account.name = 'dalton@example.com';
+    state.displayName = 'Dalton';
     expect(writerForPosture('signed-in-operator', SIGNED_IN).actorLabel).toBe(
-      'You (signed in as Ikechi)'
+      'You (signed in as Dalton)'
     );
   });
 
   it('keeps a real account name first', () => {
-    state.account.name = 'Ikechi C';
-    state.displayName = 'Ikechi';
+    state.account.name = 'Dalton C';
+    state.displayName = 'Dalton';
     expect(writerForPosture('signed-in-operator', SIGNED_IN).actorLabel).toBe(
-      'You (signed in as Ikechi C)'
+      'You (signed in as Dalton C)'
     );
   });
 });

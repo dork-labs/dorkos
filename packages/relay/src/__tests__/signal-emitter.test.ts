@@ -10,7 +10,7 @@ function makeSignal(overrides: Partial<Signal> = {}): Signal {
   return {
     type: 'typing',
     state: 'active',
-    endpointSubject: 'relay.human.telegram.ikechi',
+    endpointSubject: 'relay.human.telegram.dalton',
     timestamp: new Date().toISOString(),
     ...overrides,
   };
@@ -34,7 +34,7 @@ describe('SignalEmitter', () => {
   describe('emit and receive', () => {
     it('delivers a signal to an exact-match subscriber', () => {
       const handler = vi.fn();
-      const subject = 'relay.human.telegram.ikechi';
+      const subject = 'relay.human.telegram.dalton';
       const signal = makeSignal();
 
       emitter.subscribe(subject, handler);

@@ -5,11 +5,11 @@
 import { describe, it, expect } from 'vitest';
 import { completeRoomStamp, type RoomMessageFacts } from '../room-message-stamps.js';
 
-const VIA = { extensionId: 'desk', appName: 'Ikechi Desk', itemId: 'item-7' };
+const VIA = { extensionId: 'desk', appName: 'Dalton Desk', itemId: 'item-7' };
 
 const facts = (over: Partial<RoomMessageFacts> = {}): RoomMessageFacts => ({
   roomLabel: 'PM',
-  author: { id: 'a', kind: 'human', displayName: 'Ikechi', handle: 'ikechi', you: true },
+  author: { id: 'a', kind: 'human', displayName: 'Dalton', handle: 'dalton', you: true },
   text: 'Yes',
   ...over,
 });

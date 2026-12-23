@@ -54,7 +54,7 @@ function key(over: Partial<ApprovalKey> = {}): ApprovalKey {
 let home: string;
 let audits: RecordAuditInput[];
 const audit = () => ({
-  owner: () => ({ accountId: 'acct-owner', kind: 'person' as const, name: 'Ikechi' }),
+  owner: () => ({ accountId: 'acct-owner', kind: 'person' as const, name: 'Dalton' }),
   recordAudit: (input: RecordAuditInput) => {
     audits.push(input);
   },
@@ -204,7 +204,7 @@ describe('the approval key store', () => {
       {
         ...RELAY_HUB_COMPUTER_LINK,
         computerId: 'computer-1',
-        hubOrigin: 'https://ikechi.hub.example.test',
+        hubOrigin: 'https://dalton.hub.example.test',
         hubKey: randomBytes(32).toString('base64url'),
         relaySecret: randomBytes(32).toString('base64url'),
         pinnedAt: '2026-10-16T21:00:00.000Z',

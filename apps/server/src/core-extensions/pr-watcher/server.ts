@@ -6,12 +6,25 @@
  * It uses only `ctx`. The watch itself (what to read, what is new, the words
  * and the ids) is `watch-core.ts`, a copy of the `@dorkos/pr-watch` package's
  * core, which also runs on its own as the `pr-watch` command.
+ *
+ * Where the person subscribed PR Watcher to GitHub's events in Settings, an
+ * event is a hint to poll its watch early (O12); PR Watcher never subscribes
+ * itself, and the scheduled poll stays the fallback.
  */
 import type {
   DataProviderContext,
+  ExtensionConnectionEvent,
   ServerExtensionRegister,
   WakesApi,
 } from '@dorkos/extension-api/server';
+import {
+  hintPolls,
+  hintReadAt,
+  paceAllows,
+  readEventHint,
+  watchesForHint,
+  type HintPolls,
+} from './event-hint.js';
 import { connectionReader } from './github-reader.js';
 import {
   WatchReadError,
@@ -49,18 +62,39 @@ const register: ServerExtensionRegister = async (_router, ctx) => {
     watchPullRequest(input, call.callId, { reader, wakes, store, connections })
   );
 
-  let polling = false;
+  // One poll at a time, scheduled or early, so two never save over each other.
+  let chain: Promise<void> = Promise.resolve();
+  const oneAtATime = (fn: () => Promise<void>) => {
+    const next = chain.then(fn).catch((err) => console.error('[pr-watcher] Poll failed:', err));
+    chain = next;
+    return next;
+  };
+  const deps = { reader, wakes, store };
+
+  let tickWaiting = false;
   ctx.schedule(TICK_SECONDS, async () => {
-    if (polling) return;
-    polling = true;
+    if (tickWaiting) return;
+    tickWaiting = true;
     try {
-      await pollDue({ reader, wakes, store });
-    } catch (err) {
-      console.error('[pr-watcher] Poll failed:', err);
+      await oneAtATime(() =>
+        pollWatches(deps, (w, now) => w.nextReadAt <= now || w.notAfter <= now)
+      );
     } finally {
-      polling = false;
+      tickWaiting = false;
     }
   });
+
+  const hints = hintPolls((ids) =>
+    oneAtATime(() => pollWatches(deps, (w, now, id) => ids.includes(id) && paceAllows(w, now)))
+  );
+  const stopEvents =
+    typeof connections.onEvent === 'function'
+      ? connections.onEvent((event) => takeHint(event, { wakes, store, hints }))
+      : undefined;
+  return () => {
+    stopEvents?.();
+    hints.stop();
+  };
 };
 
 export default register;
@@ -160,13 +194,51 @@ function refusalWords(code: string | undefined, message: string): string {
 }
 
 /**
- * §11.3: poll every watch that is due, fire each change in order, and save a
- * watch's state only once every fire answered.
+ * Security's conditions 9 to 11 on O12: an event names the watches that chose
+ * its kind of change and asks for an early poll of the active ones, at their
+ * fastest pace and no sooner, so a stranger's hints never cost more reads than
+ * the poll could spend on its own. It stores nothing, never fires, and
+ * resolves at once, so a flood of events cannot fail or pile up.
  */
-async function pollDue(deps: { reader: GitHubReader; wakes: WakesApi; store: WatchStore }) {
+async function takeHint(
+  event: ExtensionConnectionEvent,
+  deps: { wakes: WakesApi; store: WatchStore; hints: HintPolls }
+): Promise<void> {
+  try {
+    const hint = readEventHint(event);
+    if (!hint) return;
+    const watches = await deps.store.all();
+    // A watch whose scheduled poll comes as soon as its pace allows needs no early one.
+    const early = watchesForHint(hint, watches).flatMap((id) => {
+      const at = hintReadAt(watches[id]);
+      return at === null ? [] : [{ id, at }];
+    });
+    if (early.length === 0) return;
+    const registrations = await deps.wakes.list({ registrationIds: early.map((e) => e.id) });
+    const active = new Set(registrations.filter((r) => r.state === 'active').map((r) => r.id));
+    for (const { id, at } of early) if (active.has(id)) deps.hints.ask(id, at);
+  } catch (err) {
+    // The scheduled poll still finds the change; the event's words stay out of the log.
+    console.error('[pr-watcher] Could not read an event:', (err as Error).message);
+  }
+}
+
+/** Which saved watches a poll reads. */
+type PollPick = (state: WatchState, now: number, id: string) => boolean;
+
+/**
+ * §11.3: poll the picked watches, fire each change in order, and save a
+ * watch's state only once every fire answered. A scheduled poll picks the
+ * watches that are due; an early one, the watches an event named. Both run
+ * here, so `watch-core.ts` alone decides what is new and which id it has.
+ */
+async function pollWatches(
+  deps: { reader: GitHubReader; wakes: WakesApi; store: WatchStore },
+  pick: PollPick
+) {
   const watches = await deps.store.all();
   const now = Date.now();
-  const due = Object.entries(watches).filter(([, w]) => w.nextReadAt <= now || w.notAfter <= now);
+  const due = Object.entries(watches).filter(([id, w]) => pick(w, now, id));
   if (due.length === 0) return;
   // A watch a person or agent stopped, or that DorkOS ended, is dropped before it costs a read.
   const registrations = await deps.wakes.list({ registrationIds: due.map(([id]) => id) });

@@ -20,22 +20,27 @@ import type { ExtensionPermissionSet, ExtensionPermissionView } from './permissi
 type ExtensionCalledApp = NonNullable<ExtensionPermissionView['apps']>[number];
 
 /**
- * The wake grants a manifest declares, as the server's `declaredSet` records
- * them: `wakes` only for an app that runs separately and says `allow.wakes`,
- * `watchTools` only when a tool is marked `registersWatches`.
+ * The grants a manifest declares beside run access, as the server's
+ * `declaredSet` records them: `wakes` only for an app that runs separately
+ * and says `allow.wakes`, `watchTools` only when a tool is marked
+ * `registersWatches`, `connectionEvents` only for a service that lists events.
  */
-function wakeGrantsOf(
+function grantsOf(
   manifest: ExtensionRecordPublic['manifest']
-): Pick<ExtensionPermissionView, 'wakes' | 'watchTools'> {
+): Pick<ExtensionPermissionView, 'wakes' | 'watchTools' | 'connectionEvents'> {
   const caps = manifest.serverCapabilities;
   const wakes = caps?.runtime === 'subprocess' && caps.allow?.wakes === true;
   const watchTools = (manifest.tools ?? [])
     .filter((tool) => tool.registersWatches === true)
     .map((tool) => tool.name)
     .sort();
+  const events = (caps?.connections ?? []).flatMap((declaration) =>
+    declaration.events?.length ? [[declaration.service, [...declaration.events].sort()]] : []
+  );
   return {
     ...(wakes ? { wakes: true } : {}),
     ...(watchTools.length > 0 ? { watchTools } : {}),
+    ...(events.length > 0 ? { connectionEvents: Object.fromEntries(events) } : {}),
   };
 }
 
@@ -113,7 +118,7 @@ export function permissionViewFromRecord(
       hasServer: record.hasServerEntry || record.hasDataProxy,
       ...recordWrites(record),
       ...apps,
-      ...wakeGrantsOf(record.manifest),
+      ...grantsOf(record.manifest),
     };
   }
   return {
@@ -131,7 +136,7 @@ export function permissionViewFromRecord(
     })),
     agents: record.isolation.agents,
     hasPage: record.bundleReady,
-    ...wakeGrantsOf(record.manifest),
+    ...grantsOf(record.manifest),
   };
 }
 
@@ -156,5 +161,15 @@ export function approvedSetOf(
     ...(view.slots ? { slots: [...view.slots] } : {}),
     ...(view.wakes ? { wakes: true } : {}),
     ...(view.watchTools && view.watchTools.length > 0 ? { watchTools: [...view.watchTools] } : {}),
+    ...(view.connectionEvents && Object.keys(view.connectionEvents).length > 0
+      ? { connectionEvents: copyEvents(view.connectionEvents) }
+      : {}),
   };
+}
+
+/** A mutable copy of event types by service, for the echo. */
+function copyEvents(events: Readonly<Record<string, readonly string[]>>): Record<string, string[]> {
+  return Object.fromEntries(
+    Object.entries(events).map(([service, types]) => [service, [...types]])
+  );
 }

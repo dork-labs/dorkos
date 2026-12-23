@@ -7,7 +7,7 @@ describe('truncateMiddle', () => {
   });
 
   it('truncates long paths with middle ellipsis keeping the basename', () => {
-    const long = '/Users/ikechi/Keep/dork-os/core/packages/shared/src/schemas.ts';
+    const long = '/Users/dalton/Keep/dork-os/core/packages/shared/src/schemas.ts';
     const result = truncateMiddle(long, 40);
     expect(result.endsWith('/schemas.ts')).toBe(true);
     expect(result).toContain('…/');

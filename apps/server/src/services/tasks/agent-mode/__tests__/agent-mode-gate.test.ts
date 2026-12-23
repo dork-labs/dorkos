@@ -200,7 +200,7 @@ describe('the card for tasks.approve', () => {
       'a per-user key on /mcp',
       () => external(undefined),
       {
-        actor: { accountId: 'user:u1', kind: 'person' as const, name: 'Ikechi' },
+        actor: { accountId: 'user:u1', kind: 'person' as const, name: 'Dalton' },
         surface: 'mcp' as const,
         credential: { kind: 'api-key', idHash: 'k1' },
       },

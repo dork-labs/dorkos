@@ -86,12 +86,12 @@ describe('SessionTranscript as a direct message', () => {
       <SessionTranscript
         sessionId="scout-direct"
         messages={MESSAGES}
-        directMessage={{ agent: SCOUT, humanName: 'Ikechi', settled: true }}
+        directMessage={{ agent: SCOUT, humanName: 'Dalton', settled: true }}
       />,
       readState.transport
     );
 
-    expect(authorNames()).toEqual(['Ikechi', 'Scout']);
+    expect(authorNames()).toEqual(['Dalton', 'Scout']);
     // Each side opens its group with a face in the gutter, the room's look.
     expect(document.querySelectorAll('[data-slot="message-author-avatar"]')).toHaveLength(2);
     expect(screen.getByText('Ship it?')).toBeInTheDocument();
@@ -122,11 +122,11 @@ describe('SessionTranscript as a direct message', () => {
 
   it('names the person in an ordinary chat too, with "(you)" after it (FB-38/55)', () => {
     renderWithTransport(
-      <SessionTranscript sessionId="scout-direct" messages={MESSAGES} humanName="Ikechi" />,
+      <SessionTranscript sessionId="scout-direct" messages={MESSAGES} humanName="Dalton" />,
       readState.transport
     );
 
-    expect(authorNames()).toEqual(['Ikechi', 'Claude Code']);
+    expect(authorNames()).toEqual(['Dalton', 'Claude Code']);
     expect(screen.getAllByText('(you)')).toHaveLength(1);
   });
 
@@ -136,12 +136,12 @@ describe('SessionTranscript as a direct message', () => {
         sessionId="scout-direct"
         messages={MESSAGES}
         directMessage={{ agent: null, humanName: null, settled: false }}
-        humanName="Ikechi"
+        humanName="Dalton"
       />,
       readState.transport
     );
 
-    expect(authorNames()[0]).toBe('Ikechi');
+    expect(authorNames()[0]).toBe('Dalton');
   });
 
   it('holds the conversation unseen until it knows, so nothing moves when the answer lands', async () => {
@@ -159,7 +159,7 @@ describe('SessionTranscript as a direct message', () => {
       <SessionTranscript
         sessionId="scout-direct"
         messages={MESSAGES}
-        directMessage={{ agent: SCOUT, humanName: 'Ikechi', settled: true }}
+        directMessage={{ agent: SCOUT, humanName: 'Dalton', settled: true }}
       />
     );
     await waitFor(() => expect(document.querySelector('.invisible')).toBeNull());
@@ -170,7 +170,7 @@ describe('SessionTranscript as a direct message', () => {
       <SessionTranscript
         sessionId="scout-direct"
         messages={MESSAGES}
-        directMessage={{ agent: null, humanName: 'Ikechi', settled: true, agentPending: true }}
+        directMessage={{ agent: null, humanName: 'Dalton', settled: true, agentPending: true }}
       />,
       readState.transport
     );
@@ -180,7 +180,7 @@ describe('SessionTranscript as a direct message', () => {
       <SessionTranscript
         sessionId="scout-direct"
         messages={MESSAGES}
-        directMessage={{ agent: SCOUT, humanName: 'Ikechi', settled: true, agentPending: false }}
+        directMessage={{ agent: SCOUT, humanName: 'Dalton', settled: true, agentPending: false }}
       />
     );
     await waitFor(() => expect(document.querySelector('.invisible')).toBeNull());
@@ -192,7 +192,7 @@ describe('SessionTranscript as a direct message', () => {
       <SessionTranscript
         sessionId="scout-direct"
         messages={untimed}
-        directMessage={{ agent: SCOUT, humanName: 'Ikechi', settled: true }}
+        directMessage={{ agent: SCOUT, humanName: 'Dalton', settled: true }}
       />,
       readState.transport
     );
@@ -205,7 +205,7 @@ describe('SessionTranscript as a direct message', () => {
       { ...MESSAGES[0]!, id: '__optimistic_user__', timestamp: '', _streaming: true },
       { ...MESSAGES[1]!, id: '__in_progress_turn__', timestamp: '', _streaming: true },
     ];
-    const surface = { agent: SCOUT, humanName: 'Ikechi', settled: true };
+    const surface = { agent: SCOUT, humanName: 'Dalton', settled: true };
     const view = renderWithTransport(
       <SessionTranscript sessionId="scout-direct" messages={live} directMessage={surface} />,
       readState.transport
@@ -229,7 +229,7 @@ describe('SessionTranscript as a direct message', () => {
       <SessionTranscript
         sessionId="scout-direct"
         messages={MESSAGES}
-        directMessage={{ agent: SCOUT, humanName: 'Ikechi', settled: true }}
+        directMessage={{ agent: SCOUT, humanName: 'Dalton', settled: true }}
       />,
       readState.transport
     );

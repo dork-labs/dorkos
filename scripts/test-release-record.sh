@@ -101,7 +101,7 @@ cut() {
 out=''
 rc=0
 run() {
-  out=$(STUB_DIR=$S GH=$tmp/gh REPO=${REPO_OVERRIDE-$R} OWNER_GITHUB_LOGIN=${LOGIN_OVERRIDE-ikechiokafor} bash "$SCRIPT" "$@" 2>&1)
+  out=$(STUB_DIR=$S GH=$tmp/gh REPO=${REPO_OVERRIDE-$R} OWNER_GITHUB_LOGIN=${LOGIN_OVERRIDE-daltonpryce} bash "$SCRIPT" "$@" 2>&1)
   rc=$?
 }
 log() { cat "$S/log"; }
@@ -111,7 +111,7 @@ L_ART="api repos/$R/actions/artifacts?name=daily-release-cut-v1.2.3&per_page=100
 L_LABEL="api repos/$R/labels/release-record"
 L_LABEL_NEW="api --method POST repos/$R/labels -f name=release-record -f color=0e8a16 -f description=One closed issue per npm release"
 L_OPEN="api --method POST repos/$R/issues -f title=Released v1.2.3 -f body=<body> -f labels[]=release-record --jq .number"
-L_ASSIGN="api --method POST repos/$R/issues/42/assignees -f assignees[]=ikechiokafor --jq [.assignees[].login] | index(\"ikechiokafor\") != null"
+L_ASSIGN="api --method POST repos/$R/issues/42/assignees -f assignees[]=daltonpryce --jq [.assignees[].login] | index(\"daltonpryce\") != null"
 L_CLOSE="api --method PATCH repos/$R/issues/42 -f state=closed -f state_reason=completed"
 
 # --- a fresh record: the exact calls, in order, and the exact body ---
@@ -243,7 +243,7 @@ touch "$S/assign.fail"
 run 1.2.3 "$P" 9876543210
 check 'assign fails: exit 0' 0 "$rc"
 check 'assign fails: still closed' "$L_LIST"$'\n'"$L_ART"$'\n'"$L_LABEL"$'\n'"$L_OPEN"$'\n'"$L_ASSIGN"$'\n'"$L_CLOSE" "$(log)"
-contains 'assign fails: a warning' '::warning::release-record: #42 was not assigned to ikechiokafor.' "$out"
+contains 'assign fails: a warning' '::warning::release-record: #42 was not assigned to daltonpryce.' "$out"
 scenario
 echo false >"$S/assign.out"
 run 1.2.3 "$P" 9876543210
@@ -252,9 +252,12 @@ check 'assignee dropped: still closed' "$L_CLOSE" "$(log | tail -n 1)"
 contains 'assignee dropped: a warning' '::warning::release-record: #42 was not assigned' "$out"
 scenario
 LOGIN_OVERRIDE='' run 1.2.3 "$P" 9876543210
-check 'no owner login: exit 0' 0 "$rc"
-check 'no owner login: no assign call, still closed' "$L_LIST"$'\n'"$L_ART"$'\n'"$L_LABEL"$'\n'"$L_OPEN"$'\n'"$L_CLOSE" "$(log)"
-contains 'no owner login: a warning' 'OWNER_GITHUB_LOGIN is not a GitHub login' "$out"
+check 'no owner login: fails' 1 "$rc"
+check 'no owner login: no assign call, the record still kept' "$L_LIST"$'\n'"$L_ART"$'\n'"$L_LABEL"$'\n'"$L_OPEN"$'\n'"$L_CLOSE" "$(log)"
+contains 'no owner login: an error naming the variable' 'OWNER_GITHUB_LOGIN is empty or not a GitHub login' "$out"
+scenario
+LOGIN_OVERRIDE='not a login' run 1.2.3 "$P" 9876543210
+check 'malformed owner login: fails, record kept' "1 $L_CLOSE" "$rc $(log | tail -n 1)"
 
 # --- a re-run opens nothing new ---
 scenario

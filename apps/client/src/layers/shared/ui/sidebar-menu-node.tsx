@@ -125,7 +125,7 @@ export interface SidebarMenuActionNode {
   hint?: string;
   /**
    * A second, quieter line under the label — the state the row opens onto
-   * ("Signed in · Ikechi"), never a second action.
+   * ("Signed in · Dalton"), never a second action.
    */
   description?: string;
   /**

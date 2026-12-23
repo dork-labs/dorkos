@@ -115,7 +115,7 @@ export const ROOM_CANDIDATES = [
 /** The person reading. Every room fixture has them in it, because every room does. */
 const READER = createRoomAuthor({
   id: 'author-me',
-  displayName: 'Ikechi',
+  displayName: 'Dalton',
   color: '#7b8cdc',
 });
 

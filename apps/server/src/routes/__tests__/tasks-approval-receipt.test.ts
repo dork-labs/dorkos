@@ -60,7 +60,7 @@ describe('scheduled task approval receipts', () => {
     // owner's saved name, which a receipt may only use while login is off.
     initConfigManager(dorkHome);
     configManager.set('permissions', { ...configManager.get('permissions'), preset: 'careful' });
-    configManager.set('profile', { ...configManager.get('profile'), displayName: 'Ikechi' });
+    configManager.set('profile', { ...configManager.get('profile'), displayName: 'Dalton' });
     // The Ask stop, so a proposal parks at Default and approving it raises nothing.
     // A held approval's receipt, confirmed by the real owner, is in tasks-arm-step-up.test.ts.
     configManager.set('runtimes', { ...configManager.get('runtimes'), defaultTrustStop: 'ask' });
@@ -162,7 +162,7 @@ describe('scheduled task approval receipts', () => {
     expect(personTaskApprover({ user: undefined })).toEqual({
       kind: 'person',
       userId: null,
-      name: 'Ikechi',
+      name: 'Dalton',
     });
     expect(personTaskApprover({ user: { userId: 'user-2', credential: 'cookie' } })).toEqual({
       kind: 'person',

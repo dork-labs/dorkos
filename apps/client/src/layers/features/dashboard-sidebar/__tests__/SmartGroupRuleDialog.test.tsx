@@ -122,7 +122,7 @@ describe('SmartGroupRuleDialog', () => {
       fireEvent.click(screen.getByRole('checkbox', { name: 'Codex' }));
       fireEvent.click(screen.getByRole('checkbox', { name: 'active' }));
       fireEvent.change(screen.getByLabelText('Path starts with'), {
-        target: { value: '/Users/ikechi/work' },
+        target: { value: '/Users/dalton/work' },
       });
       fireEvent.click(screen.getByRole('button', { name: 'Create group' }));
 
@@ -131,7 +131,7 @@ describe('SmartGroupRuleDialog', () => {
         rules: {
           runtimes: ['codex'],
           statuses: ['active'],
-          pathPrefix: '/Users/ikechi/work',
+          pathPrefix: '/Users/dalton/work',
         },
       });
     });

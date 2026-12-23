@@ -80,7 +80,7 @@ async function seedRoomWithFiles(): Promise<string> {
   // A name on the commits, rather than the generic fallback — the provenance
   // column is the whole point of this shot, so it should read as a person's
   // name rather than "DorkOS operator".
-  await patch('/api/config', { profile: { displayName: 'Ikechi' } });
+  await patch('/api/config', { profile: { displayName: 'Dalton' } });
 
   const room = await postJson<{ id: string }>('/api/rooms', {
     kind: 'channel',
@@ -116,7 +116,7 @@ async function driveRoomFiles(page: Page): Promise<void> {
   await rows.first().waitFor({ timeout: WAIT_MS });
 
   // The money content: ROOM.md pinned first, its provenance column drawn —
-  // "Ikechi · just now" rather than a loading dash.
+  // "Dalton · just now" rather than a loading dash.
   const roomMdRow = rows.filter({ has: page.getByText('ROOM.md', { exact: true }) }).first();
   await roomMdRow.getByText(/ago|now/).waitFor({ timeout: WAIT_MS });
 }

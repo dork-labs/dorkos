@@ -108,10 +108,10 @@ describe('the why line', () => {
       lastChangeWhy({
         ...CHANGE,
         attribution: 'signed-in',
-        actorLabel: 'You (signed in as Ikechi)',
+        actorLabel: 'You (signed in as Dalton)',
         surface: 'settings',
       })
-    ).toMatch(/^Changed by you \(signed in as Ikechi\) on .+ in Settings\.$/);
+    ).toMatch(/^Changed by you \(signed in as Dalton\) on .+ in Settings\.$/);
     expect(
       lastChangeWhy({
         ...CHANGE,

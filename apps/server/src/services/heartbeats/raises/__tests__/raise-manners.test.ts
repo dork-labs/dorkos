@@ -99,7 +99,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: TUESDAY_10AM });
   db = createTestDb();
   store = new HeartbeatStore(db);
-  // Ikechi answers as `author-person` in the DM his raises land in.
+  // Dalton answers as `author-person` in the DM his raises land in.
   raises = new RaiseStore(db, {
     recipientAuthor: (to) => (to === 'acct-owner' ? 'author-person' : null),
   });
@@ -129,7 +129,7 @@ beforeEach(() => {
     accounts: new AccountIds({
       db,
       installId: '1',
-      readOwnerAccount: () => ({ id: 'acct-owner', name: 'Ikechi' }),
+      readOwnerAccount: () => ({ id: 'acct-owner', name: 'Dalton' }),
     }),
   });
 });

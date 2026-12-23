@@ -36,7 +36,7 @@ import type {
 } from '../dialer/relay-dialer-types.js';
 import { RELAY_HUB_COMPUTER_LINK, type RelayPin } from '../pin-store.js';
 
-const ORIGIN = 'https://ikechi.hub.example.test';
+const ORIGIN = 'https://dalton.hub.example.test';
 const LATER = '2099-01-01T00:00:00.000Z';
 const INTERRUPT = {
   op: 'session.interrupt',
@@ -201,7 +201,7 @@ describe('RelayDialer', () => {
     expect(dialer.onViewerOpen(LATER)).toBe('applied');
     expect(dialer.onViewerOpen(LATER)).toBe('applied');
     expect(sockets).toHaveLength(1);
-    expect(sockets[0]!.url).toBe('wss://ikechi.hub.example.test/api/relay/computer');
+    expect(sockets[0]!.url).toBe('wss://dalton.hub.example.test/api/relay/computer');
     expect(sockets[0]!.headers).toEqual({ Authorization: `Bearer ${pin!.relaySecret}` });
   });
 

@@ -70,7 +70,7 @@ export const MOCK_IDENTITIES: Record<string, MockIdentity> = {
       runtime: 'Claude Code',
       model: 'Opus 4.8',
       working: { forMs: 134_000 },
-      managedBy: { displayName: 'Ikechi', handle: 'ikechi' },
+      managedBy: { displayName: 'Dalton', handle: 'dalton' },
     },
   },
   scout: {
@@ -111,8 +111,8 @@ export const MOCK_IDENTITIES: Record<string, MockIdentity> = {
   // it falls back to, which is the precedence this cast member exists to show.
   photographed: {
     kind: 'human',
-    displayName: 'Ikechi',
-    handle: 'ikechi',
+    displayName: 'Dalton',
+    handle: 'dalton',
     color: '#0ea5e9',
     emoji: '🐙',
     imageUrl: MOCK_PHOTO,
@@ -182,15 +182,15 @@ export const MOCK_IDENTITIES: Record<string, MockIdentity> = {
  */
 export const MOCK_TEAM_ROSTER: TeamMember[] = [
   {
-    id: 'person-ikechi',
+    id: 'person-dalton',
     kind: 'human',
-    displayName: 'Ikechi',
-    handle: 'ikechi',
+    displayName: 'Dalton',
+    handle: 'dalton',
     color: '#6d5ae0',
     isSelf: true,
     ownerId: null,
     origin: 'local',
-    person: { role: null, email: 'ikechi@example.com', lastSeenAt: new Date().toISOString() },
+    person: { role: null, email: 'dalton@example.com', lastSeenAt: new Date().toISOString() },
   },
   {
     id: 'person-miguel',
@@ -227,7 +227,7 @@ export const MOCK_TEAM_ROSTER: TeamMember[] = [
     color: '#6d5ae0',
     emoji: '🛡️',
     isSelf: false,
-    ownerId: 'person-ikechi',
+    ownerId: 'person-dalton',
     origin: 'local',
     agent: {
       manifestId: 'agent-warden',
@@ -236,7 +236,7 @@ export const MOCK_TEAM_ROSTER: TeamMember[] = [
       model: 'opus-4.8',
       healthStatus: 'active',
       recentlyActive: true,
-      projectPath: '/Users/ikechi/agents/warden',
+      projectPath: '/Users/dalton/agents/warden',
       // Mid-turn: the state the status sentence renders as
       // "Working in #team · 5 min".
       activity: {
@@ -260,14 +260,14 @@ export const MOCK_TEAM_ROSTER: TeamMember[] = [
     color: '#f59e0b',
     emoji: '🔭',
     isSelf: false,
-    ownerId: 'person-ikechi',
+    ownerId: 'person-dalton',
     origin: 'local',
     agent: {
       manifestId: 'agent-scout',
       runtime: 'codex',
       healthStatus: 'stale',
       recentlyActive: false,
-      projectPath: '/Users/ikechi/agents/scout',
+      projectPath: '/Users/dalton/agents/scout',
       // Idle: "Last active 3 h ago".
       activity: {
         working: null,
@@ -318,7 +318,7 @@ export const MOCK_TEAM_ROSTER: TeamMember[] = [
       runtime: 'claude-code',
       healthStatus: 'active',
       recentlyActive: true,
-      projectPath: '/Users/ikechi/.dork/agents/dorkbot',
+      projectPath: '/Users/dalton/.dork/agents/dorkbot',
       activity: {
         working: null,
         lastActiveAt: new Date(Date.now() - 12 * 60 * 1000).toISOString(),

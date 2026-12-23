@@ -91,6 +91,27 @@ export interface ExtensionConnectionStatus {
   readonly accountLabel?: string;
 }
 
+/**
+ * One event from a connected app, as `ctx.connections.onEvent` hands it over.
+ * Plain data: it reaches the extension's code, never an agent's chat.
+ */
+export interface ExtensionConnectionEvent {
+  /** Stable for this event: the same on every retry, so dedupe by it. */
+  readonly eventId: string;
+  /** The service id the manifest declares, e.g. `github`. */
+  readonly service: string;
+  /** The connected app's event type, one the manifest declares, e.g. `pull_request.opened`. */
+  readonly eventType: string;
+  /** A short title for the event. */
+  readonly title: string;
+  /** The event's text. */
+  readonly text: string;
+  /** The event payload's fields, flattened to plain values. Empty when the app sent none. */
+  readonly fields: Readonly<Record<string, string | number | boolean>>;
+  /** When DorkOS received it, as an ISO 8601 time. */
+  readonly receivedAt: string;
+}
+
 /** `ctx.connections`, as an isolated extension's server half sees it. */
 export interface ExtensionConnectionsApi {
   /**
@@ -105,4 +126,19 @@ export interface ExtensionConnectionsApi {
   read(operation: string, params?: Record<string, unknown>): Promise<ExtensionConnectionReadResult>;
   /** Each declared service, and whether this copy may read it right now. */
   status(): Promise<ExtensionConnectionStatus[]>;
+  /**
+   * Receive the connected apps' events routed to this extension. Only event
+   * types the manifest declares (`serverCapabilities.connections[].events`)
+   * and the owner subscribed this extension to arrive here.
+   *
+   * Delivery is at least once: an event counts as delivered only once the
+   * handler's promise resolves. A throw, or the extension being off or
+   * stopped, leaves it for a retry later, so the same event can arrive more
+   * than once. Dedupe by `eventId`. One handler per extension: a second call
+   * replaces the first.
+   *
+   * @param handler - Called with each event; resolve when it is handled.
+   * @returns A function that stops delivery to this handler.
+   */
+  onEvent(handler: (event: ExtensionConnectionEvent) => void | Promise<void>): () => void;
 }

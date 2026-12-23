@@ -380,7 +380,7 @@ describe('the step-up statement agrees with this package', () => {
   const statement = APPROVAL_STATEMENT;
 
   it('takes a computer name the relay takes, and refuses one it refuses', () => {
-    for (const name of ['Studio', 'Ikechi’s MacBook', 'x'.repeat(64)]) {
+    for (const name of ['Studio', 'Dalton’s MacBook', 'x'.repeat(64)]) {
       expect(RelayDisplayNameSchema.safeParse(name).success, name).toBe(true);
       expect(
         StepUpStatementV1Schema.safeParse({ ...statement, computerName: name }).success,

@@ -30,7 +30,7 @@ describe('filterTeamMembers', () => {
 
   it('narrows to people — BOTH of them, not just the operator', () => {
     const people = filterTeamMembers(roster, { ...DEFAULT_TEAM_FILTERS, kind: 'people' });
-    expect(ids(people)).toEqual(['person-ikechi', 'person-miguel']);
+    expect(ids(people)).toEqual(['person-dalton', 'person-miguel']);
   });
 
   it('narrows to agents', () => {
@@ -46,9 +46,9 @@ describe('filterTeamMembers', () => {
   it('narrows to a person AND the agents they own — not only the agents', () => {
     const mine = filterTeamMembers(roster, {
       ...DEFAULT_TEAM_FILTERS,
-      owner: 'person-ikechi',
+      owner: 'person-dalton',
     });
-    expect(ids(mine)).toEqual(['person-ikechi', 'agent-warden', 'agent-scout']);
+    expect(ids(mine)).toEqual(['person-dalton', 'agent-warden', 'agent-scout']);
   });
 
   it('narrows to the OTHER person and their agent — the filter is not the operator', () => {
@@ -80,7 +80,7 @@ describe('filterTeamMembers', () => {
   it('combines the chips, the owner filter and the search', () => {
     const found = filterTeamMembers(roster, {
       kind: 'agents',
-      owner: 'person-ikechi',
+      owner: 'person-dalton',
       group: 'none',
       q: 'war',
     });
@@ -92,7 +92,7 @@ describe('groupTeamByOwner', () => {
   it('builds one cluster per owner — two of them, in roster order', () => {
     const groups = groupTeamByOwner(roster, roster);
     expect(groups.map((group) => group.owner?.id ?? null)).toEqual([
-      'person-ikechi',
+      'person-dalton',
       'person-miguel',
       null,
     ]);
@@ -119,7 +119,7 @@ describe('groupTeamByOwner', () => {
     const agents = filterTeamMembers(roster, { ...DEFAULT_TEAM_FILTERS, kind: 'agents' });
     const groups = groupTeamByOwner(agents, roster);
     expect(groups.map((group) => group.owner?.displayName ?? null)).toEqual([
-      'Ikechi',
+      'Dalton',
       'Miguel Ferreira-Santos',
       null,
     ]);
@@ -129,11 +129,11 @@ describe('groupTeamByOwner', () => {
     const mine = filterTeamMembers(roster, {
       kind: 'agents',
       group: 'manager',
-      owner: 'person-ikechi',
+      owner: 'person-dalton',
     });
     const groups = groupTeamByOwner(mine, roster);
     expect(groups).toHaveLength(1);
-    expect(groups[0]!.owner?.id).toBe('person-ikechi');
+    expect(groups[0]!.owner?.id).toBe('person-dalton');
   });
 });
 
@@ -151,7 +151,7 @@ describe('findTeamOwner', () => {
 
 describe('countOwnedAgents', () => {
   it('counts the agents a person owns', () => {
-    expect(countOwnedAgents('person-ikechi', roster)).toBe(2);
+    expect(countOwnedAgents('person-dalton', roster)).toBe(2);
     // A second owner with a different count — one fixed number would pass for a
     // function that ignored its `ownerId` entirely.
     expect(countOwnedAgents('person-miguel', roster)).toBe(1);
@@ -159,8 +159,8 @@ describe('countOwnedAgents', () => {
 
   it('does not count the owner themselves', () => {
     // The person is not one of their own agents, and the suffix says "agents".
-    expect(countOwnedAgents('person-ikechi', roster)).toBeLessThan(
-      roster.filter((member) => member.id === 'person-ikechi' || member.ownerId === 'person-ikechi')
+    expect(countOwnedAgents('person-dalton', roster)).toBeLessThan(
+      roster.filter((member) => member.id === 'person-dalton' || member.ownerId === 'person-dalton')
         .length
     );
   });
@@ -172,7 +172,7 @@ describe('countOwnedAgents', () => {
 
 describe('teamMemberLabel', () => {
   it('names an identity by its handle when it has one', () => {
-    expect(teamMemberLabel(roster[0]!)).toBe('@ikechi');
+    expect(teamMemberLabel(roster[0]!)).toBe('@dalton');
   });
 
   it('falls back to the display name rather than a bare @', () => {
