@@ -53,8 +53,8 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 345 -> 344: withdrawing remote access moved onto the mount, behind the front-door bar (DOR-4978).
 // 344 -> 343: this install's feedback reports moved onto the capability mount (DOR-4978).
 // 343 -> 342: a package source's "Check now" moved onto the capability mount (DOR-4978).
-// 342 -> 337: agents' requests, the access preview, Undo and an app's actions moved onto the mount (DOR-4978).
-// 337 -> 334: Settings → Backups' list, the spend limit and an app's price moved onto the mount (DOR-4978).
+// 342 -> 339: Settings → Backups' list (behind its own bar), the spend limit and an app's price moved onto the capability mount (DOR-4978).
+// 339 -> 334: agents' requests, the access preview, Undo and an app's actions moved onto the mount (DOR-4978).
 // 334 -> 328: the Claude sign-in list moved onto the capability mount (DOR-4978).
 // 328 -> 326: a chat and the latest chats across agents moved onto the capability mount (DOR-4978).
 const PENDING_CEILING = 326;
