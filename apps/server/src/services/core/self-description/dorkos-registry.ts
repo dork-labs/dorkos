@@ -108,7 +108,7 @@ import { teamDomain } from '../../identity/team-capabilities.js';
 import { CLOUD_FOLDER_READS, createCloudReadDomain } from '../cloud/cloud-read-capabilities.js';
 import { createCloudAccountDomain } from '../cloud/cloud-account-capabilities.js';
 import { onboardingDomain } from '../onboarding/welcome-capability.js';
-import { spendingReadDomain } from '../../connectors/spending/spending-read-capability.js';
+import { spendingDomain } from '../../connectors/spending/spending-read-capability.js';
 import { getCloudLinkManager } from '../auth/cloud-link.js';
 import { connectionAccessDomain } from '../../connectors/owner-access/owner-access-capabilities.js';
 import { providerKeyDomain } from '../../connectors/provider-keys/provider-key-capabilities.js';
@@ -358,7 +358,7 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.connectionOwnerDeps) domains.push(...CONNECTION_OWNER_DOOR_DOMAINS);
   // The owner's access doors and the provider statuses, on `/api/connectors` (DOR-4978).
   // The spend limit read sits behind the account-decision bar the connector doors wire.
-  if (deps.connectionAccessDeps) domains.push(connectionAccessDomain, spendingReadDomain);
+  if (deps.connectionAccessDeps) domains.push(connectionAccessDomain, spendingDomain);
   if (deps.providerKeyDeps) domains.push(providerKeyDomain);
   // The person's extension doors, on `/api/extensions` behind the person bar, and the
   // mini app lists beside them, which any caller reads (DOR-4978).
@@ -642,7 +642,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     cloudReadDomain,
     cloudAccountDomain,
     onboardingDomain,
-    spendingReadDomain,
+    spendingDomain,
     connectionAccessDomain,
     providerKeyDomain,
     directoryDomain,

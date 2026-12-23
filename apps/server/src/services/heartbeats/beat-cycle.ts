@@ -3,18 +3,13 @@
  * gather, triage by the rules, maybe run a turn in the beat chat, hand what
  * `end_beat` raised to the outbox, and close the row with its record line.
  *
- * - **Nothing gathered is lost.** A beat gathers from `gathered_through`, which
- *   only moves when a beat dealt with what it saw (it ended quiet, worked, or
- *   ran a turn that saw it without calling `end_beat`). A refused, busy or
- *   failed beat leaves it where it was, so the next beat sees the same changes.
- *   So does a beat one of whose gatherers threw or ran out of time: it never
- *   saw its window, so that window is looked at again — for at most
- *   {@link GATHER_HOLD_MAX_MS}, so a check that stays broken cannot hold every
- *   other check's window open forever (its failure is a `health` change each
- *   beat meanwhile).
- * - **A standing condition counts once.** The beat keeps the keys it saw, and a
- *   lost connection, a failing check or a promise still due is work only when it
- *   first appears or changes (`triage-rules.ts`).
+ * - **Nothing gathered is lost.** `gathered_through` only moves when a beat dealt
+ *   with what it saw (quiet, worked, or a turn that saw it). A refused, busy or
+ *   failed beat, or one whose gatherer threw or timed out, leaves it, for at most
+ *   {@link GATHER_HOLD_MAX_MS} (a broken check is a `health` change meanwhile).
+ * - **A standing condition counts once** (`triage-rules.ts`).
+ * - **Marks** (spec `fewer-asks` §8.2.1). A beat whose turn read outside words is
+ *   marked on its row; a later beat that reads what it raised starts marked.
  * - **The caller cleans up.** {@link BeatTrack} says which row and which chat
  *   this beat opened, so the runner can close them if anything here throws.
  *
@@ -41,6 +36,7 @@ import type { BeatPlan } from './beat-plan.js';
 import { buildBeatPrompt, type ReportMaterial } from './beat-prompt.js';
 import { liveBeatTurn, registerBeatTurn, settleBeatTurn, type BeatTurn } from './beat-turns.js';
 import type { HeartbeatStore } from './heartbeat-store.js';
+import { startSourcesFor } from './raises/beat-marks.js';
 import {
   runGatherers,
   type Change,
@@ -168,6 +164,8 @@ export interface ReportTurn {
   material: ReportMaterial;
   /** Deliver (or carry over) what `end_beat.report` handed over; returns a record note. */
   settle(sessionId: string, ended: EndBeatInput): Promise<string | null>;
+  /** The beats whose words the report carries, so a marked one marks the report beat. */
+  beatIds: string[];
 }
 
 /** The facts one beat runs on, gathered and triaged. */
@@ -249,8 +247,7 @@ async function openAndTriage(
     checklist: plan.checklist,
     ...(track.signal ? { signal: track.signal } : {}),
   });
-  // Saved at once: a turn that throws or a restart still leaves what the check
-  // spent, and the daily fuse is seeded from these rows.
+  // Saved at once, so a throw or restart still leaves what the check spent (the daily fuse).
   deps.store.finishBeat(beatId, { triage: decided.record });
   const ctx: BeatContext = {
     agent,
@@ -273,6 +270,7 @@ async function openAndTriage(
   if (decided.decision === 'turn') return ctx;
   const checked = plan.settings.watch.length;
   if (decided.decision === 'queue') {
+    if (triage.considered.some((c) => c.marks && marksHold(c.marks))) deps.store.markBeat(beatId);
     deps.triage?.queue({ agentId: agent.id, beatId, changes: triage.considered, at: startedAt });
     finish(deps, ctx, {
       outcome: 'queued',
@@ -341,8 +339,7 @@ export async function runTurn(
     deps.mintId
   );
   if (!today.isNew && deps.launcher.isBusy(today.sessionId)) return busy(deps, ctx);
-  // An account out of usage would only burn the beat: move it to a fresh chat
-  // on another account, or skip it when none can take it (`beat-accounts.ts`).
+  // Out of usage: move to a fresh chat on another account, or skip (`beat-accounts.ts`).
   const outlook = (await deps.accounts?.preview(agent, today.sessionId, { afterLimit })) ?? {
     kind: 'stay' as const,
   };
@@ -354,12 +351,13 @@ export async function runTurn(
       : today;
   // A ULID: the turn port names the beat's run by it, and the dispatcher starts its turn under it.
   const messageId = ulid();
+  const openRaises = deps.outbox.openRaises(agent.id);
   const prompt = {
     agentName: agent.name,
     kind: ctx.kind,
     changes: ctx.changes,
     todoPromises: deps.todoPromises.list({ agentId: agent.id, state: 'open' }, 50),
-    openRaises: deps.outbox.openRaises(agent.id),
+    openRaises,
     checklist: ctx.plan.checklist,
     newManager: state?.newManager === 1,
     ...(ctx.report ? { report: ctx.report.material } : {}),
@@ -374,8 +372,7 @@ export async function runTurn(
   // Checked again just before the turn starts: a person may have started typing.
   if (!chat.isNew && deps.launcher.isBusy(chat.sessionId)) return busy(deps, ctx);
   const beatTurn = { agentId: agent.id, beatId: ctx.beatId, messageId, kind: ctx.kind };
-  // On the row before the turn starts, so a restart mid-beat still leaves it a beat
-  // (DOR-3703, MD); `finish` writes it again if the launch settled on another id.
+  // On the row before the turn starts, so a restart mid-beat leaves it a beat (DOR-3703, MD).
   const selected = deps.store.attachBeatChat(ctx.beatId, chat);
   registerBeatTurn(chat.sessionId, beatTurn);
   track.chatSessionId = chat.sessionId;
@@ -385,17 +382,20 @@ export async function runTurn(
   const settled = new Promise<Settled>((resolve) => {
     settle = (...result) => resolve(result);
   });
-  // The beat reads the agent's open promises, so one made in a marked turn marks the beat too
-  // (DOR-3036): a stranger's words, or a teammate's, do not come back as the agent's own.
-  // So does any gathered change a marked turn wrote (another agent's post a teammate's chain
-  // reached): the beat then runs as a marked turn, tier and limit included.
-  // A network hold among them rides as a mark (DOR-3561): the beat keeps its level, refused raises.
+  // What the beat reads marks it as the turn that wrote it was (DOR-3036, DOR-3561): an open
+  // promise, a gathered change, an open raise or report line from a marked beat (`fewer-asks`).
+  const earlier = deps.store.beatsMark([
+    ...openRaises.map((raise) => raise.beatId),
+    ...(ctx.report?.beatIds ?? []),
+  ]);
   const read = ctx.changes.reduce(
     (marks, change) => (change.marks ? mergeMarks(marks, change.marks) : marks),
-    deps.todoPromises.openMarks?.(agent.id) ?? NO_MARKS
+    mergeMarks(
+      deps.todoPromises.openMarks?.(agent.id) ?? NO_MARKS,
+      earlier === 'clean' ? NO_MARKS : { outsider: true }
+    )
   );
-  // Open to-dos given by others hold the beat to their stored authority too (DOR-3088, Must 4):
-  // the beat reads their words, so it runs no stronger than the lowest of them.
+  // Open to-dos given by others hold the beat to their lowest stored authority (DOR-3088, Must 4).
   const owed = deps.todoPromises.openCeiling?.(agent.id);
   const carried = combineCeilings(ceilingCarrying(read), owed);
   // Resolves when the turn begins: after a wait, when every launch slot was taken.
@@ -410,13 +410,13 @@ export async function runTurn(
     ...(outlook.kind === 'move' ? { account: outlook.to.id } : {}),
     ...(carried !== undefined ? { permissionCeiling: carried } : {}),
     ...(marksHold(read) ? { carriedMarks: { outsider: true as const } } : {}),
+    ...(earlier === 'clean' ? {} : { startSources: startSourcesFor(earlier) }),
     onSettled: (outcome, refusal) => settle(outcome, refusal),
   });
   if (launched.status !== 'started') return refused(deps, ctx, track, launched.message);
   // The beat's run (named by its message id) read the watch fires its prompt carried: once.
   if (deps.readKeptFire) readWatchItems(quoted, messageId, deps.readKeptFire);
-  // A person's own turn in the beat chat while the beat waited made the chat
-  // theirs for that turn (`noteTurnStarted`); the beat's turn is its own again.
+  // A person's turn while the beat waited took the chat (`noteTurnStarted`); now it is the beat's.
   if (liveBeatTurn(chat.sessionId)?.beatId !== ctx.beatId) {
     registerBeatTurn(chat.sessionId, beatTurn);
   }
@@ -436,8 +436,7 @@ export async function runTurn(
     // A runtime whose transcript exists only once the turn wrote it.
     void deps.launcher.rename(agent, sessionId, chat.title).catch(() => undefined);
   }
-  // Refused before the agent saw the beat (DOR-2994): it could not start,
-  // which is not the agent failing.
+  // Refused before the agent saw the beat (DOR-2994): not the agent failing.
   if (refusal !== undefined) return refused(deps, ctx, track, refusal);
   // Its account ran out mid-beat: run the beat once more, on another account.
   if (!afterLimit && !turn?.ended && deps.accounts?.hitLimit(sessionId)) {
@@ -529,6 +528,7 @@ async function afterTurn(
   }
   deps.store.patchState(agent.id, { consecutiveFailures: 0, newManager: 0 });
   const ended = turn?.ended;
+  if (turn?.marked) deps.store.markBeat(ctx.beatId);
   if (!ended) {
     finish(deps, ctx, {
       ...base,

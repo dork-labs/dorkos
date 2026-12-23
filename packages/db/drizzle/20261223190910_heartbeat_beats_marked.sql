@@ -1,0 +1,1 @@
+ALTER TABLE `heartbeat_beats` ADD `marked` integer;

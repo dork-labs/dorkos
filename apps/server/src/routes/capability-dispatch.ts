@@ -54,6 +54,7 @@ import {
   CapabilityGateRefusal,
   CapabilityToolError,
   ConfirmFirstRequired,
+  StepUpRequired,
   personCaller,
   type CapabilityRegistry,
   type CapabilityRequestFacts,
@@ -69,7 +70,7 @@ import { readGroupOf } from './read-group.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { logger } from '../lib/logger.js';
 import type { ApiEnv } from '../http/api-chain.js';
-import { problem, problemBody, sendProblem, validationProblem } from '@dorkos/http-kit';
+import { problem, problemBody, sendProblem } from '@dorkos/http-kit';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
 import {
   clearsTheAgentBar,
@@ -84,7 +85,8 @@ import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { heldNetworkOwner, personProof } from '../services/todos/caller.js';
 import { gateResponse, loggableRefusal, toolRefusalProblem } from './capability-refusals.js';
 import { declaredRefusal } from '../services/core/capabilities/declarations/refusal-sentences.js';
-import { holdConfirmFirst } from './capability-confirm-first.js';
+import { holdWithoutPass, type HeldCall } from './capability-step-up.js';
+import { inputRefusalProblem } from './capability-input-refusal.js';
 import { agentCardAnswer, type AgentCardPort } from './capability-agent-card.js';
 import { mountRefusesNetwork } from './capability-network.js';
 import { requestAbortSignal } from './connector-owner-boundary.js';
@@ -93,7 +95,7 @@ import { readCallerPrincipal } from '../lib/caller-principal.js';
 import { notificationEntitlement } from '../services/notifications/notification-entitlement.js';
 import { problemRefusalUnlessOwner } from './cloud-owner-bar.js';
 import { doorPrecheck } from './capability-prechecks.js';
-import { CONFIRM_ANOTHER_WAY, frontDoorProblem } from './front-door-step-up.js';
+import { frontDoorProblem } from './front-door-step-up.js';
 import {
   accountDecisionBar,
   accountDecisionSentence,
@@ -313,59 +315,6 @@ function callerBarOf(
 }
 
 /**
- * Hold a refused confirm-first call for the sheet, keeping no pass: behind a
- * caller bar only the asking caller's kind tag, and the bar to run afresh on
- * the confirm, which earns its own pass (DOR-4978, Security t1j).
- *
- * @param c - The request that asked.
- * @param registry - The composed registry.
- * @param call - The call, without its passes.
- * @param held - The registry's refusal.
- * @param bar - The caller bar and the asking caller's tag, if any.
- */
-function holdWithoutPass(
-  c: Context<ApiEnv>,
-  registry: CapabilityRegistry,
-  call: HeldCall,
-  held: ConfirmFirstRequired,
-  bar: { readonly check: CallerBarCheck; readonly tag: string } | undefined
-): Promise<Response> {
-  if (!bar) {
-    return holdConfirmFirst(c, call.id, held, (confirming, confirmation) =>
-      invokeAs(c, registry, call, confirming, confirmation)
-    );
-  }
-  const tagOf = (facts: RequestFacts) => {
-    const outcome = bar.check(facts);
-    return outcome.ok ? outcome.tag : undefined;
-  };
-  return holdConfirmFirst(
-    c,
-    call.id,
-    held,
-    (confirming, confirmation) => {
-      // The confirm's own pass, from the bar run afresh on it. Its step-up
-      // already ran the bar before the hold; this is the pass the call runs with.
-      const again = bar.check(confirming);
-      if (!again.ok) return Promise.resolve(sendProblem(c, again.problem));
-      if (again.tag !== bar.tag) {
-        return Promise.resolve(problem(c, 'operator_only', { detail: CONFIRM_ANOTHER_WAY }));
-      }
-      return invokeAs(c, registry, { ...call, ...again.passes }, confirming, confirmation);
-    },
-    { tag: bar.tag, tagOf }
-  );
-}
-
-/** One call as the mount runs it: the capability, its raw input, and how it answers. */
-interface HeldCall {
-  id: string;
-  input: unknown;
-  success: HttpSuccessStatus;
-  rest?: boolean;
-}
-
-/**
  * A `Location` for a created thing (`http.location`): each `{name}` filled from
  * the answer's string field of that name, encoded. `undefined` when the surface
  * declares none or the answer lacks a field it names.
@@ -493,16 +442,21 @@ async function invokeAs(
     // 202: recorded and waiting on a person, so come back. 403: refused for good.
     if (err instanceof CapabilityGateRefusal) return gateResponse(c, err.decision);
     // Held for the "Confirm it's you" sheet; a held call that commits is never held again.
-    if (err instanceof ConfirmFirstRequired) {
+    if (err instanceof ConfirmFirstRequired || err instanceof StepUpRequired) {
       // Defence in depth: a commit replays the same call it held, so its confirmation matches.
       if (confirmed !== undefined) {
         return problem(c, 'precondition_failed', { detail: CONFIRMED_ANOTHER_CALL });
       }
       // The held call keeps no pass: the confirm earns its own.
       const { accountDecision: _owner, personBar: _person, bar, ...held } = call;
-      return holdWithoutPass(c, registry, held, err, bar);
+      const stepUp = capability?.surfaces.http?.stepUp;
+      return holdWithoutPass(c, held, err, bar, stepUp, (next, confirming, confirmation) =>
+        invokeAs(c, registry, next, confirming, confirmation)
+      );
     }
-    if (err instanceof z.ZodError) return validationProblem(c, err);
+    if (err instanceof z.ZodError) {
+      return inputRefusalProblem(c, err, capability?.surfaces.http?.inputRefusal);
+    }
     // The capability refused (agent not found, system agent protected, …): the
     // sentence its declaration gives that refusal, filled only from the input its
     // schema accepts (`declarations/refusal-sentences.ts`), else a problem from
