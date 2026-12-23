@@ -275,27 +275,39 @@ export function launchBoundOf(
   return marked.permissionCeiling ? { permissionCeiling: marked.permissionCeiling } : {};
 }
 
+/** A launch's card, as its start row reads it, until the launch says what the card came to. */
+export interface SpinOffCard extends SpinOffCardNote {
+  /** Say what the card came to, once the yes is spent or not, before the start is noted. */
+  settle(outcome: SpinOffClearOutcome): void;
+}
+
 /**
  * The note a launch's start row reads, for a launch a card was raised for: whether it starts
- * cleared, and, once, the card's audit row linking the start's own row. A launch that never
- * starts writes that row with no link ({@link SpinOffCardNote.onStartRow} with none).
+ * cleared, and, once, the card's audit row linking the start's own row. Until it is settled it
+ * reads as the card's answer with no yes spent (a yes never spent on a launch is void). A launch
+ * that never starts writes that row with no link ({@link SpinOffCardNote.onStartRow} with none).
  *
  * @param services - Where the card's row is written.
  * @param held - The card.
- * @param outcome - What it came to.
  * @param chat - The new chat, and its agent.
  * @param chat.sessionId - The new chat's id.
  * @param chat.agentPath - Its agent.
  */
-export function spinOffCardNote(
+export function spinOffCard(
   services: Pick<StartServices, 'recordSpinOffClear'>,
   held: SpinOffClearHeld,
-  outcome: SpinOffClearOutcome,
   chat: { sessionId: string; agentPath: string }
-): SpinOffCardNote {
+): SpinOffCard {
+  let outcome: SpinOffClearOutcome =
+    held.outcome === 'denied' ? 'denied' : held.outcome === 'granted' ? 'voided' : 'no-answer';
   let written = false;
   return {
-    cleared: outcome === 'cleared',
+    get cleared() {
+      return outcome === 'cleared';
+    },
+    settle: (next) => {
+      outcome = next;
+    },
     onStartRow: (rowId) => {
       if (written) return;
       written = true;

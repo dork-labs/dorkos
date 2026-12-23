@@ -18,7 +18,7 @@ import {
   launchBoundOf,
   spendStartClean,
   describeSpinOffClearCapability,
-  spinOffCardNote,
+  spinOffCard,
   type SpinOffBinding,
 } from '../spin-off-clearing.js';
 import {
@@ -78,10 +78,9 @@ async function launch(
   const cleared = outcome === 'cleared';
   // What the handler notes before the hand-over: the start's card, or the carried words.
   const messageId = fresh('run');
-  noteSpinOffLaunch(
-    messageId,
-    spinOffCardNote(startServices, held!, outcome!, { sessionId: child, ...ANA })
-  );
+  const note = spinOffCard(startServices, held!, { sessionId: child, ...ANA });
+  note.settle(outcome!);
+  noteSpinOffLaunch(messageId, note);
   if (cleared) noteClearedSpinOff(child, launcher);
   else noteRoomTurnWords(child, true);
   await turn(child, {

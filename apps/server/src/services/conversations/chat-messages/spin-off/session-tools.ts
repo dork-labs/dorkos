@@ -68,9 +68,8 @@ import {
   askToStartClean,
   launchBoundOf,
   spendStartClean,
-  spinOffCardNote,
+  spinOffCard,
 } from './spin-off-clearing.js';
-import type { SpinOffCardNote } from '../../../core/turn-power/mark-record/start-kind.js';
 import {
   checkedStart,
   refuse,
@@ -172,23 +171,6 @@ function createSessionStartHandler(
       !parentTakesMessages &&
       getRoomSeatReports()?.holdsSeat(parentChatId) === true;
     const reportBack = args.reportBack !== 'off' && (parentTakesMessages || parentIsRoomSeat);
-    // A launch only its launcher's carried mark marks asks a person first, once, holding the call
-    // while they read the brief: a yes starts it unmarked, anything else marked, as before.
-    const held = await askToStartClean(services, {
-      caller,
-      marked: markedCeiling,
-      chat: sessionId,
-      binding: {
-        launcher: parentChatId ?? '',
-        agentPath,
-        brief: args.prompt,
-        seed: args.seedContext ?? '',
-        cwd,
-        account: account?.id ?? null,
-        model: settings.model ?? null,
-        mode: settings.permissionMode,
-      },
-    });
     if (caller.assertCurrent) await caller.assertCurrent();
     const claimed = reserveChatStart(services, {
       sessionId,
@@ -210,6 +192,24 @@ function createSessionStartHandler(
     if (!('birth' in claim)) {
       return claim.running ? jsonContent(claim.running) : refuse(claim.refusal, 'CLAIMED');
     }
+    // A launch only its launcher's carried mark marks asks a person first, once, holding the call
+    // while they read the brief: a yes starts it unmarked, anything else marked, as before.
+    const held = await askToStartClean(services, {
+      caller,
+      marked: markedCeiling,
+      chat: sessionId,
+      binding: {
+        launcher: parentChatId ?? '',
+        agentPath,
+        brief: args.prompt,
+        seed: args.seedContext ?? '',
+        cwd,
+        account: account?.id ?? null,
+        model: settings.model ?? null,
+        mode: settings.permissionMode,
+      },
+    });
+    const card = held ? spinOffCard(services, held, { sessionId, agentPath }) : undefined;
     const startup = getSpinOffStartup();
     // Widened from the UUID type: the runtime's canonical id need not be one.
     let startupId: string = sessionId;
@@ -222,6 +222,7 @@ function createSessionStartHandler(
     try {
       await services.runtimeRegistry.saveSessionSettings(sessionId, settings, claim.birth);
     } catch (err) {
+      card?.onStartRow(undefined);
       startup?.forget(startupId);
       reservation?.cancel();
       getWorkClaims()?.releaseSession(sessionId, 'the chat never started');
@@ -243,6 +244,7 @@ function createSessionStartHandler(
         messageId
       );
     } catch (err) {
+      card?.onStartRow(undefined);
       startup?.forget(startupId);
       reservation?.cancel();
       await discardUnstartedSession(services, sessionId);
@@ -260,7 +262,6 @@ function createSessionStartHandler(
     // hold it back as they would the starter. Read once, from server-bound state; noted right
     // before the hand-over, unless a person's yes cleared the launch.
     const carriesWords = startCarriesWords(services, caller);
-    let card: SpinOffCardNote | undefined;
     let cleared: boolean | undefined;
 
     // A spin-off is told who started it and how it reports back (spec
@@ -327,14 +328,13 @@ function createSessionStartHandler(
           : undefined
       );
       cleared = outcome === 'cleared';
+      if (outcome) card?.settle(outcome);
       if (carriesWords && !cleared) services.noteRoomTurnWords(sessionId, true);
       if (cleared && parentChatId) services.noteClearedSpinOff(sessionId, parentChatId);
       const carried = launchBoundOf(markedCeiling, cleared);
       if (caller.assertCurrent) await caller.assertCurrent();
       // Its record names the start a spin-off when only its launcher's mark marks it, and a
       // cleared one when a person's yes cleared it.
-      if (held && outcome)
-        card = spinOffCardNote(services, held, outcome, { sessionId, agentPath });
       if (card || markedCeiling.carriedMarks) services.noteSpinOffLaunch(messageId, card);
       answer = await startSpinOffTurn(
         {
