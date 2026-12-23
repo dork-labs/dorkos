@@ -334,7 +334,7 @@ interface WebhookAdapterConfig {
 
 The config is loaded by `AdapterManager` and watched for changes. When modified, adapters are hot-reloaded via the registry.
 
-A webhook entry saved in the old shape, with an `inbound` part, is rewritten once on load: `inbound.subject` becomes `subject` and the rest of `inbound`, its secret included, is dropped (`services/relay/webhook-config-rewrite.ts`).
+A webhook entry saved in the old shape, with an `inbound` part, is rewritten once on load: `inbound.subject` becomes `subject` and the rest of `inbound`, its secret included, is dropped (`services/relay/config-rewrites/webhook-config-rewrite.ts`).
 
 ## Built-in Adapters
 
@@ -802,10 +802,10 @@ Support dual-secret rotation to allow zero-downtime secret updates:
 
 ```typescript
 // Try current secret first
-if (verifySignature(message, signature, currentSecret)) return true;
+if (signatureMatches(message, signature, currentSecret)) return true;
 
 // Fall back to previous secret (during rotation window)
-if (previousSecret && verifySignature(message, signature, previousSecret)) {
+if (previousSecret && signatureMatches(message, signature, previousSecret)) {
   return true;
 }
 
@@ -896,7 +896,7 @@ Each `ConfigField` defines one configuration input; the UI renders the form cont
 
 | Field              | Type                          | Required | Description                                                              |
 | ------------------ | ----------------------------- | -------- | ------------------------------------------------------------------------ |
-| `key`              | `string`                      | Yes      | Dot-notation config path (e.g., `'token'`, `'inbound.subject'`)          |
+| `key`              | `string`                      | Yes      | Dot-notation config path (e.g., `'token'`, `'outbound.url'`)             |
 | `label`            | `string`                      | Yes      | Human-readable label                                                     |
 | `type`             | `ConfigFieldType`             | Yes      | Input control type (see below)                                           |
 | `required`         | `boolean`                     | Yes      | Whether the field must have a value                                      |

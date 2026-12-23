@@ -1,10 +1,12 @@
 /**
  * P19 (spec `one-wake-and-watchers` §10.6): a webhook saved before webhooks
  * stopped taking incoming posts. Its `adapters.json` entry still has an
- * `inbound` part with a secret. The loader rewrites the file once to
- * `{ subject, outbound }`, owner-only, with no inbound secret left; a later
- * load leaves it alone; and the webhook still sends to its address. (The old
- * inbound route's 404 is pinned by the route and contract tests.)
+ * `inbound` part with a secret, in the file or (once an older install had
+ * started) in the credential store. The loader rewrites it in memory; the
+ * manager saves the file once to `{ subject, outbound }`, owner-only, and
+ * deletes the stored inbound secret; a later start leaves the file alone; and
+ * the webhook still sends to its address. (The old inbound route's 404 is
+ * pinned by the route and contract tests.)
  *
  * Real file, real registry, real adapter; the outbound address is a loopback
  * listener, and the credential store is an in-memory one at the edge.
@@ -16,7 +18,8 @@ import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AdapterRegistry, type RelayEnvelope } from '@dorkos/relay';
+import { AdapterRegistry } from '@dorkos/relay';
+import type { RelayEnvelope } from '@dorkos/shared/relay-schemas';
 import { AdapterManager } from '../adapter-manager.js';
 import { loadAdapterConfig } from '../adapter-config.js';
 import { logger } from '../../../lib/logger.js';
@@ -47,21 +50,60 @@ async function outboundSink() {
   };
 }
 
-/** The webhook entry as an older DorkOS saved it. */
-function oldShapeEntry(url: string) {
+/** Where an older install that had started kept the inbound secret. */
+const STORED_INBOUND = 'relay-adapter:made-up-hook:inbound.secret';
+const LEGACY_STORED_INBOUND = 'relay-adapter-made-up-hook-inbound-secret';
+
+/** The webhook entry as an older DorkOS saved it, its inbound secret in the file or the store. */
+function oldShapeEntry(url: string, secret = INBOUND_SECRET) {
   return {
     id: 'made-up-hook',
     type: 'webhook',
     enabled: true,
     config: {
-      inbound: {
-        subject: SUBJECT,
-        secret: INBOUND_SECRET,
-        previousSecret: `${INBOUND_SECRET}-old`,
-      },
+      inbound: { subject: SUBJECT, secret, previousSecret: `${INBOUND_SECRET}-old` },
       outbound: { url, secret: OUTBOUND_SECRET },
     },
   };
+}
+
+/** An in-memory credential store and the provider that reads it. */
+function memoryCredentials(stored: Map<string, string>) {
+  return {
+    credentialStore: {
+      put: async (name: string, value: string) => {
+        stored.set(name, value);
+        return `file:${name}`;
+      },
+      get: async (name: string) => stored.get(name) ?? null,
+      delete: async (name: string) => void stored.delete(name),
+    } as never,
+    credentialProvider: {
+      resolve: async (ref: string) => {
+        const secret = stored.get(ref.replace(/^file:/, ''));
+        return secret === undefined ? { ok: false, message: 'missing' } : { ok: true, secret };
+      },
+    } as never,
+  };
+}
+
+/** A manager over the real file and registry, with the store at the edge. */
+function managerFor(registry: AdapterRegistry, stored: Map<string, string>): AdapterManager {
+  return new AdapterManager(registry, file, {
+    traceStore: { insertSpan: vi.fn(), updateSpan: vi.fn() } as never,
+    ...memoryCredentials(stored),
+  });
+}
+
+/** A registry whose relay accepts every publish. */
+function relayRegistry(): AdapterRegistry {
+  const registry = new AdapterRegistry();
+  registry.setRelay({
+    publish: vi.fn(async () => ({ messageId: 'p19', deliveredTo: 1 })),
+    subscribe: () => () => {},
+    onSignal: () => () => {},
+  });
+  return registry;
 }
 
 /** The lines the loader logged saying a webhook was rewritten. */
@@ -93,73 +135,50 @@ afterEach(async () => {
   manager = undefined;
   await sink.close();
   await rm(directory, { recursive: true, force: true });
+  vi.restoreAllMocks();
 });
 
 describe('a webhook saved with an inbound part (P19)', () => {
-  it('is rewritten once to { subject, outbound }, owner-only, with no inbound secret left', async () => {
+  it('is rewritten in memory by the loader, which leaves the file to the manager', async () => {
+    const text = await readFile(file, 'utf8');
     const loaded = await loadAdapterConfig(file);
 
     expect(loaded.unparsed).toEqual([]);
-    expect(loaded.adapters).toHaveLength(1);
+    expect(loaded.rewrittenWebhookIds).toEqual(['made-up-hook']);
     expect(loaded.adapters[0]!.config).toEqual({
       subject: SUBJECT,
       outbound: { url: sink.url, secret: OUTBOUND_SECRET },
     });
+    expect(await readFile(file, 'utf8')).toBe(text);
+  });
+
+  it('is saved once, owner-only, with its stored inbound secret deleted, and still sends', async () => {
+    const stored = new Map([
+      [STORED_INBOUND, INBOUND_SECRET],
+      [LEGACY_STORED_INBOUND, INBOUND_SECRET],
+    ]);
+    await writeFile(
+      file,
+      JSON.stringify({ adapters: [oldShapeEntry(sink.url, `file:${STORED_INBOUND}`)] })
+    );
+    const registry = relayRegistry();
+    manager = managerFor(registry, stored);
+    await manager.initialize();
+    await manager.adaptersStarted();
+
     const text = await readFile(file, 'utf8');
-    expect(JSON.parse(text).adapters[0].config).toEqual({
-      subject: SUBJECT,
-      outbound: { url: sink.url, secret: OUTBOUND_SECRET },
-    });
-    expect(text).not.toContain(INBOUND_SECRET);
+    expect(JSON.parse(text).adapters[0].config.subject).toBe(SUBJECT);
     expect(text).not.toContain('inbound');
+    expect(text).not.toContain(INBOUND_SECRET);
     if (process.platform !== 'win32') expect((await stat(file)).mode & 0o777).toBe(0o600);
+    expect(stored.has(STORED_INBOUND)).toBe(false);
+    expect(stored.has(LEGACY_STORED_INBOUND)).toBe(false);
+    expect([...stored.values()]).not.toContain(INBOUND_SECRET);
     // One line, naming the webhook and never a secret.
     expect(rewriteLines()).toHaveLength(1);
     expect(rewriteLines()[0]).toContain("'made-up-hook'");
     expect(rewriteLines()[0]).not.toContain(INBOUND_SECRET);
-
-    // A later load finds nothing to rewrite: the file is the same file, untouched.
-    const before = await stat(file);
-    const again = await loadAdapterConfig(file);
-    const after = await stat(file);
-    expect(again.adapters[0]!.config).toEqual(loaded.adapters[0]!.config);
-    expect(await readFile(file, 'utf8')).toBe(text);
-    expect(after.ino).toBe(before.ino);
-    expect(after.mtimeMs).toBe(before.mtimeMs);
-    expect(rewriteLines()).toHaveLength(1);
-  });
-
-  it('still sends to its address once the manager has loaded it', async () => {
-    const registry = new AdapterRegistry();
-    registry.setRelay({
-      publish: vi.fn(async () => ({ messageId: 'p19', deliveredTo: 1 })),
-      subscribe: () => () => {},
-      onSignal: () => () => {},
-    });
-    const stored = new Map<string, string>();
-    manager = new AdapterManager(registry, file, {
-      traceStore: { insertSpan: vi.fn(), updateSpan: vi.fn() } as never,
-      credentialStore: {
-        put: async (name: string, value: string) => {
-          stored.set(name, value);
-          return `file:${name}`;
-        },
-        get: async (name: string) => stored.get(name) ?? null,
-        delete: async (name: string) => void stored.delete(name),
-      } as never,
-      credentialProvider: {
-        resolve: async (ref: string) => {
-          const secret = stored.get(ref.replace(/^file:/, ''));
-          return secret === undefined ? { ok: false, message: 'missing' } : { ok: true, secret };
-        },
-      } as never,
-    });
-    await manager.initialize();
-    await manager.adaptersStarted();
-
     expect(registry.get('made-up-hook')?.getStatus().state).toBe('connected');
-    expect(await readFile(file, 'utf8')).not.toContain(INBOUND_SECRET);
-    expect([...stored.values()]).not.toContain(INBOUND_SECRET);
 
     const envelope = {
       id: 'p19-envelope',
@@ -186,5 +205,21 @@ describe('a webhook saved with an inbound part (P19)', () => {
         .update(`${String(request!.headers['x-timestamp'])}.${request!.body}`)
         .digest('hex')
     );
+  });
+
+  it('is left alone by a later start once rewritten', async () => {
+    const stored = new Map<string, string>();
+    manager = managerFor(relayRegistry(), stored);
+    await manager.initialize();
+    await manager.shutdown();
+    const text = await readFile(file, 'utf8');
+    const before = await stat(file);
+
+    manager = managerFor(relayRegistry(), stored);
+    await manager.initialize();
+
+    expect(await readFile(file, 'utf8')).toBe(text);
+    expect((await stat(file)).mtimeMs).toBe(before.mtimeMs);
+    expect(rewriteLines()).toHaveLength(1);
   });
 });

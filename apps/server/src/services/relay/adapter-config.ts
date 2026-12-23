@@ -15,10 +15,7 @@ import type { AdapterManifest } from '@dorkos/shared/relay-schemas';
 import { logger } from '../../lib/logger.js';
 import { carryForwardAdapterDefaults, warnOnOpenDmPolicy } from './safe-defaults.js';
 import { AdapterError } from './adapter-error.js';
-import {
-  rewriteOldWebhookEntries,
-  saveWebhookRewrite,
-} from './config-rewrites/webhook-config-rewrite.js';
+import { rewriteOldWebhookEntries } from './config-rewrites/webhook-config-rewrite.js';
 import { adapterPrefixesConflict, toIdList } from '@dorkos/relay';
 import {
   AdapterConfigSchema,
@@ -345,6 +342,12 @@ export interface LoadedAdapterConfigs {
   /** Entries that parsed. These are the adapters that run. */
   adapters: AdapterConfig[];
   /**
+   * Webhooks read in the old shape and rewritten in memory (§10.6). The file
+   * is not saved here: the manager saves it through its queued save, then
+   * deletes their old inbound secrets.
+   */
+  rewrittenWebhookIds: string[];
+  /**
    * Entries that did not parse, kept exactly as they were on disk.
    *
    * They are not started — nothing here is understood well enough to start.
@@ -387,7 +390,8 @@ const AdaptersFileShellSchema = z.object({ adapters: z.array(z.unknown()) });
  *
  * Handles a missing file (empty adapter list) and malformed content. Never
  * throws. A webhook still saved in the old shape, with an inbound part, is
- * rewritten and the file saved once (`config-rewrites/webhook-config-rewrite.ts`).
+ * rewritten in memory and named in `rewrittenWebhookIds`, for the manager to save
+ * (`config-rewrites/webhook-config-rewrite.ts`).
  *
  * **Entries are parsed one at a time.** They used to be parsed as one array, so
  * a single unreadable entry failed the whole file and returned nothing — and
@@ -421,7 +425,7 @@ export async function loadAdapterConfig(configPath: string): Promise<LoadedAdapt
           `could be read from it. The file has been left exactly as it is:`,
         z.flattenError(shell.error)
       );
-      return { adapters: [], unparsed: [] };
+      return { adapters: [], unparsed: [], rewrittenWebhookIds: [] };
     }
 
     const adapters: AdapterConfig[] = [];
@@ -460,15 +464,14 @@ export async function loadAdapterConfig(configPath: string): Promise<LoadedAdapt
     }
 
     warnOnOpenDmPolicy(adapters);
-    await saveWebhookRewrite(rewrittenIds, () => saveAdapterConfig(configPath, adapters, unparsed));
-    return { adapters, unparsed };
+    return { adapters, unparsed, rewrittenWebhookIds: rewrittenIds };
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
       // No config file = no adapters (not an error)
-      return { adapters: [], unparsed: [] };
+      return { adapters: [], unparsed: [], rewrittenWebhookIds: [] };
     } else {
       logger.warn('[AdapterConfig] Failed to read config:', err);
-      return { adapters: [], unparsed: [] };
+      return { adapters: [], unparsed: [], rewrittenWebhookIds: [] };
     }
   }
 }

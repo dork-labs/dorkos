@@ -40,7 +40,9 @@ import {
   AdapterConfigWrites,
   parseAdapterConfigForPersist,
   reserveWebhookOwnership,
+  type LoadedAdapterConfigs,
 } from './adapter-config.js';
+import { finishWebhookRewrite } from './config-rewrites/webhook-config-rewrite.js';
 import {
   buildAdapterCatalog,
   buildAdapterView,
@@ -347,14 +349,24 @@ export class AdapterManager {
     });
   }
 
+  /**
+   * Take what the loader read. A webhook it rewrote from the old shape (§10.6)
+   * is saved in the same tick, through the queued save, and its old inbound
+   * secret is deleted once that save lands.
+   */
+  private applyLoaded(loaded: LoadedAdapterConfigs): Promise<void> | undefined {
+    ({ adapters: this.configs, unparsed: this.unparsedConfigEntries } = loaded);
+    const ids = loaded.rewrittenWebhookIds;
+    if (ids.length === 0) return undefined;
+    return finishWebhookRewrite(ids, this.persistConfigs(), this.secretsCtx.store);
+  }
+
   /** Load config, start enabled adapters, begin watching for changes. */
   async initialize(): Promise<void> {
     this.populateBuiltinManifests();
     await this.enrichManifestsWithDocs();
     await ensureDefaultAdapterConfig(this.configPath);
-    ({ adapters: this.configs, unparsed: this.unparsedConfigEntries } = await loadAdapterConfig(
-      this.configPath
-    ));
+    await this.applyLoaded(await loadAdapterConfig(this.configPath));
 
     // Migrate any legacy cleartext bot tokens into the encrypted credential
     // store, rewriting adapters.json to hold references (DOR-280). An
@@ -459,9 +471,7 @@ export class AdapterManager {
     const oldConfigIds = new Set(this.configs.map((c) => c.id));
     // Capture names before reloading config (entries may be removed)
     const oldNames = new Map([...oldConfigIds].map((id) => [id, this.resolveAdapterName(id)]));
-    await this.configWrites.reloadInto(this.configPath, (loaded) => {
-      ({ adapters: this.configs, unparsed: this.unparsedConfigEntries } = loaded);
-    });
+    await this.configWrites.reloadInto(this.configPath, (loaded) => this.applyLoaded(loaded));
 
     // Migrate any cleartext token a user hand-added to adapters.json into the
     // encrypted store, so every load path — not just initialize() and the API

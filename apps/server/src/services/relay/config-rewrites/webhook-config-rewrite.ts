@@ -6,12 +6,19 @@
  * that checked incoming posts. A webhook only sends now, so the address moves
  * up to `config.subject` and the rest of the inbound part, its secret
  * included, is dropped. The outbound part is left exactly as it was. The
- * loader saves the rewritten file once, owner-only, through its own writer; a
+ * loader only rewrites what it read; the adapter manager saves the file once
+ * through its own queued, owner-only save, then deletes the inbound secret from
+ * the credential store, where an install that had started already moved it. A
  * later load finds nothing left to rewrite.
  *
  * @module services/relay/config-rewrites/webhook-config-rewrite
  */
 import { logger } from '../../../lib/logger.js';
+import type { CredentialStore } from '../../core/credential-provider.js';
+import { legacySecretKeyFor, secretKeyFor } from '../adapter-secret-policy.js';
+
+/** The field the old inbound secret was stored under. */
+const INBOUND_SECRET_FIELD = 'inbound.secret';
 
 /** The entries as they should now read, and the ids of the webhooks rewritten. */
 interface WebhookRewrite {
@@ -49,25 +56,38 @@ export function rewriteOldWebhookEntries(entries: readonly unknown[]): WebhookRe
 }
 
 /**
- * Save the rewritten file once, naming each webhook it changed and never a
- * secret. A failed save is logged, not thrown: the connections still load from
- * what was read, and the next load tries the rewrite again.
+ * Finish a rewrite once its save was queued: wait for the save, then delete
+ * each rewritten webhook's stored inbound secret, under its current and its
+ * pre-DOR-3271 name, and name each webhook in the log, never a secret. A
+ * failed save is logged, not thrown, and deletes nothing: the connections still
+ * run from what was read, and the next load tries the rewrite again.
  *
  * @param rewrittenIds - The webhooks {@link rewriteOldWebhookEntries} changed.
- * @param save - Writes the file through the loader's own owner-only writer.
+ * @param saved - The queued save of the rewritten file.
+ * @param store - The credential store an older install moved the secret into.
  */
-export async function saveWebhookRewrite(
+export async function finishWebhookRewrite(
   rewrittenIds: readonly string[],
-  save: () => Promise<void>
+  saved: Promise<void>,
+  store: CredentialStore
 ): Promise<void> {
-  if (rewrittenIds.length === 0) return;
   try {
-    await save();
+    await saved;
   } catch (err) {
     logger.warn('[AdapterConfig] Could not save the rewritten webhook settings:', err);
     return;
   }
   for (const id of rewrittenIds) {
+    for (const name of [
+      secretKeyFor(id, INBOUND_SECRET_FIELD),
+      legacySecretKeyFor(id, INBOUND_SECRET_FIELD),
+    ]) {
+      try {
+        await store.delete(name);
+      } catch (err) {
+        logger.warn(`[AdapterConfig] Could not delete webhook '${id}''s old inbound secret:`, err);
+      }
+    }
     logger.info(
       `[AdapterConfig] Webhook '${id}' no longer takes incoming posts: its inbound settings ` +
         `were removed from adapters.json and its address kept.`
