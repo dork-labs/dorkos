@@ -40,6 +40,7 @@ import { linkingFactsSink } from './run-bindings.js';
 import { createTurnUsageStore } from './turn-usage/turn-usage-store.js';
 import { freezingAtEnd } from './turn-levels/run-turn-levels.js';
 import { afterEndStopWriter } from './turn-levels/after-end-stops.js';
+import { workRunOfChat } from './run-background-work.js';
 import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest, type TurnRun } from './run-store.js';
 import { isUndecided, type RunBootOptions } from './run-types.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from './run-stops.js';
@@ -147,10 +148,9 @@ export interface RunRecord {
   wakeView: WakeView;
   /** A stop or pause asked after a chat's turn ended, onto that run, for its background work (C11-3). */
   afterEndStop: (chatKey: string, request: Pick<RunStopRequest, 'by' | 'via'>) => undefined;
-  /**
-   * Make the room's slots again from the record, after a restart and before the
-   * worker's first pass: one for every live room run (§3.10).
-   */
+  /** The run of a chat that registered a background item: where a task stop goes (W9 part 2). */
+  workRunOf: (chatId: string, backgroundWorkId: string) => string | undefined;
+  /** After a restart, before the worker's first pass: a room slot per live room run (§3.10). */
   rebuildRoomSlots: () => void;
 }
 
@@ -164,10 +164,7 @@ let installed:
 
 /** What {@link createRunRecord} and {@link installRunRecord} need. */
 export interface RunRecordOptions extends RunBootOptions {
-  /**
-   * Whether this process holds a run's owner; defaults to the turn code's own
-   * record of it (`isRunHeld`).
-   */
+  /** Whether this process holds a run's owner; defaults to the turn code's own (`isRunHeld`). */
   ownerHolds?: (runId: string) => boolean;
   /** What the outbox's handlers need from the rest of the server. */
   handlers?: EffectHandlerDeps;
@@ -446,6 +443,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
       appsByNonce: (chatKeys, nonces) => wakeAppsByNonce(db, chatKeys, nonces),
     },
     afterEndStop: afterEndStopWriter(db, store, opts.endedRunOf),
+    workRunOf: workRunOfChat(db, store, chatKeyOf),
     rebuildRoomSlots: () => {
       const slotted = seat();
       if (!slotted) return;

@@ -98,13 +98,15 @@ export interface ComputerTurnPort extends ComputerLaunchReads {
   removeQueued(sessionId: string, runId: string): boolean;
   /**
    * Stop one run's turn, leaving the chat's queue and every other run alone
-   * (§3.1, §3.6).
+   * (§3.1, §3.6); with `backgroundWorkId`, only that one background item of
+   * the run, leaving its turn alone (`turn.stop { runId, backgroundWorkId }`).
    *
    * @param runId - The run.
+   * @param backgroundWorkId - The runtime's id for one item the run started.
    * @returns The runtime's receipt (ADR 260823-021312), or `undefined` when
-   *   the run has no turn running on this computer.
+   *   the run has nothing running on this computer.
    */
-  stop(runId: string): Promise<InterruptReceipt | undefined>;
+  stop(runId: string, backgroundWorkId?: string): Promise<InterruptReceipt | undefined>;
   /**
    * Give a person's answer to what one run's turn waits on, at the runtime
    * that turn runs on here (§3.1). The caller has already checked the

@@ -31,3 +31,23 @@ export async function stopChatBackground(
   if (answer !== 'none') noteBackgroundStopped(sessionId, { answer, at: now() });
   return answer;
 }
+
+/**
+ * Whether a chat's runtime still holds background work. A runtime that cannot
+ * say, or a read that fails, answers no.
+ *
+ * @param runtimeOf - The runtime the chat runs on, when this computer has runtimes.
+ * @param sessionId - The chat.
+ */
+export async function holdsChatBackground(
+  runtimeOf:
+    ((sessionId: string) => Promise<Pick<AgentRuntime, 'holdsBackgroundWork'>>) | undefined,
+  sessionId: string
+): Promise<boolean> {
+  try {
+    const runtime = await runtimeOf?.(sessionId);
+    return runtime?.holdsBackgroundWork?.(sessionId) === true;
+  } catch {
+    return false;
+  }
+}
