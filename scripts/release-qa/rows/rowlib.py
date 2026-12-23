@@ -106,13 +106,18 @@ def config_changes(before_cfg, after_cfg, allowed, declared):
     return changed, gone
 
 
-def backup_verdict(cands, prevs, bar=1.10):
-    """The fastest candidate backup against the fastest previous one. A shared runner only ever adds
-    time, so each side's minimum is its least noisy reading, and a real slowdown lifts the minimum
-    too. Medians are returned to be printed, not judged."""
+def backup_verdict(cands, prevs, ratio=1.10, slack=10.0):
+    """The fastest candidate backup against the fastest previous one: it passes at or under
+    ratio x the previous fastest + slack seconds (PM, Dec 23: 1.10x + 10 s, replacing the backup
+    part of the Dec 15 rule). A shared runner only ever adds time, so each side's minimum is its
+    least noisy reading, and a real slowdown lifts the minimum too. The slack covers what 5 runs a
+    side can't settle on a ~45 s backup; a ~40% slowdown still fails. Medians are returned to be
+    printed, not judged."""
     if not cands or not prevs: return {'ok': False, 'why': 'no samples'}
-    r = {'min_new': min(cands), 'min_old': min(prevs), 'med_new': statistics.median(cands), 'med_old': statistics.median(prevs), 'bar': bar}
+    r = {'min_new': min(cands), 'min_old': min(prevs), 'med_new': statistics.median(cands), 'med_old': statistics.median(prevs)}
+    r['bar'] = round(ratio * r['min_old'] + slack, 2)
+    r['margin'] = round(r['bar'] - r['min_new'], 2)
     r['min_ratio'] = r['min_new'] / r['min_old']
     r['med_ratio'] = r['med_new'] / r['med_old']
-    r['ok'] = r['min_new'] <= bar * r['min_old']
+    r['ok'] = r['min_new'] <= ratio * r['min_old'] + slack
     return r

@@ -31,8 +31,8 @@ Rows:
   browser       the app's page loads in Chromium with no page errors
   timing-boot   steady cold start: the candidate's second boot <= 1.10x the old build's, interleaved
                 old/new/old on this machine, same home
-  timing-backup the pre-migration backup <= 1.10x the previous release's on the same made-up data, fastest of 5
-                interleaved runs a side against the fastest (medians printed too)
+  timing-backup the pre-migration backup <= 1.10x + 10 s the previous release's on the same made-up data, fastest
+                of 5 interleaved runs a side against the fastest (PM, Dec 23; medians printed too)
 
 A table drop or a config key removal passes rows-kept and config only when a migration in the range
 declares it (rowlib.py): a `DROP TABLE` in a new Drizzle migration, or a key in the config
@@ -433,7 +433,7 @@ def backup_samples(seed_copy, rounds):
     """Pre-migration backups, interleaved: the last published version upgrading a copy of a home the release
     before it seeded, then the candidate upgrading a copy of the old build's seeded home, `rounds` times each.
     One sample against one on a shared runner is noise. Three a side were too (0.161.0: one side's own
-    runs spread 36-64 s), so the row takes five and judges the fastest of each (rowlib.backup_verdict).
+    runs spread 36-64 s), so the row takes five and judges the fastest of each, at 1.10x + 10 s (rowlib.backup_verdict).
     Returns (candidate seconds, previous seconds, why not)."""
     if not OLDER: return [], [], 'no previous release installed (run.sh prepare --older); a migrating range needs it'
     if not [t for t in OLD['journal'] if t not in OLDER['journal']]:
@@ -802,7 +802,7 @@ try:
                         cands, prevs, why = backup_samples(seed_copy, a.backup_rounds)
                         bv = rowlib.backup_verdict(cands, prevs)
                         nums = (f'fastest candidate {bv["min_new"]} s vs {OLD["version"]} upgrading from {OLDER and OLDER["version"]} '
-                                f'{bv["min_old"]} s = {bv["min_ratio"]:.2f}x (bar 1.10x); medians {bv["med_new"]} s vs {bv["med_old"]} s = '
+                                f'{bv["min_old"]} s = {bv["min_ratio"]:.2f}x; bar 1.10x + 10 s = {bv["bar"]} s, margin {bv["margin"]} s; medians {bv["med_new"]} s vs {bv["med_old"]} s = '
                                 f'{bv["med_ratio"]:.2f}x (printed, not judged); ') if 'min_new' in bv else ''
                         row(not why and bv['ok'], 'timing-backup', f'pre-migration backup on the same made-up data, {a.backup_rounds} interleaved runs a side: '
                             f'{nums}runs new {cands} old {prevs}{"; " + why if why else ""}')

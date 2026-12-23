@@ -120,13 +120,13 @@ class ConfigRemovals(unittest.TestCase):
 
 
 class BackupTiming(unittest.TestCase):
-    def test_the_0_161_0_runs(self):
+    def test_the_0_161_0_runs_pass(self):
         # release-qa 51387785916, attempt 1: NO GO on the median, 64.78 s vs 48.61 s = 1.33x.
-        # The fastest runs are 40.4 s vs 36.16 s = 1.117x, which is still over the 1.10x bar.
+        # Fastest 40.4 s against 1.10 x 36.16 + 10 = 49.78 s: a PASS with 9.38 s to spare.
         v = rowlib.backup_verdict([40.4, 75.3, 64.78], [48.61, 36.16, 64.19])
-        self.assertAlmostEqual(v['min_ratio'], 1.117, places=3)
+        self.assertTrue(v['ok'], v)
+        self.assertEqual((v['bar'], v['margin']), (49.78, 9.38))
         self.assertAlmostEqual(v['med_ratio'], 1.333, places=3)
-        self.assertFalse(v['ok'])
 
     def test_equal_speed_with_noise_passes(self):
         # The same machine and code twice, with a shared runner's slow outliers on both sides.
@@ -134,15 +134,18 @@ class BackupTiming(unittest.TestCase):
         self.assertTrue(v['ok'], v)
         self.assertGreater(v['med_ratio'], 1.10)   # the median alone would have said NO GO
 
-    def test_a_clear_1_3x_slowdown_fails(self):
-        old = [48.61, 36.16, 64.19, 39.9, 44.0]
-        v = rowlib.backup_verdict([round(x * 1.3, 2) for x in old], old)
-        self.assertAlmostEqual(v['min_ratio'], 1.3, places=2)
+    def test_a_clear_slowdown_on_a_45_s_backup_fails(self):
+        # 1.4x: fastest 63.0 s against 1.10 x 45 + 10 = 59.5 s.
+        old = [45.0, 52.3, 61.0, 47.8, 70.2]
+        v = rowlib.backup_verdict([round(x * 1.4, 2) for x in old], old)
+        self.assertAlmostEqual(v['min_ratio'], 1.4, places=2)
+        self.assertEqual(v['bar'], 59.5)
+        self.assertLess(v['margin'], 0)
         self.assertFalse(v['ok'])
 
-    def test_the_bar_is_inclusive_and_stays_1_10x(self):
-        self.assertTrue(rowlib.backup_verdict([44.0], [40.0])['ok'])
-        self.assertFalse(rowlib.backup_verdict([44.1], [40.0])['ok'])
+    def test_the_bar_is_1_10x_plus_10_s_and_inclusive(self):
+        self.assertTrue(rowlib.backup_verdict([54.0], [40.0])['ok'])
+        self.assertFalse(rowlib.backup_verdict([54.1], [40.0])['ok'])
 
     def test_no_samples_is_no_pass(self):
         self.assertFalse(rowlib.backup_verdict([], [40.0])['ok'])
