@@ -7,6 +7,7 @@ asked-by: Dorian ("are we reinventing the wheel?")
 ---
 
 > **Decision (Dorian, 2026-10-12):** keep this as research. No tickets are filed for the A2A or TanStack AI recommendations yet.
+> **Amended 2026-12-22** (`research/20261222_agent-computers-review.md`): TanStack AI 1.0 shipped on 2026-10-22 and is at 1.15 (2026-12-16), with coding-agent adapters that run only inside its own sandbox layer. The verdict above stands: nothing for the core; a mini-app library candidate at most.
 
 # A2A and TanStack AI: what to adopt for agent-to-agent communication
 

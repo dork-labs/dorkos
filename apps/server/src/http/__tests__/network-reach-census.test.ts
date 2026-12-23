@@ -57,10 +57,22 @@ const rows = Object.entries(baseline.routes as Record<string, Row>);
 /** The `handler-rules` rows whose hand route ran only the owner bar, pinned by key (DOR-4978). */
 const OWNER_BAR_ROWS: ReadonlySet<string> = new Set(['POST /api/onboarding/welcome']);
 const pending = new Set(pendingFile.routes);
-/** The rows held by hand until a ruled ticket lands; each keeps its signed row for then. */
+/**
+ * The rows held by hand: until a ruled ticket lands, or for good (DOR-4978: cookies, the
+ * viewer protocol, a 304 by ETag, a computer's link). Each keeps its signed row, unchanged.
+ */
 const heldByHand = new Set(
   HAND_ROUTE_ALLOWLIST.filter((entry) =>
-    (['person-bar-differs', 'confirm-binds-at-ask'] as const).some((c) => c === entry.category)
+    (
+      [
+        'person-bar-differs',
+        'confirm-binds-at-ask',
+        'cookie',
+        'viewer-protocol',
+        'conditional-read',
+        'callback',
+      ] as const
+    ).some((c) => c === entry.category)
   ).map((entry) => `${entry.method} ${entry.path}`)
 );
 const RULES: ReadonlySet<string> = new Set<NetworkHandlerRule>([

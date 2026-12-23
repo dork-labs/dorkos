@@ -35,6 +35,13 @@
     "offSwitch": "Do not put outside pages on the canvas"
   },
   {
+    "file": "apps/client/src/layers/features/canvas/lib/room-page-check.ts",
+    "destination": "The DorkOS server this app is connected to",
+    "class": "feature",
+    "reason": "Checks a page an agent put on a room's canvas is still in the room before showing it.",
+    "offSwitch": "Not outbound: the app's own server"
+  },
+  {
     "file": "apps/client/src/layers/features/canvas/ui/CanvasCsvContent.tsx",
     "destination": "An address a canvas document names",
     "class": "feature",
@@ -287,6 +294,13 @@
     "class": "feature",
     "reason": "Carries the web traffic of the managed browser an agent uses.",
     "offSwitch": "Do not give agents the browser"
+  },
+  {
+    "file": "apps/server/src/services/canvas/embed-check.ts",
+    "destination": "An https page an agent puts on a canvas",
+    "class": "feature",
+    "reason": "Asks the page's site once, with no cookies, whether it may be shown inside the app, so a page that refuses is refused before it draws a blank tab.",
+    "offSwitch": "Do not put outside pages on the canvas"
   },
   {
     "file": "apps/server/src/services/communities/buzz/buzz-socket.ts",

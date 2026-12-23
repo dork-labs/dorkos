@@ -22,6 +22,8 @@ import { logger } from '../../../lib/logger.js';
 
 /** Input shape for `emit()`. Only `actorType`, `actorLabel`, `category`, `eventType`, and `summary` are required. */
 interface EmitEvent {
+  /** The event's id, when the caller must know it now (an Undo offered at once); a new one otherwise. */
+  id?: string;
   occurredAt?: string;
   actorType: ActorType;
   actorId?: string | null;
@@ -150,7 +152,7 @@ export class ActivityService {
   private async write(event: EmitEvent): Promise<void> {
     const now = new Date().toISOString();
     const row = {
-      id: ulid(),
+      id: event.id ?? ulid(),
       occurredAt: event.occurredAt ?? now,
       actorType: event.actorType,
       actorId: event.actorId ?? null,

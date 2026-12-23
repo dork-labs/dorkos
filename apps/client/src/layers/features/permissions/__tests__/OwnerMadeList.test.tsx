@@ -29,6 +29,8 @@ function agent(id: string, name: string, overrides: Partial<OwnerMadeAgent> = {}
     ownerMade: false,
     mark: null,
     moved: false,
+    movedNotice: false,
+    folder: `/Users/test/agents/${id}`,
     madeAgents: 0,
     canUnmark: true,
     ...overrides,

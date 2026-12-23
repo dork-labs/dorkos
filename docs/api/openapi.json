@@ -613,110 +613,6 @@
           }
         }
       },
-      "LimitHistoryResponse": {
-        "type": "object",
-        "properties": {
-          "entries": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LimitHistoryEntry"
-            }
-          }
-        },
-        "required": [
-          "entries"
-        ]
-      },
-      "LimitHistoryEntry": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "sessionId": {
-            "type": "string"
-          },
-          "since": {
-            "type": "string"
-          },
-          "runtime": {
-            "type": "string"
-          },
-          "accountId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "window": {
-            "type": "string"
-          },
-          "scope": {
-            "type": "string"
-          },
-          "resetsAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "resolution": {
-            "$ref": "#/components/schemas/LimitResolution"
-          },
-          "resolvedAt": {
-            "type": "string"
-          },
-          "toSessionId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "toAccountId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "modelFrom": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "modelTo": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "sessionId",
-          "since",
-          "runtime",
-          "accountId",
-          "window",
-          "scope",
-          "resetsAt",
-          "resolution",
-          "resolvedAt",
-          "toSessionId",
-          "toAccountId",
-          "modelFrom",
-          "modelTo"
-        ]
-      },
-      "LimitResolution": {
-        "type": "string",
-        "enum": [
-          "moved",
-          "resumed-reset",
-          "resumed-model",
-          "resumed-early"
-        ]
-      },
       "AccountEligibilityResponse": {
         "type": "object",
         "properties": {
@@ -6358,6 +6254,526 @@
             "default": "heartbeat"
           }
         }
+      },
+      "OwnerMadeWriteResponse": {
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "default"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "agent"
+                          ]
+                        },
+                        "agentId": {
+                          "type": "string"
+                        },
+                        "agentPath": {
+                          "type": "string"
+                        },
+                        "agentName": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "agentId",
+                        "agentPath",
+                        "agentName"
+                      ]
+                    }
+                  ]
+                },
+                "key": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "preset"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "area"
+                          ]
+                        },
+                        "area": {
+                          "$ref": "#/components/schemas/PermissionAreaId"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "area"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "action"
+                          ]
+                        },
+                        "action": {
+                          "type": "string"
+                        },
+                        "area": {
+                          "$ref": "#/components/schemas/PermissionAreaId"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "action",
+                        "area"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "files"
+                          ]
+                        },
+                        "runtime": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "chat"
+                          ]
+                        },
+                        "sessionId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "sessionId"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "account"
+                          ]
+                        },
+                        "accountId": {
+                          "type": "string"
+                        },
+                        "accountName": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "accountId",
+                        "accountName"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "owner-made"
+                          ]
+                        },
+                        "fromFolder": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "trusted-source"
+                          ]
+                        },
+                        "entry": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "connection"
+                                  ]
+                                },
+                                "connectionId": {
+                                  "type": "string",
+                                  "pattern": "^[\\w:.-]{1,200}$"
+                                },
+                                "toolkit": {
+                                  "type": "string",
+                                  "pattern": "^[\\w.-]{1,80}$"
+                                },
+                                "scope": {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "workspace",
+                                        "team",
+                                        "project",
+                                        "repo",
+                                        "folder"
+                                      ]
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "value"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^ts_[a-z0-9]{8,40}$"
+                                },
+                                "addedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "connectionId",
+                                "id",
+                                "addedAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "host"
+                                  ]
+                                },
+                                "host": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$"
+                                },
+                                "path": {
+                                  "type": "string",
+                                  "pattern": "^[\\w.-]{1,100}(?:\\/[\\w.-]{1,100})?$"
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^ts_[a-z0-9]{8,40}$"
+                                },
+                                "addedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "host",
+                                "id",
+                                "addedAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "mcp-server"
+                                  ]
+                                },
+                                "server": {
+                                  "type": "string",
+                                  "pattern": "^(?!.*__)[\\w.:-]{1,120}$"
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^ts_[a-z0-9]{8,40}$"
+                                },
+                                "addedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "server",
+                                "id",
+                                "addedAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "local-path"
+                                  ]
+                                },
+                                "path": {
+                                  "type": "string",
+                                  "minLength": 2,
+                                  "maxLength": 1024,
+                                  "pattern": "^\\/"
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^ts_[a-z0-9]{8,40}$"
+                                },
+                                "addedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "path",
+                                "id",
+                                "addedAt"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "entry"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "outside-text"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    }
+                  ]
+                },
+                "before": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "after": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "target",
+                "key",
+                "before",
+                "after"
+              ]
+            }
+          },
+          "agents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OwnerMadeAgent"
+            }
+          }
+        },
+        "required": [
+          "changes",
+          "agents"
+        ]
+      },
+      "PermissionAreaId": {
+        "type": "string",
+        "enum": [
+          "rooms",
+          "tasks",
+          "agents",
+          "messages",
+          "connections",
+          "packages",
+          "extensions",
+          "own_chat",
+          "todos",
+          "pages",
+          "settings",
+          "safety",
+          "permissions",
+          "reach"
+        ]
+      },
+      "OwnerMadeAgent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/OwnerMadeOrigin"
+          },
+          "ownerMade": {
+            "type": "boolean"
+          },
+          "mark": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "marked",
+              "unmarked",
+              null
+            ]
+          },
+          "moved": {
+            "type": "boolean"
+          },
+          "movedNotice": {
+            "type": "boolean"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "madeAgents": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "canUnmark": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "origin",
+          "ownerMade",
+          "mark",
+          "moved",
+          "movedNotice",
+          "folder",
+          "madeAgents",
+          "canUnmark"
+        ]
+      },
+      "OwnerMadeOrigin": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "made-here",
+              "package",
+              "folder",
+              "dorkos",
+              "unknown"
+            ]
+          },
+          "packageName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "SetOwnerMadeBody": {
+        "type": "object",
+        "properties": {
+          "made": {
+            "type": "boolean"
+          },
+          "surface": {
+            "type": "string",
+            "enum": [
+              "agent-page",
+              "settings"
+            ]
+          }
+        },
+        "required": [
+          "made"
+        ],
+        "additionalProperties": false
       },
       "ConnectorAgentRequestOwnerItem": {
         "oneOf": [
@@ -13228,133 +13644,6 @@
           "agent"
         ]
       },
-      "ChatActivityResponse": {
-        "type": "object",
-        "properties": {
-          "sent": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SentChatMessage"
-            }
-          },
-          "stops": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ChatStopNotice"
-            }
-          }
-        },
-        "required": [
-          "sent",
-          "stops"
-        ]
-      },
-      "SentChatMessage": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/ChatMessageKind"
-          },
-          "to": {
-            "type": "object",
-            "properties": {
-              "chatId": {
-                "type": "string"
-              },
-              "chatTitle": {
-                "type": "string"
-              },
-              "agentName": {
-                "type": "string"
-              },
-              "agentId": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "chatId"
-            ]
-          },
-          "text": {
-            "type": "string"
-          },
-          "summary": {
-            "type": "string"
-          },
-          "delivery": {
-            "$ref": "#/components/schemas/ChatDelivery"
-          },
-          "status": {
-            "$ref": "#/components/schemas/ChatMessageStatus"
-          },
-          "position": {
-            "type": "integer",
-            "exclusiveMinimum": 0
-          },
-          "failureReason": {
-            "type": "string"
-          },
-          "replyId": {
-            "type": "string"
-          },
-          "sentAt": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "to",
-          "text",
-          "delivery",
-          "status",
-          "sentAt"
-        ]
-      },
-      "ChatStopNotice": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "by": {
-            "$ref": "#/components/schemas/ChatMessageSender"
-          },
-          "background": {
-            "type": "string",
-            "enum": [
-              "ended",
-              "may-remain"
-            ]
-          },
-          "ending": {
-            "type": "string",
-            "enum": [
-              "ceiling",
-              "reclaim",
-              "pause",
-              "credits"
-            ]
-          },
-          "jobs": {
-            "type": "integer",
-            "exclusiveMinimum": 0
-          },
-          "reason": {
-            "type": "string"
-          },
-          "at": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "at"
-        ]
-      },
       "UpdateQueuedMessageResponse": {
         "type": "object",
         "properties": {
@@ -15685,25 +15974,6 @@
           "resolved"
         ]
       },
-      "PermissionAreaId": {
-        "type": "string",
-        "enum": [
-          "rooms",
-          "tasks",
-          "agents",
-          "messages",
-          "connections",
-          "packages",
-          "extensions",
-          "own_chat",
-          "todos",
-          "pages",
-          "settings",
-          "safety",
-          "permissions",
-          "reach"
-        ]
-      },
       "PermissionActionEntry": {
         "type": "object",
         "properties": {
@@ -15987,496 +16257,6 @@
           "surface"
         ]
       },
-      "OwnerMadeWriteResponse": {
-        "type": "object",
-        "properties": {
-          "changes": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "target": {
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "default"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "kind"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "agent"
-                          ]
-                        },
-                        "agentId": {
-                          "type": "string"
-                        },
-                        "agentPath": {
-                          "type": "string"
-                        },
-                        "agentName": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "kind",
-                        "agentId",
-                        "agentPath",
-                        "agentName"
-                      ]
-                    }
-                  ]
-                },
-                "key": {
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "preset"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "kind"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "area"
-                          ]
-                        },
-                        "area": {
-                          "$ref": "#/components/schemas/PermissionAreaId"
-                        }
-                      },
-                      "required": [
-                        "kind",
-                        "area"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "action"
-                          ]
-                        },
-                        "action": {
-                          "type": "string"
-                        },
-                        "area": {
-                          "$ref": "#/components/schemas/PermissionAreaId"
-                        }
-                      },
-                      "required": [
-                        "kind",
-                        "action",
-                        "area"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "files"
-                          ]
-                        },
-                        "runtime": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "kind"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "chat"
-                          ]
-                        },
-                        "sessionId": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "kind",
-                        "sessionId"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "account"
-                          ]
-                        },
-                        "accountId": {
-                          "type": "string"
-                        },
-                        "accountName": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "kind",
-                        "accountId",
-                        "accountName"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "owner-made"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "kind"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "trusted-source"
-                          ]
-                        },
-                        "entry": {
-                          "oneOf": [
-                            {
-                              "type": "object",
-                              "properties": {
-                                "kind": {
-                                  "type": "string",
-                                  "enum": [
-                                    "connection"
-                                  ]
-                                },
-                                "connectionId": {
-                                  "type": "string",
-                                  "pattern": "^[\\w:.-]{1,200}$"
-                                },
-                                "toolkit": {
-                                  "type": "string",
-                                  "pattern": "^[\\w.-]{1,80}$"
-                                },
-                                "scope": {
-                                  "type": "object",
-                                  "properties": {
-                                    "kind": {
-                                      "type": "string",
-                                      "enum": [
-                                        "workspace",
-                                        "team",
-                                        "project",
-                                        "repo",
-                                        "folder"
-                                      ]
-                                    },
-                                    "value": {
-                                      "type": "string",
-                                      "minLength": 1,
-                                      "maxLength": 200
-                                    }
-                                  },
-                                  "required": [
-                                    "kind",
-                                    "value"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                "id": {
-                                  "type": "string",
-                                  "pattern": "^ts_[a-z0-9]{8,40}$"
-                                },
-                                "addedAt": {
-                                  "type": "string",
-                                  "format": "date-time"
-                                }
-                              },
-                              "required": [
-                                "kind",
-                                "connectionId",
-                                "id",
-                                "addedAt"
-                              ],
-                              "additionalProperties": false
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "kind": {
-                                  "type": "string",
-                                  "enum": [
-                                    "host"
-                                  ]
-                                },
-                                "host": {
-                                  "type": "string",
-                                  "pattern": "^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$"
-                                },
-                                "path": {
-                                  "type": "string",
-                                  "pattern": "^[\\w.-]{1,100}(?:\\/[\\w.-]{1,100})?$"
-                                },
-                                "id": {
-                                  "type": "string",
-                                  "pattern": "^ts_[a-z0-9]{8,40}$"
-                                },
-                                "addedAt": {
-                                  "type": "string",
-                                  "format": "date-time"
-                                }
-                              },
-                              "required": [
-                                "kind",
-                                "host",
-                                "id",
-                                "addedAt"
-                              ],
-                              "additionalProperties": false
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "kind": {
-                                  "type": "string",
-                                  "enum": [
-                                    "mcp-server"
-                                  ]
-                                },
-                                "server": {
-                                  "type": "string",
-                                  "pattern": "^(?!.*__)[\\w.:-]{1,120}$"
-                                },
-                                "id": {
-                                  "type": "string",
-                                  "pattern": "^ts_[a-z0-9]{8,40}$"
-                                },
-                                "addedAt": {
-                                  "type": "string",
-                                  "format": "date-time"
-                                }
-                              },
-                              "required": [
-                                "kind",
-                                "server",
-                                "id",
-                                "addedAt"
-                              ],
-                              "additionalProperties": false
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "kind": {
-                                  "type": "string",
-                                  "enum": [
-                                    "local-path"
-                                  ]
-                                },
-                                "path": {
-                                  "type": "string",
-                                  "minLength": 2,
-                                  "maxLength": 1024,
-                                  "pattern": "^\\/"
-                                },
-                                "id": {
-                                  "type": "string",
-                                  "pattern": "^ts_[a-z0-9]{8,40}$"
-                                },
-                                "addedAt": {
-                                  "type": "string",
-                                  "format": "date-time"
-                                }
-                              },
-                              "required": [
-                                "kind",
-                                "path",
-                                "id",
-                                "addedAt"
-                              ],
-                              "additionalProperties": false
-                            }
-                          ]
-                        }
-                      },
-                      "required": [
-                        "kind",
-                        "entry"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "outside-text"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "kind"
-                      ]
-                    }
-                  ]
-                },
-                "before": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "after": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                }
-              },
-              "required": [
-                "target",
-                "key",
-                "before",
-                "after"
-              ]
-            }
-          },
-          "agents": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/OwnerMadeAgent"
-            }
-          }
-        },
-        "required": [
-          "changes",
-          "agents"
-        ]
-      },
-      "OwnerMadeAgent": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "origin": {
-            "$ref": "#/components/schemas/OwnerMadeOrigin"
-          },
-          "ownerMade": {
-            "type": "boolean"
-          },
-          "mark": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "enum": [
-              "marked",
-              "unmarked",
-              null
-            ]
-          },
-          "moved": {
-            "type": "boolean"
-          },
-          "madeAgents": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "canUnmark": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "origin",
-          "ownerMade",
-          "mark",
-          "moved",
-          "madeAgents",
-          "canUnmark"
-        ]
-      },
-      "OwnerMadeOrigin": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "made-here",
-              "package",
-              "folder",
-              "dorkos",
-              "unknown"
-            ]
-          },
-          "packageName": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind"
-        ]
-      },
-      "SetOwnerMadeBody": {
-        "type": "object",
-        "properties": {
-          "made": {
-            "type": "boolean"
-          },
-          "surface": {
-            "type": "string",
-            "enum": [
-              "agent-page",
-              "settings"
-            ]
-          }
-        },
-        "required": [
-          "made"
-        ],
-        "additionalProperties": false
-      },
       "StrangerTurnStop": {
         "type": "string",
         "enum": [
@@ -16656,6 +16436,9 @@
                           "enum": [
                             "owner-made"
                           ]
+                        },
+                        "fromFolder": {
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -25380,6 +25163,237 @@
           "interactions"
         ]
       },
+      "ChatActivityResponse": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SentChatMessage"
+            }
+          },
+          "stops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatStopNotice"
+            }
+          }
+        },
+        "required": [
+          "sent",
+          "stops"
+        ]
+      },
+      "SentChatMessage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ChatMessageKind"
+          },
+          "to": {
+            "type": "object",
+            "properties": {
+              "chatId": {
+                "type": "string"
+              },
+              "chatTitle": {
+                "type": "string"
+              },
+              "agentName": {
+                "type": "string"
+              },
+              "agentId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "chatId"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/ChatDelivery"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ChatMessageStatus"
+          },
+          "position": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "failureReason": {
+            "type": "string"
+          },
+          "replyId": {
+            "type": "string"
+          },
+          "sentAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "to",
+          "text",
+          "delivery",
+          "status",
+          "sentAt"
+        ]
+      },
+      "ChatStopNotice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "by": {
+            "$ref": "#/components/schemas/ChatMessageSender"
+          },
+          "background": {
+            "type": "string",
+            "enum": [
+              "ended",
+              "may-remain"
+            ]
+          },
+          "ending": {
+            "type": "string",
+            "enum": [
+              "ceiling",
+              "reclaim",
+              "pause",
+              "credits"
+            ]
+          },
+          "jobs": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "reason": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at"
+        ]
+      },
+      "LimitHistoryResponse": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LimitHistoryEntry"
+            }
+          }
+        },
+        "required": [
+          "entries"
+        ]
+      },
+      "LimitHistoryEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string"
+          },
+          "runtime": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "window": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "resetsAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolution": {
+            "$ref": "#/components/schemas/LimitResolution"
+          },
+          "resolvedAt": {
+            "type": "string"
+          },
+          "toSessionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "toAccountId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "modelFrom": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "modelTo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "sessionId",
+          "since",
+          "runtime",
+          "accountId",
+          "window",
+          "scope",
+          "resetsAt",
+          "resolution",
+          "resolvedAt",
+          "toSessionId",
+          "toAccountId",
+          "modelFrom",
+          "modelTo"
+        ]
+      },
+      "LimitResolution": {
+        "type": "string",
+        "enum": [
+          "moved",
+          "resumed-reset",
+          "resumed-model",
+          "resumed-early"
+        ]
+      },
       "ContinueOptionsResponse": {
         "type": "object",
         "properties": {
@@ -30906,78 +30920,6 @@
           }
         },
         "operationId": "sessions.createWait",
-        "x-stability": "stable"
-      }
-    },
-    "/api/sessions/{sessionId}/limit-history": {
-      "get": {
-        "tags": [
-          "Sessions"
-        ],
-        "summary": "List how the session got past its recent usage limits",
-        "description": "The most recent usage-limit episodes that ended, at most 20, oldest first: what ran out and when, and whether the work moved to another session (`moved`, with where it went) or the session resumed after the reset, on another model, or before the reset. A limit still in effect is not listed; the session status carries it.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "sessionId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": false,
-            "name": "cwd",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The episodes, oldest first.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LimitHistoryResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The session id is not valid.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The session's directory is outside the configured boundary.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No session with this id is known here.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "sessions.getLimitHistory",
         "x-stability": "stable"
       }
     },
@@ -45597,6 +45539,139 @@
         "x-stability": "stable"
       }
     },
+    "/api/agents/{agentId}/owner-made": {
+      "put": {
+        "operationId": "agents.set_owner_made",
+        "tags": [
+          "Permissions"
+        ],
+        "summary": "Mark an agent as one you made, or not",
+        "description": "`made: true` marks the agent as one the owner made, tied to the folder it is in now: it takes the owner’s global Outside text choice and trusted sources until it moves. `made: false` stops it counting, and the agents it made with it. DorkBot can’t be unmarked. Records one `permission.changed` event with an Undo, and one audit row. Marking is refused from your network; elsewhere the owner confirms it's them first. Unmarking answers at once. Person-only; there is no MCP tool for it.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "agentId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetOwnerMadeBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The change, and the agent after it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerMadeWriteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: an unknown area or action, an action with no area, or Allowed on a floor area",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: login is enabled and the caller is not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_network`: a raise from your network",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`agent_not_found`: no such agent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: DorkBot can’t be unmarked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: permissions changed while the person was choosing; look again",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the record can’t be written now",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "stable"
+      }
+    },
     "/api/connectors/agent-requests": {
       "get": {
         "tags": [
@@ -48701,50 +48776,6 @@
             }
           }
         },
-        "x-stability": "stable"
-      }
-    },
-    "/api/sessions/{sessionId}/chat-messages": {
-      "get": {
-        "tags": [
-          "Sessions"
-        ],
-        "summary": "What a chat sent other chats, and who stopped it",
-        "description": "The messages this chat sent other chats with `chat_send` or `session_start`, with where each one is now (queued, working, delivered, replied, failed), and the times another chat stopped this one with `chat_stop`. The app re-reads it whenever the session's event stream carries a `chat_activity` event.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "sessionId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The chat's messaging",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChatActivityResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid session id",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "sessions.getChatMessages",
         "x-stability": "stable"
       }
     },
@@ -83691,139 +83722,6 @@
           }
         },
         "x-stability": "preview"
-      }
-    },
-    "/api/agents/{agentId}/owner-made": {
-      "put": {
-        "operationId": "agents.set_owner_made",
-        "tags": [
-          "Permissions"
-        ],
-        "summary": "Mark an agent as one you made, or not",
-        "description": "`made: true` marks the agent as one the owner made, tied to the folder it is in now: it takes the owner’s global Outside text choice and trusted sources until it moves. `made: false` stops it counting, and the agents it made with it. DorkBot can’t be unmarked. Records one `permission.changed` event with an Undo, and one audit row. Marking is refused from your network; elsewhere the owner confirms it's them first. Unmarking answers at once. Person-only; there is no MCP tool for it.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "agentId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetOwnerMadeBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The change, and the agent after it",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OwnerMadeWriteResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: an unknown area or action, an action with no area, or Allowed on a floor area",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`unauthenticated`: login is enabled and the caller is not signed in",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_network`: a raise from your network",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`agent_not_found`: no such agent",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`conflict`: DorkBot can’t be unmarked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`precondition_failed`: permissions changed while the person was choosing; look again",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
-            "headers": {
-              "Cache-Control": {
-                "description": "Always `no-store`: the held action is for this request only.",
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the record can’t be written now",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "stable"
       }
     },
     "/api/agents/{agentId}/permissions/outside-text": {
@@ -134858,6 +134756,286 @@
           },
           "404": {
             "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sessions/{sessionId}/chat-messages": {
+      "get": {
+        "operationId": "sessions.get_chat_activity",
+        "x-stability": "stable",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Read what a chat sent other chats, and who stopped it",
+        "description": "The messages this chat sent other chats with `chat_send` or `session_start`, with where each one is now (queued, working, delivered, replied, failed), and the times another chat stopped this one with `chat_stop`. The app re-reads it whenever the chat’s event stream carries a `chat_activity` event. An agent reads only a chat it may read.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The chat, by its session id."
+            },
+            "required": true,
+            "description": "The chat, by its session id.",
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read what a chat sent other chats, and who stopped it result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatActivityResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the chat id is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`session_not_found`: no such chat, or an agent caller may not read it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sessions/{sessionId}/limit-history": {
+      "get": {
+        "operationId": "sessions.get_limit_history",
+        "x-stability": "stable",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Read how a chat got past its usage limits",
+        "description": "The most recent usage-limit episodes that ended, at most 20, oldest first: what ran out and when, and whether the work moved to another chat (`moved`, with where it went) or the chat resumed after the reset, on another model, or before the reset. A limit still in effect is not listed; the chat’s status carries it. `cwd` names the chat’s folder when the server cannot place it. An agent reads only a chat it may read.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The chat, by its session id."
+            },
+            "required": true,
+            "description": "The chat, by its session id.",
+            "name": "sessionId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The chat’s folder, when the server cannot place it."
+            },
+            "required": false,
+            "description": "The chat’s folder, when the server cannot place it.",
+            "name": "cwd",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read how a chat got past its usage limits result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitHistoryResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the chat id is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`outside_boundary`: the chat’s folder is outside the ones DorkOS may use, or `forbidden`: DorkOS may not read it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`session_not_found`: no chat with this id is known here, or an agent caller may not read it.",
             "content": {
               "application/problem+json": {
                 "schema": {

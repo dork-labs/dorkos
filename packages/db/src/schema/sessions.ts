@@ -62,6 +62,11 @@ export const sessionMetadata = sqliteTable(
     // cleared. NULL = not known: read as a stranger's. Every row from before
     // this column was set to `stranger` by its migration.
     bridgedSender: text('bridged_sender', { enum: ['vouched', 'stranger'] }),
+    // The teammates whose room turns started the chain this chat's latest turn
+    // ran in (DOR-5752), as a JSON list of `{ roomId, authorId }`: their limit
+    // and meter, which a turn that picks the chat up on its own after a restart
+    // stays inside, as it does before one. NULL = none.
+    lastTurnTeammates: text('last_turn_teammates'),
     createdAt: text('created_at').notNull(),
     // --- Mutable per-session settings (last-write-wins; ADR-0260) ---
     // NULL = "no explicit preference; use the runtime's default."

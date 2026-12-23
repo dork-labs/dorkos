@@ -59,7 +59,7 @@ export {
 } from './canvas-read-marks.js';
 export {
   canvasContentRefusal,
-  canvasOutsideFolderRefusal,
+  canvasPlacementRefusal,
   canvasSourceRefusal,
   readCanvasFileText,
   type CanvasFileText,
