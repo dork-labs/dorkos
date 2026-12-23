@@ -9,6 +9,7 @@ covers:
   - "feat(connectors): Settings lists a mini app's notifications under its name (DOR-5311)"
   - 'feat(extensions): name connection events wherever wakes are named (DOR-5311)'
   - "feat(connectors): Settings learns which mini apps may receive a connection's events (DOR-5311)"
+  - "feat(connections): Settings can send a connection's updates to a mini app (DOR-5311)"
 ---
 
 ### Added

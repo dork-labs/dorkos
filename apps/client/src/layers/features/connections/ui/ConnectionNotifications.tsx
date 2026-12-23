@@ -18,7 +18,7 @@ import { useSafeNavigate } from '@/layers/shared/model';
 import { cn, toSession } from '@/layers/shared/lib';
 import { Button, Checkbox, QueryErrorState, Skeleton, Spinner } from '@/layers/shared/ui';
 import { readEventFilterFields } from '../lib/event-filter-fields';
-import { describeEventFilter, notificationStatus } from '../lib/notification-copy';
+import { createErrorCopy, describeEventFilter, notificationStatus } from '../lib/notification-copy';
 import {
   buildConnectionEventScope,
   connectionEventCadenceLabel,
@@ -46,17 +46,6 @@ function agentName(agents: AgentChoice[], agentId: string): string {
     (other) => other.id !== agent.id && other.displayName === agent.displayName
   );
   return shared && agent.handle ? `${agent.displayName} (@${agent.handle})` : agent.displayName;
-}
-
-/** Why a notification could not be set up, in words that point at the fix. */
-function createErrorCopy(error: unknown): string {
-  const code = (error as { code?: string } | null)?.code;
-  if (code === 'invalid_filter') return 'Check the filter values, then try again.';
-  if (code === 'destination_unavailable')
-    return 'That place can’t take notifications now. Pick another.';
-  if (code === 'updates_changed')
-    return 'Something changed while you were choosing. Check your choices, then try again.';
-  return 'Couldn’t finish setting this up. Try again.';
 }
 
 function ConnectionNotificationRow({
@@ -205,7 +194,14 @@ function ConnectionNotificationsForAccount({ connectionId }: ConnectionNotificat
   const definitionItems = definitions.data?.pages.flatMap((page) => page.definitions) ?? [];
   const subscriptionItems = subscriptions.data?.pages.flatMap((page) => page.subscriptions) ?? [];
   const agentChoices = (roster.data?.members ?? []).filter((member) => member.kind === 'agent');
-  const scope = buildConnectionEventScope({ connectionId, definitions: definitionItems, draft });
+  // A mini app's is made for DorkBot (§10.3), so DorkBot is the agent it names.
+  const dorkBot = agentChoices.find((member) => member.agent?.isSystem) ?? agentChoices[0];
+  const scope = buildConnectionEventScope({
+    connectionId,
+    definitions: definitionItems,
+    draft,
+    receiverAgentId: dorkBot?.id,
+  });
   const sourceReady = source.data ? isConnectionEventSourceReady(source.data) : false;
   const canCreate = Boolean(scope && sourceReady);
 
@@ -226,6 +222,7 @@ function ConnectionNotificationsForAccount({ connectionId }: ConnectionNotificat
       filter: scope.filter,
       agentId: scope.agentId,
       destination: scope.destination,
+      ...(scope.extensionId && { extensionId: scope.extensionId }),
       manageExistingTrigger,
     };
     const signature = JSON.stringify({ connectionId, decision });
@@ -252,7 +249,7 @@ function ConnectionNotificationsForAccount({ connectionId }: ConnectionNotificat
           Tell an agent
         </h3>
         <p className="text-muted-foreground text-xs">
-          Send new activity to an agent, a room or a chat app.
+          Send new activity to an agent, a room, a chat app or a mini app.
         </p>
       </div>
 
@@ -373,6 +370,7 @@ function ConnectionNotificationsForAccount({ connectionId }: ConnectionNotificat
                 onChange={updateDraft}
                 agents={agentChoices}
                 sourceStatus={source.data}
+                miniApps={source.data?.miniApps}
               />
               {source.data?.setupMode === 'byo_webhook' && (
                 <div className="flex min-h-11 items-center gap-2">

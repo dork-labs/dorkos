@@ -161,3 +161,18 @@ export function notificationProblemHint(
   if (count === 0) return undefined;
   return count === 1 ? '1 notification needs a look' : `${count} notifications need a look`;
 }
+
+/**
+ * Why a notification could not be set up, in words that point at the fix.
+ *
+ * @param error - The create request's error; its `code` picks the words.
+ */
+export function createErrorCopy(error: unknown): string {
+  const code = (error as { code?: string } | null)?.code;
+  if (code === 'invalid_filter') return 'Check the filter values, then try again.';
+  if (code === 'destination_unavailable')
+    return 'That place can’t take notifications now. Pick another.';
+  if (code === 'updates_changed')
+    return 'Something changed while you were choosing. Check your choices, then try again.';
+  return 'Couldn’t finish setting this up. Try again.';
+}
