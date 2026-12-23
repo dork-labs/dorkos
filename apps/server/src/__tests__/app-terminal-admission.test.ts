@@ -356,7 +356,9 @@ describe('main HTTP admission through the real app', () => {
     // `/api/read-cursors` and `/api/team` are asked for by hand. 70 -> 69: the load gate and
     // the shell check moved there too (DOR-4978), so `/api/system` is asked for by hand.
     expect(mounts).toContain('/api/runtime-control/starts/admission-fixture');
-    expect(mounts).toHaveLength(68);
+    // 68 -> 69: the owner's own view of a published page, read-only (canvas-html).
+    expect(mounts).toContain('/api/page-views');
+    expect(mounts).toHaveLength(69);
     const byHand = [
       '/',
       '/x/fixture',

@@ -9,6 +9,7 @@ import { DisclosedEffectsSchema } from '../../services/marketplace/preview/discl
 import { selectInstallations } from '../../services/marketplace/flows/update-selection.js';
 import {
   applyApprovedUpdates,
+  personWhoDecided,
   reinstallInputsFor,
   scanUpdateView,
   updatesNotAsShown,
@@ -120,9 +121,13 @@ export function mountUpdateRoutes(
       const identity = c.get('agentIdentity');
       const selection = { ...requested, installPaths };
       const apply = async (ownerConfirmedTargets?: readonly ShownUpdate[]): Promise<Response> => {
+        // A person said yes on the update card: the person in the app, or the
+        // one who answered an agent's card. Only then do mini apps stay
+        // approved through the update (DOR-5660).
+        let approvedBy = trusted ? personWhoDecided() : undefined;
         const outcome = await applyApprovedUpdates<UpdateRefusal>(
           updateDeps,
-          { ...selection, ownerConfirmedTargets },
+          { ...selection, ownerConfirmedTargets, approvedBy: () => approvedBy },
           async (updates) => {
             // What would be reinstalled now must be exactly what was shown:
             // another version, or a version that runs anything else, stops the
@@ -141,7 +146,8 @@ export function mountUpdateRoutes(
                   requestedByPath: identity.agentPath,
                 }
               );
-              if (confirmation) return confirmation;
+              if (confirmation.kind !== 'approved') return confirmation;
+              approvedBy = personWhoDecided(confirmation.decidedByUserId);
             }
             return undefined;
           },

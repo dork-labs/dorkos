@@ -84,7 +84,9 @@ const holdsByInput = new Map<string, { area: PermissionAreaId; decide: MarkedHol
  * Register a hold a marked turn gets on one action only for some arguments, such as a room post
  * into a room with anyone outside the team in it. The domain that can read the arguments
  * registers it, as with the refusals above; the permission gate asks it for a marked turn
- * (`markedTurnCardArea`). A second registration for the same id replaces the first.
+ * (`markedTurnCardArea` for an action with no area, `markedTurnAsksInArea` for one with an area),
+ * and at Full for a call that reaches outside the team. A second registration for the same id
+ * replaces the first.
  *
  * @param id - The capability id.
  * @param area - The area the card is filed under when the check cannot decide.

@@ -13,7 +13,7 @@ import {
 import { createDorkOsToolServer } from '../../services/runtimes/claude-code/mcp-tools/index.js';
 import { inSessionLaunchOf, inSessionToolReach } from './in-session-tools.js';
 import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
-import { aggregateSessionList } from '../../services/session/catalog/aggregate-session-list.js';
+import { chatInventoryOf } from '../steps/capability-wiring/chat-inventory.js';
 import { createAccountToolReach } from './account-tool-reach.js';
 import { createBuilderToolReach } from './builder-tool-reach.js';
 import { createCoreToolReach } from './core-tool-reach.js';
@@ -59,25 +59,7 @@ export function wireMcpToolSurfaces(
 ): McpServerFactory {
   const { dorkHome, activityService, approvalService, roomBridges, notifyDm, roomService } = built;
   const deps: AgentToolDeps = {
-    transcriptReader: {
-      listSessions(projectDir) {
-        // Keep the listing owner even when it returns zero rows or loses an account.
-        // Session contents and raw listing errors stay on this side of the tool port.
-        return Promise.all(
-          runtimes.listRuntimes().map(async (runtime) => {
-            try {
-              const { sessions, warnings } = await aggregateSessionList({
-                runtimes: [runtime],
-                projectDir,
-              });
-              return { runtime: runtime.type, count: sessions.length, complete: !warnings.length };
-            } catch {
-              return { runtime: runtime.type, count: 0, complete: false };
-            }
-          })
-        );
-      },
-    },
+    transcriptReader: chatInventoryOf(() => runtimes),
     defaultCwd: env.DORKOS_DEFAULT_CWD ?? process.cwd(),
     // Where `tasks_create` writes a global schedule's SKILL.md. Not optional:
     // a create that cannot find the skills root writes a row with no file

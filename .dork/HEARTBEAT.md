@@ -1,7 +1,7 @@
 ---
 name: DorkOS app heartbeat
 description: Keep the project leads moving and main green; report daily.
-wake: events
+wake: timed
 watch: [addressed, commitments, schedules, health]
 report: daily
 sweep: 2h

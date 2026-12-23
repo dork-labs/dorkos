@@ -140,6 +140,7 @@ function isUnanswered(
   lastOwnSeq: Map<string, number>
 ): boolean {
   if (own.includes(entry.authorId)) return false;
+  // Security's ruled exception (one-wake §10.4 gap 4): a watch the agent asked for, `watch-items.ts`.
   // Strangers never shape a beat (§3.3), and neither does a post written from
   // the network: a beat runs at the agent's own level, and the post's own turn was
   // held to the default (DOR-3037).

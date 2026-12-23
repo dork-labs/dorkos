@@ -1,12 +1,13 @@
 /**
  * The computer face's two refusals for a watcher's wake (spec
  * `one-wake-and-watchers` §5.3, P28 delivery, P34): a chat no runtime is bound
- * to, and one whose launch origin a mini app's message may not reach. The
- * origin list is `MESSAGEABLE_ORIGINS`, the one `ctx.agent.send` meets.
+ * to, and one whose launch origin a watch may not reach (`WAKEABLE_ORIGINS`:
+ * what `ctx.agent.send` meets, plus a scheduled run's chat and an agent's
+ * direct chat, O14). And the bounds a wake into those two carries (P38).
  */
 import { describe, expect, it } from 'vitest';
 import { TurnOriginSchema, type TurnOrigin } from '@dorkos/shared/turn-port';
-import { watcherWakeRefusal, type WatcherReachRegistry } from '../launch-reads.js';
+import { wakeOnlyBounds, watcherWakeRefusal, type WatcherReachRegistry } from '../launch-reads.js';
 
 const CHAT = 'chat-demo-1';
 const WAKE: TurnOrigin = { kind: 'watcher-wake' };
@@ -23,7 +24,7 @@ function registry(bound: boolean, launchOrigin: string | null): WatcherReachRegi
 /** Every origin kind the union has, read off its schema. */
 const KINDS = TurnOriginSchema.options.map((option) => option.shape.kind.value as string);
 
-/** The kinds a mini app's message may reach (spec §4.6), written out so a change shows here. */
+/** The kinds a watch may reach (spec §4.6, O14), written out so a change shows here. */
 const REACHABLE = [
   'interactive',
   'session-relay',
@@ -33,7 +34,12 @@ const REACHABLE = [
   'extension-message',
   'account-handoff',
   'account-resume',
+  'schedule',
+  'agent-dm',
 ];
+
+/** Of those, the ones only a wake reaches: nobody attends them (O14). */
+const WAKE_ONLY = ['schedule', 'agent-dm'];
 
 describe('watcherWakeRefusal', () => {
   it('refuses a chat no runtime is bound to as chat_not_found (P34)', () => {
@@ -68,5 +74,33 @@ describe('watcherWakeRefusal', () => {
         registry(false, null)
       )
     ).toBeUndefined();
+  });
+});
+
+describe('wakeOnlyBounds (P38)', () => {
+  it.each(KINDS.map((kind) => [kind, WAKE_ONLY.includes(kind)] as const))(
+    'a wake into a chat launched as %s runs unattended, no looser than the ask stop: %s',
+    (kind, bounded) => {
+      expect(wakeOnlyBounds({ origin: WAKE, sessionId: CHAT }, registry(true, kind))).toEqual(
+        bounded
+          ? { unattended: true, permissionCeiling: { asks: 'always', reach: 'edit' } }
+          : undefined
+      );
+    }
+  );
+
+  it('adds nothing to a start that is not a wake', () => {
+    expect(
+      wakeOnlyBounds(
+        { origin: { kind: 'interactive' }, sessionId: CHAT },
+        registry(true, 'schedule')
+      )
+    ).toBeUndefined();
+  });
+
+  it('leaves a beat’s chat refused: what reaches a beat waits for its next tick', () => {
+    expect(watcherWakeRefusal({ origin: WAKE, sessionId: CHAT }, registry(true, 'heartbeat'))).toBe(
+      'chat_not_reachable'
+    );
   });
 });

@@ -30,13 +30,18 @@ describe('Claude Code facts are registered first', () => {
   it('in start(), before the data directory and the extensions', () => {
     // Purpose: fails if the registration moves after a step that can check a path.
     const start = body('index.ts', 'async function start()');
-    const registered = at(start, 'registerClaudeCodeFacts();');
+    const registered = at(start, 'computer.registerComputerFacts();');
     expect(registered).toBeLessThan(at(start, 'claimDataDirectory('));
     expect(registered).toBeLessThan(at(start, 'startTelemetryExtensionsAndRuntimes('));
   });
 
   it('in the in-process test server, before the config store', () => {
     const boot = body('harness-boot.ts', 'export async function bootInProcessTestServer(');
-    expect(at(boot, 'registerClaudeCodeFacts();')).toBeLessThan(at(boot, 'initConfigManager('));
+    expect(at(boot, 'registerComputerFacts();')).toBeLessThan(at(boot, 'openSettings('));
+  });
+
+  it('in the shared compose step both boots call', () => {
+    const step = body('startup/compose/computer.ts', 'export function registerComputerFacts()');
+    at(step, 'registerClaudeCodeFacts();');
   });
 });

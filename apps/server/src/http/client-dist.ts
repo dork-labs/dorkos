@@ -13,7 +13,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { env } from '../env.js';
-import { isAgentComputer } from '../services/core/server-role/role-checks.js';
+import { serverRolePolicy } from '../startup/compose/role-policy.js';
 
 /** Where the client build is when nothing names it: beside this package, from source or dist. */
 const DEFAULT_CLIENT_DIST = path.join(
@@ -27,7 +27,7 @@ const DEFAULT_CLIENT_DIST = path.join(
  * (DOR-2940), so neither the app page nor its assets are served there.
  */
 export function clientDistPath(): string | undefined {
-  if (isAgentComputer()) return undefined;
+  if (serverRolePolicy().isAgentComputer) return undefined;
   return env.CLIENT_DIST_PATH ?? (env.NODE_ENV === 'production' ? DEFAULT_CLIENT_DIST : undefined);
 }
 

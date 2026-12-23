@@ -32,7 +32,7 @@ import type { McpServerEntry } from '@dorkos/shared/transport';
 import type { RuntimeCommandIntentId } from '@dorkos/shared/command-intents';
 import { type DoeInferenceConfig } from '@dorkos/shared/config-schema';
 import { DEFAULT_CWD } from '../../../lib/resolve-root.js';
-import { configManager } from '../../core/config-manager.js';
+import { configReader } from '../../core/config-port.js';
 import { agentRunsOnCredits } from '../../core/cloud/credits-model-gate.js';
 import { creditsIsDefaultFor } from '../../core/cloud/credits-defaults.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
@@ -204,7 +204,7 @@ export class DoeRuntime extends DoeSessionRuntime implements AgentRuntime {
           this.options.defaultModel
             ? this.options.defaultModel()
             : // `?.`: the config singleton is unset before boot; no preference then.
-              (configManager?.get('runtimes')?.doe?.defaultModel ?? null),
+              (configReader()?.get('runtimes')?.doe?.defaultModel ?? null),
         connected: (host) => {
           this.status.set(cwd, [...host.mcpStatus]);
           this.serverConfigs.set(cwd, new Map(Object.entries(host.mcpServerConfigs)));
@@ -260,7 +260,7 @@ export class DoeRuntime extends DoeSessionRuntime implements AgentRuntime {
   private inference(): DoeInferenceConfig | null {
     return this.options.inference
       ? this.options.inference()
-      : configManager.get('runtimes').doe.inference;
+      : configReader().get('runtimes').doe.inference;
   }
   private async waitTurn(turn: ActiveTurn): Promise<boolean> {
     let timer: NodeJS.Timeout | undefined;
