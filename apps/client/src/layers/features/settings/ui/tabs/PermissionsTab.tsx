@@ -3,7 +3,7 @@ import { appRoutes } from '@/layers/shared/lib';
  * Settings → Permissions: what agents may do by default (spec
  * `agent-permissions`). The preset picker at the top, the Files & commands
  * stop, every area with its three-way switch and individual actions, the
- * history of changes, the agents you made, and where connected accounts keep
+ * trusted sources, the history of changes, the agents you made, and where connected accounts keep
  * their own permissions.
  *
  * @module features/settings/ui/tabs/PermissionsTab
@@ -23,6 +23,7 @@ import {
   PermissionHistory,
   PermissionList,
   PresetPicker,
+  TrustedSourcesSection,
 } from '@/layers/features/permissions';
 import { useSettingsDeepLink } from '@/layers/shared/model';
 import { Button, FieldCard, FieldCardContent } from '@/layers/shared/ui';
@@ -84,6 +85,8 @@ export function PermissionsTab() {
           </FieldCardContent>
         </FieldCard>
       </section>
+
+      <TrustedSourcesSection />
 
       <section className="space-y-2">
         <h3 className="text-sm font-semibold">{OWNER_MADE_SECTION_TITLE}</h3>

@@ -40,6 +40,9 @@ const QUIET_RUNNER_FLAGS = new Set(['-y', '--yes', '-q', '--quiet']);
 /** A package spec with an exact version: `name@1.2.3`, `@scope/name@1.2.3`, `name==1.2.3`. */
 const PINNED_SPEC = /(?:.@|==)\d[^/\s]*$/;
 
+/** The longest spec {@link isUnpinnedPackage} reads for a version; a longer one counts as unpinned. */
+const MAX_PINNED_SPEC_LENGTH = 512;
+
 /**
  * The package a runner will run, or `undefined`. Any flag beyond the quiet ones
  * can change what really runs (`npx --package=other name`), so then it names
@@ -57,6 +60,7 @@ export function runnerPackageSpec(command: string, args: readonly string[]): str
 /**
  * Whether a command runs a package whose version could change later. A runner whose
  * arguments carry any other flag counts: `npx --package=other name` may not run `name`.
+ * So does a spec over 512 characters.
  *
  * @param command - The program.
  * @param args - Its arguments.
@@ -64,7 +68,10 @@ export function runnerPackageSpec(command: string, args: readonly string[]): str
 export function isUnpinnedPackage(command: string, args: readonly string[]): boolean {
   if (!PACKAGE_RUNNERS.has(command)) return false;
   const spec = runnerPackageSpec(command, args);
-  return spec === undefined || !PINNED_SPEC.test(spec);
+  // Past the cap a spec counts as unpinned, the side that only adds a warning,
+  // and the pattern never reads it: on a long spec it rescans once per `@`.
+  if (spec === undefined || spec.length > MAX_PINNED_SPEC_LENGTH) return true;
+  return !PINNED_SPEC.test(spec);
 }
 
 /** The name of DorkOS's own tool server, on every runtime. */
