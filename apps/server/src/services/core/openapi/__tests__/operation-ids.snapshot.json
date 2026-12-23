@@ -611,6 +611,7 @@
   "POST /api/pages/{pageId}/shared-link": "page.share_link",
   "POST /api/pages/{pageId}/unshare": "page.unshare",
   "POST /api/pages/{pageId}/versions": "page.update",
+  "POST /api/pages/{pageId}/view-token": "page.view_token",
   "POST /api/permissions/history/{eventId}/reversal": "permissions.reverse_history_event",
   "POST /api/permissions/owner-made/answer": "permissions.answer_owner_made",
   "POST /api/permissions/trusted-sources": "permissions.add_trusted_source",
