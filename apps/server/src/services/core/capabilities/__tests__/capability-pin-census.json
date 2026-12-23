@@ -276,6 +276,7 @@
   "permissions.view_agent_outside_text tier=observe area=- audience=- mcp=-",
   "permissions.view_history tier=observe area=- audience=- mcp=-",
   "permissions.view_outside_text tier=observe area=- audience=- mcp=-",
+  "permissions.view_trusted_sources tier=observe area=- audience=person mcp=-",
   "profile.link_identity tier=act area=- audience=- mcp=-",
   "profile.remove_photo tier=act area=- audience=- mcp=-",
   "profile.unlink_identity tier=act area=- audience=- mcp=-",

@@ -284,6 +284,7 @@
   "GET /api/permissions/history": "permissions.view_history",
   "GET /api/permissions/outside-text": "permissions.view_outside_text",
   "GET /api/permissions/owner-made": "permissions.list_owner_made",
+  "GET /api/permissions/trusted-sources": "permissions.view_trusted_sources",
   "GET /api/profile/avatar/{id}": "profile.getAvatar",
   "GET /api/program-claims": "work-claims.list_program_claims",
   "GET /api/programs": "program.list",
