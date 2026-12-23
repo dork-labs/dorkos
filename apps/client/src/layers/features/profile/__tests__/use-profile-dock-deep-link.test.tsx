@@ -249,10 +249,10 @@ describe('the current link', () => {
     await harness.navigate((prev) => ({
       ...prev,
       profilePage: undefined,
-      profile: 'person-dorian',
+      profile: 'person-ikechi',
     }));
 
-    await waitFor(() => expect(harness.search().profile).toBe('person-dorian'));
+    await waitFor(() => expect(harness.search().profile).toBe('person-ikechi'));
     expect(harness.search().profilePage).toBeUndefined();
     expect(entriesFor(AGENT)).toEqual([{ kind: 'page', page: 'instructions' }]);
   });
@@ -273,10 +273,10 @@ describe('the current link', () => {
     await harness.navigate((prev) => ({
       ...prev,
       profilePage: undefined,
-      profile: 'person-dorian',
+      profile: 'person-ikechi',
     }));
 
-    await waitFor(() => expect(harness.search().profile).toBe('person-dorian'));
+    await waitFor(() => expect(harness.search().profile).toBe('person-ikechi'));
     expect(entriesFor(AGENT)).toEqual([{ kind: 'page', page: 'rooms' }]);
   });
 

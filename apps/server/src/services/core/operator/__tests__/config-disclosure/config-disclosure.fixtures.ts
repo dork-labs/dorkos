@@ -159,7 +159,7 @@ export function fullyPopulatedConfig(): Record<string, unknown> {
     profile: {
       roles: ['Engineer'],
       tools: ['Linear'],
-      displayName: 'Dorian',
+      displayName: 'Ikechi',
       // The `agent` branch of the provenance union, because it is the only one
       // that carries both leaves — an `operator` value has no `agentName`, so a
       // fixture built on it would leave that path unexercised (DOR-1022).

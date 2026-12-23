@@ -9,7 +9,7 @@ name: ci-after-merge-alert
 # issue's Hits and Last lines in place. The merged PR gets a comment only when
 # the run names that one PR and its failure is new. When the workflow is green
 # on main again, its issues close. The red-main alarm
-# (ci-main-red-alarm.yml) keeps one issue per red workflow, assigned to Dorian.
+# (ci-main-red-alarm.yml) keeps one issue per red workflow, assigned to the owner.
 # scripts/after-merge-alert.sh has the rules.
 #
 # Add a workflow to `workflows:` below when DOR-5125 moves a check after merge.

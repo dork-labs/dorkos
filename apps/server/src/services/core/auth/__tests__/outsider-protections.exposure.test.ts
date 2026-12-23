@@ -1,5 +1,5 @@
 /**
- * Pins a protection Dorian kept in the trusted-by-default reset (DOR-2735). If
+ * Pins a protection the owner kept in the trusted-by-default reset (DOR-2735). If
  * this fails after a default flip, the flip leaked power to outsiders — fix the
  * flip, not this test.
  *

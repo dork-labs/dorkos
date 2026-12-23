@@ -159,8 +159,8 @@ describe('what each agent remembers', () => {
 
 describe('the sheet’s chain', () => {
   it('records what a chained profile was opened FROM, and gives it back', () => {
-    useProfileStore.getState().pushSheetChain('person-dorian');
-    expect(useProfileStore.getState().sheetChain).toEqual(['person-dorian']);
+    useProfileStore.getState().pushSheetChain('person-ikechi');
+    expect(useProfileStore.getState().sheetChain).toEqual(['person-ikechi']);
 
     useProfileStore.getState().popSheetChain();
     expect(useProfileStore.getState().sheetChain).toEqual([]);

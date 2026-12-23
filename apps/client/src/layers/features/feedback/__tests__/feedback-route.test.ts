@@ -13,7 +13,7 @@ describe('buildFeedbackRoute', () => {
 
   it('returns a bare pathname when nothing is allowlisted', () => {
     expect(buildFeedbackRoute('/team', '')).toBe('/team');
-    expect(buildFeedbackRoute('/team', '?q=dorian')).toBe('/team');
+    expect(buildFeedbackRoute('/team', '?q=ikechi')).toBe('/team');
   });
 
   describe('never carries what a URL should not leak', () => {
@@ -24,7 +24,7 @@ describe('buildFeedbackRoute', () => {
       // outside the Diagnostics toggle — so a home path here is a real leak.
       const route = buildFeedbackRoute(
         '/session',
-        '?dir=%2FUsers%2Fdorian%2Fclients%2Facme&session=sess_abc'
+        '?dir=%2FUsers%2Fikechi%2Fclients%2Facme&session=sess_abc'
       );
 
       expect(route).toBe('/session?session=sess_abc');
@@ -52,7 +52,7 @@ describe('buildFeedbackRoute', () => {
     });
 
     it('drops ?agentPath=, the other filesystem path in a URL', () => {
-      const route = buildFeedbackRoute('/team', '?agentPath=%2FUsers%2Fdorian%2Fvault&agent=a1');
+      const route = buildFeedbackRoute('/team', '?agentPath=%2FUsers%2Fikechi%2Fvault&agent=a1');
 
       expect(route).toBe('/team?agent=a1');
       expect(route).not.toContain('vault');
@@ -72,7 +72,7 @@ describe('buildFeedbackRoute', () => {
       // On a real URL `dir` and `prompt` come BEFORE `session`. Serializing in
       // arrival order spent the cap on params that get dropped and could push
       // the session id off the end — so ordering here is the fix, not luck.
-      const bigDir = `%2FUsers%2Fdorian%2F${'deep%2F'.repeat(60)}`;
+      const bigDir = `%2FUsers%2Fikechi%2F${'deep%2F'.repeat(60)}`;
       const route = buildFeedbackRoute(
         '/session',
         `?dir=${bigDir}&prompt=${'x'.repeat(300)}&session=sess_survivor&view=table`

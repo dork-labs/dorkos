@@ -24,7 +24,7 @@ import { patch, post, shoot, sleep, url, waitForAppShell, WAIT_MS } from './lib.
  */
 
 /** The name the person's messages carry, the same one the `room-files` shot uses. */
-const PERSON_NAME = 'Dorian';
+const PERSON_NAME = 'Ikechi';
 
 /** The scenario every agent's room turn runs while this drive is in charge. */
 const TEAM_ROOM_SCENARIO = 'demo-team-room';

@@ -34,8 +34,8 @@ const plan = createLaunchPlan({
     machineSize: 'shared-cpu-1x',
   },
   neon: {
-    organizationId: 'org-dorian',
-    organizationName: 'Dorian',
+    organizationId: 'org-ikechi',
+    organizationName: 'Ikechi',
     projectName: APP,
     region: 'aws-us-east-2',
   },

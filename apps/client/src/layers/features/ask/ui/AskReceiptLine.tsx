@@ -21,7 +21,7 @@ function clockTime(isoTime: string): string {
  * | Ending                                 | Line                            |
  * | -------------------------------------- | ------------------------------- |
  * | you answered it here                   | `You allowed this` / `You said no` |
- * | answered elsewhere, and we know who     | `Already answered by Dorian at 2:01` |
+ * | answered elsewhere, and we know who     | `Already answered by Ikechi at 2:01` |
  * | answered elsewhere, and we do not       | `Already answered at 2:01`      |
  * | the session went away                  | `No longer needed`              |
  * | the clock answered                     | `Nobody answered in time`       |
@@ -29,7 +29,7 @@ function clockTime(isoTime: string): string {
  * The named line says **answered**, not allowed, and the tone stays neutral.
  * The event that carries the name says only that somebody answered — allow and
  * deny arrive as the same `answered` outcome — so a green "Already allowed by
- * Dorian" would be a coin flip printed as a fact. Only the window that made the
+ * Ikechi" would be a coin flip printed as a fact. Only the window that made the
  * choice knows which it was, and that window says "You allowed this".
  *
  * @param receipt - How the prompt ended.

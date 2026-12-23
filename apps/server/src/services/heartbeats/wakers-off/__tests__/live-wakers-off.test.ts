@@ -23,7 +23,7 @@ describe('liveWakersOffReader', () => {
     dorkHome = await fs.mkdtemp(path.join(os.tmpdir(), 'wakers-off-live-'));
     // The real config, in a throwaway home.
     initConfigManager(dorkHome);
-    configManager.set('profile', { ...configManager.get('profile'), displayName: 'Dorian' });
+    configManager.set('profile', { ...configManager.get('profile'), displayName: 'Ikechi' });
   });
 
   afterEach(async () => {
@@ -49,7 +49,7 @@ describe('liveWakersOffReader', () => {
 
     configManager.set('heartbeats', { ...configManager.get('heartbeats'), enabled: false });
     expect((await reader().list()).wakers).toEqual([
-      expect.objectContaining({ id: 'all', waitingOn: { accountId: OWNER, name: 'Dorian' } }),
+      expect.objectContaining({ id: 'all', waitingOn: { accountId: OWNER, name: 'Ikechi' } }),
     ]);
   });
 
@@ -77,7 +77,7 @@ describe('liveWakersOffReader', () => {
     const { wakers } = await reader().list();
 
     expect(Object.fromEntries(wakers.map((waker) => [waker.id, waker.waitingOn]))).toEqual({
-      global: { accountId: OWNER, name: 'Dorian' },
+      global: { accountId: OWNER, name: 'Ikechi' },
       // Nobody else's name is known here.
       scouts: { accountId: 'person-2', name: null },
     });

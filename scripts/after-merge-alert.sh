@@ -6,7 +6,7 @@
 #   scripts/after-merge-alert.sh blame <run-id> <culprit-sha> <workflow-name> <run-url>
 #   scripts/after-merge-alert.sh note <run-id> <workflow-name> <run-url> <text>
 #
-# DOR-5121, under DOR-5098 (Dorian, Nov 23: release fast, fix forward). Checks
+# DOR-5121, under DOR-5098 (the owner, Nov 23: release fast, fix forward). Checks
 # that rarely catch real failures run after merge, on `push` to main. When one
 # fails, the author must hear about it without anyone watching main, and hear it
 # once (DOR-5648: one failure, one warning):
@@ -45,7 +45,7 @@
 # the Culprit line.
 #
 # The red-main alarm (ci-main-red-alarm.yml) keeps one issue per red workflow,
-# assigned to Dorian.
+# assigned to the owner.
 #
 # ROLLING=1 (DOR-5130) is for a workflow that runs once for several merges (the
 # full browser suite on main: one run in flight, the newest main next). Its

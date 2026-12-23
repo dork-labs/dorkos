@@ -60,10 +60,10 @@ interface PatternSubscription {
  * });
  *
  * // Emit a typing signal
- * emitter.emit('relay.human.telegram.dorian', {
+ * emitter.emit('relay.human.telegram.ikechi', {
  *   type: 'typing',
  *   state: 'active',
- *   endpointSubject: 'relay.human.telegram.dorian',
+ *   endpointSubject: 'relay.human.telegram.ikechi',
  *   timestamp: new Date().toISOString(),
  * });
  *
@@ -88,7 +88,7 @@ export class SignalEmitter {
    * synchronously. This mirrors the EventEmitter model — handlers should
    * be lightweight and non-blocking.
    *
-   * @param subject - A concrete (non-wildcard) subject, e.g. `relay.human.telegram.dorian`
+   * @param subject - A concrete (non-wildcard) subject, e.g. `relay.human.telegram.ikechi`
    * @param signal - The signal payload to emit
    */
   emit(subject: string, signal: Signal): void {

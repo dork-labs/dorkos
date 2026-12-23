@@ -76,7 +76,7 @@ tag_gate:
 # settings only, never values.
 #
 # `release` and `release-mirrors` have had no reviewer since 2026-11-30
-# (Dorian's call): a release run goes straight through, and each runs from
+# (the owner's call): a release run goes straight through, and each runs from
 # main only. With no reviewer rule
 # `prevent_self_review` is off on all three. If a reviewer comes back, list it
 # here and decide `prevent_self_review` with it (DOR-4036).
@@ -558,7 +558,7 @@ local:
   # reading 10 to 30 minutes old, the 5-minute load under heavy_second_max_load, and free disk at
   # least heavy_second_disk_min_gb (twice the usual floor: two jobs fill the
   # disk twice as fast). Every number is copied unchanged from the
-  # coordinator's live order script, whose two-at-once rule Dorian OK'd on
+  # coordinator's live order script, whose two-at-once rule the owner OK'd on
   # 2026-11-22. Change them only with a ledger entry.
   heavy_second_swap_max_mb: 12288
   heavy_second_free_min_pct: 40

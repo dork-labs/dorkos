@@ -72,7 +72,8 @@
 # commit links built here, a PR number, times and minutes: never a log line or
 # anything a PR author wrote (the repository is public). NOW overrides the
 # clock, GH the gh binary, REPO the repository ($GITHUB_REPOSITORY, then
-# dork-labs/dorkos), ASSIGNEE the assignee (doriancollier), DISCOVER=0 skips
+# dork-labs/dorkos), ASSIGNEE the assignee (default OWNER_GITHUB_LOGIN, the
+# repo variable of that name; empty assigns nobody), DISCOVER=0 skips
 # finding the other scheduled workflows.
 #
 # Exit codes: 0 done; 2 usage, unreadable input, or a failed GitHub call (act
@@ -82,7 +83,7 @@ set -uo pipefail
 
 GH=${GH:-gh}
 REPO=${REPO:-${GITHUB_REPOSITORY:-dork-labs/dorkos}}
-ASSIGNEE=${ASSIGNEE:-doriancollier}
+ASSIGNEE=${ASSIGNEE:-${OWNER_GITHUB_LOGIN:-}}
 LABEL=main-red
 BOT='github-actions[bot]'
 STILL_RED_FIRST=60
@@ -275,8 +276,12 @@ The red-main alarm (ci-main-red-alarm.yml, DOR-5579) opened this. It comments af
           { echo "$wf: could not comment on #$a" >&2; return 1; }
         # Red this long is a person's problem. An assignee GitHub refuses must
         # not lose the comment above, so this is best effort.
-        "$GH" api --method POST "repos/$REPO/issues/$a/assignees" -f "assignees[]=$ASSIGNEE" >/dev/null ||
-          echo "$wf: could not assign #$a" >&2
+        if [ -n "$ASSIGNEE" ]; then
+          "$GH" api --method POST "repos/$REPO/issues/$a/assignees" -f "assignees[]=$ASSIGNEE" >/dev/null ||
+            echo "$wf: could not assign #$a" >&2
+        else
+          echo "$wf: no OWNER_GITHUB_LOGIN, #$a not assigned" >&2
+        fi
         ;;
       RESTORED)
         "$GH" api --method POST "repos/$REPO/issues/$a/comments" \

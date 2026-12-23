@@ -3,7 +3,7 @@
  * case-folded (DOR-3156).
  *
  * A handle a person picks is refused when it reads as somebody else's —
- * `d0rian` for `dorian`, `rnia` for `mia` — even though the two strings differ.
+ * `0rion` for `orion`, `rnia` for `mia` — even though the two strings differ.
  * The grammar (`HANDLE_PATTERN` in `@dorkos/shared/handle`) already rules out
  * every non-ASCII look-alike, so a Cyrillic `о` can never reach this code. What
  * is left is the look-alikes INSIDE the grammar's own alphabet.
@@ -42,7 +42,7 @@ export const CONFUSABLE_PROTOTYPES: Readonly<Record<string, string>> = {
  * PM 18:43). Hand-written on purpose, and only here.
  *
  * - `i` with `l` (and so with `1`, which TR39 already maps to `l`, and `I`,
- *   once case is folded): in most fonts `dor1an`, `dorian` and `dorlan` read
+ *   once case is folded): in most fonts `or1on`, `orion` and `orlon` read
  *   the same, and TR39 maps `1` to `l` but not to `i`.
  * - `0` with `o`: TR39 maps `0` to capital `O`, which case folding already
  *   joins to `o`; stated here so the pair is visible beside the others.

@@ -250,12 +250,12 @@ describe('who a received message is from', () => {
   it('is the sending agent, never "You", in a group of its own', () => {
     const author = resolveMessageAuthor(
       { id: 'u', role: 'user', content: 'fenced', parts: [], timestamp: '', chatMessages: [STAMP] },
-      { humanName: 'Dorian', agent: { id: 'builder', displayName: 'Builder' } }
+      { humanName: 'Ikechi', agent: { id: 'builder', displayName: 'Builder' } }
     );
     expect(author.kind).toBe('agent');
     expect(author.displayName).toBe('Builder');
     expect(author.id).not.toBe('builder');
-    expect(author.displayName).not.toBe('Dorian');
+    expect(author.displayName).not.toBe('Ikechi');
   });
 
   it('a stop line is the system speaking', () => {

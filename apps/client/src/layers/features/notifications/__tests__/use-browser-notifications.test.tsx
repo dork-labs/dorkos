@@ -116,7 +116,7 @@ function ask(id: string, who = 'Meeting Notes') {
     primary: who,
     // Deliberately hostile: a real prompt is about a tool call, and this is the
     // shape of the thing that must never be copied into an OS banner.
-    deepLink: `/session?session=${id}&cmd=${encodeURIComponent('rm -rf /Users/dorian/Keep')}`,
+    deepLink: `/session?session=${id}&cmd=${encodeURIComponent('rm -rf /Users/ikechi/Keep')}`,
   };
 }
 

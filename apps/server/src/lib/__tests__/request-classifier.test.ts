@@ -57,7 +57,7 @@ describe('classifyRequest', () => {
       caller: 'a phone on the network, through the network listener',
       facts: local(
         { peerAddress: '192.168.1.40', ingress: 'lan' },
-        { host: 'dorians-mac.local:4242' }
+        { host: 'ikechis-mac.local:4242' }
       ),
       expected: otherDevice('lan', 'ingress'),
     },
@@ -73,7 +73,7 @@ describe('classifyRequest', () => {
     },
     {
       caller: 'managed remote access',
-      facts: local({ ingress: 'managed' }, { host: 'dorian.dorkos.run' }),
+      facts: local({ ingress: 'managed' }, { host: 'ikechi.dorkos.run' }),
       expected: otherDevice('managed', 'ingress'),
     },
     {

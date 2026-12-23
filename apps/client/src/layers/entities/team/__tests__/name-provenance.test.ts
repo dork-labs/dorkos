@@ -16,10 +16,10 @@ import { nameProvenanceNote } from '../lib/name-provenance';
 /** The operator's own roster row, with the person facts under test. */
 function selfRow(person: Partial<NonNullable<TeamMember['person']>> = {}): TeamMember {
   return {
-    id: 'person-dorian',
+    id: 'person-ikechi',
     kind: 'human',
-    displayName: 'Dorian',
-    handle: 'dorian',
+    displayName: 'Ikechi',
+    handle: 'ikechi',
     isSelf: true,
     ownerId: null,
     origin: 'local',
@@ -53,7 +53,7 @@ describe('nameProvenanceNote', () => {
       displayName: 'Ana',
       handle: null,
       isSelf: false,
-      ownerId: 'person-dorian',
+      ownerId: 'person-ikechi',
       origin: 'local',
     };
     expect(nameProvenanceNote(agentRow)).toBeNull();
