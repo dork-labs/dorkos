@@ -408,15 +408,6 @@
         }
       ]
     },
-    "routes/connector-spending.ts": {
-      "problemRefusalUnlessOwner": [
-        {
-          "class": "b",
-          "n": 3,
-          "reason": "front door: spending limits for connected apps: the linked account"
-        }
-      ]
-    },
     "routes/devices.ts": {
       "readOwnerAccount": [
         {

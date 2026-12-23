@@ -87,6 +87,8 @@
   "connectors.request_connection tier=observe area=- audience=- mcp=-",
   "connectors.revoke_mini_app_access tier=act area=- audience=person mcp=-",
   "connectors.set_chat_connection tier=act area=- audience=person mcp=-",
+  "connectors.set_spending_limit tier=act area=- audience=person mcp=-",
+  "connectors.set_spending_price tier=act area=- audience=person mcp=-",
   "connectors.shell_execute_read tier=observe area=- audience=- mcp=-",
   "connectors.shell_execute_write tier=observe area=- audience=- mcp=-",
   "connectors.shell_list_granted_operations tier=observe area=- audience=- mcp=-",

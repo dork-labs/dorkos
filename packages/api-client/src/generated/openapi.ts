@@ -147,46 +147,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/connectors/spending/limit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Set, lower or clear the monthly spend limit
-         * @description A first limit or a higher one waits for Confirm it’s you; lowering never does.
-         */
-        put: operations["connectors.updateSpendingLimit"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/connectors/spending/prices/{toolkit}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Set or clear an app’s price per run
-         * @description A first price or a lower one waits for Confirm it’s you; raising never does.
-         */
-        put: operations["connectors.updateSpendingPrices"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/sessions/{sessionId}/continue": {
         parameters: {
             query?: never;
@@ -8318,6 +8278,50 @@ export interface paths {
          */
         get: operations["connectors.get_spending"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/spending/limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the monthly spend limit
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Sets the monthly limit on what agents may spend in connected apps without asking, in micro-units as an integer string, or `null` to ask every time. A raise waits for the owner to confirm it’s them (`428`); a lower limit applies at once. Answers with the spending summary. Only the owner of this DorkOS, in the DorkOS app.
+         */
+        put: operations["connectors.set_spending_limit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/spending/prices/{toolkit}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set an app’s price per run
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Sets what one run in a connected app counts as against the monthly limit, in micro-units as an integer string, or `null` to clear it. A first or lower price lets more runs through quietly, so it waits for the owner to confirm it’s them (`428`); a higher one applies at once. Answers with the spending summary. Only the owner of this DorkOS, in the DorkOS app.
+         */
+        put: operations["connectors.set_spending_price"];
         post?: never;
         delete?: never;
         options?: never;
@@ -24326,160 +24330,6 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "connectors.updateSpendingLimit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    limit: string | null;
-                };
-            };
-        };
-        responses: {
-            /** @description This month’s limit, prices and spending. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        currency: string;
-                        limitMicro: string | null;
-                        maxMicro: string;
-                        resetsAt: string;
-                        prices: {
-                            [key: string]: string;
-                        };
-                        meterReadable: boolean;
-                        month?: string;
-                        usedMicro?: string;
-                        leftMicro?: string | null;
-                        overMicro?: string | null;
-                        approximate?: boolean;
-                        byApp?: {
-                            toolkit: string;
-                            runs: number;
-                            amountMicro: string;
-                            estimated: boolean;
-                            unknownRuns: number;
-                        }[];
-                    };
-                };
-            };
-            /** @description `invalid_request`: the amount is below $0.01, above the maximum, or not a number. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only` or `owner_only`: only the person who owns this DorkOS can change spending. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "connectors.updateSpendingPrices": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                toolkit: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    price: string | null;
-                };
-            };
-        };
-        responses: {
-            /** @description This month’s limit, prices and spending. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        currency: string;
-                        limitMicro: string | null;
-                        maxMicro: string;
-                        resetsAt: string;
-                        prices: {
-                            [key: string]: string;
-                        };
-                        meterReadable: boolean;
-                        month?: string;
-                        usedMicro?: string;
-                        leftMicro?: string | null;
-                        overMicro?: string | null;
-                        approximate?: boolean;
-                        byApp?: {
-                            toolkit: string;
-                            runs: number;
-                            amountMicro: string;
-                            estimated: boolean;
-                            unknownRuns: number;
-                        }[];
-                    };
-                };
-            };
-            /** @description `invalid_request`: the amount is below $0.01, above the maximum, or not a number. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only` or `owner_only`: only the person who owns this DorkOS can change spending. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
                 };
             };
         };
@@ -76398,6 +76248,319 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "connectors.set_spending_limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    limit: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Set the monthly spend limit result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        currency: string;
+                        limitMicro: string | null;
+                        maxMicro: string;
+                        resetsAt: string;
+                        prices: {
+                            [key: string]: string;
+                        };
+                        meterReadable: boolean;
+                        month?: string;
+                        usedMicro?: string;
+                        leftMicro?: string | null;
+                        overMicro?: string | null;
+                        approximate?: boolean;
+                        byApp?: {
+                            toolkit: string;
+                            runs: number;
+                            amountMicro: string;
+                            estimated: boolean;
+                            unknownRuns: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description The body, the amount or the app name is not one this accepts (`invalid_request`).
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`AMOUNT_TOO_SMALL`): “Enter at least $0.01, or leave it empty.”
+             *     - `invalid_request` (`AMOUNT_TOO_LARGE`): “Enter $10,000.00 or less.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "connectors.set_spending_price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The app, by its toolkit name. */
+                toolkit: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    price: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Set an app’s price per run result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        currency: string;
+                        limitMicro: string | null;
+                        maxMicro: string;
+                        resetsAt: string;
+                        prices: {
+                            [key: string]: string;
+                        };
+                        meterReadable: boolean;
+                        month?: string;
+                        usedMicro?: string;
+                        leftMicro?: string | null;
+                        overMicro?: string | null;
+                        approximate?: boolean;
+                        byApp?: {
+                            toolkit: string;
+                            runs: number;
+                            amountMicro: string;
+                            estimated: boolean;
+                            unknownRuns: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description The body, the amount or the app name is not one this accepts (`invalid_request`).
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`AMOUNT_TOO_SMALL`): “Enter at least $0.01, or leave it empty.”
+             *     - `invalid_request` (`AMOUNT_TOO_LARGE`): “Enter $10,000.00 or less.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
                 };
             };
             /** @description `internal_error`: something went wrong running it */

@@ -88,4 +88,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'system.continue_without_shell_check': 'this-computer',
   // The install's owner, in the area's own words: DorkBot's first-run welcome (DOR-4978).
   'onboarding.post_welcome': 'account-owner',
+  // The spend limit and an app's price, behind the bar their hand routes ran (DOR-4978).
+  'connectors.set_spending_limit': 'account-owner',
+  'connectors.set_spending_price': 'account-owner',
 };
