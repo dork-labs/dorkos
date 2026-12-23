@@ -22,12 +22,33 @@
  * order, extra spaces, another spelling of a number) are refused, so exactly
  * one byte string stands for each copy.
  *
- * This module holds the labels and the bytes only. The copy's fields and the
- * `rules.put` and `rules.drop` frames come with W10's next slice.
+ * **The copy** ({@link RulesCopySchema}) is a strict envelope: what it is for
+ * (`computerId`, the computer's pinned channel id; `agentId`; `runId`;
+ * `sessionId`), its `version`, which only rises and rises with each renewal,
+ * its life as `lifeMs` (never a wall-clock `notAfter`: the computer counts it
+ * on its own steady clock from arrival), its `phase`, and the rules
+ * themselves. A copy over {@link RULES_COPY_MAX_BYTES} is refused out loud at
+ * both ends, never cut short.
+ *
+ * **The frames.** `rules.put` carries one signed copy for a run and is
+ * answered with the version the computer now holds, its acknowledgement;
+ * `rules.drop` ends a run's copy. A renewal is the same signed copy at a
+ * higher version with a fresh life, in `computer.status`'s answer
+ * (`wire/status.ts`).
  *
  * @module shared/wire/rules
  */
-import { SESSION_RELAY_TRANSCRIPT_LABEL } from '../session-relay.js';
+import { z } from 'zod';
+import { AGENT_ID_PATTERN } from '../dork-ref.js';
+import {
+  RelayAgentIdSchema,
+  RelayRequestIdSchema,
+  RelaySessionIdSchema,
+  RelaySignatureSchema,
+  SESSION_RELAY_TRANSCRIPT_LABEL,
+} from '../session-relay.js';
+import { RelayLinkComputerIdSchema } from '../session-relay-link.js';
+import { BackgroundWorkIdSchema } from './tools.js';
 
 /** The label line of every session relay transcript the home signs. */
 export const SESSION_RELAY_LABEL_LINE = `${SESSION_RELAY_TRANSCRIPT_LABEL}\n`;
@@ -49,6 +70,12 @@ const LABEL_BYTES = HOME_KEY_LABEL_LINES.map((label) => ({
 
 /** The longest label line, in bytes: no first line past it is read. */
 const LONGEST_LABEL_BYTES = Math.max(...LABEL_BYTES.map((l) => l.bytes.length));
+
+/**
+ * The most bytes one signed copy may be, label line included: 12 KiB. Far
+ * more than any real set of rules; a copy over it is refused, never cut short.
+ */
+export const RULES_COPY_MAX_BYTES = 12 * 1024;
 
 /** The newline byte. */
 const NEWLINE = 0x0a;
@@ -95,9 +122,9 @@ function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
   if (typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
     const keys = Object.keys(value).sort();
-    const fields = keys.map(
-      (k) => `${JSON.stringify(k)}:${canonicalJson((value as Record<string, unknown>)[k])}`
-    );
+    const fields = keys
+      .filter((k) => (value as Record<string, unknown>)[k] !== undefined)
+      .map((k) => `${JSON.stringify(k)}:${canonicalJson((value as Record<string, unknown>)[k])}`);
     return `{${fields.join(',')}}`;
   }
   throw new Error('A rules copy holds JSON values only.');
@@ -119,8 +146,12 @@ export function encodeRulesCopy(body: { readonly [key: string]: CanonicalValue }
 export type RulesCopyRefusal =
   /** The first line is not the rules label line. Nothing past it was read. */
   | 'label'
+  /** Over {@link RULES_COPY_MAX_BYTES}. Nothing past the label was read. */
+  | 'too_large'
   /** Not UTF-8, not JSON, not an object, or not in canonical form. */
-  | 'encoding';
+  | 'encoding'
+  /** Canonical, but not a {@link RulesCopySchema} (a missing or unknown field). */
+  | 'shape';
 
 /**
  * Read a rules copy's bytes back. The label is checked on the raw bytes
@@ -136,6 +167,7 @@ export function decodeRulesCopy(
   | { ok: true; body: { readonly [key: string]: CanonicalValue } }
   | { ok: false; reason: RulesCopyRefusal } {
   if (homeKeyLabelLine(data) !== AGENT_RULES_LABEL_LINE) return { ok: false, reason: 'label' };
+  if (data.length > RULES_COPY_MAX_BYTES) return { ok: false, reason: 'too_large' };
   let body: unknown;
   try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(
@@ -154,3 +186,150 @@ export function decodeRulesCopy(
   }
   return { ok: true, body: body as { [key: string]: CanonicalValue } };
 }
+
+// === The copy ===
+
+/** The longest life a copy may have: 5 minutes, on the computer's steady clock. */
+export const RULES_COPY_MAX_LIFE_MS = 300_000;
+
+/** The most background items one copy may name: the run's registered work. */
+export const RULES_COPY_MAX_BACKGROUND_WORK = 64;
+
+/** A run, by its ULID (the rule of `RunIdSchema` in `turn-port.ts`). */
+const RulesRunIdSchema = z.string().regex(AGENT_ID_PATTERN);
+
+/**
+ * The rules a copy carries, until step 6's C16 lands `TurnRulesSchema`, which
+ * replaces this by one import. Strict and empty, so no field rides unchecked
+ * in the meantime.
+ */
+export const RulesCopyRulesSchema = z.strictObject({});
+
+/**
+ * One rules copy's body, as signed (spec §5.6; the gate note §3 with `lifeMs`
+ * for `notAfter` and the three background fields of §5.6). `phase:
+ * 'background'` comes with the registered items and the time left until the
+ * deadline; `phase: 'turn'` with neither.
+ */
+export const RulesCopySchema = z
+  .strictObject({
+    /** Rises with every new copy for the run, renewals included. */
+    version: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+    /** The computer it is for: its pinned channel id, never a host id. */
+    computerId: RelayLinkComputerIdSchema,
+    agentId: RelayAgentIdSchema,
+    runId: RulesRunIdSchema,
+    sessionId: RelaySessionIdSchema,
+    /** How long it is good for, counted on the computer's steady clock from arrival. */
+    lifeMs: z.number().int().min(1).max(RULES_COPY_MAX_LIFE_MS),
+    phase: z.enum(['turn', 'background']),
+    /** The registered items a background copy decides calls for. */
+    backgroundWorkIds: z
+      .array(BackgroundWorkIdSchema)
+      .min(1)
+      .max(RULES_COPY_MAX_BACKGROUND_WORK)
+      .optional(),
+    /** Milliseconds left until the deadline when signed. Shown, never relied on. */
+    deadlineMs: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+    rules: RulesCopyRulesSchema,
+  })
+  .refine(
+    (copy) =>
+      copy.phase === 'background'
+        ? copy.backgroundWorkIds !== undefined && copy.deadlineMs !== undefined
+        : copy.backgroundWorkIds === undefined && copy.deadlineMs === undefined,
+    { message: 'Only a background copy names background work and a deadline.' }
+  );
+
+/** See {@link RulesCopySchema}. */
+export type RulesCopy = z.infer<typeof RulesCopySchema>;
+
+/**
+ * The exact bytes a copy is signed over, or why it cannot be signed: it is not
+ * a {@link RulesCopy}, or it is over {@link RULES_COPY_MAX_BYTES}. Never cut
+ * short.
+ *
+ * @param copy - The copy's body.
+ */
+export function encodeRulesCopyBody(
+  copy: RulesCopy
+): { ok: true; bytes: Uint8Array } | { ok: false; reason: 'too_large' | 'shape' } {
+  const parsed = RulesCopySchema.safeParse(copy);
+  if (!parsed.success) return { ok: false, reason: 'shape' };
+  const bytes = encodeRulesCopy(parsed.data as unknown as { [key: string]: CanonicalValue });
+  return bytes.length > RULES_COPY_MAX_BYTES
+    ? { ok: false, reason: 'too_large' }
+    : { ok: true, bytes };
+}
+
+/**
+ * Read a copy's bytes back into a {@link RulesCopy}: the label, then the cap,
+ * then the canonical form, then the shape. Checks no signature. Never throws.
+ *
+ * @param data - The bytes as received.
+ */
+export function readRulesCopy(
+  data: Uint8Array
+): { ok: true; copy: RulesCopy } | { ok: false; reason: RulesCopyRefusal } {
+  const decoded = decodeRulesCopy(data);
+  if (!decoded.ok) return decoded;
+  const parsed = RulesCopySchema.safeParse(decoded.body);
+  return parsed.success ? { ok: true, copy: parsed.data } : { ok: false, reason: 'shape' };
+}
+
+// === The frames ===
+
+/**
+ * One signed copy on the wire: the exact signed text (label line and
+ * canonical JSON) and the home key's signature over its UTF-8 bytes.
+ */
+export const SignedRulesCopySchema = z.strictObject({
+  runId: RulesRunIdSchema,
+  copy: z
+    .string()
+    .max(RULES_COPY_MAX_BYTES)
+    .refine((text) => new TextEncoder().encode(text).length <= RULES_COPY_MAX_BYTES, {
+      message: 'The rules copy is too large.',
+    }),
+  signature: RelaySignatureSchema,
+});
+
+/** See {@link SignedRulesCopySchema}. */
+export type SignedRulesCopy = z.infer<typeof SignedRulesCopySchema>;
+
+/** `rules.put`: a run's copy, before its start and on every change. */
+export const RulesPutSchema = z.strictObject({
+  op: z.literal('rules.put'),
+  ...SignedRulesCopySchema.shape,
+});
+
+/** See {@link RulesPutSchema}. */
+export type RulesPut = z.infer<typeof RulesPutSchema>;
+
+/** The answer to `rules.put`, the computer's acknowledgement: the version it now holds. */
+export const RulesPutAnswerSchema = z.strictObject({
+  runId: RulesRunIdSchema,
+  version: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+});
+
+/** `rules.drop`: the end of a run's copy. The computer deletes it. */
+export const RulesDropSchema = z.strictObject({
+  op: z.literal('rules.drop'),
+  runId: RulesRunIdSchema,
+});
+
+/** See {@link RulesDropSchema}. */
+export type RulesDrop = z.infer<typeof RulesDropSchema>;
+
+/** The answer to `rules.drop`. */
+export const RulesDropAnswerSchema = z.strictObject({ runId: RulesRunIdSchema });
+
+/** A `rules.put` or `rules.drop` inside a request frame, as the home sends it. */
+export const RulesRequestFrameSchema = z.strictObject({
+  type: z.literal('request'),
+  id: RelayRequestIdSchema,
+  request: z.discriminatedUnion('op', [RulesPutSchema, RulesDropSchema]),
+});
+
+/** See {@link RulesRequestFrameSchema}. */
+export type RulesRequestFrame = z.infer<typeof RulesRequestFrameSchema>;

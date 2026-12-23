@@ -514,6 +514,8 @@ The computer's report of itself, every 30 seconds and at once when a run starts 
 
 The new schemas live in new files, so no file over 500 lines grows: `packages/shared/src/wire/turns.ts` (`turn.start`'s caps, `turn.stop`, `turn.answer`, `run.fact`, `sessions.end`), `wire/tools.ts` (the tools fields, `kit.call`, `cancel`), `wire/rules.ts` (`rules.put`, `rules.drop`, the label list, the canonical encoding), `wire/reads.ts`, `wire/status.ts` (`computer.status`, `agent.pause`, `config.changed`, the config view), `wire/records.ts` (`records.put`, `asks.raise`) and `wire/features.ts` (every feature id, the minimum set of §5.1, and `AGENT_COMPUTER_RELAY_FEATURES` extended by re-export). Each imports step 6's port schemas rather than copying them, and round-trips every schema through JSON in its tests (O2).
 
+The canonical encoding's fixed field order is every object's keys sorted by UTF-16 code unit, at every depth, with no spaces (W10, decided by the lead 2026-12-22).
+
 ## 6. The home's pieces (S3, S4, S6)
 
 ### 6.1 The remote computer face, and the registry of faces

@@ -42,6 +42,7 @@ import {
 } from 'node:crypto';
 
 import {
+  AGENT_RULES_LABEL_LINE,
   HOME_KEY_LABEL_LINES,
   SESSION_RELAY_LABEL_LINE,
   homeKeyLabelLine,
@@ -232,6 +233,21 @@ export function signWithHubKey(data: Uint8Array): Buffer {
 export function signRelayTranscriptWithHubKey(data: Uint8Array): Buffer {
   if (homeKeyLabelLine(data) !== SESSION_RELAY_LABEL_LINE) {
     throw new Error('The relay signs session relay transcripts only.');
+  }
+  return signWithHubKey(data);
+}
+
+/**
+ * Sign a rules copy with the hub's key, and nothing else: the rules signer's
+ * one path to the key, so it can never sign a relay transcript.
+ *
+ * @param data - The copy's exact bytes, under the rules label line.
+ * @returns The 64-byte Ed25519 signature.
+ * @throws As {@link signWithHubKey} does, or for data that is not a rules copy.
+ */
+export function signRulesCopyWithHubKey(data: Uint8Array): Buffer {
+  if (homeKeyLabelLine(data) !== AGENT_RULES_LABEL_LINE) {
+    throw new Error('The rules signer signs rules copies only.');
   }
   return signWithHubKey(data);
 }

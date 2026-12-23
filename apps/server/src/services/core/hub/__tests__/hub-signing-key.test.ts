@@ -119,6 +119,13 @@ describe('the hub signing key', () => {
     ).toThrow(/relay transcripts only/);
   });
 
+  it('gives the rules signer a signer that never signs a relay transcript', () => {
+    key.ensureHubSigningKey(home);
+    const copy = new TextEncoder().encode('dorkos-agent-rules/v1\n{}');
+    expect(key.signRulesCopyWithHubKey(copy)).toHaveLength(64);
+    expect(() => key.signRulesCopyWithHubKey(TRANSCRIPT)).toThrow(/rules copies only/);
+  });
+
   it('is never there on a person`s own computer', () => {
     key.ensureHubSigningKey(home);
     role.value = 'computer';
