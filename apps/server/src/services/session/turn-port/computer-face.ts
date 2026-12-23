@@ -21,6 +21,7 @@ import type {
 import type { TurnStartAnswer, TurnStartRequest } from '@dorkos/shared/turn-port';
 import type { LaunchReservation, PreparedLaunch } from '../launch/launch-cap.js';
 import type { ExtensionStartHandover } from './extension-start.js';
+import type { ComputerPauseAnswer } from './pause/pause-set.js';
 
 export type { LaunchReservation } from '../launch/launch-cap.js';
 import type { ComputerLaunchReads } from '@dorkos/shared/turn-launch-facts';
@@ -163,6 +164,23 @@ export interface ComputerTurnPort extends ComputerLaunchReads {
    * @param sessionId - The chat.
    */
   holdsBackgroundWork(sessionId: string): Promise<boolean>;
+  /**
+   * Hold an agent paused on this computer, and stop the named runs it holds
+   * (spec `computer-side-starts-alone` §5.6). The space has already written
+   * each run's stop request and holds the pause on its own; the answer is
+   * information only, keyed by the runs this computer holds. Absent on a face
+   * that cannot; the space side's pause holds either way.
+   *
+   * @param agentId - The agent the space paused.
+   * @param runIds - The agent's live runs, as the space knows them.
+   */
+  pause?(agentId: string, runIds: readonly string[]): Promise<ComputerPauseAnswer>;
+  /**
+   * Stop holding an agent paused on this computer, because the space lifted it.
+   *
+   * @param agentId - The agent.
+   */
+  resume?(agentId: string): void;
 }
 
 let installed: ComputerTurnPort | undefined;

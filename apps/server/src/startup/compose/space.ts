@@ -12,7 +12,7 @@
  *
  * @module startup/compose/space
  */
-import type { Db } from '@dorkos/db';
+import { agentPauses, type Db } from '@dorkos/db';
 import { initClaudeAccountApplier } from '../../services/core/operator/config-patch.js';
 import { wireComputerAsks } from '../computer-asks.js';
 import { wireAgentFacts, wireAgentHomes } from '../agent-facts.js';
@@ -141,4 +141,19 @@ export function computerRulesInputs(refs: ServerRefs): ComputerRulesInputs {
       refs.meshCore?.listWithPaths().find((a) => a.projectPath === agentPath)?.id,
     capabilityRegistry: () => refs.capabilityRegistry,
   };
+}
+
+/**
+ * Every paused agent's id, read from the space's `agent_pauses`, for the
+ * computer's pause set at boot (spec `computer-side-starts-alone` §5.6, Security
+ * condition 2: fail closed, before any runtime or dispatcher starts).
+ *
+ * @param db - The consolidated database.
+ */
+export function pausedAgentIds(db: Db): string[] {
+  return db
+    .select({ agentId: agentPauses.agentId })
+    .from(agentPauses)
+    .all()
+    .map((row) => row.agentId);
 }

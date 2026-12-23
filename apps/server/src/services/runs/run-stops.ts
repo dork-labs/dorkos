@@ -188,17 +188,20 @@ export interface StopRequestRef {
  * @param target - A chat's queue key, or one exact run. A run-specific request
  *   must not retire other runs or reach a successor turn during chat lookup.
  * @param request - Who asked, and through which door.
+ * @param unlessRun - Runs that already carry this pause's request: none is written on them.
  * @returns The request as written, for {@link writeStopReceipt}; `undefined`
  *   when no turn of the chat is `started` or `running` (or `starting`, for a Stop).
  */
 export function writeStopRequest(
   store: RunStore,
   target: string | { runId: string },
-  request: Pick<RunStopRequest, 'by' | 'via'>
+  request: Pick<RunStopRequest, 'by' | 'via'>,
+  unlessRun?: ReadonlySet<string>
 ): StopRequestRef | undefined {
   return store.transaction(() => {
     const live = typeof target === 'string' ? store.liveRunOf(target) : store.get(target.runId);
-    if (!live || !LIVE_TURN_RUN_STATUSES.some((status) => status === live.status)) return undefined;
+    if (!live || unlessRun?.has(live.id)) return undefined;
+    if (!LIVE_TURN_RUN_STATUSES.some((status) => status === live.status)) return undefined;
     if (live.status === 'starting' && request.via !== 'stop') return undefined;
     const at = store.stamp();
     const stopRequests = [

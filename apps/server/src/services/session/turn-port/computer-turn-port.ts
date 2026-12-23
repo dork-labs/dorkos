@@ -99,6 +99,7 @@ import { chatMessageLaunchOf, type TodoLaunchReader } from './chat-message-launc
 import { protectedRuntimeMoved, protectedTurnOf } from './protected-start.js';
 import { markLaunchDead } from './protected-line.js';
 import { stopRunTurn } from './run-events.js';
+import { pauseHere, resumeHere } from './pause/pause-set.js';
 import { stopChatBackground } from './stop-background-work.js';
 import {
   launchReadsOf,
@@ -449,6 +450,8 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       // Only this run's own turn: the queue and any other run are left alone (§3.6).
       return stopRunTurn(runId);
     },
+    pause: (agentId, runIds) => pauseHere(agentId, runIds, { holds, stop: stopRunTurn }),
+    resume: resumeHere,
     stopBackgroundWork: (sessionId) => stopChatBackground(deps.runtimeOf, sessionId),
     async holdsBackgroundWork(sessionId) {
       try {

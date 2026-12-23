@@ -48,6 +48,8 @@ export {
   type HandOverResult,
 } from './computer-face.js';
 export type { ExtensionStartHandover } from './extension-start.js';
+// The computer's pause set (§5.6, C17): the space fills it at boot; turn code reads it.
+export { fillPauseSet, isAgentPausedHere, type ComputerPauseAnswer } from './pause/pause-set.js';
 export { queueKeyOf as chatKeyOf } from '../resolution/session-key-registry.js';
 // What a protected source's acceptance service (`services/conversations/private-messages`, space side) needs of
 // this computer: the queue store it hands a claimed message to, and a protected row's lock identity.

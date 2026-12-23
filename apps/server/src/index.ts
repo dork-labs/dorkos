@@ -208,6 +208,8 @@ async function start() {
   await space.foldAgentIds(refs, { db, dorkHome });
   const upToCoreStores = { ...upToDatabase, ...(await wireCoreStores(refs, upToDatabase)) };
   const heldAgentIds = await finishAgentIdFoldOnBoot(refs, upToCoreStores);
+  // The computer's pause set, filled before any runtime or dispatcher starts (C17, fail closed).
+  computer.holdPausesHere(space.pausedAgentIds(db));
   const upToSessionServices = {
     ...upToCoreStores,
     ...(await computer.startSessionServices(

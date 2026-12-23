@@ -57,7 +57,12 @@ import { auditTrail, recordAudit } from '../../record/audit/audit-trail.js';
 import { UNIDENTIFIED_ACCOUNT_ID } from '../../record/audit/account-ids.js';
 import { logger } from '../../../lib/logger.js';
 import { recordPausedQueueActivity } from './paused-queue-activity.js';
-import { recordStopReceipt, recordStopRequest } from '../../runs/index.js';
+import {
+  pauseOnComputer,
+  recordStopReceipt,
+  recordStopRequest,
+  resumeOnComputer,
+} from '../../runs/index.js';
 import { reportAgentPaused } from '../../../lib/telemetry-events/product-events.js';
 
 /**
@@ -381,8 +386,12 @@ export class AgentPauseService {
       });
       reportAgentPaused();
     }
-    const interrupted = await this.interruptTurnsOf(agentId);
-    const stoppedSessions = new Set(interrupted);
+    // The space's own order (§4.4, Security M1a): a stop request on each live run
+    // it knows of, then the computer is told, then its receipts. What the computer
+    // answers is information only; the pause above holds whatever it says.
+    const onComputer = await pauseOnComputer(agentId);
+    const interrupted = await this.interruptTurnsOf(agentId, onComputer.askedRuns);
+    const stoppedSessions = new Set([...onComputer.stoppedChats, ...interrupted]);
     for (const sessionId of await this.endSessionsOf(agentId)) {
       // A chat whose turn already ended: the pause is written on that run, for its
       // background work (C11-3). An interrupted turn's was written as it was asked.
@@ -433,6 +442,7 @@ export class AgentPauseService {
     if (!this.pauses.has(agentId)) return { agentId, paused: false, changed: false };
     this.deps.db.delete(agentPauses).where(eq(agentPauses.agentId, agentId)).run();
     this.pauses.delete(agentId);
+    resumeOnComputer(agentId);
     recordAudit({
       actor,
       action: 'agent.resumed',
@@ -470,6 +480,7 @@ export class AgentPauseService {
     if (!this.pauses.has(agentId)) return false;
     this.deps.db.delete(agentPauses).where(eq(agentPauses.agentId, agentId)).run();
     this.pauses.delete(agentId);
+    resumeOnComputer(agentId);
     for (const [sessionId, owner] of this.sessionAgents) {
       if (owner === agentId) this.sessionAgents.delete(sessionId);
     }
@@ -608,7 +619,10 @@ export class AgentPauseService {
    * runtime acknowledged: a stop that failed, or found nothing running, is
    * not counted.
    */
-  private async interruptTurnsOf(agentId: string): Promise<Set<string>> {
+  private async interruptTurnsOf(
+    agentId: string,
+    askedRuns: ReadonlySet<string>
+  ): Promise<Set<string>> {
     const mine = [...this.liveTurns].filter((turn) => {
       try {
         return this.agentIdOfTurn(turn.opts) === agentId;
@@ -621,7 +635,7 @@ export class AgentPauseService {
     await Promise.all(
       mine.map(async (turn) => {
         try {
-          const stoppedRun = recordStopRequest(turn.sessionId, { via: 'pause' });
+          const stoppedRun = recordStopRequest(turn.sessionId, { via: 'pause' }, askedRuns);
           const receipt = await turn.interrupt();
           recordStopReceipt(stoppedRun, receipt);
           if (receipt.outcome === 'acked' || receipt.outcome === 'closed') {
