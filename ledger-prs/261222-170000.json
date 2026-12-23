@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261222-170000",
+ "file": "ci/ledger/261222-170000-gate-start-false-never-ran.md",
+ "pr": 5988,
+ "merged_at": "2026-12-22T16:15:48Z",
+ "sha": "2b89dad4dbe5750ea9a1fcdac51733429ec35fbe",
+ "resolved_at": "2026-12-23T12:06:48.361Z"
+}

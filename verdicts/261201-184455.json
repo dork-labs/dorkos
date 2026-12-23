@@ -3,7 +3,7 @@
  "id": "261201-184455",
  "verdict": "pending",
  "reason": "Waiting: 1 of 15 after-window days not collected (2026-12-01); backfill reaches them first.",
- "computed_at": "2026-12-22T12:31:59.704Z",
+ "computed_at": "2026-12-23T12:06:48.361Z",
  "hypothesis_hash": "b1b3a92c18703c78",
  "metric": "tracked.bisect-probe-to-next",
  "anchor": "2026-12-01T19:56:15Z",

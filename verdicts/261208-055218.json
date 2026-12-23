@@ -1,9 +1,9 @@
 {
  "schema": 1,
  "id": "261208-055218",
- "verdict": "pending",
- "reason": "The after-window runs to 2026-12-22T08:01:17Z; the verdict is computed on 2026-12-23.",
- "computed_at": "2026-12-22T12:31:59.704Z",
+ "verdict": "inconclusive",
+ "reason": "Confounded: 261208-120500, 261218-063000 changed the same gate inside the after-window (2026-12-08T08:01:17Z to 2026-12-22T08:01:17Z), so the movement cannot be attributed to this change alone.",
+ "computed_at": "2026-12-23T12:06:48.361Z",
  "hypothesis_hash": "824518f822f27506",
  "metric": "tracked.escaped",
  "anchor": "2026-12-08T08:01:17Z",

@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261222-150000",
+ "file": "ci/ledger/261222-150000-gate-start-alarm-short-read.md",
+ "pr": 5987,
+ "merged_at": "2026-12-22T15:16:50Z",
+ "sha": "fbe7bc6e7c63fa0a83d186bf6887e255b337bfd6",
+ "resolved_at": "2026-12-23T12:06:48.361Z"
+}
