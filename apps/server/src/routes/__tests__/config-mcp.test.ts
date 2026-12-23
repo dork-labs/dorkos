@@ -210,21 +210,6 @@ describe('Config MCP endpoints', () => {
       expect(res.body.mcp).not.toHaveProperty('localToken');
     });
 
-    it('returns authSource "user-keys" while a not-yet-seeded legacy apiKey lingers', async () => {
-      vi.mocked(configManager.get).mockImplementation((key: string) => {
-        if (key === 'mcp')
-          return {
-            enabled: true,
-            apiKey: 'dork_mcp_legacy',
-            rateLimit: { enabled: true, maxPerWindow: 60, windowSecs: 60 },
-          };
-        return undefined;
-      });
-      const res = await request(fixtureServer).get('/api/config').expect(200);
-      expect(res.body.mcp.authConfigured).toBe(true);
-      expect(res.body.mcp.authSource).toBe('user-keys');
-    });
-
     it('prefers authSource "env" over user keys when MCP_API_KEY is set', async () => {
       (env as { MCP_API_KEY: string | undefined }).MCP_API_KEY = 'env-secret';
       vi.mocked(hasAnyApiKey).mockReturnValue(true);

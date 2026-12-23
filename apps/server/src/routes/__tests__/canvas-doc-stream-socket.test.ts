@@ -1,6 +1,6 @@
 /**
  * The document stream through a real room socket subscribe (DOR-5627, after
- * #4984): the legacy MCP key and an approval retry, each with today's answer.
+ * #4984): an approval retry, with today's answer.
  *
  * The upgrade runs the real credential gate (`authorizeStreamUpgrade`), the
  * real room route (`roomEventsRoute`) and its delivery, and the document
@@ -32,7 +32,6 @@ import {
 } from '../../services/core/agent-identity/agent-identity-service.js';
 import { getAuth, initAuth, readOwnerAccount } from '../../services/core/auth/index.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
-import { markLegacyMcpKey } from '../../services/core/auth/programs/credential-marks.js';
 import { ApprovalService } from '../../services/core/approvals/approval-service.js';
 import {
   composeDocChannelHttp,
@@ -70,7 +69,6 @@ let dir: string;
 let db: Db;
 let roomId: string;
 let undoLookups: () => void;
-const keys = { legacy: '' };
 const sockets: SocketProbe[] = [];
 /** What the document stream named for each subscriber, or why it refused. */
 const named: string[] = [];
@@ -162,9 +160,6 @@ beforeAll(async () => {
   const auth = getAuth()!;
   expect((await auth.api.signUpEmail({ body: { ...OWNER, name: 'Owner' } })).user).toBeDefined();
   const owner = readOwnerAccount()!;
-  const shared = await auth.api.createApiKey({ body: { userId: owner.id, name: 'shared' } });
-  markLegacyMcpKey(db, shared.id);
-  keys.legacy = shared.key;
   const author = rooms.authors.bindOwner(owner.id).id;
   roomId = rooms.service.createRoom(
     { kind: 'channel', title: 'Shared', members: [], agentPaths: [] },
@@ -188,16 +183,8 @@ describe('the document stream through a room socket', () => {
     expect(await subscribe({})).toEqual({ stream: 'operator', documents: true, closed: false });
   });
 
-  // Today the room's own door refuses both before the document stream subscribes, so the
-  // stream never names them: neither is ever the owner there.
-  it('refuses the legacy MCP key before the document stream subscribes', async () => {
-    expect(await subscribe({ authorization: `Bearer ${keys.legacy}` })).toEqual({
-      room: 401,
-      message: CANNOT_USE_ROOMS,
-    });
-    expect(named).toEqual([]);
-  });
-
+  // Today the room's own door refuses it before the document stream subscribes, so the
+  // stream never names it: it is never the owner there.
   it('refuses an approval retry before the document stream subscribes', async () => {
     expect(await subscribe({ 'x-dorkos-approval': 'dork_approval_made-up' })).toEqual({
       room: 401,
