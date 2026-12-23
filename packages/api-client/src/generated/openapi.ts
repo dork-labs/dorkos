@@ -2277,7 +2277,7 @@ export interface paths {
          * List all sessions
          * @description **Preview.** This operation may change in any release.
          *
-         *     One page of the chats in a folder, aggregated across every registered runtime (ADR-0310), latest activity first (`updatedAt`, then id); pass `nextCursor` as `cursor` for the next page. A chat updated while paging can repeat or be missed. A caller presenting `X-DorkOS-Agent` lists agent work only, filtered before the page is cut, and its cursor works only for it; a cursor another caller got, or one from before a restart, is refused 400. Runtimes that fail or time out degrade to `warnings[]` entries with partial results. Each session carries its `accountId`, its live `status` (lifecycle and any usage limit; absent when the session is not live and has no stored limit, read as idle), and its flow `trackerItems` (every item it works on, newest first, including work it started in chats of their own) beside the deprecated `trackerItem` (the newest); the envelope carries `accountUsage` for the distinct accounts on the page, omitted when there are none.
+         *     One page of the chats in a folder, aggregated across every registered runtime (ADR-0310), latest activity first (`updatedAt`, then id); pass `nextCursor` as `cursor` for the next page. A chat updated while paging can repeat or be missed. A caller presenting `X-DorkOS-Agent` lists agent work only, filtered before the page is cut, and its cursor works only for it; a cursor another caller got, or one from before a restart, is refused 400. Runtimes that fail or time out degrade to `warnings[]` entries with partial results. Each session carries its `accountId`, its live `status` (lifecycle and any usage limit; absent when the session is not live and has no stored limit, read as idle), and its flow `trackerItems` (every item it works on, newest first, including work it started in chats of their own); the envelope carries `accountUsage` for the distinct accounts on the page, omitted when there are none.
          */
         get: operations["sessions.list"];
         put?: never;
@@ -5525,6 +5525,28 @@ export interface paths {
          *     Make a new password for a published page whose password is on. The old one stops working. An agent never receives the password: the owner reads it in Published pages.
          */
         post: operations["page.new_password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pages/{pageId}/list-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let an email address or domain open a published page
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Let one email address, or anyone with mail at one domain, open a published page. They sign in with that address. Nothing takes one entry off yet: page_unshare stops every way in at once.
+         */
+        post: operations["page.list_add"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10557,7 +10579,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a sign-in check
-         * @description After a passkey check when this computer has a passkey, then "Confirm it’s you": removes one passkey or authenticator app and raises a notice. Once one that works from another device has existed, a password alone never signs in from one again.
+         * @description After a passkey check when this computer has a passkey, then "Confirm it’s you": removes one passkey or authenticator app and raises a notice. Once one that works from another device has existed, a password alone never signs in from one again. The call after a `428` sends `{ passkey }`, the browser’s response to its check.
          */
         delete: operations["ownerFactors.delete"];
         options?: never;
@@ -14803,15 +14825,6 @@ export interface components {
                 lifecycle: components["schemas"]["SessionLifecycle"];
                 limit: components["schemas"]["SessionLimit"];
                 accountUsage?: components["schemas"]["AccountUsage"];
-            };
-            /**
-             * @deprecated
-             * @description Deprecated: the newest run in this chat (the newest `this-chat` item of `trackerItems`), kept for older flow installs. Read `trackerItems`.
-             */
-            trackerItem?: {
-                id: string;
-                stage?: string;
-                runStatus?: string;
             };
             trackerItems?: components["schemas"]["TrackerItemRef"][];
             startedBy?: components["schemas"]["SessionStartedBy"];
@@ -21490,7 +21503,7 @@ export interface components {
                 lastPromptedVersion?: string | null;
                 /** @description Whether the anonymous feature-usage events channel is on (Tier 1, anonymous, default false; off until the person turns it on) */
                 usage?: boolean;
-                /** @description The stored answer on joining this install to its DorkOS account: true, false (an explicit no), or absent (nothing stored; a no while the per-build default is off). A stored true joins nothing while `usage` is off or a DO_NOT_TRACK / DORKOS_TELEMETRY_DISABLED kill switch is set. A config write takes only `false`; the owner turns it on with `PUT /api/telemetry-account-link` */
+                /** @description The stored answer on joining this install to its DorkOS account: true, false (an explicit no), or absent (nothing stored; a no while the per-build default is off). A stored true joins nothing while `usage` is off or a DO_NOT_TRACK / DORKOS_TELEMETRY_DISABLED kill switch is set */
                 linkAnalyticsToAccount?: boolean;
                 /** @description Whether the AI-run metadata bridge is on (Tier 2, opt-in, default false): per-turn model/token/timing/cost, never content */
                 aiMetadata?: boolean;
@@ -34961,8 +34974,6 @@ export interface operations {
                 content: {
                     "application/json": {
                         subject: string;
-                        /** @description The same value as `subject`, kept for older callers. */
-                        hash: string;
                         maildirPath: string;
                         registeredAt: string;
                         owner?: string;
@@ -55631,6 +55642,151 @@ export interface operations {
                         page: components["schemas"]["PublishedPage"];
                         /** @description The new password, shown this once and only to a person. An agent never receives it. */
                         password?: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "page.list_add": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A published page`s id on DorkOS Publish; the id in `dork:page:<id>`. */
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description One entry on a page`s list. A domain lets in anyone who can receive mail there, through groups, aliases and forwards too. */
+                    add: {
+                        /**
+                         * @description A single mailbox, or every mailbox at a domain.
+                         * @enum {string}
+                         */
+                        kind: "address" | "domain";
+                        /** @description The address, or the domain written without `@`. A domain matches exactly; each subdomain is its own entry. */
+                        value: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Let an email address or domain open a published page result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        page: components["schemas"]["PublishedPage"];
+                        /** @description One entry on a page`s list. A domain lets in anyone who can receive mail there, through groups, aliases and forwards too. */
+                        added: {
+                            /**
+                             * @description A single mailbox, or every mailbox at a domain.
+                             * @enum {string}
+                             */
+                            kind: "address" | "domain";
+                            /** @description The address, or the domain written without `@`. A domain matches exactly; each subdomain is its own entry. */
+                            value: string;
+                        };
+                        /**
+                         * @description For a domain: anyone who can receive mail there can now open the page.
+                         * @enum {string}
+                         */
+                        notice?: "anyone_at_domain";
                     };
                 };
             };
@@ -87024,6 +87180,7 @@ export interface operations {
             content: {
                 "application/json": {
                     label?: string;
+                    passkey?: unknown;
                 };
             };
         };
@@ -87146,6 +87303,7 @@ export interface operations {
             content: {
                 "application/json": {
                     label?: string;
+                    passkey?: unknown;
                 };
             };
         };
@@ -87277,7 +87435,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    passkey?: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Removed */
             204: {

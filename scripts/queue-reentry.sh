@@ -5,8 +5,8 @@
 # Why this exists: when the merge queue removes a pull request (a check failed
 # in the group build, it conflicted with an entry ahead of it, or `main` was
 # red), GitHub turns its auto-merge off and nothing turns it back on. Since PRs
-# auto-merge from the moment they open (scripts/open-pr.sh) nobody re-arms
-# them, so an ejected pull request sat idle: on 2026-11-24, 9 of the 14 queue
+# auto-merge from the moment they open (scripts/open-pr.sh) no agent watches
+# for it, so an ejected pull request sat idle: on 2026-11-24, 9 of the 14 queue
 # ejections since arming retired waited more than an hour (the ledger entry
 # has the numbers). This is the pipeline's job, not an agent's.
 #

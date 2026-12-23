@@ -27,7 +27,7 @@ The rubric is `.claude/rules/testing.md`, "Is this test worth keeping?". Read it
    - Only this test went red: it is the guard. Keep it (or keep the better-written equivalent).
    - Other tests went red too: this one is a duplicate. Delete it, or the weaker of the two.
    - Nothing went red, including this test: it can't fail. Delete it, and note that the behaviour has no guard.
-   Undo every break before moving on by reversing your edit (or `git show HEAD:<path> > <path>`; `git checkout -- <path>` is refused here), and check with `git diff` that only test files changed.
+     Undo every break before moving on by reversing your edit (or `git show HEAD:<path> > <path>`; `git checkout -- <path>` is refused here), and check with `git diff` that only test files changed.
 
 6. **Delete, or collapse.** Remove whole files where you can. Fold one-case-per-prop tests into a single `it.each` table. Never turn a test into `.skip` or `.todo`, never weaken an assertion to keep a test, and never delete a red test to make CI green: a test failing for a real reason is a bug report.
 
@@ -35,7 +35,7 @@ The rubric is `.claude/rules/testing.md`, "Is this test worth keeping?". Read it
 
 8. **Prove it.** Run the package's remaining tests (`npx vitest run <dir>` from the package directory), its typecheck and its lint. Then lower every ratchet the deletions moved: `pnpm check:test-ratio -- --update --package <package>` (one line of the baseline, so it does not collide with other PRs), plus `pnpm check:own-mocks -- --update` and `pnpm check:max-lines -- --update` when they report a drop. Commit the baselines with the deletions.
 
-9. **Open one PR.** `scripts/open-pr.sh` adds the labels. The body has one line per file: what went and which question it failed ("duplicate: `x.test.ts` goes red for the same break", "asserts its own mock", "per-prop cases folded into one table"), plus every behaviour step 4 found unguarded. No ledger entry is needed: deleting tests from source lowers the pass-count marks on its own (`ci/ratchets.yaml`). Run lint and typecheck (`pnpm check preopen` is optional, for debugging only), do a fresh-context review against `REVIEW.md`, then open it with `scripts/open-pr.sh --title "chore(tests): prune <package> (-<n> lines)" --body-file <file>`. Never `gh pr create`, and never arm, queue or merge it by hand: the cloud checks, including the Security lens, decide.
+9. **Open one PR.** `scripts/open-pr.sh` adds the labels. The body has one line per file: what went and which question it failed ("duplicate: `x.test.ts` goes red for the same break", "asserts its own mock", "per-prop cases folded into one table"), plus every behaviour step 4 found unguarded. No ledger entry is needed: deleting tests from source lowers the pass-count marks on its own (`ci/ratchets.yaml`). Run lint and typecheck (`pnpm check preopen` is optional, for debugging only), do a fresh-context review against `REVIEW.md`, then open it with `scripts/open-pr.sh --title "chore(tests): prune <package> (-<n> lines)" --body-file <file>`. Never `gh pr create`. The script turns on auto-merge, and the required checks, including the Security lens, decide.
 
 10. **Clean up.** Remove `$TMPDIR/pruning-tests` once the PR is pushed. Spare anything with unpushed work.
 

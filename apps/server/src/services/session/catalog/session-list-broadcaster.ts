@@ -244,7 +244,7 @@ export interface RoomBindingsPort {
 }
 
 /**
- * Sets `trackerItems` and the deprecated `trackerItem` on a page of sessions,
+ * Sets `trackerItems` on a page of sessions,
  * in place. Asynchronous: it reads flow's run file, cached by mtime.
  */
 export type TrackerItemsOverlay = (page: Session[]) => Promise<void>;
@@ -271,8 +271,7 @@ export class SessionListBroadcaster {
 
   /**
    * Wire the flow overlay every broadcast `session_upserted` carries:
-   * `trackerItems` and the deprecated `trackerItem` (spec `flow-multiproject`
-   * §6.8, D10).
+   * `trackerItems` (spec `flow-multiproject` §6.8, D10).
    *
    * Without it, `GET /api/sessions` named the items a chat works on and the
    * live stream did not, so the first upsert after a list read wiped them from

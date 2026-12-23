@@ -4,7 +4,12 @@
  *
  * @module features/published-pages/lib/page-copy
  */
-import type { PageOpen, PageRow, PageUpdateOutput } from '@dorkos/shared/publishing-schemas';
+import type {
+  PageListAddOutput,
+  PageOpen,
+  PageRow,
+  PageUpdateOutput,
+} from '@dorkos/shared/publishing-schemas';
 import { responseErrorDetails } from '@/layers/shared/lib';
 
 /**
@@ -41,6 +46,29 @@ export function openerText(open: Pick<PageOpen, 'way' | 'email'>): string {
     default:
       return 'Someone, in a way this app doesn’t know yet';
   }
+}
+
+/**
+ * What a person typed, as a list entry: with an `@` it is one address, without
+ * one a whole domain. `null` when there is nothing to add.
+ *
+ * @param text - What they typed.
+ */
+export function listEntryOf(text: string): PageListAddOutput['added'] | null {
+  const value = text.trim().replace(/^@/, '');
+  if (!value) return null;
+  return { kind: value.includes('@') ? 'address' : 'domain', value };
+}
+
+/**
+ * What the screen says once someone is on the list. A domain says who that lets in.
+ *
+ * @param result - `page.list_add`'s answer.
+ */
+export function addedText(result: Pick<PageListAddOutput, 'added' | 'notice'>): string {
+  return result.added.kind === 'domain' || result.notice === 'anyone_at_domain'
+    ? `Added. Anyone with email at ${result.added.value} can open it.`
+    : `Added. ${result.added.value} can open it.`;
 }
 
 /**

@@ -155,7 +155,7 @@ describe('publishing', () => {
       title: 'A',
       files: [good!.file],
     });
-    return { hash: good!.file.sha256, uploadId: start.data.uploadId as string };
+    return { file: good!.file, hash: good!.file.sha256, uploadId: start.data.uploadId as string };
   }
 
   it('refuses a blob whose bytes are not the ones named', async () => {
@@ -168,6 +168,32 @@ describe('publishing', () => {
     expect(await put(hash, 'bad!')).toBe('digest_mismatch');
     expect(await put(hash, 'longer')).toBe('size_mismatch');
     expect(await put(sha256('x'), 'x')).toBe('hash_not_in_upload');
+  });
+
+  it('refuses a commit before every file`s bytes are sent, by a reason of its own', async () => {
+    const { file, hash, uploadId } = await startGood();
+    const put = (text: string) =>
+      client.call(
+        'key-owner',
+        'PUT',
+        api.v1Path.publishUploadBlob(uploadId, hash),
+        new TextEncoder().encode(text)
+      );
+    const commit = () =>
+      client.call('key-owner', 'POST', api.v1Path.publishUploadCommit(uploadId), {
+        expectDigest: api.publishListDigest([file], sha256),
+      });
+    const reasonOf = (res: { status: number; data: unknown }) => {
+      expect(res.status).toBe(400);
+      const problem = api.ProblemSchema.parse(res.data);
+      expect(problem.code).toBe('malformed_request');
+      const { reason } = api.PublishProblemFieldsSchema.parse(res.data);
+      return api.PublishMalformedReasonSchema.parse(reason);
+    };
+    expect(reasonOf(await put('longer'))).toBe('size_mismatch');
+    expect(reasonOf(await commit())).toBe('blobs_missing');
+    expect((await put('good')).status).toBe(204);
+    expect((await commit()).status).toBe(200);
   });
 
   it('refuses a commit whose files moved, and a foreign upload as an unknown one', async () => {

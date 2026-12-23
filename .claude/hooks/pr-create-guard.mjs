@@ -10,7 +10,7 @@
  * PRs were opened with a raw `gh pr create`, following the
  * creating-pull-requests skill plus coordinator briefs, and the two drifted:
  * on 2026-11-20 a brief told agents to open security-path PRs with `hold`,
- * while the arm script refuses `hold` and never lifts it, and 19 PRs sat for
+ * while the local arming of the time refused `hold` and never lifted it, and 19 PRs sat for
  * 9 hours. scripts/open-pr.sh now holds every rule for opening a PR (the cap,
  * the computed labels, the provenance line, a hold only with a reason), pinned
  * by scripts/test-open-pr.sh. This guard is what makes it the only road.

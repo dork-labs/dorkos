@@ -81,7 +81,7 @@ export class WatcherManager {
    * @param endpoint - The endpoint to watch
    */
   startWatcher(endpoint: EndpointInfo): Promise<void> {
-    if (this.watchers.has(endpoint.hash)) return Promise.resolve();
+    if (this.watchers.has(endpoint.subject)) return Promise.resolve();
 
     const newDir = path.join(endpoint.maildirPath, 'new');
     const watcher = chokidar.watch(newDir, {
@@ -93,7 +93,7 @@ export class WatcherManager {
       this.dispatchFile(endpoint, filePath);
     });
 
-    this.watchers.set(endpoint.hash, watcher);
+    this.watchers.set(endpoint.subject, watcher);
 
     // Wait for the watcher to be fully ready before returning — but a watcher
     // that errors before going ready (e.g. EMFILE) never emits 'ready' at all,
@@ -217,7 +217,7 @@ export class WatcherManager {
   private async sweepPending(endpoint: EndpointInfo, watcher: FSWatcher): Promise<void> {
     let messageIds: string[];
     try {
-      messageIds = await this.maildirStore.listNew(endpoint.hash);
+      messageIds = await this.maildirStore.listNew(endpoint.subject);
     } catch (err) {
       // Logged as an explicit object, never the bare Error — see the watcher
       // error handler above for why (DOR-832).
@@ -235,7 +235,7 @@ export class WatcherManager {
 
     // Stopped (or replaced) while the listing was in flight — its dispatches
     // would be delivering on behalf of a watcher that no longer exists.
-    if (this.watchers.get(endpoint.hash) !== watcher) return;
+    if (this.watchers.get(endpoint.subject) !== watcher) return;
 
     // Kicked, not awaited: the boot path pays for the listing above and
     // nothing more. `drain` is serial inside, so this is one chain, not one
@@ -343,7 +343,7 @@ export class WatcherManager {
     if (handlers.length === 0) return;
 
     // Claim the message (move from new/ to cur/)
-    const claimResult = await this.maildirStore.claim(endpoint.hash, messageId);
+    const claimResult = await this.maildirStore.claim(endpoint.subject, messageId);
     if (!claimResult.ok) return;
 
     // Invoke all handlers
@@ -351,17 +351,17 @@ export class WatcherManager {
       await Promise.all(handlers.map((handler) => handler(claimResult.envelope)));
 
       // All handlers succeeded — complete the message (remove from cur/)
-      await this.maildirStore.complete(endpoint.hash, messageId);
-      this.sqliteIndex.updateStatus(messageId, endpoint.hash, 'delivered');
+      await this.maildirStore.complete(endpoint.subject, messageId);
+      this.sqliteIndex.updateStatus(messageId, endpoint.subject, 'delivered');
     } catch (err) {
       // Handler failed — move to failed/. Skip the status flip when the cur/
       // file is already gone (fail() ok:false): a concurrent invocation
       // settled this message and it may have been delivered.
       const reason = err instanceof Error ? err.message : String(err);
-      const failResult = await this.maildirStore.fail(endpoint.hash, messageId, reason);
+      const failResult = await this.maildirStore.fail(endpoint.subject, messageId, reason);
       if (failResult.ok) {
-        this.sqliteIndex.updateStatus(messageId, endpoint.hash, 'failed');
-        this.circuitBreaker.recordFailure(endpoint.hash);
+        this.sqliteIndex.updateStatus(messageId, endpoint.subject, 'failed');
+        this.circuitBreaker.recordFailure(endpoint.subject);
       }
     }
   }
