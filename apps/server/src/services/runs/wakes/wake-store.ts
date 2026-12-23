@@ -43,6 +43,7 @@ import {
   keptForBeat,
   readKeptFire,
   refuseFireForBeat,
+  stillKeptFires,
   type AppOn,
   type BeatItemRefusedLine,
   type BeatItemsDroppedLine,
@@ -568,6 +569,17 @@ export class WakeStore {
    */
   keptForBeat(chatKeys: readonly string[], limit: number, appOn?: AppOn): KeptBeatItem[] {
     return this.transaction(() => keptForBeat(this.db, chatKeys, limit, appOn));
+  }
+
+  /**
+   * Which of a beat's fires are still kept as its turn starts (O13): one
+   * dropped while the beat waited, or whose mini app is off, is not.
+   *
+   * @param fireIds - The fires the beat's prompt carried.
+   * @param appOn - Whether a mini app is on.
+   */
+  stillKept(fireIds: readonly string[], appOn?: AppOn): Set<string> {
+    return this.transaction(() => stillKeptFires(this.db, fireIds, appOn));
   }
 
   /**

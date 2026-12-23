@@ -22,6 +22,9 @@ import type { BeatOfChat, WakeStore } from './wake-store.js';
 /** How soon a fire held behind an earlier one of its registration looks again (§5.3 step 2). */
 const WATCHER_ORDER_RETRY_MS = 1_000;
 
+/** How soon a fire whose chat's beat records could not be read looks again. */
+const BEAT_LOOKUP_RETRY_MS = 30_000;
+
 /** The computer's refusals that mean the chat cannot be woken (§5.3). */
 const UNREACHABLE_CHAT = new Set(['chat_not_found', 'chat_not_reachable']);
 
@@ -103,6 +106,8 @@ export function deliverWatcherWake(
   }
   // A beat's chat is never woken: its fire waits for the beat's next tick (§10.4 gap 4, P37).
   const beat = beatOf(deps, registration.sessionId);
+  // Whose beat it is could not be read: the chat may be a beat's, so neither wake nor end it.
+  if (beat === 'unread') return { kind: 'wait', retryAt: ctx.now() + BEAT_LOOKUP_RETRY_MS };
   if (beat) {
     keepForBeat(deps, beat, fire.id, registration, ctx);
     return { kind: 'done' };
@@ -138,40 +143,40 @@ export function deliverWatcherWake(
 }
 
 /**
- * Whose beat a chat is, from the beat records; `unconfirmed` when they could
- * not be read, so the chat may be a beat's and must not be woken.
+ * Whose beat a chat is, from the beat records; `unread` when they could not
+ * be read, so the chat may be a beat's: it is not woken, and its watch is not
+ * ended for a lookup that may work on the next try.
  */
 function beatOf(
   deps: Pick<WatcherDeliveryDeps, 'beatOfChat'>,
   sessionId: string
-): BeatOfChat | 'unconfirmed' | undefined {
+): BeatOfChat | 'unread' | undefined {
   try {
     return deps.beatOfChat?.(sessionId);
   } catch (err) {
-    logger.warn('[wakes] could not read whose beat a chat is', {
+    logger.warn('[wakes] could not read whose beat a chat is; trying again', {
       error: err instanceof Error ? err.message : String(err),
     });
-    return 'unconfirmed';
+    return 'unread';
   }
 }
 
 /**
  * Keep a fire whose watch a beat's chat holds, and settle its effect, in one
  * transaction. Only a watch the beat records confirm the beat's own agent
- * asked for is kept (Security, O13): one with no asker, another agent's, or
- * one whose beat could not be read is dropped, its watch ended as a room's
- * chat's is, and recorded.
+ * asked for is kept (Security, O13): one with no asker or another agent's is
+ * dropped, its watch ended as a room's chat's is, and recorded.
  */
 function keepForBeat(
   deps: Pick<WatcherDeliveryDeps, 'wakes' | 'runs'>,
-  beat: BeatOfChat | 'unconfirmed',
+  beat: BeatOfChat,
   fireId: string,
   registration: { id: string; sessionId: string; askedByAgentId: string | null },
   ctx: EffectContext
 ): void {
   const asker = registration.askedByAgentId;
   deps.runs.transaction(() => {
-    if (beat === 'unconfirmed' || asker === null || asker !== beat.agentId) {
+    if (asker === null || asker !== beat.agentId) {
       deps.wakes.refuseFireForBeat(fireId, registration.id);
       ctx.markDone({ dropped: 'not_this_beats_agent' });
       return;

@@ -170,19 +170,12 @@ describe('a fire for a watch a beat’s chat holds (§10.4 gap 4)', () => {
 
   // Security, O13 condition 1: kept only for the agent the beat records confirm asked for it.
   it.each([
-    ['nobody is named as asking for it', null, undefined],
-    ['another agent asked for it', 'agent-someone-else-demo', undefined],
-    [
-      'the beat records can’t be read',
-      AGENT,
-      (): never => {
-        throw new Error('beat records unreadable');
-      },
-    ],
+    ['nobody is named as asking for it', null],
+    ['another agent asked for it', 'agent-someone-else-demo'],
   ] as const)(
     'drops a fire and ends its watch, recorded with no message words, when %s',
-    async (_when, askedBy, beatOfChat) => {
-      h = boot(beatOfChat ? { beatOfChat } : {});
+    async (_when, askedBy) => {
+      h = boot();
       const reg = register(h.sessionId, askedBy);
       const fired = await fireAndDeliver(reg.id, 'pr-123:merged');
 
@@ -200,12 +193,40 @@ describe('a fire for a watch a beat’s chat holds (§10.4 gap 4)', () => {
       expect(JSON.stringify(audited)).not.toMatch(/acme\/site|pr-123/);
     }
   );
+
+  it('ends nothing when the beat records can’t be read: the fire waits and is kept once they can', async () => {
+    let unreadable = true;
+    h = boot({
+      beatOfChat: (id) => {
+        if (unreadable) throw new Error('beat records unreadable');
+        return new HeartbeatStore(h.db).beatOfChat(id);
+      },
+    });
+    const reg = register(h.sessionId);
+    const fired = await fireAndDeliver(reg.id, 'pr-123:merged');
+
+    expect(allRuns()).toEqual([]);
+    expect(fired).toMatchObject({ runId: null, outcome: null });
+    expect(h.record().wakes.get(reg.id)?.state).toBe('active');
+    expect(effectOf(reg.id, 'pr-123:merged')?.state).toBe('pending');
+    expect(audited).toEqual([]);
+
+    unreadable = false;
+    h.advance(60_000);
+    await drain();
+    expect(outcomeOf(fired.id)).toBe('kept');
+    expect(h.record().wakes.get(reg.id)?.state).toBe('active');
+    expect(allRuns()).toEqual([]);
+  });
 });
 
-/** The agent's next beat, over the real run record and heartbeat tables, with a fake launch. */
+/**
+ * The agent's next beat, over the real run record and heartbeat tables, with a
+ * fake launch. Each launch is kept with the prompt its turn started with.
+ */
 async function nextBeat(
   launches: BeatLaunchRequest[],
-  opts: { triage?: BeatTriagePort; whileStarting?: () => Promise<void> } = {}
+  opts: { triage?: BeatTriagePort; whileStarting?: () => Promise<void>; gathered?: string[] } = {}
 ) {
   const wakes = () => h.record().wakes;
   return runBeat(
@@ -216,9 +237,11 @@ async function nextBeat(
       todoPromises: { list: () => [] },
       launcher: {
         async launch(request) {
-          launches.push(request);
+          opts.gathered?.push(request.content);
           // What happens after the beat gathered, before its turn has started.
           await opts.whileStarting?.();
+          // The slot is taken: the prompt is built again, as the turn port's build does.
+          launches.push({ ...request, content: request.contentAtStart?.() ?? request.content });
           queueMicrotask(() => request.onSettled('ok'));
           return { status: 'started', sessionId: request.sessionId };
         },
@@ -236,6 +259,7 @@ async function nextBeat(
       clock: { now: () => Date.now(), setTimeout: () => undefined, clearTimeout: () => undefined },
       onFinished: () => undefined,
       readKeptFire: (fireId, runId) => wakes().readKeptFire(fireId, runId),
+      stillKept: (fireIds) => wakes().stillKept(fireIds),
       ...(opts.triage ? { triage: opts.triage } : {}),
     },
     {
@@ -402,4 +426,40 @@ describe('a watch stopped, or its app turned off or removed', () => {
     expect(outcomeOf(offFire.id)).toBe('dropped');
     expect(outcomeOf(goneFire.id)).toBe('dropped');
   });
+
+  it.each(['a person stops its watch', 'its app is turned off'] as const)(
+    'leaves a gathered fire out of a beat still waiting for its slot when %s',
+    async (when) => {
+      const apps = new Map([
+        [APP, { name: 'PR Watcher', on: true }],
+        ['ci-watcher-demo', { name: 'CI Watcher', on: true }],
+      ]);
+      h = boot({ appOf: (id) => apps.get(id) });
+      const reg = register(h.sessionId);
+      const fired = await fireAndDeliver(reg.id, 'pr-123:opened');
+      const stays = await fireAndDeliver(
+        register(h.sessionId, AGENT, 'ci-watcher-demo').id,
+        'build-9:failed',
+        { extensionId: 'ci-watcher-demo', appName: 'CI Watcher', text: 'Build 9 failed.' }
+      );
+      const launches: BeatLaunchRequest[] = [];
+      const gathered: string[] = [];
+      await nextBeat(launches, {
+        gathered,
+        whileStarting: async () => {
+          if (when === 'its app is turned off') apps.get(APP)!.on = false;
+          else h.record().wakes.end(reg.id, 'cancelled', 'person');
+        },
+      });
+
+      expect(gathered[0]).toContain(fired.content);
+      expect(launches[0]!.content).not.toContain(fired.content);
+      expect(launches[0]!.content).toContain(stays.content);
+      expect(h.record().wakes.fireById(fired.id)).toMatchObject({
+        runId: null,
+        outcome: 'dropped',
+      });
+      expect(h.record().wakes.fireById(stays.id)?.runId).toBe(launches[0]!.messageId);
+    }
+  );
 });

@@ -182,6 +182,14 @@ export class AnnouncingWakeStore extends WakeStore {
     return super.keptForBeat(chatKeys, limit, appOn);
   }
 
+  override stillKept(
+    fireIds: readonly string[],
+    appOn: AppOn | undefined = this.appOn
+  ): Set<string> {
+    // As above: a kept fire dropped here was never in its chat's waiting set.
+    return super.stillKept(fireIds, appOn);
+  }
+
   override refuseFireForBeat(fireId: string, registrationId: string): boolean {
     const ended = super.refuseFireForBeat(fireId, registrationId);
     this.changed(this.get(registrationId)?.sessionId);

@@ -37,6 +37,7 @@ const quietPort = {
   watch: () => () => undefined,
   liveRuns: () => [],
   list: () => [],
+  registerSource: () => () => undefined,
 } as unknown as SpaceTurnPort;
 
 /** Tell the wiring the setting changed. */
@@ -148,6 +149,7 @@ describe('startHeartbeats', () => {
       },
       liveRuns: () => [],
       list: () => [],
+      registerSource: () => () => undefined,
     } as unknown as SpaceTurnPort;
     const moved = (run: Partial<TurnRun>): void => {
       const full = {

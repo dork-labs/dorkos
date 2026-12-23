@@ -150,7 +150,40 @@ export function keptForBeat(
     .orderBy(asc(wakeFires.id))
     .limit(limit)
     .all();
-  if (!appOn) return kept;
+  return appOn ? shownWhileAppOn(db, kept, appOn) : kept;
+}
+
+/**
+ * Which of these fires are still kept, checked as a beat's turn starts: one a
+ * person's Stop or its app's end dropped while the beat waited is not, and
+ * with `appOn` one whose mini app is off or gone is dropped here and one whose
+ * app can't be read is left kept, as {@link keptForBeat} does. Either way its
+ * words do not reach the turn. Inside the caller's transaction.
+ *
+ * @param db - The machine store.
+ * @param fireIds - The fires the beat's prompt carried.
+ * @param appOn - Whether a mini app is on, when the server wired the mini apps.
+ */
+export function stillKeptFires(db: Db, fireIds: readonly string[], appOn?: AppOn): Set<string> {
+  if (fireIds.length === 0) return new Set();
+  const kept = db
+    .select({ id: wakeFires.id, extensionId: wakeRegistrations.extensionId })
+    .from(wakeFires)
+    .innerJoin(wakeRegistrations, eq(wakeFires.registrationId, wakeRegistrations.id))
+    .where(and(inArray(wakeFires.id, [...fireIds]), eq(wakeFires.outcome, 'kept')))
+    .all();
+  return new Set((appOn ? shownWhileAppOn(db, kept, appOn) : kept).map((item) => item.id));
+}
+
+/**
+ * The kept fires whose mini app is on. Those whose app is off or gone are
+ * dropped; those whose app can't be read stay kept, unshown.
+ */
+function shownWhileAppOn<T extends { id: string; extensionId: string }>(
+  db: Db,
+  kept: T[],
+  appOn: AppOn
+): T[] {
   const off: string[] = [];
   const shown = kept.filter((item) => {
     const on = appIsOn(appOn, item.extensionId);
@@ -198,7 +231,8 @@ export function dropKeptOfEndedWatch(db: Db, registrationId: string, by: WakeEnd
 /**
  * A fire for a beat's chat that DorkOS could not confirm, from the beat
  * records, was for a watch the beat's own agent asked for (Security, O13): no
- * asker, another agent, or the beat records could not be read. The fire is
+ * asker, or another agent. (Records that could not be read end nothing: the
+ * fire waits and looks again, `wake-delivery.ts`.) The fire is
  * dropped, its watch ended `chat_gone` as a room's chat's is, and one audit
  * line with no message words says so. Inside the caller's transaction.
  *

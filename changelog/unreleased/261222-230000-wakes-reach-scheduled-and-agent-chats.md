@@ -5,6 +5,7 @@ covers:
   - "feat(wakes): a watch a beat's chat holds keeps its fires for the next beat (DOR-5171)"
   - 'feat(heartbeats): a beat reads the watches its chat holds, once, as outside words (DOR-5171)'
   - "fix(heartbeats): a beat's watch items go only to the agent that asked, and end with the watch (DOR-5171)"
+  - 'fix(heartbeats): a watch stopped while its beat waits never reaches the beat (DOR-5171)'
 ---
 
 ### Added

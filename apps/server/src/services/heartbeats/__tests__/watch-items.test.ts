@@ -55,6 +55,7 @@ function keptFires(items: KeptWatchItem[]) {
       reads.push([fireId, runId]);
       return kept.delete(fireId);
     },
+    stillKept: (fireIds) => new Set(fireIds.filter((id) => kept.has(id))),
   };
   return { port, asked, reads, kept };
 }

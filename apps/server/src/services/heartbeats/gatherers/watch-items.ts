@@ -16,6 +16,9 @@
  * - **Read once.** A fire stays kept until a beat's turn that carries it has
  *   started ({@link readWatchItems}); a quiet, busy, refused or skipped beat
  *   leaves it for the next one.
+ * - **Still kept when the turn starts.** A beat may wait long for a launch
+ *   slot; its prompt is built again then, without any fire a person's Stop or
+ *   its app's end dropped meanwhile ({@link stillCarried}).
  * - **Always on.** `resolveHeartbeatSettings` adds `watches` to every watch
  *   list, so a `HEARTBEAT.md` that leaves it out cannot let kept fires pile up.
  *
@@ -45,6 +48,8 @@ export interface WatchItemsPort {
   keptForBeat(chatKeys: readonly string[], limit: number): KeptWatchItem[];
   /** Mark one kept fire read by a beat's run; false when it was no longer kept. */
   readKeptFire(fireId: string, runId: string): boolean;
+  /** Which of these fires are still kept, with their mini app on, as the beat's turn starts. */
+  stillKept(fireIds: readonly string[]): ReadonlySet<string>;
 }
 
 /**
@@ -65,6 +70,27 @@ export function createWatchItemsGatherer(port: () => WatchItemsPort | undefined)
       marks: { outsider: true },
       body: item.content,
     }));
+  };
+}
+
+/**
+ * The changes a beat's prompt may still carry as its turn starts: a watch item
+ * a person stopped, or whose app went off, while the beat waited for a launch
+ * slot is left out, so its words never reach the turn. `undefined` when the
+ * changes carry no watch item, so there is nothing to look at again.
+ *
+ * @param changes - What the beat gathered.
+ * @param stillKept - The run record's check (`WatchItemsPort.stillKept`).
+ */
+export function stillCarried(
+  changes: readonly Change[],
+  stillKept: (fireIds: readonly string[]) => ReadonlySet<string>
+): (() => Change[]) | undefined {
+  const fireIds = changes.flatMap((c) => (c.ref?.kind === WAKE_FIRE_REF ? [c.ref.id] : []));
+  if (fireIds.length === 0) return undefined;
+  return () => {
+    const kept = stillKept(fireIds);
+    return changes.filter((c) => c.ref?.kind !== WAKE_FIRE_REF || kept.has(c.ref.id));
   };
 }
 

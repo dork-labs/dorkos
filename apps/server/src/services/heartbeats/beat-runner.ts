@@ -188,6 +188,8 @@ export interface BeatRunnerDeps {
   accounts?: BeatCycleDeps['accounts'];
   /** Marks a kept watch fire read by a beat's run; absent, none is read. */
   readKeptFire?: BeatCycleDeps['readKeptFire'];
+  /** Which watch fires are still kept as a beat's turn starts; absent, none is looked at again. */
+  stillKept?: BeatCycleDeps['stillKept'];
 }
 
 /** The beat runner. */
@@ -242,6 +244,7 @@ export class BeatRunner {
       ...(deps.triage ? { triage: deps.triage } : {}),
       ...(deps.accounts ? { accounts: deps.accounts } : {}),
       ...(deps.readKeptFire ? { readKeptFire: deps.readKeptFire } : {}),
+      ...(deps.stillKept ? { stillKept: deps.stillKept } : {}),
     };
   }
 

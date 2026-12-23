@@ -169,6 +169,7 @@ describe('what the model reads', () => {
     const fired = await createWatchItemsGatherer(() => ({
       keptForBeat: () => [{ id: 'fire-demo-9', content, firedAt: '2026-10-12T13:59:00Z' }],
       readKeptFire: () => true,
+      stillKept: (ids) => new Set(ids),
     }))({ ownBeatSessions: new Set(['beat-chat-demo']) } as never);
     const { server } = await withModel({ label: 'b2', probability: 0.95 }, [COMMITS, ...fired]);
     expect(server.seen).toHaveLength(1);

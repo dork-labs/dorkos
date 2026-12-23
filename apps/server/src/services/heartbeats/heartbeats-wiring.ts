@@ -246,6 +246,8 @@ export function startHeartbeats(deps: HeartbeatsWiringDeps): HeartbeatsHandle {
     hoursFor: () => hours(),
     gatherers: gatherersFor(db, deps.todoPromises, openWork.reader, watchItems),
     readKeptFire: (fireId, runId) => watchItems()?.readKeptFire(fireId, runId) ?? false,
+    // Unreadable, nothing the prompt carried is taken as still kept: stale words never go.
+    stillKept: (fireIds) => watchItems()?.stillKept(fireIds) ?? new Set(),
     todoPromises: deps.todoPromises,
     launcher: createBeatTurnLauncher(deps.turnPort),
     outbox,
