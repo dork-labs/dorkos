@@ -5,7 +5,7 @@ import { createDb, runMigrations, connectorProviderInstances, connections } from
 import type { ConnectorEventCapability } from '@dorkos/shared/connector-events';
 import type { ConnectorProvider } from '@dorkos/shared/connector-provider';
 import type { ConnectorEventDefinition } from '@dorkos/shared/connector-event-schemas';
-import { createConnectorEventsRoutes } from '../connector-events.js';
+import { createConnectorEventsRoutes, type ConnectorEventMiniApps } from '../connector-events.js';
 import { getStaticLocalOrigins } from '../../lib/trusted-origins.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { ConnectorSubscriptionStore } from '../../services/connectors/events/subscription-store.js';
@@ -30,7 +30,9 @@ const now = '2026-09-07T12:00:00.000Z';
 const target = swappableServer();
 const disposers: Array<() => void> = [];
 afterEach(() => disposers.splice(0).forEach((dispose) => dispose()));
-function fixture(options: { login?: boolean; denyDestination?: boolean } = {}) {
+function fixture(
+  options: { login?: boolean; denyDestination?: boolean; miniApps?: ConnectorEventMiniApps } = {}
+) {
   const db = createDb(':memory:');
   runMigrations(db);
   disposers.push(() => db.$client.close());
@@ -129,6 +131,7 @@ function fixture(options: { login?: boolean; denyDestination?: boolean } = {}) {
         resolveOwner: () => owner,
         loginEnabled: () => options.login ?? false,
         trustedOrigins: () => ['http://localhost:4241'],
+        ...(options.miniApps && { miniApps: options.miniApps }),
       }),
     })
   );
@@ -343,5 +346,47 @@ describe('owner notification HTTP boundary', () => {
     const failure = await request(target.server).put(`${prefix}/source`).send(body);
     expect(failure.status).toBe(503);
     expect(JSON.stringify(failure.body)).not.toContain(body.webhookSecret);
+  });
+});
+
+describe('the owner subscribes a mini app (one-wake §10.3)', () => {
+  const declared = (extensionId: string, service: string, eventType: string) =>
+    extensionId === 'pr-lookout' && service === 'gmail' && eventType === 'GMAIL_NEW_MESSAGE';
+  const miniApps = { mayReceive: vi.fn(declared), dorkBotId: () => 'agent-dorkbot' };
+
+  it('makes the subscription for DorkBot and routes it to a mini app that declared the event', async () => {
+    const f = fixture({ miniApps });
+    const body = { ...(await creation()), extensionId: 'pr-lookout' };
+    const created = await request(target.server).post(`${prefix}/subscriptions`).send(body);
+    expect(created.status).toBe(201);
+    expect(miniApps.mayReceive).toHaveBeenCalledWith('pr-lookout', 'gmail', 'GMAIL_NEW_MESSAGE');
+    const row = f.db.$client
+      .prepare(
+        `SELECT s.agent_id, s.destination_kind, s.destination_id, r.extension_id
+         FROM connector_event_subscriptions s JOIN connector_event_app_routes r ON r.subscription_id = s.id`
+      )
+      .get();
+    expect(row).toEqual({
+      agent_id: 'agent-dorkbot',
+      destination_kind: 'agent',
+      destination_id: 'agent-dorkbot',
+      extension_id: 'pr-lookout',
+    });
+  });
+
+  it('refuses a mini app that did not declare the event, and any mini app without the check wired', async () => {
+    fixture({ miniApps });
+    const body = { ...(await creation()), extensionId: 'other-app' };
+    expect((await request(target.server).post(`${prefix}/subscriptions`).send(body)).status).toBe(
+      409
+    );
+    const f = fixture();
+    const unwired = { ...(await creation()), extensionId: 'pr-lookout' };
+    expect(
+      (await request(target.server).post(`${prefix}/subscriptions`).send(unwired)).status
+    ).toBe(409);
+    expect(
+      f.db.$client.prepare('SELECT count(*) AS n FROM connector_event_subscriptions').get()
+    ).toEqual({ n: 0 });
   });
 });

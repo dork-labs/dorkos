@@ -42,7 +42,25 @@ export interface ConnectorEventsRouterDeps extends ConnectorOwnerBoundaryDeps {
   grants: ConnectorEventGrantPort;
   settings: Pick<ConnectorEventSettingsService, 'describe' | 'configure'>;
   managed: ManagedEventConsentAuthority;
+  /** The mini apps a subscription may name (§10.3); without it, naming one is refused. */
+  miniApps?: ConnectorEventMiniApps;
 }
+
+/** What the owner's subscribe route checks before a subscription names a mini app (§10.3). */
+export interface ConnectorEventMiniApps {
+  /** Whether the mini app is installed, declares `eventType` for `service`, and may hold a grant. */
+  mayReceive(extensionId: string, service: string, eventType: string): boolean;
+  /** The owner's DorkBot, the agent a mini app's subscription is made for, or `undefined`. */
+  dorkBotId(): string | undefined;
+}
+
+/**
+ * The owner's request: the scope, plus the mini app that receives it, named
+ * beside the scope and never inside it.
+ */
+const CreateSubscriptionBodySchema = CreateConnectionEventSubscriptionSchema.extend({
+  extensionId: z.string().min(1).max(256).optional(),
+}).strict();
 const CursorSchema = z.object({ cursor: z.string().min(1).max(512).optional() }).strict();
 
 /**
@@ -84,17 +102,28 @@ export function createConnectorEventsRoutes(deps: ConnectorEventsRouterDeps): Ho
   router.post(`${prefix}/subscriptions`, async (c) => {
     const owner = resolveConnectorOperator(c, deps);
     if (owner instanceof Response) return owner;
-    const { requestId, manageExistingTrigger, ...scope } =
-      CreateConnectionEventSubscriptionSchema.parse(readJsonBody(c));
+    const { requestId, manageExistingTrigger, extensionId, ...asked } =
+      CreateSubscriptionBodySchema.parse(readJsonBody(c));
     const connectionId = c.req.param('connectionId');
+    const scope = extensionId ? miniAppScope(deps, owner, connectionId, extensionId, asked) : asked;
+    if (scope instanceof Error) return answerEventsError(scope, c);
     const reviewId = `owner-event:${createHash('sha256').update(stableStringify(owner)).digest('hex')}:${requestId}`;
     // Sending an app's updates to an agent waits for the owner (DOR-4355). A
     // held one runs outside this router, so it answers its own errors.
     return runFrontDoorWrite(c, {
       kind: 'connection.grant',
       target: connectionId,
-      input: { op: 'receive-updates', connectionId, reviewId, manageExistingTrigger, scope },
-      reason: 'Send updates from this app to one of your agents.',
+      input: {
+        op: 'receive-updates',
+        connectionId,
+        reviewId,
+        manageExistingTrigger,
+        scope,
+        ...(extensionId && { extensionId }),
+      },
+      reason: extensionId
+        ? 'Send updates from this app to one of your mini apps.'
+        : 'Send updates from this app to one of your agents.',
       subject: CONNECTED_APPS,
       run: async () => {
         try {
@@ -104,6 +133,7 @@ export function createConnectorEventsRoutes(deps: ConnectorEventsRouterDeps): Ho
               reviewId,
               scopes: [{ ...scope, connectionId: connectionId as never }],
               manageExistingTriggers: manageExistingTrigger,
+              ...(extensionId && { extensionId }),
             },
             AbortSignal.timeout(30_000)
           );
@@ -196,6 +226,42 @@ export function createConnectorEventsRoutes(deps: ConnectorEventsRouterDeps): Ho
   router.use(prefix, guardPrefix);
   router.use(`${prefix}/*`, guardPrefix);
   return router;
+}
+
+/**
+ * The scope a mini app's subscription is made with: the owner's DorkBot as its
+ * agent and destination, since it acts for no agent (§10.3). Refused unless the
+ * mini app declares the event type for this connection's service and may hold
+ * a grant.
+ */
+function miniAppScope<T extends { definitionId: string; filter: Record<string, unknown> }>(
+  deps: ConnectorEventsRouterDeps,
+  owner: Parameters<ConnectorSubscriptionStore['connection']>[0],
+  connectionId: string,
+  extensionId: string,
+  asked: T
+): (T & { agentId: string; destination: { kind: 'agent'; id: string } }) | Error {
+  const dorkBot = deps.miniApps?.dorkBotId();
+  if (!deps.miniApps || !dorkBot) return new ConnectorSubscriptionError('destination_unavailable');
+  const scope = {
+    ...asked,
+    agentId: dorkBot,
+    destination: { kind: 'agent' as const, id: dorkBot },
+  };
+  try {
+    const connection = deps.store.connection(owner, connectionId);
+    const [described] = deps.grants.describe(owner, [
+      { ...scope, connectionId: connectionId as never },
+    ]);
+    if (
+      !described ||
+      !deps.miniApps.mayReceive(extensionId, connection.toolkit, described.eventType)
+    )
+      return new ConnectorSubscriptionError('destination_unavailable');
+  } catch (error) {
+    return error as Error;
+  }
+  return scope;
 }
 
 /** The one answer for every error a notification route throws. */
