@@ -90,6 +90,6 @@ describe('the card that starts a spin-off unmarked', () => {
     expect((await decide('person', 'once')).status).toBe(200);
     const held = await asking;
     expect(held?.outcome).toBe('granted');
-    expect(spendStartClean(startServices, held, binding)).toBe('cleared');
+    expect(spendStartClean(startServices, held, binding, undefined)).toBe('cleared');
   });
 });

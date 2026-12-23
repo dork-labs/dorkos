@@ -250,8 +250,14 @@ const CLEARED_MEMORY = 10_000;
 /** How long a record that could not be read answers for, before it is asked again. */
 const UNREADABLE_FOR_MS = 30_000;
 
-/** Cleared chat (by each id it was started or settled under) → its launcher chat. */
-const cleared = new Map<string, string>();
+/** A cleared chat's launcher, and the Claude config folder it was launched on, if any. */
+interface ClearedLaunch {
+  launcher: string;
+  claudeRoot?: string;
+}
+
+/** Cleared chat (by each id it was started or settled under) → its launch. */
+const cleared = new Map<string, ClearedLaunch>();
 
 /**
  * Note that a chat started cleared of its launcher's carried mark. Called only by `session_start`
@@ -260,10 +266,11 @@ const cleared = new Map<string, string>();
  *
  * @param chat - The cleared chat.
  * @param launcher - The chat that started it.
+ * @param claudeRoot - The Claude config folder it was launched on, when it runs on Claude Code.
  */
-export function noteClearedSpinOff(chat: string, launcher: string): void {
+export function noteClearedSpinOff(chat: string, launcher: string, claudeRoot?: string): void {
   cleared.delete(chat);
-  cleared.set(chat, launcher);
+  cleared.set(chat, { launcher, ...(claudeRoot !== undefined ? { claudeRoot } : {}) });
   while (cleared.size > CLEARED_MEMORY) cleared.delete(cleared.keys().next().value!);
   rememberOnRecord(chat, true);
 }
@@ -389,18 +396,19 @@ export function launcherOutsideSince(launcher: string): number | undefined {
  * @param sessionId - The chat reading, by any id it answers to.
  */
 export function clearedReadOwed(sessionId: string): ClearedReadOwed | undefined {
-  const launcher = cleared.get(sessionId) ?? cleared.get(primaryOf(sessionId));
-  if (launcher === undefined) {
+  const launch = cleared.get(sessionId) ?? cleared.get(primaryOf(sessionId));
+  if (launch === undefined) {
     // Cleared before a restart, or forgotten: the launcher's words and time are gone, so every
     // read carries an unknown source. A record that cannot be read counts as cleared.
     return startedClearedOnRecord(sessionId) === false
       ? undefined
       : { since: undefined, sources: [UNKNOWN_READ_SOURCE] };
   }
-  const sources = chatReadSources(launcher);
+  const sources = chatReadSources(launch.launcher);
   return {
-    since: launcherOutsideSince(launcher),
+    since: launcherOutsideSince(launch.launcher),
     sources: sources.length > 0 ? sources : [UNKNOWN_READ_SOURCE],
+    ...(launch.claudeRoot !== undefined ? { claudeRoot: launch.claudeRoot } : {}),
   };
 }
 
@@ -414,9 +422,9 @@ export function clearedReadOwed(sessionId: string): ClearedReadOwed | undefined 
  */
 export function aliasClearedSpinOff(from: string, to: string): void {
   try {
-    const launcher = cleared.get(from) ?? cleared.get(primaryOf(from));
-    if (launcher !== undefined) noteClearedSpinOff(to, launcher);
-    if (launcher === undefined && startedClearedOnRecord(from) === false) return;
+    const launch = cleared.get(from) ?? cleared.get(primaryOf(from));
+    if (launch !== undefined) noteClearedSpinOff(to, launch.launcher, launch.claudeRoot);
+    if (launch === undefined && startedClearedOnRecord(from) === false) return;
     rememberOnRecord(to, true);
     clearedOnRecord?.renamed(from, to);
   } catch {

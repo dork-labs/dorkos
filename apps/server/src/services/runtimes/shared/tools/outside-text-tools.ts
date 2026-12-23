@@ -313,7 +313,7 @@ export function clearedInstructionSources(
   if (owed === 'unreadable') return [{ kind: 'unknown' }];
   if (owed.since === undefined || !cwd || !home) return owed.sources;
   try {
-    return instructionFilesChangedSince(cwd, home, owed.since) ? owed.sources : [];
+    return instructionFilesChangedSince(cwd, home, owed.since, owed.claudeRoot) ? owed.sources : [];
   } catch {
     return owed.sources;
   }

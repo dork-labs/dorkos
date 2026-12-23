@@ -171,12 +171,15 @@ const FOLDER_DIRS = ['.claude', '.codex', '.opencode'];
 /** What DorkOS itself hands every turn of the agent from its home. */
 const HOME_FILES = ['.dork/SOUL.md', '.dork/NOPE.md', '.dork/HEARTBEAT.md', '.dork/MEMORY.md'];
 
+/**
+ * What Claude Code loads from a config folder with no tool call: `~/.claude`, and the folder of
+ * the account a chat runs on (`CLAUDE_CONFIG_DIR`), each read whole.
+ */
+const CLAUDE_ROOT_ENTRIES = ['CLAUDE.md', 'skills', 'agents', 'commands', 'plugins', 'rules'];
+
 /** What a runtime loads for the person from their own home, with no tool call. */
 const USER_PATHS = [
-  '~/.claude/CLAUDE.md',
-  '~/.claude/skills',
-  '~/.claude/agents',
-  '~/.claude/commands',
+  ...CLAUDE_ROOT_ENTRIES.map((name) => `~/.claude/${name}`),
   '~/.codex/AGENTS.md',
   '~/.config/opencode/AGENTS.md',
 ];
@@ -185,15 +188,22 @@ const USER_PATHS = [
  * Whether any file a runtime or DorkOS loads into a turn on its own changed since `since`
  * (Security M2): the instruction files in every folder from the root down to the working folder
  * and the agent's home, each runtime's own folder in the home, in every folder between it and the
- * working folder and in the working folder, the files DorkOS hands the agent from its home, and
- * the person's own. A file that is not there loads nothing; anything else that cannot be read, or
- * a walk past its budget, counts as changed.
+ * working folder and in the working folder, the files DorkOS hands the agent from its home, the
+ * person's own, and the Claude config folder of the account the chat runs on. A file that is not
+ * there loads nothing; anything else that cannot be read, or a walk past its budget, counts as
+ * changed.
  *
  * @param cwd - The turn's working folder.
  * @param home - The agent's home.
  * @param since - Epoch ms.
+ * @param claudeRoot - The Claude config folder the chat runs on, when it runs on Claude Code.
  */
-export function instructionFilesChangedSince(cwd: string, home: string, since: number): boolean {
+export function instructionFilesChangedSince(
+  cwd: string,
+  home: string,
+  since: number,
+  claudeRoot?: string
+): boolean {
   const walk = newWalk();
   const resolvedHome = path.resolve(home);
   const inHome = (dir: string) =>
@@ -206,6 +216,9 @@ export function instructionFilesChangedSince(cwd: string, home: string, since: n
       .flatMap((dir) => FOLDER_DIRS.map((name) => path.join(dir, name))),
     ...HOME_FILES.map((name) => path.join(resolvedHome, name)),
     ...USER_PATHS.map((named) => expandTilde(named)),
+    ...(claudeRoot === undefined
+      ? []
+      : CLAUDE_ROOT_ENTRIES.map((name) => path.join(path.resolve(claudeRoot), name))),
   ];
-  return targets.some((target) => treeChanged(target, since, walk, true));
+  return [...new Set(targets)].some((target) => treeChanged(target, since, walk, true));
 }

@@ -22,8 +22,25 @@ export interface StartServices {
   aliasClearedSpinOff: typeof import('../../../core/turn-power/chat-outside-words.js').aliasClearedSpinOff;
   /** Where a chat's words came from, by name (an app, a host; never what was read), for a card. */
   launcherSourceNames: (chat: string) => string[];
-  /** Whether no file a runtime loads on its own changed since the launcher took outside words. */
-  launchInstructionsClean: (launcher: string, cwd: string, agentPath: string) => boolean;
+  /**
+   * Whether no file a runtime loads on its own changed since the launcher took outside words,
+   * the Claude config folder the launch runs on included when it runs on Claude Code.
+   */
+  launchInstructionsClean: (
+    launcher: string,
+    cwd: string,
+    agentPath: string,
+    claudeRoot: string | undefined
+  ) => boolean;
+  /**
+   * The Claude config folder a launch would run on: `undefined` for another runtime, and `null`
+   * when it cannot be told (then a person's yes is void).
+   */
+  launchClaudeRoot: (
+    runtime: string,
+    cwd: string,
+    accountHint: string | undefined
+  ) => Promise<string | null | undefined>;
   /** Whether a chat started cleared of its launcher's mark (or its record cannot be read). */
   chatWasCleared: typeof import('../../../core/turn-power/chat-outside-words.js').chatWasCleared;
   /** Forget a launch's cleared state, for a launch that never started. */

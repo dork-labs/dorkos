@@ -293,29 +293,39 @@ export async function askToStartClean(
  * Spend a person's yes on the launch, right before hand-over, against the binding read again from
  * the launch's own values: what the launch came to. A yes for anything else is void, and so is one
  * whose runtime instruction files (or DorkOS's own files for the agent) changed since the launcher
- * first took outside words, or when that time is unknown (Security M2). Never throws.
+ * first took outside words, or when that time is unknown (Security M2). The Claude config folder
+ * the launch runs on counts too, and a launch on Claude Code whose folder cannot be told voids it.
+ * Never throws.
  *
  * @param services - Whether the launch's instruction files are unchanged.
  * @param held - The card {@link askToStartClean} raised, if any.
  * @param launched - The binding, read from the values handed to the launch.
+ * @param claudeRoot - The launch's Claude config folder (`launchClaudeRoot`): `undefined` for
+ *   another runtime, `null` when it cannot be told.
  */
 export function spendStartClean(
   services: Pick<StartServices, 'launchInstructionsClean'>,
   held: SpinOffClearHeld | undefined,
-  launched: SpinOffBinding | undefined
+  launched: SpinOffBinding | undefined,
+  claudeRoot: string | null | undefined
 ): SpinOffClearOutcome | undefined {
   if (!held) return undefined;
   if (held.outcome === 'denied') return 'denied';
   if (held.outcome !== 'granted') return 'no-answer';
   const approvals = approvalsNow;
-  if (!approvals || !launched) return 'voided';
+  if (!approvals || !launched || claudeRoot === null) return 'voided';
   try {
     const spent = approvals.consume(held.token, {
       capabilityId: SPIN_OFF_CLEAR_ID,
       inputHash: inputHashOf(held.family, launched),
     });
     if (spent.outcome !== 'granted') return 'voided';
-    return services.launchInstructionsClean(launched.launcher, launched.cwd, launched.agentPath)
+    return services.launchInstructionsClean(
+      launched.launcher,
+      launched.cwd,
+      launched.agentPath,
+      claudeRoot
+    )
       ? 'cleared'
       : 'voided';
   } catch {

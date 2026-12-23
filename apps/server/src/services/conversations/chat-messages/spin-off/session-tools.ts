@@ -324,6 +324,12 @@ function createSessionStartHandler(
       const stored = held
         ? await services.runtimeRegistry.getSessionSettings(sessionId).catch(() => null)
         : null;
+      // The account folder whose own instruction files the new chat loads, when on Claude Code.
+      const claudeRoot = held
+        ? await services
+            .launchClaudeRoot(runtimeType, launch.cwd, launch.accountHint)
+            .catch(() => null)
+        : undefined;
       const outcome = spendStartClean(
         services,
         held,
@@ -338,13 +344,15 @@ function createSessionStartHandler(
               model: stored.model ?? null,
               mode: stored.permissionMode ?? null,
             }
-          : undefined
+          : undefined,
+        claudeRoot
       );
       cleared = outcome === 'cleared';
       // On the record before the hand-over, so a restart while it waits still finds it (§ Must).
       if (outcome) card?.settle(outcome);
       if (carriesWords && !cleared) services.noteRoomTurnWords(sessionId, true);
-      if (cleared && parentChatId) services.noteClearedSpinOff(sessionId, parentChatId);
+      if (cleared && parentChatId)
+        services.noteClearedSpinOff(sessionId, parentChatId, claudeRoot ?? undefined);
       const carried = launchBoundOf(markedCeiling, cleared);
       if (caller.assertCurrent) await caller.assertCurrent();
       // Its record names the start a spin-off when only its launcher's mark marks it, and a
