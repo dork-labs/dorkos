@@ -1,0 +1,42 @@
+/**
+ * The normal server hands the computer all three turn-start hooks (C19): the spin-off watch's
+ * observer, a moved chat's starter reservation, and the listener that clears a chat's steering.
+ * Each is registered by the space module that owns it when that module loads, so a boot that
+ * stops loading one would leave its hook silent; this pins that it does not.
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { registeredTurnStartHooks } from '@dorkos/shared/turn-start-hooks';
+import { bootInProcessTestServer } from '../harness-boot.js';
+import { turnStartersIdleListenerCount } from '../services/session/origin/active-turn-starter.js';
+
+const sandbox = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-boot-hooks-')));
+
+// A throwaway home: nothing here reads the real data folder or Claude folders.
+beforeAll(() => {
+  vi.stubEnv('HOME', sandbox);
+  vi.stubEnv('DORK_HOME', path.join(sandbox, '.dork'));
+  vi.stubEnv('CLAUDE_CONFIG_DIR', path.join(sandbox, '.claude'));
+});
+
+afterAll(() => {
+  vi.unstubAllEnvs();
+  fs.rmSync(sandbox, { recursive: true, force: true });
+});
+
+describe('bootInProcessTestServer', () => {
+  it('registers every turn-start hook', async () => {
+    const server = await bootInProcessTestServer(path.join(sandbox, '.dork'));
+    try {
+      expect([...registeredTurnStartHooks()].sort()).toEqual([
+        'carried-starter',
+        'spin-off-observer',
+      ]);
+      expect(turnStartersIdleListenerCount()).toBeGreaterThan(0);
+    } finally {
+      server.dispose();
+    }
+  });
+});

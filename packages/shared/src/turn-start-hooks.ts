@@ -43,6 +43,30 @@ export type CarriedStarterReserver = (input: {
 /** The new chat already has a starter: the chat changed while the move was being made. */
 export class CarriedStarterTaken extends Error {}
 
+/** The hooks a space module hands in, by name. */
+export type TurnStartHookName = 'spin-off-observer' | 'carried-starter';
+
+const registered = new Set<TurnStartHookName>();
+const warned = new Set<TurnStartHookName>();
+
+/**
+ * A hook read before any space module handed it in. A registry filled as modules load fails
+ * quietly when one never loads (likely on a computer-only entry), so a miss is said once, out
+ * loud, rather than read as "nothing to do" (the D3 lead's condition on C19).
+ */
+function missed(name: TurnStartHookName): void {
+  if (registered.has(name) || warned.has(name)) return;
+  warned.add(name);
+  console.warn(
+    `[turn-start-hooks] ${name} was read but no module handed it in; it does nothing here.`
+  );
+}
+
+/** Which hooks a space module has handed in, for the boot test. */
+export function registeredTurnStartHooks(): ReadonlySet<TurnStartHookName> {
+  return registered;
+}
+
 let readObserver: () => SpinOffStartupObserver | undefined = () => undefined;
 let starterReserver: CarriedStarterReserver = () => null;
 
@@ -52,11 +76,13 @@ let starterReserver: CarriedStarterReserver = () => null;
  * @param read - The observer now, or `undefined` while nothing waits.
  */
 export function setSpinOffStartupObserver(read: () => SpinOffStartupObserver | undefined): void {
+  registered.add('spin-off-observer');
   readObserver = read;
 }
 
 /** Who watches a spin-off's first turn now, if anyone. */
 export function spinOffStartupObserver(): SpinOffStartupObserver | undefined {
+  missed('spin-off-observer');
   return readObserver();
 }
 
@@ -66,8 +92,12 @@ export function spinOffStartupObserver(): SpinOffStartupObserver | undefined {
  * @param reserver - The reservation the start-work service makes.
  */
 export function setCarriedStarterReserver(reserver: CarriedStarterReserver): void {
+  registered.add('carried-starter');
   starterReserver = reserver;
 }
 
 /** Reserve a moved chat's starter with the wired reserver. */
-export const reserveCarriedStarter: CarriedStarterReserver = (input) => starterReserver(input);
+export const reserveCarriedStarter: CarriedStarterReserver = (input) => {
+  missed('carried-starter');
+  return starterReserver(input);
+};
