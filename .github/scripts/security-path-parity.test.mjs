@@ -482,6 +482,23 @@ for (const [match, miss, deep] of [
     `${S}/session/running-chats/chat-count-kit-tools.ts`,
     false,
   ],
+  // C15 (§5.11): the canvas's inner reads, and the browser-seat files that call them.
+  [`${S}/canvas/seat/session-document-capability.ts`, `${S}/canvas/seats/x.ts`, false],
+  [
+    `${S}/session/browser-seat/room-canvas-write.ts`,
+    `${S}/session/browser-seat/handlers.ts`,
+    false,
+  ],
+  [
+    `${S}/session/browser-seat/read-canvas-document.ts`,
+    `${S}/session/browser-seat/read-canvas-documents.ts`,
+    false,
+  ],
+  [
+    `${S}/session/browser-seat/ui-state-report.ts`,
+    `${S}/session/browser-seat/ui-state-fold.ts`,
+    false,
+  ],
 ]) {
   test(`${match.slice(S.length + 1)} is on the main list${deep ? ' and the deep list' : ' only'}`, () => {
     assert.ok(existsSync(resolve(root, match)), `${match} no longer exists`);

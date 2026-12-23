@@ -134,6 +134,8 @@
 ^apps/server/src/services/session/browser-seat/ui-control\.ts$
 ^apps/server/src/services/rooms/seat/
 ^apps/server/src/services/session/running-chats/chat-count-kit-tool\.ts$
+^apps/server/src/services/canvas/seat/
+^apps/server/src/services/session/browser-seat/(room-canvas-write|read-canvas-document|ui-state-report)\.ts$
 ^apps/server/src/startup/steps/rooms\.ts$
 ^apps/server/src/startup/steps/connector-services\.ts$
 ^apps/server/src/services/rooms/manage/room-turn-control\.ts$
