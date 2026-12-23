@@ -153,14 +153,30 @@ describe.each(adapters)('%s native file protection', (adapter) => {
     expect(await refused(adapter, target, 'write', true)).toBe(true);
   });
 
-  // The default data folder's copy of each data entry refused at every level, for a launch whose
-  // data folder is somewhere else: derived from the data list, so a missing copy fails here.
+  // The default data folder's copy of each data entry, for a launch whose data folder is somewhere
+  // else: derived from the data list, so a missing copy fails here. A folder's copy is probed
+  // with a file inside it, the way a write lands.
+  const homeCopy = (entry: (typeof PERSON_ONLY_DATA_PATHS)[number]) =>
+    path.join(
+      roots.home,
+      '.dork',
+      entry.path.replaceAll('*', 'sample'),
+      ...(entry.kind === 'folder' ? ['made-up-child'] : [])
+    );
   it.each(PERSON_ONLY_DATA_PATHS.filter((entry) => !entry.belowFull))(
     'refuses a write of ~/.dork/$path below Full and at Full',
     async (entry) => {
-      const target = path.join(roots.home, '.dork', entry.path.replaceAll('*', 'sample'));
-      expect(await refused(adapter, target, 'write')).toBe(true);
-      expect(await refused(adapter, target, 'write', true)).toBe(true);
+      expect(await refused(adapter, homeCopy(entry), 'write')).toBe(true);
+      expect(await refused(adapter, homeCopy(entry), 'write', true)).toBe(true);
+    }
+  );
+
+  // The browser sign-in stores' copies are refused below Full only, as their data entries are.
+  it.each(PERSON_ONLY_DATA_PATHS.filter((entry) => entry.belowFull))(
+    'refuses a write of ~/.dork/$path below Full, and lets Full write it',
+    async (entry) => {
+      expect(await refused(adapter, homeCopy(entry), 'write')).toBe(true);
+      expect(isProtectedPath(homeCopy(entry), 'write', { ...roots, full: true })).toBe(false);
     }
   );
 
