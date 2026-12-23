@@ -16,6 +16,8 @@ import { RunStore } from '../../runs/run-store.js';
 import { createToolsPort, type InProcessCaller, type ToolSource } from '../index.js';
 
 const CHAT = 'chat-sub-call-1';
+/** Another chat of the same agent, with a live run an inner call's arguments name. */
+const OTHER_CHAT = 'chat-sub-call-2';
 const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
 const EPOCH = '01BOOTEPOCH000000000000000';
 const NOW = Date.parse('2026-12-22T12:00:00.000Z');
@@ -33,6 +35,10 @@ let inner: ToolsPortOutcome[];
 let invoked: string[];
 /** What each run was decided on: the caller and the frozen level the port handed the source. */
 let decidedOn: { caller: unknown; frozen: unknown }[];
+/** Every chat whose live run the port read to decide a call, in order. */
+let asked: string[];
+/** The other chat's live run, which an inner call's arguments name. */
+let otherRun: string;
 /** What an inner tool's own inner call answered. */
 let nested: ToolsPortOutcome[];
 
@@ -64,7 +70,9 @@ const source = (): ToolSource => ({
       // Arguments that name another run, marks and ceiling change nothing the call is decided on.
       inner.push(
         await door.subCall('canvas.read_session_document', {
-          runId: 'run-someone-else',
+          agentId: AGENT,
+          sessionId: OTHER_CHAT,
+          runId: otherRun,
           marks: ['clean'],
           ceiling: 'full',
         })
@@ -82,14 +90,20 @@ const source = (): ToolSource => ({
 const port = () =>
   createToolsPort({
     source: source(),
-    runs: { runOfBinding: () => undefined, liveRunOf: (chat) => store.liveRunOf(chat) },
+    runs: {
+      runOfBinding: () => undefined,
+      liveRunOf: (chat) => {
+        asked.push(chat);
+        return store.liveRunOf(chat);
+      },
+    },
     tellLeftOut: () => {},
     callScope: runInToolCallScope,
   });
 
-function run(): string {
+function run(chatKey = CHAT): string {
   const created = store.create({
-    chatKey: CHAT,
+    chatKey,
     status: 'queued',
     openedBy: 'caller',
     origin: null,
@@ -131,6 +145,8 @@ beforeEach(() => {
   invoked = [];
   decidedOn = [];
   nested = [];
+  asked = [];
+  otherRun = run(OTHER_CHAT);
 });
 
 describe('a tool’s inner calls', () => {
@@ -152,6 +168,9 @@ describe('a tool’s inner calls', () => {
     expect(decidedOn).toHaveLength(2);
     expect(decidedOn[1]!.caller).toBe(decidedOn[0]!.caller);
     expect(decidedOn[1]!.frozen).toEqual(decidedOn[0]!.frozen);
+    // Both decided on this chat's run: the other chat's live run its arguments named was never read.
+    expect(asked.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(asked)).toEqual(new Set([CHAT]));
   });
 
   it('refuses an inner call made from inside an inner call: depth is one', async () => {
