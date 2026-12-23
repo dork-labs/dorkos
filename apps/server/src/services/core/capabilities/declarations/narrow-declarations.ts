@@ -8,7 +8,8 @@
 import { FRONT_DOOR_SUBJECTS, runsPersonBar } from '@dorkos/shared/capabilities';
 import { assertRaisedHintsOnly } from './annotation-hints.js';
 import type { CapabilityDefinition, CapabilityNetworkMode } from '../capability-definition.js';
-import { assertStepUpHold, type ConfirmFirstBar } from './confirm-first.js';
+import type { ConfirmFirstBar } from './confirm-first.js';
+import { assertStepUpHold } from './step-up-hold.js';
 import { assertGateActionId } from './gate-action.js';
 import { assertRequires } from './requires.js';
 import { assertExperiment } from './experiment-gate.js';

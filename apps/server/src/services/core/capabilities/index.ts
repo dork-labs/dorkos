@@ -44,10 +44,12 @@ export {
   type ConfirmFirstBar,
   type ConfirmFirstOwnerWording,
   type ConfirmFirstSheet,
+} from './declarations/confirm-first.js';
+export {
   StepUpRequired,
   type CapabilityStepUpHold,
   type StepUpStatement,
-} from './declarations/confirm-first.js';
+} from './declarations/step-up-hold.js';
 export {
   isPersonCaller,
   isTrustedCaller,
