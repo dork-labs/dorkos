@@ -18,8 +18,18 @@ export interface StartServices {
   noteSpinOffLaunch: typeof import('../../../core/turn-power/mark-record/start-kind.js').noteSpinOffLaunch;
   /** Note a launch a person's yes cleared of its launcher's carried mark, for its file reads. */
   noteClearedSpinOff: typeof import('../../../core/turn-power/chat-outside-words.js').noteClearedSpinOff;
-  /** Where a chat's words came from, as keys and hosts (never what was read), for a card. */
-  launcherSourceKeys: (chat: string) => string[];
+  /** Keep a cleared launch cleared under the id it settled on, durably. */
+  aliasClearedSpinOff: typeof import('../../../core/turn-power/chat-outside-words.js').aliasClearedSpinOff;
+  /** Where a chat's words came from, by name (an app, a host; never what was read), for a card. */
+  launcherSourceNames: (chat: string) => string[];
+  /** Whether no file a runtime loads on its own changed since the launcher took outside words. */
+  launchInstructionsClean: (launcher: string, cwd: string, agentPath: string) => boolean;
+  /** Whether a chat started cleared of its launcher's mark (or its record cannot be read). */
+  chatWasCleared: typeof import('../../../core/turn-power/chat-outside-words.js').chatWasCleared;
+  /** Forget a launch's cleared state, for a launch that never started. */
+  forgetClearedSpinOff: typeof import('../../../core/turn-power/chat-outside-words.js').forgetClearedSpinOff;
+  /** Forget a launch's start note, for a launch that never started. */
+  forgetSpinOffLaunch: typeof import('../../../core/turn-power/mark-record/start-kind.js').forgetSpinOffLaunch;
   /** Write the one audit row a spin-off's card leaves, once its start is known. */
   recordSpinOffClear: typeof import('../../../core/turn-power/mark-record/mark-outcomes.js').recordSpinOffClear;
   isInsideRoomsDir: typeof import('../../../core/agent-identity/index.js').isInsideRoomsDir;

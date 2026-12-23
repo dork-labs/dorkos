@@ -14,14 +14,14 @@ const MEMORY = 10_000;
 
 /**
  * What a person's card about a spin-off's start came to (`spin-off-clearing.ts`): a yes that
- * cleared the launcher's carried mark, or no yes. Told the id of the spin-off's first
- * `turn.marked` row once it is written, so the card's one audit row links it.
+ * cleared the launcher's carried mark, or no yes, and the card, which the start's row names so it
+ * links to the card's own audit row.
  */
 export interface SpinOffCardNote {
-  /** Whether the launcher's carried mark was cleared, so the start runs unmarked. */
+  /** Whether the launcher's carried mark was cleared, so the start runs without it. */
   readonly cleared: boolean;
-  /** Hand over the id of the start's row (`undefined` when none was stored). Never throws. */
-  readonly onStartRow: (rowId: string | undefined) => void;
+  /** The card's approval id. */
+  readonly approvalId: string;
 }
 
 /** The message ids of `session_start` launches whose launcher held a mark, and their cards. */
@@ -43,6 +43,15 @@ export function noteSpinOffLaunch(messageId: string, card?: SpinOffCardNote): vo
   while (spinOffLaunches.size > MEMORY) {
     spinOffLaunches.delete(spinOffLaunches.keys().next().value!);
   }
+}
+
+/**
+ * Forget the note for a launch that never started, so nothing reads it.
+ *
+ * @param messageId - The id the launch would have been sent with.
+ */
+export function forgetSpinOffLaunch(messageId: string): void {
+  spinOffLaunches.delete(messageId);
 }
 
 /**
@@ -70,7 +79,7 @@ export const START_WORDS: Record<MarkStartKind, string> = {
   handoff: 'started from work handed over with a mark',
   'spin-off': 'started as a chat another chat started while it held a mark',
   'spin-off-cleared':
-    'started unmarked: a person said yes to the brief another chat started it with',
+    'started without its starting chat’s limits: a person said yes to what it was given',
   unknown: 'started marked, in a way DorkOS could not name',
   restart: 'picked up a turn that was already marked',
 };

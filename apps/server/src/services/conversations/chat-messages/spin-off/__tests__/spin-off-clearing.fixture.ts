@@ -5,6 +5,10 @@
  *
  * @module services/conversations/chat-messages/spin-off/__tests__/spin-off-clearing.fixture
  */
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { vi } from 'vitest';
 import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import type { StreamEvent } from '@dorkos/shared/types';
@@ -163,9 +167,14 @@ function resetRecords(): void {
   resetChosenTurns();
 }
 
+/** A home folder of its own, so no person's own runtime files decide a test. */
+let home: string | undefined;
+
 /** Set the world up for one test; {@link tearDown} takes it down. */
 export function setUp(): ClearWorld {
   resetRecords();
+  home = mkdtempSync(path.join(tmpdir(), 'spin-off-clear-home-'));
+  vi.stubEnv('HOME', home);
   registerTestHomes([ANA.agentPath]);
   setTurnMarkedSink((row) => {
     rows.push(row);
@@ -185,6 +194,9 @@ export function tearDown(): void {
   setMarkOutcomeSink(undefined);
   resetRecords();
   clearTestHomes();
+  vi.unstubAllEnvs();
+  if (home) rmSync(home, { recursive: true, force: true });
+  home = undefined;
 }
 
 /** The start row a chat's first turn wrote. */

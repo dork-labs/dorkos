@@ -200,16 +200,19 @@ export function readSourcesOf(sessionId: string): readonly ReadMarkSource[] {
  * @param sessionId - The session whose turn read outside text.
  * @param agentPath - The agent's home, from its verified identity.
  * @param source - Where the text came from (DOR-4794); a caller that names none is unknown.
+ * @param carried - Whether the source came in with another chat's words (a DorkOS read of them),
+ *   not by this chat's own read: then when its words first came in is not known here.
  */
 export function noteReadMark(
   sessionId: string,
   agentPath: string | undefined,
-  source: ReadMarkSource = UNKNOWN_READ_SOURCE
+  source: ReadMarkSource = UNKNOWN_READ_SOURCE,
+  carried = false
 ): void {
   noteEverRead(sessionId);
   // Every read adds its source, the first and each later one, before the early return below.
   noteReadSource(sessionId, source);
-  noteEverSource(sessionId, source);
+  noteEverSource(sessionId, source, carried);
   // And writes it to the audit log once per turn (spec `fewer-asks` §5.1).
   recordTurnMarked(sessionId, agentPath, source);
   const existing = readMarks.get(sessionId);
@@ -236,10 +239,11 @@ export function noteReadMark(
  *
  * @param sessionId - The chat, by its first id.
  * @param source - What it read.
+ * @param carried - Whether it came in with another chat's words rather than by this chat's read.
  */
-export function noteTrustedRead(sessionId: string, source: ReadMarkSource): void {
+export function noteTrustedRead(sessionId: string, source: ReadMarkSource, carried = false): void {
   noteEverRead(sessionId);
-  noteEverSource(sessionId, source);
+  noteEverSource(sessionId, source, carried);
 }
 
 /** The most chats remembered as having read outside text; the oldest is forgotten first. */
@@ -301,6 +305,13 @@ export function sourceIdentity(source: ReadMarkSource): string {
 const firstOutsideAt = new Map<string, number>();
 
 /**
+ * Chats (by first id) that took a source by carry: another chat's words, a start's carried hold, a
+ * stranger's message. When those words first came in is the sender's to know, not the arrival, so
+ * such a chat has no first outside time (Security M3): every read that asks for one fails closed.
+ */
+const carriedIn = new Set<string>();
+
+/**
  * When a chat first took words from outside, this process (epoch ms), or `undefined` when that is
  * not known: it never did, or its set opened unknown or was forgotten. Never a time later than
  * the truth: only the first source into a set known to be empty sets it.
@@ -308,6 +319,7 @@ const firstOutsideAt = new Map<string, number>();
  * @param sessionId - The chat, by its first id.
  */
 export function firstOutsideAtOf(sessionId: string): number | undefined {
+  if (carriedIn.has(sessionId)) return undefined;
   return everSources.has(sessionId) ? firstOutsideAt.get(sessionId) : undefined;
 }
 
@@ -316,9 +328,13 @@ export function firstOutsideAtOf(sessionId: string): number | undefined {
  * Past {@link EVER_SOURCES_MAX} the oldest are kept and the set holds an unknown source, so a
  * chat that read too many places to list never passes for one app's words.
  */
-function noteEverSource(sessionId: string, source: ReadMarkSource): void {
+function noteEverSource(sessionId: string, source: ReadMarkSource, carried = false): void {
   const known = everSources.get(sessionId);
-  if (known?.length === 0 && !firstOutsideAt.has(sessionId)) {
+  if (carried) {
+    carriedIn.delete(sessionId);
+    carriedIn.add(sessionId);
+    if (carriedIn.size > EVER_READ_MAX) carriedIn.delete(carriedIn.values().next().value!);
+  } else if (known?.length === 0 && !firstOutsideAt.has(sessionId)) {
     firstOutsideAt.set(sessionId, Date.now());
     if (firstOutsideAt.size > EVER_READ_MAX)
       firstOutsideAt.delete(firstOutsideAt.keys().next().value!);
@@ -369,7 +385,8 @@ const everStartWords = new Set<string>();
  * @param sources - The start's sources.
  */
 export function addEverSources(sessionId: string, sources: readonly ReadMarkSource[]): void {
-  for (const source of sources) noteEverSource(sessionId, source);
+  // What a turn started with came from elsewhere: a carried hold, a stranger's message.
+  for (const source of sources) noteEverSource(sessionId, source, true);
   if (sources.length === 0) return;
   everStartWords.delete(sessionId);
   everStartWords.add(sessionId);
@@ -482,4 +499,5 @@ export function resetLiveOutsiderTurns(): void {
   everSources.clear();
   everStartWords.clear();
   firstOutsideAt.clear();
+  carriedIn.clear();
 }

@@ -37,7 +37,11 @@ import {
 import path from 'node:path';
 import { expandTilde } from '../../../../lib/boundary.js';
 import { commandReadsOutsideText, shellCommandOf } from './shell-outside-text.js';
-import { clearedReadOwedOf, readTargetsChangedSince } from './cleared-file-reads.js';
+import {
+  clearedReadOwedOf,
+  instructionFilesChangedSince,
+  readTargetsChangedSince,
+} from './cleared-file-reads.js';
 import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 
 /** What a call that marks read, named for the mark record (`outside-text-source.ts`). */
@@ -61,7 +65,7 @@ const CONNECTIONS_PREFIX = `mcp__${DORKOS_CONNECTIONS_SERVER_NAME}__`;
  * own tools out, and a matcher too narrow would fail with no symptom.
  */
 export const CLAUDE_CODE_OUTSIDE_TEXT_MATCHER =
-  '^(WebFetch|WebSearch|ListMcpResourcesTool|ReadMcpResourceTool|Bash|Read|Grep)$|^mcp__';
+  '^(WebFetch|WebSearch|ListMcpResourcesTool|ReadMcpResourceTool|Bash|Read|Grep|Edit|MultiEdit|Glob)$|^mcp__';
 
 /** Codex's tool that searches the web. Codex has no page fetch of its own. */
 const CODEX_WEB_SEARCH = 'WebSearch';
@@ -187,6 +191,21 @@ function inputReadsOutsideText(
 }
 
 /**
+ * Edits that hand the model the file they change (its lines, around the edit), and the input field
+ * naming it: for a cleared chat they read the file (`cleared-file-reads.ts`), as a read does.
+ */
+const EDIT_TOOLS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'claude-code': { Edit: 'file_path', MultiEdit: 'file_path' },
+  opencode: { edit: 'filePath', multiedit: 'filePath' },
+};
+
+/** File listings, whose names a launcher can write words into, and the field naming their root. */
+const LIST_TOOLS: Readonly<Record<string, Readonly<Record<string, { field: string }>>>> = {
+  'claude-code': { Glob: { field: 'path' } },
+  opencode: { glob: { field: 'path' }, list: { field: 'path' } },
+};
+
+/**
  * The paths a local tool call reads, for a check that needs the files themselves rather than the
  * folders they sit in (`cleared-file-reads.ts`): a file read's file, a search's root, a shell
  * command's working folder and every path it spells. `unsure` when the input cannot be read, a
@@ -205,8 +224,8 @@ function localReadTargetsOf(
   cwd: string | undefined
 ): { files: string[]; roots: string[] } | 'unsure' | undefined {
   const isShell = SHELL_TOOLS[runtime] === toolName;
-  const readField = FILE_READ_TOOLS[runtime]?.[toolName];
-  const search = SEARCH_TOOLS[runtime]?.[toolName];
+  const readField = FILE_READ_TOOLS[runtime]?.[toolName] ?? EDIT_TOOLS[runtime]?.[toolName];
+  const search = SEARCH_TOOLS[runtime]?.[toolName] ?? LIST_TOOLS[runtime]?.[toolName];
   if (!isShell && readField === undefined && search === undefined) return undefined;
   const parsed = parsedInput(input);
   if (parsed === UNREADABLE || input === undefined) return 'unsure';
@@ -272,6 +291,32 @@ export function clearedReadSources(
   if (targets === undefined) return [];
   if (targets === 'unsure' || owed.since === undefined) return owed.sources;
   return readTargetsChangedSince(targets, owed.since) ? owed.sources : [];
+}
+
+/**
+ * The launcher sources a turn of a chat a person cleared carries from the files a runtime loads on
+ * its own (`instructionFilesChangedSince`, Security M2): every one when any of them changed since
+ * the launcher first took outside words, or when that time is unknown; none for a chat that was
+ * not cleared. Asked as each of the chat's turns starts. Never throws.
+ *
+ * @param sessionId - The chat, by the id the turn runs under.
+ * @param cwd - The turn's working folder, when known.
+ * @param home - The agent's home, when known.
+ */
+export function clearedInstructionSources(
+  sessionId: string,
+  cwd: string | undefined,
+  home: string | undefined
+): readonly ReadMarkSource[] {
+  const owed = clearedReadOwedOf(sessionId);
+  if (owed === undefined) return [];
+  if (owed === 'unreadable') return [{ kind: 'unknown' }];
+  if (owed.since === undefined || !cwd || !home) return owed.sources;
+  try {
+    return instructionFilesChangedSince(cwd, home, owed.since) ? owed.sources : [];
+  } catch {
+    return owed.sources;
+  }
 }
 
 /** Whether an `mcp__server__tool` name is another server's: neither DorkOS's own nor its connected apps'. */

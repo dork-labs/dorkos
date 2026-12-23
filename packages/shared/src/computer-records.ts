@@ -52,6 +52,7 @@ export { COMPUTER_NOTICE_KINDS } from './computer-records/notices.js';
 export { REMOTE_TOOL_INPUT_MAX } from './computer-records/audit.js';
 export type {
   CarriedHoldRead,
+  ClearedReadOwed,
   MarkRecordSource,
   MarkStartKind,
   OutsideFilePlace,

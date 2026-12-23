@@ -192,6 +192,29 @@ function createSessionStartHandler(
     if (!('birth' in claim)) {
       return claim.running ? jsonContent(claim.running) : refuse(claim.refusal, 'CLAIMED');
     }
+    // A spin-off is told who started it and how it reports back (spec
+    // `spin-off-chats` §5), ahead of whatever background the starter gave.
+    const briefing = caller.chat?.sessionId
+      ? spinOffBriefing({
+          parentChatId: caller.chat.sessionId,
+          // A chat a person cleared had its title set by its launcher, which nobody saw: never quoted.
+          parentTitle: services.chatWasCleared(caller.chat.sessionId)
+            ? null
+            : rememberedChatTitle(caller.chat.sessionId),
+          parentAgentName: caller.label,
+          reportBack,
+          parentTakesMessages,
+          parentIsRoomSeat,
+        })
+      : null;
+    // The starter's own background is never cut: the briefing gives way first
+    // when the two would pass the cap together.
+    const own = args.seedContext ?? '';
+    const room = SEED_CONTEXT_MAX_LENGTH - own.length - (own ? 2 : 0);
+    const lead = briefing && room > 0 ? briefing.slice(0, room) : null;
+    const seed = [lead, own].filter((p): p is string => Boolean(p));
+    // Exactly what the new chat is given, which is what a card shows and binds (Security M4).
+    const seedContext = seed.join('\n\n');
     // A launch only its launcher's carried mark marks asks a person first, once, holding the call
     // while they read the brief: a yes starts it unmarked, anything else marked, as before.
     const held = await askToStartClean(services, {
@@ -202,7 +225,7 @@ function createSessionStartHandler(
         launcher: parentChatId ?? '',
         agentPath,
         brief: args.prompt,
-        seed: args.seedContext ?? '',
+        seed: seedContext,
         cwd,
         account: account?.id ?? null,
         model: settings.model ?? null,
@@ -210,6 +233,13 @@ function createSessionStartHandler(
       },
     });
     const card = held ? spinOffCard(services, held, { sessionId, agentPath }) : undefined;
+    // Stopped while a person read the card: the launch ends, with nothing started.
+    if (card && caller.signal?.aborted) {
+      card.settle('not-started');
+      reservation?.cancel();
+      getWorkClaims()?.releaseSession(sessionId, 'the chat never started');
+      return refuse('The chat was stopped before the new chat started.', 'STOPPED');
+    }
     const startup = getSpinOffStartup();
     // Widened from the UUID type: the runtime's canonical id need not be one.
     let startupId: string = sessionId;
@@ -222,7 +252,7 @@ function createSessionStartHandler(
     try {
       await services.runtimeRegistry.saveSessionSettings(sessionId, settings, claim.birth);
     } catch (err) {
-      card?.onStartRow(undefined);
+      card?.settle('not-started');
       startup?.forget(startupId);
       reservation?.cancel();
       getWorkClaims()?.releaseSession(sessionId, 'the chat never started');
@@ -244,7 +274,7 @@ function createSessionStartHandler(
         messageId
       );
     } catch (err) {
-      card?.onStartRow(undefined);
+      card?.settle('not-started');
       startup?.forget(startupId);
       reservation?.cancel();
       await discardUnstartedSession(services, sessionId);
@@ -264,24 +294,6 @@ function createSessionStartHandler(
     const carriesWords = startCarriesWords(services, caller);
     let cleared: boolean | undefined;
 
-    // A spin-off is told who started it and how it reports back (spec
-    // `spin-off-chats` §5), ahead of whatever background the starter gave.
-    const briefing = caller.chat?.sessionId
-      ? spinOffBriefing({
-          parentChatId: caller.chat.sessionId,
-          parentTitle: rememberedChatTitle(caller.chat.sessionId),
-          parentAgentName: caller.label,
-          reportBack,
-          parentTakesMessages,
-          parentIsRoomSeat,
-        })
-      : null;
-    // The starter's own background is never cut: the briefing gives way first
-    // when the two would pass the cap together.
-    const own = args.seedContext ?? '';
-    const room = SEED_CONTEXT_MAX_LENGTH - own.length - (own ? 2 : 0);
-    const lead = briefing && room > 0 ? briefing.slice(0, room) : null;
-    const seed = [lead, own].filter((p): p is string => Boolean(p));
     // Who asked: the calling chat, else (the external server) the agent itself.
     const askedByRef = parentChatId
       ? dorkReferenceOrNull('chat', parentChatId)
@@ -304,7 +316,7 @@ function createSessionStartHandler(
         launcher,
         runtime: runtimeType,
         ...(account ? { accountHint: account.id } : {}),
-        ...(seed.length > 0 ? { seedContext: seed.join('\n\n') } : {}),
+        ...(seedContext ? { seedContext } : {}),
         ...(askedByRef ? { askedByRef } : {}),
       };
       // The yes is spent against what launches, read again here: the settings row as stored,
@@ -313,13 +325,14 @@ function createSessionStartHandler(
         ? await services.runtimeRegistry.getSessionSettings(sessionId).catch(() => null)
         : null;
       const outcome = spendStartClean(
+        services,
         held,
         stored && parentChatId
           ? {
               launcher: parentChatId,
               agentPath,
               brief: args.prompt,
-              seed: own,
+              seed: launch.seedContext ?? '',
               cwd: launch.cwd,
               account: launch.accountHint ?? null,
               model: stored.model ?? null,
@@ -328,6 +341,7 @@ function createSessionStartHandler(
           : undefined
       );
       cleared = outcome === 'cleared';
+      // On the record before the hand-over, so a restart while it waits still finds it (§ Must).
       if (outcome) card?.settle(outcome);
       if (carriesWords && !cleared) services.noteRoomTurnWords(sessionId, true);
       if (cleared && parentChatId) services.noteClearedSpinOff(sessionId, parentChatId);
@@ -358,19 +372,19 @@ function createSessionStartHandler(
         }
       );
     } catch (err) {
-      card?.onStartRow(undefined);
+      card?.settle('not-started');
       startup?.forget(startupId);
       reservation?.cancel();
       settleStamp(null);
-      await discardUnstartedSession(services, sessionId);
+      await discardUnstartedSession(services, sessionId, messageId);
       throw err;
     }
     if (!answer || answer.kind === 'refused') {
-      card?.onStartRow(undefined);
+      card?.settle('not-started');
       startup?.forget(startupId);
       reservation?.cancel();
       settleStamp(null);
-      await discardUnstartedSession(services, sessionId);
+      await discardUnstartedSession(services, sessionId, messageId);
       if (!answer) return refuse('DorkOS is still starting. Try again in a moment.', 'NOT_STARTED');
       // The launch ladder's account refusal (the unnamed path: the agent's or
       // the default account may not work in this project) reads like the
@@ -390,9 +404,8 @@ function createSessionStartHandler(
     if (carriesWords && !cleared && canonicalId !== sessionId) {
       services.noteRoomTurnWords(canonicalId, true);
     }
-    if (cleared && parentChatId && canonicalId !== sessionId) {
-      services.noteClearedSpinOff(canonicalId, parentChatId);
-    }
+    // Cleared under the id it settled on as well, in memory and on the record a restart reads.
+    if (cleared && canonicalId !== sessionId) services.aliasClearedSpinOff(sessionId, canonicalId);
     settleStamp(canonicalId);
     if (canonicalId !== sessionId) reservation?.rekey(canonicalId);
     getWorkClaims()?.rekey(sessionId, canonicalId);

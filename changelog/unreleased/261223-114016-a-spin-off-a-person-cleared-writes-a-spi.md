@@ -6,6 +6,7 @@ covers:
   - "refactor(spin-off): the cleared state lives with the chat's outside words, and the card reads its launcher through the start's services"
   - "fix(spin-off): the card's one audit row is written even when the launch fails before its first turn"
   - "fix(spin-off): a cleared spin-off still fails closed after a restart, read from its card's audit row"
+  - 'fix(spin-off): a cleared spin-off stays failed-closed through renames, restarts and loaded instruction files, and its card shows the exact seed'
 ---
 
 ### Added

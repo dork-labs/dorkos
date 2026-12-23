@@ -116,10 +116,26 @@ export type MarkStartKind =
  */
 export type MarkRecordSource =
   | ReadMarkSource
-  | { readonly kind: 'start'; readonly startKind: MarkStartKind }
+  | {
+      readonly kind: 'start';
+      readonly startKind: MarkStartKind;
+      /** For a spin-off's start a card was raised for: the card's approval id. */
+      readonly approvalId?: string;
+    }
   | {
       readonly kind: 'carried';
       readonly sources?: readonly string[];
       readonly trusted?: readonly string[];
     }
   | { readonly kind: 'previous-turn' };
+
+/**
+ * What a chat a person cleared of its launcher's carried mark still owes the launcher on a file
+ * read (spec `fewer-asks` item 12): when the launcher first took outside words, and its sources.
+ */
+export interface ClearedReadOwed {
+  /** When the launcher first took outside words (epoch ms); `undefined` when that is not known. */
+  since: number | undefined;
+  /** The launcher's sources, as a read of its words passes them on; never empty. */
+  sources: readonly ReadMarkSource[];
+}

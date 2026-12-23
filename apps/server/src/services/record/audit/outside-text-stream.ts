@@ -30,6 +30,7 @@ import { markRunningTurnOutsider } from '../../core/turn-power/turn-levels.js';
 import type { CallPlace } from '../../runtimes/shared/tools/outside-file-places.js';
 import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import {
+  clearedInstructionSources,
   clearedReadSources,
   outsideTextSourceOf,
   toolReadsOutsideText,
@@ -153,7 +154,15 @@ export function outsideTextMarker(
     }
   };
 
+  /** Whether this turn's start was checked against the files a runtime loads on its own. */
+  let startChecked = false;
   const watch = (event: StreamEvent): void => {
+    // On the first event, once the turn's own start is recorded: a chat a person cleared marks
+    // with its launcher's sources when a file the runtime loads with no tool call changed.
+    if (!startChecked) {
+      startChecked = true;
+      clearedInstructionSources(sessionId, opts?.cwd, placeOf().agentHome).forEach(mark);
+    }
     if (event.type === 'background_task_started') {
       if (runtime === 'claude-code') return;
       if ((event.data as { taskType?: unknown } | undefined)?.taskType === 'agent') {

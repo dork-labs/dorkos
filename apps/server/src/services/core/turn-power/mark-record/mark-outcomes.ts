@@ -112,10 +112,10 @@ export type MarkOutcomeRow = {
 
 /**
  * What a card asking to start a spin-off unmarked came to: a person's yes that cleared the
- * launcher's carried mark, a no, no answer (the hold ran out, or the card was taken back), or a
- * yes the launch no longer matched, so it started marked.
+ * launcher's carried mark, a no, no answer (the hold ran out, or the card was taken back), a yes
+ * the launch no longer matched, so it starts marked, or a launch that never started.
  */
-export type SpinOffClearOutcome = 'cleared' | 'denied' | 'no-answer' | 'voided';
+export type SpinOffClearOutcome = 'cleared' | 'denied' | 'no-answer' | 'voided' | 'not-started';
 
 /** Where a memory edit a marked turn left stands (spec §8.3): waiting, applied, or dropped. */
 export type PendingEditOutcome = 'queued' | 'applied' | 'dropped';
@@ -226,29 +226,26 @@ export function recordPendingMemoryEdit(
 }
 
 /**
- * Write the one `turn.mark_spin_off_clear` row for a card asking to start a spin-off unmarked, once
- * its start is known: named for the spin-off's turn and linking its first `turn.marked` row (the
- * start's), so the record says what the card did to the chat. Never throws.
+ * Write the one `turn.mark_spin_off_clear` row for a card asking to start a spin-off without its
+ * launcher's mark, before the hand-over (or when the launch ends without one): named for the new
+ * chat, so it is the durable record a restart reads. The chat's first `turn.marked` row names the
+ * same card (`approvalId`), which is how the two link. Never throws.
  *
  * @param turn - The spin-off's session and agent.
  * @param approvalId - The card's approval id.
  * @param outcome - What the card came to.
- * @param startRow - The id of the spin-off's first `turn.marked` row, when one was stored.
  */
 export function recordSpinOffClear(
   turn: MarkTurn,
   approvalId: string,
-  outcome: SpinOffClearOutcome,
-  startRow: string | undefined
+  outcome: SpinOffClearOutcome
 ): void {
   try {
     const fields = turnFields(turn);
-    const markEvents =
-      startRow !== undefined && MARK_EVENT_PATTERN.test(startRow) ? [startRow] : [];
     sink?.({
       kind: 'spin-off-clear',
       ...fields,
-      markEvents,
+      markEvents: [],
       action: 'chat.start_spin_off',
       approvalId,
       outcome,

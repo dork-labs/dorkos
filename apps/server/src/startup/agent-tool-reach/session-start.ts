@@ -31,14 +31,22 @@ import {
 import {
   chatReadOutsideWords,
   chatReadSources,
+  aliasClearedSpinOff,
+  chatWasCleared,
+  forgetClearedSpinOff,
+  launcherOutsideSince,
   noteClearedSpinOff,
   recordMarkRefused,
   sendingChatHolds,
 } from '../../services/core/turn-power/chat-outside-words.js';
-import { carriedSourceKey } from '../../services/core/turn-power/mark-record/mark-source.js';
+import { sourceName } from '../../services/conversations/chat-messages/spin-off/spin-off-clearing.js';
+import { instructionFilesChangedSince } from '../../services/runtimes/shared/tools/cleared-file-reads.js';
 import { recordSpinOffClear } from '../../services/core/turn-power/mark-record/mark-outcomes.js';
 import { marksForTurn } from '../../services/core/turn-power/turn-marks.js';
-import { noteSpinOffLaunch } from '../../services/core/turn-power/mark-record/start-kind.js';
+import {
+  forgetSpinOffLaunch,
+  noteSpinOffLaunch,
+} from '../../services/core/turn-power/mark-record/start-kind.js';
 import { isInsideRoomsDir } from '../../services/core/agent-identity/index.js';
 import {
   creditsModelRefusal,
@@ -70,7 +78,15 @@ export const startServices: StartServices = {
   marksForTurn: (...args) => marksForTurn(...args),
   noteSpinOffLaunch: (...args) => noteSpinOffLaunch(...args),
   noteClearedSpinOff: (...args) => noteClearedSpinOff(...args),
-  launcherSourceKeys: (chat) => [...new Set(chatReadSources(chat).map(carriedSourceKey))],
+  aliasClearedSpinOff: (...args) => aliasClearedSpinOff(...args),
+  launcherSourceNames: (chat) => [...new Set(chatReadSources(chat).map(sourceName))],
+  launchInstructionsClean: (launcher, cwd, agentPath) => {
+    const since = launcherOutsideSince(launcher);
+    return since !== undefined && !instructionFilesChangedSince(cwd, agentPath, since);
+  },
+  chatWasCleared: (...args) => chatWasCleared(...args),
+  forgetClearedSpinOff: (...args) => forgetClearedSpinOff(...args),
+  forgetSpinOffLaunch: (...args) => forgetSpinOffLaunch(...args),
   recordSpinOffClear: (...args) => recordSpinOffClear(...args),
   isInsideRoomsDir: (...args) => isInsideRoomsDir(...args),
   creditsModelRefusal: (...args) => creditsModelRefusal(...args),
