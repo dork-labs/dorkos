@@ -1027,8 +1027,8 @@
     "@dorkos/typescript-config": "workspace:*",
     "@types/node": "^24",
     "@types/semver": "^7.8.0",
-    "@vitest/coverage-v8": "^4.1.11",
+    "@vitest/coverage-v8": "^4.1.12",
     "ajv": "^8.20.0",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   }
 }

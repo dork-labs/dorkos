@@ -67,7 +67,7 @@
     "react": "^19.3.0",
     "supertest": "^7.3.2",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   },
   "optionalDependencies": {
     "opencode-darwin-arm64": "1.19.3",

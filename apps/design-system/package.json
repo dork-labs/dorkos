@@ -29,7 +29,7 @@
     "jsdom": "^27.3.0",
     "typescript": "^5.9.3",
     "vite": "^6.4.6",
-    "vitest": "^4.1.11",
+    "vitest": "^4.1.12",
     "tailwindcss": "^4.3.5",
     "@tailwindcss/vite": "^4.3.5",
     "eslint": "^10.11.0"

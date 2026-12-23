@@ -38,7 +38,7 @@ This is the shape to recognize, because the error never points at the cause: **a
 
 **Transient security pins** — the only reason is an unpatched advisory reachable through a transitive dependency we do not control. **Drop each one as soon as the dependency that pulls it in ships a version that resolves past it**; `pnpm audit` is the check.
 
-`lodash-es`, `dompurify`, `hono`, `axios`, `fast-uri`, `undici`, `form-data`, `@electron/rebuild>node-gyp` and `app-builder-lib>tar` (see below), `tmp`, `@xmldom/xmldom`, `brace-expansion@1|2|5`, `js-yaml@4`, `fflate@0.4`, `nanoid@5`, `uuid@11`, `linkify-it`, `ip-address`, `qs`, `body-parser`, `@babel/core`, `cross-spawn`, `semver@6|7`, `ws`.
+`lodash-es`, `dompurify`, `hono`, `axios`, `fast-uri`, `undici`, `form-data`, `@electron/rebuild>node-gyp` and `app-builder-lib>tar` (see below), `tmp`, `@xmldom/xmldom`, `brace-expansion@1|2|5`, `js-yaml@4`, `fflate@0.4`, `nanoid@5`, `uuid@11`, `linkify-it`, `ip-address`, `qs`, `body-parser`, `@babel/core`, `cross-spawn`, `semver@6|7`, `ws`, `es-toolkit`, `http-cache-semantics`, `parse5@8`, `hast-util-raw` and `@types/jsdom>parse5` (see below), `app-builder-lib>minimatch` and `@electron/universal>minimatch` (see below), `katex@0.16|0.17` (see below).
 
 Two shapes worth copying when you add to this group:
 
@@ -54,6 +54,16 @@ Every `tar` advisory before 8.0.2 is fixed only in the 8 line, and `tar` 8 rewro
 - **`app-builder-lib>tar` (`^8.0.2`).** `app-builder-lib` 26.x asks for `tar ^7.5.7`, but calls only `create({ file, portable, cwd, prefix })` and `extract({ file, cwd, strip })`, both unchanged in 8. **Drop** when `app-builder-lib`'s own range floors at `tar ^8.0.2` or above. The `electron-builder` 27 alphas ask for `^8.0.0`, which still admits the vulnerable 8.0.0 and 8.0.1, so that alone is not enough.
 
 To re-check either: every line `grep -nE "^  tar@" pnpm-lock.yaml` prints (one in `packages`, one in `snapshots`) must be 8.0.2 or later.
+
+### `parse5`, `minimatch` and `katex` — lines with no patched release
+
+Each of these advisories is fixed only in a newer line, so the older line's consumers are moved up on purpose (DOR-5771):
+
+- **`parse5` 7 (GHSA-wp8c-jm64-5g84, fixed in 8.1.1).** `parse5@8` lifts the 8 line in place. The 7 line had two consumers. `hast-util-raw` 9.2.2 is the first release that asks for `parse5 ^8.1.0`, so we move `hast-util-raw` rather than force `parse5` under 9.1. `@types/jsdom` 27 asks for `parse5 ^7` for types only, while the `jsdom` it describes already runs on 8; `@types/jsdom>parse5` gives it 8. **Drop** `hast-util-raw` when every consumer asks for 9.2 or later, and `@types/jsdom>parse5` when the server moves to `@types/jsdom` 28 or later.
+- **`minimatch` 9 and 10 (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4, fixed in 11.0.8).** Neither line has a patched release, and 11 is not a drop-in: it removes `makeRe` and `AST`, and a blanket `minimatch@10` entry made ESLint 10.11's config matching skip files (`check-max-lines` reported 25 files as gone). So only the two desktop packaging tools are moved, scoped by parent. `app-builder-lib` 26 uses `new Minimatch(p, { dot: true })`, `.negate` and `.match(path, partial)`, and `@electron/universal` 2 calls `minimatch(file, pattern, { matchBase: true })`, all unchanged in 11. The lint chain (`eslint` 10.11, `@eslint/config-array` 0.23.5, `@typescript-eslint/typescript-estree` 8.71) leaves the 10 line by moving itself: `eslint` 10.17 and `typescript-eslint` 8.77 already ask for 11. **Drop** each entry when its parent's own range asks for 11 (`app-builder-lib` still asks for `^10.2.5`).
+- **`katex` 0.16 and 0.17 (GHSA-238p-pmpm-9mq7, fixed in 0.18.2).** `micromark-extension-math` 3.1 (latest) asks for `^0.16.0` and `blintz` 0.8 (latest) for `^0.17.0`. `mermaid` and `@milkdown/crepe` already run 0.18 in the same client, and the moved consumers call only `render` and `renderToString`. **Drop** when both ask for 0.18.2 or later.
+
+Re-check: `grep -oE "^  (parse5|minimatch|katex)@[0-9][^:( ']*" pnpm-lock.yaml | sort -uV` lists no vulnerable line.
 
 ## Version holds that are not overrides
 
