@@ -42,7 +42,7 @@ import { freezingAtEnd } from './turn-levels/run-turn-levels.js';
 import { afterEndStopWriter } from './turn-levels/after-end-stops.js';
 import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest, type TurnRun } from './run-store.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from './run-stops.js';
-import { pauseRunsOf, type PauseRunsResult } from './pause/pause-runs.js';
+import { pauseRunsOf } from './pause/pause-runs.js';
 import { EffectStore } from './effects/effect-store.js';
 import { TurnNotices } from './effects/turn-notices.js';
 import { effectHandlers, type EffectHandlerDeps } from './effects/handlers/index.js';
@@ -671,21 +671,18 @@ export function recordStopRequest(
 }
 
 /**
- * A pause, told to this computer through its face, in the §4.4 order
- * (`pause/pause-runs.ts`). Never throws.
+ * A pause, told to this computer in the §4.4 order (`pause/pause-runs.ts`). Never throws.
  *
- * @param agentId - The paused agent.
+ * @param id - The paused agent.
  */
-export const pauseOnComputer = (agentId: string): Promise<PauseRunsResult> =>
-  pauseRunsOf(installed?.store, getComputerTurnPort(), agentId);
+export const pauseOnComputer = (id: string) => pauseRunsOf(installed, getComputerTurnPort(), id);
 
 /**
- * A lifted pause, told to this computer. `resume` answers nothing, so nothing
- * the computer says can clear a pause (Security condition 4).
+ * A lifted pause, told to this computer. `resume` answers nothing (Security condition 4).
  *
- * @param agentId - The agent whose pause was lifted.
+ * @param id - The agent whose pause was lifted.
  */
-export const resumeOnComputer = (agentId: string): void => getComputerTurnPort()?.resume?.(agentId);
+export const resumeOnComputer = (id: string): void => getComputerTurnPort()?.resume?.(id);
 
 /**
  * Add a stop's receipt to the request {@link recordStopRequest} wrote.
@@ -697,10 +694,9 @@ export function recordStopReceipt(
   request: StopRequestRef | undefined,
   receipt: { outcome: string }
 ): void {
-  const store = installed?.store;
-  if (!store || request === undefined) return;
+  if (!installed || request === undefined) return;
   try {
-    writeStopReceipt(store, request, receipt);
+    writeStopReceipt(installed.store, request, receipt);
   } catch (err) {
     logger.warn('[runs] could not record a stop receipt', {
       runId: request.runId,

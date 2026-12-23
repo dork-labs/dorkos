@@ -80,17 +80,17 @@ export async function stopRunsForPause(
  * told when no record is installed. Never throws: a failure is logged and
  * the space's own pause holds whatever happened here.
  *
- * @param store - The installed run store, if any.
+ * @param record - The installed run record, if any.
  * @param computer - This computer's face, if wired.
  * @param agentId - The paused agent.
  */
 export async function pauseRunsOf(
-  store: RunStore | undefined,
+  record: { store: RunStore } | undefined,
   computer: PauseFace | undefined,
   agentId: string
 ): Promise<PauseRunsResult> {
   try {
-    if (store) return await stopRunsForPause({ store, computer }, agentId);
+    if (record) return await stopRunsForPause({ store: record.store, computer }, agentId);
     await computer?.pause?.(agentId, []);
   } catch (err) {
     logger.warn('[runs] could not tell this computer about a pause', {
