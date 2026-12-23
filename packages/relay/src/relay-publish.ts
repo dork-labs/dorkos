@@ -680,7 +680,7 @@ export class RelayPublishPipeline {
         this.deps.endpointRegistry.touch(endpoint.subject);
       }
       if (result.rejected) rejected.push(result.rejected);
-      if (result.pressure !== undefined) mailboxPressure[endpoint.hash] = result.pressure;
+      if (result.pressure !== undefined) mailboxPressure[endpoint.subject] = result.pressure;
     }
 
     // 7. Deliver to the matching adapter with the gate-decremented budget:

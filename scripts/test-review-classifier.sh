@@ -894,7 +894,7 @@ done
 #
 # Two directions to protect, and they fail in opposite ways:
 #   * drop `continue-on-error` and DOR-1665 comes back, loudly (red checks on
-#     reviewed PRs, and merge-tail will not arm them);
+#     reviewed PRs);
 #   * drop the gate and a silent review goes GREEN — no review, no
 #     comment, nothing red anywhere. That one is unrecoverable by inspection,
 #     which is why the gate's whole block is pinned rather than merely detected.

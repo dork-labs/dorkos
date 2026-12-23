@@ -26,7 +26,6 @@
  */
 import { documentFrontDoorStepUps } from './auth/step-up/front-door-openapi.js';
 import { registerSessionApprovalOpenApi } from '../session/asks/session-approval-openapi.js';
-import { ChatActivityResponseSchema } from '@dorkos/shared/chat-messages';
 import { CreateAgentOptionsSchema } from '@dorkos/shared/mesh-schemas';
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { env } from '../../env.js';
@@ -229,7 +228,6 @@ import {
   TrustedSourcesChangeResponseSchema,
 } from '@dorkos/shared/permissions';
 import { z } from 'zod';
-import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
 import { AccountUsageSchema, DismissFoundFolderRequestSchema } from '@dorkos/shared/account-usage';
 import { PackageTypeSchema } from '@dorkos/marketplace';
 import { DisclosedEffectsSchema } from '../marketplace/preview/disclosed-effects.js';
@@ -663,7 +661,7 @@ registry.registerPath({
   tags: ['Sessions'],
   summary: 'List all sessions',
   description:
-    'One page of the chats in a folder, aggregated across every registered runtime (ADR-0310), latest activity first (`updatedAt`, then id); pass `nextCursor` as `cursor` for the next page. A chat updated while paging can repeat or be missed. A caller presenting `X-DorkOS-Agent` lists agent work only, filtered before the page is cut, and its cursor works only for it; a cursor another caller got, or one from before a restart, is refused 400. Runtimes that fail or time out degrade to `warnings[]` entries with partial results. Each session carries its `accountId`, its live `status` (lifecycle and any usage limit; absent when the session is not live and has no stored limit, read as idle), and its flow `trackerItems` (every item it works on, newest first, including work it started in chats of their own) beside the deprecated `trackerItem` (the newest); the envelope carries `accountUsage` for the distinct accounts on the page, omitted when there are none.',
+    'One page of the chats in a folder, aggregated across every registered runtime (ADR-0310), latest activity first (`updatedAt`, then id); pass `nextCursor` as `cursor` for the next page. A chat updated while paging can repeat or be missed. A caller presenting `X-DorkOS-Agent` lists agent work only, filtered before the page is cut, and its cursor works only for it; a cursor another caller got, or one from before a restart, is refused 400. Runtimes that fail or time out degrade to `warnings[]` entries with partial results. Each session carries its `accountId`, its live `status` (lifecycle and any usage limit; absent when the session is not live and has no stored limit, read as idle), and its flow `trackerItems` (every item it works on, newest first, including work it started in chats of their own); the envelope carries `accountUsage` for the distinct accounts on the page, omitted when there are none.',
   request: {
     query: ListSessionsQuerySchema,
   },
@@ -1044,25 +1042,8 @@ registry.registerPath({
 // `POST /api/sessions/{sessionId}/stream-health` is `sessions.report_stream_health`, described
 // by the mount (DOR-4978).
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/sessions/{sessionId}/chat-messages',
-  tags: ['Sessions'],
-  summary: 'What a chat sent other chats, and who stopped it',
-  description:
-    'The messages this chat sent other chats with `chat_send` or `session_start`, with ' +
-    'where each one is now (queued, working, delivered, replied, failed), and the times ' +
-    'another chat stopped this one with `chat_stop`. The app re-reads it whenever the ' +
-    "session's event stream carries a `chat_activity` event.",
-  request: { params: z.object({ sessionId: z.string().uuid() }) },
-  responses: {
-    200: {
-      description: "The chat's messaging",
-      content: { 'application/json': { schema: ChatActivityResponseSchema } },
-    },
-    400: problemResponse('Invalid session id'),
-  },
-});
+// `GET /api/sessions/{sessionId}/chat-messages` is `sessions.get_chat_activity`, described by
+// the mount (DOR-4978).
 
 registry.registerPath({
   method: 'patch',
@@ -1761,7 +1742,6 @@ registry.registerPath({
         'application/json': {
           schema: z.object({
             subject: z.string(),
-            hash: z.string().describe('The same value as `subject`, kept for older callers.'),
             maildirPath: z.string(),
             registeredAt: z.string(),
             owner: z.string().optional(),

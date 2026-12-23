@@ -635,7 +635,7 @@ export class RelayCore {
    */
   private async drainEndpointBacklog(endpoint: EndpointInfo): Promise<void> {
     try {
-      const messageIds = await this.endpointDeps.maildirStore.listNew(endpoint.hash);
+      const messageIds = await this.endpointDeps.maildirStore.listNew(endpoint.subject);
       for (const messageId of messageIds) {
         await this.deliveryPipeline.dispatchToSubscribers(endpoint, messageId);
       }

@@ -115,6 +115,37 @@ describe('createDeviceMethods', () => {
           type: json,
         },
       ],
+      [
+        () => methods.startAddingPasskey('Laptop', { id: 'cred' }),
+        {
+          url: '/api/owner-factors/passkeys/options',
+          method: 'POST',
+          body: '{"label":"Laptop","passkey":{"id":"cred"}}',
+          type: json,
+        },
+      ],
+      [
+        () => methods.startAddingAuthenticator('Phone'),
+        {
+          url: '/api/owner-factors/authenticator-setups',
+          method: 'POST',
+          body: '{"label":"Phone"}',
+          type: json,
+        },
+      ],
+      [
+        () => methods.removeOwnerFactor('f/1'),
+        { url: '/api/owner-factors/f%2F1', method: 'DELETE', body: '{}', type: json },
+      ],
+      [
+        () => methods.removeOwnerFactor('f/1', { id: 'cred' }),
+        {
+          url: '/api/owner-factors/f%2F1',
+          method: 'DELETE',
+          body: '{"passkey":{"id":"cred"}}',
+          type: json,
+        },
+      ],
     ];
     for (const [call, expected] of calls) {
       const fetchMock = answer({

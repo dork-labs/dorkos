@@ -391,10 +391,10 @@ export class RelayGc {
     let recovered = 0;
 
     for (const endpoint of this.deps.endpointRegistry.listEndpoints()) {
-      const strandedIds = await this.deps.maildirStore.listCurrent(endpoint.hash);
+      const strandedIds = await this.deps.maildirStore.listCurrent(endpoint.subject);
       for (const messageId of strandedIds) {
         const claimedAtMs = await this.deps.maildirStore.getMessageCtimeMs(
-          endpoint.hash,
+          endpoint.subject,
           'cur',
           messageId
         );
@@ -402,12 +402,12 @@ export class RelayGc {
         if (claimedAtMs === null) continue;
         if (now - claimedAtMs < this.config.inFlightRecoveryMs) continue;
 
-        const requeued = await this.deps.maildirStore.requeue(endpoint.hash, messageId);
+        const requeued = await this.deps.maildirStore.requeue(endpoint.subject, messageId);
         if (!requeued.ok) continue;
 
         // Tolerates a missing index row (updateStatus no-ops) — e.g. an
         // orphaned cur/ file whose row was expired by a previous sweep.
-        this.deps.sqliteIndex.updateStatus(messageId, endpoint.hash, 'pending');
+        this.deps.sqliteIndex.updateStatus(messageId, endpoint.subject, 'pending');
         // Redeliver immediately if a subscriber is attached; otherwise the
         // message waits in new/ and stays pollable via readInbox.
         await this.deps.deliveryPipeline.dispatchToSubscribers(endpoint, messageId);

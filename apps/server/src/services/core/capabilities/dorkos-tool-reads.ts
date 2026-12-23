@@ -522,6 +522,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // A chat's runtime id and its stored settings: DorkOS's own values, never a chat's words (DOR-4978).
   'sessions.get_runtime_type': 'local',
   'sessions.get_settings': 'local',
+  // How a chat got past its usage limits: account and model ids, windows and times (DOR-4978).
+  'sessions.get_limit_history': 'local',
   // A task's stop answers a receipt only.
   'sessions.stop_task': 'local',
   // A window's reads and report (DOR-4978): day counts, a list of prompts an agent reads empty,

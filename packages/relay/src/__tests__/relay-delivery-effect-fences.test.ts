@@ -163,13 +163,13 @@ it.each([
       error = caught;
       return undefined;
     });
-  const mailbox = join(dir, 'mailboxes', endpoint.hash);
+  const mailbox = join(dir, 'mailboxes', endpoint.subject);
   if (boundary === 'normal') {
     expect(error).toBeUndefined();
     expect(result?.deliveredTo).toBe(1);
     expect(subscriber).toHaveBeenCalledTimes(1);
-    expect(complete).toHaveBeenCalledExactlyOnceWith(endpoint.hash, locator);
-    expect(index).toHaveBeenCalledExactlyOnceWith(locator, endpoint.hash, 'delivered');
+    expect(complete).toHaveBeenCalledExactlyOnceWith(endpoint.subject, locator);
+    expect(index).toHaveBeenCalledExactlyOnceWith(locator, endpoint.subject, 'delivered');
     expect(fail).not.toHaveBeenCalled();
     expect(readdirSync(join(mailbox, 'cur'))).toEqual([]);
   } else {
@@ -181,7 +181,7 @@ it.each([
     expect(complete).toHaveBeenCalledTimes(boundary === 'complete' ? 1 : 0);
     expect(fail).toHaveBeenCalledTimes(boundary === 'fail' ? 1 : 0);
     expect(
-      insert.mock.calls.filter(([entry]) => entry.endpointHash === endpoint.hash)
+      insert.mock.calls.filter(([entry]) => entry.endpointHash === endpoint.subject)
     ).toHaveLength(boundary === 'deliver' ? 0 : 1);
     expect(secondSubscriber).not.toHaveBeenCalled();
     if (
@@ -207,7 +207,7 @@ it.each([
     const status = db.$client
       .prepare('SELECT status FROM relay_index WHERE id=? AND endpoint_hash=?')
       .pluck()
-      .get(locator, endpoint.hash);
+      .get(locator, endpoint.subject);
     expect(status).toBe(boundary === 'deliver' ? undefined : 'pending');
   }
 });
@@ -221,7 +221,7 @@ it.each(['gate', 'no-match', 'endpoint-failure'] as const)(
       let endpointHash = SUBJECT;
       if (mode === 'endpoint-failure') {
         const endpoint = await relay.registerEndpoint(SUBJECT);
-        endpointHash = endpoint.hash;
+        endpointHash = endpoint.subject;
         await internals.endpointDeps.watcherManager.closeAll();
         const temporaryPath = join(dir, 'mailboxes', endpointHash, 'tmp');
         rmSync(temporaryPath, { recursive: true });

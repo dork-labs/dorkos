@@ -8,7 +8,7 @@ import type { ProofLevel } from './cli.ts';
  * counted: how often a stop or an unfinished turbo step was caught, and why.
  *
  * Each refusal is one line in `refusals.jsonl` beside the proofs in the common git
- * dir, as `escapes.jsonl` is for the arm script's escape. When the run is inside a
+ * dir, as `escapes.jsonl` is for escapes. When the run is inside a
  * hook's time-wrap it is also a note on that hook's run, the same `O` line
  * `ci_steward_note` writes (packages/ci-steward/bin/time-wrap.sh); outside one, which
  * is where `pnpm verify` usually runs, there is no run to attach it to and the note

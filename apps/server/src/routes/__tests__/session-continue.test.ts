@@ -58,6 +58,7 @@ import { serveProgramKeys } from '../../http/__tests__/program-keys.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { continueOptionsDomain } from '../../services/core/runtime-doors/continue-options-capability.js';
+import { chatWindowDomain } from '../../services/core/runtime-doors/chat-window-capabilities.js';
 import { continueOptionsDeps } from '../../startup/steps/capability-wiring/route-door-deps.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { createRoomSubsystem, setRoomService } from '../../services/rooms/index.js';
@@ -85,10 +86,11 @@ import {
 } from '../../services/record/audit/session-visibility.js';
 
 const admission = new MainRequestAdmission();
-// Where a chat could continue is `sessions.get_continue_options` on the mount (DOR-4978).
+// Where a chat could continue is `sessions.get_continue_options` on the mount, and its limit
+// history `sessions.get_limit_history` (DOR-4978).
 const testServer = listeningServer(
   composedListener(admission, {
-    capabilities: composeRegistry([continueOptionsDomain], {
+    capabilities: composeRegistry([continueOptionsDomain, chatWindowDomain], {
       logger: noopLogger,
       continueOptionsDeps,
     }),
@@ -405,6 +407,7 @@ describe('GET /api/sessions/:id/limit-history', () => {
     const placed = await request(testServer).get(`${base}/limit-history`);
     expect(placed.status).toBe(403);
     expect(placed.body.code).toBe('outside_boundary');
+    expect(placed.body.detail).toBe('This chat is outside the allowed directory.');
     // …and one the caller names.
     vi.mocked(validateBoundaryOrDorkHome).mockRejectedValueOnce(outside());
     const named = await request(testServer).get(`${base}/limit-history?cwd=/elsewhere`);
