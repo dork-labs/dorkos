@@ -23,7 +23,7 @@ export interface BeatTurnRef {
 }
 
 /** A held raise from a marked beat that was refused when it came due. */
-export interface HeldRaiseOutcome {
+interface HeldRaiseOutcome {
   /** A room no longer team-only, or a note to a chat that is not the owner's own. */
   rung: 'room' | 'note';
 }
@@ -47,7 +47,7 @@ export interface MarkedRaisePort {
  * @param turn - The beat turn.
  * @param port - How the mark is read.
  */
-export function beatTurnMarked(turn: BeatTurnRef, port: MarkedRaisePort | undefined): boolean {
+function beatTurnMarked(turn: BeatTurnRef, port: MarkedRaisePort | undefined): boolean {
   if (!port || turn.sessionId === '') return true;
   return port.readOutsideWords(turn.sessionId, turn.agentPath);
 }

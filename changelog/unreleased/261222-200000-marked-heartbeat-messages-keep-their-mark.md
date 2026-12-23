@@ -6,6 +6,7 @@ covers:
   - "fix(heartbeats): a marked note goes only to the chat it was checked against, and a marked beat's DM and post keep the mark (fewer asks)"
   - 'feat(relay): a yes to a marked note covers only the chat its card named; a marked note with no check sends nowhere'
   - 'fix(relay): a note with no readable mark sends nowhere, and a refused marked note writes its row'
+  - 'fix(relay): the DM note keeps its post inline for the viewer census, and the tool witness reads a clean chat as startup does (fewer asks)'
 ---
 
 ### Changed

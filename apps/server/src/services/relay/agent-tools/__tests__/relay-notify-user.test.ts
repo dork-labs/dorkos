@@ -304,11 +304,13 @@ describe('relay_notify_user', () => {
         { kind: 'dm', title: 'Ana', members: ['author-human'], agentPaths: [] },
         expect.objectContaining({ authorId: 'author-ana', operates: false })
       );
-      // An ordinary post in the agent's own name, carrying its words verbatim.
+      // An ordinary post in the agent's own name, carrying its words verbatim, with no mark.
       expect(notifyDm.rooms.post).toHaveBeenCalledWith(
         'room-dm-1',
         expect.objectContaining({ authorId: 'author-ana' }),
-        { authorId: 'author-ana', text: 'Deploy finished.', sessionId: 'chat-made-up' }
+        { authorId: 'author-ana', text: 'Deploy finished.', sessionId: 'chat-made-up' },
+        false,
+        undefined
       );
       // Nothing was published to the bus: there was no channel to publish to.
       expect(deps.relayCore!.publish).not.toHaveBeenCalled();

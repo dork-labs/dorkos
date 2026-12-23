@@ -211,16 +211,18 @@ export function deliverNotifyDm(
     );
     // The session it was written from rides on the entry, so the agent's Direct
     // chat can tell its own words from a ping sent from elsewhere (rule S12).
-    const post = {
-      authorId: author.id,
-      text: input.message,
-      ...(input.sessionId && { sessionId: input.sessionId }),
-    };
     // Words from a marked turn keep the mark on the entry, for whoever reads this DM later.
-    const entry =
-      input.marked === true
-        ? deps.rooms.post(room.id, viewer, post, false, { marks: { outsider: true } })
-        : deps.rooms.post(room.id, viewer, post);
+    const entry = deps.rooms.post(
+      room.id,
+      viewer,
+      {
+        authorId: author.id,
+        text: input.message,
+        ...(input.sessionId && { sessionId: input.sessionId }),
+      },
+      false,
+      input.marked === true ? { marks: { outsider: true } } : undefined
+    );
     const directChatId = directChatFor(deps, room.id, log);
     return { ok: true, roomId: room.id, entryId: entry.id, ...(directChatId && { directChatId }) };
   } catch (err) {
