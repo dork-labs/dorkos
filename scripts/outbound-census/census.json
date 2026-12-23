@@ -926,6 +926,20 @@
     "offSwitch": "Do not use the DorkOS builder"
   },
   {
+    "file": "packages/pr-watch/src/rest-reader.ts",
+    "destination": "GitHub's API, or the address given with --api-url",
+    "class": "feature",
+    "reason": "The pr-watch command reads the pull request it was asked to watch, with the user's own token.",
+    "offSwitch": "Do not run pr-watch; DorkOS itself never runs it"
+  },
+  {
+    "file": "packages/pr-watch/src/run.ts",
+    "destination": "The address given with --webhook",
+    "class": "feature",
+    "reason": "The pr-watch command posts each change to a web address only when its user names one.",
+    "offSwitch": "Run pr-watch without --webhook"
+  },
+  {
     "file": "packages/relay/src/adapters/slack/private-notification.ts",
     "destination": "Slack",
     "class": "feature",
