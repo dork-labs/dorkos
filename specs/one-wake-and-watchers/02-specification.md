@@ -842,7 +842,8 @@ What the tool does, in order: checks `ctx.connections.status()` for GitHub (§11
 - **A cap for each watch: 2,000 reads.** At the cap, or when a read is refused for spend (`EXTENSION_CONNECTION_SPEND_REFUSED`), the watcher stops reading that pull request and fires a last wake with `final: true`: "PR Watcher stopped watching PR #123 in acme/site: it reached its read limit." or "…: a spending limit refused its reads." The chat learns once, and the registration ends.
 - **State** in `ctx.storage`, one entry per registration: the registration id, repository, number, chosen events, deadline, read count, next-read time and what was last seen (merged or closed, head commit, the newest check run id seen for each conclusion on that head, the newest review id, the newest comment id) and the event ids already fired.
 - **Each poll**, for each registration due: read what its events need; compare with the saved state; fire once for each new change, in order; save the state only after `fire` answers (`saved` or `repeat`). A registration that `fire` or `ctx.wakes.list` reports ended is dropped from the state.
-- **After merged or closed** it fires with `final: true`, since nothing more can happen: the registration ends with that wake, and the chat gets no second message.
+- **After merged or closed** it fires with `final: true`, since nothing more can happen: the registration ends with that wake, and the chat gets no second message. That wake goes out alone, first in its poll.
+- **Room for what matters (drift, 2026-12-22).** Anyone may review or comment on a public pull request, and a watch may fire 30 times an hour (§4.4). So one poll gives reviews and comments at most two wakes (the first in full, then "And N more reviews and comments since then."), and a watch gives them at most 20 wakes an hour; past that they wait, unread, for the next poll with room. Checks and the merge always fit in what is left.
 
 ### 11.4 Its event ids
 

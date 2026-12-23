@@ -46,8 +46,9 @@ export function createRestReader(options: RestReaderOptions): GitHubReader {
     let res: Response;
     try {
       res = await doFetch(`${api}${path}`, { headers });
-    } catch (err) {
-      throw new WatchReadError('failed', `GitHub did not answer: ${String(err)}`);
+    } catch {
+      // The error's own words may repeat the request, header and all; they are not passed on.
+      throw new WatchReadError('failed', 'GitHub did not answer.');
     }
     if (
       res.status === 429 ||

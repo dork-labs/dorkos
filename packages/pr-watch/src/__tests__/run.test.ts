@@ -146,8 +146,8 @@ describe('pr-watch', () => {
     const w = world(fake, () => {
       fake.pr = { ...fake.pr, state: 'closed' };
     });
-    w.deps.env = {};
-    w.deps.ghToken = () => token;
+    w.deps.env = { GH_TOKEN: token };
+    w.deps.ghToken = () => null;
     const seen: Array<{ url: string; init?: RequestInit }> = [];
     const inner = w.deps.fetch;
     w.deps.fetch = ((input: string | URL | Request, init?: RequestInit) => {
@@ -164,8 +164,21 @@ describe('pr-watch', () => {
     ];
     expect(await run(args, w.deps)).toBe(0);
 
-    fake.failWith = new Error('down');
+    // A fetch that fails with the request, header and all, in its own message.
+    const healthy = w.deps.fetch;
+    w.deps.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      seen.push({ url: String(input), init });
+      throw new Error(`request to ${String(input)} failed (Authorization: Bearer ${token})`);
+    }) as typeof globalThis.fetch;
     expect(await run(['acme/site#123'], w.deps)).toBe(1);
+
+    // GitHub refusing the token.
+    w.deps.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      seen.push({ url: String(input), init });
+      return new Response(JSON.stringify({ message: 'Bad credentials' }), { status: 401 });
+    }) as typeof globalThis.fetch;
+    expect(await run(['acme/site#123'], w.deps)).toBe(1);
+    w.deps.fetch = healthy;
 
     for (const call of seen) {
       const headers = JSON.stringify(call.init?.headers ?? {});
