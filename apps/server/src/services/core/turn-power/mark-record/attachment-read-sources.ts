@@ -17,7 +17,7 @@ import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import { markRunningTurnOutsider } from '../turn-levels.js';
 
 /** A runtime's read of one of a room's files, by the real path it named. */
-export type AttachmentRead = Extract<ReadMarkSource, { kind: 'file-place' }> & {
+type AttachmentRead = Extract<ReadMarkSource, { kind: 'file-place' }> & {
   readonly place: 'room-attachments';
   readonly path: string;
 };
