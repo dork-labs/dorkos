@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "ced30a3b-eff8-4412-93b1-cce3d00cd145",
+  "id": "977a74dc-799b-4077-a9d7-844ce45f5dfc",
   "prevId": "678649dd-a3ae-4d05-b1af-3b13bfda8dcc",
   "tables": {
     "a2a_tasks": {
@@ -1974,6 +1974,13 @@
         "origin_marks": {
           "name": "origin_marks",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "flagged_origin": {
+          "name": "flagged_origin",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -4773,6 +4780,44 @@
           "name": "session_id",
           "type": "text",
           "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "noted_at": {
+          "name": "noted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "session_switch_reads": {
+      "name": "session_switch_reads",
+      "columns": {
+        "session_id": {
+          "name": "session_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "agent_path": {
+          "name": "agent_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "stop": {
+          "name": "stop",
+          "type": "text",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
@@ -17197,13 +17242,6 @@
         },
         "audit_seq": {
           "name": "audit_seq",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "marked": {
-          "name": "marked",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,

@@ -6,8 +6,8 @@
  * @module startup/steps/capability-wiring/heartbeat-turn-marks
  */
 import {
+  keptGateHolds,
   recordMarkRefused,
-  turnReadOutsideWords,
 } from '../../../services/core/turn-power/outsider-turn.js';
 import { noteBeatStartSources } from '../../../services/core/turn-power/mark-record/beat-start-sources.js';
 import { primaryOf } from '../../../services/session/resolution/session-key-registry.js';
@@ -18,7 +18,9 @@ export const heartbeatTurnMarks: Pick<
   MarkedRaisePort,
   'readOutsideWords' | 'refused' | 'beatStartSources'
 > = {
-  readOutsideWords: turnReadOutsideWords,
+  // A room raise into a room with anyone outside the team is an outside send, which the "Outside
+  // text" switch never lifts (fewer asks D9): a read it let through counts as marked here.
+  readOutsideWords: keptGateHolds,
   refused: (turn, held) =>
     held
       ? recordMarkRefused(

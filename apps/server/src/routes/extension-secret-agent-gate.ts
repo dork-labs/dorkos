@@ -13,9 +13,9 @@ import { env } from '../env.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
-import { marksOf } from '../services/core/turn-power/turn-levels.js';
 import { marksHold, recordMarkRefused } from '../services/core/turn-power/turn-marks.js';
 import { markedTurnSecretRefusal } from '../services/relay/secrets/marked-turn-secret-gate.js';
+import { keptMarksOf } from '../services/core/turn-power/outsider-turn.js';
 
 /**
  * The refusal for an agent setting an extension secret from a marked turn or
@@ -33,7 +33,8 @@ export function markedExtensionSecretRefusal(
   const unidentified = identity === undefined && presentsAgentIdentity(facts);
   if (identity === undefined && !unidentified) return null;
   // An HTTP agent call names no chat, so its marks are read through its verified agent folder.
-  const turnMarked = identity !== undefined && marksHold(marksOf(undefined, identity.agentPath));
+  const turnMarked =
+    identity !== undefined && marksHold(keptMarksOf(undefined, identity.agentPath));
   const refusal = markedTurnSecretRefusal({
     enabled: env.DORKOS_MARK_STRANGER_TURNS,
     writer: 'agent',

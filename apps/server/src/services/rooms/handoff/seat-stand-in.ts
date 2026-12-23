@@ -36,6 +36,7 @@ import {
   recordMarkRefused,
   type TurnMarks,
 } from '../../core/turn-power/turn-marks.js';
+import { draftReadThroughSwitch } from './seat-carry.js';
 import { ownRoomReplyAllowed, withOwnRoomReply } from '../limits/own-room-reply.js';
 import { agentPause } from '../../mesh/pause/agent-pause.js';
 import { chatSeenThroughSeq } from '../messages/room-freshness.js';
@@ -182,8 +183,72 @@ function teamOnlyNow(core: RoomCore, roomId: string): boolean {
  * carries the yes to its `own-room-reply` row ({@link postForBusySeat}).
  */
 function ownRoomDraft(handoff: RoomHandoff): boolean {
+  // A read the switch let through is a source the rule can't see once its row is cleared.
+  if (handoff.admission.switchRead === true) return false;
   const { callerSessionId, agentPath } = handoff.admission;
   return ownRoomReplyAllowed(callerSessionId, agentPath, handoff.roomId);
+}
+
+/**
+ * A hand-off from a chat the "Outside text" switch let a read through, into a room with someone
+ * outside the team in it (a Telegram or Slack bridge, a shared space, a guest, an agent the owner
+ * didn't make): an outside send, which the switch never lifts (spec `fewer-asks` D9). Refused when
+ * the draft is accepted, so no hand-off is left for the room chat or a stand-in to post later, with
+ * a reason the agent can act on and one refusal row; `undefined` lets the hand-off through. A
+ * switch read that can't be read counts as one. Only for a chat that is not the room chat: the
+ * room chat's own post asks a person first, so a post they approved is never refused here.
+ *
+ * @param core - The room service's shared state, to read who is in the room now.
+ * @param roomId - The room.
+ * @param sessionId - The drafting chat, as the surface verified it.
+ * @param author - The posting agent, whose natural key is its home.
+ */
+export function switchReadHandoffRefusal(
+  core: RoomCore,
+  roomId: string,
+  sessionId: string,
+  author: AuthorRecord
+): Record<string, unknown> | undefined {
+  const agentPath = author.naturalKey;
+  if (!letReadThrough(sessionId, agentPath)) return undefined;
+  if (roomIsTeamOnly(core, roomId)) return undefined;
+  recordMarkRefused({ sessionId, agentPath }, 'rooms.post', 'room-outside-post');
+  return {
+    posted: false,
+    reason: 'outside-words',
+    instruction:
+      'Not posted: this chat read text DorkOS can’t vouch for, and someone outside your team ' +
+      'is in this room. Ask the person to post it, or post it in a room only your team is in.',
+  };
+}
+
+/**
+ * Whether a chat is the room chat of a running hand-off accepted from a chat the switch let a read
+ * through, and not posted yet.
+ *
+ * @param running - The hand-offs room chats are running now.
+ * @param sessionId - The chat asking.
+ * @param isSeat - Whether a chat is the agent's room chat in a room.
+ */
+export function runsSwitchReadDraft(
+  running: Iterable<RoomHandoff>,
+  sessionId: string,
+  isSeat: (seat: [roomId: string, authorId: string, sessionId: string]) => boolean
+): boolean {
+  for (const handoff of running) {
+    if (handoff.admission.switchRead !== true || handoff.postedEntryId !== undefined) continue;
+    if (isSeat([handoff.roomId, handoff.authorId, sessionId])) return true;
+  }
+  return false;
+}
+
+/** {@link draftReadThroughSwitch}, failing closed: a check that throws says a read was let through. */
+function letReadThrough(sessionId: string, agentPath: string | undefined): boolean {
+  try {
+    return draftReadThroughSwitch(sessionId, agentPath);
+  } catch {
+    return true;
+  }
 }
 
 /** Record that a marked draft went to the room chat alone, never posted for it (spec §5.3). */
@@ -212,7 +277,11 @@ export function standInFor(
 ): HandoffStandIn {
   // Conservative evidence marks a chat as outside-marked because nothing was recorded; say that.
   if (handoff.admission.wordEvidence !== 'recorded') return { refused: 'unconfirmed' };
-  const marked = marksOfCarry(handoff.carried).outsider === true;
+  // A read the "Outside text" switch let through counts too: a post for a room with someone
+  // outside the team in it is an outside send, which the switch never lifts (fewer asks D9).
+  const marked =
+    marksOfCarry(handoff.carried).outsider === true ||
+    draftReadThroughSwitch(handoff.admission.callerSessionId, handoff.admission.agentPath);
   if (marked && !roomIsTeamOnly(core, handoff.roomId) && !ownRoomDraft(handoff)) {
     recordStandInRefused(handoff);
     return { refused: 'outside-words' };

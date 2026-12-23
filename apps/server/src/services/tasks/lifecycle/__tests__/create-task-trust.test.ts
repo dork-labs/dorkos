@@ -143,6 +143,8 @@ describe('an agent schedule on a Trusted install', () => {
     expect(row.approvedAt).toEqual(expect.any(String));
     expect(row.approvedBy).toEqual({ kind: 'policy' });
     expect(row.approvedVia).toBe('trusted_agent');
+    // From an unmarked turn: its runs may take the Outside text switch (fewer asks §7.1).
+    expect(row.flaggedOrigin).toBeUndefined();
 
     expect(state.raised).toEqual([]);
     expect(state.notified).toHaveLength(1);
@@ -263,5 +265,26 @@ describe('runtime lookup for an explicitly named mode', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(store.getTask(result.task.id)).toMatchObject({ runtime: null, permissionMode: 'plan' });
+  });
+});
+
+describe('an agent schedule from a marked turn', () => {
+  it('always waits for a person, never approved by the trust setting, and stays flagged', async () => {
+    const outcome = await createScheduledTask(
+      { store, registrar: null, defaultTimezone: () => 'UTC', dorkHome, meshCore: agentMesh() },
+      {
+        input: AGENT_REQUEST,
+        trusted: false,
+        callerIsOurAgent: true,
+        proposal: { sessionId: 'ses-1', agentPath: agentHome() },
+        originMarks: { outsider: true },
+      }
+    );
+    if (!outcome.ok) throw new Error(outcome.error);
+    expect(outcome.parked).toBe(true);
+    const row = store.getTask(outcome.task.id)!;
+    expect(row.status).toBe('pending_approval');
+    expect(row.approvedVia ?? null).toBeNull();
+    expect(row.flaggedOrigin).toBe(true);
   });
 });

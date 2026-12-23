@@ -17,8 +17,8 @@ import {
   setNotifyTurnMarks,
 } from '../../../services/relay/notify-target.js';
 import {
+  keptGateHolds,
   recordMarkRefused,
-  turnReadOutsideWords,
 } from '../../../services/core/turn-power/outsider-turn.js';
 import { senderIdentityOf } from '../../../services/relay/agent-tools/relay-message-tools.js';
 
@@ -28,9 +28,10 @@ import { senderIdentityOf } from '../../../services/relay/agent-tools/relay-mess
  * @param read - The agent tools' dependencies, once they are wired.
  */
 export function registerNotifyUserHold(read: () => AgentToolDeps | undefined): void {
-  // The send refuses a marked call whose check is gone, so it reads the chat's mark too.
+  // The send refuses a marked call whose check is gone, so it reads the chat's mark too, as the
+  // gate does for an outside send: a read the "Outside text" switch let through counts (D9).
   setNotifyTurnMarks({
-    marked: (sessionId, agentPath) => turnReadOutsideWords(sessionId, agentPath),
+    marked: (sessionId, agentPath) => keptGateHolds(sessionId, agentPath),
     refused: (sessionId) =>
       recordMarkRefused({ sessionId }, 'relay_notify_user', 'notify-target', 'refused'),
   });
