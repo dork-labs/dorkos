@@ -6,6 +6,7 @@
  * @module rest-reader
  */
 import {
+  REVIEWS_PER_PAGE,
   WatchReadError,
   type CheckRunSnapshot,
   type CommentSnapshot,
@@ -96,9 +97,9 @@ export function createRestReader(options: RestReaderOptions): GitHubReader {
         conclusion: r.conclusion ?? null,
       }));
     },
-    async reviews(ref): Promise<ReviewSnapshot[]> {
+    async reviews(ref, page): Promise<ReviewSnapshot[]> {
       const body = (await get(
-        `${repoPath(ref)}/pulls/${ref.number}/reviews?per_page=100`
+        `${repoPath(ref)}/pulls/${ref.number}/reviews?per_page=${REVIEWS_PER_PAGE}&page=${page}`
       )) as Array<{
         id: number;
         user?: RawUser | null;

@@ -105,7 +105,7 @@ async function boot(gh: GitHub, wakes: ReturnType<typeof wakeStore>, saved: { da
   let tool: ((input: unknown, call: ExtensionToolCall) => unknown) | null = null;
   const connections = {
     status: async () => [{ service: 'github', granted: gh.granted }],
-    read: async (op: string) => {
+    read: async (op: string, params?: Record<string, unknown>) => {
       if (gh.spendRefused) {
         throw Object.assign(new Error('Refused.'), { code: 'EXTENSION_CONNECTION_SPEND_REFUSED' });
       }
@@ -116,7 +116,11 @@ async function boot(gh: GitHub, wakes: ReturnType<typeof wakeStore>, saved: { da
           : op === 'GITHUB_LIST_CHECK_RUNS_FOR_A_REF'
             ? { check_runs: gh.checks }
             : op === 'GITHUB_LIST_REVIEWS_FOR_A_PULL_REQUEST'
-              ? { details: gh.reviews }
+              ? {
+                  details: [...gh.reviews]
+                    .sort((a, b) => a.id - b.id)
+                    .slice((Number(params?.page ?? 1) - 1) * 100, Number(params?.page ?? 1) * 100),
+                }
               : [];
       return { status: 'success' as const, data: structuredClone(data) };
     },

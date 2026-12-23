@@ -213,13 +213,56 @@ describe('pollWatch', () => {
         expect(result.fires).toHaveLength(2);
         expect(result.fires[1]).toMatchObject({
           eventId: 'more:review:1039',
-          text: 'And 39 more reviews and comments since then.',
+          text: '39 other reviews and comments came in too.',
         });
       }
       textWakes += result.fires.length;
       state = result.state;
     }
     expect(textWakes).toBe(20);
+  });
+
+  // Purpose: GitHub serves reviews oldest first, 100 to a page; a flood past one page must
+  // not hide the review that comes after it.
+  it('pages past a full page of reviews to the ones after it', async () => {
+    const fake = fakePr();
+    let state = await begin(fake, ['review']);
+    for (let id = 1; id <= 150; id++) {
+      fake.reviews.push({ id, author: 'stranger-test', state: 'COMMENTED', body: 'spam' });
+    }
+    fake.reviews.push({
+      id: 151,
+      author: 'robin-test',
+      state: 'CHANGES_REQUESTED',
+      body: 'Fix the tests.',
+    });
+    const seen: string[] = [];
+    let now = T0;
+    for (let i = 0; i < 6; i++) {
+      now += MAX_INTERVAL_MS;
+      const { result } = await poll(fake, state, now);
+      seen.push(...result.fires.map((f) => f.text));
+      state = result.state;
+    }
+    expect(seen).toContain('robin-test left a review: changes requested. Fix the tests.');
+    expect(state.lastReviewId).toBe(151);
+  });
+
+  // Purpose: the hour's share holds exactly, even when only one wake of room is left.
+  it('never goes past twenty review and comment wakes in an hour', async () => {
+    const fake = fakePr();
+    let state = await begin(fake, ['review']);
+    state = { ...state, textFiredAt: Array.from({ length: 19 }, () => T0) };
+    fake.reviews.push(
+      { id: 1, author: 'sam-test', state: 'COMMENTED', body: 'a' },
+      { id: 2, author: 'sam-test', state: 'COMMENTED', body: 'b' },
+      { id: 3, author: 'sam-test', state: 'COMMENTED', body: 'c' }
+    );
+    const { result } = await poll(fake, state, T0 + 60_000);
+    expect(result.fires).toEqual([
+      { eventId: 'more:review:3', text: '3 new reviews and comments.', final: false },
+    ]);
+    expect(result.state.textFiredAt).toHaveLength(20);
   });
 
   // Purpose: names GitHub forbids, and ids a malformed answer carries, are refused or skipped.
