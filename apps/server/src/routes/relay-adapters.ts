@@ -27,18 +27,11 @@
 import { Hono } from 'hono';
 import { honoRateLimit } from '../http/rate-limiter.js';
 import type { ApiEnv } from '../http/api-chain.js';
-import { problem, sendProblem } from '@dorkos/http-kit';
+import { problem } from '@dorkos/http-kit';
 import { logger } from '../lib/logger.js';
-import { readQuery } from '../http/request-query.js';
-import { AdapterError, type AdapterManager } from '../services/relay/adapter-manager.js';
-import { ADAPTER_EVENTS_KEPT, type TraceStore } from '../services/relay/trace-store.js';
-import {
-  failedProblem,
-  registerConfirmReferencesRoute,
-  registerEnableRoute,
-  sendAdapterError,
-} from './relay-adapter-http.js';
-import { BINDING_NOT_FOUND, BINDINGS_STARTING, TRACING_OFF } from './relay-problems.js';
+import type { AdapterManager } from '../services/relay/adapter-manager.js';
+import { registerConfirmReferencesRoute, registerEnableRoute } from './relay-adapter-http.js';
+import { BINDING_NOT_FOUND, BINDINGS_STARTING } from './relay-problems.js';
 import { registerSettingRoutes } from './relay-adapter-setting-routes.js';
 import type { ActivityService } from '../services/record/activity/activity-service.js';
 
@@ -46,15 +39,13 @@ import type { ActivityService } from '../services/record/activity/activity-servi
 export interface AdapterRouteDeps {
   /** Adapter lifecycle manager for external channel adapters. */
   adapterManager: AdapterManager;
-  /** Optional trace store for adapter event and chat tracking. */
-  traceStore?: TraceStore;
   /** Where connection and chat-route changes are recorded. */
   activity?: ActivityService;
 }
 
 /**
- * The connection routes: catalog, CRUD, enable/disable, event log, chat
- * history and chat routes (bindings). Mounted under the Relay routes when an
+ * The connection routes that stay by hand: test, add and save a connection,
+ * confirm its settings, turn it back on, and test a chat route. Mounted under the Relay routes when an
  * {@link AdapterManager} is available, beside the webhook receiver
  * (`routes/relay-webhooks.ts`).
  *
@@ -62,22 +53,13 @@ export interface AdapterRouteDeps {
  * @returns The routes.
  */
 export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
-  const { adapterManager, traceStore, activity } = deps;
+  const { adapterManager, activity } = deps;
   const router = new Hono<ApiEnv>();
 
   // The lists and the `/:id` reads are capabilities the mount serves
-  // (`services/relay/setup-reads/`, DOR-4978).
-
-  // POST /adapters/reloads — re-read the saved connections from disk.
-  router.post('/adapters/reloads', async (c) => {
-    try {
-      await adapterManager.reload();
-      return c.json({ ok: true });
-    } catch (err) {
-      logger.error('[relay] POST /adapters/reloads failed', { err });
-      return problem(c, 'internal_error', { detail: 'Couldn’t reload connections. Try again.' });
-    }
-  });
+  // (`services/relay/setup-reads/`, DOR-4978), and so are re-reading the saved
+  // connections, turning one off, and a connection's events and seen chats
+  // (`services/relay/bus-doors/relay-connection-doors.ts`).
 
   // Test, add and save: held for "Confirm it's you" when they hand a
   // connection a person's setting (DOR-3234).
@@ -89,39 +71,6 @@ export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
   registerConfirmReferencesRoute(router, adapterManager);
 
   registerEnableRoute(router, adapterManager);
-
-  router.delete('/adapters/:id/enabled', async (c) => {
-    try {
-      await adapterManager.disable(c.req.param('id'));
-      return c.json({ ok: true });
-    } catch (err) {
-      if (err instanceof AdapterError) return sendAdapterError(c, err);
-      return sendProblem(c, failedProblem(err, 'Couldn’t turn that connection off. Try again.'));
-    }
-  });
-
-  // GET /adapters/:id/events — Get adapter event log
-  router.get('/adapters/:id/events', (c) => {
-    if (!traceStore) return problem(c, 'not_found', { detail: TRACING_OFF });
-    const { id } = c.req.param();
-    const limitParam = parseInt(readQuery(c).limit as string);
-    // Bounded to what the store keeps per adapter (the Relay sweep drops the rest).
-    const limit = Number.isNaN(limitParam)
-      ? 100
-      : Math.min(Math.max(limitParam, 1), ADAPTER_EVENTS_KEPT);
-    const events = traceStore.getAdapterEvents(id, limit);
-    return c.json({ events });
-  });
-
-  // GET /adapters/:id/chats — Observed chats from trace data
-  router.get('/adapters/:id/chats', (c) => {
-    if (!traceStore) return problem(c, 'not_found', { detail: TRACING_OFF });
-    const { id } = c.req.param();
-    const limitParam = parseInt(readQuery(c).limit as string);
-    const limit = Number.isNaN(limitParam) ? 100 : Math.min(Math.max(limitParam, 1), 500);
-    const chats = traceStore.getObservedChats(id, limit);
-    return c.json({ chats });
-  });
 
   // POST /bindings, PATCH /bindings/:id and POST /bindings/widenings are the chat route
   // capabilities on the mount: `relay.create_binding`, `relay.update_binding` and

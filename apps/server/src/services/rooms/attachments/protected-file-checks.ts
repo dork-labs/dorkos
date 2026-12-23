@@ -18,13 +18,21 @@ import {
   registerPreGateRefusal,
 } from '../../core/capabilities/pre-gate-refusals.js';
 import { protectedSourceRefusal } from '../../core/protected-paths/protected-file-guard.js';
-import { ownRoomReplyAllowed } from '../limits/own-room-reply.js';
+import { attachesOnlyOwnFiles, ownRoomReplyAllowed } from '../limits/own-room-reply.js';
 import { getRoomService } from '../index.js';
 import { authorRoomViewer } from '../../core/member-checks/member-gate.js';
 import { roomAuthorFacts } from '../service/room-author-facts.js';
 import { roomWorkSpace } from '../service/room-work-space.js';
 import { requireRoomDeps } from '../service/room-capability-answers.js';
 import type { CapabilityDeps } from '../../core/capabilities/index.js';
+
+/**
+ * A `rooms.post` call's arguments → whether every file it attaches is the agent's own, as the
+ * early check found it with the caller's folder. Keyed by the arguments object the registry hands
+ * both checks, so two calls never read each other's answer. A call this never saw has no answer,
+ * which keeps the card.
+ */
+const ownFilesOnly = new WeakMap<object, boolean>();
 
 /** The running server's rooms service, or `undefined` before one is set. */
 function activeRooms(): ReturnType<typeof getRoomService> | undefined {
@@ -71,12 +79,22 @@ export function registerRoomPreGateChecks(deps?: CapabilityDeps): void {
       authors.every((author) => !rooms.handoffs.isSeat(roomId, author.id, sessionId));
     if (handsOff) return undefined;
     // A reply into the one room whose own words were all the turn took posts without a card,
-    // and says so on the record (§8.2.1, the same-room reply rule). Posts only: nothing else.
-    return ownRoomReplyAllowed(sessionId, agentPath, roomId) ? undefined : 'rooms';
+    // and says so on the record once it lands (§8.2.1, the same-room reply rule). A file that is
+    // not the agent's own (another room's projected attachment, anything outside its folder) is
+    // a second source, so the card stays. Posts only: nothing else.
+    // The yes is kept for this call alone, by its parsed input, for the post it writes.
+    if (typeof input !== 'object' || input === null || ownFilesOnly.get(input) !== true) {
+      return 'rooms';
+    }
+    return ownRoomReplyAllowed(sessionId, agentPath, roomId, input) ? undefined : 'rooms';
   });
 
   registerPreGateRefusal('rooms.post', (input, caller) => {
     const attachments = field(input, 'attachments');
+    // What the hold above reads for this same call: it is not handed the caller's folder.
+    if (typeof input === 'object' && input !== null) {
+      ownFilesOnly.set(input, attachesOnlyOwnFiles(attachments, caller.cwd));
+    }
     if (!Array.isArray(attachments) || caller.cwd === undefined) return null;
     for (const named of attachments) {
       if (typeof named !== 'string') continue;

@@ -9,6 +9,7 @@ import type { ConnectionId } from '@dorkos/shared/connector-schemas';
 import { useTransport } from '@/layers/shared/model';
 import { connectorKeys } from '../api/query-keys';
 import { connectReturnTo } from '../lib/connect-return-to';
+import { forgetWaitingSignIn, rememberWaitingSignIn } from '../lib/waiting-sign-in';
 
 /**
  * How long catalog pages are reused before they are fetched again. The server
@@ -167,6 +168,16 @@ export function useConnectorUsage(connectionId: string | null) {
 }
 
 /**
+ * Remember a sign-in that is now waiting on the person, so coming back
+ * through the way back finds it (`waiting-sign-in`, DOR-5708).
+ */
+function rememberIfWaiting(flow: ConnectorAuthenticationFlowState): void {
+  if (flow.state === 'starting' || flow.state === 'pending') {
+    rememberWaitingSignIn(flow.flowId, flow.expiresAt);
+  }
+}
+
+/**
  * Start one durable owner authentication flow. The way back into the app
  * (`returnTo`) is filled in here unless the caller names one.
  */
@@ -179,11 +190,15 @@ export function useStartConnectorAuthentication() {
   >({
     mutationFn: (input) =>
       transport.startConnectorAuthentication({ returnTo: connectReturnTo(), ...input }),
+    onSuccess: rememberIfWaiting,
     meta: { suppressErrorToast: true },
   });
 }
 
-/** Poll one URL-selected durable authentication flow until it reaches a terminal state. */
+/**
+ * Poll one URL-selected durable authentication flow until it reaches a
+ * terminal state, then forget it as the waiting sign-in.
+ */
 export function useConnectorAuthentication(flowId: string | null) {
   const transport = useTransport();
   const queryClient = useQueryClient();
@@ -199,10 +214,19 @@ export function useConnectorAuthentication(flowId: string | null) {
     meta: { suppressErrorToast: true },
   });
 
+  const polledState = query.data?.state;
+  const polledFlowId = query.data?.flowId;
+  // A sign-in this server can't read (its data was reset, or another server
+  // on this address started it) would come back on every visit.
   useEffect(() => {
-    if (query.data?.state !== 'connected') return;
+    if (query.isError && flowId) forgetWaitingSignIn(flowId);
+  }, [query.isError, flowId]);
+  useEffect(() => {
+    if (!polledFlowId || polledState === 'starting' || polledState === 'pending') return;
+    forgetWaitingSignIn(polledFlowId);
+    if (polledState !== 'connected') return;
     void queryClient.invalidateQueries({ queryKey: connectorKeys.connections() });
-  }, [query.data?.state, queryClient]);
+  }, [polledFlowId, polledState, queryClient]);
 
   return query;
 }
@@ -240,6 +264,7 @@ export function useReconnectConnectorConnection() {
         idempotencyKey: crypto.randomUUID(),
         returnTo: connectReturnTo(),
       }),
+    onSuccess: rememberIfWaiting,
     meta: { suppressErrorToast: true },
     onSettled: (_data, _error, { connectionId }) => {
       void queryClient.invalidateQueries({ queryKey: connectorKeys.connections() });

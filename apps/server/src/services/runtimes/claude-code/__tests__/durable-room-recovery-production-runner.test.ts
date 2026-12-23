@@ -530,7 +530,7 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
         }
         return candidate;
       },
-      requiredLaunches: runtimeRegistry.requiredLaunches(),
+      requiredLaunches: runtimeRegistry.requiredLaunches() as never, // the same store instance
       runtimeOf: async () => 'claude-code',
       newSeatRuntime: async () => 'claude-code',
       rebind: (r, a, s) => h.store.rebindRoomSession(r, a, s),

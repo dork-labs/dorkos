@@ -106,7 +106,7 @@ describe('WatcherManager', () => {
     it('closes the watcher for an endpoint', async () => {
       const watcher = await start(manager, createEndpoint());
 
-      await manager.stopWatcher('hash-test');
+      await manager.stopWatcher('relay.agent.test');
 
       expect(watcher.closed).toBe(true);
     });
@@ -114,8 +114,8 @@ describe('WatcherManager', () => {
 
   describe('closeAll', () => {
     it('closes all active watchers', async () => {
-      const first = await start(manager, createEndpoint('hash-1'));
-      const second = await start(manager, createEndpoint('hash-2', 'relay.agent.other'));
+      const first = await start(manager, createEndpoint('relay.agent.1'));
+      const second = await start(manager, createEndpoint('relay.agent.other'));
 
       await manager.closeAll();
 
@@ -156,24 +156,28 @@ describe('WatcherManager', () => {
       const handler = vi.fn();
       vi.mocked(subscriptionRegistry.getSubscribers).mockReturnValue([handler]);
 
-      const endpoint = createEndpoint('hash-handle');
+      const endpoint = createEndpoint('relay.agent.handle');
       const watcher = await start(manager, endpoint);
 
       const delivered = armDeliveryBarrier(sqliteIndex);
       watcher.emit('add', path.join(endpoint.maildirPath, 'new', 'msg-001.json'));
       await delivered.promise;
 
-      expect(maildirStore.claim).toHaveBeenCalledWith('hash-handle', 'msg-001');
+      expect(maildirStore.claim).toHaveBeenCalledWith('relay.agent.handle', 'msg-001');
       expect(handler).toHaveBeenCalled();
-      expect(maildirStore.complete).toHaveBeenCalledWith('hash-handle', 'msg-001');
-      expect(sqliteIndex.updateStatus).toHaveBeenCalledWith('msg-001', 'hash-handle', 'delivered');
+      expect(maildirStore.complete).toHaveBeenCalledWith('relay.agent.handle', 'msg-001');
+      expect(sqliteIndex.updateStatus).toHaveBeenCalledWith(
+        'msg-001',
+        'relay.agent.handle',
+        'delivered'
+      );
     });
 
     it('moves to failed/ when handler throws', async () => {
       const handler = vi.fn().mockRejectedValue(new Error('handler error'));
       vi.mocked(subscriptionRegistry.getSubscribers).mockReturnValue([handler]);
 
-      const endpoint = createEndpoint('hash-fail');
+      const endpoint = createEndpoint('relay.agent.fail');
       const watcher = await start(manager, endpoint);
 
       const failed = deferred();
@@ -181,9 +185,17 @@ describe('WatcherManager', () => {
       watcher.emit('add', path.join(endpoint.maildirPath, 'new', 'msg-002.json'));
       await failed.promise;
 
-      expect(maildirStore.fail).toHaveBeenCalledWith('hash-fail', 'msg-002', 'handler error');
-      expect(sqliteIndex.updateStatus).toHaveBeenCalledWith('msg-002', 'hash-fail', 'failed');
-      expect(circuitBreaker.recordFailure).toHaveBeenCalledWith('hash-fail');
+      expect(maildirStore.fail).toHaveBeenCalledWith(
+        'relay.agent.fail',
+        'msg-002',
+        'handler error'
+      );
+      expect(sqliteIndex.updateStatus).toHaveBeenCalledWith(
+        'msg-002',
+        'relay.agent.fail',
+        'failed'
+      );
+      expect(circuitBreaker.recordFailure).toHaveBeenCalledWith('relay.agent.fail');
     });
   });
 
@@ -209,16 +221,16 @@ describe('WatcherManager', () => {
       vi.mocked(maildirStore.listNew).mockResolvedValue(['msg-pre-existing']);
 
       const delivered = armDeliveryBarrier(sqliteIndex);
-      await start(manager, createEndpoint('hash-sweep'));
+      await start(manager, createEndpoint('relay.agent.sweep'));
       await delivered.promise;
 
-      expect(maildirStore.listNew).toHaveBeenCalledWith('hash-sweep');
-      expect(maildirStore.claim).toHaveBeenCalledWith('hash-sweep', 'msg-pre-existing');
+      expect(maildirStore.listNew).toHaveBeenCalledWith('relay.agent.sweep');
+      expect(maildirStore.claim).toHaveBeenCalledWith('relay.agent.sweep', 'msg-pre-existing');
       expect(handler).toHaveBeenCalled();
-      expect(maildirStore.complete).toHaveBeenCalledWith('hash-sweep', 'msg-pre-existing');
+      expect(maildirStore.complete).toHaveBeenCalledWith('relay.agent.sweep', 'msg-pre-existing');
       expect(sqliteIndex.updateStatus).toHaveBeenCalledWith(
         'msg-pre-existing',
-        'hash-sweep',
+        'relay.agent.sweep',
         'delivered'
       );
     });
@@ -251,7 +263,7 @@ describe('WatcherManager', () => {
         return true;
       });
 
-      await start(manager, createEndpoint('hash-fifo'));
+      await start(manager, createEndpoint('relay.agent.fifo'));
       await flushPendingDispatches();
 
       // Everything the drain could do without the gate opening, it has done.
@@ -273,7 +285,7 @@ describe('WatcherManager', () => {
       vi.mocked(subscriptionRegistry.getSubscribers).mockReturnValue([handler]);
       vi.mocked(maildirStore.listNew).mockResolvedValue(['msg-both']);
 
-      const endpoint = createEndpoint('hash-both-sweep-first');
+      const endpoint = createEndpoint('relay.agent.both-sweep-first');
       const delivered = armDeliveryBarrier(sqliteIndex);
       const watcher = await start(manager, endpoint);
       await delivered.promise;
@@ -293,7 +305,7 @@ describe('WatcherManager', () => {
       vi.mocked(subscriptionRegistry.getSubscribers).mockReturnValue([handler]);
       vi.mocked(maildirStore.listNew).mockResolvedValue(['msg-both']);
 
-      const endpoint = createEndpoint('hash-both-watcher-first');
+      const endpoint = createEndpoint('relay.agent.both-watcher-first');
       const started = manager.startWatcher(endpoint);
       const watcher = chokidarSpy.latest();
 
@@ -320,7 +332,7 @@ describe('WatcherManager', () => {
       // The sentinel proves the sweep ran at all, so "msg-dup-001 was not
       // claimed" means "skipped", not "the sweep never got there".
       const delivered = armDeliveryBarrier(sqliteIndex);
-      await start(manager, createEndpoint('hash-sweep-dedup'));
+      await start(manager, createEndpoint('relay.agent.sweep-dedup'));
       await delivered.promise;
 
       const claimed = vi.mocked(maildirStore.claim).mock.calls;
@@ -344,7 +356,7 @@ describe('WatcherManager', () => {
       );
 
       try {
-        const endpoint = createEndpoint('hash-sweep-fail', 'relay.agent.sweep-fail');
+        const endpoint = createEndpoint('relay.agent.sweep-fail');
         // A sweep that throws must not take the start promise — nor push
         // delivery — down with it.
         const watcher = await start(loggedManager, endpoint);
@@ -361,7 +373,7 @@ describe('WatcherManager', () => {
         watcher.emit('add', path.join(endpoint.maildirPath, 'new', 'msg-after-fail.json'));
         await delivered.promise;
 
-        expect(maildirStore.claim).toHaveBeenCalledWith('hash-sweep-fail', 'msg-after-fail');
+        expect(maildirStore.claim).toHaveBeenCalledWith('relay.agent.sweep-fail', 'msg-after-fail');
         expect(handler).toHaveBeenCalled();
       } finally {
         await loggedManager.closeAll();
@@ -373,9 +385,9 @@ describe('WatcherManager', () => {
       const listing = deferred<string[]>();
       vi.mocked(maildirStore.listNew).mockReturnValue(listing.promise);
 
-      const started = manager.startWatcher(createEndpoint('hash-sweep-stopped'));
+      const started = manager.startWatcher(createEndpoint('relay.agent.sweep-stopped'));
       chokidarSpy.latest().emit('ready');
-      await manager.stopWatcher('hash-sweep-stopped');
+      await manager.stopWatcher('relay.agent.sweep-stopped');
 
       // The mailbox answers only now — for a watcher nobody is listening to.
       listing.resolve(['msg-orphan']);
@@ -387,7 +399,7 @@ describe('WatcherManager', () => {
 
   describe('watcher error handling', () => {
     /** Build a manager with a spy logger over an endpoint that needs no disk. */
-    function setup(hash: string, subject: string) {
+    function setup(subject: string) {
       const logger = createSpyLogger();
       const loggedManager = new WatcherManager(
         maildirStore,
@@ -396,11 +408,11 @@ describe('WatcherManager', () => {
         circuitBreaker,
         logger
       );
-      return { logger, loggedManager, endpoint: createEndpoint(hash, subject) };
+      return { logger, loggedManager, endpoint: createEndpoint(subject) };
     }
 
     it('logs a watcher error through the injected logger, naming the endpoint', async () => {
-      const { logger, loggedManager, endpoint } = setup('hash-error', 'relay.agent.error-test');
+      const { logger, loggedManager, endpoint } = setup('relay.agent.error-test');
       // try/finally: closeAll() must run even if an assertion below throws, or a
       // failing test leaks this watcher into the rest of the run.
       try {
@@ -432,10 +444,7 @@ describe('WatcherManager', () => {
     // for one dead watcher. The handler must latch: log the first, drop repeats
     // of the same code.
     it('logs only the first of many errors carrying the same code', async () => {
-      const { logger, loggedManager, endpoint } = setup(
-        'hash-error-latch',
-        'relay.agent.latch-test'
-      );
+      const { logger, loggedManager, endpoint } = setup('relay.agent.latch-test');
       try {
         const watcher = await start(loggedManager, endpoint);
 
@@ -469,7 +478,7 @@ describe('WatcherManager', () => {
       // handler and this test hangs to its timeout rather than passing anyway —
       // which is precisely why the previous version of it, against a real
       // watcher over a healthy directory, needed a `readyFired` guard.
-      const startPromise = manager.startWatcher(createEndpoint('hash-error-before-ready'));
+      const startPromise = manager.startWatcher(createEndpoint('relay.agent.error-before-ready'));
       chokidarSpy.latest().emit('error', new Error('EMFILE'));
 
       await expect(startPromise).resolves.toBeUndefined();

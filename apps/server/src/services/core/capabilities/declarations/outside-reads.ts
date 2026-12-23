@@ -27,6 +27,10 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'local_browser.screenshot': 'outside',
   'local_browser.act': 'outside',
   // ── Text a third party wrote ───────────────────────────────────────────────
+  // A watch's label and its app's name are the mini app's words (one-wake §6.3, K4).
+  'wakes.list': 'outside',
+  // Answers the stopped watch, with its label.
+  'wakes.cancel': 'outside',
   // A package's name, description and README, written by whoever published it.
   'marketplace.search': 'outside',
   'marketplace.get': 'outside',
@@ -70,6 +74,8 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   // another chat may have sent (DOR-4978).
   'sessions.interrupt': 'outside',
   'sessions.queue': 'outside',
+  // What a chat sent other chats, and why another chat stopped it: the words of both (DOR-4978).
+  'sessions.get_chat_activity': 'outside',
   // ── Files in a folder the caller names ─────────────────────────────────────
   // Any file's text inside it, a cloned repo's included; a doc's title too.
   'diff.baseline': 'outside',

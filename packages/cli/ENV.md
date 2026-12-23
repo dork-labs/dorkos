@@ -18,6 +18,7 @@ Every environment variable read by the dorkos command. A name that is not here d
 - `DORKOS_NO_NEWSLETTER_TIP`: Hides the one-time newsletter tip printed when DorkOS starts.
 - `DORKOS_OPEN`: Set to false or 0 so starting DorkOS does not open a browser. A command flag wins over it.
 - `DORKOS_PORT`: Port the server listens on, and the port CLI commands call. A command flag wins over it.
+- `DORKOS_SESSION_ID`: Set by DorkOS in an agent's shell: the chat its turn runs in. Settings changes made there are the agent's.
 - `DORKOS_STARTUP_RETRY_OF`: Set by DorkOS when it restarts a start that hung. Removed once read.
 - `DORKOS_TELEMETRY_DEBUG`: Prints each telemetry report instead of sending it.
 - `DORKOS_TELEMETRY_DISABLED`: Turns off every kind of telemetry, whatever the settings say.

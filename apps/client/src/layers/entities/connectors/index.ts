@@ -111,6 +111,7 @@ export type {
 export { serviceName } from './lib/access-copy';
 export { cloudFailure, type CloudFailureCopy } from './lib/cloud-failure';
 export { connectReturnTo } from './lib/connect-return-to';
+export { forgetWaitingSignIn, readWaitingSignIn } from './lib/waiting-sign-in';
 export { AgentConnectionAccessList, SessionConnectionAccessList } from './ui/ConnectionAccessLists';
 export { ServiceMark } from './ui/ServiceMark';
 export { PaidActionMarker } from './ui/PaidActionMarker';

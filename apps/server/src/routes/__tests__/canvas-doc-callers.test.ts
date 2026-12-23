@@ -9,7 +9,7 @@
  * - a revoked agent token is refused: `401` on the document routes, and the
  *   file-save routes' own "not available", as they always answered it;
  * - an owner-account program key reads as the owner and never writes;
- * - another account's key, the legacy MCP key and an approval token are never the owner;
+ * - another account's key and an approval token are never the owner;
  * - once an owner exists, a write with no person session is refused, as rooms refuse it.
  *
  * Each row pins a read (`GET .../channel`), the events write, the file-save
@@ -40,7 +40,6 @@ import { getAuth, initAuth, readOwnerAccount } from '../../services/core/auth/in
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
-import { markLegacyMcpKey } from '../../services/core/auth/programs/credential-marks.js';
 import { networkSignInCookie } from '../../services/core/auth/__tests__/network-test-sign-in.js';
 import {
   initAgentIdentityService,
@@ -335,7 +334,6 @@ describe('canvas document callers, once an owner exists', () => {
   let networkCookie = '';
   let ownerKey = '';
   let otherKey = '';
-  let legacyKey = '';
 
   beforeAll(async () => {
     await install();
@@ -351,9 +349,6 @@ describe('canvas document callers, once an owner exists', () => {
       .join('; ');
     const owner = readOwnerAccount()!;
     ownerKey = (await auth.api.createApiKey({ body: { userId: owner.id, name: 'owner key' } })).key;
-    const shared = await auth.api.createApiKey({ body: { userId: owner.id, name: 'shared' } });
-    markLegacyMcpKey(db, shared.id);
-    legacyKey = shared.key;
     db.insert(user)
       .values({
         id: 'user_other',
@@ -397,14 +392,13 @@ describe('canvas document callers, once an owner exists', () => {
     });
   });
 
-  it("never makes another account's key or the legacy MCP key the owner", async () => {
-    for (const bearer of [otherKey, legacyKey])
-      expect(await routes({ loginOn: true, bearer })).toEqual({
-        channel: REFUSED,
-        events: NEEDS_SESSION,
-        fileSaves: SAVES_REFUSED,
-        recover: NEEDS_SESSION,
-      });
+  it("never makes another account's key the owner", async () => {
+    expect(await routes({ loginOn: true, bearer: otherKey })).toEqual({
+      channel: REFUSED,
+      events: NEEDS_SESSION,
+      fileSaves: SAVES_REFUSED,
+      recover: NEEDS_SESSION,
+    });
   });
 
   it("never makes an approval token the owner, even beside the owner's session", async () => {

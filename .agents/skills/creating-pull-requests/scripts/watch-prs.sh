@@ -65,13 +65,13 @@
 #   EJECTED(reason)            the merge queue dropped the PR; nothing else
 #                              reports this (no webhook, no check goes red).
 #                              For failed_checks, read the failing job before
-#                              acting: 85% re-pass unchanged, so re-queue once
-#                              when it is plainly not yours
+#                              acting: 85% re-pass unchanged, and
+#                              queue-reentry.yml re-queues the head once green
 #   EJECTED_REPEAT(failed_checks,k)
 #                              k >= 2 failed-checks ejections with no new
 #                              commit in between: now check whether the same
 #                              job failed each time, and treat that as real
-#   CONFLICTING                needs a rebase; a conflicting PR gets NO CI and
+#   CONFLICTING                needs main merged in; a conflicting PR gets NO CI and
 #                              NO automated review
 #   FAILING(name,...)          PR check failures (standing Vercel reds
 #                              excluded); read the log before acting
@@ -100,16 +100,17 @@
 #                              DOR-2558). The
 #                              remedy reads main's ci/required-checks.json the
 #                              way scripts/open-pr.sh does: once main requires
-#                              not-held, release-window and pr-gates, turn
-#                              auto-merge on once only in the three sanctioned
-#                              cases (an ejection not yours, a PR opened before
-#                              Nov 24, a draft marked ready or a hold lifted);
-#                              until then the maintainer merges, and nobody
-#                              arms by hand. Never merge it directly
+#                              not-held, release-window and pr-gates, a head
+#                              the queue took out is queue-reentry.yml's to
+#                              re-queue, and the other cases are "The hand
+#                              arm" in this skill's SKILL.md; until then the
+#                              maintainer merges, and nobody arms by hand.
+#                              Never merge it directly
 #   AUTO_MERGE_OFF(ejected,k)  the same, on a head the queue ejected k times
 #                              for failed checks since its last commit: k=1,
-#                              read the job and re-queue once if it is not
-#                              yours; k>=2, fix and push, never re-queue
+#                              read the job; queue-reentry.yml re-queues it
+#                              once green. k>=2, fix and push;
+#                              queue-repeat-guard.yml keeps the head out
 #   AUTO_MERGE_OFF(dequeued,reason)
 #                              the same, after the latest queue removal since
 #                              the last commit was not a failed-checks one
@@ -276,8 +277,9 @@ classify() {
     elif (.unresolvedThreads // 0) > 0 and $armed then "UNRESOLVED_THREADS(\(.unresolvedThreads),armed)"
     # Any queue removal turns auto-merge off. The latest removal since the
     # last commit decides the advice: after a failed-checks ejection it is
-    # the ejection rule (read the job, re-queue once; never after a repeat);
-    # after a manual or timed-out removal there is no re-queue command at all.
+    # the ejection rule (read the job; queue-reentry.yml re-queues it, never
+    # after a repeat); after a manual or timed-out removal there is no
+    # re-queue command at all.
     elif $off and ((.lastRemovalReasonSinceChange // "failed_checks") != "failed_checks")
       then "AUTO_MERGE_OFF(dequeued,\(.lastRemovalReasonSinceChange))"
     elif $off and ((.failedEjectionsSinceChange // 0) >= 1)
@@ -297,21 +299,21 @@ remedy() {
   local token=$1 n=${2:-<n>} text=""
   case "$token" in
     'EJECTED(failed_checks)')
-      text="Ejected by a failed check in the merge queue. Most of these (85% over 30 days) pass unchanged on re-entry. Do not push and do not rerun. Read the failing merge-group job first: if it covers a package you changed, run its tests locally and fix only if they fail. If the failure is not yours (the same job red on main or in other groups, or a flaky or infra error in its log), re-queue it once yourself: gh pr merge --auto --match-head-commit <head-sha> $n. Green PR checks do not prove it is not yours: the browser tests run only in the queue." ;;
+      text="Ejected by a failed check in the merge queue. Most of these (85% over 30 days) pass unchanged on re-entry, and queue-reentry.yml turns auto-merge back on once the head is green and mergeable (at most twice per head), so do not re-queue it yourself. Do not push and do not rerun. Read the failing merge-group job first: if it covers a package you changed, run its tests locally and fix only if they fail. Green PR checks do not prove it is not yours: the browser tests run only in the queue." ;;
     EJECTED_REPEAT*)
-      text="Ejected again for failed checks with no new commit in between. Find the failing job in each merge-group run: gh run list --event merge_group -L 100 --json headBranch,name,conclusion,databaseId, keeping rows whose headBranch contains pr-$n-. The same job each time: treat it as real and do not re-queue it; it is a regression only the queue can see. Read the log, reproduce it locally, fix and push. Only if that job is red on main too, wait for the fix there, then re-queue it once. Different jobs: likely flaky, so re-queue it once: gh pr merge --auto --match-head-commit <head-sha> $n." ;;
+      text="Ejected again for failed checks with no new commit in between. Find the failing job in each merge-group run: gh run list --event merge_group -L 100 --json headBranch,name,conclusion,databaseId, keeping rows whose headBranch contains pr-$n-. The same job each time: treat it as real and do not re-queue it; it is a regression only the queue can see, and queue-repeat-guard.yml keeps this head out. Read the log, reproduce it locally, fix and push. Only if that job is red on main too, wait for the fix there; the requeue-ok label then lets this head back in. Different jobs: likely flaky, and queue-reentry.yml re-queues the head once it is green (at most twice per head)." ;;
     'EJECTED(merge_conflict)' | 'EJECTED(invalid_merge_commit)' | 'EJECTED(git_tree_invalid)')
-      text="Rebase onto origin/main and push once. The ejection turned auto-merge off, so once the new head's checks are green, re-queue it once: gh pr merge --auto --match-head-commit <head-sha> $n." ;;
+      text="Merge main into the branch (a merge, not a rebase) and push. The ejection turned auto-merge off; queue-reentry.yml turns it back on once the new head is green and merges cleanly." ;;
     'EJECTED(manual)')
       text="Someone took this PR out of the queue on purpose. Read the timeline and comments, and do not put it back yourself." ;;
     'EJECTED(checks_timed_out)')
-      text="The queue timed out waiting for checks: a queue or runner stall, not your PR. Do not push and do not rerun. Once the stall clears, re-queue it once: gh pr merge --auto --match-head-commit <head-sha> $n. If it repeats, check githubstatus.com." ;;
+      text="The queue timed out waiting for checks: a queue or runner stall, not your PR. Do not push and do not rerun. Once the stall clears, queue-reentry.yml turns auto-merge back on for a green head. If it repeats, check githubstatus.com." ;;
     EJECTED*)
       text="Read the PR timeline for the reason before acting. Do not push to re-roll the queue." ;;
     CONFLICTING)
-      text="Rebase onto origin/main and push once. A conflicting PR runs no CI and no review, so if no review has ever run on this PR, add the re-review label after the push." ;;
+      text="Merge main into the branch (a merge, not a rebase) and push. A conflicting PR runs no CI and no review, so if no review has ever run on this PR, add the re-review label after the push." ;;
     FAILING*)
-      text="Read the failing log first. Caused by your change: fix it and push. Not yours (the same job is red on main or on other PRs, or the log shows an infra error such as a lost runner): gh run rerun <run-id> --failed, once. If main was broken when this ran and is fixed now, rebase onto origin/main and push once, because a rerun replays the old merge commit. Never push an empty commit." ;;
+      text="Read the failing log first. Caused by your change: fix it and push. Not yours (the same job is red on main or on other PRs, or the log shows an infra error such as a lost runner): gh run rerun <run-id> --failed, once. If main was broken when this ran and is fixed now, merge main into the branch and push, because a rerun replays the old merge commit. Never push an empty commit." ;;
     CANCELLED*)
       text="A check was cancelled, and a cancelled check is not a pass, so the PR cannot merge while it stands. Re-run that run once: gh run rerun <run-id>." ;;
     STUCK_UNMERGEABLE)
@@ -329,7 +331,7 @@ remedy() {
     UNRESOLVED_THREADS*)
       text="Unresolved review threads, outdated ones included. Nothing waits on them: once auto-merge is on, this PR merges with them open. Address or resolve them." ;;
     'AUTO_MERGE_OFF(ejected,1)')
-      text="Auto-merge went off when the queue ejected this head for failed checks. Read the failing merge-group job first: if it covers a package you changed, run its tests locally and fix only if they fail. If it is plainly not yours, re-queue it once: gh pr merge --auto --match-head-commit <head-sha> $n. If you choose to wait (the same job is red on main), leave this PR out of the relaunch." ;;
+      text="Auto-merge went off when the queue ejected this head for failed checks. queue-reentry.yml turns it back on once the head is green and mergeable (at most twice per head), so do not turn it on yourself. Read the failing merge-group job first: if it covers a package you changed, run its tests locally and fix only if they fail. If you choose to wait (the same job is red on main), leave this PR out of the relaunch." ;;
     'AUTO_MERGE_OFF(ejected,'*)
       text="The queue ejected this head for failed checks more than once with no new commit in between. If the same job failed each time, it is real: read the log, reproduce it locally, fix it and push. Do not re-queue it. Only if that job is red on main too, wait for the fix there and leave this PR out of the relaunch." ;;
     'AUTO_MERGE_OFF(dequeued,manual)')
@@ -344,7 +346,7 @@ remedy() {
       local absent
       absent=$(auto_merge_absent)
       if [ -z "$absent" ]; then
-        text="Green, but auto-merge is off, so nothing will merge it. Turn it on once (gh pr merge --auto --match-head-commit <head-sha> $n) only if it was ejected for a failure plainly not yours or your own push disarmed it, opened before Nov 24, or a draft you marked ready or a hold you lifted; main requires not-held, release-window and pr-gates, so a hold, a freeze or a missing Security sign-off still stops the merge. Otherwise say so on the PR. Never merge it directly."
+        text="Green, but auto-merge is off, so nothing will merge it. If the queue took it out, queue-reentry.yml turns auto-merge back on once it is green and mergeable. For a draft you marked ready, a hold you lifted, or a push that turned it off, turn it on once: gh pr merge --auto --match-head-commit <head-sha> $n; main requires not-held, release-window and pr-gates, so a hold, a freeze or a missing Security sign-off still stops the merge. Never merge it directly."
       else
         [ "$absent" = unreadable ] && absent="the auto-merge gates (origin/main:ci/required-checks.json is unreadable here)"
         text="Green, and auto-merge is not live yet: main does not require $absent. Until it does, the maintainer merges it. Do not arm, queue or merge it yourself. Tell whoever you report to that it is ready, then stop watching it."
@@ -384,7 +386,7 @@ if [ -n "$PROBE" ] && [ ${#PRS[@]} -gt 0 ]; then
   usage_error "--probe takes exactly one PR; got extra argument(s): ${PRS[*]}"
 fi
 
-# SKILL.md's own rule for this script: "a watcher that dies must say so."
+# A watcher that dies must say so, not go quiet.
 # `gh repo view` is the one call with no retry path below it — every other
 # `gh`/API failure in this script degrades to a snapshot the loop already
 # knows how to treat as transient (the {"state":"ERR"} sentinel, reported as

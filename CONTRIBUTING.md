@@ -275,7 +275,9 @@ patterns and exceptions, and `packages/eslint-config/base.js` for the enforced r
 5. **Let CI run the checks**: locally only the pre-commit and pre-push hooks run, and the PR's CI runs typecheck, lint and tests. `pnpm check preopen` and `pnpm check verify` are optional, for debugging a failure (`pnpm format` fixes formatting)
 6. **Open a pull request** with a clear description of your changes. Maintainers and agents working in this repo open theirs with `scripts/open-pr.sh`, which sets the review and changelog labels for you
 
-Nothing is pushed straight to `main`: repository rules refuse direct pushes, and every change lands through a pull request and the merge queue. The merge queue does the merging; nobody merges a PR by hand. The queue builds your branch on top of `main` plus whatever is ahead of it and runs the required checks against that combined tree, so a branch that has fallen behind `main` is fine and does not need updating.
+Nothing is pushed straight to `main`: repository rules refuse direct pushes, and every change lands through a pull request and the merge queue. The merge queue does the merging; nobody merges a PR by hand. The queue builds your branch on top of `main` plus whatever is ahead of it and runs the required checks against that combined tree, so a branch that has fallen behind `main` is fine and does not need updating. A maintainer turns on auto-merge for an outside contributor's PR; the required checks then decide. The details are in [contributing/ci.md](contributing/ci.md), "Merging".
+
+Dork Labs team agents: the team's `landing-prs` skill says who acts on a PR and when.
 
 ## Commit Conventions
 

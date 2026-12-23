@@ -311,7 +311,7 @@ describe('SessionListBroadcaster — multi-runtime fan-in (ADR-0310)', () => {
     expect('userLastMessageAt' in session).toBe(false);
   });
 
-  it('carries trackerItems and the deprecated trackerItem on a live upsert, like GET /api/sessions (D10)', async () => {
+  it('carries trackerItems on a live upsert, like GET /api/sessions (D10)', async () => {
     const a = controllableSessionList();
     runtimeA.subscribeSessionList.mockReturnValue(a.iterable);
     const items = [
@@ -336,7 +336,6 @@ describe('SessionListBroadcaster — multi-runtime fan-in (ADR-0310)', () => {
       for (const session of page) {
         if (session.id !== SESSION_A) continue;
         session.trackerItems = items;
-        session.trackerItem = { id: 'DOR-2', stage: 'execute', runStatus: 'running' };
       }
     });
 
@@ -355,7 +354,6 @@ describe('SessionListBroadcaster — multi-runtime fan-in (ADR-0310)', () => {
     )!;
     const { session } = upsert as { session: Session };
     expect(session.trackerItems).toEqual(items);
-    expect(session.trackerItem).toEqual({ id: 'DOR-2', stage: 'execute', runStatus: 'running' });
   });
 
   it('merges session-list events from every runtime onto the single fan-out', async () => {

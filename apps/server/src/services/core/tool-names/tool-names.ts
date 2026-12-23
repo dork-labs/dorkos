@@ -24,6 +24,14 @@ import { DORKOS_TOOL_SERVER_NAME } from '@dorkos/shared/global-mcp-schemas';
 export { BINDING_TOOL_NAMES, RELAY_SETTINGS_TOOL_NAMES } from './relay-settings.js';
 export { TASKS_AGENT_TOOL_NAMES } from './schedules.js';
 export { MESH_AGENT_TOOL_NAMES } from './agent-directory.js';
+export {
+  ACCOUNT_TOOL_NAMES,
+  CORE_AGENT_TOOL_NAMES,
+  CREATE_AGENT_TOOL_NAMES,
+  EXTENSION_BUILDER_TOOL_NAMES,
+  START_SPIN_OFF_TOOL_NAMES,
+  USAGE_BREAKDOWN_TOOL_NAMES,
+} from './operator-tools.js';
 
 /**
  * The name the DorkOS MCP server is registered under, on every runtime.

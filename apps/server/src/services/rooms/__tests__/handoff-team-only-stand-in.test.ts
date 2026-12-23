@@ -25,7 +25,7 @@ import {
 } from '../../core/turn-power/mark-record/mark-outcomes.js';
 import { noteRoomOwnWords, recordTurnLevels } from '../../core/turn-power/turn-levels.js';
 import { noteReadMark } from '../../core/turn-power/live-outsider-turns.js';
-import { allowOwnRoomReply, markNotFromRoom } from '../../core/turn-power/marks-from.js';
+import { allowOwnRoomReply } from '../../core/turn-power/marks-from.js';
 import { setOwnRoomReplyCheck } from '../limits/own-room-reply.js';
 import { noteRoomTurnWords } from '../../core/turn-power/outside-words.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
@@ -320,11 +320,7 @@ describe('a marked draft in a team-only room (fewer asks §8.1)', () => {
   it('keeps a draft whose chat took this room’s words and read a page, in a shared space', async () => {
     // The drafting chat's turn started on this room's own words (§8.2.1), then read a page.
     const chat = 'bo-community-chat';
-    setOwnRoomReplyCheck({
-      allow: allowOwnRoomReply,
-      wouldAllow: (sessionId, agentPath, roomId) =>
-        markNotFromRoom(sessionId, roomId, agentPath) === undefined,
-    });
+    setOwnRoomReplyCheck({ allow: allowOwnRoomReply, isOwnPost: () => false });
     noteRoomOwnWords('community-turn', room.id);
     noteRoomTurnWords(chat, true);
     await recordMarkedTurn(chat, {

@@ -24,6 +24,8 @@
     "instances/heartbeat.json": "InstanceHeartbeatResponseSchema",
     "instances/revoke.json": "InstanceRevokeResponseSchema",
     "instances/publish-credential.json": "PublishCredentialSchema",
+    "instances/analytics-forget.json": "InstanceAnalyticsForgetResponseSchema",
+    "instances/analytics-forget-not-linked.json": "InstanceAnalyticsForgetResponseSchema",
     "connections/catalog.json": "ConnectionCatalogResponseSchema",
     "connections/list.json": "ConnectionListResponseSchema",
     "connections/events-pull.json": "ConnectionEventPullResponseSchema",

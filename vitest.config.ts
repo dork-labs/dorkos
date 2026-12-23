@@ -135,6 +135,7 @@ export default defineConfig({
       'packages/memory',
       'packages/mesh',
       'packages/operating-skills',
+      'packages/pr-watch',
       'packages/relay',
       'packages/shared',
       'packages/skills',

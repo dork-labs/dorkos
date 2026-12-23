@@ -7,6 +7,7 @@ import { runtimeDisplayName } from '@dorkos/shared/agent-runtime';
 import type { PromptSource } from '@dorkos/shared/chat-messages';
 import type { ChatMessage, MessageAuthor } from '@/layers/shared/model';
 import { resolveAgentVisual } from '@/layers/shared/lib';
+import { wakeFromLine } from '@/layers/entities/session';
 import { isUnstampedChatMessage, UNKNOWN_CHAT_SENDER } from './unstamped-chat-message';
 
 /** Name for the human participant when the caller supplies none. */
@@ -117,7 +118,7 @@ export function resolveMessageAuthor(
   message: ChatMessage,
   ctx: MessageAuthorContext
 ): MessageAuthor {
-  if (isSystemMessage(message) || message._chatStop) {
+  if (isSystemMessage(message) || message._chatStop || message._wakeEnded) {
     return { kind: 'system', id: SYSTEM_AUTHOR_ID, displayName: SYSTEM_AUTHOR_NAME };
   }
 
@@ -210,6 +211,9 @@ function promptSourceName(source: PromptSource): string {
       return source.label ?? 'Connection';
     case 'external':
       return source.label ?? 'Outside DorkOS';
+    // A watcher's wake, matched by its fence's nonce (spec `one-wake-and-watchers` §8.4).
+    case 'wake':
+      return wakeFromLine(source.label ?? 'an app');
   }
 }
 

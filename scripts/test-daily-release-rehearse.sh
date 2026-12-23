@@ -53,8 +53,8 @@ case "$*" in
   *"/git/ref/heads/release/v"*) f=tip ;;
   *"/git/ref/tags/v"*) f=tagref ;;
   *"/git/tags/"*) f=tagobj ;;
-  *"/git/commits/"*) f=rcommit ;;
-  *"/compare/"*) f=compare ;;
+  *"/git/commits/"*) f=rcommit; [ -f "$FX/rcommit_${2##*/}" ] && f=rcommit_${2##*/} ;;
+  *"/compare/"*) f=compare; c=${2##*/compare/} && [ -f "$FX/compare_${c%%\?*}" ] && f=compare_${c%%\?*} ;;
   *"/contents/CHANGELOG.md"*) f=changelog ;;
   *"/releases/tags/"*) f=releasetag ;;
   *"/releases?"*) f=releases ;;
@@ -101,7 +101,7 @@ fx() {
   rm -f "$tmp/fx"/*
   echo "{\"object\":{\"sha\":\"$B\"}}" >"$tmp/fx/tip"
   echo "{\"object\":{\"type\":\"commit\",\"sha\":\"$B\"}}" >"$tmp/fx/tagref"
-  echo "{\"parents\":[{\"sha\":\"$A\"}]}" >"$tmp/fx/rcommit"
+  echo "{\"parents\":[{\"sha\":\"$A\"}],\"message\":\"chore(release): v0.142.0\"}" >"$tmp/fx/rcommit"
   echo "{\"ahead_by\":1,\"merge_base_commit\":{\"sha\":\"$A\"}}" >"$tmp/fx/compare"
   echo '[]' >"$tmp/fx/releases"
   echo '{"draft":false,"published_at":"2026-11-24T16:00:00Z","assets":[{"name":"DorkOS-0.142.0-arm64.dmg"}]}' >"$tmp/fx/releasetag"
@@ -197,6 +197,27 @@ fx
 echo "{\"ahead_by\":2,\"merge_base_commit\":{\"sha\":\"$A\"}}" >"$tmp/fx/compare"
 run
 check 'R two commits ahead of main: refuse before backmerge.ts' "1 0" "$rc $(count '\] node ' "$(cat "$LOG")")"
+# A pick of main above the release commit $B, the tag and tip at it (v0.159.0):
+# the replay steps down to $B as the live step does.
+D=dddddddddddddddddddddddddddddddddddddddd
+S1=1111111111111111111111111111111111111111
+fx
+echo "{\"object\":{\"sha\":\"$D\"}}" >"$tmp/fx/tip"
+echo "{\"object\":{\"type\":\"commit\",\"sha\":\"$D\"}}" >"$tmp/fx/tagref"
+jq -cn --arg b "$B" --arg s "$S1" '{parents: [{sha: $b}], message: "fix: a thing (#5994)\n\n(cherry picked from commit \($s))"}' >"$tmp/fx/rcommit_$D"
+echo '{"status":"ahead"}' >"$tmp/fx/compare_$S1...$C"
+run
+check 'a pick above the release commit: backmerge.ts plans the release commit' "yes" \
+  "$(grep -qF -- "--base $C --release $B " "$LOG" && echo yes || echo no)"
+fx
+echo "{\"object\":{\"sha\":\"$D\"}}" >"$tmp/fx/tip"
+echo "{\"object\":{\"type\":\"commit\",\"sha\":\"$D\"}}" >"$tmp/fx/tagref"
+jq -cn --arg b "$B" --arg s "$S1" '{parents: [{sha: $b}], message: "fix: a thing (#5994)\n\n(cherry picked from commit \($s))"}' >"$tmp/fx/rcommit_$D"
+echo '{"status":"diverged"}' >"$tmp/fx/compare_$S1...$C"
+run
+check 'a pick above whose source is not on main: refuse before backmerge.ts' \
+  "1 0 | BACKMERGE v0.142.0 | REFUSED: ${D:0:12} above the release commit is a cherry-pick of ${S1:0:12}, which is not on main at ${C:0:12} |" \
+  "$rc $(count '\] node ' "$(cat "$LOG")") $(row BACKMERGE)"
 fx
 printf '%s\n' '## [0.142.0]' '' '- Thanks @stranger' '' '## [0.141.0]' >"$tmp/fx/changelog"
 run

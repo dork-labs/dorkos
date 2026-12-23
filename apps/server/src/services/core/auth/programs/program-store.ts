@@ -5,8 +5,7 @@
  * The key's name, state and dates live in Better Auth's `apikey` table; the
  * level, the switch and the reach in `program_callers`, whose one writer is
  * this module. A key with no row reads as the lowest level, untrusted, with its
- * own conversations only. The seeded legacy MCP key is a peer, never a program,
- * so it is never listed, changed or revoked here.
+ * own conversations only.
  *
  * Every read is scoped to one owner: a key another account owns reads exactly
  * as a key that does not exist.
@@ -18,17 +17,7 @@ import {
   type ProgramLevel,
   type ProgramReach,
 } from '@dorkos/shared/program-schemas';
-import {
-  and,
-  apikey,
-  credentialMarks,
-  eq,
-  inArray,
-  isNull,
-  programCallers,
-  sql,
-  type Db,
-} from '@dorkos/db';
+import { and, apikey, eq, inArray, programCallers, sql, type Db } from '@dorkos/db';
 
 /** One program as stored, before anything decides what the caller sees. */
 export interface StoredProgram {
@@ -81,7 +70,7 @@ function levelOf(json: string | null): ProgramLevel | null {
   }
 }
 
-/** The owner's keys with their rows, the legacy MCP key left out. */
+/** The owner's keys with their rows. */
 function selectPrograms(db: Db) {
   return db
     .select({
@@ -97,8 +86,7 @@ function selectPrograms(db: Db) {
       carriedOver: programCallers.carriedOver,
     })
     .from(apikey)
-    .leftJoin(programCallers, eq(programCallers.keyId, apikey.id))
-    .leftJoin(credentialMarks, eq(credentialMarks.keyId, apikey.id));
+    .leftJoin(programCallers, eq(programCallers.keyId, apikey.id));
 }
 
 type ProgramRow = Awaited<ReturnType<ReturnType<typeof selectPrograms>['all']>>[number];
@@ -125,15 +113,12 @@ function toStored(row: ProgramRow): StoredProgram {
  * @param ownerId - The owner's account id.
  */
 export function listPrograms(db: Db, ownerId: string): StoredProgram[] {
-  return selectPrograms(db)
-    .where(and(eq(apikey.referenceId, ownerId), isNull(credentialMarks.keyId)))
-    .all()
-    .map(toStored);
+  return selectPrograms(db).where(eq(apikey.referenceId, ownerId)).all().map(toStored);
 }
 
 /**
  * One of the owner's programs, or `undefined` for a key that does not exist,
- * belongs to another account or is the legacy MCP key: the three read alike.
+ * or belongs to another account: the two read alike.
  *
  * @param db - The server's database.
  * @param ownerId - The owner's account id.
@@ -141,9 +126,7 @@ export function listPrograms(db: Db, ownerId: string): StoredProgram[] {
  */
 export function getProgram(db: Db, ownerId: string, programId: string): StoredProgram | undefined {
   const row = selectPrograms(db)
-    .where(
-      and(eq(apikey.id, programId), eq(apikey.referenceId, ownerId), isNull(credentialMarks.keyId))
-    )
+    .where(and(eq(apikey.id, programId), eq(apikey.referenceId, ownerId)))
     .get();
   return row ? toStored(row) : undefined;
 }
@@ -234,13 +217,7 @@ export function carriedOverPrograms(
   ownerId: string
 ): { programId: string; name: string }[] {
   return selectPrograms(db)
-    .where(
-      and(
-        eq(programCallers.carriedOver, true),
-        eq(apikey.referenceId, ownerId),
-        isNull(credentialMarks.keyId)
-      )
-    )
+    .where(and(eq(programCallers.carriedOver, true), eq(apikey.referenceId, ownerId)))
     .all()
     .sort(
       (a, b) =>
@@ -271,7 +248,7 @@ export function programNamesOf(db: Db, keyIds: readonly string[]): Map<string, s
 
 /**
  * The programs among these whose keys still work: known, turned on, not
- * expired, and not the seeded legacy MCP key (a peer, never a program). What
+ * expired. What
  * keeps a program's claims alive (DOR-5463): a key that fails this has its
  * claims ended.
  *
@@ -288,8 +265,7 @@ export function liveProgramIds(
   const rows = db
     .select({ id: apikey.id, enabled: apikey.enabled, expiresAt: apikey.expiresAt })
     .from(apikey)
-    .leftJoin(credentialMarks, eq(credentialMarks.keyId, apikey.id))
-    .where(and(inArray(apikey.id, [...keyIds]), isNull(credentialMarks.keyId)))
+    .where(inArray(apikey.id, [...keyIds]))
     .all();
   return new Set(
     rows

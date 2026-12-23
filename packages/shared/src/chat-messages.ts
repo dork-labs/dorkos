@@ -303,10 +303,12 @@ export const PromptSourceSchema = z
   .object({
     /**
      * `schedule` and `heartbeat` are DorkOS itself; `agent` and `external` are
-     * machines reaching in over Relay; `channel` is a person on a connection.
+     * machines reaching in over Relay; `channel` is a person on a connection;
+     * `wake` is a watcher (a mini app) waking the chat that asked it, matched
+     * by its fence's nonce to a fire of this chat (spec `one-wake-and-watchers` §8.4).
      */
-    kind: z.enum(['schedule', 'heartbeat', 'agent', 'external', 'channel']),
-    /** The schedule's name, or who sent it, when that is known. */
+    kind: z.enum(['schedule', 'heartbeat', 'agent', 'external', 'channel', 'wake']),
+    /** The schedule's name, or who sent it (a wake's mini app), when that is known. */
     label: z.string().optional(),
   })
   .openapi('PromptSource');

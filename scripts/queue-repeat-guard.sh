@@ -3,11 +3,11 @@
 # current head has already failed the same check twice in the queue is taken
 # back out the moment it is queued again, whoever queued it.
 #
-# Why this exists: merge-tail already refuses to re-arm such a pull request
-# (scripts/should-arm-automerge.sh, `SKIP repeat-queue-failure`), but merge-tail
-# is not the only hand that arms. Agents arm their own PRs with
-# `gh pr merge --auto`, and on a green PR that enqueues at once, past every
-# merge-tail rule. Measured over 2026-10-16..10-30: 85 failed-checks ejections,
+# Why this exists: merge-tail (retired, DOR-5124) refused to queue such a pull
+# request again (scripts/should-arm-automerge.sh, `SKIP repeat-queue-failure`),
+# but only when it did the queueing. `gh pr merge --auto` on a green PR
+# enqueues at once, past every merge-tail rule. Measured over
+# 2026-10-16..10-30: 85 failed-checks ejections,
 # 7 of them a third or later try of an unchanged head (#3104 alone was queued
 # five times on one commit on 10-20, each try within a minute of the last
 # ejection). Every one of those builds was red, and so was each build stacked
@@ -16,10 +16,10 @@
 # changelog-fragment-check finishes, so it sees every entry, and this script is
 # the decision it makes.
 #
-# The rule is the one merge-tail uses, read from the same jq definition
-# (`should-arm-automerge.sh --repeat-failure`), so the two cannot disagree about
-# what a repeat is. Where they differ is the default: merge-tail ARMS only on
-# proof, while this DEQUEUES only on proof. An unreadable payload or unknown
+# The rule is the one merge-tail used, read from the same jq definition
+# (`should-arm-automerge.sh --repeat-failure`), so there is one definition of
+# a repeat. The default is the cautious one: this DEQUEUES only on
+# proof. An unreadable payload or unknown
 # history keeps the entry, because taking a pull request out of the queue on a
 # guess is the more expensive mistake.
 #

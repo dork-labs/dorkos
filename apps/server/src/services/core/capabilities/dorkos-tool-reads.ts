@@ -42,6 +42,7 @@ import { MESH_READS } from './declarations/mesh-reads.js';
 import { OUTSIDE_READS } from './declarations/outside-reads.js';
 import { PAGE_READS } from './declarations/page-reads.js';
 import { PERSON_READS } from './declarations/person-reads.js';
+import { RELAY_READS } from './declarations/relay-reads.js';
 import { PERSON_TOOL_READS } from './declarations/person-tool-reads.js';
 import { SYSTEM_READS } from './declarations/system-reads.js';
 import { ACCOUNT_READS } from './declarations/account-reads.js';
@@ -324,27 +325,12 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'extensions.restart': 'local',
   // Which mini app ids a folder change loaded and put away (DOR-4978).
   'extensions.follow_folder': 'local',
-  // The chat-connection setup reads (DOR-4978): settings with secrets masked, statuses and
-  // routes, as `relay_list_adapters` reads them.
-  'relay.list_connections': 'local',
-  'relay.get_connection': 'local',
-  'relay.list_chat_routes': 'local',
-  // Removing a connection answers `{ ok }` only (DOR-4978, R6).
-  'relay.remove_connection': 'local',
-  // Changing and widening a chat route answer the route as stored (A1 ruling R6), as
-  // `relay.get_chat_route` reads it.
-  'relay.update_binding': 'local',
-  'relay.widen_binding': 'local',
-  'relay.get_chat_route': 'local',
-  // The claim feed (DOR-4978): ids, counts and names the platform gave, never a message body.
-  'relay.list_unclaimed_chats': 'local',
-  'relay.ignore_unclaimed_chat': 'local',
-  'relay.block_unclaimed_chat': 'local',
-  'relay.leave_unclaimed_chat': 'local',
-  // Where network access stands (DOR-4978): this computer's own setting and addresses.
+  // Relay's doors on `/api/relay` (DOR-4978): `declarations/relay-reads.ts`.
+  ...RELAY_READS,
+  // Network and remote access, and withdrawing the second (DOR-4978): this computer's own settings.
   'lan-access.status': 'local',
-  // Where remote access stands (DOR-4978): this computer's own setting and address.
   'remote-access.report': 'local',
+  'remote-access.withdraw': 'local',
   // The Inbox (DOR-4978): an agent reads it empty, and is refused its read state and the push
   // devices; each answers counts and device rows only.
   'notifications.list': 'local',
@@ -518,6 +504,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // A chat's runtime id and its stored settings: DorkOS's own values, never a chat's words (DOR-4978).
   'sessions.get_runtime_type': 'local',
   'sessions.get_settings': 'local',
+  // How a chat got past its usage limits: account and model ids, windows and times (DOR-4978).
+  'sessions.get_limit_history': 'local',
   // A task's stop answers a receipt only.
   'sessions.stop_task': 'local',
   // A window's reads and report (DOR-4978): day counts, a list of prompts an agent reads empty,

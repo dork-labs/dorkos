@@ -140,6 +140,11 @@ export const cliEnvDocs = {
     description: 'Set by DorkOS for an agent: says which agent a CLI command comes from.',
     secret: true,
   },
+  DORKOS_SESSION_ID: {
+    description:
+      "Set by DorkOS in an agent's shell: the chat its turn runs in. Settings changes made there are the agent's.",
+    secret: false,
+  },
   DO_NOT_TRACK: {
     description: 'The common do-not-track switch. When on, DorkOS sends no telemetry at all.',
     secret: false,

@@ -198,6 +198,7 @@ const PAGES_REFUSED: RefusedGroup = [
     'DELETE /api/pages/:pageId',
     'POST /api/pages/:pageId/password',
     'POST /api/pages/:pageId/shared-link',
+    'POST /api/pages/:pageId/list-entries',
     'POST /api/pages/:pageId/new-password',
     'POST /api/pages/:pageId/unshare',
   ],
@@ -223,6 +224,21 @@ const MEMORY_TIDY_REFUSED: RefusedGroup = [
     'POST /api/agents/:agentId/memory-tidy/restores',
     'POST /api/agents/:agentId/memory-tidy/mode',
   ],
+];
+
+/**
+ * Stopping a watch (DOR-3563): a person's at the home, as stopping a chat or a task is. An agent
+ * stops its own chat's watches with `wakes_cancel`, on the in-session server.
+ */
+const WAKES_REFUSED: RefusedGroup = [
+  'stopping a watch over HTTP is a person’s; an agent stops its own chat’s with wakes_cancel',
+  ['DELETE /api/wakes/:registrationId'],
+];
+
+/** The watch test controls (DOR-3563), mounted only on a test server. */
+const TEST_WAKES_REFUSED: RefusedGroup = [
+  'test-mode watch controls, never an agent’s',
+  ['POST /api/test/wakes/watch', 'POST /api/test/wakes/fire', 'POST /api/test/wakes/expire'],
 ];
 
 /** The groups above, in the census's refused list. */
@@ -261,4 +277,6 @@ export const MOVED_REFUSED: readonly RefusedGroup[] = [
   PAGES_REFUSED,
   PUBLISHING_KEY_REFUSED,
   MEMORY_TIDY_REFUSED,
+  WAKES_REFUSED,
+  TEST_WAKES_REFUSED,
 ];

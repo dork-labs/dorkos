@@ -15,7 +15,6 @@ import { RuntimeRegistry } from '../../../../core/runtime-registry.js';
  * the thing under test IS the wiring. A test that drove the pump directly would
  * pass with `sendMessage` still hard-wired to `executeSdkQuery`.
  */
-import { renderContextEntry } from '../../messaging/context-builder.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import nodePath from 'node:path';
@@ -168,12 +167,10 @@ vi.mock('../../../../core/agent-identity/index.js', async () => ({
 }));
 // One warm process at a time, so warming a second session reclaims the first's
 // pump through the registry WITHOUT telling PersistentDispatch — the stale-bundle
-// case a steer must survive without throwing (task 4.1 finding 2). Every other
-// SESSIONS value is preserved, except that a full ceiling answers at once
-// rather than waiting for a slot (DOR-3012; that wait has its own suite).
+// case a steer must survive without throwing (task 4.1 finding 2).
 vi.mock('../slot-wait/warm-ceiling-size.js', () => ({ resolveMaxWarmSessions: () => 1 }));
-// How long a turn waits for a warm slot. Zero answers a full pool at once; a
-// case that needs the wait itself (DOR-4552) sets it and puts it back.
+// How long a turn waits for a warm slot. Zero answers a full pool at once (the wait has
+// its own suite, DOR-3012); a case that needs it (DOR-4552, DOR-4724) sets it and resets it.
 const slotWait = vi.hoisted(() => ({ ms: 0 }));
 vi.mock('../../../../../config/constants.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../../../config/constants.js')>();
@@ -193,7 +190,7 @@ vi.mock('../../../../../config/constants.js', async (importOriginal) => {
 
 import { query } from '@anthropic-ai/claude-agent-sdk';
 import { buildClaudeAgentSdkPluginsArray } from '../../messaging/plugin-activation.js';
-import { buildSystemPromptAppend } from '../../messaging/context-builder.js';
+import { buildSystemPromptAppend, renderContextEntry } from '../../messaging/context-builder.js';
 import { AUTO_DOWNGRADE_STATUS } from '../../messaging/permission-mode-guard.js';
 import { TURN_NOT_STARTED_CODE } from '@dorkos/shared/constants';
 import { extensionSkillPluginRoots } from '../../../../core/skills-ledger/skill-plugin-roots.js';
@@ -213,6 +210,7 @@ import { logger } from '../../../../../lib/logger.js';
 import { ClaudeCodeRuntime } from '../../claude-code-runtime.js';
 import { LIVE_SETTING_ACK_TIMEOUT_MS } from '../bounded-control.js';
 import { firstModelResponseCases } from './first-model-response.cases.js';
+import { slotWaitEvictionCases } from './slot-wait-eviction.cases.js';
 import { FakeCli, resultMessage, type FakeCliProcess } from './fake-persistent-cli.js';
 import { recordToolSurface } from '../../mcp-tools/tool-surface.js';
 import { BackgroundWorkLedger } from '../../messaging/background-work-ledger.js';
@@ -294,14 +292,14 @@ afterEach(() => {
   settingsDb = undefined;
 });
 
-firstModelResponseCases(
-  () => ({ cli, db: settingsDb!, runtime, cwd: CWD }),
-  (enabled) => {
-    optIn.persistentSession = enabled;
-  },
-  nextSession,
-  turn
-);
+for (const cases of [firstModelResponseCases, slotWaitEvictionCases]) {
+  cases(
+    () => ({ cli, db: settingsDb!, runtime, cwd: CWD, slotWait }),
+    (enabled) => (optIn.persistentSession = enabled),
+    nextSession,
+    turn
+  );
+}
 
 describe('the opt-in decides which path a message takes', () => {
   it('L-14: leaves a session that is already warm on the pump when the setting goes off', async () => {

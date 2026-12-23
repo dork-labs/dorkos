@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildConversations } from '../relay.js';
+import { buildConversations } from '../../services/relay/bus-doors/relay-exchanges.js';
 import type { SubjectLabel } from '../../services/relay/subject-resolver.js';
 
 // === Helpers ===

@@ -6,7 +6,7 @@
  * and session gate (task 1.2), then `honoMcpAuth('mcp')`. Covers both
  * `config.auth.enabled` modes, the login-off read-only carve-out, the helpful
  * 401 body, and every credential acceptor (env override, per-user key, revoked
- * key, legacy compat key, and the per-instance local token).
+ * key, and the per-instance local token), and the old shared key opening nothing.
  *
  * The local-token module is mocked to a known value/path so the acceptor and the
  * 401 body are deterministic; everything else (auth, session gate, the middleware
@@ -118,12 +118,13 @@ function setAuthEnabled(enabled: boolean): void {
   configManager.set('auth', { enabled });
 }
 
-function setLegacyKey(value: string | null): void {
+/** The `mcp` section, with the old shared key left in it when `value` is set (a file not yet migrated). */
+function setLeftoverKey(value: string | null): void {
   configManager.set('mcp', {
     enabled: true,
-    apiKey: value,
+    ...(value ? { apiKey: value } : {}),
     rateLimit: { enabled: true, maxPerWindow: 60, windowSecs: 60 },
-  });
+  } as never);
 }
 
 describe('honoMcpAuth — /mcp end-to-end (integration)', () => {
@@ -165,7 +166,7 @@ describe('honoMcpAuth — /mcp end-to-end (integration)', () => {
   afterEach(() => {
     // Reset the shared runtime knobs each test toggles.
     setAuthEnabled(false);
-    setLegacyKey(null);
+    setLeftoverKey(null);
     configManager.set('connectors', { rawMcpServers: [] });
     (env as { MCP_API_KEY: string | undefined }).MCP_API_KEY = undefined;
   });
@@ -302,12 +303,12 @@ describe('honoMcpAuth — /mcp end-to-end (integration)', () => {
       expect((res.body as { error: { code: number } }).error.code).toBe(-32001);
     });
 
-    it('accepts a not-yet-seeded legacy config key on a mutating call (compat window)', async () => {
-      setLegacyKey('dork_mcp_legacy_compat');
+    it('401s the old shared key still left in config.json (DOR-5614)', async () => {
+      setLeftoverKey('dork_mcp_legacy_compat');
       const res = await postMcp(server, { auth: 'Bearer dork_mcp_legacy_compat' }).send(
         MUTATING_CALL
       );
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(401);
     });
 
     it('looks no key up for a local-token request, but does for a real one, and logs no reason', async () => {

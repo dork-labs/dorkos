@@ -87,6 +87,13 @@ for path in \
   apps/server/src/services/core/capabilities/marked-turn-holds.ts \
   apps/server/src/services/core/turn-power/marks-from.ts \
   apps/server/src/services/core/turn-power/mark-record/own-room-words.ts \
+  apps/server/src/services/core/turn-power/live-outsider-turns.ts \
+  apps/server/src/services/core/turn-power/outside-words.ts \
+  apps/server/src/services/core/turn-power/turn-start-marks.ts \
+  apps/server/src/services/rooms/room-trigger/run-turn.ts \
+  apps/server/src/services/rooms/room-turn-runner.ts \
+  apps/server/src/services/rooms/messages/room-entry-writer.ts \
+  packages/db/src/schema/session/session-own-room.ts \
   pnpm-lock.yaml \
   pnpm-workspace.yaml \
   scripts/sweep-ephemeral-docker.sh \

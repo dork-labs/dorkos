@@ -38,7 +38,6 @@ role.value = 'hub';
 
 const { initAuth, verifyRequestAuth } = await import('../../auth/index.js');
 const config = await import('../../config-manager.js');
-const { seedLegacyMcpApiKey } = await import('../../auth/seed-legacy-mcp-key.js');
 const live = await import('../../auth/sessions/live-connections.js');
 const runner = await import('../hub-assignment-runner.js');
 const serving = await import('../hub-serving.js');
@@ -202,16 +201,6 @@ describe('after a hub signs everyone out, an old credential is refused', () => {
     expect(await gate({ authorization: `Bearer ${key}` })).toBeNull();
   });
 
-  it('the seeded legacy MCP key, which the programs list never revokes', async () => {
-    const legacy = `dork_mcp_${randomBytes(24).toString('hex')}`;
-    // Read through the module: the manager is made in `beforeAll`.
-    config.configManager.set('mcp', { ...config.configManager.get('mcp'), apiKey: legacy });
-    await seedLegacyMcpApiKey(db);
-    expect(await gate({ authorization: `Bearer ${legacy}` })).not.toBeNull();
-    await apply();
-    expect(await gate({ authorization: `Bearer ${legacy}` })).toBeNull();
-  });
-
   it('a computer`s relay secret: one linked before the exposure must re-key, a later one is forgotten', async () => {
     const before = await link('mac-before');
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -261,15 +250,6 @@ describe('after a hub signs everyone out, an old credential is refused', () => {
     ).rejects.toThrow(store.LinkCodeVoidedError);
     expect(store.readLinkedComputers(home)).toEqual([]);
   });
-
-  it('the key from before per-user keys, if still in the settings file', async () => {
-    config.configManager.set('mcp', {
-      ...config.configManager.get('mcp'),
-      apiKey: `dork_mcp_${randomBytes(24).toString('hex')}`,
-    });
-    await apply();
-    expect(config.configManager.get('mcp')?.apiKey ?? null).toBeNull();
-  });
 });
 
 describe('what a sign-out records', () => {
@@ -306,7 +286,6 @@ describe('a failure at any step', () => {
   };
   it.each([
     ['listSecrets', { listSecrets: async () => boom() }],
-    ['clearKeptCredentials', { clearKeptCredentials: boom }],
     ['endRelaySecrets', { endRelaySecrets: async () => boom() }],
     ['closeComputer', { closeComputer: boom }],
     ['voidLinkCodes', { voidLinkCodes: boom }],
