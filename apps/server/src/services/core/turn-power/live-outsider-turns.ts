@@ -296,7 +296,7 @@ export function sourceIdentity(source: ReadMarkSource): string {
 /**
  * Chat (by its first id) → when the first source entered its ever-read set, this process, for a
  * chat whose set was known empty until then. Anything a chat wrote after it may hold those words
- * (`cleared/cleared-spin-offs.ts`). A chat whose set opened unknown has no time: what it read before is lost.
+ * (`chat-outside-words.ts`, `clearedReadOwed`). A chat whose set opened unknown has no time: what it read before is lost.
  */
 const firstOutsideAt = new Map<string, number>();
 

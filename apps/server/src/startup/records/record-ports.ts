@@ -35,6 +35,7 @@ import { writeTurnMemoryContext } from './memory-context-port.js';
 import {
   chatHoldsOutsideText,
   chatReadSources,
+  clearedReadOwed,
   sendingChatHolds,
 } from '../../services/core/turn-power/chat-outside-words.js';
 import {
@@ -45,7 +46,6 @@ import {
 import { outsideFileTests } from '../../services/runtimes/shared/tools/outside-file-places.js';
 import { outsideTextSourceOf } from '../../services/runtimes/shared/tools/outside-text-source.js';
 import { setClearedReadOwed } from '../../services/runtimes/shared/tools/cleared-file-reads.js';
-import { clearedReadOwed } from '../../services/core/turn-power/cleared/cleared-spin-offs.js';
 import { writeMarkOutcomeRow } from '../../services/record/audit/mark-outcome-rows.js';
 import {
   setMarkOutcomeSink,

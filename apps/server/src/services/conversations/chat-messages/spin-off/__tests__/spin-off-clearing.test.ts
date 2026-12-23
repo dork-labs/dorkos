@@ -12,13 +12,13 @@ import { withdrawOwnApproval } from '../../../../core/approvals/approval-withdra
 import { lastTurnLevelOf } from '../../../../core/turn-power/turn-levels.js';
 import { noteSpinOffLaunch } from '../../../../core/turn-power/mark-record/start-kind.js';
 import { noteRoomTurnWords } from '../../../../core/turn-power/outside-words.js';
-import { noteClearedSpinOff } from '../../../../core/turn-power/cleared/cleared-spin-offs.js';
+import { noteClearedSpinOff } from '../../../../core/turn-power/chat-outside-words.js';
 import {
   askToStartClean,
   launchBoundOf,
   spendStartClean,
+  describeSpinOffClearCapability,
   spinOffCardNote,
-  SPIN_OFF_CLEAR_ID,
   type SpinOffBinding,
 } from '../spin-off-clearing.js';
 import {
@@ -32,6 +32,7 @@ import {
   rows,
   setUp,
   startRowOf,
+  startServices,
   tearDown,
   turn,
   writeCards,
@@ -61,6 +62,7 @@ async function launch(
   const marked = boundFrom(launcher);
   const binding = bindingFor(launcher, brief ? { brief } : {});
   const asking = askToStartClean(
+    startServices,
     { caller: callerIn(launcher), marked, chat: child, binding },
     answer === 'none' ? 30 : 60_000
   );
@@ -76,7 +78,10 @@ async function launch(
   const cleared = outcome === 'cleared';
   // What the handler notes before the hand-over: the start's card, or the carried words.
   const messageId = fresh('run');
-  noteSpinOffLaunch(messageId, spinOffCardNote(held!, outcome!, { sessionId: child, ...ANA }));
+  noteSpinOffLaunch(
+    messageId,
+    spinOffCardNote(startServices, held!, outcome!, { sessionId: child, ...ANA })
+  );
   if (cleared) noteClearedSpinOff(child, launcher);
   else noteRoomTurnWords(child, true);
   await turn(child, {
@@ -93,7 +98,10 @@ describe('a spin-off from a marked chat', () => {
     const launcher = await markedLauncher();
     const brief = `Summarise this. ${'Every line matters. '.repeat(300)}The end.`;
     const { card } = await launch(launcher, 'no', {}, brief);
-    expect(card.capabilityId).toBe(SPIN_OFF_CLEAR_ID);
+    expect(describeSpinOffClearCapability(card.capabilityId)).toEqual({
+      title: card.capabilityTitle,
+      tier: 'act',
+    });
     expect(card.capabilityTitle).toBe('Start the new chat without the outside-text mark');
     expect(card.summary).toBe(
       'Allow, and the new chat starts unmarked, having read only this brief.'
@@ -163,7 +171,7 @@ describe('a spin-off from a marked chat', () => {
 describe('no card is raised', () => {
   /** Ask, and say whether a card stood. */
   async function asks(launcher: string, over: Record<string, unknown>, brief?: string) {
-    const held = await askToStartClean({
+    const held = await askToStartClean(startServices, {
       caller: callerIn(launcher, over),
       marked: (over.marked as ReturnType<typeof boundFrom>) ?? boundFrom(launcher),
       chat: fresh('child'),

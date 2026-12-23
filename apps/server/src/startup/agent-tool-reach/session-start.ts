@@ -30,12 +30,15 @@ import {
 } from '../../services/core/turn-power/turn-levels.js';
 import {
   chatReadOutsideWords,
+  chatReadSources,
+  noteClearedSpinOff,
   recordMarkRefused,
   sendingChatHolds,
 } from '../../services/core/turn-power/chat-outside-words.js';
+import { carriedSourceKey } from '../../services/core/turn-power/mark-record/mark-source.js';
+import { recordSpinOffClear } from '../../services/core/turn-power/mark-record/mark-outcomes.js';
 import { marksForTurn } from '../../services/core/turn-power/turn-marks.js';
 import { noteSpinOffLaunch } from '../../services/core/turn-power/mark-record/start-kind.js';
-import { noteClearedSpinOff } from '../../services/core/turn-power/cleared/cleared-spin-offs.js';
 import { isInsideRoomsDir } from '../../services/core/agent-identity/index.js';
 import {
   creditsModelRefusal,
@@ -67,6 +70,8 @@ export const startServices: StartServices = {
   marksForTurn: (...args) => marksForTurn(...args),
   noteSpinOffLaunch: (...args) => noteSpinOffLaunch(...args),
   noteClearedSpinOff: (...args) => noteClearedSpinOff(...args),
+  launcherSourceKeys: (chat) => [...new Set(chatReadSources(chat).map(carriedSourceKey))],
+  recordSpinOffClear: (...args) => recordSpinOffClear(...args),
   isInsideRoomsDir: (...args) => isInsideRoomsDir(...args),
   creditsModelRefusal: (...args) => creditsModelRefusal(...args),
   sessionRunsOnCredits: (...args) => sessionRunsOnCredits(...args),

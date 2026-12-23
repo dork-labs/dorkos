@@ -7,7 +7,7 @@
  * hosts, never what was read). A person's yes, answered through the approvals route's person bars
  * and nowhere else, clears the carried mark for the new chat: it starts unmarked, having read only
  * what the person saw. Its later reads of files the launcher changed still carry the launcher's
- * sources (`core/turn-power/cleared-spin-offs.ts`).
+ * sources (`core/turn-power/chat-outside-words.ts`, `clearedReadOwed`).
  *
  * - **Never a refusal.** A no, no answer within the hold (`CAPABILITY_APPROVAL_HOLD_CAP_MS`), a
  *   card taken back, or anything unknown starts the chat marked, exactly as before.
@@ -34,16 +34,12 @@ import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { CAPABILITY_APPROVAL_HOLD_CAP_MS } from '@dorkos/shared/constants';
 import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
 import type { ApprovalDecisionOutcome, ApprovalService } from '../../../core/approvals/index.js';
-import { chatReadSources } from '../../../core/turn-power/chat-outside-words.js';
-import { carriedSourceKey } from '../../../core/turn-power/mark-record/mark-source.js';
-import {
-  recordSpinOffClear,
-  type SpinOffClearOutcome,
-} from '../../../core/turn-power/mark-record/mark-outcomes.js';
+import type { SpinOffClearOutcome } from '../../../core/turn-power/mark-record/mark-outcomes.js';
+import type { StartServices } from './start-services.js';
 import type { SpinOffCardNote } from '../../../core/turn-power/mark-record/start-kind.js';
 
 /** The card's action id. Not a registered capability: only this module raises it. */
-export const SPIN_OFF_CLEAR_ID = 'chat.start_spin_off.clear_mark';
+const SPIN_OFF_CLEAR_ID = 'chat.start_spin_off.clear_mark';
 
 /** The card's title, which says what a yes does. */
 const CARD_TITLE = 'Start the new chat without the outside-text mark';
@@ -144,7 +140,7 @@ function shown(text: string): string {
  * @param seed - The starter's own background, or empty.
  * @param sources - The starter's sources, as keys and hosts.
  */
-export function spinOffClearDetail(
+function spinOffClearDetail(
   brief: string,
   seed: string,
   sources: readonly string[]
@@ -183,6 +179,7 @@ function mayAsk(
  * Raise the card for a marked launch and wait for a person, up to the in-session hold. `undefined`
  * when no card may be raised: the launch then starts marked, as before. Never throws.
  *
+ * @param services - Where the launcher's words came from.
  * @param start - The caller, the bound its launch carries, the new chat's id and the binding.
  * @param start.caller - The calling chat, from server-bound state.
  * @param start.marked - The bound the launch carries (`outsiderStartCeiling`).
@@ -191,6 +188,7 @@ function mayAsk(
  * @param capMs - How long to hold (tests); the in-session hold by default.
  */
 export async function askToStartClean(
+  services: Pick<StartServices, 'launcherSourceKeys'>,
   start: {
     caller: ClearCaller;
     marked: { permissionCeiling?: TurnPermissionCeiling; carriedMarks?: { outsider: true } };
@@ -203,7 +201,7 @@ export async function askToStartClean(
   const launcher = start.caller.chat?.sessionId;
   if (!approvals || !launcher || !mayAsk(start.caller, start.marked)) return undefined;
   try {
-    const sources = [...new Set(chatReadSources(launcher).map(carriedSourceKey))];
+    const sources = services.launcherSourceKeys(launcher);
     const detail = spinOffClearDetail(start.binding.brief, start.binding.seed, sources);
     if (detail === undefined) return undefined;
     const family = `spin-off-clear:${start.chat}`;
@@ -282,6 +280,7 @@ export function launchBoundOf(
  * cleared, and, once, the card's audit row linking the start's own row. A launch that never
  * starts writes that row with no link ({@link SpinOffCardNote.onStartRow} with none).
  *
+ * @param services - Where the card's row is written.
  * @param held - The card.
  * @param outcome - What it came to.
  * @param chat - The new chat, and its agent.
@@ -289,6 +288,7 @@ export function launchBoundOf(
  * @param chat.agentPath - Its agent.
  */
 export function spinOffCardNote(
+  services: Pick<StartServices, 'recordSpinOffClear'>,
   held: SpinOffClearHeld,
   outcome: SpinOffClearOutcome,
   chat: { sessionId: string; agentPath: string }
@@ -299,7 +299,7 @@ export function spinOffCardNote(
     onStartRow: (rowId) => {
       if (written) return;
       written = true;
-      recordSpinOffClear(chat, held.approvalId, outcome, rowId);
+      services.recordSpinOffClear(chat, held.approvalId, outcome, rowId);
     },
   };
 }

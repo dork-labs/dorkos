@@ -3,6 +3,7 @@ covers:
   - 'feat(turn-power): a spin-off a person cleared writes a spin-off-cleared start row, and its card one audit row'
   - "feat(turn-power): a cleared spin-off's read of a file its launcher changed carries the launcher's sources"
   - "feat(spin-off): a marked chat's spin-off asks a person once, and a yes starts it without the carried mark"
+  - "refactor(spin-off): the cleared state lives with the chat's outside words, and the card reads its launcher through the start's services"
 ---
 
 ### Added

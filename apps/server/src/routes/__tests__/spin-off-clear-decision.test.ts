@@ -27,6 +27,7 @@ import {
   fresh,
   markedLauncher,
   setUp,
+  startServices,
   tearDown,
   type ClearWorld,
 } from '../../services/conversations/chat-messages/spin-off/__tests__/spin-off-clearing.fixture.js';
@@ -67,7 +68,7 @@ describe('the card that starts a spin-off unmarked', () => {
   it('refuses an agent’s answer and keeps waiting; a person’s yes is what clears it', async () => {
     const launcher = await markedLauncher();
     const binding = bindingFor(launcher);
-    const asking = askToStartClean({
+    const asking = askToStartClean(startServices, {
       caller: callerIn(launcher),
       marked: boundFrom(launcher),
       chat: fresh('child'),

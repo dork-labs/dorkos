@@ -11,8 +11,8 @@
  * cannot be read, and a walk over its budget all count as a changed file. Reads that already
  * mark (`outside-text-tools.ts`) are checked as well, so their row names the launcher's sources.
  *
- * Which chats are cleared, and what they owe, is space-side state (`core/turn-power/cleared/
- * cleared-spin-offs.ts`), handed in at startup ({@link setClearedReadOwed}); unset, nothing here
+ * Which chats are cleared, and what they owe, is space-side state (`core/turn-power/
+ * chat-outside-words.ts`, `clearedReadOwed`), handed in at startup ({@link setClearedReadOwed}); unset, nothing here
  * marks, as no chat is cleared. `outside-text-tools.ts` puts the two together
  * (`clearedReadSources`), with the paths each call reads.
  *

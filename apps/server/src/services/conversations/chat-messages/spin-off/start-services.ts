@@ -17,7 +17,11 @@ export interface StartServices {
   /** Note a launch whose start only its launcher's mark marks, for its `start` row. */
   noteSpinOffLaunch: typeof import('../../../core/turn-power/mark-record/start-kind.js').noteSpinOffLaunch;
   /** Note a launch a person's yes cleared of its launcher's carried mark, for its file reads. */
-  noteClearedSpinOff: typeof import('../../../core/turn-power/cleared/cleared-spin-offs.js').noteClearedSpinOff;
+  noteClearedSpinOff: typeof import('../../../core/turn-power/chat-outside-words.js').noteClearedSpinOff;
+  /** Where a chat's words came from, as keys and hosts (never what was read), for a card. */
+  launcherSourceKeys: (chat: string) => string[];
+  /** Write the one audit row a spin-off's card leaves, once its start is known. */
+  recordSpinOffClear: typeof import('../../../core/turn-power/mark-record/mark-outcomes.js').recordSpinOffClear;
   isInsideRoomsDir: typeof import('../../../core/agent-identity/index.js').isInsideRoomsDir;
   creditsModelRefusal: typeof import('../../../core/cloud/credits-model-gate.js').creditsModelRefusal;
   sessionRunsOnCredits: typeof import('../../../core/cloud/credits-model-gate.js').sessionRunsOnCredits;

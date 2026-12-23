@@ -16,21 +16,22 @@ import { outsideTextHookMatcher } from '../../../../runtimes/claude-code/tool-ga
 import { outsideTextMarker } from '../../../../record/audit/outside-text-stream.js';
 import { setClearedReadOwed } from '../../../../runtimes/shared/tools/cleared-file-reads.js';
 import {
+  chatReadSources,
   clearedReadOwed,
   noteClearedSpinOff,
-} from '../../../../core/turn-power/cleared/cleared-spin-offs.js';
+} from '../../../../core/turn-power/chat-outside-words.js';
 import { openEverSources, readSourcesOf } from '../../../../core/turn-power/live-outsider-turns.js';
 import {
   lastTurnLevelOf,
   markRunningTurnOutsider,
 } from '../../../../core/turn-power/turn-levels.js';
-import { chatReadSources } from '../../../../core/turn-power/chat-outside-words.js';
 import { rowsHoldOf, senderCeilingJson } from '../../chat-message-ceiling.js';
 import {
   ANA,
   fresh,
   markedLauncher,
   PAGE,
+  PAGE_HOST,
   setUp,
   tearDown,
   turn,
@@ -74,7 +75,7 @@ async function claudeCall(child: string, toolName: string, toolInput: object): P
 
 /** Whether the child's running turn carries the launcher's page. */
 const carriesLauncher = (child: string) =>
-  readSourcesOf(child).some((source) => source.kind === 'web' && source.host === PAGE.host);
+  readSourcesOf(child).some((source) => source.kind === 'web' && source.host === PAGE_HOST);
 
 describe('a cleared spin-off’s file reads', () => {
   it('carry the launcher’s sources for a file it changed after reading outside text', async () => {
@@ -145,14 +146,14 @@ describe('a cleared spin-off', () => {
       { sessionId: launcher, agentPath: ANA.agentPath }
     );
     const read = rowsHoldOf([{ ceilingJson, fromAgentPath: ANA.agentPath, toSessionId: child }]);
-    expect(read).toEqual({ sources: [expect.objectContaining({ kind: 'web', host: PAGE.host })] });
+    expect(read).toEqual({ sources: [expect.objectContaining({ kind: 'web', host: PAGE_HOST })] });
   });
 
   it('takes the launcher’s sources when it reads the launcher’s chat', async () => {
     const launcher = await markedLauncher();
     await clearedChild(launcher);
     expect(chatReadSources(launcher)).toContainEqual(
-      expect.objectContaining({ kind: 'web', host: PAGE.host })
+      expect.objectContaining({ kind: 'web', host: PAGE_HOST })
     );
   });
 });

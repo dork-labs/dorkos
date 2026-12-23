@@ -198,7 +198,7 @@ function inputReadsOutsideText(
  * @param input - The call's input, as an object or its JSON text.
  * @param cwd - The turn's working folder, when known.
  */
-export function localReadTargetsOf(
+function localReadTargetsOf(
   runtime: string,
   toolName: string,
   input: unknown,

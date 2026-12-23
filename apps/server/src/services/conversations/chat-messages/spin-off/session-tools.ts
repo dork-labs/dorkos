@@ -174,7 +174,7 @@ function createSessionStartHandler(
     const reportBack = args.reportBack !== 'off' && (parentTakesMessages || parentIsRoomSeat);
     // A launch only its launcher's carried mark marks asks a person first, once, holding the call
     // while they read the brief: a yes starts it unmarked, anything else marked, as before.
-    const held = await askToStartClean({
+    const held = await askToStartClean(services, {
       caller,
       marked: markedCeiling,
       chat: sessionId,
@@ -333,7 +333,8 @@ function createSessionStartHandler(
       if (caller.assertCurrent) await caller.assertCurrent();
       // Its record names the start a spin-off when only its launcher's mark marks it, and a
       // cleared one when a person's yes cleared it.
-      if (held && outcome) card = spinOffCardNote(held, outcome, { sessionId, agentPath });
+      if (held && outcome)
+        card = spinOffCardNote(services, held, outcome, { sessionId, agentPath });
       if (card || markedCeiling.carriedMarks) services.noteSpinOffLaunch(messageId, card);
       answer = await startSpinOffTurn(
         {

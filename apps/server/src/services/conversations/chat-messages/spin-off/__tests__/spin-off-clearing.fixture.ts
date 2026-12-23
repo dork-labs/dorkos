@@ -17,7 +17,7 @@ import { resolveCallPermission } from '../../../../core/capabilities/permission-
 import { resetChosenTurns } from '../../../../core/turn-power/full-autonomy.js';
 import { resetLiveOutsiderTurns } from '../../../../core/turn-power/live-outsider-turns.js';
 import { resetCarriedSources } from '../../../../core/turn-power/carried-sources.js';
-import { resetClearedSpinOffs } from '../../../../core/turn-power/cleared/cleared-spin-offs.js';
+import { resetClearedSpinOffs } from '../../../../core/turn-power/chat-outside-words.js';
 import {
   markRunningTurnOutsider,
   recordTurnLevels,
@@ -37,6 +37,9 @@ import {
   registerTestHomes,
 } from '../../../../core/agent-identity/__tests__/agent-home-fixture.js';
 import { startServices } from '../../../../../startup/agent-tool-reach/session-start.js';
+
+/** The startup's own services, which the clearing reads through as `session_start` does. */
+export { startServices };
 import { outsiderStartCeiling } from '../facts.js';
 import {
   describeSpinOffClearCapability,
@@ -51,8 +54,11 @@ export const ANA = {
   createdAt: '2026-11-19T12:00:00Z',
 };
 
+/** Where the launcher read from: a page on a host no one trusts. */
+export const PAGE_HOST = 'news.example.com';
+
 /** What the launcher read: a page no one trusts. */
-export const PAGE: ReadMarkSource = { kind: 'web', host: 'news.example.com' };
+export const PAGE: ReadMarkSource = { kind: 'web', host: PAGE_HOST };
 
 let counter = 0;
 
