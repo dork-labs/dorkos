@@ -35,11 +35,11 @@ export const RETENTION: ReadonlyArray<readonly [what: string, howLong: string]> 
   ['An early-access request, and its note', 'Until you delete your account'],
   [
     'Billing records and the ledger',
-    '7 years, for tax, accounting and legal reasons. When you delete your account, the ledger stops naming you',
+    'At least 7 years, for tax, accounting and legal reasons. When you delete your account, the ledger stops naming you',
   ],
   [
     'Stripe’s messages about your payments',
-    'The personal details in them (name, email address, phone number, billing address except country and state, tax id, card brand and last four digits) are removed 90 days after each message arrives, once we have processed it. What is left is kept with the billing records, and deleted after 7 years unless it is about credits you still hold or a dispute that is still open',
+    'The personal details in them (name, email address, phone number, billing address except country and state, shipping address, tax id, card brand, last four digits and expiry date, the name on a card or bank account and bank details, links to invoices and receipts, and the IP address and browser used to set up a way to pay) are removed 90 days after each message arrives, once we have processed it. What is left is kept with the billing records, and deleted after 7 years unless it is about credits you still hold or a dispute that is still open',
   ],
   [
     'AI-model requests',
@@ -48,7 +48,7 @@ export const RETENTION: ReadonlyArray<readonly [what: string, howLong: string]> 
   ['Counts of requests without a valid key, by IP address', 'About an hour'],
   [
     'Community storage numbers',
-    'The samples: 13 months after the end of the month they were taken in; the latest one for a community stays while the community exists. The monthly totals a charge came from are billing records (7 years)',
+    'The samples: 13 months after the end of the month they were taken in; the latest one for a community stays while the community exists. The monthly totals a charge came from are billing records (at least 7 years)',
   ],
   [
     'Pages you publish, and who may open them',
@@ -81,10 +81,18 @@ export const RETENTION: ReadonlyArray<readonly [what: string, howLong: string]> 
     'Fraud and abuse signals',
     '1 year. Longer only while spending on the account is frozen, for example during a payment dispute',
   ],
-  ['Managed connection receipts', 'Until your account is deleted'],
   [
-    'Composio’s ids for a managed connection you deleted',
-    '30 days after Composio has deleted the connection',
+    'Managed connections, including ones you disconnected, and their receipts',
+    'Until your account is deleted',
+  ],
+  [
+    'What Spaces was allowed to receive when you signed in to a community',
+    'Until you delete your account',
+  ],
+  ['Records of each sign-in to a community', 'Until you delete your account'],
+  [
+    'The extra copy of Composio’s id we keep while Composio deletes a connection',
+    '30 days after Composio has deleted the connection. The connection’s own record keeps its id until your account is deleted (above)',
   ],
   [
     'Event text from a managed connection',

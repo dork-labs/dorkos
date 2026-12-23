@@ -36,6 +36,21 @@ describe('the privacy notice for DorkOS Cloud page', () => {
     expect(text).not.toContain('asks you to read');
   });
 
+  // Each line here was checked against what the service does. A wording change
+  // that drops one of them changes a promise, so it has to change this test too.
+  it('keeps the checked facts about billing, abuse signals and community sign-in', () => {
+    const { container } = render(<CloudPrivacyPage />);
+    const text = container.textContent ?? '';
+    expect(text).not.toContain('one-way code of a device or payment');
+    expect(text).not.toMatch(/ledger and billing records for 7 years/);
+    expect(text).toContain('keep the ledger and billing records for at least 7 years');
+    expect(text).toContain('on a first purchase we rely on your statement that you are');
+    expect(text).toContain('start a community or ask for early access');
+    expect(text).toContain('we keep its record, marked as disconnected, until you delete');
+    expect(text).toContain('Signing in to a community with your DorkOS account');
+    expect(text).toContain('is made only for Spaces and is not your account id');
+  });
+
   it('links only pages that exist on this site', () => {
     const { container } = render(<CloudPrivacyPage />);
     const hrefs = [...container.querySelectorAll('a')].map((a) => a.getAttribute('href'));
@@ -51,7 +66,7 @@ describe('the privacy notice for DorkOS Cloud page', () => {
   it('gives a period for every record in the retention table', () => {
     const { container } = render(<CloudPrivacyPage />);
     const rows = [...container.querySelectorAll('tbody tr')];
-    expect(rows).toHaveLength(29);
+    expect(rows).toHaveLength(31);
     for (const row of rows) {
       expect(row.querySelector('th')?.textContent?.trim()).toBeTruthy();
       expect(row.querySelector('td')?.textContent?.trim()).toBeTruthy();

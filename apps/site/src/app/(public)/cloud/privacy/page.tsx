@@ -17,7 +17,7 @@ const description =
   'What DorkOS Cloud keeps about you, why, for how long, who else handles it, and what you can do about it.';
 
 /** The date shown at the top; each version carries its own. Set to the publish day at merge. */
-const LAST_UPDATED = 'December 17, 2026';
+const LAST_UPDATED = 'December 23, 2026';
 
 export const metadata: Metadata = {
   title: 'Privacy notice for DorkOS Cloud',
@@ -157,11 +157,15 @@ export default function CloudPrivacyPage() {
               </li>
               <li>
                 <strong>Stripe handles your payment details.</strong> Your card number goes to
-                Stripe, not to us. When you pay, Stripe asks for your name and billing address, and
-                we check from it that you are in the United States. We keep Stripe’s ids for you,
-                and copies of the messages Stripe sends us about your payments. Those can include
-                your name, email address, billing address, tax id, your card’s brand and last four
-                digits, and the amounts.
+                Stripe, not to us. When you pay, Stripe asks for your name and billing address.
+                Before a purchase, we check that the billing address Stripe already holds for you,
+                if there is one, is in the United States; on a first purchase we rely on your
+                statement that you are. We keep Stripe’s ids for you, and copies of the messages
+                Stripe sends us about your payments. Those can include your name, email address,
+                phone number, billing and shipping address, tax id, your card’s brand, last four
+                digits and expiry date, the name on the card or bank account and your bank’s
+                details, links to your invoices and receipts, the amounts, and, when you set up a
+                way to pay, the IP address and browser you did it from.
               </li>
               <li>
                 <strong>Invitations.</strong> If you invite someone to your organization, we keep
@@ -212,7 +216,9 @@ export default function CloudPrivacyPage() {
               Composio’s id for the connection, and its status. If you ask for events, we keep the
               filter you set. Each time an agent uses a connection we keep a receipt: which agent,
               which action, when, and whether it worked.{' '}
-              <strong>We do not keep what the agent sent or what came back.</strong>
+              <strong>We do not keep what the agent sent or what came back.</strong> If you
+              disconnect a connection, we keep its record, marked as disconnected, until you delete
+              your account.
             </P>
             <P>
               If you ask for events from a connected app (for example, “tell my agent when an email
@@ -227,6 +233,19 @@ export default function CloudPrivacyPage() {
               For a community you run on Spaces, DorkOS Cloud keeps numbers and dates (how much
               storage, how many people and agents, when the last post was, any hold), never what
               anyone said in it.
+            </P>
+          </Sub>
+
+          <Sub title="Signing in to a community with your DorkOS account">
+            <P>
+              The first time you sign in to a community on Spaces with your DorkOS account, we show
+              you what Spaces will receive and ask you to allow it. If you allow it, we keep a
+              record of that and do not ask again. You cannot withdraw it on its own yet; it is
+              deleted with your account. Each time you sign in, we tell Spaces your name, your email
+              address, a link to your profile picture if you have one, that your email address is
+              confirmed, and an id for you that is made only for Spaces and is not your account id.
+              We do this only for a confirmed email address. Signing out of a community does not
+              sign you out of DorkOS Cloud.
             </P>
           </Sub>
 
@@ -269,19 +288,17 @@ export default function CloudPrivacyPage() {
             <P>
               To stop fraud and runaway spending, we keep counts about each account, such as how
               many payments have settled and how much it spent each day. When usage looks like
-              abuse, we record a signal with ids, counts and times, and sometimes a short one-way
-              code of a device or payment, so that two accounts run by the same person can be
-              matched. Never the content of a request.
+              abuse, we record a signal with ids, counts and times. Never the content of a request.
             </P>
           </Sub>
 
           <Sub title="What you told us about yourself">
             <P>
               <strong>Your statement that you are 18 or older and in the United States</strong>,
-              with the date and the version of the wording. We ask for it before you buy anything or
-              start a community. We do not record your IP address or browser with it. When you
-              delete your account, the statement is deleted with it; the log of what happened to
-              your account keeps only that you made one, and which wording.
+              with the date and the version of the wording. We ask for it before you buy anything,
+              start a community or ask for early access. We do not record your IP address or browser
+              with it. When you delete your account, the statement is deleted with it; the log of
+              what happened to your account keeps only that you made one, and which wording.
             </P>
           </Sub>
 
@@ -391,10 +408,9 @@ export default function CloudPrivacyPage() {
                   cards; Stripe keeps its invoices, as the law requires;
                 </li>
                 <li>
-                  keep the ledger and billing records for 7 years. The ledger stops naming you.
-                  Copies of Stripe’s messages about past payments carry the name and address they
-                  were sent with until those details are removed, 90 days after each message
-                  arrived;
+                  keep the ledger and billing records for at least 7 years. The ledger stops naming
+                  you. Copies of Stripe’s messages about past payments carry the details they were
+                  sent with until those details are removed, 90 days after each message arrived;
                 </li>
                 <li>keep the log of actions on your account, by id only, for 1 year.</li>
               </ul>
