@@ -81,7 +81,7 @@ export function setPageStampKeyAudit(
  *
  * @param stampKey - The 32-byte key.
  */
-export function pageStampKeyFingerprint(stampKey: Buffer): string {
+function pageStampKeyFingerprint(stampKey: Buffer): string {
   return createHmac('sha256', stampKey)
     .update('dorkos-page-stamp-key-fingerprint/v1')
     .digest('hex')

@@ -20,7 +20,7 @@ import type { SignedRulesCopy } from '@dorkos/shared/wire/rules';
 import { logger } from '../../../../lib/logger.js';
 
 /** The folder under the data folder that holds the copies. */
-export const RULES_COPIES_DIR = path.join('agent-computer', 'rules');
+const RULES_COPIES_DIR = path.join('agent-computer', 'rules');
 
 /** One file per run, written and deleted in order. Never read. */
 export class RulesDisk {

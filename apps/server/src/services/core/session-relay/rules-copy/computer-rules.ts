@@ -34,7 +34,7 @@ import {
 } from './rules-verifier.js';
 
 /** The most runs whose copies may wait for their `turn.start`. */
-export const RULES_PENDING_MAX = 64;
+const RULES_PENDING_MAX = 64;
 
 /** The most ended runs remembered, so a late put for one is refused. */
 const ENDED_REMEMBERED = 1_024;

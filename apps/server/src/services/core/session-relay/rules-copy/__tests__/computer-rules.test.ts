@@ -19,8 +19,8 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import type { RelayComputerFrame } from '@dorkos/shared/session-relay';
-import { ComputerRules, RULES_PENDING_MAX } from '../computer-rules.js';
-import { RULES_COPIES_DIR, RulesDisk } from '../rules-disk.js';
+import { ComputerRules } from '../computer-rules.js';
+import { RulesDisk } from '../rules-disk.js';
 import { COMPUTER, RUN, copyOf, homeKey, signed } from './rules-fixture.js';
 
 const home = homeKey();
@@ -79,7 +79,7 @@ describe('ComputerRules', () => {
 
   it('caps the pending set at 64 runs, and frees a place when a copy runs out', () => {
     const store = rules();
-    for (let n = 0; n < RULES_PENDING_MAX; n++) {
+    for (let n = 0; n < 64; n++) {
       const runId = runN(n);
       expect(store.put(signed(home.privateKey, copyOf({ runId, lifeMs: 1_000 }))).ok).toBe(true);
     }
@@ -212,7 +212,7 @@ describe('ComputerRules', () => {
     store.put(signed(home.privateKey, copyOf()));
     store.put(signed(home.privateKey, copyOf({ runId: OTHER_RUN })));
     await settle();
-    const folder = path.join(dorkHome, RULES_COPIES_DIR);
+    const folder = disk.folder;
     expect(readdirSync(folder).sort()).toEqual([`${RUN}.json`, `${OTHER_RUN}.json`].sort());
     expect(statSync(path.join(folder, `${RUN}.json`)).mode & 0o777).toBe(0o600);
     store.drop(RUN);
@@ -222,7 +222,7 @@ describe('ComputerRules', () => {
   });
 
   it('deletes every copy on disk at boot, unread: a planted one is never believed', () => {
-    const folder = path.join(dorkHome, RULES_COPIES_DIR);
+    const folder = disk.folder;
     mkdirSync(folder, { recursive: true });
     const planted = signed(home.privateKey, copyOf());
     writeFileSync(path.join(folder, `${RUN}.json`), JSON.stringify(planted));

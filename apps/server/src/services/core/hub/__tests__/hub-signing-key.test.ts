@@ -66,7 +66,7 @@ describe('the hub signing key', () => {
   it('does not exist until the hub first confirms', () => {
     expect(key.loadHubSigningKey(home)).toBe(false);
     expect(() => key.hubSigningPublicKey()).toThrow(/no signing key yet/);
-    expect(() => key.signWithHubKey(TRANSCRIPT)).toThrow(/no signing key yet/);
+    expect(() => key.signRelayTranscriptWithHubKey(TRANSCRIPT)).toThrow(/no signing key yet/);
   });
 
   it('is made once, as raw 32-byte base64url, and kept for this user only', () => {
@@ -84,7 +84,7 @@ describe('the hub signing key', () => {
 
   it('signs a relay transcript, and the signature checks against the public half', () => {
     const publicKey = key.ensureHubSigningKey(home)!;
-    const signature = key.signWithHubKey(TRANSCRIPT);
+    const signature = key.signRelayTranscriptWithHubKey(TRANSCRIPT);
     expect(signature).toHaveLength(64);
     expect(verifies(publicKey, TRANSCRIPT, signature)).toBe(true);
   });
@@ -95,9 +95,6 @@ describe('the hub signing key', () => {
       'dorkos-session-relay/v1\n',
       'dorkos-agent-rules/v1\n',
     ]);
-    expect(key.signWithHubKey(new TextEncoder().encode('dorkos-agent-rules/v1\n{}'))).toHaveLength(
-      64
-    );
     for (const text of [
       'hello',
       'dorkos-session-relay/v1',
@@ -107,7 +104,9 @@ describe('the hub signing key', () => {
       'dorkos-agent-rules/v\n{}',
       'x\ndorkos-session-relay/v1\n',
     ]) {
-      expect(() => key.signWithHubKey(new TextEncoder().encode(text)), text).toThrow(/label list/);
+      const data = new TextEncoder().encode(text);
+      expect(() => key.signRelayTranscriptWithHubKey(data), text).toThrow(/only/);
+      expect(() => key.signRulesCopyWithHubKey(data), text).toThrow(/only/);
     }
   });
 
@@ -130,7 +129,7 @@ describe('the hub signing key', () => {
     key.ensureHubSigningKey(home);
     role.value = 'computer';
     expect(() => key.hubSigningPublicKey()).toThrow(/Only a hub/);
-    expect(() => key.signWithHubKey(TRANSCRIPT)).toThrow(/Only a hub/);
+    expect(() => key.signRelayTranscriptWithHubKey(TRANSCRIPT)).toThrow(/Only a hub/);
   });
 
   it('never makes a key when it may not, and leaves no stray partial file', () => {
@@ -144,7 +143,7 @@ describe('the hub signing key', () => {
   it('signs nothing once the hub stops serving', () => {
     key.ensureHubSigningKey(home);
     serving.setHubServingState({ state: 'ended' });
-    expect(() => key.signWithHubKey(TRANSCRIPT)).toThrow(/does not serve/);
+    expect(() => key.signRelayTranscriptWithHubKey(TRANSCRIPT)).toThrow(/does not serve/);
     expect(() => key.hubSigningPublicKey()).toThrow(/does not serve/);
   });
 
