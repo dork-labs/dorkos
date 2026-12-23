@@ -512,7 +512,7 @@
       "tables": 0
     },
     "src/services/session/message-dispatcher/launch.ts": {
-      "space": 3,
+      "space": 2,
       "frontDoor": 0,
       "tables": 0
     },
