@@ -5,6 +5,7 @@
  *
  * @module services/runs/effects/handlers
  */
+import type { WakeViewDeps } from '../../wakes/wake-view.js';
 import type { EffectHandlers } from '../worker.js';
 import type { WakeStoreOptions } from '../../wakes/wake-store.js';
 import { notifyPersonHandler, type NotifyPersonDeps } from './notify-person.js';
@@ -17,7 +18,8 @@ import { roomOutboxHandlers } from './room-outboxes.js';
  */
 export type EffectHandlerDeps = NotifyPersonDeps &
   Pick<WakeChatDeps, 'chatExists' | 'roomForSession'> &
-  Pick<WakeStoreOptions, 'audit'>;
+  Pick<WakeStoreOptions, 'audit'> &
+  Partial<Pick<WakeViewDeps, 'appOf'>>;
 
 /**
  * Every handler the worker runs.

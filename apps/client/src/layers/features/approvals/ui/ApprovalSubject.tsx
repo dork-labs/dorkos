@@ -13,6 +13,7 @@ const KIND_LABEL: Record<ApprovalSubjectValue['kind'], string> = {
   room: 'Room',
   agent_request: 'Read request',
   page: 'Published page',
+  wake: 'Watch',
 };
 
 export interface ApprovalSubjectProps {

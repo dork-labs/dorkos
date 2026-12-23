@@ -12,7 +12,9 @@ export interface SubjectLabel {
   raw: string;
 }
 
-interface ResolverDeps {
+/** Where readable labels come from: a chat's folder, and an agent's manifest at its home. */
+export interface ResolverDeps {
+  /** Reads a chat's folder, or null when it can't be read. */
   getSession?: (sessionId: string) => Promise<{ cwd?: string } | null>;
   /** Reads an agent's manifest from its home — never from a session's cwd. */
   readManifest?: (home: AgentHome) => Promise<{ name?: string } | null>;
