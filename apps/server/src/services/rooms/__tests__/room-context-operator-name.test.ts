@@ -124,7 +124,7 @@ describe('the operator is named by their own name in an agent`s room context', (
     });
 
     const people = context.members.filter((m) => m.isPerson).map((m) => m.displayName);
-    expect(people.sort()).toEqual(['Dee', 'Dalton']);
+    expect(people.sort()).toEqual(['Dalton', 'Dee']);
     expect(context.pending.map((e) => e.authorDisplayName)).toEqual(
       expect.arrayContaining(['Dee', 'Dalton'])
     );
