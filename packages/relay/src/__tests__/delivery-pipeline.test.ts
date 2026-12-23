@@ -65,7 +65,6 @@ function createEnvelope(overrides?: Partial<RelayEnvelope>): RelayEnvelope {
 function createEndpoint(overrides?: Partial<EndpointInfo>): EndpointInfo {
   return {
     subject: 'relay.agent.test',
-    hash: 'hash-001',
     maildirPath: '/tmp/test/mailboxes/hash-001',
     registeredAt: '2026-02-24T00:00:00.000Z',
     ...overrides,
@@ -94,8 +93,8 @@ describe('DeliveryPipeline', () => {
 
       expect(result.delivered).toBe(true);
       expect(result.rejected).toBeUndefined();
-      expect(deps.maildirStore.deliver).toHaveBeenCalledWith(endpoint.hash, expect.any(Object));
-      expect(deps.circuitBreaker.recordSuccess).toHaveBeenCalledWith(endpoint.hash);
+      expect(deps.maildirStore.deliver).toHaveBeenCalledWith(endpoint.subject, expect.any(Object));
+      expect(deps.circuitBreaker.recordSuccess).toHaveBeenCalledWith(endpoint.subject);
       expect(deps.sqliteIndex.insertMessage).toHaveBeenCalled();
     });
 
@@ -129,7 +128,7 @@ describe('DeliveryPipeline', () => {
       const result = await pipeline.deliverToEndpoint(endpoint, envelope);
 
       expect(result.delivered).toBe(false);
-      expect(deps.circuitBreaker.recordFailure).toHaveBeenCalledWith(endpoint.hash);
+      expect(deps.circuitBreaker.recordFailure).toHaveBeenCalledWith(endpoint.subject);
     });
   });
 
@@ -146,12 +145,12 @@ describe('DeliveryPipeline', () => {
       const endpoint = createEndpoint();
       await pipeline.dispatchToSubscribers(endpoint, 'msg-001');
 
-      expect(deps.maildirStore.claim).toHaveBeenCalledWith(endpoint.hash, 'msg-001');
+      expect(deps.maildirStore.claim).toHaveBeenCalledWith(endpoint.subject, 'msg-001');
       expect(handler).toHaveBeenCalled();
-      expect(deps.maildirStore.complete).toHaveBeenCalledWith(endpoint.hash, 'msg-001');
+      expect(deps.maildirStore.complete).toHaveBeenCalledWith(endpoint.subject, 'msg-001');
       expect(deps.sqliteIndex.updateStatus).toHaveBeenCalledWith(
         'msg-001',
-        endpoint.hash,
+        endpoint.subject,
         'delivered'
       );
     });
@@ -168,13 +167,17 @@ describe('DeliveryPipeline', () => {
       const endpoint = createEndpoint();
       await pipeline.dispatchToSubscribers(endpoint, 'msg-001');
 
-      expect(deps.maildirStore.fail).toHaveBeenCalledWith(endpoint.hash, 'msg-001', 'handler boom');
+      expect(deps.maildirStore.fail).toHaveBeenCalledWith(
+        endpoint.subject,
+        'msg-001',
+        'handler boom'
+      );
       expect(deps.sqliteIndex.updateStatus).toHaveBeenCalledWith(
         'msg-001',
-        endpoint.hash,
+        endpoint.subject,
         'failed'
       );
-      expect(deps.circuitBreaker.recordFailure).toHaveBeenCalledWith(endpoint.hash);
+      expect(deps.circuitBreaker.recordFailure).toHaveBeenCalledWith(endpoint.subject);
     });
 
     it('does not flip status or ding the breaker when fail() reports the cur/ file already gone', async () => {

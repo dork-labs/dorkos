@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
 # QA's real-data gate, in one place (DOR-4389, DOR-4556, DOR-4568, DOR-4904). A pull request that
 # touches config, migration or upgrade-floor paths needs QA's `qa-real-data` label added after its
-# head, because QA runs the real-data upgrade gate at that exact head. Two callers use this file,
-# so the rule can't drift between them:
-#   - the local arm script, which reads it from main before every arm (its earlier local copy
-#     holds the identical rule until that switch is promoted);
-#   - scripts/arm-door.sh, which takes such a head back out of the merge queue when it went in
-#     without the label (#4096 on 2026-11-21 went in without the arm script and merged without it).
+# head, because QA runs the real-data upgrade gate at that exact head. Its callers are
+# scripts/arm-door.sh (pr-gates' decision code, which prints the label as a note) and
+# scripts/daily-sweep.sh, so the rule can't drift between them.
 #
 # Usage:
 #   qa-real-data.sh needs <labels-file> <files-file> <patches-file>

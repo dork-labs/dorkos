@@ -85,7 +85,8 @@ block gh pr create
 block gh pr new --title x --body y
 block gh pr -R dork-labs/dorkos create --title x --body y
 block gh -R dork-labs/dorkos pr create --title x
-block gh --repo=x/y pr create --title x
+block gh --repo=dork-labs/dorkos pr create --title x
+allow gh --repo=x/y pr create --title x
 block /opt/homebrew/bin/gh pr create --title x
 block GH_TOKEN=x gh pr create --title x
 block cd /tmp && gh pr create --title x
@@ -101,15 +102,15 @@ block echo 'gh pr create --title x' | bash
 # --- the REST create endpoint. ---
 block gh api repos/dork-labs/dorkos/pulls -X POST -f title=x -f head=b -f base=main
 block gh api -X POST repos/{owner}/{repo}/pulls -f title=x
-block gh api --method POST repos/o/r/pulls --input body.json
-block gh api --method=post /repos/o/r/pulls -f title=x
-block gh api -XPOST repos/o/r/pulls -f title=x
-block gh api repos/o/r/pulls -f title=x -f head=b -f base=main
-block gh api repos/o/r/pulls -F title=x
-block gh api repos/o/r/pulls --raw-field=title=x
-block gh api repos/o/r/pulls --input body.json
-block gh api repos/o/r/pulls -ftitle=x
-block gh api repos/o/r/pulls/ -f title=x
+block gh api --method POST repos/dork-labs/dorkos/pulls --input body.json
+block gh api --method=post /repos/dork-labs/dorkos/pulls -f title=x
+block gh api -XPOST repos/dork-labs/dorkos/pulls -f title=x
+block gh api repos/dork-labs/dorkos/pulls -f title=x -f head=b -f base=main
+block gh api repos/dork-labs/dorkos/pulls -F title=x
+block gh api repos/dork-labs/dorkos/pulls --raw-field=title=x
+block gh api repos/dork-labs/dorkos/pulls --input body.json
+block gh api repos/dork-labs/dorkos/pulls -ftitle=x
+block gh api repos/dork-labs/dorkos/pulls/ -f title=x
 # --- the GraphQL create mutation. ---
 block gh api graphql -f query='mutation { createPullRequest(input: {repositoryId: "R", baseRefName: "main", headRefName: "b", title: "x"}) { pullRequest { url } } }'
 # --- the supported road, and everything else gh pr does. ---
@@ -210,6 +211,58 @@ case_check 'a double-quoted substitution beside bash <script>' block \
 # shellcheck disable=SC2016 # the $( ) is text for the guard to read
 case_check 'a single-quoted substitution behind git rebase -x' block \
   "git rebase -x 'echo \$(gh pr create --title x)' main"
+
+# --- only dork-labs/dorkos is held to open-pr.sh; other repos keep their own road. ---
+# Real repositories, so the guard reads real remotes. /work/repo above has none,
+# which fails closed (treated as dorkos).
+dorkos_repo=$payload_dir/dorkos
+other_repo=$payload_dir/marketplace
+fork_repo=$payload_dir/fork
+git init -q "$dorkos_repo"
+git -C "$dorkos_repo" remote add origin git@github.com:dork-labs/dorkos.git
+git init -q "$other_repo"
+git -C "$other_repo" remote add origin https://github.com/dork-labs/marketplace.git
+git init -q "$fork_repo"
+git -C "$fork_repo" remote add origin git@github.com:someone/dorkos.git
+git -C "$fork_repo" remote add upstream https://github.com/dork-labs/dorkos
+
+# case_in <name> <expected> <payload cwd> <command>
+case_in() {
+  check "$1" "$2" "$(PR_CREATE_GUARD_FIXTURE_CWD=$3 verdict "$4")"
+}
+
+case_in 'no -R in a marketplace checkout' allow "$other_repo" 'gh pr create --title x --body-file b.md'
+case_in 'gh pr new in a marketplace checkout' allow "$other_repo" 'gh pr new --title x'
+case_in 'no -R in a dorkos checkout' block "$dorkos_repo" 'gh pr create --title x'
+case_in 'no -R where any remote is dorkos (set-default may pick it)' block "$fork_repo" 'gh pr create --title x'
+case_in '-R dorkos from a marketplace checkout' block "$other_repo" 'gh pr create -R dork-labs/dorkos --title x'
+case_in '-R marketplace from a dorkos checkout' allow "$dorkos_repo" 'gh pr create -R dork-labs/marketplace --title x'
+case_in '--repo= marketplace, before the subcommand' allow "$dorkos_repo" 'gh --repo=dork-labs/marketplace pr create --title x'
+case_in '-R dorkos in another case' block "$other_repo" 'gh pr create -R Dork-Labs/DorkOS --title x'
+case_in '-R dorkos with a host' block "$other_repo" 'gh pr create -R github.com/dork-labs/dorkos --title x'
+case_in '-R dorkos as a URL' block "$other_repo" 'gh pr create -R https://github.com/dork-labs/dorkos.git --title x'
+case_in '-R attached' block "$other_repo" 'gh pr create -Rdork-labs/dorkos --title x'
+# shellcheck disable=SC2016 # the $ is text for the guard to read
+case_in '-R it cannot read' block "$other_repo" 'gh pr create -R "$REPO" --title x'
+case_in '-R with no value' block "$other_repo" 'gh pr create --title x -R'
+case_in 'cd into a dorkos checkout first' block "$other_repo" "cd $dorkos_repo && gh pr create --title x"
+case_in 'cd into a marketplace checkout first' allow "$dorkos_repo" "cd $other_repo && gh pr create --title x"
+case_in 'a cd it cannot resolve' block "$other_repo" "cd \$D && gh pr create --title x"
+case_in 'sh -c in a marketplace checkout' allow "$other_repo" "sh -c 'gh pr create --title x'"
+case_in 'sh -c that cds into dorkos' block "$other_repo" "sh -c 'cd $dorkos_repo && gh pr create --title x'"
+# shellcheck disable=SC2016 # the $( ) is text for the guard to read
+case_in 'a substitution in a marketplace checkout' allow "$other_repo" 'url=$(gh pr create --title x) && echo "$url"'
+case_in 'GH_REPO marketplace in a dorkos checkout' allow "$dorkos_repo" 'GH_REPO=dork-labs/marketplace gh pr create --title x'
+case_in 'GH_REPO dorkos in a marketplace checkout' block "$other_repo" 'GH_REPO=dork-labs/dorkos gh pr create --title x'
+case_in 'env GH_REPO dorkos' block "$other_repo" 'env GH_REPO=dork-labs/dorkos gh pr create --title x'
+# shellcheck disable=SC2016 # the $ is text for the guard to read
+case_in 'GH_REPO it cannot read' block "$other_repo" 'export GH_REPO=$R; gh pr create --title x'
+case_in 'REST create on {owner}/{repo} in a marketplace checkout' allow "$other_repo" 'gh api -X POST repos/{owner}/{repo}/pulls -f title=x'
+case_in 'REST create on {owner}/{repo} in a dorkos checkout' block "$dorkos_repo" 'gh api -X POST repos/{owner}/{repo}/pulls -f title=x'
+case_in 'REST create naming marketplace' allow "$dorkos_repo" 'gh api repos/dork-labs/marketplace/pulls -f title=x'
+case_in 'REST create naming dorkos' block "$other_repo" 'gh api repos/Dork-Labs/dorkos/pulls -f title=x'
+case_in 'the GraphQL mutation stays refused anywhere' block "$other_repo" \
+  "gh api graphql -f query='mutation { createPullRequest(input: {repositoryId: \"R\", baseRefName: \"main\", headRefName: \"b\", title: \"x\"}) { pullRequest { url } } }'"
 
 # --- the refusal says what to run instead. ---
 message=$(PR_CREATE_GUARD_FIXTURE_COMMAND='gh pr create --title x' node -e '

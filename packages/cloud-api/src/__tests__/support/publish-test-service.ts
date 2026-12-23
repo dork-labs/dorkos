@@ -138,9 +138,10 @@ export function createPublishTestService(options: PublishTestServiceOptions) {
     const parsed = await body(req, api.PublishCommitRequestSchema);
     const digest = api.publishListDigest(upload.files, sha256);
     const held = store.blobsOf(key.accountId);
-    if (parsed.expectDigest !== digest || upload.files.some((f) => !held.has(f.sha256))) {
+    if (parsed.expectDigest !== digest) {
       throw new Refusal(409, 'source_changed', 'The files changed from what you expected.');
     }
+    if (upload.files.some((f) => !held.has(f.sha256))) throw malformed('blobs_missing');
     let page: Page | undefined;
     if (upload.pageId !== undefined) {
       page = store.ownPage(key.accountId, upload.pageId);
