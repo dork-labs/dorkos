@@ -34,6 +34,16 @@ export interface StepUpStatement {
   readonly input: unknown;
   /** The sheet's sentence, which the audit log keeps too. */
   readonly reason: string;
+  /** Quiet extra lines for the sheet only, each secret named, never shown. */
+  readonly notes?: readonly string[];
+  /** The notes to look at twice. Each one is in `notes` too. */
+  readonly warnings?: readonly string[];
+  /**
+   * Server state read as the statement was built (a stored record's fingerprint). The registry
+   * seals it and hands it back to the handler on confirm as `context.heldState`, so the write
+   * refuses a change made while the sheet was up. Never in the hold's input, the `428` or the sheet.
+   */
+  readonly heldState?: string;
 }
 
 /**
@@ -52,6 +62,11 @@ export interface CapabilityStepUpHold<Input = unknown> {
    * `deps`, never the request.
    */
   readonly when?: (input: Input, deps: CapabilityDeps) => boolean;
+  /**
+   * A call `when` lets through tries its write first, and the handler holds it when the write
+   * refuses for want of a confirm (`try-first.ts`). Requires `when`.
+   */
+  readonly tryFirst?: true;
   /**
    * Build the statement for one held call. Throw a `CapabilityToolError` to refuse before
    * anything is held.
@@ -72,7 +87,9 @@ export class StepUpRequired extends CapabilityToolError {
     /** The statement the server built for this call. */
     readonly statement: StepUpStatement,
     /** The step-up kind, for a `setting` hold. */
-    readonly action: StepUpActionKind | undefined
+    readonly action: StepUpActionKind | undefined,
+    /** The statement's `heldState`, sealed (`sealHeldState`); never sent anywhere. */
+    readonly heldState?: string
   ) {
     super({ code: 'STEP_UP_REQUIRED', error: 'Confirm this in the DorkOS app first.' });
   }
@@ -103,6 +120,9 @@ export function assertStepUpHold(
   const sentences = refusal ? [refusal.detail, ...Object.values(refusal.fields ?? {})] : [];
   if (sentences.some((said) => !INPUT_REFUSAL_SENTENCES.some((known) => known === said))) {
     fail('declares an input refusal, so it says a sentence from the closed list');
+  }
+  if (refusal?.issues && refusal.fields !== undefined) {
+    fail('keeps the issues of its input refusal, so it names no field sentences');
   }
   if (stepUp === undefined) {
     if (hold !== undefined) fail('builds a step-up statement but declares no http.stepUp');

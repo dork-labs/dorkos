@@ -1,0 +1,8 @@
+---
+covers:
+  - 'feat(api): a held capability can try its write first and hold mid-write; step-up sheets carry notes and sealed state (DOR-4978)'
+---
+
+### Changed
+
+- Turning an MCP server every agent gets on or off, and applying a reviewed change to what agents may do in a connected app, now go through the same door as DorkOS's other actions. Taking access away is still immediate, and giving more still waits for "Confirm it's you".

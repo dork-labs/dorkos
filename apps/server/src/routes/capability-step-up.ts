@@ -140,7 +140,8 @@ function holdStepUpCall(
   const commit = (confirming: RequestFacts): Promise<Response> => {
     const passes = passOf(confirming);
     if (passes instanceof Response) return Promise.resolve(passes);
-    return run({ ...call, ...passes }, confirming, personConfirmedHash(call.id, held.inputHash));
+    const confirmation = personConfirmedHash(call.id, held.inputHash, held.heldState);
+    return run({ ...call, ...passes }, confirming, confirmation);
   };
   // The bar afresh on the confirming request, before anything about the hold: a refusal reads as
   // no hold and leaves it held (`step-up-holds.ts`).
@@ -150,7 +151,8 @@ function holdStepUpCall(
         return !outcome.ok ? 'caller-bar' : outcome.tag !== bar.tag ? 'caller-kind' : undefined;
       }
     : undefined;
-  const { target, input, reason } = held.statement;
+  const { target, input, reason, notes, warnings } = held.statement;
+  const lines = { ...(notes ? { notes } : {}), ...(warnings ? { warnings } : {}) };
   if (stepUp.kind === 'credential') {
     return holdCredentialSave(c, {
       target,
@@ -168,6 +170,7 @@ function holdStepUpCall(
         target,
         input,
         reason,
+        ...lines,
         ...(admit ? { admit } : {}),
         commit: async (confirming) => resultOf(await commit(confirming)),
       })
@@ -178,6 +181,7 @@ function holdStepUpCall(
     target,
     input,
     reason,
+    ...lines,
     subject: stepUp.subject,
     run: commit,
     ...(admit ? { admit } : {}),
