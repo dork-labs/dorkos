@@ -4,7 +4,7 @@ import { MainRequestAdmission } from '../../services/core/lifecycle/main-request
  *
  * The fleet fields on `GET /api/sessions` and `GET /api/sessions/:id` (spec
  * `claude-account-fleet` D7): each session's `accountId`, `status` and
- * `trackerItem`, and the list envelope's `accountUsage`. The account rules
+ * `trackerItems`, and the list envelope's `accountUsage`. The account rules
  * themselves are covered by `session-fleet-overlay.test.ts`; this pins that
  * the routes run the overlay and put its answer on the wire.
  */

@@ -56,7 +56,7 @@ export type HookPolicy = z.infer<typeof HookPolicySchema>;
 export type HookProjection = HookPolicy['projection'];
 
 /**
- * The manifest keys that are accepted, ignored, and on their way out (DOR-1858).
+ * The manifest keys that are accepted and ignored, for good (DOR-1858, DOR-5744).
  *
  * Each described something the engine has its own source for: plugin command
  * wrappers, `plan/command-formats.ts`, the scaffolded instruction pointers of
@@ -97,13 +97,13 @@ export const HarnessManifestSchema = z
     harnesses: HarnessIdSchema.array().default(['claude-code']),
     claudeOnlySkills: ClaudeOnlySkillSchema.array().default([]),
     hookPolicies: HookPolicySchema.array().default([]),
-    /** @deprecated since 0.135, remove in 0.160. Accepted and ignored — see {@link RETIRED_MANIFEST_KEYS}. */
+    /** Accepted and ignored for good — see {@link RETIRED_MANIFEST_KEYS}. */
     skillWrappers: z.unknown().optional(),
-    /** @deprecated since 0.135, remove in 0.160. Accepted and ignored — see {@link RETIRED_MANIFEST_KEYS}. */
+    /** Accepted and ignored for good — see {@link RETIRED_MANIFEST_KEYS}. */
     commandMappings: z.unknown().optional(),
-    /** @deprecated since 0.135, remove in 0.160. Accepted and ignored — see {@link RETIRED_MANIFEST_KEYS}. */
+    /** Accepted and ignored for good — see {@link RETIRED_MANIFEST_KEYS}. */
     instructionProjections: z.unknown().optional(),
-    /** @deprecated since 0.135, remove in 0.160. Accepted and ignored — see {@link RETIRED_MANIFEST_KEYS}. */
+    /** Accepted and ignored for good — see {@link RETIRED_MANIFEST_KEYS}. */
     skillBundles: z.unknown().optional(),
   })
   .strict();

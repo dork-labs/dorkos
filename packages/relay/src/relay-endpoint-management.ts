@@ -85,7 +85,7 @@ export async function executeRegisterEndpoint(
   deps: EndpointManagementDeps
 ): Promise<EndpointInfo> {
   const info = await deps.endpointRegistry.registerEndpoint(subject, options);
-  await deps.maildirStore.ensureMaildir(info.hash);
+  await deps.maildirStore.ensureMaildir(info.subject);
   await deps.watcherManager.startWatcher(info);
   return info;
 }
@@ -103,7 +103,7 @@ export async function executeUnregisterEndpoint(
 ): Promise<boolean> {
   const endpoint = deps.endpointRegistry.getEndpoint(subject);
   if (endpoint) {
-    await deps.watcherManager.stopWatcher(endpoint.hash);
+    await deps.watcherManager.stopWatcher(endpoint.subject);
   }
   return deps.endpointRegistry.unregisterEndpoint(subject);
 }
@@ -241,7 +241,7 @@ export async function executeReadInbox(
   deps.endpointRegistry.touch(subject);
 
   const page = deps.sqliteIndex.queryMessages({
-    endpointHash: endpoint.hash,
+    endpointHash: endpoint.subject,
     status: normalizeInboxStatus(options?.status),
     cursor: options?.cursor,
     limit: options?.limit,
@@ -252,7 +252,7 @@ export async function executeReadInbox(
   for (const message of page.messages) {
     const subdir = maildirSubdirForStatus(message.status);
     const envelope = subdir
-      ? await deps.maildirStore.readEnvelope(endpoint.hash, subdir, message.id)
+      ? await deps.maildirStore.readEnvelope(endpoint.subject, subdir, message.id)
       : null;
 
     messages.push({
@@ -262,7 +262,7 @@ export async function executeReadInbox(
     });
 
     if (options?.ack && message.status === 'pending' && envelope) {
-      await acknowledgeMessage(endpoint.hash, message.id, deps);
+      await acknowledgeMessage(endpoint.subject, message.id, deps);
     }
   }
 
@@ -394,7 +394,7 @@ export async function executeRebuildIndex(deps: EndpointManagementDeps): Promise
   const endpoints = deps.endpointRegistry.listEndpoints();
   const hashMap = new Map<string, string>();
   for (const ep of endpoints) {
-    hashMap.set(ep.hash, ep.subject);
+    hashMap.set(ep.subject, ep.subject);
   }
   return deps.sqliteIndex.rebuild(deps.maildirStore, hashMap);
 }

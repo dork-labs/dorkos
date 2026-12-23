@@ -169,7 +169,6 @@ const listExchangesCapability = defineCapability({
 /** One registered mailbox. */
 const MailboxSchema = z.object({
   subject: z.string(),
-  hash: z.string().describe('The same value as `subject`, kept for older callers.'),
   maildirPath: z.string(),
   registeredAt: z.string(),
   owner: z.string().optional(),

@@ -7,6 +7,7 @@
  * | `page.share_password` | `POST /api/pages/{pageId}/password`     | `page_share_password` |
  * | `page.share_link`     | `POST /api/pages/{pageId}/shared-link`  | `page_share_link`     |
  * | `page.new_password`   | `POST /api/pages/{pageId}/new-password` | `page_new_password`   |
+ * | `page.list_add`       | `POST /api/pages/{pageId}/list-entries` | `page_list_add`       |
  * | `page.unshare`        | `POST /api/pages/{pageId}/unshare`      | `page_unshare`        |
  *
  * Security's ruling (Dec 12) sets the shape:
@@ -15,7 +16,7 @@
  *   {@link withPublishClient}, the install's key and nothing else. A program is
  *   refused, and the tools sit on the in-session server alone, never on the
  *   remote `/mcp`.
- * - **A marked turn asks first.** All four are in `HELD_IN_A_MARKED_TURN`, so a
+ * - **A marked turn asks first.** All five are in `HELD_IN_A_MARKED_TURN`, so a
  *   turn that read words from outside the team gets a card for each; an
  *   unmarked turn, a person's or an agent's, runs with none. A chat its owner
  *   set to Full asks nobody (DOR-3394), so there it runs and Activity says so.
@@ -35,7 +36,12 @@
  */
 import { publishExpectOf, type PublishPage } from '@dork-labs/cloud-api';
 import type { McpSurface } from '@dorkos/shared/capabilities';
-import { PageIdInputSchema, PageShareOutputSchema } from '@dorkos/shared/publishing-schemas';
+import {
+  PageIdInputSchema,
+  PageListAddInputSchema,
+  PageListAddOutputSchema,
+  PageShareOutputSchema,
+} from '@dorkos/shared/publishing-schemas';
 
 import {
   defineCapability,
@@ -281,6 +287,72 @@ export const pageShareLinkCapability = defineCapability({
       summary: `Shared “${answer.page.title}” with anyone who has the link`,
     });
     return { page: pageRowOf(answer.page) };
+  },
+});
+
+/**
+ * `page.list_add`: let one email address, or anyone at one domain, open the
+ * page. The row names the kind added, never the address: an agent reads the
+ * audit log, and a page's list is answered only to a person. The card in a
+ * marked turn does name the address, because who gets in is the person's
+ * decision; it is the one entry the asking turn already holds.
+ */
+export const pageListAddCapability = defineCapability({
+  id: 'page.list_add',
+  title: 'Let an email address or domain open a published page',
+  description:
+    'Let one email address, or anyone with mail at one domain, open a published page. ' +
+    'They sign in with that address. Nothing takes one entry off yet: page_unshare ' +
+    'stops every way in at once.',
+  tier: 'act',
+  area: 'pages',
+  input: PageListAddInputSchema,
+  output: PageListAddOutputSchema,
+  // Who gets in is the decision, so the card names it first.
+  approvalDisplayFields: ['add.value', 'add.kind', 'pageId'],
+  approvalSubject: { field: 'pageId', kind: 'page' },
+  describeApprovalSubject: (deps, { pageId }) => shareSubject(deps, pageId),
+  surfaces: {
+    http: pageDoor('post', '/api/pages/{pageId}/list-entries'),
+    mcp: shareTool('page_list_add'),
+  },
+  invoke: async (deps, { pageId, add }, context) => {
+    const publishing = publishingDepsOf(deps);
+    mayShare(publishing, context);
+    // How long the list was as last read, so an entry already on it leaves no row.
+    let before = 0;
+    const answer = await withPublishClient(
+      publishing,
+      (client) =>
+        againstFreshPage(client, pageId, (page) => {
+          before = page.list.length;
+          return client.addListEntry(pageId, add, publishExpectOf(page));
+        }),
+      'pages:share'
+    );
+    // The service keeps an entry in lower case; answer it as kept.
+    const added = answer.page.list.find(
+      (entry) => entry.kind === add.kind && entry.value === add.value.toLowerCase()
+    ) ?? { kind: add.kind, value: add.value.toLowerCase() };
+    if (answer.page.list.length === before) {
+      return { page: pageRowOf(answer.page), added };
+    }
+    recordPageAudit(publishing, context, {
+      action: 'page.shared',
+      operation: 'modify',
+      pageId,
+      title: answer.page.title,
+      change: [{ field: 'list', after: `+1 ${add.kind}` }, markedChange(publishing, context)],
+      summary:
+        add.kind === 'domain'
+          ? `Let anyone at a domain open “${answer.page.title}”`
+          : `Let one email address open “${answer.page.title}”`,
+    });
+    return {
+      page: pageRowOf(answer.page),
+      added,
+      ...(answer.notice ? { notice: answer.notice } : {}),
+    };
   },
 });
 

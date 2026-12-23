@@ -3,9 +3,9 @@
 # where test.yml's community-pg passed on main? Covers the tagged commit's own run (unchanged) and
 # the daily release commit T, whose parent P's run counts only when T has one parent, changes only
 # release files, and P is on main's first-parent history (v0.154.0, run 49690395707), and a
-# release branch whose cherry-picks lie between T and P, each passing its first run on main. A stubbed
-# gh (GH=...) answers each GitHub read from a file named after its path, and fails a read that
-# has none. Needs bash and jq.
+# release branch whose cherry-picks lie between T and P, or above T (the tag on a pick, v0.159.0),
+# each passing its first run on main. A stubbed gh (GH=...) answers each GitHub read from a file
+# named after its path, and fails a read that has none. Needs bash and jq.
 #
 #   bash scripts/test-community-pg-green.sh
 set -uo pipefail
@@ -72,8 +72,11 @@ runs() {
     "{\"jobs\":[{\"name\":\"community-pg\",\"status\":\"completed\",\"conclusion\":\"$5\"}]}"
 }
 no_runs() { put "repos/$R/actions/workflows/test.yml/runs?head_sha=$1&per_page=100" '{"workflow_runs":[]}'; }
-# commit <sha> <parents JSON> <files JSON>
-commit() { put "repos/$R/commits/$1" "{\"sha\":\"$1\",\"parents\":$2,\"files\":$3}"; }
+# commit <sha> <parents JSON> <files JSON> [message]: a release commit unless the message says otherwise.
+commit() {
+  put "repos/$R/commits/$1" "$(jq -cn --arg s "$1" --argjson p "$2" --argjson f "$3" --arg m "${4:-chore(release): v0.154.0}" \
+    '{sha: $s, parents: $p, files: $f, commit: {message: $m}}')"
+}
 content() { put "repos/$R/contents/$1?ref=$2" "$3"; }
 RELEASE_FILES='[
   {"status":"modified","filename":"CHANGELOG.md"},
@@ -107,7 +110,7 @@ fx() {
     "{\"status\":\"ahead\",\"ahead_by\":2,\"behind_by\":0,\"commits\":[{\"sha\":\"$M\",\"parents\":[{\"sha\":\"$P\"}]},{\"sha\":\"$H\",\"parents\":[{\"sha\":\"$M\"}]}]}"
 }
 run() {
-  out=$(SHA=$T bash "$SCRIPT" 2>&1)
+  out=$(SHA=${TIP:-$T} bash "$SCRIPT" 2>&1)
   code=$?
 }
 
@@ -250,7 +253,7 @@ mainruns() {
       '. + [{id: $id, event: "push", status: "completed", conclusion: $c, head_branch: "main", head_sha: $h, display_title: $t}]' <<<"$list")
     put "repos/$R/actions/runs/$id/jobs?per_page=100" \
       "{\"jobs\":[{\"name\":\"community-pg\",\"status\":\"completed\",\"conclusion\":\"$concl\"}]}"
-    put "repos/$R/compare/$X...$head?per_page=1" "{\"status\":\"$holds\"}"
+    for src in ${MR_SRCS:-$X}; do put "repos/$R/compare/$src...$head?per_page=1" "{\"status\":\"$holds\"}"; done
   done
   put "repos/$R/actions/workflows/test.yml/runs?branch=main&status=completed&per_page=100" "{\"workflow_runs\":$list}"
 }
@@ -337,6 +340,102 @@ for path in "repos/$R/compare/$C...$H?per_page=1" "repos/$R/commits/$C" \
   check "picks: unreadable $path refuses" '1' "$code"
   contains "picks: unreadable $path says it cannot read" 'FAIL cannot read' "$out"
 done
+
+# --- 0. cherry-picks ABOVE the release commit (v0.159.0): TIP -> ... -> T, the release commit ---
+A1=dddddddddddddddddddddddddddddddddddddddd # a pick above T, the tag's commit
+A2=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee # a second pick above A1
+Y=abababababababababababababababababababab # the main commit A1 was picked from
+Y2=cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd # the main commit A2 was picked from
+export MR_SRCS="$X $Y $Y2"
+# fx_above [world]: the world (fx or fx_picks) with A1, a pick of Y on T, as the tag's commit.
+fx_above() {
+  "${1:-fx}"
+  no_runs "$A1"
+  pickc "$A1" "[{\"sha\":\"$T\"}]" "fix(release-qa): a thing (#5994)
+
+(cherry picked from commit $Y)"
+  put "repos/$R/compare/$Y...$H?per_page=1" '{"status":"ahead"}'
+  mainruns 201 "$Q" success x ahead 200 "$O" success x behind
+  TIP=$A1
+}
+fx_above
+run
+check 'above: one pick above the release commit passes' '0' "$code"
+contains 'above: steps down to the release commit' "$A1 is 1 cherry-pick(s) of main above the release commit $T" "$out"
+contains 'above: P is the parent of the release commit' "PASS 101 (on $P, the release point under 1 cherry-pick(s) and release commit $T)" "$out"
+contains 'above: the pick passed its first run on main' "PASS cherry-pick of $Y: test.yml run 201, the first on main that tested it" "$out"
+check 'above: every read is GET' '' "$(grep -E -- '(^| )(--method|-X|-f|-F|--field|--raw-field|--input)( |$)' "$GH_LOG")"
+check 'above: the release-file check reads T, not the pick' 'yes no' \
+  "$(grep -qF "contents/package.json?ref=$T" "$GH_LOG" && echo yes || echo no) $(grep -qF "contents/package.json?ref=$A1" "$GH_LOG" && echo yes || echo no)"
+fx_above
+no_runs "$A2"
+pickc "$A2" "[{\"sha\":\"$A1\"}]" "fix: another (#2)
+
+(cherry picked from commit $Y2)"
+put "repos/$R/compare/$Y2...$H?per_page=1" '{"status":"identical"}'
+TIP=$A2
+run
+check 'above: two picks above pass' '0' "$code"
+contains 'above: two picks, down to T' "$A2 is 2 cherry-pick(s) of main above the release commit $T" "$out"
+contains 'above: the second source is checked too' "PASS cherry-pick of $Y2" "$out"
+fx_above
+commit "$A1" "[{\"sha\":\"$T\"}]" '[{"status":"modified","filename":"scripts/release-qa/rows/rows.py"}]' 'fix(release-qa): a thing (#5994)'
+run
+check 'above: a commit above T with no pick line refuses' '1' "$code"
+contains 'above: no pick line is checked as the release commit' "$A1 changes scripts/release-qa/rows/rows.py (modified), which is not a release file" "$out"
+fx_above
+put "repos/$R/compare/$Y...$H?per_page=1" '{"status":"diverged"}'
+run
+check 'above: a pick whose source is not on main refuses' '1' "$code"
+contains 'above: names the pick and the source' "$A1, above the release commit, is a cherry-pick of $Y, which is not on main" "$out"
+fx_above
+pickc "$A1" "[{\"sha\":\"$T\"}]" "fix (#1)
+(cherry picked from commit $Y)
+(cherry picked from commit $X)"
+run
+check 'above: a pick with two pick lines refuses' '1' "$code"
+contains 'above: two lines: names the commit' "$A1, above the release commit, is not a cherry-pick of one main commit with one parent" "$out"
+fx_above
+pickc "$A1" "[{\"sha\":\"$T\"},{\"sha\":\"$S\"}]" "x
+(cherry picked from commit $Y)"
+run
+check 'above: a pick with two parents refuses' '1' "$code"
+contains 'above: two parents: names the commit' "$A1, above the release commit, is not a cherry-pick of one main commit with one parent" "$out"
+fx_above
+mainruns 202 "$Q" failure x ahead 200 "$O" success x behind
+run
+check 'above: a pick whose first run on main failed refuses' '1' "$code"
+contains 'above: names that run' "carries a cherry-pick of $Y, but community-pg did not pass in test.yml run 202" "$out"
+fx_above fx_picks
+run
+check 'above and below: picks on both sides of the release commit pass' '0' "$code"
+contains 'above and below: steps down to T' "$A1 is 1 cherry-pick(s) of main above the release commit $T" "$out"
+contains 'above and below: then to P' "$T is on 1 cherry-pick(s) of main; P is $P" "$out"
+contains 'above and below: both picks counted' "release point under 2 cherry-pick(s) and release commit $T" "$out"
+contains 'above and below: the pick below passed' "PASS cherry-pick of $X" "$out"
+contains 'above and below: the pick above passed' "PASS cherry-pick of $Y" "$out"
+# 21 picks above: TIP -> ... -> A1 -> T.
+fx_above
+prev=$A1
+for i in $(seq 1 20); do
+  next=$(printf 'a%039d' "$i")
+  pickc "$next" "[{\"sha\":\"$prev\"}]" "x
+(cherry picked from commit $Y)"
+  prev=$next
+done
+no_runs "$prev"
+TIP=$prev
+run
+check 'above: more than 20 picks above refuses' '1' "$code"
+contains 'above: says how many' 'more than 20 cherry-picks above the release commit' "$out"
+for path in "repos/$R/commits/$A1" "repos/$R/compare/$Y...$H?per_page=1" "repos/$R/commits/main"; do
+  fx_above
+  rm -f "$FX/${path//\//%}"
+  run
+  check "above: unreadable $path refuses" '1' "$code"
+  contains "above: unreadable $path says it cannot read" 'FAIL cannot read' "$out"
+done
+unset TIP
 
 # --- a read that fails refuses ---
 for path in "repos/$R/actions/workflows/test.yml/runs?head_sha=$T&per_page=100" "repos/$R/commits/$T" \

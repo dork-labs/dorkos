@@ -71,6 +71,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'page.share_password',
   'page.share_link',
   'page.new_password',
+  'page.list_add',
   'page.unshare',
   'publishing.key_status',
   'publishing.set_key',

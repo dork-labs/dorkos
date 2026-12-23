@@ -94,6 +94,7 @@
   "operator.activity_list GET /api/activity (observe)",
   "page.get GET /api/pages/{pageId} (observe)",
   "page.list GET /api/pages (observe)",
+  "page.list_add POST /api/pages/{pageId}/list-entries (act)",
   "page.new_password POST /api/pages/{pageId}/new-password (act)",
   "page.preview POST /api/page-previews (observe)",
   "page.publish POST /api/pages (act)",
