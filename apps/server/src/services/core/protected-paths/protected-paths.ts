@@ -297,6 +297,10 @@ export const AGENT_FOLDER_SECRET_PATHS = group(
  *   bindings and every other record (DOR-3218). The sign-ins are refused below
  *   Full only, like the rest of DOR-4136's stores; the key
  *   (`browser-profiles/.binding-key`) and the records at every level.
+ * - `relay/bindings.json` (and its temp files beside it) says which agent answers
+ *   each chat app conversation, and at what level (`relay/binding-store.ts`).
+ *   The server reloads it when it changes; only the server writes it, from the
+ *   binding routes and tools.
  * - `browser/storage-state.json` (and its temp file) is the signed-in session
  *   every agent browser starts from, and `browser/profile/` the profile
  *   `dorkos browser login` saves it from. An agent that could write either could
@@ -327,6 +331,8 @@ export const PERSON_ONLY_DATA_PATHS: readonly ProtectedPath[] = [
     ['marketplaces.json*', 'file'],
     ['browser-profiles/.binding-key', 'file'],
     ['dork*.db*', 'file'],
+    ['relay/bindings.json*', 'file'],
+    ['relay/.bindings.json.*.tmp', 'file'],
   ]),
   ...belowFull(
     group('data', 'write', [
