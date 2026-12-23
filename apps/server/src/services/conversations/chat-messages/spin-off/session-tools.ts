@@ -269,7 +269,7 @@ function createSessionStartHandler(
     try {
       if (caller.assertCurrent) await caller.assertCurrent();
       // Its record names the start a spin-off when only its launcher's mark marks it.
-      if (markedCeiling.carriedMarks) services.noteSpinOffLaunch?.(messageId);
+      if (markedCeiling.carriedMarks) services.noteSpinOffLaunch(messageId);
       answer = await startSpinOffTurn(
         {
           sessionId,

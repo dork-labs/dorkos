@@ -6,8 +6,7 @@
  * chat's own canvas, keeps the rule below ({@link canvasReadMark}): it is `answer` in
  * `DORKOS_TOOL_READS`, so the read tags its answer and the registry marks the caller's turn from it.
  *
- * A canvas is its members' words, so a document written in the room by the team reads clean. A
- * document reads clean only when all of these hold:
+ * On a chat's own canvas a document reads clean only when all of these hold:
  *
  * - It is a markdown (with no file behind it), json or widget document: its words are the row's.
  *   A url, browser or mcp_app document, and one with a remote `src`, is a page and marks as web.
@@ -15,16 +14,17 @@
  * - No mini app opened it.
  * - Its current version was written by the reader itself, from a chat that held no outside words
  *   when it wrote (`noteCanvasWrite`). Every canvas write replaces the whole content, so the current
- *   version is that writer's words alone. Another agent counts as not on the team until owner-made
- *   agents are recorded, and a person's, a guest's or a bridged sender's write is not recorded
- *   here, so those mark too.
+ *   version is that writer's words alone. A person's write is not recorded here, so it marks.
  *
- * The record lives in this process: after a restart nothing is recorded, and every document marks
- * until its writer writes it again. Whether a writing chat held outside words is handed in by the
- * boot (`setCanvasWriterHolds`); with none handed in, every write holds. Unknown is not clean.
+ * Each write records its writer and, when its chat held outside words, where they came from, so a
+ * room's read can pass them on. The record lives in this process: after a restart nothing is
+ * recorded. Whether a writing chat held outside words, and its sources, are handed in by the boot
+ * (`setCanvasWriterHolds`, `setCanvasWriterSources`); with none handed in, every write holds and
+ * names no source. Unknown is not clean.
  *
  * @module services/canvas/canvas-read-marks
  */
+import path from 'node:path';
 import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import type { CanvasDocument } from '@dorkos/shared/room-schemas';
 import type { UiCanvasContent } from '@dorkos/shared/schemas';
@@ -67,11 +67,11 @@ const writes = new Map<string, RecordedWrite>();
 /** Whether a writing chat held outside words when it wrote; set by the boot. */
 let writerHolds: ((sessionId: string) => boolean) | undefined;
 
-/** Where a holding writer chat's words came from, or `undefined` unrecorded; set by the boot. */
+/** Where a writer chat's words came from, as a read of it passes them on; set by the boot. */
 let writerSources: ((sessionId: string) => readonly ReadMarkSource[] | undefined) | undefined;
 
 /** The source of a file in a folder of outside files, `null` for any other file; set by the boot. */
-let filePlace: ((path: string) => ReadMarkSource | null) | undefined;
+let filePlace: ((file: string) => ReadMarkSource | null) | undefined;
 
 const keyOf = (scope: string, documentId: string) => `${scope}\0${documentId}`;
 
@@ -89,11 +89,11 @@ export function setCanvasWriterHolds(next: ((sessionId: string) => boolean) | un
 }
 
 /**
- * Hand in where a writing chat's words came from when it held outside words (the sources a held
- * message from it carries), so a read in a team-only room passes them on. Called once by each
- * boot; with none handed in, a holding write's sources read as unrecorded.
+ * Hand in where a writing chat's words came from, as a read of that chat passes them on (the rule
+ * a room post records its writers by), so a read in a team-only room passes them on. Called once
+ * by each boot; with none handed in, a write whose chat holds outside words is unrecorded.
  *
- * @param next - The sources, or `undefined` when not recorded.
+ * @param next - The sources, `[]` for the team's words alone.
  */
 export function setCanvasWriterSources(
   next: ((sessionId: string) => readonly ReadMarkSource[] | undefined) | undefined
@@ -108,13 +108,15 @@ export function setCanvasWriterSources(
  *
  * @param next - The file's source when it is in such a folder, `null` when it is not.
  */
-export function setCanvasFilePlace(next: ((path: string) => ReadMarkSource | null) | undefined) {
+export function setCanvasFilePlace(
+  next: ((file: string) => ReadMarkSource | null) | undefined
+): void {
   filePlace = next;
 }
 
 /**
- * Record who wrote a canvas document's current version, and whether their chat held outside words
- * then. Called by the agent write paths after a write applied; a write it never sees leaves the
+ * Record who wrote a canvas document's current version, and where their chat's outside words came
+ * from then: none, its sources, or unrecorded. Called by the agent write paths after a write applied; a write it never sees leaves the
  * document marking.
  *
  * @param write.scope - The document's canvas scope.
@@ -137,10 +139,13 @@ export function noteCanvasWrite(write: {
   if (write.action === 'close_canvas') return;
   let sources: readonly ReadMarkSource[] | null;
   try {
-    const holds = writerHolds === undefined || writerHolds(write.sessionId);
-    const held = holds ? writerSources?.(write.sessionId) : [];
-    // A holding chat whose set is empty or unrecorded names no source: unknown, never clean.
-    sources = held && (!holds || held.length > 0) ? [...held] : null;
+    // The sources a read of the chat passes on are the whole rule when the boot handed them in:
+    // empty only for the team's words alone. Without them, a chat that holds outside words names
+    // no source: unknown, never clean.
+    const given = writerSources?.(write.sessionId);
+    const holds =
+      given === undefined && (writerHolds === undefined || writerHolds(write.sessionId));
+    sources = given !== undefined ? [...given] : holds ? null : [];
   } catch {
     sources = null;
   }
@@ -172,15 +177,20 @@ type ReadDocument = Pick<CanvasDocument, 'scope' | 'id' | 'rev' | 'content' | 'o
  * Where a document's words come from by what it is: a page, an app's screen, a picture from the
  * web or a file in a folder of outside files carries that source (`outside`); a kind the canvas
  * does not know, or a file nobody could place, carries an unknown one; anything else is the words
- * of whoever wrote it (`writer`), judged as a room post is. Never throws.
+ * of whoever wrote it (`writer`, with `file` when a file's text is read now), judged as a room
+ * post is. A relative path is judged where the
+ * document's row says it was resolved, as its read reads it; with no such folder it is unknown.
+ * Never throws.
  *
  * @param document - The document read.
  * @param tool - The tool that read it, for the source.
+ * @param folder - The folder the row resolved a relative path against, when it has one.
  */
 export function canvasContentSource(
   document: Pick<CanvasDocument, 'content'>,
-  tool: string
-): { from: 'outside'; source: ReadMarkSource } | { from: 'writer' } {
+  tool: string,
+  folder?: string | null
+): { from: 'outside'; source: ReadMarkSource } | { from: 'writer'; file?: true } {
   const unknown = { from: 'outside', source: { kind: 'unknown', tool } } as const;
   try {
     const content = document.content as UiCanvasContent & { src?: unknown; sourcePath?: unknown };
@@ -194,15 +204,20 @@ export function canvasContentSource(
     if (!WRITTEN_KINDS.has(content.type) && !SHOWN_KINDS.has(content.type)) return unknown;
     const src = typeof content.src === 'string' ? content.src : undefined;
     if (src && /^https?:/i.test(src)) return { from: 'outside', source: webSource(src, tool) };
-    const path =
+    const named =
       typeof content.sourcePath === 'string'
         ? content.sourcePath
         : src && !/^data:/i.test(src)
           ? src
           : undefined;
-    if (path === undefined) return { from: 'writer' };
-    const placed = filePlace ? filePlace(path) : unknown.source;
-    return placed ? { from: 'outside', source: { ...placed, tool } } : { from: 'writer' };
+    if (named === undefined) return { from: 'writer' };
+    const absolute = path.isAbsolute(named) || named.startsWith('~');
+    if (!absolute && !folder) return unknown;
+    const file = absolute ? named : path.resolve(folder!, named);
+    const placed = filePlace ? filePlace(file) : unknown.source;
+    return placed
+      ? { from: 'outside', source: { ...placed, tool } }
+      : { from: 'writer', file: true };
   } catch {
     return unknown;
   }

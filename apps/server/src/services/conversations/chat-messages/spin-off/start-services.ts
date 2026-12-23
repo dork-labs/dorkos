@@ -14,8 +14,8 @@ export interface StartServices {
   recordMarkRefused?: typeof import('../../../core/turn-power/chat-outside-words.js').recordMarkRefused;
   sendingChatHolds: typeof import('../../../core/turn-power/chat-outside-words.js').sendingChatHolds;
   marksForTurn: typeof import('../../../core/turn-power/turn-marks.js').marksForTurn;
-  /** Note a launch whose start only its launcher's mark marks (its `start` row); none in a test. */
-  noteSpinOffLaunch?: typeof import('../../../core/turn-power/mark-record/start-kind.js').noteSpinOffLaunch;
+  /** Note a launch whose start only its launcher's mark marks, for its `start` row. */
+  noteSpinOffLaunch: typeof import('../../../core/turn-power/mark-record/start-kind.js').noteSpinOffLaunch;
   isInsideRoomsDir: typeof import('../../../core/agent-identity/index.js').isInsideRoomsDir;
   creditsModelRefusal: typeof import('../../../core/cloud/credits-model-gate.js').creditsModelRefusal;
   sessionRunsOnCredits: typeof import('../../../core/cloud/credits-model-gate.js').sessionRunsOnCredits;

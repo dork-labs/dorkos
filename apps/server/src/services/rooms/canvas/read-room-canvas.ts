@@ -14,7 +14,7 @@
  *   does not know is unknown.
  * - A document a mini app opened is the app's words: the room's stranger source.
  * - The reader's own words, its current version written from a chat that held none, pass on
- *   nothing in any room, as they always have.
+ *   nothing in any room, as they always have; never a file's, whose text is read off disk now.
  * - Any other document in a room anyone outside the team is in, or an archived one, passes on the
  *   room's stranger source.
  * - In a team-only room a document is judged by who wrote its current version, as a post is: the
@@ -216,7 +216,7 @@ function teamOf(rooms: RoomService, roomId: string) {
 }
 
 /** A document as the read judges it. */
-type ReadDocument = Pick<
+type JudgedDocument = Pick<
   CanvasDocument,
   'scope' | 'id' | 'rev' | 'content' | 'openedBy' | 'lastTouchedBy'
 >;
@@ -224,16 +224,19 @@ type ReadDocument = Pick<
 /** The sources one document passes on. */
 function documentSources(
   rooms: RoomService,
-  document: ReadDocument,
+  roomId: string,
+  document: JudgedDocument,
   reader: string,
-  team: ((authorId: string) => boolean) | null | undefined,
-  tool: string
+  team: ((authorId: string) => boolean) | null | undefined
 ): readonly ReadMarkSource[] {
-  const content = canvasContentSource(document, tool);
+  // A relative path is judged in the tree the row resolved it against, as its read reads it.
+  const folder = rooms.canvas.resolvedTreeOf(roomId, document.id);
+  const content = canvasContentSource(document, TOOL, folder);
   if (content.from === 'outside') return [content.source];
   if (document.openedBy !== undefined) return [ROOM];
   const recorded = canvasRecordedWrite(document);
-  if (recorded?.writer === reader && recorded.sources?.length === 0) return [];
+  // A file's text is read off disk now, so it is never the reader's own words written clean.
+  if (!content.file && recorded?.writer === reader && recorded.sources?.length === 0) return [];
   if (team === undefined) return [UNKNOWN];
   if (team === null) return [ROOM];
   const writer = recorded?.writer ?? document.lastTouchedBy;
@@ -256,13 +259,13 @@ function documentSources(
 export function roomCanvasSources(
   rooms: RoomService,
   roomId: string,
-  documents: readonly ReadDocument[],
+  documents: readonly JudgedDocument[],
   reader: string
 ): readonly ReadMarkSource[] {
   try {
     const team = teamOf(rooms, roomId);
     const sources = documents.flatMap((document) =>
-      documentSources(rooms, document, reader, team, TOOL)
+      documentSources(rooms, roomId, document, reader, team)
     );
     return [...new Map(sources.map((source) => [JSON.stringify(source), source])).values()];
   } catch {

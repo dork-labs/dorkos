@@ -153,7 +153,7 @@ export function setTurnMarkedSink(next: TurnMarkedSink | undefined): void {
  */
 const written = new Map<
   string,
-  { turnId: string | null; keys: Set<string>; ids: string[]; trusted: number }
+  { turnId: string | null; keys: Set<string>; ids: string[]; unmarking: number }
 >();
 
 /** A turn's serial → the session (first id) its rows are kept under. */
@@ -270,10 +270,12 @@ function summaryOf(fields: MarkSourceFields, effect: MarkEffect = 'gates'): stri
   })();
   if (effect === 'trusted') return `A turn ${what}, a source you trust, so it stays unmarked.`;
   if (effect === 'write-back-carried') {
-    const app = fields.toolkit ? `a ${fields.toolkit}` : 'a connected';
+    const app = fields.toolkit
+      ? `a ${fields.toolkit[0]!.toUpperCase()}${fields.toolkit.slice(1)}`
+      : 'a connected';
     return (
       `A turn wrote back to ${app} account without asking: it and every hold it carried read ` +
-      'only that account, and you let agents write back to it.'
+      'only that account and sources you trust, and you let agents write back to it.'
     );
   }
   return `A turn ${what}, so DorkOS can't vouch for what it says next.`;
@@ -296,12 +298,12 @@ function writeRow(
   const marks = effect === 'gates';
   const key = `${recordKey(fields)}${marks ? '' : `|${effect}:${trusted?.id ?? ''}`}`;
   let kept = written.get(sessionId);
-  if (!kept || kept.turnId !== turnId) kept = { turnId, keys: new Set(), ids: [], trusted: 0 };
+  if (!kept || kept.turnId !== turnId) kept = { turnId, keys: new Set(), ids: [], unmarking: 0 };
   // Rows that mark nothing have their own budget, so many never crowd out the row of one that marks.
-  const used = marks ? kept.keys.size - kept.trusted : kept.trusted;
+  const used = marks ? kept.keys.size - kept.unmarking : kept.unmarking;
   if (kept.keys.has(key) || used >= MAX_SOURCES_PER_TURN) return;
   kept.keys.add(key);
-  if (!marks) kept.trusted += 1;
+  if (!marks) kept.unmarking += 1;
   remember(written, sessionId, kept);
   const serial = turnSerialOf(sessionId);
   if (serial !== undefined) remember(sessionOfSerial, String(serial), sessionId);

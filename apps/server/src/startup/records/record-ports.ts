@@ -34,8 +34,8 @@ import {
 import { writeTurnMemoryContext } from './memory-context-port.js';
 import {
   chatHoldsOutsideText,
+  chatReadSources,
   sendingChatHolds,
-  sendingChatSources,
 } from '../../services/core/turn-power/chat-outside-words.js';
 import {
   setCanvasFilePlace,
@@ -196,8 +196,8 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
   setCanvasWriterHolds(
     (sessionId) => sendingChatHolds(sessionId, false) || chatHoldsOutsideText(sessionId)
   );
-  // And where its words came from then, so a team-only room's canvas read passes them on (§8.2.1).
-  setCanvasWriterSources(sendingChatSources);
+  // And where its words came from then, by the rule a room post records its writers by (§8.2.1).
+  setCanvasWriterSources(chatReadSources);
   // A file document in temp, Downloads or a room's attachments carries that folder's source, as a
   // runtime's own read of the file names it.
   setCanvasFilePlace((path) =>

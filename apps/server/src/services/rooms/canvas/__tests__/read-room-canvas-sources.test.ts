@@ -27,11 +27,14 @@ import {
   resetLiveOutsiderTurns,
 } from '../../../core/turn-power/live-outsider-turns.js';
 import { resetCarriedSources } from '../../../core/turn-power/carried-sources.js';
-import { setContinuationHoldDb } from '../../../core/turn-power/continuation-hold.js';
+import {
+  noteBridgedSender,
+  setContinuationHoldDb,
+} from '../../../core/turn-power/continuation-hold.js';
 import {
   chatHoldsOutsideText,
+  chatReadSources,
   sendingChatHolds,
-  sendingChatSources,
 } from '../../../core/turn-power/chat-outside-words.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import { outsideFileTests } from '../../../runtimes/shared/tools/outside-file-places.js';
@@ -101,8 +104,7 @@ beforeEach(() => {
   setCanvasWriterHolds(
     (sessionId) => sendingChatHolds(sessionId, false) || chatHoldsOutsideText(sessionId)
   );
-  setCanvasWriterSources(sendingChatSources);
-  setContinuationHoldDb(createTestDb());
+  setCanvasWriterSources(chatReadSources);
   setCanvasFilePlace((file) =>
     outsideFileTests().holds(file)
       ? outsideTextSourceOf('claude-code', 'Read', { file_path: file })
@@ -150,7 +152,14 @@ afterEach(() => {
 
 /** Bo puts a markdown document up, its write recorded from a chat that read `sources` first. */
 async function boWrites(...sources: Parameters<typeof markRunningTurnOutsider>[2][]) {
-  const chat = fresh();
+  return boWritesFrom(fresh(), sources);
+}
+
+/** As {@link boWrites}, from a chat the caller may have set up first. */
+async function boWritesFrom(
+  chat: string,
+  sources: Parameters<typeof markRunningTurnOutsider>[2][]
+) {
   await ranAtFull(chat);
   for (const source of sources) markRunningTurnOutsider(chat, BO, source);
   const document = harness.service.canvas.open(roomId, bo, {
@@ -213,6 +222,23 @@ describe('rooms.read_canvas follows the room-read rule', () => {
     ]);
   });
 
+  it('a writer chat holding a stranger’s words no read names passes on unknown beside C', async () => {
+    const chat = fresh();
+    await ranAtFull(chat);
+    // A stranger spoke on its bridge with stranger marking off: nothing names their words.
+    setContinuationHoldDb(createTestDb());
+    noteBridgedSender(chat, { bridged: true, marked: false }, false);
+    const linear = { kind: 'connector', connectionId: 'conn-c', toolkit: 'linear' } as const;
+    const document = await boWritesFrom(chat, [linear]);
+    const { sources } = await anaReads(document.id);
+    expect(sources).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'connector', connectionId: 'conn-c' }),
+        expect.objectContaining({ kind: 'unknown' }),
+      ])
+    );
+  });
+
   it('a room with a guest passes on its stranger source', async () => {
     const river = harness.authors.resolveExternal({
       platformType: 'telegram',
@@ -265,6 +291,55 @@ describe('roomCanvasSources: documents from outside, and what it cannot judge', 
     expect(sourcesOf(rooms, { type: 'hologram' })).toEqual([
       expect.objectContaining({ kind: 'unknown' }),
     ]);
+  });
+
+  it('judges a relative file in the tree the row resolved it against, unknown with none', () => {
+    const scratch = path.join(os.tmpdir(), 'scratch');
+    const inTree = (tree: string | null) =>
+      new Proxy(harness.service, {
+        get: (target, key, receiver) =>
+          key === 'canvas' ? { resolvedTreeOf: () => tree } : Reflect.get(target, key, receiver),
+      });
+    expect(sourcesOf(inTree(scratch), { type: 'file', sourcePath: 'notes.md' })).toEqual([
+      expect.objectContaining({ kind: 'file-place', place: 'temp' }),
+    ]);
+    expect(sourcesOf(inTree(null), { type: 'file', sourcePath: 'notes.md' })).toEqual([
+      expect.objectContaining({ kind: 'unknown' }),
+    ]);
+  });
+
+  it('never reads a file as the reader’s own words, which are on disk now', async () => {
+    const river = harness.authors.resolveExternal({
+      platformType: 'telegram',
+      instanceId: 'bot-example',
+      platformUserId: 'platform-person-8',
+      displayName: 'River',
+    });
+    harness.service.addMember(roomId, harness.viewer, { authorId: river.id });
+    const chat = fresh();
+    await ranAtFull(chat);
+    const file = {
+      ...doc({ type: 'file', sourcePath: '/agents/ana/README.md' }),
+      lastTouchedBy: ana,
+    };
+    const markdown = {
+      ...doc({ type: 'markdown', content: 'Plant the beans.' }),
+      lastTouchedBy: ana,
+    };
+    for (const one of [file, markdown]) {
+      noteCanvasWrite({
+        scope: one.scope,
+        documentId: one.id,
+        rev: one.rev,
+        writer: ana,
+        sessionId: chat,
+        action: 'open_canvas',
+      });
+    }
+    expect(roomCanvasSources(harness.service, roomId, [file], ana)).toEqual([
+      expect.objectContaining({ kind: 'room' }),
+    ]);
+    expect(roomCanvasSources(harness.service, roomId, [markdown], ana)).toEqual([]);
   });
 
   it('a room whose team cannot be read is unknown, never clean', () => {
