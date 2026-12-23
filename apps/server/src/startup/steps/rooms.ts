@@ -92,7 +92,7 @@ import { setEntryMarksStore } from '../../services/core/turn-power/turn-levels.j
 import { createEntryMarksStore } from '../../services/rooms/limits/entry-marks-store.js';
 import { setPostSourcesStore } from '../../services/rooms/limits/chain-origin.js';
 import { createPostSourcesStore } from '../../services/rooms/limits/post-sources-store.js';
-import { setRoomAttachmentReadSources } from '../../services/core/turn-power/mark-record/attachment-read-sources.js';
+import { setRoomAttachmentReadSources } from '../../services/core/turn-power/mark-record/own-room-words.js';
 import { attachmentReadSourcesFor } from '../../services/rooms/attachments/attachment-read-sources.js';
 import { requireMemberDirectory } from '../member-directory.js';
 import { requireOutboxLeases } from './core-stores.js';

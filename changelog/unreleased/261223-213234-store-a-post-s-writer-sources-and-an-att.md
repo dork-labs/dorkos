@@ -2,6 +2,7 @@
 covers:
   - "feat(rooms): store a post's writer sources and an attachment's content hash"
   - "feat(rooms): read a post's sources from its row; tie an attachment read to its post"
+  - 'refactor(rooms): tie a room file read to its post from a file the computer side already reaches'
 ---
 
 ### Changed

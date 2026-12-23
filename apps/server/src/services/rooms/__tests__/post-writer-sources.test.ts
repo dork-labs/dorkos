@@ -28,9 +28,9 @@ import { resetChosenTurns } from '../../core/turn-power/full-autonomy.js';
 import { resetLiveOutsiderTurns } from '../../core/turn-power/live-outsider-turns.js';
 import { resetCarriedSources } from '../../core/turn-power/carried-sources.js';
 import {
-  readSourcesOf,
+  roomFileReadSources,
   setRoomAttachmentReadSources,
-} from '../../core/turn-power/mark-record/attachment-read-sources.js';
+} from '../../core/turn-power/mark-record/own-room-words.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
 import { attachmentReadSourcesFor } from '../attachments/attachment-read-sources.js';
 import { AttachmentRowStore, attachmentContentHash } from '../attachments/attachment-row-store.js';
@@ -252,7 +252,7 @@ describe('a read of a post’s file passes on the post’s sources while it is t
     setRoomAttachmentReadSources(
       attachmentReadSourcesFor(harness.db, harness.store, harness.service)
     );
-    return readSourcesOf({
+    return roomFileReadSources({
       kind: 'file-place',
       tool: 'Read',
       place: 'room-attachments',

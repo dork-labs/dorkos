@@ -23,13 +23,25 @@
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { homeOf, resolveAgentHome, turnAgentOf } from '../../core/agent-identity/agent-home.js';
-import { markRunningTurnRead } from '../../core/turn-power/mark-record/attachment-read-sources.js';
+import { markRunningTurnOutsider, roomFileReadSources } from '../../core/turn-power/turn-levels.js';
 import type { CallPlace } from '../../runtimes/shared/tools/outside-file-places.js';
 import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import {
   outsideTextSourceOf,
   toolReadsOutsideText,
 } from '../../runtimes/shared/tools/outside-text-tools.js';
+
+/** Mark the running turn for a runtime's own read: a room's posted file stands for its post's. */
+function markRunningTurnRead(
+  sessionId: string,
+  agentPath: string | undefined,
+  read: ReadMarkSource,
+  options?: { mayTrust?: boolean }
+): void {
+  for (const source of roomFileReadSources(read)) {
+    markRunningTurnOutsider(sessionId, agentPath, source, options);
+  }
+}
 
 /** The most of a call's streamed input kept; past it the input no longer parses, and a command marks. */
 const MAX_STREAMED_INPUT = 200_000;

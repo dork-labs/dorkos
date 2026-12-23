@@ -1,6 +1,6 @@
 /**
  * Which post a room file an agent read came with, and the sources that read passes on (spec
- * `fewer-asks` §8.2.1): the rooms domain's half of `core/turn-power/mark-record/attachment-read-sources.ts`.
+ * `fewer-asks` §8.2.1): the rooms domain's half of `roomFileReadSources` (`core/turn-power/mark-record/own-room-words.ts`).
  *
  * A read is tied to a post only when every step holds:
  *
@@ -23,7 +23,7 @@ import fs from 'fs';
 import path from 'path';
 import type { Db } from '@dorkos/db';
 import { PROJECTED_ATTACHMENTS_ROOT } from '@dorkos/shared/room-attachment-paths';
-import type { RoomAttachmentReadSources } from '../../core/turn-power/mark-record/attachment-read-sources.js';
+import type { RoomAttachmentReadSources } from '../../core/turn-power/mark-record/own-room-words.js';
 import type { RoomService } from '../room-service.js';
 import type { RoomStore } from '../room-store.js';
 import { roomReadSources } from '../service/room-read-sources.js';

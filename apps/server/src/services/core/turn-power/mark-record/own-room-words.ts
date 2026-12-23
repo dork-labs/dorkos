@@ -279,3 +279,57 @@ export function resetOwnRoomWords(): void {
   rows.clear();
   ownPosts.clear();
 }
+
+/** A runtime's read of one of a room's files, by the real path it named. */
+type RoomFileRead = Extract<ReadMarkSource, { kind: 'file-place' }> & {
+  readonly place: 'room-attachments';
+  readonly path: string;
+};
+
+/**
+ * The sources a read of a room's file passes on: those of the post it came with (an empty list
+ * for a clean one), or `undefined` when the read cannot be tied to a post whose bytes it still is.
+ * The rooms domain answers it (`rooms/attachments/attachment-read-sources.ts`), set at boot.
+ */
+export type RoomAttachmentReadSources = (
+  read: RoomFileRead
+) => readonly ReadMarkSource[] | undefined;
+
+let roomFiles: RoomAttachmentReadSources | undefined;
+
+/**
+ * Set how a room's file is tied to its post, once at boot.
+ *
+ * @param next - The rooms domain's answer, or `undefined` to tie none.
+ */
+export function setRoomAttachmentReadSources(next: RoomAttachmentReadSources | undefined): void {
+  roomFiles = next;
+}
+
+/** A source passed on, never itself a read of a file that a later ask could tie again. */
+function asPassedOn(source: ReadMarkSource): ReadMarkSource {
+  if (source.kind !== 'file-place' || source.place !== 'room-attachments') return source;
+  const { path: _path, ...rest } = source;
+  return rest;
+}
+
+/**
+ * What a runtime's own read stands for (spec `fewer-asks` §8.2.1, "a room attachment carries its
+ * room's sources"): itself, or, for a read of a room's file that is provably the posted bytes, the
+ * sources of the post it came with. Only a runtime's own read is asked: a source carried from
+ * another chat, a post or a stored row never is, so a file read once and changed since is never
+ * re-judged by its bytes now. Anything the answer cannot settle keeps `room-attachments`, which no
+ * trusted entry covers, so it marks as before; each source passed on is then judged like any read.
+ *
+ * @param source - What the read read.
+ */
+export function roomFileReadSources(source: ReadMarkSource): readonly ReadMarkSource[] {
+  if (source.kind !== 'file-place' || source.place !== 'room-attachments') return [source];
+  if (typeof source.path !== 'string' || !roomFiles) return [source];
+  try {
+    const passed = roomFiles(source as RoomFileRead);
+    return passed === undefined ? [source] : passed.map(asPassedOn);
+  } catch {
+    return [source];
+  }
+}
