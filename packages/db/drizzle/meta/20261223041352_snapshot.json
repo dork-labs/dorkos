@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "2edb4b1d-fa71-4fd3-b156-12c8dca8d3dd",
+  "id": "e5443356-d028-425e-b3e9-945d9b0c109f",
   "prevId": "9906084f-65a7-4135-82d9-08bf59847c81",
   "tables": {
     "a2a_tasks": {
@@ -8694,6 +8694,14 @@
           "notNull": false,
           "autoincrement": false
         },
+        "routed_extension_id": {
+          "name": "routed_extension_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -8725,7 +8733,8 @@
             "agent_id",
             "destination_kind",
             "destination_id",
-            "filter_hash"
+            "filter_hash",
+            "routed_extension_id"
           ],
           "isUnique": true
         },

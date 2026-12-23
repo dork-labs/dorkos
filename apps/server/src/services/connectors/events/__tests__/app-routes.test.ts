@@ -152,6 +152,7 @@ async function fixture(route = true) {
   );
   const prepareTarget = vi.spyOn(sessions, 'prepareTarget');
   const apps = createExtensionConnectionEvents();
+  const mayDeliver = vi.fn(() => true);
   let now = BASE;
   const worker = new ConnectorEventDeliveryService({
     subscriptions,
@@ -171,7 +172,7 @@ async function fixture(route = true) {
       },
     },
     authorize: () => true,
-    apps,
+    apps: { events: apps, mayDeliver, stage: managed.stage },
     now: () => now,
   });
   const state = (id: string) =>
@@ -193,6 +194,8 @@ async function fixture(route = true) {
     state,
     later,
     managed,
+    mayDeliver,
+    subscriptions,
   };
 }
 
@@ -273,16 +276,96 @@ describe('a mini app receives its routed events (§10.3)', () => {
     ).rejects.toMatchObject({ code: 'event_authority_changed' });
   });
 
-  it('refuses to route a subscription that is already an agent’s own', async () => {
+  it('gives the mini app its own row when DorkBot already receives the same update', async () => {
     const f = await fixture(false);
-    await expect(
-      f.grants.approve(
-        owner,
-        { reviewId: 'second-review', scopes: [f.scope], extensionId: APP },
-        signal()
-      )
-    ).rejects.toMatchObject({ code: 'destination_unavailable' });
-    expect(new ConnectorEventAppRoutes(f.db).extensionFor(f.subscriptionId)).toBeUndefined();
+    const routed = await f.grants.approve(
+      owner,
+      { reviewId: 'second-review', scopes: [f.scope], extensionId: APP },
+      signal()
+    );
+    const routedId = routed.selections[0]!.subscriptionId;
+    expect(routedId).not.toBe(f.subscriptionId);
+    const routes = new ConnectorEventAppRoutes(f.db);
+    expect(routes.routeOf(f.subscriptionId)).toEqual({ kind: 'agent' });
+    expect(routes.routeOf(routedId)).toEqual({ kind: 'app', extensionId: APP });
+    // DorkBot's own subscription is untouched and still receives the update.
+    expect(f.subscriptions.active(f.subscriptionId)).toBeDefined();
+    f.enqueue('event-one');
+    await f.worker.recover(signal());
+    expect(f.prepareTarget).toHaveBeenCalledOnce();
+  });
+
+  it('never lets an agent’s request for the same DorkBot update use the routed row', async () => {
+    const f = await fixture();
+    expect(f.subscriptions.liveMatch(owner, f.scope)).toBeUndefined();
+    expect(f.subscriptions.liveMatch(owner, f.scope, APP)?.subscriptionId).toBe(f.subscriptionId);
+    const own = await f.grants.approve(
+      owner,
+      { reviewId: 'dorkbot-review', scopes: [f.scope] },
+      signal()
+    );
+    expect(own.selections[0]!.subscriptionId).not.toBe(f.subscriptionId);
+    expect(new ConnectorEventAppRoutes(f.db).routeOf(f.subscriptionId)).toEqual({
+      kind: 'app',
+      extensionId: APP,
+    });
+  });
+
+  it('gives a second mini app its own row instead of retargeting the first', async () => {
+    const f = await fixture();
+    const second = await f.grants.approve(
+      owner,
+      { reviewId: 'other-review', scopes: [f.scope], extensionId: 'issue-lookout' },
+      signal()
+    );
+    const secondId = second.selections[0]!.subscriptionId;
+    expect(secondId).not.toBe(f.subscriptionId);
+    const routes = new ConnectorEventAppRoutes(f.db);
+    expect(routes.routeOf(f.subscriptionId)).toEqual({ kind: 'app', extensionId: APP });
+    expect(routes.routeOf(secondId)).toEqual({ kind: 'app', extensionId: 'issue-lookout' });
+  });
+
+  it('refuses an event whose route row went missing under a live routed subscription', async () => {
+    const f = await fixture();
+    const handler = vi.fn();
+    f.apps.register(APP, handler);
+    f.db.$client
+      .prepare('DELETE FROM connector_event_app_routes WHERE subscription_id = ?')
+      .run(f.subscriptionId);
+    const id = f.enqueue('event-one');
+    await f.worker.recover(signal());
+    expect(f.state(id).failureCode).toBe('event_authority_changed');
+    expect(handler).not.toHaveBeenCalled();
+    expect(f.prepareTarget).not.toHaveBeenCalled();
+  });
+
+  it('revokes the subscription when the copy may no longer receive, and delivers nothing', async () => {
+    const f = await fixture();
+    const handler = vi.fn();
+    f.apps.register(APP, handler);
+    f.mayDeliver.mockReturnValue(false);
+    const id = f.enqueue('event-one');
+    await f.worker.recover(signal());
+    expect(f.mayDeliver).toHaveBeenCalledWith({
+      extensionId: APP,
+      connectionId: 'account-one',
+      service: 'github',
+      eventType: 'GITHUB_PULL_REQUEST_EVENT',
+    });
+    expect(handler).not.toHaveBeenCalled();
+    expect(f.prepareTarget).not.toHaveBeenCalled();
+    expect(f.state(id)).toMatchObject({ state: 'expired', failureCode: 'event_app_lapsed' });
+    expect(f.subscriptions.active(f.subscriptionId)).toBeUndefined();
+  });
+
+  it('drops a delivery whose copy changed while the handler ran', async () => {
+    const f = await fixture();
+    f.apps.register(APP, () => {
+      f.mayDeliver.mockReturnValue(false);
+    });
+    const id = f.enqueue('event-one');
+    await f.worker.recover(signal());
+    expect(f.state(id).state).not.toBe('completed');
   });
 
   it('ends a removed mini app’s subscriptions as revoked and expires what waits', async () => {

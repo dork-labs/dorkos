@@ -15,6 +15,33 @@ import type { ConnectorEventInboxStore, LeasedConnectorEvent } from '../event-in
 import type { ExtensionConnectionEvents } from '../../extensions/connections/extension-connection-events.js';
 import type { ActiveEventSubscription } from './subscription-store.js';
 
+/** The copy and the event a delivery check reads. */
+interface AppEventCheck {
+  extensionId: string;
+  connectionId: string;
+  /** The connection's service id, e.g. `github`. */
+  service: string;
+  eventType: string;
+}
+
+/**
+ * Where routed events meet their mini app. Startup wires the extension side;
+ * this folder never imports it at runtime.
+ */
+export interface AppEventDelivery {
+  /** The registry of mini app handlers. */
+  events: Pick<ExtensionConnectionEvents, 'deliver'>;
+  /**
+   * Whether the mini app's copy as it is now may still receive this event: its
+   * origin may hold a grant, it still declares the event type for the service,
+   * and it still holds a live read grant for the connection. Synchronous, so it
+   * joins the worker's final authority check.
+   */
+  mayDeliver(check: AppEventCheck): boolean;
+  /** Stage the hosted removal of one revoked managed generation, in the caller's transaction. */
+  stage(subscriptionId: string, scopeVersion: number): void;
+}
+
 /** Why a routed event was not delivered yet; the worker retries it with its backoff. */
 export class AppEventNotDeliveredError extends Error {
   constructor(readonly reason: 'no_handler') {
