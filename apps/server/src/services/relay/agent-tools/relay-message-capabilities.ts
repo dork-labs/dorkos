@@ -157,6 +157,8 @@ async function runTool(
       const handler = createRelayNotifyUserHandler(tools, {
         ...identity,
         sessionId: () => sessionId,
+        approvedByPerson: context.approval?.via === 'approval',
+        ...(context.identity?.agentPath ? { agentPath: context.identity.agentPath } : {}),
       });
       return unwrapMcpEnvelope(await handler(args));
     }

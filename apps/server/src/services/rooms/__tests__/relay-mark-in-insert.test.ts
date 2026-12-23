@@ -14,7 +14,12 @@ import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { RoomWithRoster } from '@dorkos/shared/room-schemas';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
-import { recordTurnLevels, setEntryMarksStore } from '../../core/turn-power/turn-levels.js';
+import {
+  entryLevelOf,
+  postLevelFor,
+  recordTurnLevels,
+  setEntryMarksStore,
+} from '../../core/turn-power/turn-levels.js';
 import { resetChosenTurns } from '../../core/turn-power/full-autonomy.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
 import { createEntryMarksStore } from '../limits/entry-marks-store.js';
@@ -134,6 +139,25 @@ describe("a relaying chat's post is marked within the insert's transaction", () 
       text: 'Invoices are late.',
       callerSessionId: beatChat,
       carriesOutsider: true,
+    });
+    expect(rowMarks(entry.id)?.outsider).toBe(true);
+  });
+
+  it("a marked beat's post keeps its writer's cap, so the turn it wakes is no looser (fewer asks)", async () => {
+    const beatChat = fresh('beat-capped');
+    await ran(beatChat);
+    const writer = postLevelFor([beatChat]);
+    const entry = harness.service.postFromTool(channel.id, viewerOf(harness.service, bo), {
+      authorId: bo,
+      text: 'Invoices are late.',
+      callerSessionId: beatChat,
+      carriesOutsider: true,
+    });
+    expect(writer).toBeDefined();
+    expect(entryLevelOf(entry.id)).toMatchObject({
+      asks: writer!.asks,
+      reach: writer!.reach,
+      outsider: true,
     });
     expect(rowMarks(entry.id)?.outsider).toBe(true);
   });

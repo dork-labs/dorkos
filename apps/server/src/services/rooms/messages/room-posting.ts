@@ -308,15 +308,11 @@ export class RoomPosting {
     const authorLevel: PostAuthorBound =
       room.kind === 'dm' && directChatHoldApplies(author?.kind ?? 'unknown')
         ? 'runtime-default'
-        : known && !input.carriesOutsider
-          ? known
-          : {
-              // Carried marks are written in the insert's own transaction, as a relayed post's are.
-              marks: mergeMarks(
-                known ? marksOfLevel(known) : unknownLevelMarks(vouching, author?.naturalKey),
-                carried
-              ),
-            };
+        : known
+          ? // A marked beat's post keeps the writer's cap and adds the mark; the writer puts the
+            // mark on the row in the insert's own transaction, as it does a relayed post's.
+            { ...known, ...mergeMarks(marksOfLevel(known), carried) }
+          : { marks: mergeMarks(unknownLevelMarks(vouching, author?.naturalKey), carried) };
     const { callerSessionId, callerAgentVerified, carriesOutsider: _held, ...rest } = input;
     // A tool reply can beat the first stream frame and onSessionBound. Use
     // the verified chat only if it already occupies this exact seat. This

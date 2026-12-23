@@ -7,6 +7,7 @@ covers:
   - 'feat(relay): a yes to a marked note covers only the chat its card named; a marked note with no check sends nowhere'
   - 'fix(relay): a note with no readable mark sends nowhere, and a refused marked note writes its row'
   - 'fix(relay): the DM note keeps its post inline for the viewer census, and the tool witness reads a clean chat as startup does (fewer asks)'
+  - "fix(heartbeats): a yes sends a marked note only on the check its card named, and a marked beat's post keeps its writer's cap (fewer asks)"
 ---
 
 ### Changed

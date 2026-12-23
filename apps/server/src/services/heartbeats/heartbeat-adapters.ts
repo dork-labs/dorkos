@@ -108,12 +108,12 @@ export function createDeliveries(
     deps.turnMarks?.refused({ sessionId: '', agentPath: agent.projectPath }, { rung });
   return {
     postToRoom: (agent, roomId, text, chatSessionId, marked) => {
-      // Checked again as it sends: the room may have let someone outside the team in since.
-      if (marked === true && deps.rooms.teamForReads(roomId) === null) {
-        record(agent, 'room');
-        return { ok: false, reason: MARKED_ROOM, final: true };
-      }
       try {
+        // Checked again as it sends: the room may have let someone outside the team in since.
+        if (marked === true && deps.rooms.teamForReads(roomId) === null) {
+          record(agent, 'room');
+          return { ok: false, reason: MARKED_ROOM, final: true };
+        }
         const author = deps.roomAuthors.resolveAgent(agent.projectPath, agent.name);
         // The beat's agent, a named author: the post's author and the viewer that sees the room.
         const facts = { authorId: author.id, kind: 'agent', account: null } as const;

@@ -348,11 +348,15 @@ export interface CheckedNotifyTarget {
 /** How many checked targets are kept, oldest dropped first. */
 const MAX_CHECKED = 500;
 
-/** One call's check: the chat, its card's words, and whether a later check found another chat. */
+/**
+ * One call's check: the chat, its card's words, whether a later check found another chat, and how
+ * many checks it has seen (the card's, then the retry's).
+ */
 interface CheckedEntry {
   target: CheckedNotifyTarget | null;
   label: string;
   changed: boolean;
+  checks: number;
 }
 
 /**
@@ -364,7 +368,7 @@ const checkedTargets = new Map<string, CheckedEntry>();
 
 /** The key one call is kept under. */
 function checkedKey(sessionId: string, input: { message?: unknown; channel?: unknown }): string {
-  return `${sessionId}\0${String(input.channel ?? '')}\0${String(input.message ?? '')}`;
+  return JSON.stringify([sessionId, String(input.channel ?? ''), String(input.message ?? '')]);
 }
 
 /** Whether two checks found the same chat. */
@@ -403,12 +407,12 @@ export function noteCheckedNotifyTarget(
   const prior = checkedTargets.get(key);
   const label = target === null ? 'your own chat' : `chat ${target.chatId} on ${target.bindingId}`;
   const changed = prior !== undefined && (prior.changed || !sameTarget(prior.target, target));
-  const entry =
+  const entry: CheckedEntry =
     prior === undefined || target === null
-      ? { target, label, changed: false }
+      ? { target, label, changed: false, checks: 1 }
       : changed
         ? { ...prior, label: 'a chat that changed since it was checked', changed }
-        : prior;
+        : { ...prior, checks: prior.checks + 1 };
   checkedTargets.delete(key);
   checkedTargets.set(key, entry);
   if (checkedTargets.size > MAX_CHECKED) checkedTargets.delete(checkedTargets.keys().next().value!);
@@ -418,25 +422,32 @@ export function noteCheckedNotifyTarget(
  * Take where a call was checked to land, once: `undefined` when it never was (a clean turn, or an
  * entry gone since), `'changed'` when a later check found another chat.
  *
+ * A call a person's yes let through must find the check its card named, from before this call. A
+ * check this call made afresh (the card's was lost to a restart, to the cap, or to an identical
+ * call that took it) never covered the yes, so it reads as `'changed'` and nothing is sent.
+ *
  * @param sessionId - The calling chat.
  * @param input - The call's input: its message and channel.
+ * @param approved - A person's yes on a card let this call through.
  */
 export function takeCheckedNotifyTarget(
   sessionId: string | undefined,
-  input: { message?: unknown; channel?: unknown }
+  input: { message?: unknown; channel?: unknown },
+  approved = false
 ): CheckedNotifyTarget | null | 'changed' | undefined {
   if (!sessionId) return undefined;
   const key = checkedKey(sessionId, input);
   const entry = checkedTargets.get(key);
   checkedTargets.delete(key);
   if (entry === undefined) return undefined;
-  return entry.changed ? 'changed' : entry.target;
+  if (entry.changed) return 'changed';
+  return approved && entry.target !== null && entry.checks < 2 ? 'changed' : entry.target;
 }
 
 /** How the send reads a calling chat's mark and records what the mark refused. */
 export interface NotifyTurnMarks {
-  /** Whether the chat's turn read outside words. */
-  marked(sessionId: string): boolean;
+  /** Whether the chat's turn read outside words, read as the gate reads it, with its agent. */
+  marked(sessionId: string, agentPath?: string): boolean;
   /** Record that a marked call was refused because nothing says where it may go. */
   refused(sessionId: string): void;
 }
@@ -467,9 +478,10 @@ export function noteNotifyRefused(sessionId: string | undefined): void {
  * with no chat has no mark to read, and unknown is never clean, so it counts as marked.
  *
  * @param sessionId - The calling chat.
+ * @param agentPath - The calling agent's home, from its verified identity.
  */
-export function notifyTurnMarked(sessionId: string | undefined): boolean {
-  return sessionId === undefined || sessionId === '' || turnMarks.marked(sessionId);
+export function notifyTurnMarked(sessionId: string | undefined, agentPath?: string): boolean {
+  return sessionId === undefined || sessionId === '' || turnMarks.marked(sessionId, agentPath);
 }
 
 /**

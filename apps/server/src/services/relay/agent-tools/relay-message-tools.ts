@@ -56,6 +56,10 @@ export interface SenderIdentity {
   agentId?: string;
   /** The calling chat, when the tool runs in one: counts a note sent from a running beat. */
   sessionId?: () => string | undefined;
+  /** A person's yes on a card let this call through, so its check must predate the call. */
+  approvedByPerson?: boolean;
+  /** The calling agent's home, from its verified identity: the mark is read with it. */
+  agentPath?: string;
 }
 
 /**
@@ -322,10 +326,17 @@ export function createRelayNotifyUserHandler(deps: AgentToolDeps, identity: Send
     const callingSession = identity.sessionId?.();
     // A turn that read outside words was checked against one chat (`notify-target.ts`): it sends
     // there and nowhere else, whichever chat is most recent by now.
-    const checked = takeCheckedNotifyTarget(callingSession, args);
+    const checked = takeCheckedNotifyTarget(
+      callingSession,
+      args,
+      identity.approvedByPerson === true
+    );
     // A later check found another chat, or a marked call's check is gone (an identical call took
     // it, or it was dropped): nothing says where this may go, so it goes nowhere.
-    if (checked === 'changed' || (checked === undefined && notifyTurnMarked(callingSession))) {
+    if (
+      checked === 'changed' ||
+      (checked === undefined && notifyTurnMarked(callingSession, identity.agentPath))
+    ) {
       noteNotifyRefused(callingSession);
       return targetChanged('TARGET_CHANGED');
     }

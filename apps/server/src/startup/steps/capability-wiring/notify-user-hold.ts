@@ -30,7 +30,7 @@ import { senderIdentityOf } from '../../../services/relay/agent-tools/relay-mess
 export function registerNotifyUserHold(read: () => AgentToolDeps | undefined): void {
   // The send refuses a marked call whose check is gone, so it reads the chat's mark too.
   setNotifyTurnMarks({
-    marked: (sessionId) => turnReadOutsideWords(sessionId, undefined),
+    marked: (sessionId, agentPath) => turnReadOutsideWords(sessionId, agentPath),
     refused: (sessionId) =>
       recordMarkRefused({ sessionId }, 'relay_notify_user', 'notify-target', 'refused'),
   });
