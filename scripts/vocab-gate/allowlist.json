@@ -913,13 +913,13 @@
       "reason": "DOR-2789. Text only an agent reads (an MCP tool description or tool result), which the ticket leaves out of scope; a person never sees it. `contains` pins this one string, so a person-facing title in the same file is still checked."
     },
     {
-      "path": "apps/server/src/services/session/browser-seat/ui-control.ts",
+      "path": "apps/server/src/services/session/browser-seat/ui-state-report.ts",
       "terms": ["session"],
       "contains": "These tools drive and read a live DorkOS window bound to a s",
       "reason": "DOR-2789. Text only an agent reads (an MCP tool description or tool result), which the ticket leaves out of scope; a person never sees it. `contains` pins this one string, so a person-facing title in the same file is still checked."
     },
     {
-      "path": "apps/server/src/services/session/browser-seat/ui-control.ts",
+      "path": "apps/server/src/services/session/browser-seat/ui-state-report.ts",
       "terms": ["session"],
       "contains": "The current surface has no session attached, so there is no",
       "reason": "DOR-2789. Text only an agent reads (an MCP tool description or tool result), which the ticket leaves out of scope; a person never sees it. `contains` pins this one string, so a person-facing title in the same file is still checked."

@@ -69,9 +69,9 @@ function readSessionState(sessionId: string): SessionStateRead {
 /** `canvas.read_session_state`: the browser seat's read of its own session's table. */
 export const readSessionStateCapability = defineCapability({
   id: READ_SESSION_STATE,
-  title: 'Read the calling session’s canvas table',
+  title: 'Read the calling chat’s canvas table',
   description:
-    'Internal: the browser seat’s read of its own session’s canvas. ' +
+    'Internal: the browser seat’s read of its own chat’s canvas. ' +
     'Reached only from inside get_ui_state.',
   tier: 'observe',
   area: null,

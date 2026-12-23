@@ -77,9 +77,9 @@ async function readSessionDocument(
 
 const readSessionDocumentCapability = defineCapability({
   id: READ_SESSION_DOCUMENT,
-  title: 'Read a document on the calling session’s canvas',
+  title: 'Read a document on the calling chat’s canvas',
   description:
-    'Internal: the browser seat’s read of one document on its own session’s canvas. ' +
+    'Internal: the browser seat’s read of one document on its own chat’s canvas. ' +
     'Reached only from inside read_canvas_document.',
   tier: 'observe',
   area: null,
