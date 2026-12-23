@@ -64,6 +64,8 @@ import { rememberedChatTitle } from '../../../session/origin/started-by-origin-o
 import { type SessionStartArgs, type SessionStartResult } from './input.js';
 import { jsonContent, type AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
 import { startCarriesWords } from './facts.js';
+import { askToStartClean, spendStartClean, spinOffCardNote } from './spin-off-clearing.js';
+import type { SpinOffCardNote } from '../../../core/turn-power/mark-record/start-kind.js';
 import {
   checkedStart,
   refuse,
@@ -165,6 +167,23 @@ function createSessionStartHandler(
       !parentTakesMessages &&
       getRoomSeatReports()?.holdsSeat(parentChatId) === true;
     const reportBack = args.reportBack !== 'off' && (parentTakesMessages || parentIsRoomSeat);
+    // A launch only its launcher's carried mark marks asks a person first, once, holding the call
+    // while they read the brief: a yes starts it unmarked, anything else marked, as before.
+    const held = await askToStartClean({
+      caller,
+      marked: markedCeiling,
+      chat: sessionId,
+      binding: {
+        launcher: parentChatId ?? '',
+        agentPath,
+        brief: args.prompt,
+        seed: args.seedContext ?? '',
+        cwd,
+        account: account?.id ?? null,
+        model: settings.model ?? null,
+        mode: settings.permissionMode,
+      },
+    });
     if (caller.assertCurrent) await caller.assertCurrent();
     const claimed = reserveChatStart(services, {
       sessionId,
@@ -233,9 +252,11 @@ function createSessionStartHandler(
 
     // A starter whose chat read outside words hands them on (DOR-4029): the new chat's turn is
     // noted as one that read them before it runs, so memory, the browser and the narrowing gate
-    // hold it back as they would the starter. Read once, from server-bound state.
+    // hold it back as they would the starter. Read once, from server-bound state; noted right
+    // before the hand-over, unless a person's yes cleared the launch.
     const carriesWords = startCarriesWords(services, caller);
-    if (carriesWords) services.noteRoomTurnWords(sessionId, true);
+    let card: SpinOffCardNote | undefined;
+    let cleared: boolean | undefined;
 
     // A spin-off is told who started it and how it reports back (spec
     // `spin-off-chats` §5), ahead of whatever background the starter gave.
@@ -267,23 +288,58 @@ function createSessionStartHandler(
     // `trusted-by-default-flip` §4.7).
     let answer: Awaited<ReturnType<typeof startSpinOffTurn>>;
     try {
+      const launch = {
+        sessionId,
+        agentId: caller.id,
+        cwd,
+        content: firstMessage.content,
+        origin: { kind: 'agent-launch' as const },
+        tier: 'owner' as const,
+        launcher,
+        runtime: runtimeType,
+        ...(account ? { accountHint: account.id } : {}),
+        ...(seed.length > 0 ? { seedContext: seed.join('\n\n') } : {}),
+        ...(askedByRef ? { askedByRef } : {}),
+      };
+      // The yes is spent against what launches, read again here: the settings row as stored,
+      // and the folder, account, brief and background handed over. Anything else voids it.
+      const stored = held
+        ? await services.runtimeRegistry.getSessionSettings(sessionId).catch(() => null)
+        : null;
+      const outcome = spendStartClean(
+        held,
+        stored && parentChatId
+          ? {
+              launcher: parentChatId,
+              agentPath,
+              brief: args.prompt,
+              seed: own,
+              cwd: launch.cwd,
+              account: launch.accountHint ?? null,
+              model: stored.model ?? null,
+              mode: stored.permissionMode ?? null,
+            }
+          : undefined
+      );
+      cleared = outcome === 'cleared';
+      if (carriesWords && !cleared) services.noteRoomTurnWords(sessionId, true);
+      if (cleared && parentChatId) services.noteClearedSpinOff(sessionId, parentChatId);
+      // Only the carried mark clears: a bound ceiling it also carries still rides on.
+      const carried =
+        cleared && markedCeiling.permissionCeiling
+          ? { permissionCeiling: markedCeiling.permissionCeiling }
+          : cleared
+            ? {}
+            : markedCeiling;
       if (caller.assertCurrent) await caller.assertCurrent();
-      // Its record names the start a spin-off when only its launcher's mark marks it.
-      if (markedCeiling.carriedMarks) services.noteSpinOffLaunch(messageId);
+      // Its record names the start a spin-off when only its launcher's mark marks it, and a
+      // cleared one when a person's yes cleared it.
+      if (held && outcome) card = spinOffCardNote(held, outcome, { sessionId, agentPath });
+      if (card || markedCeiling.carriedMarks) services.noteSpinOffLaunch(messageId, card);
       answer = await startSpinOffTurn(
         {
-          sessionId,
-          agentId: caller.id,
-          cwd,
-          content: firstMessage.content,
-          origin: { kind: 'agent-launch' },
-          tier: 'owner',
-          launcher,
-          runtime: runtimeType,
-          ...(account ? { accountHint: account.id } : {}),
-          ...(seed.length > 0 ? { seedContext: seed.join('\n\n') } : {}),
-          ...(askedByRef ? { askedByRef } : {}),
-          ...markedCeiling,
+          ...launch,
+          ...carried,
           ...(caller.permissionCeiling ? { permissionCeiling: caller.permissionCeiling } : {}),
         },
         {
@@ -302,6 +358,7 @@ function createSessionStartHandler(
         }
       );
     } catch (err) {
+      card?.onStartRow(undefined);
       startup?.forget(startupId);
       reservation?.cancel();
       settleStamp(null);
@@ -309,6 +366,7 @@ function createSessionStartHandler(
       throw err;
     }
     if (!answer || answer.kind === 'refused') {
+      card?.onStartRow(undefined);
       startup?.forget(startupId);
       reservation?.cancel();
       settleStamp(null);
@@ -329,7 +387,12 @@ function createSessionStartHandler(
     startup?.rekey(sessionId, canonicalId);
     startupId = canonicalId;
     // Under the id the chat settled on too; a later rename is carried by `aliasTurnLevel`.
-    if (carriesWords && canonicalId !== sessionId) services.noteRoomTurnWords(canonicalId, true);
+    if (carriesWords && !cleared && canonicalId !== sessionId) {
+      services.noteRoomTurnWords(canonicalId, true);
+    }
+    if (cleared && parentChatId && canonicalId !== sessionId) {
+      services.noteClearedSpinOff(canonicalId, parentChatId);
+    }
     settleStamp(canonicalId);
     if (canonicalId !== sessionId) reservation?.rekey(canonicalId);
     getWorkClaims()?.rekey(sessionId, canonicalId);
