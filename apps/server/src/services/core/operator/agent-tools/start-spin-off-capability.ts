@@ -44,7 +44,6 @@ import type { CapabilityHandlerContext } from '../../capabilities/registry.js';
 import type { ConnectorRuntimePrincipalPort } from '../../connections-lease/index.js';
 import { preparationOf, SPIN_OFF_ID } from './prepare-spin-off.js';
 import { coreReachOf } from './core-tool-reach.js';
-import { START_SPIN_OFF_TOOL_NAMES } from '../../tool-names/tool-names.js';
 
 declare module '../../capabilities/capability-definition.js' {
   interface CapabilityDeps {
@@ -55,9 +54,6 @@ declare module '../../capabilities/capability-definition.js' {
     };
   }
 }
-
-/** `session_start`'s MCP name (kernel, C12c). */
-export { START_SPIN_OFF_TOOL_NAMES };
 
 /** What a call answers when the registry was composed without the tool deps. */
 const NOTHING_WIRED = 'The DorkOS tools are still starting on this server.';

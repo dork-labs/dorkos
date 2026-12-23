@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(runtimes): Codex, OpenCode and Doe chats get every DorkOS tool group (DOR-5486)'
+  - "fix(runtimes): the group names have one home, and the witness reads session_start's refusal as text (DOR-5486)"
 ---
 
 ### Added

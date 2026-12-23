@@ -52,9 +52,6 @@ import {
 
 import { ACCOUNT_TOOL_NAMES, CREATE_AGENT_TOOL_NAMES } from '../../tool-names/tool-names.js';
 
-/** The account tools' and `create_agent`'s MCP names (kernel, C12b and C12j). */
-export { ACCOUNT_TOOL_NAMES, CREATE_AGENT_TOOL_NAMES };
-
 /**
  * Every tool this file converts.
  *

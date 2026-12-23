@@ -66,9 +66,6 @@ import {
 
 import { EXTENSION_BUILDER_TOOL_NAMES } from '../../core/tool-names/tool-names.js';
 
-/** The six tools' MCP names (kernel, C12k). */
-export { EXTENSION_BUILDER_TOOL_NAMES };
-
 type BuilderTool = (typeof EXTENSION_BUILDER_TOOL_NAMES)[number];
 
 /** What a call answers when the registry was composed without the tool deps. */

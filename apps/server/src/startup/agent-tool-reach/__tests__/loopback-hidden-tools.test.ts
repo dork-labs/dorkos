@@ -10,21 +10,19 @@ import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setTasksEnabled } from '../../../services/tasks/task-state.js';
 import { TASKS_AGENT_TOOL_NAMES } from '../../../services/tasks/agent-tools/task-agent-capabilities.js';
-import { CORE_AGENT_TOOL_NAMES } from '../../../services/core/operator/agent-tools/core-agent-capabilities.js';
 import { RELAY_MESSAGE_TOOL_NAMES, RELAY_TRACE_TOOL_NAMES } from '@dorkos/shared/relay-schemas';
 import {
   BINDING_TOOL_NAMES,
   HOME_SKILL_TOOL_NAME,
   MESH_AGENT_TOOL_NAMES,
   RELAY_SETTINGS_TOOL_NAMES,
-} from '../../../services/core/tool-names/tool-names.js';
-import {
   ACCOUNT_TOOL_NAMES,
+  CORE_AGENT_TOOL_NAMES,
   CREATE_AGENT_TOOL_NAMES,
-} from '../../../services/core/operator/agent-tools/account-agent-capabilities.js';
-import { EXTENSION_BUILDER_TOOL_NAMES } from '../../../services/extensions/builder-tools/builder-tool-capabilities.js';
-import { START_SPIN_OFF_TOOL_NAMES } from '../../../services/core/operator/agent-tools/start-spin-off-capability.js';
-import { USAGE_BREAKDOWN_TOOL_NAMES } from '../../../services/core/operator/agent-tools/usage-breakdown-capability.js';
+  EXTENSION_BUILDER_TOOL_NAMES,
+  START_SPIN_OFF_TOOL_NAMES,
+  USAGE_BREAKDOWN_TOOL_NAMES,
+} from '../../../services/core/tool-names/tool-names.js';
 import type { ServerPrincipalProof } from '../../../services/core/connections-lease/index.js';
 import {
   LOOPBACK_HIDDEN_TOOL_NAMES,

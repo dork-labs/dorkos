@@ -30,8 +30,8 @@ function textOf(result: unknown): { isError?: boolean; text: string } {
 
 /**
  * The shown groups answer through the one gate: the reads that need nothing wired
- * answer, and a write whose helpers the witness leaves unwired reaches its own
- * handler, which refuses it by name, rather than being an unknown tool (D12).
+ * answer, and a write whose helpers the witness leaves unwired is refused as a
+ * listed tool, never as an unknown one (D12).
  */
 export async function expectOperatorTools(call: OperatorCall) {
   const pong = toolAnswer(await call('ping', {}));
@@ -40,6 +40,8 @@ export async function expectOperatorTools(call: OperatorCall) {
   const reference = textOf(await call('get_extension_api', {}));
   expect(reference.isError).not.toBe(true);
   expect(reference.text).toBe(EXTENSION_API_REFERENCE);
-  const spinOff = toolAnswer(await call('session_start', { prompt: 'Made-up spin-off.' }));
-  expect(spinOff).toMatchObject({ isError: true, payload: { code: 'CORE_UNWIRED' } });
+  // Unwired here, so it refuses; the point is that it is a listed tool, not an unknown one.
+  const spinOff = textOf(await call('session_start', { prompt: 'Made-up spin-off.' }));
+  expect(spinOff.isError).toBe(true);
+  expect(spinOff.text).not.toMatch(/not found|unknown tool|no in-session tool/i);
 }

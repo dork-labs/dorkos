@@ -24,9 +24,6 @@ import {
 
 import { USAGE_BREAKDOWN_TOOL_NAMES } from '../../tool-names/tool-names.js';
 
-/** The tool's MCP name (kernel, C12b). */
-export { USAGE_BREAKDOWN_TOOL_NAMES };
-
 /** Who used a Claude account's window, on the in-session and external MCP servers. */
 export const runtimesUsageBreakdownDomain: CapabilityDomain = {
   name: 'runtimes',

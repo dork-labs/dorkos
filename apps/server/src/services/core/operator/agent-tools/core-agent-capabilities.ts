@@ -48,9 +48,6 @@ import {
 
 import { CORE_AGENT_TOOL_NAMES } from '../../tool-names/tool-names.js';
 
-/** The four tools' MCP names (kernel, so a runtime's prompt can name them, C12a). */
-export { CORE_AGENT_TOOL_NAMES };
-
 /** What a core tool answers when the registry was composed without the tool deps. */
 const NOTHING_WIRED = 'The DorkOS tools are still starting on this server.';
 
