@@ -231,26 +231,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/sessions/{sessionId}/limit-history": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List how the session got past its recent usage limits
-         * @description The most recent usage-limit episodes that ended, at most 20, oldest first: what ran out and when, and whether the work moved to another session (`moved`, with where it went) or the session resumed after the reset, on another model, or before the reset. A limit still in effect is not listed; the session status carries it.
-         */
-        get: operations["sessions.getLimitHistory"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/runtimes/claude-code/project-accounts": {
         parameters: {
             query?: never;
@@ -2277,7 +2257,7 @@ export interface paths {
          * List all sessions
          * @description **Preview.** This operation may change in any release.
          *
-         *     One page of the chats in a folder, aggregated across every registered runtime (ADR-0310), latest activity first (`updatedAt`, then id); pass `nextCursor` as `cursor` for the next page. A chat updated while paging can repeat or be missed. A caller presenting `X-DorkOS-Agent` lists agent work only, filtered before the page is cut, and its cursor works only for it; a cursor another caller got, or one from before a restart, is refused 400. Runtimes that fail or time out degrade to `warnings[]` entries with partial results. Each session carries its `accountId`, its live `status` (lifecycle and any usage limit; absent when the session is not live and has no stored limit, read as idle), and its flow `trackerItems` (every item it works on, newest first, including work it started in chats of their own) beside the deprecated `trackerItem` (the newest); the envelope carries `accountUsage` for the distinct accounts on the page, omitted when there are none.
+         *     One page of the chats in a folder, aggregated across every registered runtime (ADR-0310), latest activity first (`updatedAt`, then id); pass `nextCursor` as `cursor` for the next page. A chat updated while paging can repeat or be missed. A caller presenting `X-DorkOS-Agent` lists agent work only, filtered before the page is cut, and its cursor works only for it; a cursor another caller got, or one from before a restart, is refused 400. Runtimes that fail or time out degrade to `warnings[]` entries with partial results. Each session carries its `accountId`, its live `status` (lifecycle and any usage limit; absent when the session is not live and has no stored limit, read as idle), and its flow `trackerItems` (every item it works on, newest first, including work it started in chats of their own); the envelope carries `accountUsage` for the distinct accounts on the page, omitted when there are none.
          */
         get: operations["sessions.list"];
         put?: never;
@@ -2386,26 +2366,6 @@ export interface paths {
         };
         /** Get task state from session transcript */
         get: operations["sessions.getTasks"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sessions/{sessionId}/chat-messages": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * What a chat sent other chats, and who stopped it
-         * @description The messages this chat sent other chats with `chat_send` or `session_start`, with where each one is now (queued, working, delivered, replied, failed), and the times another chat stopped this one with `chat_stop`. The app re-reads it whenever the session's event stream carries a `chat_activity` event.
-         */
-        get: operations["sessions.getChatMessages"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7965,6 +7925,46 @@ export interface paths {
          * @description One entry per prompt a live chat is waiting on: a tool approval, a question or an MCP elicitation, with the time left and the room it belongs to when it has one. Only prompts the caller could act on are listed, so an agent reads an empty list, never a refusal. After this read, `interaction_pending` and `interaction_resolved` events keep it current.
          */
         get: operations["sessions.list_pending_interactions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/chat-messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what a chat sent other chats, and who stopped it
+         * @description The messages this chat sent other chats with `chat_send` or `session_start`, with where each one is now (queued, working, delivered, replied, failed), and the times another chat stopped this one with `chat_stop`. The app re-reads it whenever the chat’s event stream carries a `chat_activity` event. An agent reads only a chat it may read.
+         */
+        get: operations["sessions.get_chat_activity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/limit-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read how a chat got past its usage limits
+         * @description The most recent usage-limit episodes that ended, at most 20, oldest first: what ran out and when, and whether the work moved to another chat (`moved`, with where it went) or the chat resumed after the reset, on another model, or before the reset. A limit still in effect is not listed; the chat’s status carries it. `cwd` names the chat’s folder when the server cannot place it. An agent reads only a chat it may read.
+         */
+        get: operations["sessions.get_limit_history"];
         put?: never;
         post?: never;
         delete?: never;
@@ -14655,27 +14655,6 @@ export interface components {
         WaitForResetRequest: {
             autoResume?: boolean;
         };
-        LimitHistoryResponse: {
-            entries: components["schemas"]["LimitHistoryEntry"][];
-        };
-        LimitHistoryEntry: {
-            id: string;
-            sessionId: string;
-            since: string;
-            runtime: string;
-            accountId: string | null;
-            window: string;
-            scope: string;
-            resetsAt: string | null;
-            resolution: components["schemas"]["LimitResolution"];
-            resolvedAt: string;
-            toSessionId: string | null;
-            toAccountId: string | null;
-            modelFrom: string | null;
-            modelTo: string | null;
-        };
-        /** @enum {string} */
-        LimitResolution: "moved" | "resumed-reset" | "resumed-model" | "resumed-early";
         AccountEligibilityResponse: {
             project: components["schemas"]["ProjectRef"] | null;
             allow: string[] | null;
@@ -14825,15 +14804,6 @@ export interface components {
                 lifecycle: components["schemas"]["SessionLifecycle"];
                 limit: components["schemas"]["SessionLimit"];
                 accountUsage?: components["schemas"]["AccountUsage"];
-            };
-            /**
-             * @deprecated
-             * @description Deprecated: the newest run in this chat (the newest `this-chat` item of `trackerItems`), kept for older flow installs. Read `trackerItems`.
-             */
-            trackerItem?: {
-                id: string;
-                stage?: string;
-                runStatus?: string;
             };
             trackerItems?: components["schemas"]["TrackerItemRef"][];
             startedBy?: components["schemas"]["SessionStartedBy"];
@@ -17802,39 +17772,6 @@ export interface components {
                 id: string | null;
                 cwd: string | null;
             };
-        };
-        ChatActivityResponse: {
-            sent: components["schemas"]["SentChatMessage"][];
-            stops: components["schemas"]["ChatStopNotice"][];
-        };
-        SentChatMessage: {
-            id: string;
-            kind: components["schemas"]["ChatMessageKind"];
-            to: {
-                chatId: string;
-                chatTitle?: string;
-                agentName?: string;
-                agentId?: string;
-            };
-            text: string;
-            summary?: string;
-            delivery: components["schemas"]["ChatDelivery"];
-            status: components["schemas"]["ChatMessageStatus"];
-            position?: number;
-            failureReason?: string;
-            replyId?: string;
-            sentAt: string;
-        };
-        ChatStopNotice: {
-            id: string;
-            by?: components["schemas"]["ChatMessageSender"];
-            /** @enum {string} */
-            background?: "ended" | "may-remain";
-            /** @enum {string} */
-            ending?: "ceiling" | "reclaim" | "pause" | "credits";
-            jobs?: number;
-            reason?: string;
-            at: string;
         };
         UpdateQueuedMessageResponse: {
             message: components["schemas"]["QueuedMessage"];
@@ -20927,6 +20864,60 @@ export interface components {
             interactions: components["schemas"]["InteractionPendingEvent"][];
             warnings?: string[];
         };
+        ChatActivityResponse: {
+            sent: components["schemas"]["SentChatMessage"][];
+            stops: components["schemas"]["ChatStopNotice"][];
+        };
+        SentChatMessage: {
+            id: string;
+            kind: components["schemas"]["ChatMessageKind"];
+            to: {
+                chatId: string;
+                chatTitle?: string;
+                agentName?: string;
+                agentId?: string;
+            };
+            text: string;
+            summary?: string;
+            delivery: components["schemas"]["ChatDelivery"];
+            status: components["schemas"]["ChatMessageStatus"];
+            position?: number;
+            failureReason?: string;
+            replyId?: string;
+            sentAt: string;
+        };
+        ChatStopNotice: {
+            id: string;
+            by?: components["schemas"]["ChatMessageSender"];
+            /** @enum {string} */
+            background?: "ended" | "may-remain";
+            /** @enum {string} */
+            ending?: "ceiling" | "reclaim" | "pause" | "credits";
+            jobs?: number;
+            reason?: string;
+            at: string;
+        };
+        LimitHistoryResponse: {
+            entries: components["schemas"]["LimitHistoryEntry"][];
+        };
+        LimitHistoryEntry: {
+            id: string;
+            sessionId: string;
+            since: string;
+            runtime: string;
+            accountId: string | null;
+            window: string;
+            scope: string;
+            resetsAt: string | null;
+            resolution: components["schemas"]["LimitResolution"];
+            resolvedAt: string;
+            toSessionId: string | null;
+            toAccountId: string | null;
+            modelFrom: string | null;
+            modelTo: string | null;
+        };
+        /** @enum {string} */
+        LimitResolution: "moved" | "resumed-reset" | "resumed-model" | "resumed-early";
         ContinueOptionsResponse: {
             plan: components["schemas"]["LimitPlan"];
             ranking: {
@@ -21512,7 +21503,7 @@ export interface components {
                 lastPromptedVersion?: string | null;
                 /** @description Whether the anonymous feature-usage events channel is on (Tier 1, anonymous, default false; off until the person turns it on) */
                 usage?: boolean;
-                /** @description The stored answer on joining this install to its DorkOS account: true, false (an explicit no), or absent (nothing stored; a no while the per-build default is off). A stored true joins nothing while `usage` is off or a DO_NOT_TRACK / DORKOS_TELEMETRY_DISABLED kill switch is set. A config write takes only `false`; the owner turns it on with `PUT /api/telemetry-account-link` */
+                /** @description The stored answer on joining this install to its DorkOS account: true, false (an explicit no), or absent (nothing stored; a no while the per-build default is off). A stored true joins nothing while `usage` is off or a DO_NOT_TRACK / DORKOS_TELEMETRY_DISABLED kill switch is set */
                 linkAnalyticsToAccount?: boolean;
                 /** @description Whether the AI-run metadata bridge is on (Tier 2, opt-in, default false): per-turn model/token/timing/cost, never content */
                 aiMetadata?: boolean;
@@ -24657,57 +24648,6 @@ export interface operations {
             };
             /** @description The session is held by the account advisor (a Flow run), and it could not be reached, so nothing changed. */
             503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sessions.getLimitHistory": {
-        parameters: {
-            query?: {
-                cwd?: string;
-            };
-            header?: never;
-            path: {
-                sessionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The episodes, oldest first. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LimitHistoryResponse"];
-                };
-            };
-            /** @description The session id is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The session's directory is outside the configured boundary. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description No session with this id is known here. */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33614,37 +33554,6 @@ export interface operations {
             };
         };
     };
-    "sessions.getChatMessages": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                sessionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The chat's messaging */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChatActivityResponse"];
-                };
-            };
-            /** @description Invalid session id */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "sessions.deleteQueue": {
         parameters: {
             query?: never;
@@ -34983,8 +34892,6 @@ export interface operations {
                 content: {
                     "application/json": {
                         subject: string;
-                        /** @description The same value as `subject`, kept for older callers. */
-                        hash: string;
                         maildirPath: string;
                         registeredAt: string;
                         owner?: string;
@@ -73881,6 +73788,235 @@ export interface operations {
                 };
             };
             /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.get_chat_activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The chat, by its session id. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read what a chat sent other chats, and who stopped it result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatActivityResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the chat id is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `session_not_found`: no such chat, or an agent caller may not read it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.get_limit_history": {
+        parameters: {
+            query?: {
+                /** @description The chat’s folder, when the server cannot place it. */
+                cwd?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The chat, by its session id. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read how a chat got past its usage limits result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitHistoryResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the chat id is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `outside_boundary`: the chat’s folder is outside the ones DorkOS may use, or `forbidden`: DorkOS may not read it. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `session_not_found`: no chat with this id is known here, or an agent caller may not read it. */
             404: {
                 headers: {
                     [name: string]: unknown;

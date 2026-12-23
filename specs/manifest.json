@@ -258,6 +258,7 @@
       "title": "Persistent local agent computer experiment",
       "created": "2026-10-12",
       "status": "superseded",
+      "supersededBy": "space-computer-contract",
       "linearIssue": "DOR-2748"
     },
     {

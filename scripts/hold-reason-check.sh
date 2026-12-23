@@ -26,7 +26,7 @@
 # SECURITY IS NOT A HOLD REASON (Dec 16; AGENTS principle 5). `pr-gates`, a
 # required check, already refuses a security-path PR until the cloud Security
 # review passes or Security's signed marker covers the head, and auto-merge
-# waits for that by itself. A `hold` "waiting on Security" duplicates that gate
+# waits for that by itself. A `hold` that only waits on Security duplicates that gate
 # and then needs a person to lift it after Security has signed: 70 of 109
 # post-open Security signs Dec 2-16 came on PRs held that way. A hold needs a
 # reason no gate can see: ordering behind another PR, a release, an outside

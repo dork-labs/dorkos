@@ -394,7 +394,7 @@ describe('tracked.time-to-detect: what the main canary buys', () => {
 describe('tracked.repeat-ejections: queue builds spent re-learning a failure', () => {
   const entry: LedgerEntry = {
     id: '260901-000001',
-    title: 'merge-tail stops re-arming a repeat',
+    title: 'merge-tail stops re-arming a repeat', // merge-wording-allow: a dated ledger title as fixture data
     kind: 'incident-fix',
     status: 'active',
     actor: 'agent',
