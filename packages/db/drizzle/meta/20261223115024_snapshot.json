@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3d990dc3-6400-4693-a3f9-804fa0f1bb05",
-  "prevId": "ec1a6fd6-8098-4442-857f-13ce4bddb878",
+  "id": "977a74dc-799b-4077-a9d7-844ce45f5dfc",
+  "prevId": "678649dd-a3ae-4d05-b1af-3b13bfda8dcc",
   "tables": {
     "a2a_tasks": {
       "name": "a2a_tasks",
@@ -18911,7 +18911,7 @@
       "checkConstraints": {
         "wake_fires_outcome": {
           "name": "wake_fires_outcome",
-          "value": "\"wake_fires\".\"outcome\" IS NULL OR \"wake_fires\".\"outcome\" IN ('dropped', 'expired')"
+          "value": "\"wake_fires\".\"outcome\" IS NULL OR \"wake_fires\".\"outcome\" IN ('dropped', 'expired', 'kept')"
         },
         "wake_fires_run_or_outcome": {
           "name": "wake_fires_run_or_outcome",
