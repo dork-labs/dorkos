@@ -230,7 +230,7 @@ A run still going waits. **A failed `release-qa` run means REFUSE.** It is never
 **After publish.**
 
 - `publish-community.yml` builds on the `vX.Y.Z` tag push. Its `attach-to-release` job runs apart from the build and waits up to two hours (120 checks, a minute apart) for the draft release that `surfaces` creates, then attaches the signed manifest. It never creates a release.
-- `release-postpub.yml` runs QA's `scripts/release-qa/postpub.sh` when the release is published, when each of the five publish workflows finishes, and on an hourly net at :43. It comments one PASS, or one FAIL per distinct set of failing rows, on the `QA GO needed` issue. A release with no verdict 24 hours after publish turns the next run red.
+- `release-postpub.yml` runs QA's `scripts/release-qa/postpub.sh` when the release is published, when each of the five publish workflows finishes, and on an hourly net at :43. The daily release dispatches the publish workflows with `GITHUB_TOKEN`, so their finish starts no `workflow_run` there, and the net drops ticks. So on each live wake `daily-release` asks `release-postpub.sh wake` and dispatches `release-postpub.yml` on `main` itself: only while a check is due, Homebrew has been dispatched, no publish run is going, and no `release-postpub` run started since the last publish run finished. It comments one PASS, or one FAIL per distinct set of failing rows, on the `QA GO needed` issue. A release with no verdict 24 hours after publish turns the next run red.
 - `release-watch.yml` still checks the release where people install it, hourly for 24 hours.
 
 **Known limits.**
