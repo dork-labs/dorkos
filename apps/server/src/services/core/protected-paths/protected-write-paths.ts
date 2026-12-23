@@ -118,6 +118,17 @@ export const PERSON_ONLY_DATA_PATHS: readonly ProtectedPath[] = [
 ];
 
 /**
+ * The {@link PERSON_ONLY_DATA_PATHS} refused at every level whose `.dork/` home copy
+ * is not derived in {@link HOME_PERSON_ONLY_PATHS}: the two browser copies spelt out
+ * there, and `plugins`, which {@link PROJECT_PLUGIN_PATHS} refuses at any depth.
+ */
+const HOME_COPY_ELSEWHERE = new Set([
+  'browser/agent-browser-guard.json*',
+  'browser-profiles/.binding-key',
+  'plugins',
+]);
+
+/**
  * What in the home folder only a person may change: the desktop app's own data
  * folders ({@link DESKTOP_APP_DATA_FOLDERS}), whose cookie store and page storage
  * an agent could plant a sign-in in or wipe (DOR-4136), and the default data
@@ -157,32 +168,9 @@ export const HOME_PERSON_ONLY_PATHS: readonly ProtectedPath[] = [
     ['.local/bin/dorkos', 'file'],
     ['.gnupg', 'folder'],
   ]),
-  ...group('home', 'write', [
-    ['.dork/permissions', 'folder'],
-    ['.dork/session-relay', 'folder'],
-    ['.dork/agent-computer/synced', 'folder'],
-    ['.dork/hub-signing-key.pem*', 'file'],
-    ['.dork/step-up/page-stamp.key*', 'file'],
-    ['.dork/relay/adapters.json*', 'file'],
-    ['.dork/relay/.adapters.json.*.tmp', 'file'],
-    ['.dork/mcp/global-servers.json*', 'file'],
-    ['.dork/mcp/.global-servers.json.*.tmp', 'file'],
-    ['.dork/better-auth-secret*', 'file'],
-    ['.dork/hub-relay', 'folder'],
-    ['.dork/extension-snapshots', 'folder'],
-    ['.dork/cache/extensions', 'folder'],
-    ['.dork/extension-data/path-trust-seen.json*', 'file'],
-    ['.dork/cache/shell-guard', 'folder'],
-    ['.dork/marketplace', 'folder'],
-    ['.dork/config.json*', 'file'],
-    ['.dork/config-*.json.bak', 'file'],
-    ['.dork/marketplaces.json*', 'file'],
-    ['.dork/dork*.db*', 'file'],
-    ['.dork/relay/bindings.json*', 'file'],
-    ['.dork/relay/.bindings.json.*.tmp', 'file'],
-    ['.dork/relay/agent-sessions.json*', 'file'],
-    ['.dork/relay/.agent-sessions.json.*.tmp', 'file'],
-  ]),
+  ...PERSON_ONLY_DATA_PATHS.filter(
+    (entry) => !entry.belowFull && !HOME_COPY_ELSEWHERE.has(entry.path)
+  ).map((entry): ProtectedPath => ({ ...entry, root: 'home', path: `.dork/${entry.path}` })),
   ...belowFull(
     group('home', 'write', [
       ['.dork/browser-profiles', 'folder'],
