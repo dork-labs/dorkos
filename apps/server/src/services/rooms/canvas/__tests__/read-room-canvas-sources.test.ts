@@ -304,6 +304,43 @@ describe('rooms.read_canvas follows the room-read rule', () => {
     }
   });
 
+  it('a doc whose history is missing or cut short is never clean in a guest room', async () => {
+    const river = harness.authors.resolveExternal({
+      platformType: 'telegram',
+      instanceId: 'bot-example',
+      platformUserId: 'platform-person-10',
+      displayName: 'River',
+    });
+    harness.service.addMember(roomId, harness.viewer, { authorId: river.id });
+    const chat = fresh();
+    await ranAtFull(chat);
+    const content = { type: 'markdown', content: 'Plant the beans.' } as const;
+    const record = (document: CanvasDocument) =>
+      noteCanvasWrite({
+        scope: document.scope,
+        documentId: document.id,
+        rev: document.rev,
+        writer: ana,
+        sessionId: chat,
+        action: 'open_canvas',
+      });
+    const readsOf = (document: CanvasDocument) =>
+      roomCanvasSources(harness.service, roomId, [document], ana);
+    // No write recorded for its version (one written before the record existed).
+    expect(readsOf(harness.service.canvas.open(roomId, ana, content))).toEqual([
+      expect.objectContaining({ kind: 'room' }),
+    ]);
+    // Its history forgotten, as a restart forgets it.
+    const forgotten = harness.service.canvas.open(roomId, ana, { ...content, title: 'b' });
+    record(forgotten);
+    resetCanvasWriteMarks();
+    expect(readsOf(forgotten)).toEqual([expect.objectContaining({ kind: 'room' })]);
+    // A write recorded with no opening seen here (history cut short).
+    const unseen = { ...forgotten, id: 'doc-never-opened-here' };
+    record(unseen);
+    expect(readsOf(unseen)).toEqual([expect.objectContaining({ kind: 'room' })]);
+  });
+
   it('a page carries web, even in a team-only room', async () => {
     const page = harness.service.canvas.open(roomId, bo, {
       type: 'url',

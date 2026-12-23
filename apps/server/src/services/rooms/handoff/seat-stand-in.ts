@@ -112,7 +112,10 @@ function marksOfCarry(carried: AsideCarry): TurnMarks {
 }
 
 /** Whether one member is the owner or an agent the owner made (spec `fewer-asks` §7.3). */
-function isTeamMember(core: RoomCore, record: AuthorRecord | undefined): boolean {
+function isTeamMember(
+  core: Pick<RoomCore, 'isOwnerMadeAgent'>,
+  record: AuthorRecord | undefined
+): boolean {
   if (record === undefined || authorOrigin(record.naturalKey) !== 'local') return false;
   // A person is the team only as the Owner member, the one viewer that operates.
   if (record.kind === 'human') {
@@ -428,4 +431,18 @@ export function postForBusySeat(
     });
     return refusalOf(error);
   }
+}
+
+/**
+ * Whether an author is the owner or an agent the owner made, member of a room or not, as a
+ * team-only room judges its members: for someone an agent is about to bring into a room.
+ *
+ * @param record - The author's row.
+ * @param isOwnerMadeAgent - The owner-made record, by agent id.
+ */
+export function isTeamAuthor(
+  record: AuthorRecord,
+  isOwnerMadeAgent: (agentId: string) => boolean
+): boolean {
+  return isTeamMember({ isOwnerMadeAgent }, record);
 }
