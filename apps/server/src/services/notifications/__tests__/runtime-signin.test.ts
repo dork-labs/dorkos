@@ -38,6 +38,7 @@ import type { RelayEnvelope } from '@dorkos/shared/relay-schemas';
 import type { NotificationDTO, StandingResolvedEvent } from '@dorkos/shared/notification-schemas';
 import { eventFanOut } from '../../core/event-fan-out.js';
 import { RuntimeRegistry } from '../../core/runtime-registry.js';
+import type { RelayHeldRuntime } from '../../relay/relay-turns/port-runtime.js';
 import { NotificationStore } from '../notification-store.js';
 import {
   NotificationService,
@@ -619,7 +620,10 @@ describe('a server restart that stranded an episode', () => {
  */
 describe('a relay-delivered turn on an expired claude-code sign-in', () => {
   /** Everything the adapter needs beyond its runtimes. */
-  function adapterDeps(runtimes: Map<string, AgentRuntimeLike>): ClaudeCodeAdapterDeps {
+  function adapterDeps(held: Map<string, RelayHeldRuntime>): ClaudeCodeAdapterDeps {
+    // Driven directly here, as before the port; the relay awaits an approval's
+    // answer, so a runtime's plain boolean reads the same.
+    const runtimes = held as unknown as Map<string, AgentRuntimeLike>;
     const agentManager = runtimes.get('claude-code');
     if (!agentManager) throw new Error('the fixture must put claude-code in the map');
     return {
@@ -653,7 +657,7 @@ describe('a relay-delivered turn on an expired claude-code sign-in', () => {
   }
 
   /** Drive one relay message through a real adapter over the given map. */
-  async function deliverThrough(runtimes: Map<string, AgentRuntimeLike>): Promise<void> {
+  async function deliverThrough(runtimes: Map<string, RelayHeldRuntime>): Promise<void> {
     const adapter = new ClaudeCodeAdapter('claude-code', {}, adapterDeps(runtimes));
     await adapter.start({
       publish: vi.fn().mockResolvedValue({ messageId: 'r-1', deliveredTo: 1 }),
@@ -678,8 +682,8 @@ describe('a relay-delivered turn on an expired claude-code sign-in', () => {
 
     // The map exactly as `index.ts` builds it, `watchedRelayRuntime` and all.
     await deliverThrough(
-      new Map<string, AgentRuntimeLike>([
-        ...registry.listRuntimes().map((r): [string, AgentRuntimeLike] => [r.type, r]),
+      new Map<string, RelayHeldRuntime>([
+        ...registry.listRuntimes().map((r): [string, RelayHeldRuntime] => [r.type, r]),
         [raw.type, registry.get(raw.type)],
       ])
     );
@@ -694,8 +698,8 @@ describe('a relay-delivered turn on an expired claude-code sign-in', () => {
 
     // The map as it was built BEFORE the fix: the host's own reference wins.
     await deliverThrough(
-      new Map<string, AgentRuntimeLike>([
-        ...registry.listRuntimes().map((r): [string, AgentRuntimeLike] => [r.type, r]),
+      new Map<string, RelayHeldRuntime>([
+        ...registry.listRuntimes().map((r): [string, RelayHeldRuntime] => [r.type, r]),
         [raw.type, raw],
       ])
     );

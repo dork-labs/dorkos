@@ -176,6 +176,8 @@ export const mockDeps: AdapterManagerDeps = {
         ensureSession: vi.fn(),
         sendMessage: vi.fn(),
         approveTool: vi.fn(),
+        submitAnswers: vi.fn(),
+        submitElicitation: vi.fn(),
         interruptQuery: vi.fn(),
       },
     ],

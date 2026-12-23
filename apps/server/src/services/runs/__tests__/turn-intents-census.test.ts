@@ -34,7 +34,6 @@ const TO_MOVE: Record<string, number> = {
   'services/core/session-relay/live-deps.ts': 1,
   // A chat message's stop, before start-up wires the port's stop in.
   'services/conversations/chat-messages/sending/recorded-stop.ts': 1,
-  'services/relay/relay-turns/port-runtime.ts': 1, // a relay turn's approval → answer
   // Calls the TurnControl seam (whose body is `routes/sessions.ts`), not a runtime.
   'services/core/runtime-doors/turn-control-capabilities.ts': 1,
 };

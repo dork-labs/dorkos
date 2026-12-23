@@ -17,7 +17,7 @@ import { openCodeHelperTools } from './runtimes/opencode-helper-tools.js';
 import { watchOpenCodeSetup } from './runtimes/opencode-setup.js';
 import { watchCodexSetup } from './runtimes/codex-setup.js';
 import { setLiveTaskProbe } from '../services/session/projector/running-tasks.js';
-import type { AgentRuntimeLike } from '@dorkos/relay';
+import type { RelayHeldRuntime } from '../services/relay/relay-turns/port-runtime.js';
 import type { Db } from '@dorkos/db';
 import { env } from '../env.js';
 import { logger, logError } from '../lib/logger.js';
@@ -71,7 +71,7 @@ export interface RegisteredRuntimes {
   /** The DorkOS runtime, when it is on (always on a test server's test Cloud). */
   doeRuntime: DoeRuntime | null;
   /** The runtime relay messages reach agents through. */
-  relayAgentRuntime: (AgentRuntimeLike & { readonly type: string }) | null;
+  relayAgentRuntime: (RelayHeldRuntime & { readonly type: string }) | null;
   /** The loopback credits relay, when Codex or OpenCode is on and it started. */
   creditsRelay: CreditsRelay | null;
 }
