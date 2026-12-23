@@ -91,6 +91,22 @@ describe('ApprovalSubject', () => {
     expect(screen.queryByText('01KXQ3P7AD')).not.toBeInTheDocument();
   });
 
+  it('names a chat a message would go to in words; its ids wait behind ⓘ, with no avatar', async () => {
+    const user = userEvent.setup();
+    const transport = renderSubject({
+      kind: 'chat',
+      label: 'Telegram: Team chat',
+      id: 'binding-0001:-100424242',
+    });
+    expect(screen.getByText('Chat')).toBeInTheDocument();
+    expect(screen.getByText('Telegram: Team chat')).toBeInTheDocument();
+    expect(screen.queryByText('binding-0001:-100424242')).not.toBeInTheDocument();
+    expect(document.querySelector('[data-slot="approval-subject-agent"]')).toBeNull();
+    expect(transport.getConnectorAgentRequest).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Details' }));
+    expect(screen.getByText('binding-0001:-100424242')).toBeInTheDocument();
+  });
+
   it('keeps the id in view for every other kind, and reads no request for it', () => {
     const transport = renderSubject({ kind: 'agent', label: 'DorkBot', id: '01KXQ3P7AD' });
     expect(screen.getByText('01KXQ3P7AD')).toBeInTheDocument();
