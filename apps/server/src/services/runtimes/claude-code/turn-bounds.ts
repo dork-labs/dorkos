@@ -22,6 +22,7 @@ export function assignTurnBounds(
     | 'turnPermissionCeiling'
     | 'turnLevelMode'
     | 'turnApprovedAllow'
+    | 'turnRunId'
   >,
   opts: MessageOpts | undefined
 ): void {
@@ -54,5 +55,12 @@ export function assignTurnBounds(
     session.turnApprovedAllow = opts.taskApprovedAllow;
   } else {
     delete session.turnApprovedAllow;
+  }
+  // The run record its rules object binds to (C16). Cleared when absent, so no later turn reads
+  // another run's object.
+  if (opts?.runId !== undefined) {
+    session.turnRunId = opts.runId;
+  } else {
+    delete session.turnRunId;
   }
 }

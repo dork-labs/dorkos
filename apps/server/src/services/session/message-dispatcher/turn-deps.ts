@@ -215,7 +215,9 @@ export function withRunTurn(
       const forget = () => {
         if (meters.get(sid) === meter) meters.delete(sid);
       };
-      const sent = deps.sendMessage(sid, text, noteHolds(sendOptionsOf(opts, task, relay), meter));
+      // The run record's id rides the send, so the turn's rules object binds to it (C16).
+      const own = runId === undefined ? opts : { ...opts, runId };
+      const sent = deps.sendMessage(sid, text, noteHolds(sendOptionsOf(own, task, relay), meter));
       if (!tell || runId === undefined) {
         return (async function* () {
           try {

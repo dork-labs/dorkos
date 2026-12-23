@@ -33,8 +33,9 @@ import {
 } from '@dorkos/shared/permissions';
 import type { McpToolSession } from './mcp-tools/types.js';
 import { CLAUDE_CODE_CAPABILITIES, NEVER_ASK_MODE_ID } from './runtime-constants.js';
-import { ownLevelBounds } from '../../core/turn-power/full-autonomy.js';
+import { chosenModeWithinOwnBounds } from '../../core/turn-power/full-autonomy.js';
 import { resolveApprovalDecision } from '../shared/policy/approvals.js';
+import { chosenModeOfTurn } from '../shared/policy/turn-chosen-mode.js';
 
 export { isPersonOnlyMode };
 
@@ -121,23 +122,36 @@ export function neverAsks(session: CeilingedMode<string | undefined>): boolean {
  *
  * @param session - The session's chosen mode, the agent's level when it follows its agent, and
  *   both ceilings.
+ * @param sessionId - The id the turn was sent under, when the caller knows it: the turn's rules
+ *   object is held under it.
  */
-export function chosenFullAutonomy(session: {
-  permissionMode?: string;
-  turnLevelMode?: string;
-  turnPermissionCeiling?: TurnPermissionCeiling;
-  backgroundPermissionCeiling?: TurnPermissionCeiling;
-}): boolean {
+export function chosenFullAutonomy(
+  session: {
+    permissionMode?: string;
+    turnLevelMode?: string;
+    turnPermissionCeiling?: TurnPermissionCeiling;
+    backgroundPermissionCeiling?: TurnPermissionCeiling;
+    turnRunId?: string;
+  },
+  sessionId?: string
+): boolean {
+  const modes = CLAUDE_CODE_CAPABILITIES.permissionModes;
   const isFull = (id: string | undefined) => {
-    const declared = CLAUDE_CODE_CAPABILITIES.permissionModes.values.find((m) => m.id === id);
+    const declared = modes.values.find((m) => m.id === id);
     return declared !== undefined && isAutonomyStop(declared);
   };
   const mode = session.turnLevelMode ?? session.permissionMode;
   if (mode === undefined || !isFull(mode)) return false;
-  return [session.turnPermissionCeiling, session.backgroundPermissionCeiling].every((ceiling) => {
-    const own = ownLevelBounds(ceiling);
-    return own === undefined || isFull(clampClaudeMode(mode, own));
+  // The turn's own bound from its rules object when one matches, else the old reader (C16); then
+  // the bound background work carries, which the object does not hold. Clamping never raises a
+  // mode and Full is one stop, so this is the old every-ceiling check.
+  const chosen = chosenModeOfTurn(modes, mode, {
+    sessionId,
+    runId: session.turnRunId,
+    ceiling: session.turnPermissionCeiling,
+    fallback: chosenModeWithinOwnBounds,
   });
+  return isFull(chosenModeWithinOwnBounds(modes, chosen, session.backgroundPermissionCeiling));
 }
 
 /** A session's chosen mode with both ceilings the tool gate reads. */
@@ -150,6 +164,8 @@ export interface CeilingedMode<M extends string | undefined> {
   turnPermissionCeiling?: TurnPermissionCeiling;
   /** The ceiling background work an earlier ceilinged turn left running carries. */
   backgroundPermissionCeiling?: TurnPermissionCeiling;
+  /** The turn in flight's run record id, which its rules object is bound to (C16). */
+  turnRunId?: string;
 }
 
 /**

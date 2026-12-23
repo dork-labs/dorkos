@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { chosenModeWithinRules, TurnRulesSchema } from '@dorkos/shared/turn-rules';
-import { buildTurnRules } from '../builder.js';
+import { buildTurnRules, TURN_RULES_LEASE_MS } from '../builder.js';
 import {
   chosenModeWithinOwnBounds,
   noteChosenTurn,
   resetChosenTurns,
 } from '../../full-autonomy.js';
 import {
-  holdTurnRules,
+  holdTurnRulesForRun,
   resetTurnRules,
   turnRulesOf,
 } from '../../../../session/turn-port/turn-rules/holder.js';
@@ -88,8 +88,9 @@ describe('freeze and only-tighten', () => {
   });
 
   it('holds the object frozen for its chat', () => {
-    holdTurnRules(build(EDIT));
-    const held = turnRulesOf('chat-a')!;
+    holdTurnRulesForRun(build(EDIT), TURN_RULES_LEASE_MS);
+    // Read at the build's own clock: a real clock is past this object's notAfter.
+    const held = turnRulesOf('chat-a', 1_000)!;
     expect(held.level).toEqual(EDIT);
     expect(Object.isFrozen(held)).toBe(true);
   });
