@@ -338,6 +338,29 @@ describe('a beat at the launch cap', () => {
     });
   });
 
+  it('builds a beat’s prompt again once its slot is taken, never while it waits', async () => {
+    // Purpose: fails if the turn read the prompt built before the wait (O13:
+    // a watch stopped meanwhile would still reach the agent).
+    runtime.withScenarios([quick]);
+    holdSlots(agentLaunchMaxLive());
+    let atStart = 'Built before the wait.';
+    const builds: string[] = [];
+    const beat = beatLaunch(JUNO, beatChat(JUNO), {
+      content: atStart,
+      contentAtStart: () => (builds.push(atStart), atStart),
+    });
+    await pass();
+    expect(record.store.get(beat.runId)?.waitReason).toBe('machine_full');
+    expect(builds).toEqual([]);
+    atStart = 'Built when the slot was taken.';
+    for (const release of claimed.splice(0)) release();
+    clock += 60_000;
+    await pass();
+    expect(await beat.launched).toMatchObject({ status: 'started' });
+    await vi.waitFor(() => expect(beat.settled).toEqual([['ok', undefined]]));
+    expect(answered).toEqual([expect.stringContaining('Built when the slot was taken.')]);
+  });
+
   it('takes back a beat still waiting when heartbeats stop, so it never starts late', async () => {
     holdSlots(agentLaunchMaxLive());
     const stopping = new AbortController();
@@ -371,6 +394,7 @@ describe('what a beat asks the port for', () => {
       watch: () => () => undefined,
       get: () => undefined,
       withdraw: () => true,
+      registerSource: () => () => undefined,
     } as unknown as SpaceTurnPort;
   }
 

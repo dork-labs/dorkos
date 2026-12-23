@@ -248,7 +248,6 @@
     "POST /api/remote-access/closures",
     "POST /api/remote-access/enrolment",
     "POST /api/remote-access/mode",
-    "POST /api/remote-access/withdraw",
     "POST /api/rooms",
     "POST /api/rooms/:id/canvas",
     "POST /api/rooms/:id/canvas/:documentId/editing",

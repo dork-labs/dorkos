@@ -44,7 +44,7 @@ import {
 } from '../../core/usage/session-continuation.js';
 import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js';
 import { getAccountUsageStore } from '../../core/usage/current-usage-store.js';
-import { configManager } from '../../core/config-manager.js';
+import { configReader } from '../../core/config-port.js';
 import { assertAccountEligible, projectOfFolder } from '../../core/usage/account-eligibility.js';
 import { notAllowedAccounts } from '../../core/usage/account-ranking.js';
 import { peekProjector } from '../session-state-projector.js';
@@ -369,7 +369,7 @@ export async function continueSession(
   // A person's own pick is held to the account rules too (spec
   // `flow-multiproject` D7): an account that may not work in this folder's
   // project is refused with the plain sentence, whoever picks it.
-  assertAccountEligible(configManager, targetRuntime, accountId, project);
+  assertAccountEligible(configReader(), targetRuntime, accountId, project);
   if (stored.claimedBy) {
     if (body.model) {
       throw new ContinueError(

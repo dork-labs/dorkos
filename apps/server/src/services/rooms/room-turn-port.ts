@@ -214,6 +214,12 @@ export interface RoomTurnRequest {
    */
   chainOrigin?: ChainOrigin;
   /**
+   * Set when every outside word the turn answers or was shown is this room's own, with no post
+   * carrying a mark from elsewhere and no moved seat (`limits/context-entries.ts`). The runner
+   * notes it for the level seam, which alone decides what it explains (spec `fewer-asks` §8.2.1).
+   */
+  ownRoomWords?: true;
+  /**
    * The words the turn is triggered with — what reaches the model as the visible
    * user message, byte for byte.
    *

@@ -74,6 +74,8 @@ export interface PreparedStartOwnerOptions extends PreparedChatChecks {
   ): Promise<StartRecheck | null>;
   writeSettings(db: Db, sessionId: string, settings: SessionSettings, birth: ChatStartBirth): void;
   handOver: PreparedHandoverPort;
+  /** Note a launch whose start only its launcher's mark marks, by its run id (its `start` row). */
+  noteSpinOffLaunch?: (runId: string) => void;
   /** Exact original delivery, when this computer can read the run owner. */
   readRun?: (id: string) => TurnRun | undefined;
   now?: () => number;
@@ -251,6 +253,7 @@ export class PreparedStartOwner {
       );
     }
     const attemptId = claimed.attemptId;
+    if (start.carriedMarks) this.options.noteSpinOffLaunch?.(attemptId);
 
     if (!hold.bindFirstRun({ sessionId: row.sessionId, runId: attemptId })) {
       this.dropHold(row.leaseId);

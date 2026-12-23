@@ -5,8 +5,8 @@ const state = vi.hoisted(() => ({
   agentComputer: false,
 }));
 vi.mock('../../env.js', () => ({ env: state.env }));
-vi.mock('../../services/core/server-role/role-checks.js', () => ({
-  isAgentComputer: () => state.agentComputer,
+vi.mock('../../lib/server-role.js', () => ({
+  currentServerRole: () => (state.agentComputer ? 'agent-computer' : 'computer'),
 }));
 import { clientDistPath } from '../client-dist.js';
 

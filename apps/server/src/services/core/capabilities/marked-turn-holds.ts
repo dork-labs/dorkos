@@ -25,6 +25,7 @@ import type { ApprovalServiceAction } from '@dorkos/shared/approval-schemas';
 import type { PermissionAreaId } from '@dorkos/shared/permissions';
 import { isServerPrincipal } from '../../connectors/principal/server-principal.js';
 import type { ServerPrincipalProof } from '../connections-lease/index.js';
+import { markedHoldByInput } from './pre-gate-refusals.js';
 
 /** Actions that ask in a marked turn, by capability id or hand-registered tool name. */
 export const HELD_IN_A_MARKED_TURN: ReadonlySet<string> = new Set([
@@ -78,14 +79,40 @@ const CARD_AREA_WITHOUT_ONE: Readonly<Record<string, PermissionAreaId>> = {
 
 /**
  * The area a held action with no area of its own asks under in a marked turn, or `undefined`
- * when it is not one.
+ * when it is not one. Some are held only for some arguments, as their domain registered
+ * (`registerMarkedHoldByInput`).
  *
  * @param actionId - The action's id.
+ * @param call - The call's arguments and caller, for a hold registered by input.
  */
-export function markedTurnCardArea(actionId: string): PermissionAreaId | undefined {
+export function markedTurnCardArea(
+  actionId: string,
+  call: Parameters<typeof markedHoldByInput>[1] = {}
+): PermissionAreaId | undefined {
   return Object.prototype.hasOwnProperty.call(CARD_AREA_WITHOUT_ONE, actionId)
     ? CARD_AREA_WITHOUT_ONE[actionId]
-    : undefined;
+    : markedHoldByInput(actionId, call);
+}
+
+/**
+ * Whether a marked turn's call of an action with an area of its own asks a person: a held action
+ * always, below Full; one held by its arguments (`registerMarkedHoldByInput`), such as a merge
+ * into a room with a guest in it, below Full and, when it reaches outside the team, at Full too,
+ * as an action with no area does.
+ *
+ * @param actionId - The action's id.
+ * @param call - The call's arguments and caller, for a hold registered by input.
+ * @param turn - Whether the turn is marked below Full, and whether it is marked at Full with a
+ *   call that is not known to stay inside the team.
+ */
+export function markedTurnAsksInArea(
+  actionId: string,
+  call: Parameters<typeof markedHoldByInput>[1],
+  turn: { strangerTurn: boolean; outwardAtFull: boolean }
+): boolean {
+  if (turn.strangerTurn && HELD_IN_A_MARKED_TURN.has(actionId)) return true;
+  if (!turn.strangerTurn && !turn.outwardAtFull) return false;
+  return markedHoldByInput(actionId, call) !== undefined;
 }
 
 /**

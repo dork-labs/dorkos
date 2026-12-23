@@ -12,7 +12,7 @@ import type {
   ShapePackageManifest,
   SourceKey,
 } from '@dorkos/marketplace';
-import type { ApprovalCarry } from './flows/approval-carry.js';
+import type { ApprovalCarry, PersonCardYes } from './flows/approval-carry.js';
 import type { NpmDependency } from './lib/npm-dependencies.js';
 import type { DisclosedEffects } from './preview/disclosed-effects.js';
 import type { NeedsNewerDorkos } from './installer/errors.js';
@@ -253,6 +253,15 @@ export interface InstallRequest {
    * Server-internal.
    */
   approvalCarry?: ApprovalCarry;
+  /**
+   * Updates and undos only (DOR-5660): set when a person said yes on this
+   * update's own card, never for a caller that skipped the card. Only then
+   * does {@link approvalCarry} get planned; without it the update installs
+   * and its mini apps ask in Activity. Honoured only as a real
+   * {@link PersonCardYes}, so no request body can stand in for one.
+   * Server-internal.
+   */
+  cardYes?: PersonCardYes;
   /**
    * Agent packages only (DOR-2325): the identity a person chose for the agent
    * in the app's creation flow, applied as the agent is created in the

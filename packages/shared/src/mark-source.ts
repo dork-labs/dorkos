@@ -69,7 +69,14 @@ export type ReadMarkSource =
       readonly path?: string;
     }
   /** One of DorkOS's own tools that returned outside text. */
-  | { readonly kind: 'room' | 'chat' | 'memory' | 'dorkos-tool'; readonly tool?: string }
+  | { readonly kind: 'chat' | 'memory' | 'dorkos-tool'; readonly tool?: string }
+  /**
+   * Room messages: read through a tool, which names no room, or, with `roomId`, the words a room
+   * turn was started with, all posted in that one room by its own authors (spec `fewer-asks`
+   * §8.2.1, set server-side only). A stored row drops the room, so it reads back as a room read
+   * that names none; in memory, a DorkOS read of the chat passes it on as itself.
+   */
+  | { readonly kind: 'room'; readonly tool?: string; readonly roomId?: string }
   /** A read nobody could name. */
   | { readonly kind: 'unknown'; readonly tool?: string };
 
@@ -80,9 +87,20 @@ export type ReadMarkSource =
  */
 export type CarriedHoldRead = boolean | { readonly sources: readonly ReadMarkSource[] };
 
-/** How a turn that started marked was started. */
+/**
+ * How a turn that started marked was started. `spin-off` is a `session_start` chat whose launcher's
+ * turn held a mark, named from the server's own record of the launch, never from the tool's input.
+ */
 export type MarkStartKind =
-  'stranger' | 'room-turn' | 'relayed' | 'task' | 'heartbeat' | 'handoff' | 'restart' | 'unknown';
+  | 'stranger'
+  | 'room-turn'
+  | 'relayed'
+  | 'task'
+  | 'heartbeat'
+  | 'handoff'
+  | 'spin-off'
+  | 'restart'
+  | 'unknown';
 
 /**
  * Everything the mark record writes a row for: a read, how a turn started marked, a mark carried

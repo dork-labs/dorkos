@@ -15,6 +15,7 @@ import { setContinuationHoldDb } from '../../continuation-hold.js';
 import { carryTurnLevel, markRunningTurnOutsider, recordTurnLevels } from '../../turn-levels.js';
 import { resetLiveOutsiderTurns } from '../../live-outsider-turns.js';
 import { markSourceFields, resetMarkRecord, setTurnMarkedSink, turnIdOf } from '../mark-record.js';
+import { noteSpinOffLaunch } from '../start-kind.js';
 import { writeTurnMarkedRow } from '../../../../record/audit/turn-marked-rows.js';
 import { resetSessionKeys } from '../../../../session/resolution/session-key-registry.js';
 import { resetChosenTurns } from '../../full-autonomy.js';
@@ -159,6 +160,33 @@ describe('how a turn started, and marks it inherited', () => {
     expect(markedRows().map((row) => row.markSource)).toEqual([
       { kind: 'start', startKind: 'unknown', turnId: turnIdOf(chat), effect: 'gates' },
     ]);
+  });
+
+  it('names a spin-off start only from the launch the server noted, never a stranger', async () => {
+    const spinOff = fresh();
+    noteSpinOffLaunch('launch-1');
+    const carried = { cwd: WREN, turnStarter: 'agent', carriedMarks: { outsider: true } } as const;
+    await turn(spinOff, { ...carried, messageId: 'launch-1' });
+    // The same options with no note, and a stranger's ceiling on a noted launch.
+    const unnoted = fresh();
+    await turn(unnoted, { ...carried, messageId: 'launch-2' });
+    const stranger = fresh();
+    noteSpinOffLaunch('launch-3');
+    await turn(stranger, {
+      ...carried,
+      messageId: 'launch-3',
+      permissionCeiling: 'runtime-default',
+    });
+
+    const kindOf = (chat: string) =>
+      markedRows().find((row) => row.markSource.turnId === turnIdOf(chat))?.markSource.startKind;
+    expect(kindOf(spinOff)).toBe('spin-off');
+    expect(kindOf(unnoted)).toBe('unknown');
+    expect(kindOf(stranger)).toBe('stranger');
+    expect(markSourceFields({ kind: 'start', startKind: 'spin-off' })).toEqual({
+      kind: 'start',
+      startKind: 'spin-off',
+    });
   });
 
   it('writes no start row for a turn that started clean', async () => {

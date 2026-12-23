@@ -20,6 +20,7 @@ import type { AgentComputerReadServer } from '../agent-computer-server.js';
 import type { AgentSyncServer } from '../agent-sync/agent-sync-server.js';
 import type { ComputerRules } from '../rules-copy/computer-rules.js';
 import type { TurnStartFrame } from '@dorkos/shared/wire/turns';
+import type { KitServer } from '../wire-clients/kit-server.js';
 
 /** The few things the dialer needs from a WebSocket, so tests can stand in for one. */
 export interface RelaySocket {
@@ -94,6 +95,11 @@ export interface RelayDialerDeps {
     features(): readonly string[];
     handle(frame: TurnStartFrame, emit: (frame: RelayComputerFrame) => void): void;
   };
+  /**
+   * Runs the home's kit calls on an agent-computer pin (step W13); named in
+   * `hello` only on such a pin. None, no kit.
+   */
+  kit?: Pick<KitServer, 'features' | 'connect'>;
   /** Open a WebSocket to `url` with these headers. */
   connect: (url: string, headers: Record<string, string>) => RelaySocket;
   /** The clock; injectable for tests. */

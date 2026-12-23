@@ -21,7 +21,11 @@ import {
 import type { MarketplaceMcpDeps } from '../../marketplace-mcp/marketplace-mcp-tools.js';
 import { BoundaryError, validateBoundary } from '../../../lib/boundary.js';
 import { logger } from '../../../lib/logger.js';
-import { applyApprovedRevert, RevertRefusedError } from '../flows/update-installed.js';
+import {
+  applyApprovedRevert,
+  personWhoDecided,
+  RevertRefusedError,
+} from '../flows/update-installed.js';
 import { marketplaceFailure, marketplaceRefusal } from './marketplace-refusals.js';
 
 /** The gate's answer when the earlier version is not the one the list showed. */
@@ -105,7 +109,14 @@ export const marketplaceRevertUpdateCapability = defineCapability({
       const project = await confinedProject(projectPath);
       const outcome = await applyApprovedRevert<typeof CHANGED>(
         market,
-        { projectPath: project, callerProjectPath: projectPath, installPath, name },
+        {
+          projectPath: project,
+          callerProjectPath: projectPath,
+          installPath,
+          name,
+          // The person's own undo, confirmed as them: their yes, as on a card.
+          approvedBy: () => personWhoDecided(),
+        },
         // The person confirmed the version the list showed; any other is refused.
         async ([update]) =>
           update?.contentHash === contentHash && update.latestVersion === version

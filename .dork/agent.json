@@ -2,7 +2,7 @@
   "id": "01KJXYKJYW4N8QGQ5W4GB6YM9J",
   "name": "DorkOS",
   "displayName": "DorkOS Code",
-  "description": "Builds the DorkOS app (this repo): starts and unblocks project leads, cuts releases once the PM approves them, and keeps Linear honest. Answers to @dorkos-pm and Dorian.",
+  "description": "Builds the DorkOS app (this repo): starts and unblocks project leads, cuts releases once the PM approves them, and keeps Linear honest. Answers to @dorkos-pm and the owner.",
   "runtime": "claude-code",
   "capabilities": [],
   "behavior": {

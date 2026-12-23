@@ -53,9 +53,9 @@ import {
 import { canvasDocumentId, canvasSourceKey, canvasTitle } from './document-key.js';
 import { roomIdForScope } from './scopes.js';
 import { CANVAS_EDIT_TTL_MS, canvasEditorLockHolder } from './canvas-editor-policy.js';
-export { CANVAS_EDIT_TTL_MS, canvasEditorLockHolder } from './canvas-editor-policy.js';
 import { MAX_CANVAS_DOCUMENTS } from './canvas-limits.js';
 export { MAX_CANVAS_DOCUMENTS } from './canvas-limits.js';
+import { noteCanvasRevision } from './canvas-read-marks.js';
 
 /** How often a focused editor refreshes its claim on a document. */
 export const CANVAS_EDIT_HEARTBEAT_MS = 15_000;
@@ -325,9 +325,8 @@ export class CanvasService {
       input.tree ?? NO_TREE,
       input.defaultTarget ?? 'author-last'
     );
-    if ('reason' in plan) {
+    if ('reason' in plan)
       return { applied: false, code: 'CANVAS_NO_DEFAULT_DOCUMENT', reason: plan.reason };
-    }
 
     const held = this.lockHeldByAnother(plan.existing, authorId);
     if (held !== null) {
@@ -1113,8 +1112,12 @@ export class CanvasService {
     }
   }
 
-  /** Fan one frame out to this scope's live readers. */
+  /**
+   * Fan one frame out to this scope's live readers. Every revision passes here, so the read
+   * record hears who wrote each one (`canvas-read-marks.ts`).
+   */
   private publish(scope: string, frame: CanvasFrame): void {
+    if (frame.document) noteCanvasRevision(scope, frame.document, frame.change);
     this.channels.publish(scope, frame);
   }
 }

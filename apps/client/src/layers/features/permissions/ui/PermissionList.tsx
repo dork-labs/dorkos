@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   describeAffectedAgents,
   type AgentPermissionsResponse,
@@ -24,11 +24,17 @@ import { ExceptionsChip } from './ExceptionsChip';
 import { ApplyToOverridesDialog } from './ApplyToOverridesDialog';
 import { ActionOverrides } from './ActionOverrides';
 import { AgentFilesAndCommandsRow } from './FilesAndCommandsRow';
+import { AgentOutsideTextRow } from './OutsideTextRow';
 
 /** Props for {@link PermissionList}. */
 export interface PermissionListProps {
   /** Which layer the list shows and writes: everyone, or one agent. */
   scope: PermissionScope;
+  /**
+   * A note shown under an agent's Outside text row, above the rows it speaks for: one that says
+   * DorkOS tools don't apply must not read as covering Outside text, which still does.
+   */
+  agentNote?: ReactNode;
 }
 
 /**
@@ -188,13 +194,13 @@ function AgentAreaRow({
 
 /**
  * Every permission area, for one layer: the defaults everyone follows, or one
- * agent's own settings on top of them. An agent's list starts with its Files &
- * commands row; the default layer's lives with the preset on the Settings page,
- * which owns the trust-stop setting.
+ * agent's own settings on top of them. An agent's list starts with its Outside
+ * text and Files & commands rows; the default layer's live with the preset on the
+ * Settings page, which owns the trust-stop setting.
  *
  * @param props - See {@link PermissionListProps}.
  */
-export function PermissionList({ scope }: PermissionListProps) {
+export function PermissionList({ scope, agentNote }: PermissionListProps) {
   const overview = usePermissions();
   const agent = useAgentPermissions(scope.kind === 'agent' ? scope.agentId : undefined);
 
@@ -218,6 +224,8 @@ export function PermissionList({ scope }: PermissionListProps) {
   if (!agent.data) return <Skeleton className="h-20 w-full" />;
   return (
     <div className="divide-border divide-y" data-testid="permission-list-agent">
+      <AgentOutsideTextRow agentId={scope.agentId} />
+      {agentNote ? <div className="py-3">{agentNote}</div> : null}
       <AgentFilesAndCommandsRow
         agentId={scope.agentId}
         agentName={agent.data.agentName}

@@ -168,6 +168,8 @@ HELPER=${HELPER:-$repo_root/scripts/review-gh.sh}
 stub=$(mktemp -d)
 cat >"$stub/gh" <<'STUB'
 #!/usr/bin/env bash
+# The head-move check reads the head first: answer with the reviewed head.
+for arg in "$@"; do [ "$arg" = headRefOid ] && { echo "$REVIEW_HEAD_SHA"; exit 0; }; done
 prev=
 for arg in "$@"; do
   [ "$prev" = --body ] && printf '%s' "$arg" >"$GH_BODY_OUT"

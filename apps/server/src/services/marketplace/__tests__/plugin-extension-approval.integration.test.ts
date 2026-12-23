@@ -15,7 +15,7 @@
  * @vitest-environment node
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { initBoundary } from '../../../lib/boundary.js';
@@ -57,9 +57,16 @@ import { listPendingExtensionApprovals } from '../../extensions/extension-approv
 import { createUpdateApprovals } from '../../extensions/pin/update-carry.js';
 import { packageContentHash } from '../lib/content-hash.js';
 import { installFolderDigest } from '../lib/install-digest.js';
-import { planApprovalCarry } from '../flows/approval-carry.js';
+import { PersonCardYes, planApprovalCarry } from '../flows/approval-carry.js';
+import {
+  initAuditTrail,
+  resetAuditTrail,
+  type AuditTrail,
+} from '../../record/audit/audit-trail.js';
 
 const PLUGIN = 'flow-plugin';
+/** The person who says yes on the update card. */
+const PERSON = { accountId: 'install:sample', kind: 'person', name: 'Sam Sample' } as const;
 
 describe('a plugin-carried extension approval across the plugin lifecycle', () => {
   let root: string;
@@ -144,7 +151,11 @@ describe('a plugin-carried extension approval across the plugin lifecycle', () =
       expect(await manager.approveToRun(id)).not.toBeNull();
       expect(runs(id)).toBe(true);
     }
-    return { installer: harness.installer, installRoot: first.installPath };
+    return {
+      installer: harness.installer,
+      pluginFlow: harness.pluginFlow,
+      installRoot: first.installPath,
+    };
   }
 
   /** Whether the load gate lets this extension's code run right now. */
@@ -181,16 +192,26 @@ describe('a plugin-carried extension approval across the plugin lifecycle', () =
   });
 
   describe('an update a person approved by its files (DOR-4987)', () => {
-    /** Apply v2 the way an approved update does: held to the files the card showed. */
+    /**
+     * Apply v2 the way an update a person approved on its card does: held to
+     * the files the card showed, for the folder the check found.
+     */
     async function approvedUpdate(
       installer: Awaited<ReturnType<typeof installAndApprove>>['installer'],
       dir: string,
-      projectPath?: string
+      projectPath?: string,
+      how: { cardYes?: boolean; installRoot?: string | null } = {}
     ) {
+      const installRoot =
+        how.installRoot === undefined
+          ? path.join(projectPath ?? dorkHome, ...(projectPath ? ['.dork'] : []), 'plugins', PLUGIN)
+          : how.installRoot;
       const result = await installer.update({
         name: dir,
         approvedContentHash: await packageContentHash(dir),
         ...(projectPath && { projectPath }),
+        ...(installRoot !== null && { installRoot }),
+        ...(how.cardYes !== false && { cardYes: new PersonCardYes(PERSON, '1.0.0') }),
       });
       await manager.whenIdle();
       return result;
@@ -213,6 +234,133 @@ describe('a plugin-carried extension approval across the plugin lifecycle', () =
       expect(after?.personApprovedDigest).toBe(after?.digest);
       expect(runs('flow')).toBe(true);
       expect(await listPendingExtensionApprovals(manager)).toEqual([]);
+    });
+
+    it('asks in Activity when the update was not approved on its own card', async () => {
+      const { installer } = await installAndApprove(['flow']);
+
+      await approvedUpdate(installer, await writeVersion('2.0.0', ['flow']), undefined, {
+        cardYes: false,
+      });
+
+      expect(runs('flow')).toBe(false);
+      expect((await listPendingExtensionApprovals(manager)).map((p) => p.id)).toEqual(['flow']);
+    });
+
+    it('asks in Activity when the update does not name the folder it lands in', async () => {
+      const { installer } = await installAndApprove(['flow']);
+
+      await approvedUpdate(installer, await writeVersion('2.0.0', ['flow']), undefined, {
+        installRoot: null,
+      });
+
+      expect(runs('flow')).toBe(false);
+      expect((await listPendingExtensionApprovals(manager)).map((p) => p.id)).toEqual(['flow']);
+    });
+
+    it('plans a carry only for the folder the update names, by its real path', async () => {
+      const { installRoot, pluginFlow } = await installAndApprove(['flow']);
+      const dir = await writeVersion('2.0.0', ['flow']);
+      const manifest = JSON.parse(
+        await readFile(path.join(dir, '.dork', 'manifest.json'), 'utf8')
+      ) as Parameters<typeof pluginFlow.planApprovalCarry>[0];
+      const approved = { packagePath: dir, contentHash: await packageContentHash(dir) };
+      const context = {
+        packageName: PLUGIN,
+        toVersion: '2.0.0',
+        contentHash: approved.contentHash,
+        approvedBy: PERSON,
+      };
+      const plan = (named: string) =>
+        pluginFlow.planApprovalCarry(manifest, undefined, ['flow'], approved, {
+          installRoot: named,
+          context,
+        });
+      // Another folder, and a link to it.
+      const elsewhere = path.join(root, 'elsewhere', PLUGIN);
+      await mkdir(elsewhere, { recursive: true });
+      const toElsewhere = path.join(root, 'to-elsewhere');
+      await symlink(elsewhere, toElsewhere, 'dir');
+      // A link to the plugin's own folder.
+      const toRoot = path.join(root, 'to-root');
+      await symlink(installRoot, toRoot, 'dir');
+
+      expect(await plan(elsewhere)).toBeUndefined();
+      expect(await plan(toElsewhere)).toBeUndefined();
+      expect(await plan(toRoot)).toBeDefined();
+    });
+
+    it('asks in Activity for a yes that is not a real one from the card', async () => {
+      const { installer, installRoot } = await installAndApprove(['flow']);
+      const dir = await writeVersion('2.0.0', ['flow']);
+      // Every field a real yes holds, as a request body could carry it.
+      const copied = { ...new PersonCardYes(PERSON, '1.0.0') } as PersonCardYes;
+
+      await installer.update({
+        name: dir,
+        approvedContentHash: await packageContentHash(dir),
+        installRoot,
+        cardYes: copied,
+      });
+      await manager.whenIdle();
+
+      expect(runs('flow')).toBe(false);
+      expect((await listPendingExtensionApprovals(manager)).map((p) => p.id)).toEqual(['flow']);
+    });
+
+    /** Run `fn` with an audit trail that keeps what it records, by action. */
+    async function audited(fn: () => Promise<void>) {
+      const record = vi.fn((event: unknown) => event);
+      initAuditTrail({
+        log: { record },
+        accounts: { system: () => ({ accountId: 'system', kind: 'system', name: 'DorkOS' }) },
+      } as unknown as AuditTrail);
+      try {
+        await fn();
+      } finally {
+        resetAuditTrail();
+      }
+      return (action: string) =>
+        record.mock.calls
+          .map(([event]) => event as { action: string; actor: unknown; summary: string })
+          .filter((event) => event.action === action);
+    }
+
+    it('records the app, the package, both versions, the approved files and who approved', async () => {
+      let hash = '';
+      const rows = await audited(async () => {
+        const { installer } = await installAndApprove(['flow'], { name: 'Flow' });
+        const dir = await writeVersion('2.0.0', ['flow'], { name: 'Flow' });
+        hash = await packageContentHash(dir);
+        await approvedUpdate(installer, dir);
+      });
+
+      expect(rows('extension.pin_moved_by_update')).toEqual([
+        expect.objectContaining({
+          actor: PERSON,
+          summary: `Kept Flow approved after Sam Sample approved the ${PLUGIN} update, v1.0.0 → v2.0.0`,
+          change: expect.arrayContaining([
+            { field: 'version', before: '1.0.0', after: '2.0.0' },
+            { field: 'approvedContentHash', after: hash },
+          ]),
+        }),
+      ]);
+    });
+
+    it('records the approval put back when the update rolls back', async () => {
+      const rows = await audited(async () => {
+        const { installer } = await installAndApprove(['flow'], { name: 'Flow' });
+        vi.spyOn(manager, 'enable').mockRejectedValueOnce(new Error('enable failed'));
+        await expect(
+          approvedUpdate(installer, await writeVersion('2.0.0', ['flow'], { name: 'Flow' }))
+        ).rejects.toThrow('enable failed');
+      });
+
+      expect(rows('extension.pin_restored')).toEqual([
+        expect.objectContaining({
+          summary: `Flow is back to its earlier approval: the ${PLUGIN} update to v2.0.0 was rolled back`,
+        }),
+      ]);
     });
 
     it('keeps a project install’s mini app running, as Flow in a project is', async () => {
@@ -267,7 +415,8 @@ describe('a plugin-carried extension approval across the plugin lifecycle', () =
         installRoot,
         ['flow'],
         createUpdateApprovals(manager, () => stored.value),
-        { packagePath: dir, contentHash: await packageContentHash(dir) }
+        { packagePath: dir, contentHash: await packageContentHash(dir) },
+        { packageName: PLUGIN, toVersion: '2.0.0', contentHash: 'sha256:x', approvedBy: PERSON }
       );
       expect(real).toBeDefined();
       // Everything a real plan holds, as a request body could carry it: never

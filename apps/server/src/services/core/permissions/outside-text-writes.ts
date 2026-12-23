@@ -133,10 +133,33 @@ function ownStop(d: OutsideTextDeps, agent: OutsideTextAgent): OutsideTextStop |
   return person ?? (file === 'ask' ? file : undefined);
 }
 
+function agentAt(d: OutsideTextDeps, agentPath: string): OutsideTextAgent | undefined {
+  const resolved = path.resolve(agentPath);
+  return d.agents().find((a) => path.resolve(a.projectPath) === resolved);
+}
+
 function agentById(d: OutsideTextDeps, agentId: string): OutsideTextAgent {
   const agent = d.agents().find((a) => a.id === agentId);
   if (!agent) throw new PermissionError('UNKNOWN_AGENT', `No agent with id "${agentId}".`, 404);
   return agent;
+}
+
+/**
+ * The stop the agent at this home follows now: its own, else what it inherits. Ask for a folder
+ * that is no registered agent, before boot, or on any failure. The mark's switch reads this
+ * (`turn-power/mark-record/outside-text-switch.ts`), so it is synchronous.
+ *
+ * @param agentPath - The agent's home, from its verified identity.
+ */
+export function outsideTextStopAt(agentPath: string): OutsideTextStop {
+  if (!deps) return 'ask';
+  const agent = agentAt(deps, agentPath);
+  if (!agent) return 'ask';
+  return resolveOutsideText({
+    global: everyone(deps),
+    own: ownStop(deps, agent),
+    ownerMade: deps.ownerMade(agent.id),
+  });
 }
 
 function agentName(agent: OutsideTextAgent): string {

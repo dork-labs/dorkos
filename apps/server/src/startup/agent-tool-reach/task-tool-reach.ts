@@ -11,7 +11,6 @@
 import * as auditTrail from '../../services/record/audit/audit-trail.js';
 import * as operatorTimeZone from '../../services/core/config/operator-time-zone.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
-import * as turnLevels from '../../services/core/turn-power/turn-levels.js';
 import * as turnMarks from '../../services/core/turn-power/turn-marks.js';
 import * as declaredReaders from '../../services/core/turn-power/declared-readers.js';
 import * as untrustedFence from '../../services/core/untrusted-text/untrusted-fence.js';
@@ -23,13 +22,11 @@ import type { TaskToolReach } from '../../services/tasks/agent-tools/task-tool-r
 import { levelOfMode } from '@dorkos/shared/permission-semantics';
 import type { ConnectorRuntimePrincipalPort } from '../../services/core/connections-lease/index.js';
 import type { CapabilityDeps } from '../../services/core/capabilities/capability-definition.js';
-import {
-  chatReadOutsideWords,
-  recordMarkRefused,
-} from '../../services/core/turn-power/chat-outside-words.js';
+import { recordMarkRefused } from '../../services/core/turn-power/chat-outside-words.js';
 import { taskRunHoldsOutsideText } from '../records/task-run-holds.js';
 import { isFullLevel } from '../../services/core/turn-power/full-autonomy.js';
 import { capabilitiesForTaskRuntime } from '../../services/tasks/scheduled-run-power.js';
+import { keptGateHolds, keptMarksOf } from '../../services/core/turn-power/outsider-turn.js';
 
 /** The status-read rule applied to the current native turn, including on approval resume. */
 export function scheduleHistoryTurns(
@@ -46,7 +43,8 @@ export function scheduleHistoryTurns(
         const facts = owner.read();
         // Chosen Full keeps its no-ask rule even when the effective mode narrows the result.
         if (full(facts.chosenMode)) return full(facts.effectiveMode) ? 'full' : 'status';
-        if (!chatReadOutsideWords(owner.sessionId, owner.agentHome)) return 'status';
+        // Other agents' schedules are a gate the Outside text switch never lifts (D9).
+        if (!keptGateHolds(owner.sessionId, owner.agentHome)) return 'status';
         if (!(facts.neverAsks || facts.unattended)) return 'ask';
         // Refused for the mark, with nobody to ask: on the record (spec `fewer-asks` §5.3).
         const turn = { sessionId: owner.sessionId, agentPath: owner.agentHome };
@@ -63,7 +61,8 @@ export function createTaskToolReach(): TaskToolReach {
     recordAudit: (input) => auditTrail.recordAudit(input),
     readOperatorTimeZone: () => operatorTimeZone.readOperatorTimeZone(),
     runtimeRegistry,
-    marksOf: (...args) => turnLevels.marksOf(...args),
+    // The task tools change schedules: a gate the Outside text switch never lifts (D9).
+    marksOf: (...args) => keptMarksOf(...args),
     marksHold: (marks) => turnMarks.marksHold(marks),
     settleDeclaredTask: (...args) => declaredReaders.settleDeclaredTask(...args),
     fenceUntrustedBlock: (...args) => untrustedFence.fenceUntrustedBlock(...args),

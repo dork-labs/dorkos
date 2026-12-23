@@ -41,7 +41,7 @@
 import type { FolderConfigRequest } from '@dorkos/shared/computer-asks';
 import { FOLDER_CONFIG_ENTRY_MARKER, folderConfigEntry } from '@dorkos/shared/consent-entries';
 import { logger } from '../../../../lib/logger.js';
-import { configManager } from '../../../core/config-manager.js';
+import { configReader } from '../../../core/config-port.js';
 import { runtimeAsks } from '../../computer-asks.js';
 import {
   inertApartFromRuntime,
@@ -72,7 +72,7 @@ interface Decisions {
 
 /** The three leaves as stored now; a missing section reads as nothing decided. */
 function storedDecisions(): Decisions {
-  const harness = (configManager.get('harness') ?? {}) as {
+  const harness = (configReader().get('harness') ?? {}) as {
     approvedFolderConfig?: string[];
     refusedFolderConfig?: string[];
     approvedFolderConfigParts?: Record<string, FolderConfigDigests>;
@@ -360,7 +360,7 @@ export function pinPersonCreatedAgent(agentId: string, home: string): boolean {
 /** Whether DorkOS has pinned the agents that already existed (`harness.folderConfigPinned`). */
 export function folderConfigsPinned(): boolean {
   return (
-    (configManager.get('harness') as { folderConfigPinned?: boolean } | undefined)
+    (configReader().get('harness') as { folderConfigPinned?: boolean } | undefined)
       ?.folderConfigPinned === true
   );
 }

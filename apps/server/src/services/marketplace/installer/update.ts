@@ -13,6 +13,7 @@ import {
   sameDisclosedEffects,
 } from '../preview/disclosed-effects.js';
 import type { InstallRequest, InstallResult } from '../types.js';
+import { PersonCardYes } from '../flows/approval-carry.js';
 import { DisclosureChangedError, InvalidPackageError } from './errors.js';
 import type { InstallDispatcher } from './install-dispatch.js';
 import type { InstallerDeps } from './marketplace-installer.js';
@@ -101,23 +102,41 @@ export class InstallUpdater {
     }
 
     // The extensions the new version still carries. For an update a person
-    // approved by its files, plan now, while the old files are whole, which of
-    // their approvals the update may move to the new ones (DOR-4987): the
-    // update card's yes then covers the new code too, instead of a second ask
-    // in Activity.
+    // approved by its files on its own card, plan now, while the old files are
+    // whole, which of their approvals the update may move to the new ones
+    // (DOR-4987): the card's yes then covers the new code too, instead of a
+    // second ask in Activity. Any other update installs, and its mini apps
+    // ask there (DOR-5660).
     const retainedExtensionIds = await discoverExtensionIds(staged.packagePath);
+    const cardYes = req.cardYes instanceof PersonCardYes ? req.cardYes : undefined;
     // A project install that leaves the apps out lands none here (DOR-3539), so
     // it has no approval to carry, and the uninstall half keeps none of this
     // folder's: it forgets each one and turns nothing off, since the apps run
     // from the install for all agents.
     const appsLeftOut = leavesAppsOut(staged.manifest, req.projectPath, this.deps.dorkHome);
     const approvalCarry =
-      req.approvedContentHash !== undefined && staged.manifest.type === 'plugin' && !appsLeftOut
+      cardYes &&
+      req.approvedContentHash !== undefined &&
+      staged.manifest.type === 'plugin' &&
+      !appsLeftOut
         ? await this.deps.pluginFlow.planApprovalCarry(
             staged.manifest,
             req.projectPath,
             retainedExtensionIds,
-            { packagePath: staged.packagePath, contentHash: req.approvedContentHash }
+            { packagePath: staged.packagePath, contentHash: req.approvedContentHash },
+            {
+              installRoot: req.installRoot,
+              context: {
+                packageName: resolved.packageName,
+                ...(staged.manifest.displayName && {
+                  packageDisplayName: staged.manifest.displayName,
+                }),
+                ...(cardYes.fromVersion !== undefined && { fromVersion: cardYes.fromVersion }),
+                toVersion: staged.manifest.version,
+                contentHash: req.approvedContentHash,
+                approvedBy: cardYes.approvedBy,
+              },
+            }
           )
         : undefined;
 

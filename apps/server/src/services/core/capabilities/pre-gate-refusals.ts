@@ -18,6 +18,7 @@
  * @module services/core/capabilities/pre-gate-refusals
  */
 import type { CapabilityTier } from '@dorkos/shared/capabilities';
+import type { PermissionAreaId } from '@dorkos/shared/permissions';
 import type { TierDeniedPayload } from './tier-enforcement.js';
 
 /** What a pre-gate check knows about the call, all of it from the surface, never the arguments. */
@@ -65,6 +66,60 @@ export function preGateMessage(id: string, input: unknown, caller: PreGateCaller
     return check(input, caller);
   } catch {
     return null;
+  }
+}
+
+/**
+ * Decides, from a call's arguments and who made it, whether a marked turn's call of one action
+ * asks a person, and under which area; `undefined` lets it run as it would.
+ */
+export type MarkedHoldByInput = (
+  input: unknown,
+  caller: PreGateCaller
+) => PermissionAreaId | undefined;
+
+const holdsByInput = new Map<string, { area: PermissionAreaId; decide: MarkedHoldByInput }>();
+
+/**
+ * Register a hold a marked turn gets on one action only for some arguments, such as a room post
+ * into a room with anyone outside the team in it. The domain that can read the arguments
+ * registers it, as with the refusals above; the permission gate asks it for a marked turn
+ * (`markedTurnCardArea` for an action with no area, `markedTurnAsksInArea` for one with an area),
+ * and at Full for a call that reaches outside the team. A second registration for the same id
+ * replaces the first.
+ *
+ * @param id - The capability id.
+ * @param area - The area the card is filed under when the check cannot decide.
+ * @param decide - The check; a throw holds the call under `area`.
+ */
+export function registerMarkedHoldByInput(
+  id: string,
+  area: PermissionAreaId,
+  decide: MarkedHoldByInput
+): void {
+  holdsByInput.set(id, { area, decide });
+}
+
+/**
+ * The area a marked turn's call asks under by its arguments, or `undefined` when none holds it.
+ * A check that throws holds the call: an error never lifts the mark.
+ *
+ * @param id - The capability id.
+ * @param call - The arguments, and the session and agent the surface verified.
+ */
+export function markedHoldByInput(
+  id: string,
+  call: { input?: unknown; sessionId?: string; identity?: { agentPath: string } }
+): PermissionAreaId | undefined {
+  const hold = holdsByInput.get(id);
+  if (!hold) return undefined;
+  try {
+    return hold.decide(call.input, {
+      ...(call.sessionId !== undefined ? { sessionId: call.sessionId } : {}),
+      ...(call.identity ? { agentPath: call.identity.agentPath } : {}),
+    });
+  } catch {
+    return hold.area;
   }
 }
 

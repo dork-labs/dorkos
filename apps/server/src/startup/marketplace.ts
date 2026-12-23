@@ -87,8 +87,7 @@ import { ApprovalService } from '../services/core/approvals/index.js';
 import { type CapabilityRegistry } from '../services/core/capabilities/index.js';
 import { eventFanOut } from '../services/core/event-fan-out.js';
 import { operatorAudience } from '../services/notifications/notification-entitlement.js';
-import { currentServerRole } from '../lib/server-role.js';
-import { isPersonalComputer } from '../services/core/server-role/role-checks.js';
+import { serverRolePolicy } from './compose/role-policy.js';
 import { marketplaceOffReason } from '../routes/marketplace-off.js';
 import { updateNoticeMode } from './marketplace-notices/start-update-notices.js';
 import { startFailed, waitForExtensions } from '../services/extensions/boot/extension-readiness.js';
@@ -589,13 +588,13 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
       logger,
     };
     logger.info('[Marketplace] MCP tools wired into external /mcp server');
-  } else if (!isPersonalComputer()) {
+  } else if (!serverRolePolicy().isPersonalComputer) {
     // A hub starts no chat app connections, so the adapter manager this needs
     // is never built. Whether a hub installs packages is the agent computers'
     // question (DOR-2939), not this server's. An agent computer starts none
     // either, and its packages will come from its hub.
     logger.info(
-      `[Marketplace] ${currentServerRole()}: package installs are not served from this server`
+      `[Marketplace] ${serverRolePolicy().role}: package installs are not served from this server`
     );
   } else {
     // Relay turned off, or something the marketplace needs failed to start.

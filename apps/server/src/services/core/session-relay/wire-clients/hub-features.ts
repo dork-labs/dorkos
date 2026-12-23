@@ -49,6 +49,9 @@
  * `rules.copy` is agreed, and a status answer's renewals to the same place
  * (`hub-served.ts` routes both).
  *
+ * A `kit.call` (W13) goes to the computer's kit server (`kit-server.ts`) once
+ * both named it, and a `cancel` gives one up.
+ *
  * @module services/core/session-relay/wire-clients/hub-features
  */
 import { monotonicFactory } from 'ulidx';
@@ -85,6 +88,8 @@ import { CallLanes } from './call-lanes.js';
 import { StatusReporter, type ComputerReportSource } from './status-reporter.js';
 import type { OutboxSender } from './outbox/outbox-sender.js';
 import { servedRequest, statusRenewals, type ServedRequest } from './hub-served.js';
+import type { KitConnection, KitServer } from './kit-server.js';
+import type { KitCallRequestFrame } from '@dorkos/shared/wire/kit';
 
 /** How long one call that the home answers at once waits for its `call.result`. */
 const RELAY_CALL_TIMEOUT_MS = 30_000;
@@ -153,6 +158,7 @@ const COMPUTER_REPORT_FEATURES = [
  * @param reads - The reads its read server serves (W8).
  * @param agents - What its copies of its agents serve (W11).
  * @param rules - What its rules copies serve: `rules.copy` (W10).
+ * @param kit - What its kit server serves (W13).
  */
 export function helloFeatures(
   served: readonly string[],
@@ -160,11 +166,12 @@ export function helloFeatures(
   report: (() => ComputerReportSource | null) | undefined,
   reads: readonly string[] = [],
   agents: readonly string[] = [],
-  rules: readonly string[] = []
+  rules: readonly string[] = [],
+  kit: readonly string[] = []
 ): string[] {
   if (role !== 'agent-computer') return [...served];
   const reports = (report?.() ?? null) !== null ? COMPUTER_REPORT_FEATURES : [];
-  return [...new Set([...served, ...reports, ...reads, ...agents, ...rules])];
+  return [...new Set([...served, ...reports, ...reads, ...agents, ...rules, ...kit])];
 }
 
 /** A call's outcome: the checked answer body, or why there is none. */
@@ -199,6 +206,8 @@ export interface HubFeatureLinkOptions {
   outbox?: Pick<OutboxSender, 'attach' | 'detach'> | null;
   /** Told the renewals each status answer carries under `rules.copy` (W10). */
   onRenewals?: (renewals: readonly SignedRulesCopy[]) => void;
+  /** This computer's kit server (W13); a `kit.call` is refused without one. */
+  kit?: Pick<KitServer, 'connect'> | null;
 }
 
 interface PendingCall {
@@ -218,6 +227,7 @@ export class HubFeatureLink {
   private ready: Promise<void> | null = null;
   private readyNow: (() => void) | null = null;
   private refusedAsCopy = false;
+  private readonly kit: KitConnection | null;
   /** Whether this computer's pin says `agent-computer` and its `hello` named such a feature. */
   readonly speaks: boolean;
 
@@ -234,6 +244,8 @@ export class HubFeatureLink {
     private readonly options: HubFeatureLinkOptions = {}
   ) {
     this.speaks = role === 'agent-computer' && namesAgentComputerFeature(named);
+    const send = options.send ?? (() => false);
+    this.kit = options.kit?.connect((frame) => void send(encodeRelayFrame(frame) ?? '')) ?? null;
   }
 
   /** The agent-computer features both sides named; empty until the home's frame arrives. */
@@ -274,8 +286,10 @@ export class HubFeatureLink {
         this.settle(frame);
         return { kind: 'handled' };
       case 'cancel':
-        // A read is given up by `stream.close`; no home request is given up by `cancel` yet.
-        return this.agreedSet.includes('call.cancel') ? { kind: 'handled' } : { kind: 'close' };
+        // A read is given up by `stream.close`; a `kit.call` by `cancel`.
+        if (!this.agreedSet.includes('call.cancel')) return { kind: 'close' };
+        this.kit?.cancel(frame.id);
+        return { kind: 'handled' };
       case 'request': {
         const op = frame.request.op;
         if (isReadOp(op)) {
@@ -294,6 +308,13 @@ export class HubFeatureLink {
         const served = servedRequest(this.agreedSet, frame);
         if (served?.kind === 'refuse') return this.replyError(served.id, served.error);
         if (served) return served;
+        if (op === 'kit.call') {
+          if (!this.kit || !this.agreedSet.includes('kit.call')) {
+            return this.replyError(frame.id, wireFeatureRefusal('kit.call'));
+          }
+          this.kit.handle(frame as KitCallRequestFrame);
+          return { kind: 'handled' };
+        }
         if (!(AGENT_COMPUTER_RELAY_FEATURES as readonly string[]).includes(op)) {
           return { kind: 'web', frame: frame as RelayWebFrame };
         }

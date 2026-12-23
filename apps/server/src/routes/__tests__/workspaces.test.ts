@@ -17,7 +17,7 @@ import type { RequestListener } from 'node:http';
 import workspaceRoutes from '../workspaces.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
-import { workspacesDomain } from '../../services/workspace/workspace-capabilities.js';
+import { workspacesDomain } from '../../services/core/self-description/dorkos-registry.js';
 import {
   setWorkspaceManager,
   setWorkspaceRoot,

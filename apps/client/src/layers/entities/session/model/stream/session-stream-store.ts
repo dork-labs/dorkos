@@ -47,6 +47,7 @@ import {
 } from '@dorkos/shared/run-outcome';
 import type { MessageDeliveryOutcome, QueuedMessage } from '@dorkos/shared/schemas';
 import type { ChatRun } from '@dorkos/shared/run-schemas';
+import type { ChatWakes } from '@dorkos/shared/wake-schemas';
 import { applyQueue, applyRuns } from './chat-runs';
 import {
   ageSigninCards,
@@ -104,6 +105,8 @@ export interface SessionStreamState {
    * ended, and the line a person sees about it.
    */
   runs: ChatRun[];
+  /** The chat's watches (spec `one-wake-and-watchers` §8.2), whole from every `wakes_update`. */
+  wakes?: ChatWakes;
   /**
    * Bumped by every `chat_activity` event (spec `spin-off-chats` §6): what this
    * chat sent other chats, or another chat did to it, changed. A nudge, not
@@ -757,6 +760,9 @@ function projectEvent(session: SessionStreamState, event: SessionEvent): void {
       // The chat's runs, whole, from the record (spec `turns-survive-restarts` §4.6).
       applyRuns(session, event.runs);
       break;
+    case 'wakes_update':
+      session.wakes = event.wakes;
+      break;
     case 'chat_activity':
       session.chatActivityVersion += 1;
       break;
@@ -850,6 +856,7 @@ export const useSessionStreamStore: SessionStreamStore = create<
             // After the rebase, which re-assigns the status: the record says
             // whether the turn the snapshot shows open has in fact ended (§4.6).
             applyRuns(session, snapshot.runs ?? []);
+            session.wakes = snapshot.wakes;
             session.lastAppliedSeq = snapshot.cursor;
             session.lastEventAt = Date.now();
             session.streamReadyCursor = snapshot.cursor;
@@ -1164,35 +1171,5 @@ const EMPTY_TURN: SessionEvent[] = [];
 export function useSessionInProgressTurn(sessionId: string): SessionEvent[] {
   return useSessionStreamStore(
     useCallback((s) => s.sessions[sessionId]?.inProgressTurn ?? EMPTY_TURN, [sessionId])
-  );
-}
-
-/** Stable empty queue so unknown sessions return a referentially-stable value. */
-const EMPTY_QUEUE: QueuedMessage[] = [];
-
-/** Stable empty receipt map, for the same reason as {@link EMPTY_QUEUE}. */
-const EMPTY_QUEUE_OUTCOMES: Record<string, MessageDeliveryOutcome> = {};
-
-/** Granular selector: the messages waiting behind this session's running turn. */
-export function useSessionQueue(sessionId: string): QueuedMessage[] {
-  return useSessionStreamStore(
-    useCallback((s) => s.sessions[sessionId]?.queuedMessages ?? EMPTY_QUEUE, [sessionId])
-  );
-}
-
-/**
- * Granular selector: a counter that moves whenever this chat's messaging with
- * other chats changes (spec `spin-off-chats` §6).
- */
-export function useChatActivityVersion(sessionId: string): number {
-  return useSessionStreamStore(
-    useCallback((s) => s.sessions[sessionId]?.chatActivityVersion ?? 0, [sessionId])
-  );
-}
-
-/** Granular selector: the delivery receipts of this session's waiting messages. */
-export function useSessionQueueOutcomes(sessionId: string): Record<string, MessageDeliveryOutcome> {
-  return useSessionStreamStore(
-    useCallback((s) => s.sessions[sessionId]?.queueOutcomes ?? EMPTY_QUEUE_OUTCOMES, [sessionId])
   );
 }

@@ -32,7 +32,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { UserConfigSchema } from '@dorkos/shared/config-schema';
 import { harnessForRuntime, type HarnessId } from '@dorkos/shared/harness-schemas';
-import { configManager } from '../core/config-manager.js';
+import { configReader } from '../core/config-port.js';
 
 /**
  * The harness DorkOS's own default runtime reads, as the running server sees it.
@@ -40,7 +40,7 @@ import { configManager } from '../core/config-manager.js';
  * @returns The harness, or `undefined` when the default runtime reads none.
  */
 export function dorkosHarness(): HarnessId | undefined {
-  return harnessForRuntime(configManager.get('runtimes').default);
+  return harnessForRuntime(configReader().get('runtimes').default);
 }
 
 /**

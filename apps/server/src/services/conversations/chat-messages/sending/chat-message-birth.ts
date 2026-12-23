@@ -13,16 +13,13 @@ import {
   type Db,
   type DbTransaction,
 } from '@dorkos/db';
-import type { SessionBirthWriteContext } from '../../../core/runtime-seam/session-birth-write.js';
+import type { FreshDmBirth } from '../../../core/runtime-seam/fresh-dm-birth.js';
 import { primaryOf, queueKeyOf } from '../../../session/resolution/session-key-registry.js';
 import type { NewChatMessage } from '../chat-message-store.js';
 import { ChatMessageError } from '../chat-message-error.js';
 
-type Agent = { id: string; path: string };
-export type FreshDmBirth = Extract<SessionBirthWriteContext, { kind: 'chat-message' }> & {
-  delivery: 'live-fresh';
-  targetAgent: Agent;
-};
+export type { FreshDmBirth };
+type Agent = FreshDmBirth['targetAgent'];
 
 /** Insert the original receipt in the transaction chosen by its delivery owner. */
 export function insertChatReceipt(

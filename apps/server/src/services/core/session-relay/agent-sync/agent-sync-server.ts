@@ -84,6 +84,16 @@ interface Held {
   readonly deskPath: string;
   /** The runtime the copy's manifest names, when it names one. */
   readonly runtime?: string;
+  /** The agent's display name, from the copy's manifest. */
+  readonly name?: string;
+}
+
+/** An agent's display name in a synced manifest: `displayName`, else `name`. */
+function nameOf(
+  manifest: { name?: unknown; displayName?: unknown } | undefined
+): string | undefined {
+  const name = manifest?.displayName || manifest?.name;
+  return typeof name === 'string' && name.length > 0 ? name.slice(0, 200) : undefined;
 }
 
 /** This computer's runtimes, read per answer: what its status names. */
@@ -200,6 +210,21 @@ export class AgentSyncServer {
   }
 
   /**
+   * Where this computer keeps an agent the home placed here: its own folder
+   * and name, or `undefined` when it holds no copy for it. The kit server
+   * reads the agent's folder only from here, never from the home (S8).
+   *
+   * @param agentId - The agent.
+   */
+  async placementOf(agentId: string): Promise<{ homePath: string; name?: string } | undefined> {
+    if (!AGENT_ID_PATTERN.test(agentId)) return undefined;
+    await this.load();
+    const held = this.held.get(agentId);
+    if (!held) return undefined;
+    return { homePath: held.homePath, ...(held.name !== undefined ? { name: held.name } : {}) };
+  }
+
+  /**
    * Answer one request frame on the connection it came on. Never throws.
    *
    * @param frame - The request, already checked against the agreement.
@@ -266,7 +291,12 @@ export class AgentSyncServer {
       });
       return { ok: false, error: AGENTS_SYNC_SAVE_FAILED };
     }
-    const next = { version: put.factsVersion, ...folders, runtime: put.manifest.runtime };
+    const next = {
+      version: put.factsVersion,
+      ...folders,
+      runtime: put.manifest.runtime,
+      name: nameOf(put.manifest),
+    };
     this.held.set(agentId, next);
     return { ok: true, body: this.answerOf(agentId, next, launch) };
   }
@@ -320,10 +350,12 @@ export class AgentSyncServer {
   }
 
   /**
-   * The version a copy on disk names, and the runtime its manifest names, or
-   * `null` when it does not read. A runtime that is not one is left out.
+   * The version a copy on disk names, and the runtime and name its manifest
+   * names, or `null` when it does not read. A runtime that is not one is left out.
    */
-  private async readHeld(agentId: string): Promise<Pick<Held, 'version' | 'runtime'> | null> {
+  private async readHeld(
+    agentId: string
+  ): Promise<Pick<Held, 'version' | 'runtime' | 'name'> | null> {
     try {
       const copy = JSON.parse(
         await readFile(this.copyPath(agentId), 'utf8')
@@ -333,7 +365,12 @@ export class AgentSyncServer {
         return null;
       }
       const runtime = RuntimeTypeSchema.safeParse(copy.put?.manifest?.runtime);
-      return runtime.success ? { version, runtime: runtime.data } : { version };
+      const name = nameOf(copy.put?.manifest);
+      return {
+        version,
+        ...(runtime.success ? { runtime: runtime.data } : {}),
+        ...(name !== undefined ? { name } : {}),
+      };
     } catch {
       return null;
     }

@@ -85,6 +85,37 @@
 # GitHub has queued meanwhile is not a refusal: no warning and no note. It reads one light query per
 # pull request the list read cannot rule out, plus its comments before a try.
 #
+# Fourth, the sweep turns auto-merge on for a Dependabot pull request at open.
+# PRs auto-merge from the moment they open, but scripts/open-pr.sh is what arms
+# them, and Dependabot does not use it; since no agent touches an open pull
+# request (2026-12-22), #6033 and #6061 sat with auto-merge off. Arming early is
+# safe: auto-merge fires only once every required check is green, and pr-gates
+# stays red on a Dependabot pull request until Security's signed review is at
+# that exact head. For each open pull request into main whose author is the
+# `dependabot` bot (GitHub's own app login; a user of that name is not it):
+#   - from a fork, a draft or held                   -> nothing
+#   - auto-merge on, or in the queue                 -> nothing
+#   - ever in the merge queue                        -> nothing; the ejection
+#     path above owns it from then on
+#   - auto-merge ever turned off by anyone but the merge-tail app (agents act
+#     as people; an unreadable actor counts as a person) -> nothing: a
+#     deliberate disarm is never undone
+#   - auto-merge already turned on at this head by this workflow's app
+#                                                    -> nothing: one try a head
+#   - conflicting, or mergeability not computed yet  -> nothing; Dependabot
+#     rebases its own pull requests, and a later sweep looks again
+#   - otherwise                                      -> auto-merge on, pinned
+#     to the head it judged, with no wait for checks: pr-gates holds it. This
+#     arming comes before any queue removal, so it is not one of the ejection
+#     path's two re-entries (those count only the app's armings after one).
+#     To keep a Dependabot pull request from being armed, add a hold label.
+# It reads one light query per pull request the list read cannot rule out, and
+# shares the STUCK_MAX_PER_SWEEP cap with the stuck-green path (what that path
+# left of it); the rest are logged as "deferred: #a #b". A refused call leaves
+# no event, so the next sweep tries again, and prints exactly this line,
+# followed by GitHub's error on the next:
+#   ::warning title=queue-reentry::dependabot arm failed #<n> head=<sha>
+#
 # Anything that cannot be read means "do nothing". `sweep` never fails: every
 # problem is a `::warning::`, so nobody has a red run to chase.
 #
@@ -101,6 +132,10 @@
 #       the bodies of its comments, when read. Prints ENQUEUE when GitHub left
 #       it out of the queue with every required check green, else SKIP
 #       <reason>. Exit 2 when it is not JSON.
+#   scripts/queue-reentry.sh arm-verdict <pr.json>
+#       <pr.json> is the pullRequest object from ARM_QUERY below. Prints ARM
+#       when it is a Dependabot pull request to turn auto-merge on for, else
+#       SKIP <reason>. Exit 2 when it is not JSON.
 #   scripts/queue-reentry.sh comment <head-sha> [ejected|conflicting|enqueued|enqueue-failed]
 #       prints the note left on a conflicting pull request the queue took out
 #       (ejected, the default), one that waits on auto-merge (conflicting), or
@@ -118,7 +153,7 @@
 # re-entries; default dorkos-merge-tail), REENTRY_RETRY_DELAY (seconds between
 # reads while GitHub is still computing mergeability; default 5),
 # STUCK_MINUTES (default 30), STUCK_SETTLE_MINUTES (default 10),
-# STUCK_MAX_PER_SWEEP (default 5): whole numbers, else the default and a
+# STUCK_MAX_PER_SWEEP (default 5; enqueue and Dependabot tries together): whole numbers, else the default and a
 # warning; QUEUE_REENTRY_NOW (epoch seconds, for fixtures; default the clock).
 #
 # Fixtures: scripts/test-queue-reentry.sh.
@@ -159,7 +194,7 @@ max_enqueues=$(int_env STUCK_MAX_PER_SWEEP 5)
 now=$(int_env QUEUE_REENTRY_NOW "$(date +%s)")
 
 usage() {
-  echo "usage: $0 verdict <pr.json> | conflict-verdict <pr.json> | stuck-verdict <pr.json> [<comments.txt>] | comment <head-sha> [ejected|conflicting|enqueued|enqueue-failed] | sweep [--dry-run]" >&2
+  echo "usage: $0 verdict <pr.json> | conflict-verdict <pr.json> | stuck-verdict <pr.json> [<comments.txt>] | arm-verdict <pr.json> | comment <head-sha> [ejected|conflicting|enqueued|enqueue-failed] | sweep [--dry-run]" >&2
   exit 2
 }
 
@@ -177,6 +212,7 @@ LIST_QUERY='query($owner:String!,$name:String!,$endCursor:String){
       pageInfo{ hasNextPage endCursor }
       nodes{ number state isDraft isCrossRepository baseRefName mergeable mergeStateStatus headRefOid
         isInMergeQueue autoMergeRequest{ enabledAt } mergeQueueEntry{ state }
+        author{ __typename login }
         labels(first:100){ nodes{ name } }
         events: timelineItems(last:30, itemTypes:['"$EVENT_TYPES"']){ '"$EVENT_FIELDS"' } } } } }'
 
@@ -219,6 +255,23 @@ STUCK_QUERY='query($owner:String!,$name:String!,$number:Int!){
           ... on CheckRun{ name status conclusion startedAt completedAt isRequired(pullRequestNumber:$number)
             checkSuite{ createdAt workflowRun{ event workflow{ databaseId } } } }
           ... on StatusContext{ context state createdAt isRequired(pullRequestNumber:$number) } } } } } } } } } }'
+
+# What the Dependabot path reads for one pull request the list could not rule
+# out: the list's fields, the whole auto-merge and queue history (filteredCount
+# says whether it is whole: totalCount counts every timeline item, whatever
+# itemTypes asks for, so a Dependabot pull request with no queue or auto-merge
+# event read as unknown and was never armed, #6033 and #6061 on 2026-12-23),
+# and when the head was pushed. No checks: arming
+# does not wait for them.
+ARM_QUERY='query($owner:String!,$name:String!,$number:Int!){
+  repository(owner:$owner,name:$name){
+    pullRequest(number:$number){
+      id number state isDraft isCrossRepository baseRefName mergeable headRefOid
+      isInMergeQueue autoMergeRequest{ enabledAt } mergeQueueEntry{ state }
+      author{ __typename login }
+      labels(first:100){ nodes{ name } }
+      events: timelineItems(last:100, itemTypes:['"$EVENT_TYPES"']){ filteredCount '"$EVENT_FIELDS"' }
+      commits(last:1){ nodes{ commit{ oid checkSuites(first:50){ nodes{ createdAt } } } } } } } }'
 
 # The part of the rule the cheap list read can already answer, shared with the
 # verdict so the two cannot disagree: open, into main, not a draft, from a
@@ -364,6 +417,47 @@ STUCK_DEF=$HELD_DEF'
     end;
 '
 
+# The Dependabot rule the list read can already answer, shared by the sweep's
+# list filter and arm-verdict. Prints "eligible" or why not.
+ARM_DEF=$HELD_DEF'
+  def bare: sub("\\[bot\\]$"; "");
+  def arm_pre($hold; $app):
+    if (.state // "") != "OPEN"                       then "not-open"
+    elif (.author | type) != "object"                 then "author-unknown"
+    # GitHub reports its own app as a Bot named dependabot; a user who picked
+    # that name is a User, so it does not count.
+    elif .author.__typename != "Bot"
+         or ((.author.login // "") | bare) != "dependabot" then "not-dependabot"
+    elif (.isDraft | type) != "boolean"               then "draft-unknown"
+    elif .isDraft                                     then "draft"
+    elif (.baseRefName // "") != "main"               then "base-not-main"
+    elif (.isCrossRepository | type) != "boolean"     then "origin-unknown"
+    elif .isCrossRepository                           then "from-fork"
+    elif (has("autoMergeRequest") | not)              then "auto-merge-unknown"
+    elif .autoMergeRequest != null                    then "auto-merge-on"
+    elif (has("mergeQueueEntry") | not)
+         or ((.isInMergeQueue | type) != "boolean")   then "queue-entry-unknown"
+    elif .mergeQueueEntry != null or .isInMergeQueue  then "queued"
+    elif (.labels.nodes | type) != "array"            then "labels-unreadable"
+    elif held($hold)                                  then "held"
+    elif .mergeable == "CONFLICTING"                  then "conflicting"
+    elif .mergeable != "MERGEABLE"                    then "mergeability-unknown"
+    elif ((.headRefOid // "") | test("^[0-9a-f]{40}$") | not)
+                                                      then "head-unknown"
+    elif (.events.nodes | type) != "array"            then "history-unknown"
+    # Once queued, the ejection path decides; this path never fights it or
+    # queue-repeat-guard.
+    elif any(.events.nodes[]; .__typename == "AddedToMergeQueueEvent"
+                              or .__typename == "RemovedFromMergeQueueEvent")
+                                                      then "queued-before"
+    # Turned off by anyone but the merge-tail app, ever: theirs to decide. No
+    # actor reads as a person.
+    elif any(.events.nodes[]; .__typename == "AutoMergeDisabledEvent"
+                              and (((.actor.login // "") | bare) != $app))
+                                                      then "disarmed-by-hand"
+    else "eligible" end;
+'
+
 # and no review. Read from one LIST_QUERY node; prints "conflicting" or why not.
 CONFLICT_DEF=$HELD_DEF'
   def conflict_check($hold):
@@ -472,6 +566,34 @@ stuck_verdict() {
   echo "$v"
 }
 
+# arm-verdict <pr.json>: prints ARM | SKIP <reason>.
+arm_verdict() {
+  local src=$1 v
+  if ! jq -e 'type == "object"' "$src" >/dev/null 2>&1; then
+    echo "SKIP unreadable-payload"
+    return 2
+  fi
+  # The list's rule, then a whole history, then one try a head: an arming by
+  # the merge-tail app since the head's first check suite (as the ejection
+  # path counts its re-entries) means this head had its try.
+  v=$(jq -r --argjson hold "$HOLD_LABELS" --arg app "$actor" "$ARM_DEF"'
+    def head: (.commits.nodes[0].commit? // null);
+    def since: ([head.checkSuites.nodes[]?.createdAt | strings] | min);
+    arm_pre($hold; $app) as $pre
+    | if $pre != "eligible"                                 then "SKIP \($pre)"
+      elif (.events.filteredCount | type) != "number"
+           or .events.filteredCount > (.events.nodes | length) then "SKIP history-unknown"
+      elif head == null or head.oid != .headRefOid          then "SKIP head-unknown"
+      elif since == null                                    then "SKIP head-unknown"
+      elif (since as $s
+            | any(.events.nodes[]; .__typename == "AutoMergeEnabledEvent"
+                                   and (((.actor.login // "") | bare) == $app)
+                                   and ((.createdAt // "") > $s)))
+                                                            then "SKIP already-armed"
+      else "ARM" end' "$src" 2>/dev/null) || v=
+  echo "${v:-SKIP unreadable-payload}"
+}
+
 # verdict <pr.json>: prints ENABLE | COMMENT | SKIP <reason>.
 verdict() {
   local src=$1 pre required guard_in guard_out
@@ -501,8 +623,14 @@ verdict() {
     elif .mergeable != "MERGEABLE"                          then "SKIP mergeability-unknown"
     elif head == null or head.oid != .headRefOid            then "SKIP head-unknown"
     elif since == null                                      then "SKIP head-unknown"
+    # A re-entry is the app turning auto-merge on after a queue removal; its
+    # arming of a Dependabot pull request at open, before any removal, is not.
     elif (since as $s
-          | [.events.nodes[] | select(.__typename == "AutoMergeEnabledEvent")
+          | ([.events.nodes | to_entries[]
+              | select(.value.__typename == "RemovedFromMergeQueueEvent") | .key] | min) as $first
+          | [.events.nodes | to_entries[]
+             | select($first != null and .key > $first)
+             | .value | select(.__typename == "AutoMergeEnabledEvent")
              | select(((.actor.login // "") | bare) == $actor)
              | select((.createdAt // "") > $s)] | length) >= $max
                                                             then "SKIP reentered-twice"
@@ -700,9 +828,11 @@ sweep() {
     notify "$pr" "$head" conflicting
   done <"$work/conflicts.txt"
 
+  local stuck_tried=0 armed=0
   enqueue_stuck
+  arm_dependabot
 
-  echo "Auto-merge back on: $enabled; asked to merge main: $commented; put in the queue: $enqueued"
+  echo "Auto-merge back on: $enabled; asked to merge main: $commented; put in the queue: $enqueued; Dependabot armed: $armed"
 }
 
 # The stuck-green path: auto-merge on, every required check green, and GitHub
@@ -784,8 +914,66 @@ enqueue_stuck() {
     "$GH" pr comment "$pr" --repo "$REPO" --body-file "$work/comment.md" >/dev/null 2>"$work/err.txt" \
       || warn "PR #$pr: could not leave the enqueue note: $(tr '\n' ' ' <"$work/err.txt" | cut -c1-200)"
   done <"$work/stuck.txt"
+  stuck_tried=$tried
   if ((${#deferred[@]} > 0)); then
     echo "Stuck-green: $max_enqueues a sweep; deferred: ${deferred[*]}"
+  fi
+}
+
+# The Dependabot path: auto-merge on at open, pinned to the head. Uses dry,
+# work, owner, name and warn from sweep, and what the stuck-green path left of
+# the per-sweep cap (stuck_tried); counts successful calls in armed.
+arm_dependabot() {
+  local pr v head left tried=0 deferred=()
+  armed=0
+  left=$((max_enqueues - stuck_tried))
+  ((left > 0)) || left=0
+  # Lowest number first, so a capped sweep serves the longest wait.
+  jq -s -r --argjson hold "$HOLD_LABELS" --arg app "$actor" "$ARM_DEF"'
+    [.[].data.repository.pullRequests.nodes[]
+     | select(arm_pre($hold; $app) == "eligible") | .number] | sort | .[]' \
+    "$work/list.json" >"$work/arm.txt" 2>/dev/null || :
+  echo "Dependabot, auto-merge off, mergeable, never queued: $(grep -c . "$work/arm.txt")"
+
+  while read -r pr; do
+    [[ "$pr" =~ ^[0-9]+$ ]] || continue
+    rm -f "$work/pr.json"
+    if ! "$GH" api graphql -F owner="$owner" -F name="$name" -F number="$pr" \
+           -f query="$ARM_QUERY" >"$work/detail.json" 2>"$work/err.txt" \
+       || ! jq -e '.data.repository.pullRequest | type == "object"' "$work/detail.json" >/dev/null 2>&1; then
+      warn "PR #$pr: could not read the pull request: $(cat "$work/err.txt" "$work/detail.json" 2>/dev/null | tr '\n' ' ' | cut -c1-200)"
+      continue
+    fi
+    jq '.data.repository.pullRequest' "$work/detail.json" >"$work/pr.json"
+    v=$(arm_verdict "$work/pr.json")
+    if [[ "$v" != ARM ]]; then
+      echo "PR #$pr -> $v"
+      continue
+    fi
+    if ((tried >= left)); then
+      deferred+=("#$pr")
+      continue
+    fi
+    tried=$((tried + 1))
+    head=$(jq -r '.headRefOid' "$work/pr.json")
+    if [[ $dry == 1 ]]; then
+      echo "PR #$pr -> ARM at ${head:0:10} (dry run: auto-merge left off)"
+      continue
+    fi
+    if "$GH" api graphql -f id="$(jq -r '.id' "$work/pr.json")" -f head="$head" \
+         -f query='mutation($id:ID!,$head:GitObjectID!){
+           enablePullRequestAutoMerge(input:{pullRequestId:$id, expectedHeadOid:$head}){
+             clientMutationId } }' >/dev/null 2>"$work/err.txt"; then
+      armed=$((armed + 1))
+      echo "PR #$pr -> ARM: auto-merge on at ${head:0:10}; it merges once every required check is green"
+      [[ -n "${GITHUB_STEP_SUMMARY:-}" ]] && echo "- PR #$pr: Dependabot pull request armed at $head" >>"$GITHUB_STEP_SUMMARY"
+    else
+      echo "::warning title=queue-reentry::dependabot arm failed #$pr head=$head"
+      echo "PR #$pr: $(tr '\n' ' ' <"$work/err.txt" | cut -c1-200)"
+    fi
+  done <"$work/arm.txt"
+  if ((${#deferred[@]} > 0)); then
+    echo "Dependabot: $max_enqueues a sweep with stuck-green; deferred: ${deferred[*]}"
   fi
 }
 
@@ -803,6 +991,10 @@ case "$cmd" in
   stuck-verdict)
     [[ -n "${1:-}" ]] || usage
     stuck_verdict "$1" "${2:-}"
+    ;;
+  arm-verdict)
+    [[ -n "${1:-}" ]] || usage
+    arm_verdict "$1"
     ;;
   comment)
     [[ -n "${1:-}" ]] || usage
