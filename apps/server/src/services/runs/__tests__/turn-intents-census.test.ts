@@ -44,13 +44,21 @@ const TO_MOVE: Record<string, number> = {
 };
 
 /**
+ * The space face's own fallbacks: a chat's stop and answer ask the caller's
+ * runtime only for a turn the port did not start, which has nothing on the
+ * computer face to ask (§3.6 item 3). Space side, so not computer code; they
+ * stay until no turn starts outside the port.
+ */
+const SPACE_FALLBACKS: Record<string, number> = {
+  'services/runs/intents/stop-chat-turn.ts': 1,
+  'services/runs/intents/answer-chat-turn.ts': 1,
+};
+
+/**
  * The computer side: the code behind the computer face, which is where a
  * runtime is meant to be asked. These stay.
  */
 const COMPUTER_SIDE: Record<string, number> = {
-  // The space face's fallback for a turn the port did not start (§3.6 item 3).
-  'services/runs/intents/stop-chat-turn.ts': 1,
-  'services/runs/intents/answer-chat-turn.ts': 1,
   // The one mapping from an answer to a runtime's answer methods, and the computer face's answer.
   'lib/computer/answer-at-runtime.ts': 3,
   'services/session/turn-port/intents/answer-run-turn.ts': 1,
@@ -90,7 +98,7 @@ function measure(): Record<string, number> {
 
 describe('stops, answers and command intents reach a runtime only from known places', () => {
   it('no file calls a runtime directly beyond its entry, and no entry is stale', () => {
-    expect(measure()).toEqual({ ...TO_MOVE, ...COMPUTER_SIDE });
+    expect(measure()).toEqual({ ...TO_MOVE, ...SPACE_FALLBACKS, ...COMPUTER_SIDE });
   });
 
   it('counts a direct call wherever it is written', () => {
