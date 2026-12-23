@@ -165,7 +165,7 @@ export function agentCaller(
 const CANNOT_USE_ROOMS = 'This call can’t use rooms. Sign in, or use an API key from Settings.';
 
 /** The refusals whose reason the server log keeps, since the caller's words leave it out. */
-const LOGGED_REASONS: ReadonlySet<RefusalReason> = new Set(['legacy-key', 'approval-retry']);
+const LOGGED_REASONS: ReadonlySet<RefusalReason> = new Set(['approval-retry']);
 
 /**
  * The code and words for each refusal, the same at both doors. The code is the one the
@@ -195,7 +195,6 @@ export const ROOM_REFUSALS: Readonly<
     code: 'PERSON_SESSION_REQUIRED',
     words: 'Confirm it’s you with your password to do this.',
   },
-  'legacy-key': { code: 'UNIDENTIFIED_CALLER', words: CANNOT_USE_ROOMS },
   'approval-retry': { code: 'UNIDENTIFIED_CALLER', words: CANNOT_USE_ROOMS },
   'directory-unwired': {
     code: 'UNIDENTIFIED_CALLER',

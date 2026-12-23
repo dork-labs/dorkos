@@ -1,9 +1,9 @@
 /**
  * One maker and one carrier for the caller's account (DOR-5597): `memberAccount` builds
  * every `MemberCaller`'s account part, and `sessionAccountFacts` is what every door and hop
- * spreads into a capability context. A door that built either by hand once dropped the
- * session gate's legacy-key mark, so the seeded legacy MCP key read as the owner; this row
- * goes red when a hand-built copy comes back.
+ * spreads into a capability context. A door that built either by hand once dropped a fact
+ * the session gate proved, so a shared key read as the owner; this row goes red when a
+ * hand-built copy comes back.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -92,16 +92,12 @@ describe('the caller account census', () => {
     expect(found).toEqual(LADDER_DOORS);
   });
 
-  it('carries the legacy-key mark from the session gate to the account part, at both doors', () => {
-    const session = {
-      userId: 'account-example',
-      credential: 'api-key',
-      legacyMcpKey: true as const,
-    };
+  it('carries the account from the session gate to the account part, at both doors', () => {
+    const session = { userId: 'account-example', credential: 'api-key' };
     const carried = sessionAccountFacts(session);
-    expect(carried).toEqual({ userId: 'account-example', legacyMcpKey: true });
-    expect(memberAccount('route', session).account?.legacyMcpKey).toBe(true);
-    expect(memberAccount('capability', carried).account?.legacyMcpKey).toBe(true);
+    expect(carried).toEqual({ userId: 'account-example' });
+    expect(memberAccount('route', session).account?.userId).toBe('account-example');
+    expect(memberAccount('capability', carried).account?.userId).toBe('account-example');
     expect(memberAccount('route', undefined)).toEqual({});
   });
 });

@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c9c4e956-a2eb-403e-863e-a93368de9bd4",
-  "prevId": "27d81153-0239-4ebd-9df0-014af1511ae5",
+  "id": "ec1a6fd6-8098-4442-857f-13ce4bddb878",
+  "prevId": "bed69acf-208b-4228-bd63-7bc76e313f03",
   "tables": {
     "a2a_tasks": {
       "name": "a2a_tasks",
@@ -6533,49 +6533,6 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
-    },
-    "credential_marks": {
-      "name": "credential_marks",
-      "columns": {
-        "key_id": {
-          "name": "key_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "mark": {
-          "name": "mark",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "credential_marks_key_id_apikey_id_fk": {
-          "name": "credential_marks_key_id_apikey_id_fk",
-          "tableFrom": "credential_marks",
-          "tableTo": "apikey",
-          "columnsFrom": [
-            "key_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
-        "credential_marks_mark": {
-          "name": "credential_marks_mark",
-          "value": "\"credential_marks\".\"mark\" IN ('legacy-mcp')"
-        }
-      }
     },
     "program_callers": {
       "name": "program_callers",

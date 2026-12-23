@@ -392,7 +392,7 @@ describe('honoMcpAuth — surface "mcp", login off, each acceptor authorizes a m
 
   it('treats a whitespace-only MCP_API_KEY as unset (local token still authorizes)', async () => {
     // Trim-for-presence: a whitespace-only env var must not activate acceptor 1
-    // — the local token (acceptor 4) still authorizes a mutating call.
+    // — the local token (acceptor 3) still authorizes a mutating call.
     (env as { MCP_API_KEY: string | undefined }).MCP_API_KEY = '   ';
     mockConfig({ authEnabled: false });
     const next = vi.fn() as NextFunction;
@@ -446,8 +446,8 @@ describe('honoMcpAuth — surface "mcp", login off, each acceptor authorizes a m
     expect(res.locals?.user).toBeUndefined();
   });
 
-  it('accepts the legacy config mcp.apiKey on a mutating call', async () => {
-    // Acceptor 3: not-yet-seeded legacy compat key.
+  it('401s the old shared key still left in config.json (DOR-5614)', async () => {
+    // A file the 0.161.0 migration has not cleaned yet: the key opens nothing.
     mockConfig({ mcpApiKey: 'dork_mcp_legacy', authEnabled: false });
     const next = vi.fn() as NextFunction;
     const res = createMockRes();
@@ -459,11 +459,12 @@ describe('honoMcpAuth — surface "mcp", login off, each acceptor authorizes a m
       res as Response,
       next
     );
-    expect(res.locals).toEqual({ mcpPeer: 'legacy-key' });
+    expect(next).not.toHaveBeenCalled();
+    expect(res.locals).toEqual({});
   });
 
   it('accepts the local token on a mutating call', async () => {
-    // Acceptor 4: the per-instance local token (the passthrough replacement).
+    // Acceptor 3: the per-instance local token (the passthrough replacement).
     mockConfig({ authEnabled: false });
     const next = vi.fn() as NextFunction;
     const res = createMockRes();
@@ -544,27 +545,8 @@ describe('honoMcpAuth — the API-key lookup is skipped only for the local token
     expect(verifyRequestAuth).toHaveBeenCalledWith(expect.anything(), {});
   });
 
-  it('does NOT skip it for the legacy config key, which seeding stores AS a Better Auth key', async () => {
-    // `seedLegacyMcpApiKey` inserts that exact value into the `apikey` table, so
-    // the legacy bearer really can resolve to a person. Skipping the lookup here
-    // would silently drop `res.locals.user` for them.
-    mockConfig({ mcpApiKey: 'dork_mcp_legacy', authEnabled: false });
-    const next = vi.fn() as NextFunction;
-    const res = createMockRes();
-    await mcpAuth(
-      createMockReq({
-        authHeader: 'Bearer dork_mcp_legacy',
-        body: rpc('tools/call', 'create_extension'),
-      }) as Request,
-      res as Response,
-      next
-    );
-    expect(next).toHaveBeenCalled();
-    expect(verifyRequestAuth).toHaveBeenCalledWith(expect.anything(), {});
-  });
-
   it('does NOT skip it when login is on, where the local token is inactive anyway', async () => {
-    // ADR-0320: acceptor 4 does not apply in login-on mode, so neither does the
+    // ADR-0320: acceptor 3 does not apply in login-on mode, so neither does the
     // hint — a stale local token presented there is a real auth failure and the
     // log line it produces is signal.
     mockConfig({ authEnabled: true });
@@ -961,21 +943,6 @@ describe('honoMcpAuth — login ON (both surfaces)', () => {
     const res = createMockRes();
     await mcpAuth(
       createMockReq({ authHeader: 'Bearer user-key', body: rpc('tools/call', 'ping') }) as Request,
-      res as Response,
-      next
-    );
-    expect(next).toHaveBeenCalled();
-  });
-
-  it('accepts the legacy key when login is on', async () => {
-    mockConfig({ mcpApiKey: 'dork_mcp_legacy', authEnabled: true });
-    const next = vi.fn() as NextFunction;
-    const res = createMockRes();
-    await mcpAuth(
-      createMockReq({
-        authHeader: 'Bearer dork_mcp_legacy',
-        body: rpc('tools/call', 'create_extension'),
-      }) as Request,
       res as Response,
       next
     );

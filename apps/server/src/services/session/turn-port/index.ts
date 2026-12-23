@@ -16,6 +16,7 @@
  * @module services/session/turn-port
  */
 import type { ChatRun } from '@dorkos/shared/run-schemas';
+import type { ChatWakes } from '@dorkos/shared/wake-schemas';
 import type { SessionEvent } from '@dorkos/shared/session-stream';
 import { getMessageQueueStore } from '../message-queue-store.js';
 import { peekProjector } from '../session-state-projector.js';
@@ -105,6 +106,25 @@ export function emitRunUpdate(chatKey: string, runs: () => ChatRun[]): void {
   const event: Omit<Extract<SessionEvent, { type: 'run_update' }>, 'seq'> = {
     type: 'run_update',
     runs: runs(),
+  };
+  projector.ingest(event);
+}
+
+/**
+ * Put a chat's watches on its durable stream as one `wakes_update` (spec
+ * `one-wake-and-watchers` §8.2). Only the wake store's announcer calls this,
+ * after a write that changed a watch or a fire: the computer face carries the
+ * event and decides nothing. A no-op when nobody watches the chat.
+ *
+ * @param chatKey - The chat, by any id it answers to.
+ * @param wakes - The chat's watches, read only when someone watches.
+ */
+export function emitWakesUpdate(chatKey: string, wakes: () => ChatWakes): void {
+  const projector = peekProjector(queueKeyOf(chatKey));
+  if (!projector) return;
+  const event: Omit<Extract<SessionEvent, { type: 'wakes_update' }>, 'seq'> = {
+    type: 'wakes_update',
+    wakes: wakes(),
   };
   projector.ingest(event);
 }

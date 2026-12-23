@@ -22,7 +22,6 @@
 import type { Member } from '@dorkos/shared/permissions';
 import {
   APPROVAL_RETRY_REFUSED_AT,
-  LEGACY_KEY_REFUSED_AT,
   type MemberCaller,
   type MemberDirectory,
   type NotAMember,
@@ -37,7 +36,6 @@ const CODE_OF: Readonly<Record<Exclude<RefusalReason, 'directory-unwired'>, stri
   'named-nobody': 'UNIDENTIFIED_CALLER',
   'key-writes': 'PERSON_SESSION_REQUIRED',
   'no-session-write': 'PERSON_SESSION_REQUIRED',
-  'legacy-key': 'UNIDENTIFIED_CALLER',
   'approval-retry': 'UNIDENTIFIED_CALLER',
 };
 
@@ -103,9 +101,6 @@ export function createPrivateSpaceDirectory(reads: PrivateSpaceReads): MemberDir
     // Before any account or operator rung, so neither can answer for them (DOR-5597).
     if (caller.approvalTokenPresented && APPROVAL_RETRY_REFUSED_AT.has(caller.named)) {
       return refused('approval-retry');
-    }
-    if (caller.account?.legacyMcpKey && LEGACY_KEY_REFUSED_AT.has(caller.named)) {
-      return refused('legacy-key');
     }
     const owner = reads.ownerAccountId();
     const { account } = caller;

@@ -42,7 +42,7 @@ export function fakeReader(fake: FakePr): GitHubReader {
   return {
     pullRequest: () => read(() => fake.pr),
     checkRuns: (_ref, sha) => read(() => fake.checks[sha] ?? []),
-    reviews: () => read(() => fake.reviews),
+    reviews: (_ref, page) => read(() => pageOf(fake.reviews, page)),
     comments: (_ref, since) => read(() => fake.comments.filter((c) => c.createdAt >= since)),
   };
 }
@@ -72,7 +72,7 @@ export function fakeFetch(fake: FakePr, posts: Array<{ url: string; body: string
     if (checks) return json({ check_runs: fake.checks[checks[1]] ?? [] });
     if (path === '/repos/acme/site/pulls/123/reviews') {
       return json(
-        fake.reviews.map((r) => ({
+        pageOf(fake.reviews, Number(url.searchParams.get('page') ?? '1')).map((r) => ({
           id: r.id,
           user: { login: r.author },
           state: r.state,
@@ -95,4 +95,10 @@ export function fakeFetch(fake: FakePr, posts: Array<{ url: string; body: string
     }
     return json({ message: 'Not Found' }, 404);
   }) as typeof globalThis.fetch;
+}
+
+/** One page of reviews as GitHub serves them: oldest first, 100 to a page. */
+export function pageOf<T extends { id: number }>(items: readonly T[], page: number): T[] {
+  const sorted = [...items].sort((a, b) => a.id - b.id);
+  return sorted.slice((page - 1) * 100, page * 100);
 }

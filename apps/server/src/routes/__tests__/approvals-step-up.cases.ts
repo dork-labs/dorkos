@@ -265,9 +265,9 @@ export function registerApprovalStepUpCases(): void {
         [undefined, { tunnel: { auth: { mode: 'open' } } }],
         ['own-tunnel', { tunnel: { auth: { mode: 'open' } } }],
         ['managed', { tunnel: { auth: { mode: 'open' } } }],
-        [undefined, { mcp: { apiKey: 'made-up-key-value' } }],
-        ['own-tunnel', { mcp: { apiKey: 'made-up-key-value' } }],
-        ['managed', { mcp: { apiKey: 'made-up-key-value' } }],
+        [undefined, { mcp: { enabled: false } }],
+        ['own-tunnel', { mcp: { enabled: false } }],
+        ['managed', { mcp: { enabled: false } }],
       ] as const)(
         'holds an Allow-once of a front-door settings card (%s, %o) and writes nothing',
         async (via, patch) => {
