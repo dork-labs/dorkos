@@ -231,7 +231,8 @@ export function recordPendingMemoryEdit(
 /**
  * Write the one `turn.mark_spin_off_clear` row for a card asking to start a spin-off without its
  * launcher's mark, before the hand-over (or when the launch ends without one): named for the new
- * chat, so it is the durable record a restart reads. The chat's first `turn.marked` row names the
+ * chat, so it is the card's record a person reads; a restart reads the chat's own row instead
+ * (`core/runtime-seam/spin-off-start.ts`). The chat's first `turn.marked` row names the
  * same card (`approvalId`), which is how the two link. Never throws.
  *
  * @param turn - The spin-off's session and agent.

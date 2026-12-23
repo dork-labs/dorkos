@@ -15,7 +15,12 @@ import { withdrawOwnApproval } from '../../../../core/approvals/approval-withdra
 import { lastTurnLevelOf } from '../../../../core/turn-power/turn-levels.js';
 import { noteSpinOffLaunch } from '../../../../core/turn-power/mark-record/start-kind.js';
 import { noteRoomTurnWords } from '../../../../core/turn-power/outside-words.js';
-import { noteClearedSpinOff } from '../../../../core/turn-power/chat-outside-words.js';
+import {
+  launcherOutsideSince,
+  noteCarriedLaunch,
+  noteClearedSpinOff,
+} from '../../../../core/turn-power/chat-outside-words.js';
+import { rowsHoldOf, senderCeilingJson } from '../../chat-message-ceiling.js';
 import {
   askToStartClean,
   launchBoundOf,
@@ -28,6 +33,7 @@ import {
   ANA,
   bindingFor,
   boundFrom,
+  boundRow,
   callerIn,
   fresh,
   markedLauncher,
@@ -237,6 +243,36 @@ describe('a spin-off from a marked chat', () => {
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }
+  });
+
+  it('voids the yes for a launcher marked only by a chat_send hold, and starts marked', async () => {
+    // The launcher read nothing itself: another chat's message carried that chat's hold to it.
+    const sender = await markedLauncher();
+    const launcher = fresh('carried-launcher');
+    boundRow(launcher);
+    const row = {
+      ceilingJson: senderCeilingJson(
+        { turnLevelOf: lastTurnLevelOf },
+        { sessionId: sender, agentPath: ANA.agentPath }
+      ),
+      fromAgentPath: ANA.agentPath,
+      toSessionId: launcher,
+    };
+    const messageId = fresh('msg');
+    noteCarriedLaunch(messageId, launcher, rowsHoldOf([row]), false);
+    await turn(launcher, {
+      messageId,
+      turnStarter: 'agent-message',
+      carriedMarks: { outsider: true },
+      cwd: ANA.agentPath,
+    });
+    // When its words first arrived is not known, so no file can be shown unchanged since.
+    expect(launcherOutsideSince(launcher)).toBeUndefined();
+    const { child, card, outcome } = await launch(launcher, 'yes');
+    expect(outcome).toBe('voided');
+    expect(lastTurnLevelOf(child)?.outsider).toBe(true);
+    expect(await writeCards(child)).toBe(true);
+    expect(outcomes).toEqual([expect.objectContaining({ approvalId: card.approvalId, outcome })]);
   });
 
   it('shows the whole background it binds, DorkOS’s briefing and its quoted title included', async () => {
