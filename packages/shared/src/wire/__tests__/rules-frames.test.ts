@@ -17,6 +17,8 @@ import {
   SignedRulesCopySchema,
   encodeRulesCopy,
   encodeRulesCopyBody,
+  encodeRulesFrame,
+  parseRulesAnswer,
   readRulesCopy,
   type RulesCopy,
 } from '../rules.js';
@@ -124,6 +126,35 @@ describe('rules.put and rules.drop', () => {
     expect(RulesPutAnswerSchema.safeParse({ runId: RUN, version: 1, ok: true }).success).toBe(
       false
     );
+  });
+});
+
+describe('the rules answer matcher', () => {
+  const encoded = encodeRulesCopyBody(COPY);
+  if (!encoded.ok) throw new Error(encoded.reason);
+  const put = { op: 'rules.put' as const, ...SIGNED, copy: text(encoded.bytes) };
+  const drop = { op: 'rules.drop' as const, runId: RUN };
+  const OTHER = '01KJXYKJYW4N8QGQ5W4GB6YR02';
+
+  it('takes only the answer naming this run and this copy’s version', () => {
+    expect(parseRulesAnswer(put, { runId: RUN, version: 2 })).toEqual({ runId: RUN, version: 2 });
+    expect(parseRulesAnswer(put, { runId: RUN, version: 1 })).toBeNull();
+    expect(parseRulesAnswer(put, { runId: OTHER, version: 2 })).toBeNull();
+    expect(parseRulesAnswer(put, { runId: RUN })).toBeNull();
+    expect(parseRulesAnswer(drop, { runId: RUN })).toEqual({ runId: RUN });
+    expect(parseRulesAnswer(drop, { runId: OTHER })).toBeNull();
+    expect(parseRulesAnswer(drop, { runId: RUN, version: 2 })).toBeNull();
+  });
+
+  it('encodes a frame the computer decodes, and nothing malformed', () => {
+    const textFrame = encodeRulesFrame('r1', put);
+    expect(textFrame).not.toBeNull();
+    expect(HomeToAgentComputerFrameSchema.parse(JSON.parse(textFrame!))).toEqual({
+      type: 'request',
+      id: 'r1',
+      request: put,
+    });
+    expect(encodeRulesFrame('r1', { ...drop, runId: 'nope' })).toBeNull();
   });
 });
 

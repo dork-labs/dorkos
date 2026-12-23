@@ -45,6 +45,7 @@ import {
   RelayRequestIdSchema,
   RelaySessionIdSchema,
   RelaySignatureSchema,
+  SESSION_RELAY_MAX_INNER_FRAME_BYTES,
   SESSION_RELAY_TRANSCRIPT_LABEL,
 } from '../session-relay.js';
 import { RelayLinkComputerIdSchema } from '../session-relay-link.js';
@@ -333,3 +334,46 @@ export const RulesRequestFrameSchema = z.strictObject({
 
 /** See {@link RulesRequestFrameSchema}. */
 export type RulesRequestFrame = z.infer<typeof RulesRequestFrameSchema>;
+
+/** The answer to a `rules.put`. */
+export type RulesPutAnswer = z.infer<typeof RulesPutAnswerSchema>;
+
+/** The answer to a `rules.drop`. */
+export type RulesDropAnswer = z.infer<typeof RulesDropAnswerSchema>;
+
+/**
+ * The answer a rules request expects, checked, or `null` when it is not that
+ * answer: a put's must name its run and the version of the copy it carried,
+ * and a drop's its run. So an acknowledgement of another run, or of an older
+ * copy, never stands for this one.
+ *
+ * @param request - The request it answers.
+ * @param body - The `result` frame's body.
+ */
+export function parseRulesAnswer(
+  request: RulesPut | RulesDrop,
+  body: unknown
+): RulesPutAnswer | RulesDropAnswer | null {
+  if (request.op === 'rules.drop') {
+    const parsed = RulesDropAnswerSchema.safeParse(body);
+    return parsed.success && parsed.data.runId === request.runId ? parsed.data : null;
+  }
+  const parsed = RulesPutAnswerSchema.safeParse(body);
+  if (!parsed.success || parsed.data.runId !== request.runId) return null;
+  const sent = readRulesCopy(new TextEncoder().encode(request.copy));
+  return sent.ok && sent.copy.version === parsed.data.version ? parsed.data : null;
+}
+
+/**
+ * Encode one rules request's frame, checked against the schema the computer
+ * decodes with and the inner frame cap, or `null` when it cannot go out.
+ *
+ * @param id - The request id.
+ * @param request - The put or the drop.
+ */
+export function encodeRulesFrame(id: string, request: RulesPut | RulesDrop): string | null {
+  const parsed = RulesRequestFrameSchema.safeParse({ type: 'request', id, request });
+  if (!parsed.success) return null;
+  const text = JSON.stringify(parsed.data);
+  return new TextEncoder().encode(text).length <= SESSION_RELAY_MAX_INNER_FRAME_BYTES ? text : null;
+}
