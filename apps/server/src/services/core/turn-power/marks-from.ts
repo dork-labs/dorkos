@@ -11,9 +11,8 @@
  *
  * @module services/core/turn-power/marks-from
  */
-import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { sourceKey } from './live-outsider-turns.js';
-import { recordTurnMarked } from './mark-record/mark-record.js';
+import { recordTurnMarked, rowSessionOf } from './mark-record/mark-record.js';
 import { sourceBlocksWriteTo } from './mark-record/source-blocks.js';
 import { roomTurnReadOutsideWords } from './outside-words.js';
 import { turnReadOutsideWords } from './outsider-turn.js';
@@ -96,7 +95,8 @@ export function recordCarriedWriteBack(
 ): void {
   if (turnStart(sessionId) !== 'marked') return;
   const source = { kind: 'connector', connectionId, ...(toolkit ? { toolkit } : {}) } as const;
-  recordTurnMarked(primaryOf(sessionId), agentPath, source, 'write-back-carried');
+  // Under the id its start rows were kept under: a carried start always wrote its `carried` row.
+  recordTurnMarked(rowSessionOf(sessionId), agentPath, source, 'write-back-carried');
 }
 
 /**

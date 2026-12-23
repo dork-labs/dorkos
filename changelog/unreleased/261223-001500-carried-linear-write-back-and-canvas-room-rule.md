@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(turn-power): a Linear write back passes across one carried hold, and canvas reads follow the room rule (fewer asks W3)'
+  - 'refactor(turn-power): reach the spin-off note and the canvas marking through existing seams'
 ---
 
 ### Changed

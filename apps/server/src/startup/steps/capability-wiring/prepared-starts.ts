@@ -1,5 +1,6 @@
 /** Connect a local prepared chat to the same services as an ordinary spin-off. */
 import type { Db } from '@dorkos/db';
+import { noteSpinOffLaunch } from '../../../services/core/turn-power/mark-record/start-kind.js';
 import { getAgentIdentityService } from '../../../services/core/agent-identity/index.js';
 import { runtimeRegistry } from '../../../services/core/runtime-registry.js';
 import { writeSessionSettings } from '../../../services/core/runtime-seam/save-session-settings.js';
@@ -59,6 +60,7 @@ export function wirePreparedStarts(
       runtimeRegistry.listRuntimes().some((runtime) => runtime.hasSession(id)),
     writeSettings: writeSessionSettings,
     handOver: runs.handOverPrepared,
+    noteSpinOffLaunch,
     readRun: (id) => runs.store.get(id),
   });
   refs.preparedStarts = starts;

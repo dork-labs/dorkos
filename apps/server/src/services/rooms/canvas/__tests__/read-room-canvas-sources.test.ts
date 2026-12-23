@@ -1,5 +1,5 @@
 /**
- * `rooms.read_canvas` follows the room-read rule (spec `fewer-asks` §8.2.1, `room-canvas-sources.ts`):
+ * `rooms.read_canvas` follows the room-read rule (spec `fewer-asks` §8.2.1, `read-room-canvas.ts`):
  * a team-only room's canvas passes on nothing for the team's own words and a writing chat's
  * sources for the rest; a room with a guest passes on its stranger source; a page, an app's screen
  * or a file in temp carries its own source anywhere; anything it cannot judge is unknown. Through
@@ -55,7 +55,7 @@ import {
   scriptedRunner,
 } from '../../__tests__/room-test-harness.js';
 import type { RoomHarness } from '../../__tests__/room-test-harness.js';
-import { roomCanvasSources } from '../room-canvas-sources.js';
+import { roomCanvasSources } from '../read-room-canvas.js';
 
 const ANA = '/agents/ana';
 const BO = '/agents/bo';
@@ -251,7 +251,7 @@ describe('roomCanvasSources: documents from outside, and what it cannot judge', 
       lastTouchedBy: bo,
     }) as unknown as CanvasDocument;
   const sourcesOf = (rooms: RoomService, content: Record<string, unknown>) =>
-    roomCanvasSources(rooms, roomId, [doc(content)], ana, TOOL);
+    roomCanvasSources(rooms, roomId, [doc(content)], ana);
 
   it('an app’s screen carries its server, a file in temp its folder, an unknown kind unknown', () => {
     const rooms = harness.service;

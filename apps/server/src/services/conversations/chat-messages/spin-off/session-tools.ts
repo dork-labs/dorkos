@@ -64,7 +64,6 @@ import { rememberedChatTitle } from '../../../session/origin/started-by-origin-o
 import { type SessionStartArgs, type SessionStartResult } from './input.js';
 import { jsonContent, type AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
 import { startCarriesWords } from './facts.js';
-import { noteSpinOffLaunch } from '../../../core/turn-power/mark-record/start-kind.js';
 import {
   checkedStart,
   refuse,
@@ -270,7 +269,7 @@ function createSessionStartHandler(
     try {
       if (caller.assertCurrent) await caller.assertCurrent();
       // Its record names the start a spin-off when only its launcher's mark marks it.
-      if (markedCeiling.carriedMarks) noteSpinOffLaunch(messageId);
+      if (markedCeiling.carriedMarks) services.noteSpinOffLaunch?.(messageId);
       answer = await startSpinOffTurn(
         {
           sessionId,
