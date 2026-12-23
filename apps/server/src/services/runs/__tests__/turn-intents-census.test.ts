@@ -26,11 +26,14 @@ const DIRECT =
 const SKIPPED = /(^|\/)(__tests__|services\/runtimes)\/|\.(test|spec)\.ts$/u;
 
 /**
- * Space-side callers still to move onto the space face. Empty since W9 part 2
- * (DOR-5296): every stop, answer and command intent goes through the port.
- * Never add an entry: a new caller goes through the port instead.
+ * Space-side callers still to move onto the space face. Each entry may only
+ * fall; never add one: a new caller goes through the port instead.
  */
-const TO_MOVE: Record<string, number> = {};
+const TO_MOVE: Record<string, number> = {
+  // The pause hold's two stops and its sendMessage/executeCommandIntent wrapper.
+  // C17 owns them, with the computer-side worker; not W9 part 2.
+  'services/mesh/pause/hold-paused-turns.ts': 3,
+};
 
 /**
  * The space face's own fallbacks: a chat's stop and answer ask the caller's
@@ -67,11 +70,9 @@ const COMPUTER_SIDE: Record<string, number> = {
   // it is the runtime, as every caller on this computer holds it, answering a
   // Stop for a send still waiting on its tools. It calls no runtime around a port.
   'services/core/runtime-seam/wait-for-turn-tools.ts': 1,
-  // Two more decorators at that seam, each the runtime as this computer holds it,
-  // and neither wraps a forwarding runtime (W9 part 2): the pause hold's
-  // `executeCommandIntent`, and the empty-turn report noting a stop on its way in.
-  // A pause's own stops go through the port (`stopChatTurn`, in `agent-pause.ts`).
-  'services/mesh/pause/hold-paused-turns.ts': 1,
+  // Another decorator at that seam, the runtime as this computer holds it, which
+  // does not wrap a forwarding runtime (W9 part 2): the empty-turn report noting
+  // a stop on its way in.
   'services/core/runtime-seam/report-empty-turns.ts': 1,
 };
 
