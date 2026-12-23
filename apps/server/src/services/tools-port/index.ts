@@ -31,6 +31,7 @@ import {
   toolsPortRefusal,
   type ToolsPort,
   type ToolsPortContext,
+  type ToolsPortOutcome,
   type ToolsPortRefusalCode,
 } from '@dorkos/shared/tools-port';
 import { logger } from '../../lib/logger.js';
@@ -38,6 +39,13 @@ import { createToolLister, type LeftOutTools, type ToolLister } from './list.js'
 import { boundMessage, outcomeOf } from './outcome.js';
 import { runOfCall, type RunOfCall } from './run-of-call.js';
 import { runOfWireCall } from './run-of-wire-call.js';
+import {
+  SUB_CALL_TOOLS,
+  mintCallId,
+  noCallScope,
+  type ToolCallScope,
+  type ToolSubCall,
+} from './sub-call.js';
 import {
   ToolCallNotYours,
   type BackgroundCallDone,
@@ -58,6 +66,12 @@ export type {
 } from './types.js';
 export { ToolCallNotYours } from './types.js';
 export { runOfWireCall } from './run-of-wire-call.js';
+export {
+  SUB_CALL_TOOLS,
+  type ToolCallScope,
+  type ToolCallScopeFacts,
+  type ToolSubCall,
+} from './sub-call.js';
 
 /** What startup hands the port. */
 export interface ToolsPortDeps {
@@ -72,6 +86,11 @@ export interface ToolsPortDeps {
    * read on (C11-3); the computer's reports cannot move it. Tests pass their own.
    */
   readonly now?: () => number;
+  /**
+   * Runs each call in its audit scope, under an id minted before it runs, so an
+   * inner call's rows name the outer call (§5.11). Absent, a call simply runs.
+   */
+  readonly callScope?: ToolCallScope;
 }
 
 /** The port as the server holds it: both callers, and the in-process door. */
@@ -137,6 +156,7 @@ function refusalResult(code: ToolsPortRefusalCode): CallToolResult {
 export function createToolsPort(deps: ToolsPortDeps): ServerToolsPort {
   const list: ToolLister = createToolLister(deps.source, deps.tellLeftOut);
   const now = deps.now ?? Date.now;
+  const scope = deps.callScope ?? noCallScope;
 
   /** Whether the caller may call a tool by this name: a hidden one reads like a missing one. */
   function visible(caller: ToolsPortCaller, tool: string): boolean {
@@ -147,17 +167,32 @@ export function createToolsPort(deps: ToolsPortDeps): ServerToolsPort {
     return list(caller).some((listed) => listed.name === tool);
   }
 
-  /** Decide a call and, when it is the caller's, run it. A tool's own throw goes on up. */
+  /**
+   * Whether an inner call may reach this tool: only one on the fixed list
+   * (§5.11), and never one the caller's runtime is not shown.
+   */
+  function reachableInside(caller: ToolsPortCaller, tool: string): boolean {
+    if (!SUB_CALL_TOOLS.has(tool)) return false;
+    return caller.transport === 'wire' || !caller.runtimeHiddenToolNames.has(tool);
+  }
+
+  /**
+   * Decide a call and, when it is the caller's, run it. A tool's own throw goes on up.
+   * An inner call names the outer call's id (`subCallOf`) and is decided afresh.
+   */
   async function attempt(
     ctx: ToolsPortContext,
     caller: ToolsPortCaller,
     tool: string,
     input: unknown,
-    signal: AbortSignal | undefined
+    signal: AbortSignal | undefined,
+    subCallOf?: string
   ): Promise<Attempt> {
     let decided: RunOfCall;
     try {
-      if (!visible(caller, tool)) return { refused: 'tool_not_found' };
+      const reachable =
+        subCallOf === undefined ? visible(caller, tool) : reachableInside(caller, tool);
+      if (!reachable) return { refused: 'tool_not_found' };
       const parsed = ToolsPortContextSchema.safeParse(ctx);
       decided = parsed.success
         ? caller.transport === 'wire'
@@ -191,8 +226,15 @@ export function createToolsPort(deps: ToolsPortDeps): ServerToolsPort {
         ...(work ? { marks: work.frozen.marks } : { live: true as const }),
       });
     };
+    // The id is minted before the call runs, so its inner calls can name it.
+    const callId = mintCallId();
+    const subCall: ToolSubCall = (inner, innerInput) =>
+      plainCall(ctx, caller, inner, innerInput, signal, callId);
     try {
-      const result = await deps.source.invoke(tool, input, caller, signal, work?.frozen);
+      const result = await scope(
+        { callId, ...(subCallOf !== undefined ? { subCallOf } : {}) },
+        () => deps.source.invoke(tool, input, caller, signal, work?.frozen, subCall)
+      );
       recorded(result.isError === true ? 'failed' : 'ok');
       return { result };
     } catch (error) {
@@ -205,18 +247,30 @@ export function createToolsPort(deps: ToolsPortDeps): ServerToolsPort {
     }
   }
 
+  /** A call answered as a plain outcome, never a throw: `call`'s and an inner call's. */
+  async function plainCall(
+    ctx: ToolsPortContext,
+    caller: ToolsPortCaller,
+    tool: string,
+    input: unknown,
+    signal: AbortSignal | undefined,
+    subCallOf?: string
+  ): Promise<ToolsPortOutcome> {
+    try {
+      const done = await attempt(ctx, caller, tool, input, signal, subCallOf);
+      return 'refused' in done ? toolsPortRefusal(done.refused) : outcomeOf(done.result);
+    } catch (error) {
+      const text = error instanceof Error ? error.message : String(error);
+      return { ok: false, code: 'tool_error', message: boundMessage(text) };
+    }
+  }
+
   return {
     async list(_ctx, caller) {
       return list(caller);
     },
     async call(ctx, caller, tool, input, signal) {
-      try {
-        const done = await attempt(ctx, caller, tool, input, signal);
-        return 'refused' in done ? toolsPortRefusal(done.refused) : outcomeOf(done.result);
-      } catch (error) {
-        const text = error instanceof Error ? error.message : String(error);
-        return { ok: false, code: 'tool_error', message: boundMessage(text) };
-      }
+      return plainCall(ctx, caller, tool, input, signal);
     },
     async callInProcess(ctx, caller, tool, input, signal) {
       const done = await attempt(ctx, caller, tool, input, signal);

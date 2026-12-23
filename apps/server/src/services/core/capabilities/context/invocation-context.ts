@@ -17,7 +17,14 @@ import type { SpendPreflight } from '../spend-permission.js';
 import type { GateMember } from '../../member-checks/member-gate.js';
 import type { ServerPrincipalProof } from '../../connections-lease/index.js';
 import type { WireComputerProof } from '../wire/wire-proof.js';
+import type { ToolsPortOutcome } from '@dorkos/shared/tools-port';
 import type { CapabilityAuthorityBindingProof } from '../../../connectors/principal/capability-authority-binding.js';
+
+/**
+ * Call one inner DorkOS tool as the same caller, on the same run (spec
+ * `computer-side-starts-alone` §5.11). A refusal is an `ok: false` outcome.
+ */
+export type ToolSubCall = (tool: string, input: unknown) => Promise<ToolsPortOutcome>;
 
 /**
  * One session turn's live facts, frozen when the in-session server reads them for a call:
@@ -221,6 +228,11 @@ export interface CapabilityInvocationContext {
   /** Abort only this capability call; never reused as a turn-lifetime signal. */
   signal?: AbortSignal;
   /**
+   * The tools port's door to this call's inner tools, bound to the same caller
+   * and run (§5.11). Only the port sets it; each inner call is gated on its own.
+   */
+  subCall?: ToolSubCall;
+  /**
    * Stable agent deliberately selected by a verified program connector route.
    *
    * This is server-derived adapter context, never part of a public capability
@@ -389,6 +401,8 @@ export interface CapabilityHandlerContext {
   serverPrincipal?: ServerPrincipalProof;
   /** Abort only this capability call. */
   signal?: AbortSignal;
+  /** See {@link CapabilityInvocationContext.subCall}. */
+  subCall?: ToolSubCall;
   /** Authenticated live authority established before approval and invocation. */
   preflight?: CapabilityPreflightResult;
   /** Verified program-selected agent; absent for runtime and public MCP callers. */

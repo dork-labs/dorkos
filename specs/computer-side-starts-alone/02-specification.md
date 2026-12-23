@@ -524,6 +524,8 @@ The per-turn connection principal is already a port (`services/connectors/runtim
 
 The agent's browser shows and edits canvas documents and shares media to a room (`session/browser-seat/ui-control.ts`, `read-canvas-document.ts`, `protected-file-checks.ts`). These are calls during the turn, like a DorkOS tool, and go through the tools port's `call` with the turn's `ctx` to capabilities the canvas and rooms domains already define or add. Removes 5. Must not change: what the person sees in the canvas or the room.
 
+The browser-seat tools that need `serverPrincipal` stay on the home only, out of the kit's `call`, until W15.
+
 ### 5.12 Read surfaces filed on the computer side (23)
 
 Code that serves a person's screen, not a turn: `core/streams/*-stream-delivery.ts` and `live-change-broadcasts.ts` (7), `core/session-relay/index.ts`'s `operatorAudience` (1), `core/browser-registry/owner-scope.ts` (2), `session/catalog/session-list-broadcaster.ts` (2), `session/running-chats/running-chats.ts` (4), the projector, Claude Code history and the history window reading chat messages (4), origin overlays and re-key moves (3). Each file either moves to a space-side folder, or keeps producing a plain list that the space side filters by who may see it (the existing pattern: the space side hands the computer a resolver, as `setQueuedChatView` does; I7's table). The step decides per file and names the choice. Removes 23. Must not change: what each person sees in lists and streams.

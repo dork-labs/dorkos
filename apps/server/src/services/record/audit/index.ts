@@ -10,3 +10,4 @@ export { auditDomain } from './audit-capabilities.js';
 export { wireAuditTrail } from './wire-audit-trail.js';
 export { auditCapabilityDeps, wireSessionVisibility } from './wire-session-visibility.js';
 export type { WireAuditTrailDeps } from './wire-audit-trail.js';
+export { runInToolCallScope, callCause, callReference } from './call-links/tool-call-scope.js';

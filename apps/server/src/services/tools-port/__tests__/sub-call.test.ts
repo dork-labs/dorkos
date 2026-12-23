@@ -1,0 +1,174 @@
+/**
+ * A tool's inner calls through the port (spec `computer-side-starts-alone`
+ * §5.11): each is decided afresh by the source (where the gate runs), only the
+ * fixed list is reachable, and each inner row names the outer call while the
+ * outer call keeps one record of its own (proof D2). The run reads and the
+ * audit log are real.
+ */
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { auditEvents, eq, turnRuns, type Db } from '@dorkos/db';
+import { createTestDb } from '@dorkos/test-utils/db';
+import type { ToolsPortContext, ToolsPortOutcome } from '@dorkos/shared/tools-port';
+import { AuditLog } from '../../record/audit/audit-log.js';
+import {
+  callCause,
+  callReference,
+  runInToolCallScope,
+} from '../../record/audit/call-links/tool-call-scope.js';
+import { RunStore } from '../../runs/run-store.js';
+import { createToolsPort, type InProcessCaller, type ToolSource } from '../index.js';
+
+const CHAT = 'chat-sub-call-1';
+const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
+const EPOCH = '01BOOTEPOCH000000000000000';
+const NOW = Date.parse('2026-12-22T12:00:00.000Z');
+const OUTER = 'read_canvas_document';
+const ok: CallToolResult = { content: [{ type: 'text', text: '{"done":true}' }] };
+
+let db: Db;
+let log: AuditLog;
+let store: RunStore;
+/** Tools the fake gate refuses, as the registry's gate would. */
+let refusedByGate: Set<string>;
+/** What the outer tool's inner calls answered. */
+let inner: ToolsPortOutcome[];
+/** Every tool the source was asked to run, in order. */
+let invoked: string[];
+
+/** Record one row as the registry's observer would, for a tool that ran or was refused. */
+function recordRow(tool: string, outcome: 'ok' | 'refused'): void {
+  log.record({
+    actor: { accountId: `agent:${AGENT}`, kind: 'agent', name: 'Scout' },
+    source: { surface: 'mcp' },
+    action: outcome === 'ok' ? 'capability.invoked' : 'capability.refused',
+    operation: 'execute',
+    target: { type: 'capability', id: tool },
+    outcome,
+    summary: `Ran ${tool}`,
+  });
+}
+
+/** A source whose outer tool reaches two inner tools through the door it was handed. */
+const source = (): ToolSource => ({
+  tools: () => [],
+  has: (name) => name === OUTER,
+  invoke: async (name, _input, _caller, _signal, _frozen, subCall) => {
+    invoked.push(name);
+    if (refusedByGate.has(name)) {
+      recordRow(name, 'refused');
+      return { isError: true, content: [{ type: 'text', text: '{"code":"BLOCKED"}' }] };
+    }
+    if (name === OUTER && subCall) {
+      inner.push(await subCall('read_canvas', { roomId: 'room-demo' }));
+      inner.push(await subCall('delete_agent', { agentId: AGENT }));
+    }
+    recordRow(name, 'ok');
+    return ok;
+  },
+});
+
+const port = () =>
+  createToolsPort({
+    source: source(),
+    runs: { runOfBinding: () => undefined, liveRunOf: (chat) => store.liveRunOf(chat) },
+    tellLeftOut: () => {},
+    callScope: runInToolCallScope,
+  });
+
+function run(): string {
+  const created = store.create({
+    chatKey: CHAT,
+    status: 'queued',
+    openedBy: 'caller',
+    origin: null,
+  });
+  db.update(turnRuns)
+    .set({ status: 'running', agentId: AGENT, ownerEpoch: EPOCH, leaseUntil: NOW + 60 * 60_000 })
+    .where(eq(turnRuns.id, created.id))
+    .run();
+  return created.id;
+}
+
+const caller = (runId: string): InProcessCaller => ({
+  transport: 'in-process',
+  agentId: AGENT,
+  sessionId: CHAT,
+  runId,
+  facts: async () => undefined,
+  runtimeHiddenToolNames: new Set(),
+  connectorTools: false,
+});
+
+const ctx = (runId: string): ToolsPortContext => ({ agentId: AGENT, sessionId: CHAT, runId });
+
+/** The stored rows' targets and links. */
+function rows(): { tool: string | null; links: { causedBy?: string; refs?: string[] } }[] {
+  return db
+    .select()
+    .from(auditEvents)
+    .all()
+    .map((row) => ({ tool: row.targetId, links: row.links ? JSON.parse(row.links) : {} }));
+}
+
+beforeEach(() => {
+  db = createTestDb();
+  log = new AuditLog(db);
+  store = new RunStore(db, { epoch: EPOCH, now: () => NOW });
+  refusedByGate = new Set();
+  inner = [];
+  invoked = [];
+});
+
+describe('a tool’s inner calls', () => {
+  it('runs an inner tool on the list through the source, and refuses one off it as missing', async () => {
+    const id = run();
+    await expect(
+      port().call(ctx(id), caller(id), OUTER, {}, new AbortController().signal)
+    ).resolves.toMatchObject({ ok: true });
+
+    expect(invoked).toEqual([OUTER, 'read_canvas']);
+    expect(inner[0]).toMatchObject({ ok: true });
+    expect(inner[1]).toMatchObject({ ok: false, code: 'tool_not_found' });
+  });
+
+  it('decides an inner call on its own: the gate refuses it while the outer call runs', async () => {
+    refusedByGate.add('read_canvas');
+    const id = run();
+    await expect(
+      port().call(ctx(id), caller(id), OUTER, {}, new AbortController().signal)
+    ).resolves.toMatchObject({ ok: true });
+
+    expect(inner[0]).toMatchObject({ ok: false });
+    expect(rows().find((row) => row.tool === 'read_canvas')).toBeDefined();
+  });
+
+  it('links each inner row to the outer call, which keeps one record of its own', async () => {
+    const id = run();
+    await port().call(ctx(id), caller(id), OUTER, {}, new AbortController().signal);
+
+    const stored = rows();
+    const [innerRow] = stored.filter((row) => row.tool === 'read_canvas');
+    const outerRows = stored.filter((row) => !row.links.causedBy?.startsWith('call:'));
+    expect(outerRows).toHaveLength(1);
+    expect(outerRows[0]!.tool).toBe(OUTER);
+    const outerRef = outerRows[0]!.links.refs?.[0];
+    expect(outerRef).toMatch(/^dork:call:/);
+    const callId = outerRef!.slice('dork:call:'.length);
+    expect(innerRow!.links.causedBy).toBe(callCause(callId));
+    expect(outerRef).toBe(callReference(callId));
+  });
+
+  it('leaves the links of a call that made no inner call as they were', async () => {
+    const id = run();
+    await port().call(ctx(id), caller(id), OUTER, {}, new AbortController().signal);
+    const plain = createToolsPort({
+      source: { ...source(), invoke: async (name) => (recordRow(name, 'ok'), ok) },
+      runs: { runOfBinding: () => undefined, liveRunOf: (chat) => store.liveRunOf(chat) },
+      tellLeftOut: () => {},
+      callScope: runInToolCallScope,
+    });
+    await plain.call(ctx(id), caller(id), OUTER, {}, new AbortController().signal);
+    expect(rows().at(-1)!.links).toEqual({});
+  });
+});

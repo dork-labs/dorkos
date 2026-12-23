@@ -35,6 +35,7 @@ import {
   type InProcessCaller,
   type SourceTool,
   type ToolSource,
+  type ToolSubCall,
 } from '../../services/tools-port/index.js';
 import { factsAtFrozenLevel, invokeInSessionCapability } from './in-session-call.js';
 import type { LoopbackHoldOf } from './loopback-hold.js';
@@ -44,6 +45,23 @@ import { invokeWireToolCall } from './wire-tool-call.js';
 function connectionToolOf(registry: CapabilityRegistry, name: string, caller: InProcessCaller) {
   if (!caller.connectorTools || !isConnectorRuntimeCapabilityId(name)) return undefined;
   return registry.get(name);
+}
+
+/**
+ * A call's facts with the port's door to its inner tools added (§5.11). An agent
+ * computer's call gets none: the browser seat's tools run on the home (W15).
+ *
+ * @param facts - The caller's per-call facts.
+ * @param subCall - The door, bound to this caller and run.
+ */
+function withSubCall(
+  facts: InProcessCaller['facts'],
+  subCall: ToolSubCall
+): InProcessCaller['facts'] {
+  return async (capabilityId, signal) => {
+    const resolved = await facts(capabilityId, signal);
+    return resolved ? { ...resolved, subCall } : resolved;
+  };
 }
 
 /**
@@ -92,11 +110,12 @@ export function registryToolSource(
         connectionToolOf(registry, name, caller) !== undefined
       );
     },
-    async invoke(name, input, caller, signal, frozen) {
+    async invoke(name, input, caller, signal, frozen, subCall) {
       const capability = capabilityNamed(name);
       if (caller.transport === 'in-process') {
         // An ended run's background work is decided at the level that run ended at (C11-3).
-        const facts = frozen ? factsAtFrozenLevel(caller.facts, frozen) : caller.facts;
+        const frozenFacts = frozen ? factsAtFrozenLevel(caller.facts, frozen) : caller.facts;
+        const facts = subCall ? withSubCall(frozenFacts, subCall) : frozenFacts;
         const how = { facts, ...(caller.hold ? { hold: caller.hold } : {}) };
         if (capability) {
           return invokeInSessionCapability(
@@ -129,6 +148,7 @@ export function registryToolSource(
           serverPrincipal: caller.principal,
           runtimeHiddenToolNames: caller.runtimeHiddenToolNames,
           mcpServer: 'in-session',
+          ...(subCall ? { subCall } : {}),
         },
         // A fresh ask waits for the person when the turn can hold one (C10-5b), else polls.
         holdOf ? await holdOf(caller, signal) : undefined,

@@ -21,6 +21,7 @@ import type { ServerPrincipalProof } from '../core/connections-lease/index.js';
 import type { WireComputerProof } from '../core/capabilities/wire/wire-proof.js';
 import type { RunRuleView } from '../runs/run-types.js';
 import type { FrozenTurnLevel } from '../runs/turn-levels/run-turn-levels.js';
+import type { ToolSubCall } from './sub-call.js';
 
 /**
  * Who is calling, as the loopback listener proved it: the bearer's principal,
@@ -174,13 +175,15 @@ export interface ToolSource {
    * @param signal - Ends a held call; an in-process call may have none.
    * @param frozen - For a call from an ended run's background work, the level and
    *   marks that run ended at: the call is decided at those, or stricter (C11-3).
+   * @param subCall - The handler's door to its inner tools, bound to this caller and run (§5.11).
    */
   invoke(
     name: string,
     input: unknown,
     caller: ToolsPortCaller,
     signal: AbortSignal | undefined,
-    frozen?: FrozenTurnLevel
+    frozen?: FrozenTurnLevel,
+    subCall?: ToolSubCall
   ): Promise<CallToolResult>;
 }
 
