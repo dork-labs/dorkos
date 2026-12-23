@@ -112,7 +112,7 @@ const BASELINE: Record<string, number> = {
   'server/services/session/turn-port/chat-message-launch.ts': 2,
   'server/services/session/turn-port/computer-turn-port.ts': 11,
   'server/services/session/turn-port/extension-start.ts': 1,
-  'server/services/session/turn-port/launch-reads.ts': 1,
+  'server/services/session/turn-port/launch-reads.ts': 2, // + wakeOnlyBounds, main's O14 wake rule
   'server/services/session/turn-port/room-launch.ts': 1,
   'server/services/tasks/agent-mode/agent-mode-run-origin.ts': 1,
   'server/startup/agent-tool-reach/background-calls.ts': 1,
