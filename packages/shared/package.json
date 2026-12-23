@@ -645,6 +645,10 @@
       "types": "./src/turn-port.ts",
       "default": "./dist/turn-port.js"
     },
+    "./turn-rules": {
+      "types": "./src/turn-rules.ts",
+      "default": "./dist/turn-rules.js"
+    },
     "./tools-port": {
       "types": "./src/tools-port.ts",
       "default": "./dist/tools-port.js"
