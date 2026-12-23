@@ -636,7 +636,7 @@
   "POST /api/remote-access/closures": "remoteAccess.createClosures",
   "POST /api/remote-access/enrolment": "remoteAccess.createEnrolment",
   "POST /api/remote-access/mode": "remoteAccess.createMode",
-  "POST /api/remote-access/withdraw": "remoteAccess.createWithdraw",
+  "POST /api/remote-access/withdraw": "remote-access.withdraw",
   "POST /api/rooms": "rooms.create",
   "POST /api/rooms/{id}/attachments": "rooms.createAttachments",
   "POST /api/rooms/{id}/canvas": "rooms.createCanvas",

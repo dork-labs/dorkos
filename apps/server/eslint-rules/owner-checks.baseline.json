@@ -196,6 +196,15 @@
         }
       ]
     },
+    "lib/http/front-door-bar.ts": {
+      "refuseFrontDoorChange": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: managed remote access, the front-door caller bar and its hand routes"
+        }
+      ]
+    },
     "middleware/audit-actor.ts": {
       "owner": [
         {
@@ -603,15 +612,6 @@
           "class": "b",
           "n": 1,
           "reason": "front door: connection settings (need owner)"
-        }
-      ]
-    },
-    "routes/remote-access.ts": {
-      "refuseFrontDoorChange": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: managed remote access"
         }
       ]
     },

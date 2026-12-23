@@ -341,10 +341,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'relay.ignore_unclaimed_chat': 'local',
   'relay.block_unclaimed_chat': 'local',
   'relay.leave_unclaimed_chat': 'local',
-  // Where network access stands (DOR-4978): this computer's own setting and addresses.
+  // Network and remote access, and withdrawing the second (DOR-4978): this computer's own settings.
   'lan-access.status': 'local',
-  // Where remote access stands (DOR-4978): this computer's own setting and address.
   'remote-access.report': 'local',
+  'remote-access.withdraw': 'local',
   // The Inbox (DOR-4978): an agent reads it empty, and is refused its read state and the push
   // devices; each answers counts and device rows only.
   'notifications.list': 'local',

@@ -39,7 +39,7 @@ export function createRemoteAccessMethods(baseUrl: string) {
     },
 
     async withdrawRemoteAccess(): Promise<RemoteAccessReport> {
-      return (await api.call('remoteAccess.createWithdraw', {})) as RemoteAccessReport;
+      return (await api.call('remote-access.withdraw', {})) as RemoteAccessReport;
     },
 
     async getLanAccess(): Promise<LanAccessStatus> {

@@ -318,6 +318,7 @@
   "relay.update_binding tier=act area=connections audience=- mcp=-",
   "relay.widen_binding tier=act area=- audience=person mcp=-",
   "remote-access.report tier=observe area=- audience=- mcp=-",
+  "remote-access.withdraw tier=act area=- audience=person mcp=-",
   "rooms.add_members tier=act area=rooms audience=- mcp=in-session,external",
   "rooms.archive tier=act area=rooms audience=- mcp=in-session,external",
   "rooms.create tier=act area=rooms audience=- mcp=in-session,external",
