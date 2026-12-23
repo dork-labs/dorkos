@@ -84,14 +84,10 @@ import {
   WorkbenchBridgeStatusResponseSchema,
 } from '@dorkos/shared/schemas';
 import {
-  RelayEnvelopeSchema,
   RelayDeliveryReceiptSchema,
   RelayMessageIdSchema,
   RelaySendMessageRequestSchema,
-  MessageListQuerySchema,
   InboxQuerySchema,
-  DeadLetterQuerySchema,
-  EndpointRegistrationSchema,
   RelayFlowEventSchema,
   RelayFlowDirectionSchema,
   ClaimUnclaimedChatRequestSchema,
@@ -222,16 +218,17 @@ import {
   UndoPermissionChangeResponseSchema,
   PermissionsResponseSchema,
   SetPermissionPresetBodySchema,
-  AnswerOwnerMadePromptBodySchema,
-  OwnerMadeWriteResponseSchema,
-  SetOwnerMadeBodySchema,
   TrustedSourcesChangeResponseSchema,
 } from '@dorkos/shared/permissions';
 import { z } from 'zod';
 import { AccountUsageSchema, DismissFoundFolderRequestSchema } from '@dorkos/shared/account-usage';
 import { PackageTypeSchema } from '@dorkos/marketplace';
 import { DisclosedEffectsSchema } from '../marketplace/preview/disclosed-effects.js';
-import { INTERNAL_ERROR_RESPONSE, problemResponse } from './openapi/problem-openapi.js';
+import {
+  INTERNAL_ERROR_RESPONSE,
+  PERMISSION_WRITE_REFUSALS,
+  problemResponse,
+} from './openapi/problem-openapi.js';
 import { documentSpacesGate } from './openapi/spaces-gate-openapi.js';
 import { PROBLEM_CONTENT_TYPE, ProblemSchema } from '@dorkos/shared/problem';
 
@@ -1647,112 +1644,6 @@ registry.registerPath({
   },
 });
 
-/** A single derived index row for a relay message (per endpoint). */
-const IndexedMessageSchema = z.object({
-  id: z.string(),
-  subject: z.string(),
-  endpointHash: z.string(),
-  status: z.enum(['pending', 'delivered', 'failed']),
-  createdAt: z.string(),
-  expiresAt: z.string().nullable(),
-  sender: z.string().nullable().optional(),
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/relay/messages',
-  tags: ['Relay'],
-  summary: 'List relay messages',
-  request: {
-    query: MessageListQuerySchema,
-  },
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'One page of index rows, and the cursor of the next page when there is one',
-      content: {
-        'application/json': {
-          schema: z.object({
-            messages: z.array(IndexedMessageSchema),
-            nextCursor: z.string().optional(),
-          }),
-        },
-      },
-    },
-  },
-});
-
-/**
- * A message's honest, joined detail: a representative row plus every
- * per-endpoint delivery row sharing the envelope id.
- */
-const RelayMessageDetailSchema = IndexedMessageSchema.extend({
-  deliveries: z.array(IndexedMessageSchema),
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/relay/messages/{messageId}',
-  tags: ['Relay'],
-  summary: 'Get a specific message',
-  request: {
-    params: z.object({ messageId: z.string() }),
-  },
-  responses: {
-    200: {
-      description: 'Message details with per-endpoint delivery breakdown',
-      content: { 'application/json': { schema: RelayMessageDetailSchema } },
-    },
-    404: problemResponse('Message not found'),
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/relay/endpoints',
-  tags: ['Relay'],
-  summary: 'List registered endpoints',
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'Array of endpoints',
-      content: {
-        'application/json': {
-          schema: z.array(z.object({ subject: z.string(), description: z.string().optional() })),
-        },
-      },
-    },
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/relay/endpoints',
-  tags: ['Relay'],
-  summary: 'Register an endpoint',
-  request: {
-    body: {
-      content: { 'application/json': { schema: EndpointRegistrationSchema } },
-    },
-  },
-  responses: {
-    201: {
-      description: 'The registered endpoint',
-      content: {
-        'application/json': {
-          schema: z.object({
-            subject: z.string(),
-            maildirPath: z.string(),
-            registeredAt: z.string(),
-            owner: z.string().optional(),
-          }),
-        },
-      },
-    },
-    400: problemResponse('Validation error'),
-  },
-});
-
 registry.registerPath({
   method: 'delete',
   path: '/api/relay/endpoints/{subject}',
@@ -1812,57 +1703,6 @@ registry.registerPath({
       },
     },
     404: problemResponse('Endpoint not found'),
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/relay/dead-letters',
-  tags: ['Relay'],
-  summary: 'List dead-letter messages',
-  request: {
-    query: DeadLetterQuerySchema,
-  },
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'The dead letters, as a list',
-      content: {
-        'application/json': {
-          schema: z.array(
-            z.object({
-              messageId: z.string(),
-              endpointHash: z.string(),
-              reason: z.string(),
-              failedAt: z.string(),
-              envelope: RelayEnvelopeSchema.nullable().describe('Null when it can’t be read'),
-            })
-          ),
-        },
-      },
-    },
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/relay/metrics',
-  tags: ['Relay'],
-  summary: 'Relay system metrics',
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'Metrics data',
-      content: {
-        'application/json': {
-          schema: z.object({
-            totalMessages: z.number(),
-            byStatus: z.record(z.string(), z.number()),
-            bySubject: z.array(z.object({ subject: z.string(), count: z.number() })),
-          }),
-        },
-      },
-    },
   },
 });
 
@@ -3314,23 +3154,6 @@ const PermissionWriteResponseSchema = (view: z.ZodTypeAny) =>
     permissions: view,
   });
 
-/** The refusals every mutating permission route shares. */
-const PERMISSION_WRITE_REFUSALS = {
-  400: problemResponse(
-    '`invalid_request`: an unknown area or action, an action with no area, or Allowed on a ' +
-      'floor area'
-  ),
-  401: problemResponse('`unauthenticated`: login is enabled and the caller is not signed in'),
-  403: problemResponse(
-    '`person_only`: only a person can change permissions; an agent, the caller holding an ' +
-      'approval token, and with login on a per-user API key are refused. `not_from_network`: a ' +
-      'raise from your network'
-  ),
-  412: problemResponse(
-    '`precondition_failed`: permissions changed while the person was choosing; look again'
-  ),
-} as const;
-
 registry.registerPath({
   method: 'put',
   path: '/api/permissions/preset',
@@ -3525,62 +3348,7 @@ registry.registerPath({
   },
 });
 
-// Agents you made (spec `fewer-asks` §7.3): the list is `permissions.list_owner_made` on the
-// capability mount. An Undo of a mark goes through `POST /api/permissions/history/{eventId}/reversal`.
-registry.registerPath({
-  method: 'put',
-  path: '/api/agents/{agentId}/owner-made',
-  operationId: 'agents.set_owner_made',
-  tags: ['Permissions'],
-  summary: 'Mark an agent as one you made, or not',
-  description:
-    '`made: true` marks the agent as one the owner made, tied to the folder it is in now: it ' +
-    'takes the owner’s global Outside text choice and trusted sources until it moves. ' +
-    '`made: false` stops it counting, and the agents it made with it. DorkBot can’t be ' +
-    'unmarked. Records one `permission.changed` event with an Undo, and one audit row. Marking is ' +
-    "refused from your network; elsewhere the owner confirms it's them first. Unmarking answers at " +
-    'once. Person-only; there is no MCP tool for it.',
-  request: {
-    params: z.object({ agentId: z.string() }),
-    body: { content: { 'application/json': { schema: SetOwnerMadeBodySchema } } },
-  },
-  responses: {
-    200: {
-      description: 'The change, and the agent after it',
-      content: { 'application/json': { schema: OwnerMadeWriteResponseSchema } },
-    },
-    404: problemResponse('`agent_not_found`: no such agent'),
-    409: problemResponse('`conflict`: DorkBot can’t be unmarked'),
-    503: problemResponse('`temporarily_unavailable`: the record can’t be written now'),
-    ...PERMISSION_WRITE_REFUSALS,
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/permissions/owner-made/answer',
-  operationId: 'permissions.answer_owner_made',
-  tags: ['Permissions'],
-  summary: 'Answer which agents you made',
-  description:
-    'Answers the one-time question after the update. `confirmed` marks each agent in `agentIds` ' +
-    'as one history line with one Undo, one audit row per agent, and one ' +
-    '`agent.owner_made_confirmed` audit row. `dismissed` marks nothing. Either stops the question. ' +
-    'A confirm that marks agents is refused from your network and confirmed first elsewhere. ' +
-    'Person-only.',
-  request: {
-    body: { content: { 'application/json': { schema: AnswerOwnerMadePromptBodySchema } } },
-  },
-  responses: {
-    200: {
-      description: 'The changes, and the ticked agents after them',
-      content: { 'application/json': { schema: OwnerMadeWriteResponseSchema } },
-    },
-    404: problemResponse('`agent_not_found`: a ticked agent isn’t registered'),
-    503: problemResponse('`temporarily_unavailable`: the record can’t be written now'),
-    ...PERMISSION_WRITE_REFUSALS,
-  },
-});
+// Agents you made (spec `fewer-asks` §7.3): `openapi/owner-made-openapi.ts`.
 
 // The owner's trusted sources (spec `fewer-asks` §7.2). An Undo of either goes through
 // `POST /api/permissions/history/{eventId}/reversal`.

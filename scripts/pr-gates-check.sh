@@ -21,18 +21,17 @@
 # The decision behind .github/workflows/pr-gates.yml (DOR-5107's prerequisite,
 # under DOR-5098: every merge gate in the cloud, then auto-merge at PR open).
 #
-# Today arm-door (a `merge_group` workflow) takes a PR back out of the queue when
-# its head lacks a sign-off: Security's `security-reviewed` label added at or
-# after the head, QA's `qa-real-data` where scripts/qa-real-data.sh asks for it,
-# and the designer's `design-ok` where scripts/design-ok.sh asks for it. That
-# works only while a person or the local arm script waits for those labels
-# before queueing. Once PRs turn on auto-merge when they open, GitHub queues a
-# PR the moment its required checks are green, and arm-door would bounce it.
+# arm-door (a `merge_group` workflow, now retired along with the local arm
+# script) used to take a PR back out of the queue when its head lacked a
+# sign-off, which worked only while someone waited for sign-off labels before
+# queueing. Now `open-pr.sh` turns on auto-merge when a PR opens and GitHub
+# queues it the moment its required checks are green (ci.md "Merging").
 #
-# This check asks the same question on the pull request, on every open, push and
-# label change, with the same decision code: it builds arm-door's payload and runs
-# `scripts/arm-door.sh verdict`. When `pr-gates` is a required check, auto-merge
-# simply waits for the sign-offs.
+# This check asks the sign-off question on the pull request, on every open,
+# push and label change, with arm-door's decision code: it builds arm-door's
+# payload and runs `scripts/arm-door.sh verdict`. As a required check,
+# auto-merge simply waits for it. A label proves nothing here (see below), so
+# no one waits on one.
 #
 # Three differences from arm-door:
 #   - The verify-proof reason (`no-proof`) is dropped. The proof arm-door looks
@@ -104,7 +103,7 @@
 #     is incomplete or too long to check (SIGNED_REVIEW_MAX_FILES or more).
 #
 # Fails closed: any read that fails is exit 2, and so is an `unreadable`
-# verdict. (arm-door fails open because it must never jam the queue; a required
+# verdict. (arm-door failed open because it must never jam the queue; a required
 # check that cannot decide must not pass.)
 #
 # Reads only, through `gh api` (GH overrides the binary). REPO defaults to
@@ -501,8 +500,8 @@ exact_revert() {
   return 0
 }
 
-# Prints arm-door's payload for <pr>, built from the same reads as
-# .github/workflows/arm-door.yml, but any failed read is exit 2.
+# Prints arm-door's payload for <pr>, built from the same reads the retired
+# arm-door.yml made, but any failed read is exit 2.
 payload() {
   local pr=$1 w head committed seen branch
   w=$(mktemp -d) || err "no temp dir"
@@ -517,7 +516,7 @@ payload() {
     err "could not read the head commit"
   branch=$(jq -r .branch "$w/pull")
   # When this PR last got the head: its latest typecheck.yml pull_request run on
-  # the PR's own branch, from this repo (DOR-4706; arm-door.yml has the why).
+  # the PR's own branch, from this repo (DOR-4706 has the why).
   "$GH" api --paginate "repos/$REPO/actions/runs?head_sha=$head&event=pull_request&per_page=100" \
     --jq '.workflow_runs[] | "\(.path)\t\(.head_branch)\t\(.head_repository.full_name)\t\(.created_at)"' \
     >"$w/runs-by-branch" || err "could not read the head's workflow runs"

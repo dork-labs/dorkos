@@ -11,6 +11,7 @@ import path from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commandReadsOutsideText } from '../shell-outside-text.js';
 import { madeUpHome } from './made-up-home.js';
+import { madeUpProject } from './made-up-home.js';
 
 const AGENT = '/agents/wren';
 const PLACE = { cwd: AGENT, agentHome: AGENT };
@@ -64,10 +65,14 @@ describe('a path spelled through the shell marks', () => {
     expect(marks(command)).toBe(false);
   });
 
-  it('a wildcard path inside a working folder in the temp folder stays local', () => {
-    const cwd = path.join(TEMP, 'made-up-project');
-    expect(marks('cat notes/*.md', { cwd, agentHome: cwd })).toBe(false);
-    expect(marks('cat ../*/page.html', { cwd, agentHome: cwd })).toBe(true);
+  it('a wildcard path inside a working folder in the temp folder reads as temp does', () => {
+    const cwd = mkdtempSync(path.join(TEMP, 'made-up-project-'));
+    try {
+      expect(marks('cat notes/*.md', { cwd, agentHome: cwd })).toBe(true);
+      expect(marks('cat ../*/page.html', { cwd, agentHome: cwd })).toBe(true);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
   });
 });
 
@@ -92,7 +97,7 @@ describe('where a search starts', () => {
 
 describe('hidden folders on the way to outside files', () => {
   // The data folder kept inside the working folder, under hidden folders, as in development.
-  const project = mkdtempSync(path.join(TEMP, 'made-up-data-'));
+  const project = madeUpProject('made-up-data-');
   const place = { cwd: project, agentHome: project };
   mkdirSync(path.join(project, '.temp', '.dork', 'rooms'), { recursive: true });
   beforeEach(() => {
@@ -139,7 +144,7 @@ describe('hidden folders on the way to outside files', () => {
 });
 
 describe('a search that follows links', () => {
-  const project = mkdtempSync(path.join(TEMP, 'made-up-links-'));
+  const project = madeUpProject('made-up-links-');
   const place = { cwd: project, agentHome: project };
   const elsewhere = mkdtempSync(path.join(TEMP, 'made-up-elsewhere-'));
   mkdirSync(path.join(project, 'src', 'deep'), { recursive: true });

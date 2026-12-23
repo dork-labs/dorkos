@@ -673,6 +673,10 @@
       "types": "./src/turn-start-carries.ts",
       "default": "./dist/turn-start-carries.js"
     },
+    "./turn-start-hooks": {
+      "types": "./src/turn-start-hooks.ts",
+      "default": "./dist/turn-start-hooks.js"
+    },
     "./turn-hand-over": {
       "types": "./src/turn-hand-over.ts",
       "default": "./dist/turn-hand-over.js"

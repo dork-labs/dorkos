@@ -85,6 +85,17 @@ function laneQuietSince(lane: OpenLane, reader: OpenWorkReader, floor: number): 
 }
 
 /**
+ * Whether a lane was seen by nobody since a restart and started before it: its quiet time is
+ * unknown. Counting it from the restart would put every agent with a lane from the last three
+ * days on the half-hour beat at once, and nudge it about every one of them. So such a lane
+ * is never nudged until it runs again.
+ */
+function quietTimeUnknown(lane: OpenLane, reader: OpenWorkReader, floor: number): boolean {
+  const started = Date.parse(lane.startedAt);
+  return reader.lastActiveAt(lane.sessionId) === undefined && !(started >= floor);
+}
+
+/**
  * Whether the agent has a lane its beats still have to watch: one running now, or one quiet
  * for less than its last nudge ({@link MAX_NUDGES} stall periods). A lane this process has
  * never seen run, started before it began watching, does not count. The cadence reads it
@@ -106,11 +117,7 @@ export async function lanesPending(
   for (const lane of await reader.lanesOf(agent, now)) {
     if (ownBeatSessions.has(lane.sessionId)) continue;
     if (reader.isRunning(lane.sessionId)) return true;
-    // Seen by nobody since a restart and older than it: its quiet time is unknown, and counting
-    // it from the restart would put every agent with a lane from the last three days on the
-    // half-hour beat at once.
-    const started = Date.parse(lane.startedAt);
-    if (reader.lastActiveAt(lane.sessionId) === undefined && !(started >= floor)) continue;
+    if (quietTimeUnknown(lane, reader, floor)) continue;
     const idle = now.getTime() - laneQuietSince(lane, reader, floor);
     if (idle < LANE_STALL_MS * MAX_NUDGES) return true;
   }
@@ -147,6 +154,7 @@ export async function openWorkChanges(
 
   for (const lane of await reader.lanesOf(ctx.agent, ctx.now)) {
     if (ctx.ownBeatSessions.has(lane.sessionId) || reader.isRunning(lane.sessionId)) continue;
+    if (quietTimeUnknown(lane, reader, floor)) continue;
     const since = laneQuietSince(lane, reader, floor);
     const nudge = nudgeOf(now - since, LANE_STALL_MS, LANE_STALL_MS);
     if (nudge === 0) continue;
