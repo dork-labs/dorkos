@@ -34,7 +34,7 @@ function member(authorId: string, kind: 'human' | 'agent') {
     responseMode: 'engaged',
     lastReadSeq: 0,
     origin: 'local',
-    author: { id: authorId, kind, displayName: kind === 'human' ? 'Ikechi' : 'Scout' },
+    author: { id: authorId, kind, displayName: kind === 'human' ? 'Dalton' : 'Scout' },
   };
 }
 

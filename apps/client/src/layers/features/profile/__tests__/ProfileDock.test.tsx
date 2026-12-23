@@ -61,9 +61,9 @@ function DirtyEditor() {
   return null;
 }
 
-const WARDEN_PATH = '/Users/ikechi/agents/warden';
+const WARDEN_PATH = '/Users/dalton/agents/warden';
 const WARDEN = 'agent-warden';
-const SCOUT_PATH = '/Users/ikechi/agents/scout';
+const SCOUT_PATH = '/Users/dalton/agents/scout';
 
 /** The fleet as `GET /api/mesh/agent-paths` returns it. */
 const FLEET = [
@@ -478,7 +478,7 @@ describe('closing the panel over unsaved text', () => {
     useProfileStore.setState({
       dockedEntries: { [WARDEN_PATH]: [{ kind: 'page', page: 'rooms' }] },
     });
-    const harness = renderDock({ unsaved: { home: 'sheet', memberId: 'person-ikechi' } });
+    const harness = renderDock({ unsaved: { home: 'sheet', memberId: 'person-dalton' } });
     await harness.ready();
     expect(await screen.findByRole('heading', { name: 'Rooms' })).toBeInTheDocument();
 
@@ -519,7 +519,7 @@ describe('a chained profile in the panel', () => {
 
     // The owner's own profile is now the subject — and the panel has no browser
     // Back button, so the bar is the only way out.
-    await waitFor(() => expect(panel()?.getAttribute('data-member-id')).toBe('person-ikechi'));
+    await waitFor(() => expect(panel()?.getAttribute('data-member-id')).toBe('person-dalton'));
     const back = await screen.findByRole('button', { name: 'Back to Warden' });
 
     await userEvent.click(back);

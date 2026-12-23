@@ -311,8 +311,8 @@ describe('attribution', () => {
 
   it('never labels a login-off write "You"', () => {
     expect(personWriter('local-trust').actorLabel).toBe('Someone on this computer');
-    expect(personWriter('signed-in-operator', { id: 'u1', name: 'Ikechi' }).actorLabel).toBe(
-      'You (signed in as Ikechi)'
+    expect(personWriter('signed-in-operator', { id: 'u1', name: 'Dalton' }).actorLabel).toBe(
+      'You (signed in as Dalton)'
     );
   });
 });

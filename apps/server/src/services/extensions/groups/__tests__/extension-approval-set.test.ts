@@ -288,6 +288,22 @@ describe('listApprovalSets', () => {
     expect(set.members.map((member) => member.id)).toEqual(['social', 'writer']);
   });
 
+  // DOR-5311: the card's total names every member's connection events, by service.
+  it('combines the members’ connection events in the grant', async () => {
+    await install('marketing', ['writer', 'social']);
+    const [writer, social] = [ext('writer', 'marketing'), ext('social', 'marketing')];
+    for (const [record, events] of [
+      [writer, ['push']],
+      [social, ['push', 'issues.opened']],
+    ] as const) {
+      Object.assign(record.manifest.serverCapabilities!, {
+        connections: [{ service: 'github', access: 'read', operations: ['X'], events }],
+      });
+    }
+    const { set } = await cardFor(sourceOf([writer, social]).source);
+    expect(set.grant.connectionEvents).toEqual({ github: ['issues.opened', 'push'] });
+  });
+
   // M3: a re-ask keeps its own card, which says what changed.
   it('leaves out a member the person allowed before, and needs two first asks', async () => {
     await install('marketing', ['writer', 'social', 'cockpit']);

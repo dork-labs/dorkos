@@ -226,9 +226,9 @@ describe('an unverifiable agent token on a room route', () => {
 
       const allowed = await request(server)
         .patch(`/api/rooms/authors/${ownerAuthorId}/handle`)
-        .send({ handle: 'ikechi' });
+        .send({ handle: 'dalton' });
       expect(allowed.status).toBe(200);
-      expect(allowed.body.handle).toBe('ikechi');
+      expect(allowed.body.handle).toBe('dalton');
     });
 
     it('still refuses a token that DOES resolve, in the words it always did', async () => {

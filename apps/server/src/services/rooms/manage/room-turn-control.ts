@@ -75,7 +75,7 @@ export class RoomTurnControl {
    * by.
    *
    * **In-process only, exactly like {@link RoomService.listBusyAgentPaths}, and
-   * for the same reason**: `/Users/ikechi/…` is not something to hand every
+   * for the same reason**: `/Users/dalton/…` is not something to hand every
    * member of a room. `RoomRoster.list` drops the natural key on purpose, so
    * this is the deliberate second door — narrow, unexported over any surface,
    * and used by one caller: the room-repo verbs, which need the path to work out

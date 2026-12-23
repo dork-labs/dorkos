@@ -73,10 +73,11 @@
 # anything a PR author wrote (the repository is public). NOW overrides the
 # clock, GH the gh binary, REPO the repository ($GITHUB_REPOSITORY, then
 # dork-labs/dorkos), ASSIGNEE the assignee (default OWNER_GITHUB_LOGIN, the
-# repo variable of that name; empty assigns nobody), DISCOVER=0 skips
+# repo variable of that name), DISCOVER=0 skips
 # finding the other scheduled workflows.
 #
-# Exit codes: 0 done; 2 usage, unreadable input, or a failed GitHub call (act
+# Exit codes: 0 done; 2 usage, unreadable input, a failed GitHub call, or an
+# unusable OWNER_GITHUB_LOGIN at escalation (act
 # still tries every workflow first).
 # Fixtures: scripts/test-main-red-alarm.sh.
 set -uo pipefail
@@ -276,11 +277,14 @@ The red-main alarm (ci-main-red-alarm.yml, DOR-5579) opened this. It comments af
           { echo "$wf: could not comment on #$a" >&2; return 1; }
         # Red this long is a person's problem. An assignee GitHub refuses must
         # not lose the comment above, so this is best effort.
-        if [ -n "$ASSIGNEE" ]; then
+        # A missing or malformed login is a setup fault: the comment stands,
+        # and this workflow counts as failed so the run goes red.
+        if [[ "$ASSIGNEE" =~ ^[A-Za-z0-9-]{1,39}$ ]]; then
           "$GH" api --method POST "repos/$REPO/issues/$a/assignees" -f "assignees[]=$ASSIGNEE" >/dev/null ||
             echo "$wf: could not assign #$a" >&2
         else
-          echo "$wf: no OWNER_GITHUB_LOGIN, #$a not assigned" >&2
+          echo "::error::$wf: #$a not assigned: OWNER_GITHUB_LOGIN is empty or not a GitHub login" >&2
+          return 1
         fi
         ;;
       RESTORED)

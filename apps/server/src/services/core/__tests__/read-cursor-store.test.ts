@@ -16,7 +16,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import type { Db } from '@dorkos/db';
 import { ReadCursorStore } from '../read-cursor-store.js';
 
-const USER = 'user-ikechi';
+const USER = 'user-dalton';
 const ROOM = 'room-team';
 
 describe('ReadCursorStore', () => {

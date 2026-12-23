@@ -27,7 +27,7 @@ const SYNTHESIS_MEMORY = [
     content: 'A summary of project context.',
   },
 ];
-const LONG_PATH = '/Users/ikechi/Keep/dork-os/core/packages/shared/src/schemas.ts';
+const LONG_PATH = '/Users/dalton/Keep/dork-os/core/packages/shared/src/schemas.ts';
 
 describe('MemoryRecallBlock', () => {
   afterEach(() => {

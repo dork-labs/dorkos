@@ -48,35 +48,35 @@ describe('operatorIdentityGaps', () => {
   });
 
   it('sees a chosen name and a handle as complete', () => {
-    const self = selfRow({ displayName: 'Ikechi', handle: 'ikechi' });
+    const self = selfRow({ displayName: 'Dalton', handle: 'dalton' });
     expect(operatorIdentityGaps(self)).toEqual({ name: false, handle: false });
     expect(isOperatorIdentityIncomplete(self)).toBe(false);
   });
 
   it('is incomplete when only the handle is missing', () => {
-    expect(isOperatorIdentityIncomplete(selfRow({ displayName: 'Ikechi' }))).toBe(true);
+    expect(isOperatorIdentityIncomplete(selfRow({ displayName: 'Dalton' }))).toBe(true);
   });
 
   it('is incomplete when only the name is missing', () => {
-    expect(isOperatorIdentityIncomplete(selfRow({ handle: 'ikechi' }))).toBe(true);
+    expect(isOperatorIdentityIncomplete(selfRow({ handle: 'dalton' }))).toBe(true);
   });
 });
 
 describe('suggestOperatorHandle', () => {
   it('offers the email localpart, made legal', () => {
-    const self = selfRow({}, 'Ikechi.Okafor@example.com');
-    expect(suggestOperatorHandle(self, [self])).toBe('ikechi.okafor');
+    const self = selfRow({}, 'Dalton.Pryce@example.com');
+    expect(suggestOperatorHandle(self, [self])).toBe('dalton.pryce');
   });
 
   it('offers nothing without an email — no handle is invented', () => {
-    const self = selfRow({ displayName: 'Ikechi' });
+    const self = selfRow({ displayName: 'Dalton' });
     expect(suggestOperatorHandle(self, [self])).toBe('');
   });
 
   it('steps around a handle somebody else on the roster already has', () => {
-    const self = selfRow({}, 'ikechi@example.com');
-    const roster = [self, agentRow('agent-a', 'Ikechi')];
-    expect(suggestOperatorHandle(self, roster)).toBe('ikechi-2');
+    const self = selfRow({}, 'dalton@example.com');
+    const roster = [self, agentRow('agent-a', 'Dalton')];
+    expect(suggestOperatorHandle(self, roster)).toBe('dalton-2');
   });
 
   it('never suggests a handle the server holds back (DOR-677)', () => {
@@ -87,8 +87,8 @@ describe('suggestOperatorHandle', () => {
   });
 
   it('never counts the operator’s own current handle as taken', () => {
-    const self = selfRow({ handle: 'ikechi' }, 'ikechi@example.com');
-    expect(suggestOperatorHandle(self, [self])).toBe('ikechi');
+    const self = selfRow({ handle: 'dalton' }, 'dalton@example.com');
+    expect(suggestOperatorHandle(self, [self])).toBe('dalton');
   });
 
   it('offers nothing when the localpart cannot spell a handle', () => {

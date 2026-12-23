@@ -215,14 +215,14 @@ describe('SecurityPanel', () => {
   describe('an owner already exists (DOR-2964)', () => {
     it('asks the owner to sign in instead of offering a create form', async () => {
       const user = userEvent.setup();
-      setup({ authEnabled: false, ownerEmail: 'ikechi@example.com' });
+      setup({ authEnabled: false, ownerEmail: 'dalton@example.com' });
 
       await user.click(
         await screen.findByRole('switch', { name: /ask for a password on this computer too/i })
       );
 
       const dialog = screen.getByRole('dialog', { name: /ask for a password here too/i });
-      expect(dialog).toHaveTextContent('Sign in as ikechi@example.com');
+      expect(dialog).toHaveTextContent('Sign in as dalton@example.com');
       expect(screen.queryByLabelText('Confirm password')).not.toBeInTheDocument();
       expect(screen.queryByRole('dialog', { name: /create an owner/i })).not.toBeInTheDocument();
     });
@@ -232,7 +232,7 @@ describe('SecurityPanel', () => {
       const signInEmail = vi.fn().mockResolvedValue(WRONG_PASSWORD);
       const { transport } = setup({
         authEnabled: false,
-        ownerEmail: 'ikechi@example.com',
+        ownerEmail: 'dalton@example.com',
         client: createFakeAuthClient({ signInEmail }),
       });
 
@@ -246,7 +246,7 @@ describe('SecurityPanel', () => {
         'Wrong password. Login is still off.'
       );
       expect(signInEmail).toHaveBeenCalledWith({
-        email: 'ikechi@example.com',
+        email: 'dalton@example.com',
         password: 'not-it',
       });
       expect(transport.updateConfig).not.toHaveBeenCalled();
@@ -261,7 +261,7 @@ describe('SecurityPanel', () => {
       });
       const { transport } = setup({
         authEnabled: false,
-        ownerEmail: 'ikechi@example.com',
+        ownerEmail: 'dalton@example.com',
         client: createFakeAuthClient({ signInEmail }),
       });
       vi.mocked(transport.updateConfig).mockImplementation(async () => {
@@ -287,7 +287,7 @@ describe('SecurityPanel', () => {
 
     it('"Forgot it?" shows the reset command', async () => {
       const user = userEvent.setup();
-      setup({ authEnabled: false, ownerEmail: 'ikechi@example.com' });
+      setup({ authEnabled: false, ownerEmail: 'dalton@example.com' });
 
       await user.click(
         await screen.findByRole('switch', { name: /ask for a password on this computer too/i })
@@ -299,7 +299,7 @@ describe('SecurityPanel', () => {
     });
 
     it.each([
-      ['the owner’s own email', 'ikechi@example.com', DUPLICATE_EMAIL],
+      ['the owner’s own email', 'dalton@example.com', DUPLICATE_EMAIL],
       [
         'another email',
         'someone-else@example.com',
@@ -328,7 +328,7 @@ describe('SecurityPanel', () => {
         await user.click(
           await screen.findByRole('switch', { name: /ask for a password on this computer too/i })
         );
-        vi.mocked(transport.getConfig).mockResolvedValue(configWith(false, 'ikechi@example.com'));
+        vi.mocked(transport.getConfig).mockResolvedValue(configWith(false, 'dalton@example.com'));
         await user.type(screen.getByLabelText('Email'), typedEmail);
         await user.type(screen.getByLabelText('Password'), 'sup3rsecret');
         await user.type(screen.getByLabelText('Confirm password'), 'sup3rsecret');
@@ -336,7 +336,7 @@ describe('SecurityPanel', () => {
 
         // Always the owner's address from the fresh read, never just what was typed.
         const dialog = await screen.findByRole('dialog', { name: /ask for a password here too/i });
-        expect(dialog).toHaveTextContent('Sign in as ikechi@example.com');
+        expect(dialog).toHaveTextContent('Sign in as dalton@example.com');
         expect(screen.queryByText(/user already exists/i)).not.toBeInTheDocument();
         expect(transport.updateConfig).not.toHaveBeenCalled();
       }

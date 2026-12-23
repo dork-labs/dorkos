@@ -135,7 +135,7 @@ describe('POST /api/mesh/agents', () => {
       });
     });
 
-    it.each(['144mono', '144x.co', 'ikechiokafor.com', 'next_starter', '日本語'])(
+    it.each(['144mono', '144x.co', 'daltonpryce.example', 'next_starter', '日本語'])(
       'leaves the address %s exactly as it came',
       async (name) => {
         // The Discovery view sends the directory basename AS `overrides.name`

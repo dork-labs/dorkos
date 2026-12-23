@@ -11,7 +11,7 @@ import { z } from 'zod';
 /**
  * Where the stored {@link UserProfileSchema} `displayName` came from (DOR-1022).
  *
- * `displayName` stays agent-writable, because DorkBot saving "call me Ikechi"
+ * `displayName` stays agent-writable, because DorkBot saving "call me Dalton"
  * mid-conversation is the onboarding flow rather than a loophole in it. What was
  * missing is the other half: the name an agent chose then seeded the roster, the
  * account menu and the Settings field with no sign it was not the person's own.
@@ -120,7 +120,7 @@ export type Away = z.infer<typeof AwaySchema>;
  *
  * The first four leaves are `expose` + `agent-writable` on purpose: agents
  * knowing and updating the profile IS the feature (DorkBot saves "call me
- * Ikechi" or "I also use Figma" via `config_patch` mid-conversation).
+ * Dalton" or "I also use Figma" via `config_patch` mid-conversation).
  * {@link displayNameSource} is the one exception, and the reason is in its own
  * doc: it is the RECORD of who wrote a field rather than a preference, so an
  * agent able to write it could sign the person's name to its own suggestion.

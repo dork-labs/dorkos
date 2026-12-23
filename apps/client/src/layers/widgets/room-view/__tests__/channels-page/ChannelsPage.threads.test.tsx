@@ -79,7 +79,7 @@ describe('ChannelsPage — a thread reply still clears the badge', () => {
     ...reply,
     seq: 1,
     id: 'entry-1',
-    authorId: 'ikechi',
+    authorId: 'dalton',
     body: { text: 'the message it hangs off' },
     cascadeDepth: 0,
     parentEntryId: null,

@@ -141,7 +141,7 @@ export function createRoomAuthor(overrides: Partial<AuthorRef> = {}): AuthorRef 
   return {
     id: nextId('author'),
     kind: 'human',
-    displayName: 'Ikechi',
+    displayName: 'Dalton',
     handle: null,
     ...overrides,
   };

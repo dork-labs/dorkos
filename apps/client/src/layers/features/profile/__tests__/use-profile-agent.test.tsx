@@ -28,7 +28,7 @@ const AGENT_MEMBER: TeamMember = {
   color: '#6d5ae0',
   emoji: '🛡️',
   isSelf: false,
-  ownerId: 'person-ikechi',
+  ownerId: 'person-dalton',
   origin: 'local',
   agent: {
     manifestId: 'agent-warden',
@@ -36,7 +36,7 @@ const AGENT_MEMBER: TeamMember = {
     model: 'opus-4.8',
     healthStatus: 'active',
     recentlyActive: false,
-    projectPath: '/Users/ikechi/agents/warden',
+    projectPath: '/Users/dalton/agents/warden',
     activity: { working: null, lastActiveAt: null },
     isDefault: false,
     isSystem: false,
@@ -77,7 +77,7 @@ describe('useProfileAgent', () => {
     });
 
     await waitFor(() =>
-      expect(transport.updateAgentByPath).toHaveBeenCalledWith('/Users/ikechi/agents/warden', {
+      expect(transport.updateAgentByPath).toHaveBeenCalledWith('/Users/dalton/agents/warden', {
         displayName: 'The Warden',
       })
     );

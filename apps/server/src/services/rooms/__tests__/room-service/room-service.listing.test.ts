@@ -213,10 +213,10 @@ describe('RoomService — atomicity, slug reclaim and visibility', () => {
     it('counts the unread entries that name the viewer, and clears when they read', () => {
       const room = service.createRoom(roomSpec('channel', 'Backend', ['/agents/ana']), ownerViewer);
       const ana = authors.resolveAgent('/agents/ana', 'Ana').id;
-      authors.setHandle(human, 'ikechi');
+      authors.setHandle(human, 'dalton');
       service.post(room.id, viewerOf(service, ana), {
         authorId: ana,
-        text: '@ikechi can you look?',
+        text: '@dalton can you look?',
       });
       const last = service.post(room.id, viewerOf(service, ana), {
         authorId: ana,

@@ -84,4 +84,18 @@ describe('appReachAdded', () => {
       'Moves its server code inside DorkOS, with full access to this computer.',
     ]);
   });
+
+  // Purpose: only the event types the yes did not see are named, in plain words (DOR-5311).
+  it('names new connection events by service, in plain words', () => {
+    const withEvents = (events: Record<string, string[]>) =>
+      apart([], {
+        set: { ...apart().set, connectionEvents: events },
+      });
+    expect(
+      appReachAdded(
+        withEvents({ github: ['push'] }),
+        withEvents({ github: ['pull_request.opened', 'push'] })
+      )
+    ).toEqual(['Can now receive these events from "github": "Pull request opened"']);
+  });
 });

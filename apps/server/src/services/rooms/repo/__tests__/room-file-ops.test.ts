@@ -169,7 +169,7 @@ describe('RoomFileEditor — upload, move, delete, from the chat', () => {
       assertCanWriteFiles: () => {
         if (writeRefusal) throw writeRefusal;
       },
-      operatorGitName: () => 'Ikechi',
+      operatorGitName: () => 'Dalton',
       personName: (id) =>
         id === ANA.viewer.authorId ? 'Ana Lima' : id === BEN.viewer.authorId ? 'Ben' : null,
       announce: (_roomId, input) => void announced.push(input),
@@ -200,13 +200,13 @@ describe('RoomFileEditor — upload, move, delete, from the chat', () => {
 
       expect(await git(['rev-list', '--count', `${before}..HEAD`])).toBe('1');
       expect(await git(['log', '--format=%an <%ae>%n%s', '-n', '1'])).toBe(
-        'Ikechi <operator@dorkos.local>\nUpload 2 files to designs/v1/'
+        'Dalton <operator@dorkos.local>\nUpload 2 files to designs/v1/'
       );
       expect(await readFile(path.join(repoDir, 'designs/v1/logo.png'))).toEqual(png);
       expect(result.paths).toEqual(['designs/v1/brief.md', 'designs/v1/logo.png']);
       expect(result.commit).toBe(await head());
       expect(result.lastCommit).toMatchObject({
-        author: 'Ikechi',
+        author: 'Dalton',
         subject: 'Upload 2 files to designs/v1/',
       });
       expect(await git(['status', '--porcelain=v1'])).toBe('');
@@ -655,7 +655,7 @@ describe('RoomFileEditor — upload, move, delete, from the chat', () => {
     it('with login off, every change is the operator’s', async () => {
       await editor.remove(ROOM_ID, OPERATOR, { path: 'ROOM.md', baseCommit: await head() });
       expect(await git(['log', '--format=%an <%ae>', '-n', '1'])).toBe(
-        'Ikechi <operator@dorkos.local>'
+        'Dalton <operator@dorkos.local>'
       );
     });
   });
@@ -805,18 +805,18 @@ describe('RoomFileEditor — upload, move, delete, from the chat', () => {
 
     it('calls the root of the room one thing everywhere', () => {
       expect(
-        fileChangeSentence('Ikechi', { kind: 'upload', paths: ['a.md', 'b.md'], pathCount: 2 }, '')
-      ).toBe('Ikechi uploaded 2 files to the top folder');
+        fileChangeSentence('Dalton', { kind: 'upload', paths: ['a.md', 'b.md'], pathCount: 2 }, '')
+      ).toBe('Dalton uploaded 2 files to the top folder');
       expect(
-        fileChangeSentence('Ikechi', { kind: 'upload', paths: ['a.md'], pathCount: 1 }, '')
-      ).toBe('Ikechi uploaded `a.md` to the top folder');
+        fileChangeSentence('Dalton', { kind: 'upload', paths: ['a.md'], pathCount: 1 }, '')
+      ).toBe('Dalton uploaded `a.md` to the top folder');
       expect(
         fileChangeSentence(
-          'Ikechi',
+          'Dalton',
           { kind: 'from-attachment', paths: ['a.png'], pathCount: 1 },
           ''
         )
-      ).toBe('Ikechi saved `a.png` from the chat to the top folder');
+      ).toBe('Dalton saved `a.png` from the chat to the top folder');
     });
   });
 
@@ -891,7 +891,7 @@ describe('RoomFileEditor — upload, move, delete, from the chat', () => {
         store.homeDir(ROOM_ID),
         [{ path: NFD, content: Buffer.from('another file\n'), existed: false }],
         'Add café again',
-        { name: 'Ikechi', email: 'operator@dorkos.local' }
+        { name: 'Dalton', email: 'operator@dorkos.local' }
       );
 
       if (folds) {
@@ -923,7 +923,7 @@ describe('RoomFileEditor — upload, move, delete, from the chat', () => {
             { path: 'stray.md', content: Buffer.from('overwritten\n'), existed: false },
           ],
           'Add two files',
-          { name: 'Ikechi', email: 'operator@dorkos.local' }
+          { name: 'Dalton', email: 'operator@dorkos.local' }
         )
       ).rejects.toMatchObject({ code: 'ROOM_FILE_EXISTS' });
 

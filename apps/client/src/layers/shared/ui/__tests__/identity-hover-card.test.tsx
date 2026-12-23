@@ -228,14 +228,14 @@ describe('IdentityHoverCard', () => {
     // the same render cache, so a card that dropped the photo would describe
     // somebody with a different face than the messages beside it.
     const PHOTO = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-    await openOn({ kind: 'human', displayName: 'Ikechi', emoji: '🐙', imageUrl: PHOTO });
+    await openOn({ kind: 'human', displayName: 'Dalton', emoji: '🐙', imageUrl: PHOTO });
 
     const disc = document.querySelector('[data-slot="identity-avatar"]')!;
     expect(disc.querySelector('img')).toHaveAttribute('src', PHOTO);
     expect(disc).not.toHaveTextContent('🐙');
 
     cleanup();
-    await openOn({ kind: 'human', displayName: 'Ikechi', emoji: '🐙' });
+    await openOn({ kind: 'human', displayName: 'Dalton', emoji: '🐙' });
 
     const without = document.querySelector('[data-slot="identity-avatar"]')!;
     expect(without.querySelector('img')).toBeNull();
@@ -256,20 +256,20 @@ describe('IdentityHoverCard', () => {
       await openOn({
         kind: 'agent',
         displayName: 'Warden',
-        agent: { managedBy: { displayName: 'Ikechi', handle: 'ikechi' } },
+        agent: { managedBy: { displayName: 'Dalton', handle: 'dalton' } },
       });
 
-      expect(screen.getByText('Managed by @ikechi')).toBeInTheDocument();
+      expect(screen.getByText('Managed by @dalton')).toBeInTheDocument();
     });
 
     it('falls back to the display name rather than a bare "@" when the owner has no handle', async () => {
       await openOn({
         kind: 'agent',
         displayName: 'Warden',
-        agent: { managedBy: { displayName: 'Ikechi', handle: null } },
+        agent: { managedBy: { displayName: 'Dalton', handle: null } },
       });
 
-      expect(screen.getByText('Managed by Ikechi')).toBeInTheDocument();
+      expect(screen.getByText('Managed by Dalton')).toBeInTheDocument();
       expect(screen.queryByText(/^Managed by @/)).not.toBeInTheDocument();
     });
 

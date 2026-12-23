@@ -68,16 +68,6 @@ function trackedLicenses(): string[] {
 }
 
 /**
- * License files whose copyright names a person rather than the company. They
- * are left as they are on purpose (a person's copyright is theirs to assign);
- * every other license file must name the company.
- */
-const PERSONAL_COPYRIGHT = new Map([
-  ['packages/cli/LICENSE', 'Dorian Collier'],
-  ['packages/cloud-api/LICENSE', 'Dorian Collier'],
-]);
-
-/**
  * Upstream license texts kept beside a file vendored from another project.
  * They are that project's license, not ours, so they name no copyright holder
  * here; each must still be the license its project ships.
@@ -99,6 +89,9 @@ const LITERAL_NAME_ALLOWED = [
   'apps/desktop/src/main/__tests__/about.test.ts',
   'apps/site/src/app/(public)/cloud/terms/__tests__/page.test.tsx', // Pins the published legal page.
   'apps/site/src/app/(public)/cloud/privacy/__tests__/page.test.tsx', // Pins the published notice.
+  'packages/cli/LICENSE',
+  'packages/cli/package.json', // The npm author field, which cannot import the module.
+  'packages/cloud-api/LICENSE',
   'packages/connector-providers/LICENSE',
   'packages/doe/LICENSE', // Standalone license text cannot import the company module.
   'packages/shared/src/company.ts',
@@ -296,10 +289,10 @@ describe('company facts', { timeout: 30_000 }, () => {
     }
   });
 
-  it('every license file names the company, except the listed personal ones', () => {
+  // The company owns the code: no license names a person (the owner, 2026-12-23, DOR-5760).
+  it('every license file names the company', () => {
     const all = trackedLicenses();
     expect(all).toContain('LICENSE');
-    for (const path of PERSONAL_COPYRIGHT.keys()) expect(all).toContain(path);
     for (const [path, title] of THIRD_PARTY_LICENSES) {
       expect(all).toContain(path);
       expect(read(path), path).toContain(title);
@@ -307,9 +300,7 @@ describe('company facts', { timeout: 30_000 }, () => {
     const licenses = all.filter((path) => !THIRD_PARTY_LICENSES.has(path));
 
     const holders = Object.fromEntries(licenses.map((path) => [path, copyrightHolder(read(path))]));
-    const expected = Object.fromEntries(
-      licenses.map((path) => [path, PERSONAL_COPYRIGHT.get(path) ?? company.legalName])
-    );
+    const expected = Object.fromEntries(licenses.map((path) => [path, company.legalName]));
     expect(holders).toEqual(expected);
   });
 

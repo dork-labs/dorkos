@@ -42,7 +42,7 @@ export interface HeaderBlockIdentityModel {
   you: HeaderBlockYou | null;
   /**
    * The DorkOS account row's status line ("Not signed in", "Signed in ·
-   * Ikechi"), or `undefined` while it is still being read.
+   * Dalton"), or `undefined` while it is still being read.
    */
   accountStatus: string | undefined;
   /** Open Settings › DorkOS account. */

@@ -195,7 +195,7 @@ describe('a room post in a room-attached chat, live', () => {
       roomMessage: {
         roomId: ROOM,
         entryId: ENTRY,
-        author: { id: 'x', kind: 'human', displayName: 'Ikechi', handle: null, you: true },
+        author: { id: 'x', kind: 'human', displayName: 'Dalton', handle: null, you: true },
       },
     };
     const stamped = stampEvent([SESSION], event);

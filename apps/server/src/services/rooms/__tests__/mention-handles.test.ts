@@ -120,13 +120,13 @@ describe('the roster tells a picker what to insert', () => {
     const harness = createRoomHarness({ agents: lookup });
     const room = channelWith(harness, 'general', ['/agents/ana']);
 
-    harness.authors.setHandle(harness.human, 'ikechi');
+    harness.authors.setHandle(harness.human, 'dalton');
 
     const asked = harness.service.getRoom(room.id, harness.viewer)!;
-    expect(memberNamed(asked, 'You').handle).toBe('ikechi');
+    expect(memberNamed(asked, 'You').handle).toBe('dalton');
     const entry = harness.service.post(room.id, harness.viewer, {
       authorId: harness.human,
-      text: 'cc @ikechi',
+      text: 'cc @dalton',
     });
     expect(entry.mentions).toEqual([harness.human]);
   });
@@ -184,11 +184,11 @@ describe('what the picker inserts is what the server resolves', () => {
     // Usually an email address or a price, which is why this is not an error.
     const entry = harness.service.post(room.id, harness.viewer, {
       authorId: harness.human,
-      text: 'write to ikechi@example.com or @nobody about the @99 charge',
+      text: 'write to dalton@example.com or @nobody about the @99 charge',
     });
 
     expect(entry.mentions).toEqual([]);
-    expect(entry.body.text).toBe('write to ikechi@example.com or @nobody about the @99 charge');
+    expect(entry.body.text).toBe('write to dalton@example.com or @nobody about the @99 charge');
   });
 });
 
@@ -314,7 +314,7 @@ describe('resolution happens once, at write time', () => {
       displayName: 'You',
       imageUrl: '/api/profile/avatar/me?v=one',
     });
-    harness.authors.setHandle(person.id, 'ikechi');
+    harness.authors.setHandle(person.id, 'dalton');
 
     harness.authors.resolve({
       kind: 'human',
@@ -327,7 +327,7 @@ describe('resolution happens once, at write time', () => {
     // that only decorated the response cannot pass.
     const stored = harness.authors.getById(person.id)!;
     expect(stored.imageUrl).toBe('/api/profile/avatar/me?v=two');
-    expect(stored.handle).toBe('ikechi');
+    expect(stored.handle).toBe('dalton');
   });
 
   it('leaves the stored photo alone for a caller that does not know one, and clears it on null', () => {

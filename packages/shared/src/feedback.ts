@@ -290,7 +290,7 @@ export function redactSecrets(value: string): string {
       // directory; a repo-relative path names nothing about the machine.
       // The home rule's anchor also admits `/` and `:`, which the general rule
       // below must not. A home directory reached through a URL or a drive
-      // (`file:///Users/ikechi/...`, `file:///C:/Users/ikechi/...`) is preceded
+      // (`file:///Users/dalton/...`, `file:///C:/Users/dalton/...`) is preceded
       // by one of those and leaked the account name in the clear until this was
       // measured (DOR-2056 delta review). Widening is safe HERE and only here
       // because this rule matches three literal heads and nothing else, so

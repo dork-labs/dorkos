@@ -120,6 +120,12 @@ export const connectorEventSubscriptions = sqliteTable(
     // at the service keeps reading the revoked row. Cleared by a fresh setup of
     // the same scope.
     removedAt: text('removed_at'),
+    // The mini app this subscription's events go to instead of the agent (spec
+    // `one-wake-and-watchers` §10.3), or '' for an ordinary subscription. Set
+    // once when the row is created and never updated, so a routed subscription
+    // can never fall back into an agent's chat. Part of the scope key: a routed
+    // row never shares a row with DorkBot's own subscription or another app's.
+    routedExtensionId: text('routed_extension_id').notNull().default(''),
     createdBy: text('created_by').notNull(),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
@@ -131,7 +137,8 @@ export const connectorEventSubscriptions = sqliteTable(
       table.agentId,
       table.destinationKind,
       table.destinationId,
-      table.filterHash
+      table.filterHash,
+      table.routedExtensionId
     ),
     index('connector_event_subscriptions_agent_idx').on(table.agentId),
   ]

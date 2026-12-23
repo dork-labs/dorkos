@@ -143,7 +143,7 @@ describe('the turn-start refresh', () => {
       enabled: () => true,
       getRoom: () => ROOM,
       isOwnerAuthor: (authorId) => authorId === OPERATOR,
-      operatorGitName: () => 'Ikechi',
+      operatorGitName: () => 'Dalton',
       getAuthor: () => null,
       pinRoomMd: () => {},
       caps: () => ({ ...ROOM_REPO_CAP_DEFAULTS }),

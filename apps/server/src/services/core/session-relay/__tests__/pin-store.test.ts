@@ -34,7 +34,7 @@ const PIN: RelayPin = {
   dialPath: '/relay/computer',
   linkedVia: 'https',
   computerId: 'computer-1',
-  hubOrigin: 'https://ikechi.hub.example.test',
+  hubOrigin: 'https://dalton.hub.example.test',
   hubKey: randomBytes(32).toString('base64url'),
   relaySecret: randomBytes(32).toString('base64url'),
   pinnedAt: '2026-10-16T21:00:00.000Z',
@@ -63,10 +63,10 @@ describe('the relay pin', () => {
   });
 
   it.each([
-    ['http://ikechi.hub.example.test'],
-    ['https://ikechi.hub.example.test/path'],
-    ['https://ikechi.hub.example.test/'],
-    ['https://user@ikechi.hub.example.test'],
+    ['http://dalton.hub.example.test'],
+    ['https://dalton.hub.example.test/path'],
+    ['https://dalton.hub.example.test/'],
+    ['https://user@dalton.hub.example.test'],
   ])('refuses to pin %s: only a bare https origin', async (hubOrigin) => {
     await expect(writeRelayPin({ ...PIN, hubOrigin }, home)).rejects.toThrow();
   });
@@ -76,7 +76,7 @@ describe('the relay pin', () => {
     // Complete in every field but one: a plain-http origin.
     fs.writeFileSync(
       path.join(home, 'session-relay', 'pin.json'),
-      JSON.stringify({ ...PIN, hubOrigin: 'http://ikechi.hub.example.test' })
+      JSON.stringify({ ...PIN, hubOrigin: 'http://dalton.hub.example.test' })
     );
     expect(readRelayPin(home)).toBeNull();
   });

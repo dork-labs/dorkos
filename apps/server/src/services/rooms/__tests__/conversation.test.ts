@@ -17,7 +17,7 @@ import { RoomStore } from '../room-store.js';
 const ROOM = 'room-1';
 const ANA = 'ana';
 const BO = 'bo';
-const HUMAN = 'ikechi';
+const HUMAN = 'dalton';
 const SYSTEM = 'system-author';
 const AGENTS = new Set([ANA, BO]);
 /** Agents that answer @mentions only, so they take part in no conversation. */

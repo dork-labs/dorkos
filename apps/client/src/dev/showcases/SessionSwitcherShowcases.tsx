@@ -241,7 +241,7 @@ const SWITCHER_SESSIONS: Session[] = [
   {
     ...BASE,
     id: 'sw-auto-3',
-    title: 'Telegram · Ikechi',
+    title: 'Telegram · Dalton',
     createdAt: minutesAgo(3000),
     updatedAt: minutesAgo(2880),
     origin: 'channel',
