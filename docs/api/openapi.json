@@ -8423,7 +8423,8 @@
               "room",
               "agent_request",
               "page",
-              "wake"
+              "wake",
+              "chat"
             ]
           },
           "label": {
