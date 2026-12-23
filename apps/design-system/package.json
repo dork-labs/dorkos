@@ -32,6 +32,6 @@
     "vitest": "^4.1.12",
     "tailwindcss": "^4.3.5",
     "@tailwindcss/vite": "^4.3.5",
-    "eslint": "^10.16.0"
+    "eslint": "^10.17.0"
   }
 }
