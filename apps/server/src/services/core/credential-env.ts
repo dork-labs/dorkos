@@ -18,7 +18,7 @@
 import type { UserConfig } from '@dorkos/shared/config-schema';
 import { logger } from '../../lib/logger.js';
 import { credentialProvider, type CredentialProvider } from './credential-provider.js';
-import { configManager } from './config-manager.js';
+import { configReader } from './config-port.js';
 
 /**
  * Provider id in the top-level `providers` registry whose reference feeds
@@ -69,7 +69,7 @@ async function resolveRefToEnvVar(
  */
 export async function resolveClaudeCredentialEnv(
   provider: CredentialProvider = credentialProvider,
-  config: ConfigReader = configManager
+  config: ConfigReader = configReader()
 ): Promise<Record<string, string>> {
   try {
     const ref = config.get('providers')[ANTHROPIC_PROVIDER_ID];
@@ -92,7 +92,7 @@ export async function resolveClaudeCredentialEnv(
  */
 export async function resolveOpenCodeProviderEnv(
   provider: CredentialProvider = credentialProvider,
-  config: ConfigReader = configManager
+  config: ConfigReader = configReader()
 ): Promise<Record<string, string>> {
   try {
     const opencode = config.get('runtimes').opencode;

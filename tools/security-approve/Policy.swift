@@ -24,6 +24,10 @@ let gatePathEntries = #"""
 ^\.claude/settings\.json$
 ^apps/server/src/services/core/(auth|person-gate|turn-power|capabilities|agent-defaults|session-relay|approvals|permissions|operator|config|lan-access|remote|hub|hub-relay|cloud|safe-defaults|secret-file-scan|sign-in-landing|server-role|session-relay-doors|runtime-doors)/
 ^apps/server/src/services/core/mcp-tool-gate\.ts$
+^apps/server/src/services/core/config-(manager|port)\.ts$
+^apps/server/src/startup/compose/
+^apps/server/src/(harness-boot|startup/steps/config-and-database)\.ts$
+^apps/server/src/services/runtimes/connect/(credentials|doe-credentials|persist-provider-credential)\.ts$
 ^apps/server/src/services/core/(protected-paths|untrusted-text)/
 ^apps/server/src/services/core/runtime-seam/(session-location-store|person-draft-settings|session-birth-write|bind-session-write|recovery-birth-source|fresh-dm-birth)\.ts$
 ^apps/server/src/services/runtimes/claude-code/messaging/launch/required-launch\.ts$

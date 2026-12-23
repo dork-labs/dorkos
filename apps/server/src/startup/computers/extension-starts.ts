@@ -1,7 +1,7 @@
 import type { Db } from '@dorkos/db';
 import { HOST_ID_PATTERN } from '@dorkos/shared/space-computers';
 import { localSpaceId } from '../../lib/identity/space-id.js';
-import { currentServerRole } from '../../lib/server-role.js';
+import { serverRolePolicy } from '../compose/role-policy.js';
 import { ExtensionStartReceipts } from '../../services/core/runtime-seam/extension-start/receipt.js';
 import { ExtensionStartIntents, getRunRecord } from '../../services/runs/index.js';
 import type { ExtensionStartDestination } from '../../services/session/turn-port/extension-start.js';
@@ -12,7 +12,7 @@ import { extensionStartComputerReader } from '../space-computers.js';
  * record lazily. Missing identity keeps a configured starter from accepting
  * new work and existing offers from being mistaken for legacy starts.
  */
-export function localExtensionSource(db: Db, role = currentServerRole()) {
+export function localExtensionSource(db: Db, role = serverRolePolicy().role) {
   if (role !== 'computer') return undefined;
   const spaceId = localSpaceId();
   const computers = extensionStartComputerReader();
@@ -33,7 +33,7 @@ export function localExtensionSource(db: Db, role = currentServerRole()) {
  */
 export function localExtensionDestination(
   db: Db,
-  role = currentServerRole()
+  role = serverRolePolicy().role
 ): ExtensionStartDestination | undefined {
   if (role !== 'computer') return undefined;
   const spaceId = localSpaceId();

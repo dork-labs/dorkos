@@ -144,7 +144,7 @@ import eventsRoutes from '../routes/events.js';
 import uploadRoutes from '../routes/uploads.js';
 import workbenchServeRoutes from '../routes/workbench-serve.js';
 import workspaceRoutes from '../routes/workspaces.js';
-import { isAgentComputer } from '../services/core/server-role/role-checks.js';
+import { serverRolePolicy } from '../startup/compose/role-policy.js';
 
 /**
  * The groups that are only mounted when the server hands over what they read.
@@ -345,7 +345,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     beforeBodyParsing: (early) => {
       // A sealed agent computer mounts nothing ahead of its gate (DOR-2940): no
       // sign-in, and no webhook for a connection, since none starts there.
-      if (isAgentComputer()) return;
+      if (serverRolePolicy().isAgentComputer) return;
       if (auth) mountBetterAuth(early, { auth, maxAttempts: env.DORKOS_AUTH_SIGNIN_RATE_LIMIT });
       if (auth) mountDesktopSignIn(early, auth);
       if (auth) mountNetworkSignIn(early, auth);
