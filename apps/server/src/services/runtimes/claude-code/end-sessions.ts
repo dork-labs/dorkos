@@ -23,6 +23,10 @@ import type { PluginReloadScheduler } from './messaging/plugin-reload-policy.js'
 import type { SessionStore } from './sessions/session-store.js';
 import type { SessionRecordPolicy } from './sessions/records/capacity.js';
 import type { SessionPumpRegistry } from './sessions/session-pump-registry.js';
+import {
+  resolveMaxWarmSessions,
+  warmCeilingSource,
+} from './sessions/slot-wait/warm-ceiling-size.js';
 import type { PersistentDispatch } from './sessions/persistent-dispatch.js';
 
 /** What ending a session needs from `ClaudeCodeRuntime`. */
@@ -33,7 +37,7 @@ export interface SessionEndingPort {
     'sessionIdsWhere' | 'findSession' | 'checkSessionHealth'
   >;
   /** The warm processes. */
-  readonly pumps: Pick<SessionPumpRegistry, 'warmth' | 'evict' | 'peek'>;
+  readonly pumps: Pick<SessionPumpRegistry, 'warmth' | 'evict' | 'peek' | 'liveCount'>;
   /** The persistent-dispatch wiring, forgotten with the process. */
   readonly persistent: Pick<
     PersistentDispatch,
@@ -81,7 +85,7 @@ export function sessionTurnIsOpen(port: SessionEndingPort, id: string): boolean 
   );
 }
 
-/** Lazy wiring: the store is constructed before the rest of the runtime's fields. */
+/** Lazy wiring: the store is constructed before the rest of the runtime's fields. Records follow the warm ceiling. */
 export function sessionCapacityPolicy(readPort: () => SessionEndingPort): SessionRecordPolicy {
   return {
     isHoldingWork: (id) => {
@@ -101,6 +105,9 @@ export function sessionCapacityPolicy(readPort: () => SessionEndingPort): Sessio
       port.lockManager.cleanup(ids);
       releaseEvictedSessions(port, ids);
     },
+    warmCeiling: () => resolveMaxWarmSessions(),
+    warmCeilingSource: () => warmCeilingSource(),
+    liveProcesses: () => readPort().pumps.liveCount(),
   };
 }
 

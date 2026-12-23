@@ -68570,13 +68570,23 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        agentChats?: {
+                            used: number;
+                            size: number;
+                            /** @enum {string} */
+                            setting: "runtimes.maxAgentChats";
+                        };
                         capacity?: {
                             runtime: string;
-                            limit: number;
+                            used: number;
+                            size: number;
+                            /** @enum {string} */
+                            sizedBy: "setting" | "memory";
+                            setting: string;
                             records: number;
-                            live: number;
-                            available: number;
-                            message: string | null;
+                            busyRecords: number;
+                            recordAlarmAt: number;
+                            likelyLeak: boolean;
                         }[];
                         total: number;
                         agents: {

@@ -59,7 +59,12 @@ describe('unclaimedChats', () => {
 });
 
 describe('teamBoardFigures', () => {
-  const under = { maxAgentChats: 14, loadAverage: 7.2, freeDiskBytes: 24 * GB };
+  const under = {
+    maxAgentChats: 14,
+    loadAverage: 7.2,
+    freeDiskBytes: 24 * GB,
+    warmProcesses: null,
+  };
 
   it('reads as plain numbers under every limit', () => {
     const figures = teamBoardFigures(9, under);
@@ -93,8 +98,25 @@ describe('teamBoardFigures', () => {
       maxAgentChats: null,
       loadAverage: null,
       freeDiskBytes: null,
+      warmProcesses: null,
     });
     expect(figures.map((f) => f.text)).toEqual(['2 chats running']);
+  });
+
+  it('shows Claude programs against their ceiling and says why it is that size', () => {
+    const programs = (used: number, sizedBy: 'setting' | 'memory') =>
+      teamBoardFigures(1, { ...under, warmProcesses: { used, size: 24, sizedBy } })[1];
+    expect(programs(3, 'memory')).toMatchObject({
+      key: 'programs',
+      text: '3 of 24 Claude programs',
+      over: false,
+      hint: "Sized to this computer's memory",
+    });
+    expect(programs(24, 'setting')).toMatchObject({
+      text: '24 of 24 Claude programs, at the limit',
+      over: true,
+      hint: 'Set by you in Settings',
+    });
   });
 });
 

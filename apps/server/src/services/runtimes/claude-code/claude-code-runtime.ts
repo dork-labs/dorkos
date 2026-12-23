@@ -124,7 +124,7 @@ import type { LaunchAccountResolution } from '../../core/usage/account-eligibili
 import { accountUnlessHeld, checkClaudeLaunchAccount } from './launch-account-check.js';
 import { getOrCreateProjector, streamGenerationOf } from '../../session/index.js';
 import { peekLiveProjector } from './live-projector.js';
-import type { SessionCapacity } from '@dorkos/shared/running-chats';
+import type { ProcessCapacity } from '@dorkos/shared/running-chats';
 import { reportClaudeMcpAuthFailures } from './tooling/mcp-auth-report.js';
 import type { McpAuthEvidencePort } from '../../mesh/mcp-revocation.js';
 
@@ -507,7 +507,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
   }
 
   /** @inheritdoc */
-  getSessionCapacity: () => SessionCapacity = this.sessionStore.getCapacity.bind(this.sessionStore);
+  getProcessCapacity: () => ProcessCapacity = this.sessionStore.getCapacity.bind(this.sessionStore);
 
   /** @inheritdoc */
   async forkSession(

@@ -126459,6 +126459,30 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "agentChats": {
+                      "type": "object",
+                      "properties": {
+                        "used": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "size": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "setting": {
+                          "type": "string",
+                          "enum": [
+                            "runtimes.maxAgentChats"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "used",
+                        "size",
+                        "setting"
+                      ]
+                    },
                     "capacity": {
                       "type": "array",
                       "items": {
@@ -126467,36 +126491,50 @@
                           "runtime": {
                             "type": "string"
                           },
-                          "limit": {
+                          "used": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "size": {
                             "type": "integer",
                             "exclusiveMinimum": 0
+                          },
+                          "sizedBy": {
+                            "type": "string",
+                            "enum": [
+                              "setting",
+                              "memory"
+                            ]
+                          },
+                          "setting": {
+                            "type": "string"
                           },
                           "records": {
                             "type": "integer",
                             "minimum": 0
                           },
-                          "live": {
+                          "busyRecords": {
                             "type": "integer",
                             "minimum": 0
                           },
-                          "available": {
+                          "recordAlarmAt": {
                             "type": "integer",
-                            "minimum": 0
+                            "exclusiveMinimum": 0
                           },
-                          "message": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
+                          "likelyLeak": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
                           "runtime",
-                          "limit",
+                          "used",
+                          "size",
+                          "sizedBy",
+                          "setting",
                           "records",
-                          "live",
-                          "available",
-                          "message"
+                          "busyRecords",
+                          "recordAlarmAt",
+                          "likelyLeak"
                         ]
                       }
                     },
