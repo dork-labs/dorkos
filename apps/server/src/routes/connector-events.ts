@@ -10,6 +10,7 @@ import {
   ConnectionEventSubscriptionPageSchema,
   ConnectionEventSubscriptionSchema,
   CreateConnectionEventSubscriptionSchema,
+  type ConnectionEventSourceStatus,
   type ConnectionEventSubscription,
 } from '@dorkos/shared/connector-event-schemas';
 import type { ApiEnv } from '../http/api-chain.js';
@@ -56,15 +57,10 @@ export interface ConnectorEventMiniApps {
   dorkBotId(): string | undefined;
   /** The mini app's name from its manifest, for the words the owner reads on a held card. */
   nameOf(extensionId: string): string | undefined;
+  /** The running mini apps that may receive `service`'s events, for the Settings form. */
+  receiversFor(service: string): ConnectionEventSourceStatus['miniApps'];
 }
 
-/**
- * The owner's request: the scope, plus the mini app that receives it, named
- * beside the scope and never inside it.
- */
-const CreateSubscriptionBodySchema = CreateConnectionEventSubscriptionSchema.extend({
-  extensionId: z.string().min(1).max(256).optional(),
-}).strict();
 const CursorSchema = z.object({ cursor: z.string().min(1).max(512).optional() }).strict();
 
 /**
@@ -110,7 +106,7 @@ export function createConnectorEventsRoutes(deps: ConnectorEventsRouterDeps): Ho
     const owner = resolveConnectorOperator(c, deps);
     if (owner instanceof Response) return owner;
     const { requestId, manageExistingTrigger, extensionId, ...asked } =
-      CreateSubscriptionBodySchema.parse(readJsonBody(c));
+      CreateConnectionEventSubscriptionSchema.parse(readJsonBody(c));
     const connectionId = c.req.param('connectionId');
     const scope = extensionId ? miniAppScope(deps, owner, connectionId, extensionId, asked) : asked;
     if (scope instanceof Error) return answerEventsError(scope, c);
@@ -189,9 +185,10 @@ export function createConnectorEventsRoutes(deps: ConnectorEventsRouterDeps): Ho
     if (owner instanceof Response) return owner;
     const connection = deps.store.connection(owner, c.req.param('connectionId'), false);
     return c.json(
-      ConnectionEventSourceStatusSchema.parse(
-        deps.settings.describe(owner, connection.providerInstanceId)
-      )
+      ConnectionEventSourceStatusSchema.parse({
+        ...deps.settings.describe(owner, connection.providerInstanceId),
+        ...receiversOf(deps, connection.toolkit),
+      })
     );
   });
   router.put(`${prefix}/source`, async (c) => {
@@ -214,9 +211,10 @@ export function createConnectorEventsRoutes(deps: ConnectorEventsRouterDeps): Ho
       run: async () => {
         try {
           return c.json(
-            ConnectionEventSourceStatusSchema.parse(
-              await deps.settings.configure(owner, connection.providerInstanceId, input)
-            )
+            ConnectionEventSourceStatusSchema.parse({
+              ...(await deps.settings.configure(owner, connection.providerInstanceId, input)),
+              ...receiversOf(deps, connection.toolkit),
+            })
           );
         } catch (error) {
           return answerEventsError(error as Error, c);
@@ -250,6 +248,19 @@ function receiverNames(
     if (!id) return subscription;
     return { ...subscription, miniApp: { id, name: deps.miniApps?.nameOf(id) ?? id } };
   };
+}
+
+/**
+ * The mini apps Settings may offer for `service`'s events (§10.3), only where a
+ * subscribe naming one could pass: the check is wired and DorkBot is here.
+ */
+function receiversOf(
+  deps: ConnectorEventsRouterDeps,
+  service: string
+): Pick<ConnectionEventSourceStatus, 'miniApps'> {
+  if (!deps.miniApps?.dorkBotId()) return {};
+  const miniApps = deps.miniApps.receiversFor(service);
+  return miniApps?.length ? { miniApps } : {};
 }
 
 /**

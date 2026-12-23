@@ -288,6 +288,11 @@ export const CreateConnectionEventSubscriptionSchema = ConnectorReceiveScopeSche
   .extend({
     requestId: z.string().uuid(),
     manageExistingTrigger: z.boolean().default(false),
+    /**
+     * The mini app that receives it (one-wake §10.3), named beside the scope and
+     * never inside it. The server then makes it for the owner's DorkBot.
+     */
+    extensionId: z.string().min(1).max(256).optional(),
   })
   .strict();
 /** Write-only BYO signing setup; the response never returns signing or content keys. */
@@ -301,6 +306,22 @@ export const ConnectionEventSourceStatusSchema = z
     configured: z.boolean(),
     endpoint: z.string().url().nullable(),
     reason: z.string().max(512).nullable(),
+    /**
+     * The running mini apps that may receive this connection's events, each
+     * with the event types it declares (one-wake §10.3). Absent when none can.
+     */
+    miniApps: z
+      .array(
+        z
+          .object({
+            id: z.string().min(1).max(256),
+            name: z.string().min(1).max(512),
+            eventTypes: z.array(z.string().min(1).max(256)).min(1).max(CONNECTOR_EVENT_BATCH_LIMIT),
+          })
+          .strict()
+      )
+      .max(CONNECTOR_EVENT_BATCH_LIMIT)
+      .optional(),
   })
   .strict();
 /** Public notification definition page type. */

@@ -11,21 +11,52 @@ import type { ExtensionApprovals } from '../extension-load-policy.js';
 import { originOf } from './extension-connections-ctx.js';
 
 /**
- * Whether `record` declares `eventType` for `service` under
+ * The event types `record` declares for `service` under
  * `serverCapabilities.connections[].events`. Read defensively: a manifest
  * schema without the field yet, or a value that isn't a list of strings,
  * declares nothing.
  *
  * @param record - The extension copy.
  * @param service - The connection's service id, e.g. `github`.
- * @param eventType - The event type the owner picked.
  */
-function declaresEvent(record: ExtensionRecord, service: string, eventType: string): boolean {
+function declaredEvents(record: ExtensionRecord, service: string): string[] {
   const connections = record.manifest.serverCapabilities?.connections ?? [];
   const declaration = connections.find((entry) => entry.service === service) as
     { events?: unknown } | undefined;
   const events = declaration?.events;
-  return Array.isArray(events) && events.some((event) => event === eventType);
+  return Array.isArray(events)
+    ? events.filter((event): event is string => typeof event === 'string' && event.length > 0)
+    : [];
+}
+
+/** One mini app Settings may offer as a destination for a connection's events. */
+interface ConnectionEventReceiver {
+  id: string;
+  name: string;
+  eventTypes: string[];
+}
+
+/**
+ * The running mini apps that may receive events from `service`, each with the
+ * event types it declares: the same check as
+ * {@link whyNotReceiveConnectionEvent}, for every type at once, so Settings
+ * offers only what the subscribe route accepts.
+ *
+ * @param records - The installed extension copies.
+ * @param approvals - `config.extensions`, or its approval fields.
+ * @param service - The connection's service id.
+ */
+export function connectionEventReceivers(
+  records: readonly ExtensionRecord[],
+  approvals: ExtensionApprovals,
+  service: string
+): ConnectionEventReceiver[] {
+  return records.flatMap((record) => {
+    if (record.status !== 'active') return [];
+    const eventTypes = [...new Set(declaredEvents(record, service))];
+    if (eventTypes.length === 0 || originOf(record, approvals).origin === null) return [];
+    return [{ id: record.id, name: record.manifest.name, eventTypes }];
+  });
 }
 
 /**
@@ -49,7 +80,7 @@ export function whyNotReceiveConnectionEvent(
 ): 'uninstalled' | 'type_undeclared' | 'copy_changed' | null {
   const record = records.find((candidate) => candidate.id === extensionId);
   if (!record) return 'uninstalled';
-  if (!declaresEvent(record, service, eventType)) return 'type_undeclared';
+  if (!declaredEvents(record, service).includes(eventType)) return 'type_undeclared';
   return originOf(record, approvals).origin === null ? 'copy_changed' : null;
 }
 

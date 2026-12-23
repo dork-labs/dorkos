@@ -11,6 +11,7 @@ import type { ConnectorEventMiniApps } from '../../../routes/connector-events.js
 import type { AppEventDelivery } from '../../../services/connectors/events/app-delivery.js';
 import { configManager } from '../../../services/core/config-manager.js';
 import {
+  connectionEventReceivers,
   holdsLiveReadGrant,
   whyNotReceiveConnectionEvent,
 } from '../../../services/extensions/connections/connection-event-receivers.js';
@@ -40,6 +41,12 @@ export function connectorEventMiniApps(refs: ServerRefs, dorkHome: string): Conn
         eventType
       ) === null,
     nameOf: (extensionId) => refs.extensionManager?.get(extensionId)?.manifest.name,
+    receiversFor: (service) =>
+      connectionEventReceivers(
+        refs.extensionManager?.listRecords() ?? [],
+        configManager.get('extensions'),
+        service
+      ),
     // Both: the registry's flag comes from the manifest, the folder is DorkOS's own.
     dorkBotId: () => {
       const agent = refs.meshCore?.getByPath(dorkBotFolder);

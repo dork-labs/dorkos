@@ -29121,6 +29121,25 @@
                             ],
                             "minLength": 1,
                             "maxLength": 256
+                          },
+                          "miniApp": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              },
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 512
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ]
                           }
                         },
                         "required": [
@@ -29259,6 +29278,11 @@
                   "manageExistingTrigger": {
                     "type": "boolean",
                     "default": false
+                  },
+                  "extensionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
                   }
                 },
                 "required": [
@@ -29414,6 +29438,25 @@
                       ],
                       "minLength": 1,
                       "maxLength": 256
+                    },
+                    "miniApp": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 512
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ]
                     }
                   },
                   "required": [
@@ -29577,6 +29620,25 @@
                       ],
                       "minLength": 1,
                       "maxLength": 256
+                    },
+                    "miniApp": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 512
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ]
                     }
                   },
                   "required": [
@@ -29716,6 +29778,41 @@
                         "null"
                       ],
                       "maxLength": 512
+                    },
+                    "miniApps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 256
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512
+                          },
+                          "eventTypes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 256
+                            },
+                            "minItems": 1,
+                            "maxItems": 100
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "eventTypes"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 100
                     }
                   },
                   "required": [
@@ -29838,6 +29935,41 @@
                         "null"
                       ],
                       "maxLength": 512
+                    },
+                    "miniApps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 256
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512
+                          },
+                          "eventTypes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 256
+                            },
+                            "minItems": 1,
+                            "maxItems": 100
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "eventTypes"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 100
                     }
                   },
                   "required": [

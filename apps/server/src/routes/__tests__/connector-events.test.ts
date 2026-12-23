@@ -356,7 +356,23 @@ describe('the owner subscribes a mini app (one-wake §10.3)', () => {
     mayReceive: vi.fn(declared),
     dorkBotId: () => 'agent-dorkbot',
     nameOf: () => 'PR Lookout',
+    receiversFor: (service: string) =>
+      service === 'gmail'
+        ? [{ id: 'pr-lookout', name: 'PR Lookout', eventTypes: ['GMAIL_NEW_MESSAGE'] }]
+        : [],
   };
+
+  it('offers Settings the mini apps that may receive this service, only while the check is wired', async () => {
+    fixture({ miniApps });
+    const source = await request(target.server).get(`${prefix}/source`);
+    expect(source.body.miniApps).toEqual([
+      { id: 'pr-lookout', name: 'PR Lookout', eventTypes: ['GMAIL_NEW_MESSAGE'] },
+    ]);
+    fixture({ miniApps: { ...miniApps, dorkBotId: () => undefined } });
+    expect((await request(target.server).get(`${prefix}/source`)).body).not.toHaveProperty(
+      'miniApps'
+    );
+  });
 
   it('makes the subscription for DorkBot and routes it to a mini app that declared the event', async () => {
     const f = fixture({ miniApps });

@@ -46207,6 +46207,16 @@
                   "type": "string"
                 },
                 "maxItems": 64
+              },
+              "connectionEvents": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 16
+                }
               }
             },
             "required": [
@@ -48678,6 +48688,16 @@
                             "type": "string"
                           },
                           "maxItems": 64
+                        },
+                        "connectionEvents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "maxItems": 16
+                          }
                         }
                       },
                       "required": [
@@ -48739,6 +48759,15 @@
                 "type": "array",
                 "items": {
                   "type": "string"
+                }
+              },
+              "connectionEvents": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 }
               },
               "network": {
@@ -48832,6 +48861,16 @@
               "type": "string"
             },
             "maxItems": 64
+          },
+          "connectionEvents": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 16
+            }
           },
           "hasPage": {
             "type": "boolean"
@@ -49085,6 +49124,16 @@
               "type": "string"
             },
             "maxItems": 64
+          },
+          "connectionEvents": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 16
+            }
           }
         },
         "default": null,
@@ -51319,6 +51368,16 @@
                         "type": "string"
                       },
                       "maxItems": 64
+                    },
+                    "connectionEvents": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 16
+                      }
                     }
                   },
                   "required": [
