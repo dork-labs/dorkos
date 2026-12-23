@@ -787,6 +787,7 @@ export async function dispatchCommandIntent(
       intent,
       ...(opts.cwd !== undefined ? { cwd: opts.cwd } : {}),
       ...(opts.instructions !== undefined ? { instructions: opts.instructions } : {}),
+      ...(opts.trust !== undefined ? { trust: opts.trust } : {}),
       ...(opts.stallTimeoutMs !== undefined ? { stallTimeoutMs: opts.stallTimeoutMs } : {}),
       projector,
       deps: {

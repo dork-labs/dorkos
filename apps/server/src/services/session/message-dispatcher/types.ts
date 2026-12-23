@@ -563,6 +563,8 @@ export interface DispatchCommandIntentOpts {
    * (`command-intent-run.ts`), as a message's run is.
    */
   runId?: string;
+  /** The ceiling and marks the computer face hands a words turn of the same start (W9). */
+  trust?: Pick<MessageOpts, 'permissionCeiling' | 'carriedMarks'>;
   onError?(err: unknown): void;
 }
 

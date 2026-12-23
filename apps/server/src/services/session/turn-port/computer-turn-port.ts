@@ -49,7 +49,6 @@ import type { MeshCore } from '@dorkos/mesh';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import {
   isRelayOrigin,
-  originCarriesOutsideWords,
   personsOwnStart,
   startWords,
   TurnStartRequestSchema,
@@ -99,7 +98,7 @@ import { launchReadsOf, watcherWakeRefusal, type LaunchRegistry } from './launch
 import type { ComputerTurnPort, HandOverResult } from './computer-face.js';
 import { turnPortClientId } from './client-id.js';
 import { launchRoomTurn, type RoomLaunchDeps } from './room-launch.js';
-import { launchCommandIntent } from './intents/command-intent-launch.js';
+import { launchCommandIntent, turnTrustOf } from './intents/command-intent-launch.js';
 import { extensionStartHandover, type ExtensionStartDestination } from './extension-start.js';
 
 /** What the computer face needs at startup. */
@@ -335,15 +334,10 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       // A composer's words into a busy chat add no turn beside the running one.
       countsTowardLaunchCap:
         !personsOwnStart(request) && request.origin.kind !== 'room' && !(composer && chatBusy),
-      ...(request.permissionCeiling !== undefined
-        ? { permissionCeiling: request.permissionCeiling }
-        : {}),
       ...(request.unattended ? { unattended: true } : {}),
       ...(request.continuationHold ? { continuationHold: true as const } : {}),
       // The space side's rule over the origin it sent: the computer adds, never sources (§6.4).
-      ...(request.carriedMarks || originCarriesOutsideWords(request.origin)
-        ? { carriedMarks: request.carriedMarks ?? { outsider: true as const } }
-        : {}),
+      ...turnTrustOf(request),
       turnOptions: {
         ...(request.systemPromptAppend !== undefined
           ? { systemPromptAppend: request.systemPromptAppend }

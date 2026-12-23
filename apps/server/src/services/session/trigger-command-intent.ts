@@ -130,6 +130,11 @@ export interface TriggerCommandIntentOpts {
    * instruction ignore them.
    */
   instructions?: string;
+  /**
+   * The ceiling and marks a words turn of the same start runs under, passed to
+   * the runtime beside the intent (W9). Absent for a summary the agent asked for.
+   */
+  trust?: Pick<CommandIntentOpts, 'permissionCeiling' | 'carriedMarks'>;
   /** The projector for `sessionId` (keyed by the stable client-facing id). */
   projector: SessionStateProjector;
   deps: TriggerCommandIntentDeps;
@@ -297,7 +302,11 @@ export async function triggerCommandIntent(
       deps,
       Math.min(SESSIONS.STRANDED_TURN_SETTLE_MS, waitBudgetMs - (Date.now() - waitingSince))
     );
-    const intentStream = deps.executeCommandIntent(sessionId, intent, { cwd, instructions });
+    const intentStream = deps.executeCommandIntent(sessionId, intent, {
+      cwd,
+      instructions,
+      ...opts.trust,
+    });
     source = tapEachEvent(
       opts.boundaryTag ? tagBoundaries(intentStream, opts.boundaryTag) : intentStream,
       () => lifecycle.touch()

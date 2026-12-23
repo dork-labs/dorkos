@@ -9,7 +9,8 @@
  *
  * @module services/session/turn-port/intents/command-intent-launch
  */
-import type { TurnStartRequest } from '@dorkos/shared/turn-port';
+import type { CommandIntentOpts } from '@dorkos/shared/agent-runtime';
+import { originCarriesOutsideWords, type TurnStartRequest } from '@dorkos/shared/turn-port';
 import { logger } from '../../../../lib/logger.js';
 import { DEFAULT_CWD } from '../../../../lib/resolve-root.js';
 import { dispatchCommandIntent } from '../../message-dispatcher.js';
@@ -20,6 +21,28 @@ import type { HandOverResult } from '../computer-face.js';
 
 /** What the launch needs: the runtime a chat runs on. */
 export type CommandIntentRuntimes = Pick<RuntimeRegistry, 'resolveForSession'>;
+
+/** The ceiling and marks a run's turn is handed, words or a command intent alike. */
+export type TurnTrust = Pick<CommandIntentOpts, 'permissionCeiling' | 'carriedMarks'>;
+
+/**
+ * The ceiling and marks the computer face hands a run's turn: the space side's
+ * rule over the origin it sent, which the computer adds to and never sources
+ * (§6.4). One rule for a words turn and a command intent, so a `/compact`
+ * runs under exactly what a typed message of the same start would.
+ *
+ * @param request - The run's start.
+ */
+export function turnTrustOf(request: TurnStartRequest): TurnTrust {
+  return {
+    ...(request.permissionCeiling !== undefined
+      ? { permissionCeiling: request.permissionCeiling }
+      : {}),
+    ...(request.carriedMarks || originCarriesOutsideWords(request.origin)
+      ? { carriedMarks: request.carriedMarks ?? { outsider: true as const } }
+      : {}),
+  };
+}
 
 /**
  * Launch a run's command intent now, or refuse it `chat_busy`.
@@ -56,6 +79,7 @@ export async function launchCommandIntent(
     projector,
     runtime,
     runId: request.runId,
+    trust: turnTrustOf(request),
     onError: (err) => {
       logger.warn('[turn-port] a command intent run failed', {
         sessionId,
