@@ -159,6 +159,8 @@ describe('Claude Code protected-path adapter', () => {
       'marketplaces.json*',
       'browser-profiles/.binding-key',
       'dork*.db*',
+      'relay/bindings.json*',
+      'relay/.bindings.json.*.tmp',
       'browser/storage-state.json',
       'browser/.storage-state.json.*.tmp',
       'browser/agent-browser-guard.json*',

@@ -182,6 +182,8 @@ describe('protected paths', () => {
       'marketplaces.json*',
       'browser-profiles/.binding-key',
       'dork*.db*',
+      'relay/bindings.json*',
+      'relay/.bindings.json.*.tmp',
       'browser-profiles/**',
       'local-browser/saved-logins/**',
       'browser/storage-state.json',
