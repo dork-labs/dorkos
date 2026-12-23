@@ -1,0 +1,88 @@
+/**
+ * W9 (DOR-5296, spec `space-computer-contract` §16): every stop, answer and
+ * command intent goes through the turn port's space face. This census counts,
+ * file by file, every server file that still calls a runtime's stop, answer or
+ * command-intent method itself, outside the runtimes. A new caller fails here,
+ * because a stop or answer sent to a runtime directly silently does nothing
+ * for a chat on another computer (O14). A caller W9 moves must lower its
+ * entry, so the gain cannot be spent again. Never add or raise an entry.
+ */
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+
+/** A runtime's stop, answer and command-intent methods, called on anything. */
+const DIRECT =
+  /\.(interruptQuery|stopTask|approveTool|submitAnswers|submitElicitation|executeCommandIntent)\(/gu;
+
+/** The runtimes themselves, and tests: never counted. */
+const SKIPPED = /(^|\/)(__tests__|services\/runtimes)\/|\.(test|spec)\.ts$/u;
+
+/**
+ * Space-side callers W9 moves onto the space face. Each entry may only fall.
+ * `stop` exists today; `answer`, `stop(runId, by, backgroundWorkId)` and
+ * `commandIntent` on the start request are W9's to add (spec §17.1 items 1 and 4).
+ */
+const TO_MOVE: Record<string, number> = {
+  'routes/session-interrupt.ts': 1, // the Stop button → stop(runId, by)
+  'routes/sessions.ts': 1, // a task stop → stop(runId, by, backgroundWorkId)
+  'routes/session-answers.ts': 6, // every answer kind → answer(runId, interactionId, response)
+  'routes/session-message-accepted.ts': 1, // a signed-out chat's stop → stop(runId, by)
+  'services/mesh/pause/agent-pause.ts': 1, // a pause → stop(runId, by)
+  'services/mesh/pause/hold-paused-turns.ts': 3, // the sendMessage/executeCommandIntent wrapper
+  'services/core/runtime-seam/report-empty-turns.ts': 1, // the wrapper W9 unwraps
+  'services/core/runtime-seam/wait-for-turn-tools.ts': 1, // a wrapper over the runtime
+  'services/conversations/chat-messages/chat-message-wiring.ts': 1, // interruptChatTurn → stop
+  'services/core/session-relay/relay-request-server.ts': 1, // a linked Mac's session.interrupt
+  'services/core/session-relay/live-deps.ts': 1, // a linked Mac's approval → answer
+  'services/core/session-relay/relay-approvals.ts': 1, // its caller, through deps
+  'services/relay/relay-turns/port-runtime.ts': 1, // a relay turn's approval → answer
+  'services/session/trigger-command-intent.ts': 2, // compaction → commandIntent on start
+  // Calls the TurnControl seam (whose body is `routes/sessions.ts`), not a runtime.
+  'services/core/runtime-doors/turn-control-capabilities.ts': 1,
+};
+
+/**
+ * The computer side: the code behind the computer face, which is where a
+ * runtime is meant to be asked. These stay.
+ */
+const COMPUTER_SIDE: Record<string, number> = {
+  'services/session/turn-port/room-launch.ts': 1,
+  'services/session/message-dispatcher/turn-deps.ts': 5,
+  'services/session/runtime-turns/runtime-turn.ts': 1,
+  'services/session/trigger-turn.ts': 1,
+};
+
+/** Every non-test server file, relative to `src`. */
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return sourceFiles(full);
+    return entry.name.endsWith('.ts') ? [path.relative(SRC, full)] : [];
+  });
+}
+
+/** Each counted file's direct calls, measured now. */
+function measure(): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const file of sourceFiles(SRC)) {
+    if (SKIPPED.test(file)) continue;
+    const found = readFileSync(path.join(SRC, file), 'utf8').match(DIRECT)?.length ?? 0;
+    if (found > 0) counts[file] = found;
+  }
+  return counts;
+}
+
+describe('stops, answers and command intents reach a runtime only from known places', () => {
+  it('no file calls a runtime directly beyond its entry, and no entry is stale', () => {
+    expect(measure()).toEqual({ ...TO_MOVE, ...COMPUTER_SIDE });
+  });
+
+  it('counts a direct call wherever it is written', () => {
+    const line = 'await runtime.interruptQuery(id); deps.approveTool(id, t, true);';
+    expect(line.match(DIRECT)).toHaveLength(2);
+  });
+});
