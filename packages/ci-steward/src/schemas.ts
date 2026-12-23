@@ -249,6 +249,8 @@ export const ConfigSchema = z
         ratchets: RepoPath,
         steward_owned_paths: RepoPath,
         census_allowlist: RepoPath,
+        /** Optional: without it, `alarm-health` judges scheduled workflows only. */
+        alarms: RepoPath.optional(),
       })
       .strict(),
     ledger_dir: RepoPath,
@@ -528,6 +530,63 @@ export const StewardOwnedPathsSchema = z
   .strict();
 /** Parsed `ci/steward-owned-paths.json`. */
 export type StewardOwnedPaths = z.infer<typeof StewardOwnedPathsSchema>;
+
+/** A name `alarm-health` prints: the digest quotes it, so nothing outside this set. */
+export const ALARM_NAME_RE = /^[A-Za-z0-9 _.()/-]{1,80}$/;
+const AlarmOwner = z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/, 'expected an agent slug');
+
+/**
+ * `ci/alarms.yaml`: the alarms that live outside `.github/workflows/` (DorkOS
+ * schedules), and owners for scheduled workflows that are not ci-steward's.
+ * Scheduled workflows themselves are read from the files, never listed here.
+ */
+export const AlarmsSchema = z
+  .object({
+    alarms: z.array(
+      z
+        .object({
+          name: z.string().regex(ALARM_NAME_RE),
+          where: z.enum(['dorkos-schedule']),
+          owner: AlarmOwner,
+          /** UTC cron; the export's own cron wins when it has one. */
+          cron: z.string().min(1).optional(),
+          /** For an alarm with no cron: how often it should run. */
+          expected_interval_minutes: z.number().int().positive().optional(),
+          purpose: z.string().min(1),
+        })
+        .strict()
+        .refine(
+          (a) => a.cron !== undefined || a.expected_interval_minutes !== undefined,
+          'an alarm needs a cron or expected_interval_minutes, or its staleness cannot be judged'
+        )
+    ),
+    /** Workflow file name -> owner, for scheduled workflows not owned by `default_owner`. */
+    workflow_owners: z.record(z.string().regex(/^[\w.-]+\.ya?ml$/), AlarmOwner).default({}),
+    default_owner: AlarmOwner.default('ci-steward'),
+  })
+  .strict();
+/** Parsed `ci/alarms.yaml`. */
+export type Alarms = z.infer<typeof AlarmsSchema>;
+
+/**
+ * `alarm-health --schedules <file>`: DorkOS's `tasks_list` answer, saved as
+ * JSON. Not a hand file and not strict: only the fields judged are read.
+ */
+const ScheduleRowSchema = z.object({
+  name: z.string(),
+  enabled: z.boolean().optional(),
+  status: z.string().optional(),
+  cron: z.string().nullish(),
+  lastRunAt: z.string().nullish(),
+  updatedAt: z.string().nullish(),
+  createdAt: z.string().nullish(),
+});
+export const SchedulesExportSchema = z.union([
+  z.object({ schedules: z.array(ScheduleRowSchema) }),
+  z.array(ScheduleRowSchema).transform((schedules) => ({ schedules })),
+]);
+/** One DorkOS schedule as the export carries it. */
+export type ScheduleRow = z.infer<typeof ScheduleRowSchema>;
 
 /** Kinds of census exception. */
 const ALLOWLIST_KINDS = ['continue-on-error', 'step-if', 'job-if', 'no-timeout'] as const;
