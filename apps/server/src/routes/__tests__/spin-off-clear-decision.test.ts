@@ -68,10 +68,11 @@ describe('the card that starts a spin-off unmarked', () => {
   it('refuses an agent’s answer and keeps waiting; a person’s yes is what clears it', async () => {
     const launcher = await markedLauncher();
     const binding = bindingFor(launcher);
+    const child = fresh('child');
     const asking = askToStartClean(startServices, {
       caller: callerIn(launcher),
       marked: boundFrom(launcher),
-      chat: fresh('child'),
+      chat: child,
       binding,
     });
     await vi.waitFor(() => expect(world.approvals.listPending()).toHaveLength(1));
@@ -90,6 +91,6 @@ describe('the card that starts a spin-off unmarked', () => {
     expect((await decide('person', 'once')).status).toBe(200);
     const held = await asking;
     expect(held?.outcome).toBe('granted');
-    expect(spendStartClean(startServices, held, binding, undefined)).toBe('cleared');
+    expect(spendStartClean(startServices, held, binding, undefined, child)).toBe('cleared');
   });
 });

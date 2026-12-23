@@ -92,7 +92,7 @@ async function launch(
     spent.cwd,
     spent.account ?? undefined
   );
-  const outcome = spendStartClean(startServices, held, spent, claudeRoot);
+  const outcome = spendStartClean(startServices, held, spent, claudeRoot, child);
   const cleared = outcome === 'cleared';
   // What the handler notes before the hand-over: the start's card, or the carried words.
   const messageId = fresh('run');

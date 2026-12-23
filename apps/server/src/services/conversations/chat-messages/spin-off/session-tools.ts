@@ -345,9 +345,15 @@ function createSessionStartHandler(
               mode: stored.permissionMode ?? null,
             }
           : undefined,
-        claudeRoot
+        claudeRoot,
+        sessionId
       );
       cleared = outcome === 'cleared';
+      // How it starts, on its row before the hand-over (a cleared one before its yes was spent).
+      if (!cleared) {
+        const mark = carriesWords || markedCeiling.carriedMarks ? 'carried' : 'clean';
+        services.recordSpinOffStart(sessionId, mark);
+      }
       // On the record before the hand-over, so a restart while it waits still finds it (§ Must).
       if (outcome) card?.settle(outcome);
       if (carriesWords && !cleared) services.noteRoomTurnWords(sessionId, true);

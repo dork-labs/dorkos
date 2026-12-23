@@ -12,7 +12,6 @@
 import type { MarkOutcomeRow } from '../../core/turn-power/mark-record/mark-outcomes.js';
 import { currentAuditActor } from './audit-context.js';
 import { auditTrail, recordAudit } from './audit-trail.js';
-import { OWNER_READER } from './visibility.js';
 
 /** The audit action a refusal, reroute or decline writes. */
 const MARK_REFUSED_ACTION = 'turn.mark_refused';
@@ -25,9 +24,6 @@ const MARK_PENDING_EDIT_ACTION = 'turn.mark_pending_edit';
 
 /** The audit action a card asking to start a spin-off unmarked writes, once its start is known. */
 const MARK_SPIN_OFF_CLEAR_ACTION = 'turn.mark_spin_off_clear';
-
-/** The audit action that keeps a cleared spin-off cleared under the id it was renamed to. */
-const MARK_SPIN_OFF_CLEAR_RENAMED_ACTION = 'turn.mark_spin_off_clear_renamed';
 
 /** How each spin-off card outcome reads to a person. */
 const SPIN_OFF_CLEAR_WORDS = {
@@ -142,54 +138,5 @@ export function writeMarkOutcomeRow(row: MarkOutcomeRow): void {
     change: [shape.change],
     links: shape.links,
     summary: shape.summary,
-  });
-}
-
-/**
- * Whether a card's row says this chat started cleared of its launcher's carried mark, or a rename
- * row says it is such a chat under a new id: the durable record a restart keeps (`chat-outside-words.ts`, `clearedReadOwed`). `'unreadable'` with no
- * audit log or when it cannot be read, which is not known clean.
- *
- * @param sessionId - The chat, by the id its card's row was written under.
- */
-export function spinOffStartedCleared(sessionId: string): boolean | 'unreadable' {
-  const trail = auditTrail();
-  if (!trail) return 'unreadable';
-  try {
-    const page = trail.log.query(
-      { action: MARK_SPIN_OFF_CLEAR_ACTION, sessionId, limit: 100 },
-      OWNER_READER
-    );
-    return page.events.some(
-      (event) =>
-        event.action === MARK_SPIN_OFF_CLEAR_RENAMED_ACTION ||
-        (event.action === MARK_SPIN_OFF_CLEAR_ACTION &&
-          event.change?.some(
-            (entry) =>
-              entry.field === 'markSpinOffClear' &&
-              (entry.after as { outcome?: unknown } | undefined)?.outcome === 'cleared'
-          ))
-    );
-  } catch {
-    return 'unreadable';
-  }
-}
-
-/**
- * Write down that a cleared spin-off now goes by a new id (a runtime renamed it), under that id,
- * so a restart still reads it as cleared (Security M1). Names the two ids, nothing else.
- *
- * @param from - The id it went by.
- * @param to - The id it goes by now.
- */
-export function writeSpinOffClearRenamed(from: string, to: string): void {
-  recordAudit({
-    source: { surface: 'system', sessionId: to },
-    action: MARK_SPIN_OFF_CLEAR_RENAMED_ACTION,
-    operation: 'modify',
-    target: { type: 'session', id: to },
-    outcome: 'ok',
-    change: [{ field: 'markSpinOffClearRenamed', before: from, after: to }],
-    summary: 'A chat that started without the outside-text mark now goes by a new id.',
   });
 }

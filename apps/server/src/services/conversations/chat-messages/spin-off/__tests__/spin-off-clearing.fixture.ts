@@ -13,7 +13,7 @@ import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { createTestDb } from '@dorkos/test-utils/db';
-import type { Db } from '@dorkos/db';
+import { sessionMetadata, type Db } from '@dorkos/db';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../../runtimes/claude-code/runtime-constants.js';
 import { ApprovalService } from '../../../../core/approvals/index.js';
 import { familyInputHash } from '../../../../core/approvals/approval-retirement.js';
@@ -21,7 +21,11 @@ import { resolveCallPermission } from '../../../../core/capabilities/permission-
 import { resetChosenTurns } from '../../../../core/turn-power/full-autonomy.js';
 import { resetLiveOutsiderTurns } from '../../../../core/turn-power/live-outsider-turns.js';
 import { resetCarriedSources } from '../../../../core/turn-power/carried-sources.js';
-import { resetClearedSpinOffs } from '../../../../core/turn-power/chat-outside-words.js';
+import {
+  resetClearedSpinOffs,
+  setClearedStartRecord,
+} from '../../../../core/turn-power/chat-outside-words.js';
+import { spinOffStartRecord } from '../../../../core/runtime-seam/spin-off-start.js';
 import {
   markRunningTurnOutsider,
   recordTurnLevels,
@@ -90,9 +94,37 @@ export async function turn(sessionId: string, opts?: MessageOpts): Promise<void>
   }
 }
 
+/** The world's database, while a test runs. */
+let worldDb: Db | undefined;
+
+/**
+ * Give a chat the row its first turn's binding writes: a person's chat, else an agent's launch
+ * with how it started.
+ *
+ * @param sessionId - The chat.
+ * @param start - How an agent's launch started; omitted for a person's chat.
+ */
+export function boundRow(sessionId: string, start?: 'clean' | 'carried' | 'cleared'): void {
+  worldDb!
+    .insert(sessionMetadata)
+    .values({
+      sessionId,
+      runtime: 'claude-code',
+      launchOrigin: start ? 'agent-launch' : 'interactive',
+      spinOffStart: start ?? null,
+      createdAt: '2026-11-19T12:00:00Z',
+    })
+    .onConflictDoUpdate({
+      target: sessionMetadata.sessionId,
+      set: { runtime: 'claude-code', launchOrigin: start ? 'agent-launch' : 'interactive' },
+    })
+    .run();
+}
+
 /** A launcher chat whose turn read {@link PAGE}, so its launches carry its mark. */
 export async function markedLauncher(): Promise<string> {
   const launcher = fresh('launcher');
+  boundRow(launcher);
   await turn(launcher, { cwd: ANA.agentPath });
   markRunningTurnOutsider(launcher, ANA.agentPath, PAGE);
   return launcher;
@@ -184,12 +216,17 @@ export function setUp(): ClearWorld {
   const db = createTestDb();
   const approvals = new ApprovalService(db, { describeCapability: describeSpinOffClearCapability });
   setSpinOffClearApprovals(approvals, familyInputHash);
+  // How each chat started, on its row in the same database, as startup wires it.
+  worldDb = db;
+  setClearedStartRecord(spinOffStartRecord(db));
   return { db, approvals };
 }
 
 /** Take the world down. */
 export function tearDown(): void {
   setSpinOffClearApprovals(null);
+  setClearedStartRecord(undefined);
+  worldDb = undefined;
   setTurnMarkedSink(undefined);
   setMarkOutcomeSink(undefined);
   resetRecords();

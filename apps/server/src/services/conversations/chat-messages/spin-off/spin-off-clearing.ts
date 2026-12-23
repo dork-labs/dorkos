@@ -22,9 +22,10 @@
  *   the account, the model, the permission level, the launching chat and the agent. Read again from
  *   the values handed to the launch right before it, a yes that no longer matches is void, and so
  *   is one whose runtime instruction files changed since the launcher took outside words.
- * - **On the record before the hand-over.** The card's one audit row is written when the yes is
- *   spent (or the launch ends without a start), so a restart while the chat waits for its first
- *   turn still finds it cleared.
+ * - **On the record before the yes is spent.** The new chat's row says `cleared` first
+ *   (`core/runtime-seam/spin-off-start.ts`), so a restart while it waits for its first turn still
+ *   finds it cleared; a row that cannot be written voids the yes. The card's one audit row is
+ *   written as the yes is spent (or the launch ends without a start): the record a person reads.
  *
  * The card is not a capability anyone can invoke: its title and tier come from
  * {@link describeSpinOffClearCapability}, which the approval service's lookup asks at boot.
@@ -295,25 +296,30 @@ export async function askToStartClean(
  * whose runtime instruction files (or DorkOS's own files for the agent) changed since the launcher
  * first took outside words, or when that time is unknown (Security M2). The Claude config folder
  * the launch runs on counts too, and a launch on Claude Code whose folder cannot be told voids it.
+ * The new chat's row says `cleared` before the yes is spent, and a row that cannot say so voids it.
  * Never throws.
  *
- * @param services - Whether the launch's instruction files are unchanged.
+ * @param services - Whether the launch's instruction files are unchanged, and the chat's row.
  * @param held - The card {@link askToStartClean} raised, if any.
  * @param launched - The binding, read from the values handed to the launch.
  * @param claudeRoot - The launch's Claude config folder (`launchClaudeRoot`): `undefined` for
  *   another runtime, `null` when it cannot be told.
+ * @param chat - The new chat, by the id its launch minted.
  */
 export function spendStartClean(
-  services: Pick<StartServices, 'launchInstructionsClean'>,
+  services: Pick<StartServices, 'launchInstructionsClean' | 'recordSpinOffStart'>,
   held: SpinOffClearHeld | undefined,
   launched: SpinOffBinding | undefined,
-  claudeRoot: string | null | undefined
+  claudeRoot: string | null | undefined,
+  chat: string
 ): SpinOffClearOutcome | undefined {
   if (!held) return undefined;
   if (held.outcome === 'denied') return 'denied';
   if (held.outcome !== 'granted') return 'no-answer';
   const approvals = approvalsNow;
   if (!approvals || !launched || claudeRoot === null) return 'voided';
+  // Written once, so a yes voided below leaves `cleared`: that only adds checks to a marked chat.
+  if (!services.recordSpinOffStart(chat, 'cleared')) return 'voided';
   try {
     const spent = approvals.consume(held.token, {
       capabilityId: SPIN_OFF_CLEAR_ID,

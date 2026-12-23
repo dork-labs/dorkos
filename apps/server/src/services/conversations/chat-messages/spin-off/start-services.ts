@@ -18,6 +18,8 @@ export interface StartServices {
   noteSpinOffLaunch: typeof import('../../../core/turn-power/mark-record/start-kind.js').noteSpinOffLaunch;
   /** Note a launch a person's yes cleared of its launcher's carried mark, for its file reads. */
   noteClearedSpinOff: typeof import('../../../core/turn-power/chat-outside-words.js').noteClearedSpinOff;
+  /** Write how a launch starts on its chat's row, once; `false` when it is not on the record. */
+  recordSpinOffStart: typeof import('../../../core/turn-power/chat-outside-words.js').recordSpinOffStart;
   /** Keep a cleared launch cleared under the id it settled on, durably. */
   aliasClearedSpinOff: typeof import('../../../core/turn-power/chat-outside-words.js').aliasClearedSpinOff;
   /** Where a chat's words came from, by name (an app, a host; never what was read), for a card. */

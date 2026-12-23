@@ -36,6 +36,7 @@ import {
   forgetClearedSpinOff,
   launcherOutsideSince,
   noteClearedSpinOff,
+  recordSpinOffStart,
   recordMarkRefused,
   sendingChatHolds,
 } from '../../services/core/turn-power/chat-outside-words.js';
@@ -81,6 +82,7 @@ export const startServices: StartServices = {
   noteSpinOffLaunch: (...args) => noteSpinOffLaunch(...args),
   noteClearedSpinOff: (...args) => noteClearedSpinOff(...args),
   aliasClearedSpinOff: (...args) => aliasClearedSpinOff(...args),
+  recordSpinOffStart: (...args) => recordSpinOffStart(...args),
   launcherSourceNames: (chat) => [...new Set(chatReadSources(chat).map(sourceName))],
   launchInstructionsClean: (launcher, cwd, agentPath, claudeRoot) => {
     const since = launcherOutsideSince(launcher);

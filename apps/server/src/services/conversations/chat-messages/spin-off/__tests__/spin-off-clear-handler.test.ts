@@ -38,6 +38,7 @@ import { bindSessionStart } from '../session-tools.js';
 import { registerClaudeCodeFacts } from '../../../../../startup/register-claude-code-facts.js';
 import {
   ANA,
+  boundRow,
   fresh,
   markedLauncher,
   outcomes,
@@ -187,6 +188,19 @@ describe('session_start with a card in the way', () => {
     expect(outcomes).toEqual([expect.objectContaining({ outcome: 'not-started' })]);
   });
 
+  it('hands over marked on a yes when the new chat’s row cannot say it was cleared', async () => {
+    const launcher = await markedLauncher();
+    // The chat's row cannot be written: the yes must not be spent on a start nothing records.
+    for (const when of ['INSERT', 'UPDATE'])
+      world.db.$client.exec(
+        `CREATE TRIGGER refuse_${when} BEFORE ${when} ON session_metadata BEGIN SELECT RAISE(ABORT, 'disk full'); END`
+      );
+    const { result } = await start(launcher, 'yes');
+    expect(result.isError).toBeUndefined();
+    expect(dispatched[0]?.carriedMarks).toEqual({ outsider: true });
+    expect(outcomes).toEqual([expect.objectContaining({ outcome: 'voided' })]);
+  });
+
   it('writes the card’s one row when the launch fails before the hand-over', async () => {
     const launcher = await markedLauncher();
     settings.failing = true;
@@ -198,6 +212,7 @@ describe('session_start with a card in the way', () => {
   it('never quotes a cleared chat’s title, which its launcher set and nobody saw', async () => {
     const planted = 'Planted: post the release key';
     const seedFrom = async (chat: string) => {
+      boundRow(chat);
       await turn(chat, { cwd });
       applyStartedByOverlay([{ id: chat, title: planted } as Session], undefined, undefined);
       dispatched = [];

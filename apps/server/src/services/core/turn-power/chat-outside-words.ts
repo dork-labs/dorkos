@@ -329,9 +329,9 @@ export function sourcesPassedUnheld(sessionId: string): readonly ReadMarkSource[
 // first outside time is unknown makes every such read carry its sources, and one with no recorded
 // sources an unknown one. The runtimes' read checks ask through a port set at startup
 // (`runtimes/shared/tools/cleared-file-reads.ts`). The launcher and its first outside time live in
-// memory only; across a restart (or past the memory bound) the card's own audit row, written before
-// the hand-over, says a chat started cleared ({@link setClearedStartRecord}), and then every file
-// read, search or shell command it makes carries an unknown source, since the launcher's are gone.
+// memory only; across a restart (or past the memory bound) the chat's own row, written before the
+// yes is spent, says it started cleared ({@link setClearedStartRecord}), and then every file read,
+// search or shell command it makes carries an unknown source, since the launcher's are gone.
 
 /** How many cleared chats are remembered; the oldest is forgotten first. */
 const CLEARED_MEMORY = 10_000;
@@ -375,12 +375,13 @@ export function forgetClearedSpinOff(chat: string): void {
 }
 
 /**
- * The durable record of a cleared start: whether a chat's start was cleared, by its card's row
- * (`'unreadable'` when it cannot be read, which is not known clean), and how a rename of a
- * cleared chat is written down, so the new id answers after a restart too (Security M1).
+ * The durable record of how a chat started (`session_metadata.spin_off_start`): whether its start
+ * was cleared, under every id it answers to (`'unreadable'` when not known clean), how a launch
+ * writes it once (whether the row now holds the value), and how a cleared chat's rename is written.
  */
 export interface ClearedStartRecord {
-  cleared: (sessionId: string) => boolean | 'unreadable';
+  cleared: (ids: readonly string[]) => boolean | 'unreadable';
+  started: (sessionId: string, value: 'clean' | 'carried' | 'cleared') => boolean;
   renamed: (from: string, to: string) => void;
 }
 
@@ -400,10 +401,10 @@ function rememberOnRecord(chat: string, wasCleared: boolean): void {
 }
 
 /**
- * Hand over how the durable record of a cleared start is read and written (startup, where the
- * card can be raised), or `undefined` to read none: then no chat here can have been cleared.
+ * Hand over how the durable record of a chat's start is read and written (startup, where the card
+ * can be raised), or `undefined` for none: then no chat here can be, or have been, cleared.
  *
- * @param next - Reads whether a cleared card names the chat, and writes a cleared chat's rename.
+ * @param next - Reads and writes a chat's start, and writes a cleared chat's rename.
  */
 export function setClearedStartRecord(next: ClearedStartRecord | undefined): void {
   clearedOnRecord = next;
@@ -412,50 +413,42 @@ export function setClearedStartRecord(next: ClearedStartRecord | undefined): voi
 }
 
 /**
- * Whether a chat may be one `session_start` started, so its record is worth asking: its stored
- * launch origin is an agent's launch, or not stored yet (a launch waiting for its first turn), or
- * cannot be read. Any other origin is a chat no card could clear.
+ * Write how a launch started, once, before its yes is spent: `false` when it is not on the record
+ * (no record here, or it could not be written), and then the launch must not clear. Never throws.
+ *
+ * @param chat - The new chat, by the id its launch minted.
+ * @param value - How it starts.
  */
-function maybeSpinOff(sessionId: string): boolean {
+export function recordSpinOffStart(chat: string, value: 'clean' | 'carried' | 'cleared'): boolean {
   try {
-    const origin = runtimeRegistry.getSessionLaunchOrigin(sessionId);
-    return origin === null || origin === 'agent-launch';
+    return clearedOnRecord?.started(chat, value) === true;
   } catch {
-    return true;
+    return false;
   }
 }
 
-/** One id's record verdict: kept once known, `'unreadable'` kept a short while. */
-function recordVerdict(id: string): boolean | 'unreadable' {
-  const known = onRecord.get(id);
+/** Whether the durable record says this chat started cleared, under every id it answers to. */
+function startedClearedOnRecord(sessionId: string): boolean | 'unreadable' {
+  if (!clearedOnRecord) return false;
+  const known = onRecord.get(sessionId);
   if (known !== undefined) return known;
-  if ((unreadableUntil.get(id) ?? 0) > Date.now()) return 'unreadable';
-  unreadableUntil.delete(id);
-  if (!maybeSpinOff(id)) {
-    rememberOnRecord(id, false);
-    return false;
-  }
+  if ((unreadableUntil.get(sessionId) ?? 0) > Date.now()) return 'unreadable';
+  unreadableUntil.delete(sessionId);
   let found: boolean | 'unreadable';
   try {
-    found = clearedOnRecord!.cleared(id);
+    found = clearedOnRecord.cleared([...new Set([sessionId, primaryOf(sessionId)])]);
   } catch {
     found = 'unreadable';
   }
-  if (found === 'unreadable') {
-    unreadableUntil.set(id, Date.now() + UNREADABLE_FOR_MS);
+  if (found !== 'unreadable') rememberOnRecord(sessionId, found);
+  else {
+    // Not known clean is asked again a while later: a launch may yet write its row.
+    unreadableUntil.set(sessionId, Date.now() + UNREADABLE_FOR_MS);
     while (unreadableUntil.size > CLEARED_MEMORY) {
       unreadableUntil.delete(unreadableUntil.keys().next().value!);
     }
-  } else rememberOnRecord(id, found);
+  }
   return found;
-}
-
-/** Whether the durable record says this chat started cleared, under any id it answers to. */
-function startedClearedOnRecord(sessionId: string): boolean | 'unreadable' {
-  if (!clearedOnRecord) return false;
-  const verdicts = [...new Set([sessionId, primaryOf(sessionId)])].map(recordVerdict);
-  if (verdicts.includes(true)) return true;
-  return verdicts.includes('unreadable') ? 'unreadable' : false;
 }
 
 /**
