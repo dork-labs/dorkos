@@ -437,7 +437,7 @@ What does "one founder, a whole company" look like? Here is the kind of team Mar
 
 | Who        | Kind                          | What they own                                                    |
 | ---------- | ----------------------------- | ---------------------------------------------------------------- |
-| **Maren** | Person (founder)              | Vision, product calls, the final word                            |
+| **Maren**  | Person (founder)              | Vision, product calls, the final word                            |
 | **Ada**    | Person (cofounder, part time) | Sales calls, partnerships                                        |
 | **Forge**  | Agent                         | Builds and ships the app                                         |
 | **Inbox**  | Agent                         | Works the support inbox in Gmail, escalates in `#support`        |
