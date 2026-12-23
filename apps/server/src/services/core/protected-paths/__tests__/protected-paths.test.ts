@@ -163,6 +163,7 @@ describe('protected paths', () => {
       'permissions/**',
       'session-relay/**',
       'agent-computer/synced/**',
+      'hub-signing-key.pem*',
       'hub-relay/**',
       'extension-snapshots/**',
       'cache/extensions/**',

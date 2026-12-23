@@ -146,6 +146,7 @@ describe('Claude Code protected-path adapter', () => {
       'browser/profile',
     ]);
     expect([...PERSON_ONLY_DATA_FILES]).toEqual([
+      'hub-signing-key.pem*',
       'extension-data/path-trust-seen.json*',
       'config.json*',
       'config-*.json.bak',
