@@ -129,9 +129,11 @@ export const INBOX_ACTION_BOUND_MS = 5_000;
 /**
  * The bound on one `connections.onEvent` delivery to an isolated child. A
  * handler that takes longer counts as failed, so the event stays for a retry
- * (spec `one-wake-and-watchers` §10.3).
+ * (spec `one-wake-and-watchers` §10.3). It matches the delivery worker's own
+ * bound (`APP_EVENT_BOUND_MS` in `connectors/events/app-delivery.ts`), which
+ * stays well under the worker's pass and row lease.
  */
-export const CONNECTION_EVENT_BOUND_MS = 30_000;
+export const CONNECTION_EVENT_BOUND_MS = 10_000;
 
 /** The methods an advisor may have, in the order `AccountAdvisor` lists them. */
 export const ADVISOR_METHODS = Object.freeze([

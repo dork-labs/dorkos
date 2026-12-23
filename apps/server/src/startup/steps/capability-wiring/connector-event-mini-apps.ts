@@ -80,14 +80,23 @@ export function connectorEventAppDelivery(
 ): AppEventDelivery {
   return {
     events: extensionConnectionEvents,
-    whyRefused: (check) =>
-      whyNotReceiveConnectionEvent(
-        refs.extensionManager?.listRecords() ?? [],
+    whyRefused: (check) => {
+      // No copy listed is not an uninstall: the first scan isn't awaited at
+      // boot and a failed start clears the list. Removal ends routes itself.
+      if (!refs.extensionManager?.get(check.extensionId)) return 'not_ready';
+      const why = whyNotReceiveConnectionEvent(
+        refs.extensionManager.listRecords(),
         configManager.get('extensions'),
         check.extensionId,
         check.service,
         check.eventType
-      ) ?? (holdsLiveReadGrant(db, check.extensionId, check.connectionId) ? null : 'grant_removed'),
+      );
+      if (why === 'uninstalled') return 'not_ready';
+      return (
+        why ??
+        (holdsLiveReadGrant(db, check.extensionId, check.connectionId) ? null : 'grant_removed')
+      );
+    },
     stage,
   };
 }

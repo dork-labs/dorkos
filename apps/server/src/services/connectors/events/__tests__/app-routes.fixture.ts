@@ -113,17 +113,18 @@ export async function fixture(route = true) {
   });
   const protection = { resolve: async () => protector };
   const inbox = new ConnectorEventInboxStore({ db, bootEpoch: 'boot-one' });
-  const enqueue = (eventId: string) => {
+  /** Queue one event for the fixture's subscription, or for `to`. */
+  const enqueue = (eventId: string, to = approval.selections[0]!) => {
     const at = {
       providerInstanceId: 'provider-one',
-      subscriptionId,
+      subscriptionId: to.subscriptionId,
       providerEventId: eventId,
       expiresAt: '2026-09-14T12:00:00.000Z',
     };
     return inbox.enqueue({
       ...at,
       providerInstanceId: 'provider-one' as never,
-      subscriptionVersion: approval.selections[0]!.scopeVersion,
+      subscriptionVersion: to.scopeVersion,
       payloadSchemaVersion: 2,
       payloadProtection: 'encrypted',
       normalizedPayload: protector.protect(
@@ -148,7 +149,7 @@ export async function fixture(route = true) {
   );
   const prepareTarget = vi.spyOn(sessions, 'prepareTarget');
   const apps = createExtensionConnectionEvents();
-  const whyRefused = vi.fn((): DeliveryRefusal | null => null);
+  const whyRefused = vi.fn((): DeliveryRefusal | 'not_ready' | null => null);
   let now = BASE;
   const worker = new ConnectorEventDeliveryService({
     subscriptions,

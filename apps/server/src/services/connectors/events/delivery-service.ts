@@ -15,6 +15,7 @@ import type { ExtensionConnectionEvents } from '../../extensions/connections/ext
 import { ConnectorEventAppRoutes } from './app-routes.js';
 import {
   AppEventNotDeliveredError,
+  appNotThere,
   deliverToApp,
   type AppEventDelivery,
   type DeliveryRefusal,
@@ -22,6 +23,12 @@ import {
 
 /** No mini app receives: a routed event is kept for a later delivery. */
 const NO_APPS: Pick<ExtensionConnectionEvents, 'deliver'> = { deliver: async () => 'no_handler' };
+
+/**
+ * The most events for mini apps one pass hands over. They go after every other
+ * row, so a slow mini app never holds up an agent's chat, and each is bounded.
+ */
+const ROUTED_PER_PASS = 5;
 
 /** Fixed room destination boundary; callbacks run in RoomStore's append transaction. */
 export interface ConnectorEventRoomDestination {
@@ -81,13 +88,28 @@ export class ConnectorEventDeliveryService {
 
   private async recoverOnce(signal: AbortSignal, limit: number): Promise<number> {
     this.options.sessions.sweepPreparations(this.now());
+    // Agents', rooms' and channels' rows first; then a few for mini apps in
+    // what is left of the page. A routed row waits for a pass that isn't full.
+    const unrouted = await this.drain(signal, limit, 'unrouted');
+    return (
+      unrouted + (await this.drain(signal, Math.min(ROUTED_PER_PASS, limit - unrouted), 'routed'))
+    );
+  }
+
+  /** Deliver up to `limit` rows of one kind, one at a time, until the pass aborts. */
+  private async drain(
+    signal: AbortSignal,
+    limit: number,
+    only: 'routed' | 'unrouted'
+  ): Promise<number> {
     let count = 0;
     for (; count < limit && !signal.aborted; count++) {
       const now = this.now();
       const row = this.options.inbox.claimNext(
         randomUUID(),
         now,
-        new Date(Date.parse(now) + 60_000).toISOString()
+        new Date(Date.parse(now) + 60_000).toISOString(),
+        only
       );
       if (!row) break;
       try {
@@ -95,7 +117,8 @@ export class ConnectorEventDeliveryService {
       } catch (error) {
         // Once marked dispatched, fail quarantines instead of retrying an
         // uncertain external effect. Before dispatch this is a bounded retry.
-        // A mini app that is off is tried again at the longest step.
+        // A mini app that is off or not listed yet is tried again at the
+        // longest step; one that was too slow takes the bounded retry.
         const off = error instanceof AppEventNotDeliveredError;
         this.options.inbox.fail(
           row.id,
@@ -219,6 +242,9 @@ export class ConnectorEventDeliveryService {
     const authorize = () =>
       !signal.aborted && stableStringify(this.current(row)) === expected && refusal() === null;
     const refused = refusal();
+    // No copy in the extension list yet (its first scan, or a failed start) is
+    // not an uninstall: the event waits. Removal ends routes through its port.
+    if (refused === 'not_ready') throw appNotThere(this.options.subscriptions.db, row, 'not_ready');
     if (refused) return this.lapse(row.subscriptionId, refused);
     if (!authorize()) {
       this.options.inbox.fail(row.id, row.leaseOwner, this.now(), 'event_authority_changed');
@@ -233,6 +259,7 @@ export class ConnectorEventDeliveryService {
       db: this.options.subscriptions.db,
       apps: apps?.events ?? NO_APPS,
       authorize,
+      signal,
       now: this.now,
     });
   }

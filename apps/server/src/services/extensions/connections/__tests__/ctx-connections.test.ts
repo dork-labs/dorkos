@@ -46,7 +46,7 @@ describe('createCtxConnections onEvent', () => {
     const handler = vi.fn();
     t.api.onEvent(handler);
     await expect(t.events.deliver('ext-b', EVENT)).resolves.toBe('delivered');
-    expect(handler).toHaveBeenCalledWith(EVENT);
+    expect(handler).toHaveBeenCalledWith(EVENT, undefined);
     await expect(t.events.deliver('ext-other', EVENT)).resolves.toBe('no_handler');
   });
 

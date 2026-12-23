@@ -81,11 +81,15 @@ export const REVERSE_BINDERS: Readonly<Record<string, ReverseBinder>> = Object.f
   // A connected app's event (one-wake §10.3). The dispatcher's gate refused a
   // ctx without `connections`; this check only keeps the binder total. The
   // real handler resolves once the child's did, so delivery is acknowledged.
+  // The registry hands the worker's signal in too: when the worker stops
+  // waiting, the child is told to cancel.
   'connections.onEvent': (dispatcher, ctx, exposeId, boundMs) => {
     if (!ctx.connections) return refusal("This extension can't receive apps' events.");
-    return ctx.connections.onEvent(async (event: ExtensionConnectionEvent) => {
-      await dispatcher.rcall(exposeId, 'onEvent', [event], boundMs);
-    });
+    return ctx.connections.onEvent(
+      async (event: ExtensionConnectionEvent, signal?: AbortSignal) => {
+        await dispatcher.rcall(exposeId, 'onEvent', [event], boundMs, signal);
+      }
+    );
   },
   // A tool (spec §8): bound through the REAL ctx.tools.handle, so the host's
   // own copy of the manifest decides (undeclared, refused, twice, after

@@ -27,8 +27,16 @@ export interface ConnectionEventForApp {
   receivedAt: string;
 }
 
-/** A mini app's handler for its routed events. */
-export type ConnectionEventHandler = (event: ConnectionEventForApp) => void | Promise<void>;
+/**
+ * A mini app's handler for its routed events. `signal` aborts when the worker
+ * stops waiting (the delivery's bound, or the end of its pass); the isolated
+ * binder uses it to cancel the child's call. The public `ctx.connections.onEvent`
+ * type names only the event, and an in-process handler may ignore the rest.
+ */
+export type ConnectionEventHandler = (
+  event: ConnectionEventForApp,
+  signal?: AbortSignal
+) => void | Promise<void>;
 
 /** What a delivery came to. */
 export type ConnectionEventDelivery = 'delivered' | 'no_handler';
@@ -37,8 +45,15 @@ export type ConnectionEventDelivery = 'delivered' | 'no_handler';
 export interface ExtensionConnectionEvents {
   /** Register `extensionId`'s handler; the returned function removes it. One handler per mini app. */
   register(extensionId: string, handler: ConnectionEventHandler): () => void;
-  /** Hand one event to `extensionId`'s handler. Rejects when the handler throws. */
-  deliver(extensionId: string, event: ConnectionEventForApp): Promise<ConnectionEventDelivery>;
+  /**
+   * Hand one event to `extensionId`'s handler, with the worker's `signal`.
+   * Rejects when the handler throws.
+   */
+  deliver(
+    extensionId: string,
+    event: ConnectionEventForApp,
+    signal?: AbortSignal
+  ): Promise<ConnectionEventDelivery>;
 }
 
 /** Build a registry. The server holds one, {@link extensionConnectionEvents}. */
@@ -51,10 +66,10 @@ export function createExtensionConnectionEvents(): ExtensionConnectionEvents {
         if (handlers.get(extensionId) === handler) handlers.delete(extensionId);
       };
     },
-    async deliver(extensionId, event) {
+    async deliver(extensionId, event, signal) {
       const handler = handlers.get(extensionId);
       if (!handler) return 'no_handler';
-      await handler(structuredClone(event));
+      await handler(structuredClone(event), signal);
       return 'delivered';
     },
   };

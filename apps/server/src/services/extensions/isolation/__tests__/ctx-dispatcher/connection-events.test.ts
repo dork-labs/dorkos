@@ -89,6 +89,18 @@ describe('CtxDispatcher connections.onEvent', () => {
     await expect(delivery).rejects.toThrow('not yet');
   });
 
+  // Purpose: when the worker stops waiting, the child is told to cancel and the delivery rejects at once.
+  it('cancels the child call when the worker stops waiting', async () => {
+    const t = withConnections();
+    t.handle({ type: 'expose', id: 1, path: 'connections.onEvent' });
+    const stop = new AbortController();
+    const delivery = t.events.deliver('ext-a', EVENT, stop.signal);
+    await vi.waitFor(() => rcallId(t.sent));
+    stop.abort();
+    await expect(delivery).rejects.toThrow('cancelled');
+    expect(t.sent).toContainEqual({ type: 'cancel', id: rcallId(t.sent) });
+  });
+
   // Purpose: once the child is gone, nothing is registered, so the event waits for a retry.
   it('leaves no handler once the child is gone', async () => {
     const t = withConnections();

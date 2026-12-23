@@ -115,6 +115,8 @@ export class ConnectorEventAppRoutes {
       if (current !== undefined) throw new ConnectorSubscriptionError('destination_unavailable');
       insert.run(item.selection.subscriptionId, extensionId, now);
       const facts = routeFactsOf(this.db, item.selection.subscriptionId);
+      // Safe inside the selection's transaction: the audit log writes to this
+      // same database connection, so its row joins as a savepoint and rolls back with it.
       if (facts) auditRouteCreated(facts);
     }
   }

@@ -3,7 +3,7 @@
  * (§10.3): routed, each automatic end with its reason, and the owner's delete.
  * An approval that lapses ends that account's routes at once. Real SQLite.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   auditEvents,
   connections,
@@ -117,6 +117,29 @@ describe('audit records for routed subscriptions', () => {
       expect(JSON.stringify(records)).not.toMatch(/PR 12 changed|Checks passed/);
     }
   );
+
+  it('keeps the event, the route and the audit trail as they were while the mini app is not listed yet', async () => {
+    const f = await fixture();
+    auditInto(f.db);
+    const handler = vi.fn();
+    f.apps.register(APP, handler);
+    f.whyRefused.mockReturnValue('not_ready');
+    const id = f.enqueue('event-one');
+    await f.worker.recover(signal());
+    expect(handler).not.toHaveBeenCalled();
+    expect(f.state(id)).toMatchObject({
+      state: 'received',
+      failureCode: 'event_app_unavailable',
+      attemptCount: 0,
+    });
+    expect(revoked(f.db, f.subscriptionId)).toBe(false);
+    expect(routeRecords(f.db)).toEqual([]);
+    f.whyRefused.mockReturnValue(null);
+    f.later(300_000);
+    await f.worker.recover(signal());
+    expect(handler).toHaveBeenCalledOnce();
+    expect(f.state(id).state).toBe('completed');
+  });
 
   it('records the owner’s delete of a routed subscription', async () => {
     const f = await fixture();

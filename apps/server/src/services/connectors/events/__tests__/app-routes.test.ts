@@ -10,15 +10,18 @@ describe('a mini app receives its routed events (§10.3)', () => {
     f.apps.register(APP, handler);
     const id = f.enqueue('event-one');
     await f.worker.recover(signal());
-    expect(handler).toHaveBeenCalledWith({
-      eventId: id,
-      service: 'github',
-      eventType: 'GITHUB_PULL_REQUEST_EVENT',
-      title: 'PR 12 changed',
-      text: 'Checks passed',
-      fields: { 'pull_request.number': 12 },
-      receivedAt: BASE,
-    });
+    expect(handler).toHaveBeenCalledWith(
+      {
+        eventId: id,
+        service: 'github',
+        eventType: 'GITHUB_PULL_REQUEST_EVENT',
+        title: 'PR 12 changed',
+        text: 'Checks passed',
+        fields: { 'pull_request.number': 12 },
+        receivedAt: BASE,
+      },
+      expect.any(AbortSignal)
+    );
     expect(f.state(id).state).toBe('completed');
     expect(f.prepareTarget).not.toHaveBeenCalled();
   });
