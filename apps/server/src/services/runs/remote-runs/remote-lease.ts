@@ -10,9 +10,10 @@
  * - **Its owner** is the computer's boot, `host:<hostId>:<bootId>`
  *   (`remoteRunOwner`), written on the run when it moves to `starting`.
  *   `lease_until` is never relied on for a remote run.
- * - **After the home restarts**, every remote run it finds live is to be
- *   counted a full length from the home's boot, whatever was saved; the home's
- *   boot recovery skips runs a computer owns (`selectForeignExpired`).
+ * - **After the home restarts**, every remote run it finds live is counted a
+ *   full length from the home's boot, whatever was saved
+ *   ({@link RemoteLeases.ensure}); the home's boot recovery skips runs a
+ *   computer owns (`selectForeignExpired`).
  *
  * What ends a lapsed run (`lost_contact`) is the lost-contact pass, which
  * reads {@link RemoteLeases.holds}.
@@ -48,16 +49,26 @@ export class RemoteLeases {
   }
 
   /**
-   * Renew the leases a status names, from when it arrived. A run this home
-   * holds no lease for is not given one.
+   * Renew the leases of runs a status shows the computer in contact about,
+   * from when it arrived. The caller names only runs this home sent.
    *
-   * @param runIds - The runs the status listed as held.
+   * @param runIds - The runs.
    * @param arrivedAt - When the status arrived, on the steady clock; now by default.
    */
   renew(runIds: readonly string[], arrivedAt: number = this.steady()): void {
-    for (const runId of runIds) {
-      if (this.ends.has(runId)) this.ends.set(runId, arrivedAt + REMOTE_RUN_LEASE_MS);
-    }
+    for (const runId of runIds) this.ends.set(runId, arrivedAt + REMOTE_RUN_LEASE_MS);
+  }
+
+  /**
+   * The home-restart rule: a live remote run this process has no lease for
+   * (the home restarted since it was sent) is leased one full length from the
+   * home's boot, never from a saved time. A run already leased keeps its lease.
+   *
+   * @param runId - The live run a computer owns.
+   * @param bootAt - When this process started, on the steady clock; its origin by default.
+   */
+  ensure(runId: string, bootAt = 0): void {
+    if (!this.ends.has(runId)) this.ends.set(runId, bootAt + REMOTE_RUN_LEASE_MS);
   }
 
   /**

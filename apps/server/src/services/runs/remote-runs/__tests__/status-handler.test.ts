@@ -62,13 +62,16 @@ const apply = (s: ReturnType<typeof status>) =>
   applyRemoteStatus({ runs: record.store, leases }, HOST, s);
 
 describe('applyRemoteStatus', () => {
-  it('renews the lease of a held run from the status, and leaves an owed one as it is', () => {
+  it('renews the lease of a run the computer holds or owes a fact for, and of no other', () => {
     const held = runOwnedBy(remoteRunOwner(HOST, BOOT));
     const owed = runOwnedBy(remoteRunOwner(HOST, BOOT));
+    const silent = runOwnedBy(remoteRunOwner(HOST, BOOT), 'started');
     clock = 400_000; // Past the first lease (390 s): only a renewal holds it now.
     apply(status([held.id], [owed.id]));
     expect(leases.holds(held.id)).toBe(true);
-    expect(leases.holds(owed.id)).toBe(false);
+    // Owed a fact: its computer is in contact about it, so it does not lapse meanwhile.
+    expect(leases.holds(owed.id)).toBe(true);
+    expect(leases.holds(silent.id)).toBe(false);
     expect(record.store.get(held.id)?.status).toBe('starting');
     expect(record.store.get(owed.id)?.status).toBe('starting');
   });

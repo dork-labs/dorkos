@@ -77,7 +77,14 @@ import { auditTrail, recordAudit } from '../services/record/audit/audit-trail.js
 import { notify } from '../services/notifications/notification-service.js';
 import { getRunRecord } from '../services/runs/index.js';
 import { remoteRunLeases } from '../services/runs/remote-runs/remote-lease.js';
-import { applyRemoteStatus } from '../services/runs/remote-runs/status-handler.js';
+import {
+  applyRemoteStatus,
+  decideEarlierBoots,
+} from '../services/runs/remote-runs/status-handler.js';
+import { endLostContact } from '../services/runs/remote-runs/lost-contact.js';
+
+/** How often the home looks for remote runs it lost contact with (well under a lease). */
+const LOST_CONTACT_PASS_MS = 30_000;
 
 /**
  * The home's own record's name, until a person renames it.
@@ -278,14 +285,26 @@ function reconcileRemoteRuns(recordId: string | null, computerId: string): void 
   const report = homeComputers.reports.latest(computerId);
   if (!record || !report || recordId === null) return;
   try {
-    applyRemoteStatus(
-      { runs: record.store, leases: remoteRunLeases },
-      hostRefOf(recordId),
-      report.runs
-    );
+    const deps = { runs: record.store, leases: remoteRunLeases };
+    applyRemoteStatus(deps, hostRefOf(recordId), report.runs);
+    decideEarlierBoots(deps, hostRefOf(recordId), report.runs);
   } catch (error) {
     // The next status reconciles again; nothing here is lost by waiting for it.
     logger.warn('[SpaceComputers] could not reconcile a computer’s runs', {
+      error: (error as Error).name,
+    });
+  }
+}
+
+/** End every remote run whose lease on the home ran out with no contact (W15, `lost-contact.ts`). */
+function endRemoteRunsOutOfContact(): void {
+  const record = getRunRecord();
+  if (!record) return;
+  try {
+    const ended = endLostContact({ runs: record.store, leases: remoteRunLeases });
+    if (ended.length > 0) logger.info('[SpaceComputers] lost contact with remote runs', { ended });
+  } catch (error) {
+    logger.warn('[SpaceComputers] could not end remote runs out of contact', {
       error: (error as Error).name,
     });
   }
@@ -344,6 +363,7 @@ export async function startSpaceComputers(input: {
     sync.reportApplied(computerId);
     reconcileRemoteRuns(ports.hostOf(computerId), computerId);
   });
+  setInterval(endRemoteRunsOutOfContact, LOST_CONTACT_PASS_MS).unref();
   readComputerPresenceFrom({
     present: (computerId) => homeComputers.present(computerId),
     lastHeardAt: (computerId) => homeComputers.presence.lastHeardAt(computerId),
