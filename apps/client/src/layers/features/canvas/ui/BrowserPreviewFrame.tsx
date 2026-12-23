@@ -1,5 +1,8 @@
 /** The frame (or the sentence that replaces it) for the browser view's current navigation. */
 import { useEffect, useState } from 'react';
+import { FileX, WifiOff } from 'lucide-react';
+import { EmptyState } from '@/layers/shared/ui';
+import { cn } from '@/layers/shared/lib';
 import type { ResolveError, ResolvedFrame } from '../model/use-resolved-frame';
 import type { classifyBrowserTarget } from '../lib/browser-url';
 
@@ -100,6 +103,16 @@ export function BrowserBody({
   }
   // A new empty page is nothing to frame, so nothing is.
   if (target.mode === 'blank') return <div data-slot="blank-page" className="flex-1" />;
+  if (resolveError?.kind === 'file-gone' || resolveError?.kind === 'unreachable') {
+    return (
+      <RoomPageProblem
+        kind={resolveError.kind}
+        title={title}
+        onReload={onReload}
+        onOpenExternally={onOpenExternally}
+      />
+    );
+  }
   if (resolveError !== null) {
     return (
       <BrowserMessage>
@@ -113,7 +126,7 @@ export function BrowserBody({
     );
   }
   if (resolved === null || frameSource === null) {
-    return <BrowserMessage>Loading…</BrowserMessage>;
+    return <OpeningLine title={title} />;
   }
 
   const external = target.mode === 'external';
@@ -251,6 +264,71 @@ function FrameBanner({
           Open in your browser
         </button>
       </span>
+    </div>
+  );
+}
+
+/** How long a page may take before "Opening…" shows, so a quick one never flashes it. */
+const OPENING_LINE_DELAY_MS = 400;
+
+/** Classes that fade a state in over 150 ms, and not at all under reduced motion. */
+const STATE_FADE = 'animate-in fade-in duration-150 ease-out motion-reduce:animate-none';
+
+/** "Opening <title>…", shown only once a page has taken a moment. */
+function OpeningLine({ title }: { title: string }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setShown(true), OPENING_LINE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!shown) return <div data-slot="opening" className="flex-1" />;
+  return (
+    <BrowserMessage>
+      <p role="status" className={STATE_FADE}>
+        Opening {title || 'page'}…
+      </p>
+    </BrowserMessage>
+  );
+}
+
+/**
+ * A page an agent put on a room's canvas that can't show: its copy is gone, or
+ * the room's route didn't answer (DOR-5748). Drawn as the shared empty state,
+ * per the canvas error-state design.
+ */
+function RoomPageProblem({
+  kind,
+  title,
+  onReload,
+  onOpenExternally,
+}: {
+  kind: 'file-gone' | 'unreachable';
+  title: string;
+  onReload: () => void;
+  onOpenExternally: () => void;
+}) {
+  const reload = { label: 'Reload', onClick: onReload };
+  return (
+    <div
+      role="status"
+      className={cn('flex min-h-0 flex-1 items-center justify-center', STATE_FADE)}
+    >
+      {kind === 'file-gone' ? (
+        <EmptyState
+          icon={FileX}
+          headline={`${title || 'This page'} isn’t in the room’s files`}
+          description="It was moved or deleted. Ask whoever shared it to share it again."
+          action={reload}
+        />
+      ) : (
+        <EmptyState
+          icon={WifiOff}
+          headline="Couldn’t open this page"
+          description="DorkOS couldn’t reach it. Check your connection, then reload."
+          action={reload}
+          secondaryAction={{ label: 'Open in your browser', onClick: onOpenExternally }}
+        />
+      )}
     </div>
   );
 }
