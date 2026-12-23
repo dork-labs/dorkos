@@ -1,10 +1,10 @@
 ---
 covers:
   - "feat(rooms): store a post's writer sources and an attachment's content hash"
+  - "feat(rooms): read a post's sources from its row; tie an attachment read to its post"
 ---
 
-### Added
+### Changed
 
-<!-- dorkos-changelog:seeded — rewrite this bullet for a human, then delete this comment. If the change needs no changelog entry, delete the whole fragment instead. See changelog/README.md#seeded-fragments. -->
-
-- Store a post's writer sources and an attachment's content hash
+- An agent that opens a file your team posted in a room no longer asks you first, as long as the file is unchanged and the message it came with was clean.
+- DorkOS now remembers where a room message's words came from after a restart, so agents that read it are judged by what it really holds.

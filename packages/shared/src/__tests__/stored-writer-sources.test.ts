@@ -38,7 +38,7 @@ describe('storedWriterSources', () => {
     expect(parseWriterSources('[]')).toEqual([]);
   });
 
-  it('keeps a host that is not a bare host by its kind alone, and a too-long set as unknown', () => {
+  it('keeps a host that is not a bare host, or a very long set, by kind alone', () => {
     const odd = { kind: 'web', host: 'example.com/path?token=zqx' } as ReadMarkSource;
     expect(JSON.parse(storedWriterSources([odd]))).toEqual([{ kind: 'web' }]);
     // Many distinct hosts fit as kinds; that set of kinds still blocks every host.

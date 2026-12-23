@@ -14,7 +14,8 @@ import { tmpdir } from 'os';
 import path from 'path';
 import { ulid } from 'ulidx';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { communityOutbox, type Db } from '@dorkos/db';
+import { communityOutbox, roomEntries, type Db } from '@dorkos/db';
+import { eq } from 'drizzle-orm';
 import type { CommunityEntry, CommunityRef } from '@dorkos/shared/community-adapter';
 import type { RoomEvent } from '@dorkos/shared/room-schemas';
 import type { AuthorRecord } from '../../services/rooms/author-registry.js';
@@ -427,5 +428,32 @@ describe('a Community removal drops the local files of a delivered post', () => 
     // The third argument is the room's audience (DOR-3243): members only.
     expect(updates).toEqual([['room_updated', { roomId }, expect.any(Function)]]);
     expect(published.filter((event) => event.type === 'revision')).toHaveLength(3);
+  });
+
+  // Purpose (spec `fewer-asks` §8.2.1): a Community change to a post's text widens what the post
+  // passes on, and never narrows it. It fails if the edit replaces the row's sources or leaves
+  // them as they were.
+  it('keeps a post’s stored sources and adds unknown when the Community changes its text', async () => {
+    const posted = postDelivered([await stage('a.txt', Buffer.from('a'))]);
+    const sources = () =>
+      db
+        .select({ value: roomEntries.writerSources })
+        .from(roomEntries)
+        .where(eq(roomEntries.id, posted.id))
+        .get()?.value;
+    db.update(roomEntries)
+      .set({ writerSources: '[{"kind":"web","host":"example.com"}]' })
+      .where(eq(roomEntries.id, posted.id))
+      .run();
+    pages.push({
+      items: [remoteNow('Edited on the Community.')],
+      nextCursor: 'c1',
+      hasMore: false,
+    });
+    await sync.sync({ ...target, ownerAuthorId: human.id }, {});
+    expect(JSON.parse(sources()!)).toEqual([
+      { kind: 'web', host: 'example.com' },
+      { kind: 'unknown' },
+    ]);
   });
 });
