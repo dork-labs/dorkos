@@ -1,24 +1,25 @@
 /**
  * What the "Trusted sources" add control sends: the person's answers, turned into an entry and
- * checked against the same shape the server holds it to (`NewTrustedSourceSchema`) before it
- * leaves the app.
+ * checked against the same shape the server holds it to (`TrustedSourceAddSchema`) before it
+ * leaves the app. An MCP server is sent as the candidate the server issued, never an endpoint.
  *
  * @module features/permissions/lib/trusted-source-form
  */
 import {
-  NewTrustedSourceSchema,
   TRUSTED_CODE_HOSTS,
-  type NewTrustedSource,
+  TrustedSourceAddSchema,
+  type TrustedSourceAdd,
 } from '@dorkos/shared/permissions';
 import {
   TRUSTED_SOURCE_BAD_FOLDER,
   TRUSTED_SOURCE_BAD_HOST,
   TRUSTED_SOURCE_BAD_PATH,
   TRUSTED_SOURCE_PICK_ACCOUNT,
+  TRUSTED_SOURCE_PICK_MCP,
 } from './trusted-sources-copy';
 
-/** The kinds a person can pick today. An MCP server is shown, but can't be picked. */
-export type PickableTrustedSourceKind = 'connection' | 'host' | 'local-path';
+/** The kinds a person can pick. */
+export type PickableTrustedSourceKind = 'connection' | 'host' | 'mcp-server' | 'local-path';
 
 /** The add control's answers. */
 export interface TrustedSourceForm {
@@ -31,6 +32,8 @@ export interface TrustedSourceForm {
   path: string;
   /** What the person typed for a folder. */
   folder: string;
+  /** The picked MCP server's candidate id, for `mcp-server`. */
+  candidate?: string | undefined;
 }
 
 /** The names a toolkit may carry into an entry, for its label. */
@@ -65,7 +68,7 @@ export function isCodeHost(typed: string): boolean {
  */
 export function trustedSourceFromForm(
   form: TrustedSourceForm
-): { entry: NewTrustedSource } | { error: string } {
+): { entry: TrustedSourceAdd } | { error: string } {
   switch (form.kind) {
     case 'connection': {
       if (!form.connection) return { error: TRUSTED_SOURCE_PICK_ACCOUNT };
@@ -82,7 +85,7 @@ export function trustedSourceFromForm(
     case 'host': {
       const host = normalizeHost(form.host);
       const path = form.path.trim().replace(/^\/+|\/+$/g, '');
-      if (!NewTrustedSourceSchema.safeParse({ kind: 'host', host }).success) {
+      if (!TrustedSourceAddSchema.safeParse({ kind: 'host', host }).success) {
         return { error: TRUSTED_SOURCE_BAD_HOST };
       }
       return checked(
@@ -90,6 +93,8 @@ export function trustedSourceFromForm(
         TRUSTED_SOURCE_BAD_PATH
       );
     }
+    case 'mcp-server':
+      return checked({ kind: 'mcp-server', candidate: form.candidate }, TRUSTED_SOURCE_PICK_MCP);
     case 'local-path':
       return checked({ kind: 'local-path', path: form.folder.trim() }, TRUSTED_SOURCE_BAD_FOLDER);
   }
@@ -99,7 +104,7 @@ export function trustedSourceFromForm(
 function checked(
   candidate: unknown,
   error: string
-): { entry: NewTrustedSource } | { error: string } {
-  const parsed = NewTrustedSourceSchema.safeParse(candidate);
+): { entry: TrustedSourceAdd } | { error: string } {
+  const parsed = TrustedSourceAddSchema.safeParse(candidate);
   return parsed.success ? { entry: parsed.data } : { error };
 }
