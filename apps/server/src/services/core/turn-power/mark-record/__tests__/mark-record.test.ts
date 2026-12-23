@@ -15,6 +15,7 @@ import { setContinuationHoldDb } from '../../continuation-hold.js';
 import { carryTurnLevel, markRunningTurnOutsider, recordTurnLevels } from '../../turn-levels.js';
 import { resetLiveOutsiderTurns } from '../../live-outsider-turns.js';
 import { markSourceFields, resetMarkRecord, setTurnMarkedSink, turnIdOf } from '../mark-record.js';
+import { noteBeatStartSources } from '../start-kind.js';
 import { noteSpinOffLaunch } from '../start-kind.js';
 import { writeTurnMarkedRow } from '../../../../record/audit/turn-marked-rows.js';
 import { resetSessionKeys } from '../../../../session/resolution/session-key-registry.js';
@@ -160,6 +161,22 @@ describe('how a turn started, and marks it inherited', () => {
     expect(markedRows().map((row) => row.markSource)).toEqual([
       { kind: 'start', startKind: 'unknown', turnId: turnIdOf(chat), effect: 'gates' },
     ]);
+  });
+
+  it('names why a heartbeat started marked, a beat from before marks were kept apart', async () => {
+    const chat = fresh();
+    noteBeatStartSources(chat, [{ kind: 'unknown', reason: 'pre-upgrade-beat-record' }]);
+    await turn(chat, { cwd: WREN, contextPlace: 'heartbeat', carriedMarks: { outsider: true } });
+    expect(markedRows().map((row) => row.markSource)).toEqual([
+      { kind: 'start', startKind: 'heartbeat', turnId: turnIdOf(chat), effect: 'gates' },
+      {
+        kind: 'unknown',
+        reason: 'pre-upgrade-beat-record',
+        turnId: turnIdOf(chat),
+        effect: 'gates',
+      },
+    ]);
+    expect(markedRows()[1]!.summary).toContain('from before DorkOS kept its mark');
   });
 
   it('names a spin-off start only from the launch the server noted, never a stranger', async () => {

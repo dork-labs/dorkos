@@ -365,6 +365,7 @@ export function conformanceSampleInputs(
     'permissions.list_owner_made': {},
     'permissions.view_outside_text': {},
     'permissions.view_agent_outside_text': { id: 'conformance-agent' },
+    'permissions.view_trusted_sources': {},
     // Valid input; each person-only door refuses the anonymous call before it runs.
     'mcp.check_global_args': { args: ['--verbose'] },
     'mcp.add_global_server': {

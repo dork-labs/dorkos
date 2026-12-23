@@ -197,6 +197,8 @@ describe("a marked beat's room raises (fewer asks §8.2.1)", () => {
     });
     expect(liveBeatTurn('beat-chat')?.ended?.raises).toEqual([raises[1]]);
     expect(marked.refused).toHaveBeenCalledTimes(1);
+    // The mark rides on the ended turn, so the beat's row and what it raised keep it.
+    expect(liveBeatTurn('beat-chat')?.marked).toBe(true);
   });
 
   it('keeps every room raise from a clean beat', async () => {
@@ -204,6 +206,13 @@ describe("a marked beat's room raises (fewer asks §8.2.1)", () => {
     registerBeatTurn('beat-chat', { agentId: 'agent-juno', beatId: 'b1', messageId: 'm1' });
     await endBeat('beat-chat', { summary: 'Checked.', raises });
     expect(liveBeatTurn('beat-chat')?.ended?.raises).toEqual(raises);
+    expect(liveBeatTurn('beat-chat')?.marked).toBe(false);
+  });
+
+  it('counts a beat as marked when nothing wired how to read its mark', async () => {
+    registerBeatTurn('beat-chat', { agentId: 'agent-juno', beatId: 'b1', messageId: 'm1' });
+    await endBeat('beat-chat', { summary: 'Checked.' });
+    expect(liveBeatTurn('beat-chat')?.marked).toBe(true);
   });
 });
 

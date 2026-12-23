@@ -14,6 +14,7 @@ import { offeredAgentToolsReader } from '../agent-tool-reach/offered-agent-tools
 import type { ServerPrincipalProof } from '../../services/core/connections-lease/index.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
 import { wirePreparedStarts } from './capability-wiring/prepared-starts.js';
+import { registerNotifyUserHold } from './capability-wiring/notify-user-hold.js';
 import { mcpCapabilityDepsOf } from './capability-wiring/mcp-capability-deps.js';
 import { wireApprovalSubjectNames } from './capability-wiring/approval-subject-names.js';
 import { routeDoorDeps } from './capability-wiring/route-door-deps.js';
@@ -213,10 +214,10 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   // made by an agent that presented an identity token (spec `agent-trust`
   // §3.1). Unattributed calls write nothing, so the no-token path is unchanged.
   //
-  // The MCP-server-management domain's deps: `capability-wiring/mcp-capability-deps.ts`.
   const mcpDeps = mcpCapabilityDepsOf(refs);
   // Every gate asks an agent's allowance through the tool's own preflight (DOR-5645).
   const allowanceReads = wireAllowanceGate(connectorAuthorization, connectorBroker, db);
+  registerNotifyUserHold(() => refs.mcpToolDeps);
   refs.capabilityRegistry = composeDorkOsCapabilityRegistry(
     {
       logger,
@@ -227,8 +228,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       },
       // The file browser's saves share the installation's one file gate (DOR-4978).
       fileDeps: { save: (input, owner) => savePersonFile(docChannelHttp.fileWrites, input, owner) },
-      // An agent's approved `change_permission` writes through the same owner
-      // Settings does (spec `agent-permissions` D9).
+      // An agent's approved `change_permission` writes as Settings does (`agent-permissions` D9).
       permissionService,
       // A permission request finds no capability behind an experiment that is off (DOR-4978).
       experimentOn,

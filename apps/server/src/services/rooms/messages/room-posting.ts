@@ -10,7 +10,7 @@ import type { DbTransaction } from '@dorkos/db';
  * @module server/services/rooms/messages/room-posting
  */
 import { postLevelFor, unknownLevelMarks } from '../../core/turn-power/turn-levels.js';
-import { mergeMarks, type TurnMarks } from '../../core/turn-power/turn-marks.js';
+import { marksOfLevel, mergeMarks, type TurnMarks } from '../../core/turn-power/turn-marks.js';
 import { directChatHoldApplies } from '../limits/direct-chat-hold.js';
 import type { RoomAttachment, RoomMoment, RoomSharedFrom } from '@dorkos/shared/room-schemas';
 import type { ForwardVia } from '@dorkos/shared/chat-messages';
@@ -260,6 +260,8 @@ export class RoomPosting {
       callerAgentVerified?: boolean;
       /** A hand-off's source, set only by the rooms capability for the seat's own post. */
       sharedFrom?: RoomSharedFrom;
+      /** Set by the server alone: a heartbeat's held raise from a beat that read outside words. */
+      carriesOutsider?: true;
     },
     postBind?: (entryId: string, tx: DbTransaction, seq: number) => void
   ): PostedEntry {
@@ -300,13 +302,18 @@ export class RoomPosting {
     const vouching = [input.callerSessionId, turn?.sessionId];
     const known = input.callerSessionId !== undefined ? postLevelFor(vouching) : undefined;
     const author = this.authors.getMany([input.authorId]).get(input.authorId);
+    const carried: TurnMarks = input.carriesOutsider ? { outsider: true } : {};
     // G2 (DOR-3088): a tool call never proves the person, so a post into a Direct chat from
     // anyone but an agent is held to the stranger's bound wherever the hold applies.
     const authorLevel: PostAuthorBound =
       room.kind === 'dm' && directChatHoldApplies(author?.kind ?? 'unknown')
         ? 'runtime-default'
-        : (known ?? { marks: unknownLevelMarks(vouching, author?.naturalKey) });
-    const { callerSessionId, callerAgentVerified, ...rest } = input;
+        : known
+          ? // A marked beat's post keeps the writer's cap and adds the mark; the writer puts the
+            // mark on the row in the insert's own transaction, as it does a relayed post's.
+            { ...known, ...mergeMarks(marksOfLevel(known), carried) }
+          : { marks: mergeMarks(unknownLevelMarks(vouching, author?.naturalKey), carried) };
+    const { callerSessionId, callerAgentVerified, carriesOutsider: _held, ...rest } = input;
     // A tool reply can beat the first stream frame and onSessionBound. Use
     // the verified chat only if it already occupies this exact seat. This
     // supplies the entry's backlink without binding the claim early.

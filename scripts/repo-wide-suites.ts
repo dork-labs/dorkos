@@ -163,6 +163,7 @@ export const REPO_WIDE_SUITES = [
   'release/__tests__/backmerge-pick.test.ts',
   'release/__tests__/backmerge.test.ts',
   'release/__tests__/git-data-files.test.ts',
+  'release/__tests__/migration-floor.test.ts',
   'release/__tests__/release-commit-cli.test.ts',
   'release/__tests__/release-commit-commit.test.ts',
   'release/__tests__/release-commit-git-data.test.ts',

@@ -11,7 +11,6 @@
  */
 import type { ChatState, ChatMessageKind, ChatMessageSender } from '@dorkos/shared/chat-messages';
 import type { HistoryMessage } from '@dorkos/shared/types';
-import type { SessionStatus } from '@dorkos/shared/session-stream';
 import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
 import { chatRefMarkdownLink } from '@dorkos/shared/session-link';
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
@@ -20,6 +19,7 @@ import type { ChatCaller } from './chat-message-service.js';
 import { ChatMessageError } from './chat-message-service.js';
 import type { ChatMessageStore } from './chat-message-store.js';
 import { yourMessagesTo, type YourMessage } from './chat-queue-standing.js';
+import type { SessionStatus } from '@dorkos/shared/session-stream';
 
 /** The default number of messages a read returns. */
 export const CHAT_READ_DEFAULT_LAST = 10;
@@ -103,6 +103,20 @@ export interface ChatReadResult {
   yourMessages?: YourMessage[];
 }
 
+/** What a reader is told about a chat with a live projector. */
+export interface LiveChatStatus {
+  /** The projector's status. */
+  status: SessionStatus;
+  /** Whether a prompt there waits on someone. */
+  needsYou: boolean;
+  /**
+   * Queued messages that have not started a turn yet. A chat whose turn ended
+   * with some still waiting is not done: they can wait hours on its background
+   * work, and a reader told "done" all that time may stop it.
+   */
+  waiting?: number;
+}
+
 /** What `chat_read` needs. */
 export interface ChatReadDeps {
   /** The store, for read cursors. */
@@ -118,7 +132,7 @@ export interface ChatReadDeps {
   /** The chat's history, stamped. */
   history: (sessionId: string) => Promise<HistoryMessage[]>;
   /** The chat's status, when a live projector holds one. */
-  status: (sessionId: string) => { status: SessionStatus; needsYou: boolean } | null;
+  status: (sessionId: string) => LiveChatStatus | null;
   /** The reason a spin-off missed its first-turn deadline, if any. */
   startupFailure?: (sessionId: string) => string | null;
   /** The chat's title and agent name. */
@@ -138,7 +152,7 @@ export interface ChatReadDeps {
  *
  * @param live - The chat's live status, or null when no live projector holds it.
  */
-export function chatStateOf(live: { status: SessionStatus; needsYou: boolean } | null): ChatState {
+export function chatStateOf(live: LiveChatStatus | null): ChatState {
   if (!live) return 'idle';
   if (live.needsYou) return 'needs-you';
   const { lifecycle, limit } = live.status;
@@ -149,6 +163,9 @@ export function chatStateOf(live: { status: SessionStatus; needsYou: boolean } |
   if (lifecycle === 'blocked') return 'needs-you';
   if (lifecycle === 'error') return 'failed';
   if (lifecycle === 'interrupted') return 'stopped';
+  // Messages still waiting will start turns of their own: the chat has work
+  // left, so it is not done, even while they wait hours on background work.
+  if ((live.waiting ?? 0) > 0) return 'running';
   return 'done';
 }
 
