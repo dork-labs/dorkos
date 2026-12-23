@@ -328,8 +328,12 @@ export interface HttpSurface {
    * run, at this method's read or write, after any caller bar and before the handler, and hands it
    * on as `context.roomCaller`. Its refusals, and the room refusals the handler throws, answer in
    * the room routes' own status, code and sentence. Never read from the input.
+   *
+   * `'after-input'` checks the input against the capability's schema first, and answers a failure
+   * as the mount's `400` before the caller is resolved: for a hand room route that parsed its
+   * query before it asked who was calling, so a request wrong both ways keeps that route's `400`.
    */
-  roomCaller?: true;
+  roomCaller?: true | 'after-input';
   /**
    * Every answer on this path, refusals included, carries `Cache-Control: no-store`: for an
    * answer about a person's own devices or sign-ins, which no browser or proxy should keep.

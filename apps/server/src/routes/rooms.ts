@@ -19,6 +19,10 @@
  * (`room-files.ts`), the canvas (`room-canvas.ts`) and following
  * (`room-follow.ts`) are their own groups, mounted at the bottom.
  *
+ * The JSON reads (the room list, threads, one room, a page of entries, where a
+ * room's agents work) are capabilities on the mount (DOR-4978,
+ * `services/rooms/doors/room-read-doors.ts`), on the same caller resolver.
+ *
  * @module routes/rooms
  */
 import { pipeline, Readable } from 'node:stream';
@@ -31,9 +35,6 @@ import {
 import {
   AddRoomMemberRequestSchema,
   CreateRoomRequestSchema,
-  ListRoomEntriesQuerySchema,
-  ListRoomsQuerySchema,
-  ListThreadsQuerySchema,
   PostThreadReplyRequestSchema,
   PostToRoomRequestSchema,
   SetAuthorHandleRequestSchema,
@@ -49,11 +50,9 @@ import {
   tryGetRoomRepoService,
   type PostedEntry,
 } from '../services/rooms/index.js';
-import { listRoomsAcrossCommunities } from '../services/communities/index.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { streamToNodeResponse } from '../http/raw-node-stream.js';
 import { problem, readJsonBody } from '@dorkos/http-kit';
-import { readQuery } from '../http/request-query.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { roomPostBound } from './room-post-bound.js';
 import { renameAuthorHandle } from '../services/rooms/handles/rename-author-handle.js';
@@ -68,30 +67,6 @@ import roomReseatRoutes from './room-reseat.js';
 import { parseOrRefuse, roomRoute, type RoomCaller } from './room-route.js';
 
 const router = new Hono<ApiEnv>();
-
-/**
- * GET / — rooms visible to the caller, each with their unread count, plus every
- * community that could not contribute to the list.
- *
- * `rooms` is this machine's own rooms and is unchanged by the community
- * registry: the port is single-identity and this list is per-caller, so an
- * agent's view has to come from the room service that knows who is asking.
- * `warnings` is the other communities' half — empty on every install today.
- * {@link listRoomsAcrossCommunities} argues the split in full.
- */
-router.get('/', (c) => {
-  const query = parseOrRefuse(c, ListRoomsQuerySchema, readQuery(c));
-  if (query instanceof Response) return query;
-  return roomRoute(c, 'GET /', async (caller) =>
-    c.json(
-      await listRoomsAcrossCommunities({
-        service: getRoomService(),
-        viewer: caller.viewer(),
-        query,
-      })
-    )
-  );
-});
 
 /**
  * POST / — open a channel or a DM.
@@ -121,36 +96,6 @@ router.post('/', (c) => {
 });
 
 /**
- * GET /threads — every thread the caller takes part in, across every room,
- * newest activity first.
- *
- * **Declared before `GET /:id`, and it has to be.** Routes match in
- * declaration order, so a `/:id` above this one would answer `/threads` with a
- * 404 for a room called "threads". A literal segment goes above its parameter.
- *
- * The only cross-room read in this file. A thread is a relation between entries
- * inside one room (ADR 260728-022013), so every other thread route is scoped to
- * `/:id` — this one exists because a sidebar cannot ask a question of a room it
- * has not been told about yet.
- */
-router.get('/threads', (c) => {
-  const query = parseOrRefuse(c, ListThreadsQuerySchema, readQuery(c));
-  if (query instanceof Response) return query;
-  return roomRoute(c, 'GET /threads', (caller) =>
-    c.json({ threads: getRoomService().listThreads(caller.viewer(), query.limit) })
-  );
-});
-
-/** GET /:id — one room with its roster. 404s unless the caller is a member. */
-router.get('/:id', (c) =>
-  roomRoute(c, 'GET /:id', (caller) => {
-    const room = getRoomService().getRoom(c.req.param('id'), caller.viewer());
-    if (!room) return problem(c, 'room_not_found', { detail: 'No such room.' });
-    return c.json(room);
-  })
-);
-
-/**
  * PATCH /:id — title, topic, archive, this room's four automatic-reply limits,
  * and — on a bridged room — the `deliverNotices` override (chats-as-channels
  * spec §6.2). `NOT_A_BRIDGED_ROOM` (409) when `deliverNotices` is sent for a
@@ -175,82 +120,6 @@ router.patch('/:id', (c) => {
   if (body instanceof Response) return body;
   return roomRoute(c, 'PATCH /:id', (caller) =>
     c.json(getRoomService().updateRoom(c.req.param('id'), caller.viewer(), body))
-  );
-});
-
-/**
- * GET /:id/sessions — which session each of this room's agents answers in.
- *
- * The mapping `specs/room-presence` §15 deliberately kept off the presence
- * signal, "waiting for a design that checks the caller's right to it". This is
- * that design, and it is two sentences long:
- *
- * - **A room you cannot see answers 404**, exactly as `GET /:id` does, so this
- *   route discloses nothing about a room that reading it would not.
- * - **Only a person may ask.** A caller that presented `X-DorkOS-Agent` is
- *   refused 403 (`PEOPLE_ONLY`). An agent enumerating its room-mates' sessions
- *   is arbitration this domain has declined; a person asking "where is that work
- *   running" is the reason the route exists.
- *
- * **A header that did not resolve is refused too — by `resolveCaller`, before
- * this handler runs.** DOR-1357 closed that hole here alone, by asking the wider
- * `presentsAgentIdentity` question in this route instead of `caller.kind`.
- * DOR-1361 moved the same question into `resolveCaller`, where every room route
- * gets it, so an unverifiable token answers 401 `AGENT_IDENTITY_UNVERIFIED`
- * before any room is looked up and this gate is back to the simple question it
- * was always asking: is the caller a person. The two spellings would be
- * indistinguishable from here now, and the simple one is the one that can still
- * fail on its own — deleting it turns the resolved-agent case red, which is what
- * a gate is for.
- *
- * **Visibility is checked first, and the order is deliberate.** `POST
- * /:id/attachments` asks the other way round, for a reason that does not apply
- * here — it refuses an agent before a byte of the upload is read. With the person gate
- * first, an agent probing a room it is not in learns 403 (this room exists) or
- * 404 (it does not) from the SAME request a person gets 404 for, which is a
- * difference in answers where there should be none. Visibility first collapses
- * both to 404 and leaves 403 for the one case that is honestly about the
- * caller: a member that is not a person.
- *
- * The body is ids and nothing else — no session content, no cwd, no status. It
- * is the minimum that makes a link, and the narrowness is the security claim.
- *
- * Declared beside `GET /:id` and BELOW it, which is safe: `/:id` matches a
- * single segment, so `/:id/sessions` cannot be swallowed by it and no existing
- * route needed reordering.
- */
-router.get('/:id/sessions', (c) =>
-  roomRoute(c, 'GET /:id/sessions', (caller) => {
-    const viewer = caller();
-    // Throws `ROOM_NOT_FOUND` for a room this caller may not see, whoever they
-    // are — see the note above on why that comes first.
-    const bindings = getRoomService().listRoomSessions(c.req.param('id'), caller.viewer());
-    if (viewer.kind !== 'human') {
-      // A 403 rather than a 404: the visibility check above already passed for
-      // whoever this resolved to, so there is nothing left to hide, and telling
-      // an agent "this is not yours to read" is more useful than pretending the
-      // route does not exist.
-      throw new RoomError('PEOPLE_ONLY', "Only a person can see where a room's work runs.");
-    }
-    return c.json({ bindings });
-  })
-);
-
-/**
- * GET /:id/entries — a page of history, oldest-first, and the thread roots it
- * points at from outside itself.
- *
- * The second half is what keeps a thread a thread across the page boundary
- * (DOR-690): a reply whose root has scrolled out of the window is a flat row
- * with nothing marking it as an answer, and a client cannot tell otherwise
- * without the root. `listEntryPage` says why the page carries them rather than
- * the reader fetching them back.
- */
-router.get('/:id/entries', (c) => {
-  const query = parseOrRefuse(c, ListRoomEntriesQuerySchema, readQuery(c));
-  if (query instanceof Response) return query;
-  return roomRoute(c, 'GET /:id/entries', (caller) =>
-    c.json(getRoomService().listEntryPage(c.req.param('id'), caller.viewer(), query))
   );
 });
 

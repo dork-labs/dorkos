@@ -3,9 +3,10 @@
  * DOR-4978): a moved room route answers every caller what its hand route did,
  * on its REST path and on `/invoke`.
  *
- * The two moved reads (`GET /api/rooms/{id}/repo/status`,
- * `GET /api/rooms/{id}/members/{authorId}/reseat-options`) are compared, caller
- * by caller, with their deleted hand routes, rebuilt here word for word on
+ * The moved reads (`GET /api/rooms/{id}/repo/status`,
+ * `GET /api/rooms/{id}/members/{authorId}/reseat-options`, and of the room reads
+ * `GET /api/rooms/{id}`, `/sessions` and `/entries`) are compared, caller by
+ * caller, with their deleted hand routes, rebuilt here word for word on
  * `roomRoute`. A write is compared with a hand route that remains, the real
  * `DELETE /api/rooms/:id/members/:authorId`, through a probe that declares the
  * same resolver at a write. Each row asserts status, code, sentence and body.
@@ -16,6 +17,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { noopLogger } from '@dorkos/shared/logger';
+import { problem } from '@dorkos/http-kit';
+import { ListRoomEntriesQuerySchema } from '@dorkos/shared/room-schemas';
 import type { Test } from '@dorkos/test-utils/supertest';
 import {
   composeRegistry,
@@ -31,10 +34,13 @@ import {
 } from '../../services/rooms/repo/room-merge-service.js';
 import { repoStatusCapability } from '../../services/rooms/repo/repo-status-capability.js';
 import { reseatCapabilities } from '../../services/rooms/reseat/reseat-capabilities.js';
+import { roomReadDoors } from '../../services/rooms/doors/room-read-doors.js';
+import { RoomError } from '../../services/rooms/index.js';
+import { readQuery } from '../../http/request-query.js';
 import { readOwnerAccount } from '../../services/core/auth/index.js';
 import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 import type { ApiEnv } from '../../http/api-chain.js';
-import { roomRoute } from '../room-route.js';
+import { parseOrRefuse, roomRoute } from '../room-route.js';
 import roomsRouter from '../rooms.js';
 import { ANA_PATH, roomAuthorInstall, type CallerKind } from './room-author-harness.js';
 
@@ -77,7 +83,7 @@ const probeDomain: CapabilityDomain = {
   ],
 };
 
-/** The two deleted hand routes, as they were (`git show a3dc5cb34d:apps/server/src/routes/…`). */
+/** The deleted hand routes, as they were (`git show a3dc5cb34d:apps/server/src/routes/…`). */
 function deletedHandRoutes(): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
   router.get('/:id/repo/status', (c) =>
@@ -96,12 +102,40 @@ function deletedHandRoutes(): Hono<ApiEnv> {
       )
     )
   );
+  // `routes/rooms.ts` before the room reads moved (DOR-4978).
+  router.get('/:id', (c) =>
+    roomRoute(c, 'GET /:id', (caller) => {
+      const room = getRoomService().getRoom(c.req.param('id'), caller.viewer());
+      if (!room) return problem(c, 'room_not_found', { detail: 'No such room.' });
+      return c.json(room);
+    })
+  );
+  router.get('/:id/sessions', (c) =>
+    roomRoute(c, 'GET /:id/sessions', (caller) => {
+      const viewer = caller();
+      const bindings = getRoomService().listRoomSessions(c.req.param('id'), caller.viewer());
+      if (viewer.kind !== 'human') {
+        throw new RoomError('PEOPLE_ONLY', "Only a person can see where a room's work runs.");
+      }
+      return c.json({ bindings });
+    })
+  );
+  router.get('/:id/entries', (c) => {
+    const query = parseOrRefuse(c, ListRoomEntriesQuerySchema, readQuery(c));
+    if (query instanceof Response) return query;
+    return roomRoute(c, 'GET /:id/entries', (caller) =>
+      c.json(getRoomService().listEntryPage(c.req.param('id'), caller.viewer(), query))
+    );
+  });
   return router;
 }
 
 function groups() {
   const domains: CapabilityDomain[] = [
-    { name: 'rooms', capabilities: [repoStatusCapability, reseatCapabilities[0]!] },
+    {
+      name: 'rooms',
+      capabilities: [repoStatusCapability, reseatCapabilities[0]!, ...roomReadDoors],
+    },
     probeDomain,
   ];
   const registry = composeRegistry(domains, {
@@ -236,6 +270,63 @@ describe('GET /api/rooms/{id}/members/{authorId}/reseat-options answers as its h
     if (row === 'agent seat') expect(doors.hand.code).toBe('person_only');
     if (row === 'unverified' || row === 'revoked agent') expect(doors.hand.status).toBe(401);
   });
+});
+
+describe('GET /api/rooms/{id} answers as its hand route did', () => {
+  it.each(ROWS.flatMap((row) => [[row, 'A'] as const, [row, 'B'] as const]))(
+    '%s on room %s',
+    async (row, room) => {
+      const id = room === 'A' ? roomA : roomB;
+      const doors = await threeDoors(
+        row,
+        'get',
+        { hand: `/api/twin/${id}`, rest: `/api/rooms/${id}` },
+        { id: 'rooms.read_room', input: { roomId: id } }
+      );
+      expect(doors.rest).toEqual(doors.hand);
+      expect(doors.invoke).toEqual(doors.hand);
+      // Ana is not on room B's roster: its own refusal, word for word.
+      if (row === 'agent seat' && room === 'B') {
+        expect([doors.hand.status, doors.hand.detail]).toEqual([404, 'No such room.']);
+      }
+    }
+  );
+});
+
+describe('GET /api/rooms/{id}/sessions answers as its hand route did', () => {
+  it.each(ROWS)('%s', async (row) => {
+    const doors = await threeDoors(
+      row,
+      'get',
+      { hand: `/api/twin/${roomA}/sessions`, rest: `/api/rooms/${roomA}/sessions` },
+      { id: 'rooms.list_agent_chats', input: { roomId: roomA } }
+    );
+    expect(doors.rest).toEqual(doors.hand);
+    expect(doors.invoke).toEqual(doors.hand);
+    if (row === 'agent seat') expect(doors.hand.status).toBe(403);
+  });
+});
+
+describe('GET /api/rooms/{id}/entries answers as its hand route did', () => {
+  // A good page, and a bad one: the hand route parsed its query before it asked who was
+  // calling, so a bad page answers 400 even to a token that does not verify ('after-input').
+  it.each(ROWS.flatMap((row) => [[row, 2] as const, [row, 0] as const]))(
+    '%s, limit %d',
+    async (row, limit) => {
+      const doors = await threeDoors(
+        row,
+        'get',
+        {
+          hand: `/api/twin/${roomA}/entries?limit=${limit}`,
+          rest: `/api/rooms/${roomA}/entries?limit=${limit}`,
+        },
+        { id: 'rooms.list_entries', input: { roomId: roomA, limit } }
+      );
+      expect(doors.rest).toEqual(doors.hand);
+      expect(doors.invoke).toEqual(doors.hand);
+      if (limit === 0) expect(doors.hand.status).toBe(400);
+    }
+  );
 });
 
 describe('a write at the room routes’ caller answers as the remaining hand route does', () => {

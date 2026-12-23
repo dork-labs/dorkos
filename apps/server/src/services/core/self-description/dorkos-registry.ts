@@ -40,6 +40,7 @@ import { agentShellDomain } from '../../connectors/agent-shell/agent-shell-capab
 import { connectorHoldDomain } from '../../connectors/execution/hold-capabilities.js';
 import { mcpDomain } from '../../mesh/mcp-capabilities.js';
 import { roomsDomain } from '../../rooms/room-capabilities.js';
+import { roomReadDoorsDomain } from '../../rooms/doors/index.js';
 import { memoryDomain } from '../../memory/memory-capabilities.js';
 import { kitDomain, kitRuns } from '../capabilities/kit/kit-capabilities.js';
 import { compactionKitTool } from '../../session/agent-compaction/compaction-capabilities.js';
@@ -381,7 +382,8 @@ export function composeDorkOsCapabilityRegistry(
   // Relay's message and connection doors, on every server: while Relay or its chat-connection
   // manager is off, each path's precheck answers the `/api` 404 first (DOR-4978).
   domains.push(...RELAY_BUS_DOMAINS);
-  if (deps.roomDeps) domains.push(roomsDomain);
+  // The room reads on their REST paths, beside the room tools (DOR-4978).
+  if (deps.roomDeps) domains.push(roomsDomain, roomReadDoorsDomain);
   if (kitRuns(deps, sessionDomain)) domains.push(sessionDomain);
   if (deps.chatMessageDeps) domains.push(chatDomainWithStops);
   if (deps.todoPromiseDeps) domains.push(todoPromisesDomain);
@@ -595,6 +597,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     claimFeedDomain,
     ...RELAY_BUS_DOMAINS,
     roomsDomain,
+    roomReadDoorsDomain,
     sessionDomain,
     chatDomainWithStops,
     todoPromisesDomain,
@@ -688,6 +691,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     relaySetupReadDeps: {} as CapabilityDeps['relaySetupReadDeps'],
     claimFeedDeps: {} as CapabilityDeps['claimFeedDeps'],
     roomDeps: {} as CapabilityDeps['roomDeps'],
+    roomListDeps: {} as CapabilityDeps['roomListDeps'],
     kit: { runner: { runs: () => true } } as unknown as CapabilityDeps['kit'],
     chatMessageDeps: {} as CapabilityDeps['chatMessageDeps'],
     todoPromiseDeps: {} as CapabilityDeps['todoPromiseDeps'],

@@ -23,6 +23,7 @@ import { logger } from '../../lib/logger.js';
 import { auditCapabilityDeps } from '../../services/record/audit/index.js';
 import { createDorkLinkLookups } from '../../services/core/links/link-lookups.js';
 import { callerViewer } from '../../services/rooms/service/room-caller-author.js';
+import { listRoomsAcrossCommunities } from '../../services/communities/index.js';
 import { sessionExists } from '../../services/session/launch/session-exists.js';
 import { kitDepsFor } from './capability-wiring/kit-wiring.js';
 import * as heartbeats from '../../services/heartbeats/index.js';
@@ -313,6 +314,11 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // rules, one cascade guard, one budget, one merge queue, whichever surface
       // reaches them.
       roomDeps: { rooms: roomService, merges: roomMerges, repos: roomRepos },
+      // `GET /api/rooms` on the mount: this computer's rooms and every other community's half.
+      roomListDeps: {
+        list: (viewer, query) =>
+          listRoomsAcrossCommunities({ service: roomService, viewer, query }),
+      },
       // How a saved note learns which room it was written in (DOR-632), derived for the
       // CALLING session so a model cannot name its own provenance.
       memoryDeps: { roomLabelForSession: (id: string) => roomService.roomLabelForSession(id) },

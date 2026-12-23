@@ -5,7 +5,9 @@
  * make, and merging an agent's work.
  *
  * Mounted by `routes/rooms.ts`, so every path here starts at the room. Every
- * route asks who is calling first, through {@link roomRoute}.
+ * route asks who is calling first, through {@link roomRoute}. Listing a folder
+ * and reading one file as text are `rooms.list_files` and `rooms.read_file` on
+ * the capability mount (DOR-4978, `services/rooms/doors/room-file-read-doors.ts`).
  *
  * @module routes/room-files
  */
@@ -21,7 +23,6 @@ import {
   RoomFileFromAttachmentRequestSchema,
   RoomFileMoveRequestSchema,
   RoomFileSaveRequestSchema,
-  RoomFilesQuerySchema,
   RoomFileUploadFieldsSchema,
   type RoomFileConflict,
 } from '@dorkos/shared/room-files';
@@ -93,75 +94,6 @@ router.post('/:id/repo', (c) =>
     }
     announceFilesSetUp(getRoomService(), roomId, person.displayName);
     return c.json({ repo: result.repo }, 201);
-  })
-);
-
-/**
- * GET /:id/files — one directory of this room's own files (spec
- * `project-rooms` §3.9).
- *
- * **Gated exactly as reading the room's history is.** The membership check is
- * `RoomService.assertCanReadFiles`, which is `read_room_history`'s own gate, so
- * a caller who is not on the roster gets the `ROOM_NOT_FOUND` a room that does
- * not exist gets — a room id is never a capability. **A member AGENT may read**,
- * for the same reason it may read history: a room's files are what its members
- * are working on together. A caller presenting a token this machine cannot
- * verify is refused 401 by `resolveCaller` before this handler runs.
- *
- * **The order of the two refusals is the disclosure control.** Membership is
- * asked first and answers 404; only then is "does this room have files" asked,
- * which answers 409 `ROOM_HAS_NO_REPO`. Asking the second one first would let
- * somebody holding a room id learn which rooms are project rooms.
- *
- * Serves `main`'s COMMIT, never the checkout on disk, so a half-written edit or
- * a dirty tree is not something a reader can see; `commit` says which snapshot
- * this is. A symlink is listed as a link and never followed.
- */
-router.get('/:id/files', (c) =>
-  roomRoute(c, 'GET /:id/files', async (caller) => {
-    // **Who is asking comes before what they asked for**, and the order is
-    // load-bearing rather than tidy: the TSDoc above promises that an
-    // unverifiable agent token is refused 401 before anything else happens,
-    // and with the query parsed first a malformed query answered 400 to a
-    // caller this machine had already decided it could not identify.
-    // Measured, and the doc was the thing that was wrong.
-    const viewer = caller();
-    const query = parseOrRefuse(c, RoomFilesQuerySchema, readQuery(c));
-    if (query instanceof Response) return query;
-    getRoomService().assertCanReadFiles(c.req.param('id'), caller.viewer());
-    return c.json(await getRoomFilesService().list(c.req.param('id'), query.path));
-  })
-);
-
-/**
- * GET /:id/files/content — one file out of this room's `main`.
- *
- * **A query parameter rather than a path suffix**, which is the shape
- * `GET /api/files/content?cwd=&path=` already uses for a session's files. A
- * repo path holds slashes, and a path SEGMENT would mean encoding them on the
- * way out and decoding them on the way in — one more place for the two ends to
- * disagree about what a filename is. A query value carries them literally.
- * (Spec §3.10 sketches the P3 write as `PUT /:id/files/<path>`; it should take
- * this shape instead, so read and write name a file the same way.)
- *
- * Gated identically to `GET /:id/files`. Three honest answers rather than one:
- * the text, `binary` for a file with a `NUL` in it — whose bytes are never
- * decoded into a string — or `too-large` against
- * `config.rooms.repo.maxFileBytes`, checked against the size git already knows
- * so an enormous file costs nothing to refuse. A directory, a symlink and a
- * submodule are each refused 400 `ROOM_FILE_NOT_READABLE`.
- *
- * Declared after `GET /:id/files`, which is safe: `/:id` and the literal
- * `files` match a segment at a time, so the two paths cannot collide.
- */
-router.get('/:id/files/content', (c) =>
-  roomRoute(c, 'GET /:id/files/content', async (caller) => {
-    // Caller first, for the reason `GET /:id/files` above writes down.
-    const viewer = caller();
-    const query = parseOrRefuse(c, RoomFileContentQuerySchema, readQuery(c));
-    if (query instanceof Response) return query;
-    getRoomService().assertCanReadFiles(c.req.param('id'), caller.viewer());
-    return c.json(await getRoomFilesService().read(c.req.param('id'), query.path));
   })
 );
 

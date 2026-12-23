@@ -1,6 +1,9 @@
 /**
- * The HTTP half of a room's shared canvas — six thin handlers over
- * {@link RoomCanvasService} (spec `room-canvas` §4).
+ * The HTTP half of a room's shared canvas — thin handlers over
+ * {@link RoomCanvasService} (spec `room-canvas` §4). Its three JSON reads (the
+ * list, one document, a worktree diff's two copies) are `rooms.list_canvas`,
+ * `rooms.read_canvas_document` and `rooms.read_canvas_diff` on the capability
+ * mount (DOR-4978, `services/rooms/doors/room-canvas-read-doors.ts`).
  *
  * **Mounted under the rooms router**, so `:id` is the room and every route here
  * inherits the caller resolution the rest of that file describes: an agent
@@ -42,12 +45,12 @@ import {
   RoomError,
   tryGetRoomRepoService,
 } from '../services/rooms/index.js';
-import { canvasSourcePath } from '../services/canvas/index.js';
 import {
-  readCanvasDiffReview,
+  REVIEWING_IS_A_PERSONS,
   writeCanvasDiffReview,
   type CanvasDiffReviewDeps,
 } from '../services/rooms/canvas/canvas-diff-review.js';
+import { canvasDiffReviewDeps } from '../services/rooms/canvas/read-room-canvas.js';
 import {
   findRoomCanvasMedia,
   roomPageHeaders,
@@ -86,19 +89,6 @@ function roomOf(c: Context<ApiEnv>): string {
 const VIEWING_IS_A_PERSONS =
   'can say what they are looking at. An agent’s face appears on a document because its turn read ' +
   'that document, not because it said so.';
-
-/**
- * What an agent is told when it reaches for the review of a worktree diff.
- *
- * **The review reads and writes somebody ELSE's working copy**, which is the one
- * thing this domain has never let an agent do: `read_canvas` hands an agent the
- * contents of a tree only when it is that agent's own (spec `room-canvas` §8.1),
- * and a reject here would leave a colleague's checkout dirty — the exact state
- * that then refuses that colleague's own merge. So it is the person's, on the
- * same instrument `PUT /:id/files/content` already uses.
- */
-const REVIEWING_IS_A_PERSONS =
-  'can review somebody else’s working copy. Merge your own work instead, or ask them to change it.';
 
 /**
  * Refuse anybody who may not act on this room's canvas, BEFORE a single row is
@@ -148,14 +138,6 @@ function requireCanvasAccess(
   }
   return callerId;
 }
-
-/** GET / — everything on this room's canvas, pinned first then most recent. */
-router.get('/', (c) =>
-  roomRoute(c, 'GET /:id/canvas', (caller) => {
-    requireCanvasAccess(c, caller);
-    return c.json({ documents: getRoomService().canvas.list(roomOf(c)) });
-  })
-);
 
 /**
  * GET /media/:file — a picture, PDF or other media file an agent put on this
@@ -230,18 +212,6 @@ router.get('/media/:file', (c) =>
       logger.error('[rooms] canvas media stream failed', { err, file: media.filePath })
     );
     return c.body(Readable.toWeb(stream) as ReadableStream<Uint8Array>, status, headers);
-  })
-);
-
-/** GET /:documentId — one document, content included. */
-router.get('/:documentId', (c) =>
-  roomRoute(c, 'GET /:id/canvas/:documentId', (caller) => {
-    requireCanvasAccess(c, caller);
-    const document = getRoomService().canvas.get(roomOf(c), c.req.param('documentId'));
-    if (!document) {
-      return problem(c, 'not_found', { detail: 'No such document on this room’s canvas.' });
-    }
-    return c.json(document);
   })
 );
 
@@ -390,7 +360,7 @@ router.post('/:documentId/editing', (c) => {
 });
 
 /**
- * The seams the review reads and writes through, resolved per call.
+ * The seams the review writes through, resolved per call.
  *
  * Late rather than captured, for the reason every other late resolution in this
  * domain gives: the repo and files services are registered further into boot
@@ -399,63 +369,12 @@ router.post('/:documentId/editing', (c) => {
  * there is nothing to review.
  */
 function reviewDeps(): CanvasDiffReviewDeps {
-  return {
-    // **What the table holds, not what the review wants.** The "this is not a
-    // review" refusal belongs with the rule, in the module that owns it —
-    // filtering here instead made that refusal unreachable and answered a
-    // markdown document as a missing one.
-    document: (roomId, documentId) => {
-      const document = getRoomService().canvas.get(roomId, documentId);
-      if (!document) return null;
-      return {
-        contentType: document.content.type,
-        sourcePath: canvasSourcePath(document.content) ?? '',
-      };
-    },
-    resolvedTree: (roomId, documentId) =>
-      getRoomService().canvas.resolvedTreeOf(roomId, documentId),
+  return canvasDiffReviewDeps({
+    rooms: getRoomService(),
+    files: getRoomFilesService,
     worktreesPath: (roomId) => tryGetRoomRepoService()?.worktreesPathFor(roomId) ?? null,
-    mainCopy: async (roomId, sourcePath) => {
-      try {
-        const file = await getRoomFilesService().read(roomId, sourcePath);
-        return file.body.kind === 'text' ? file.body.text : null;
-      } catch {
-        // `main` does not have this file, which is the ordinary case for work
-        // that ADDS one. The caller draws it against an empty base.
-        return null;
-      }
-    },
-  };
+  });
 }
-
-/**
- * GET /:documentId/diff — the two copies of the file behind a worktree diff
- * (spec `canvas-agent-seat` §8).
- *
- * The room's own copy and the member's, so the review can be drawn. **Not the
- * ordinary file API**, and the module doc of `canvas-diff-review.ts` says why:
- * a working copy lives under the DorkOS data directory, which the raw file
- * surfaces are deliberately confined out of. Nothing here takes a directory or
- * a path — both come off the document's own row.
- *
- * **A person's, both ways.** It hands back the contents of somebody ELSE's
- * working copy, which `read_canvas` refuses an agent by design (spec
- * `room-canvas` §8.1) — so an agent is refused 403 `PEOPLE_ONLY` here too,
- * after the membership check.
- *
- * **The gate is PERSONHOOD, not ownership**, exactly as it is on the file-write
- * route this borrows from: any member who is a person may read the review and
- * send a hunk back, and only the install's owner may MERGE (`POST
- * /:id/repo/merge`, 403 `OPERATOR_ONLY`). Spec §8 frames the flow as the
- * operator's because on a single-person install they are the same caller; on one
- * with login on they are not, and this is the line.
- */
-router.get('/:documentId/diff', (c) =>
-  roomRoute(c, 'GET /:id/canvas/:documentId/diff', async (caller) => {
-    requireCanvasAccess(c, caller, { personOnly: REVIEWING_IS_A_PERSONS });
-    return c.json(await readCanvasDiffReview(reviewDeps(), roomOf(c), c.req.param('documentId')));
-  })
-);
 
 /**
  * PUT /:documentId/diff — put a reviewed file back in the member's working copy.
