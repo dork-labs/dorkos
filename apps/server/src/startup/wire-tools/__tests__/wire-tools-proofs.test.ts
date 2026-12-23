@@ -81,7 +81,7 @@ let runId: string;
 
 /** A tool that records its run, under the gate id the wire table files it by. */
 const tool = (
-  id: string,
+  id: `${string}.${string}`,
   toolName: string,
   tier: 'observe' | 'act' | 'destructive',
   area: 'settings' | 'packages' | null = null
@@ -362,16 +362,16 @@ describe('a repeat of a held call (D2)', () => {
     new HubComputerConnection({
       socket: wire.hub,
       computer: { computerId: 'box-made-up', computerKey: pinnableKey(computerKey), hostId },
-      signer: { sign: (data) => sign(null, data, hubKey), origin: ORIGIN },
+      signer: { sign: (data: Uint8Array) => sign(null, data, hubKey), origin: ORIGIN },
       home,
       role: 'agent-computer',
       agentComputers: () => true,
       calls: {
         features,
-        serve: (call, signal, caller) =>
+        serve: (call: unknown, signal: AbortSignal, caller: unknown) =>
           tools.serve(call as WireToolsCall, signal, caller as never),
       },
-      onOpen: (opened) => home.registry.proved(opened),
+      onOpen: (opened: Parameters<typeof home.registry.proved>[0]) => home.registry.proved(opened),
     } as never);
     const raw = rawComputerOn(wire.computer, [...SESSION_RELAY_FEATURES, ...features], {
       computerId: 'box-made-up',
