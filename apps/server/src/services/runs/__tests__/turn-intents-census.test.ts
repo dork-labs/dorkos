@@ -26,17 +26,11 @@ const DIRECT =
 const SKIPPED = /(^|\/)(__tests__|services\/runtimes)\/|\.(test|spec)\.ts$/u;
 
 /**
- * Space-side callers W9 moves onto the space face. Each entry may only fall.
- * `stop` exists today; `answer`, `stop(runId, by, backgroundWorkId)` and
- * `commandIntent` on the start request are W9's to add (spec §17.1 items 1 and 4).
+ * Space-side callers still to move onto the space face. Empty since W9 part 2
+ * (DOR-5296): every stop, answer and command intent goes through the port.
+ * Never add an entry: a new caller goes through the port instead.
  */
-const TO_MOVE: Record<string, number> = {
-  // The web Stop's and a linked Mac's approval's runtime fallbacks, before
-  // start-up wires the port's stop and answer in.
-  'services/core/session-relay/live-deps.ts': 2,
-  // A chat message's stop, before start-up wires the port's stop in.
-  'services/conversations/chat-messages/sending/recorded-stop.ts': 1,
-};
+const TO_MOVE: Record<string, number> = {};
 
 /**
  * The space face's own fallbacks: a chat's stop and answer ask the caller's
