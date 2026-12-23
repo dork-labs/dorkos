@@ -10,10 +10,14 @@
  * unrecorded, which holds (condition 2). A row from before this kept the kind alone, which parses
  * and blocks everything but C's own connector, since no trusted entry matches a bare kind.
  *
- * @module services/conversations/chat-messages/sending/carried-source-store
+ * The same form is what a room post keeps of its writer chats' sources (`room_entries.writer_sources`,
+ * spec `fewer-asks` §8.2.1), where an empty list is a known clean post and anything that does not
+ * read back is unknown.
+ *
+ * @module shared/stored-mark-sources
  */
 import { z } from 'zod';
-import type { ReadMarkSource } from '@dorkos/shared/computer-records';
+import type { ReadMarkSource } from './mark-source.js';
 
 /** The most sources one row stores; a sender past it stores the kinds alone, then none. */
 const MAX_CARRIED_SOURCES = 64;
@@ -83,7 +87,9 @@ function storedForm(source: ReadMarkSource): Record<string, unknown> {
       return {
         kind: source.kind,
         ...(source.place ? { place: source.place } : {}),
-        ...(source.path ? { path: source.path } : {}),
+        // A room attachment's path decides nothing (no trusted entry covers one), and kept it would
+        // let a later read take it for a fresh read of that file.
+        ...(source.path && source.place !== 'room-attachments' ? { path: source.path } : {}),
       };
     default:
       return { kind: source.kind };
@@ -134,4 +140,70 @@ export function parseStoredSources(stored: unknown): readonly ReadMarkSource[] |
     sources.push(parsed.data as ReadMarkSource);
   }
   return sources;
+}
+
+/** The longest a room post's stored sources may be; past it the post stores an unknown source. */
+const MAX_WRITER_SOURCES_CHARS = 16_384;
+
+/** A source nobody could name. */
+const UNKNOWN: ReadMarkSource = Object.freeze({ kind: 'unknown' });
+
+/** What a room post stores when its writers' sources are unknown: one unknown source. */
+export const UNKNOWN_WRITER_SOURCES = '[{"kind":"unknown"}]';
+
+/** What a room post from outside the team stores: the room's stranger source. */
+export const STRANGER_WRITER_SOURCES = '[{"kind":"room"}]';
+
+/**
+ * A room post's writer sources as its row stores them (`room_entries.writer_sources`): `'[]'` for
+ * a known clean post, the stored list, or {@link UNKNOWN_WRITER_SOURCES} when they don't fit.
+ *
+ * @param sources - Where the words of the chats that wrote the post came from.
+ */
+export function storedWriterSources(sources: readonly ReadMarkSource[]): string {
+  if (sources.length === 0) return '[]';
+  const stored = storedSources(sources);
+  const text = stored === undefined ? undefined : JSON.stringify(stored);
+  return text !== undefined && text.length <= MAX_WRITER_SOURCES_CHARS
+    ? text
+    : UNKNOWN_WRITER_SOURCES;
+}
+
+/**
+ * A room post's stored writer sources read back: `[]` for a known clean post, the list, or
+ * `undefined` when they can't be read (NULL, too long, not JSON, or any entry that doesn't parse),
+ * which a reader counts as an unknown source.
+ *
+ * @param stored - The row's `writer_sources`.
+ */
+export function parseWriterSources(
+  stored: string | null | undefined
+): readonly ReadMarkSource[] | undefined {
+  if (typeof stored !== 'string' || stored.length > MAX_WRITER_SOURCES_CHARS) return undefined;
+  let value: unknown;
+  try {
+    value = JSON.parse(stored);
+  } catch {
+    return undefined;
+  }
+  if (Array.isArray(value) && value.length === 0) return [];
+  return parseStoredSources(value);
+}
+
+/**
+ * What a room post stores after its text or files change: the union of what it held and the
+ * editing turn's sources, never a replacement. An edit whose sources nobody knows, or a post whose
+ * old sources don't read back, adds an unknown source.
+ *
+ * @param old - The row's `writer_sources` before the edit.
+ * @param editing - Where the editing turn's words came from, or `undefined` when nobody knows.
+ */
+export function editedWriterSources(
+  old: string | null | undefined,
+  editing: readonly ReadMarkSource[] | undefined
+): string {
+  return storedWriterSources([
+    ...(parseWriterSources(old) ?? [UNKNOWN]),
+    ...(editing ?? [UNKNOWN]),
+  ]);
 }

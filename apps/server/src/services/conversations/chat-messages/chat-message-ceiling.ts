@@ -37,7 +37,7 @@ import {
 import type { CarriedHoldRead, ReadMarkSource } from '@dorkos/shared/computer-records';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import type { TurnOrigin } from '../../session/origin/turn-origin.js';
-import { parseStoredSources, storedSources } from './sending/carried-source-store.js';
+import { parseStoredSources, storedSources } from '@dorkos/shared/stored-mark-sources';
 
 /** What a row stores when its sender's turn carried no teammate's chain. */
 const NO_BOUND = 'none';
@@ -45,7 +45,7 @@ const NO_BOUND = 'none';
 /**
  * The bound a row stores beside its teammate's chain when its sender's turn held a network hold.
  * It names the sources the sending chat ever read when they were recorded (spec `fewer-asks` §8.2,
- * condition 1), as trust matches them (`carried-source-store.ts`), never what was read.
+ * condition 1), as trust matches them (`@dorkos/shared/stored-mark-sources`), never what was read.
  */
 const CARRIED_HOLD = { carriedOutsider: true } as const;
 
