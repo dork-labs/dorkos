@@ -394,5 +394,48 @@ echo '*/commits/*' >"$tmp/fx/broken"
 run
 check 'GitHub unreadable at the commit fallback: exit 2' 2 "$rc"
 
+# A failed tick's window is covered by the next good one (Dec 23, DorkOS Code): the
+# wrapper passes SINCE, the last tick that read GitHub. Tick N (T0 - 1 h) failed; a
+# head pushed 90 min before T0 fell in N's window, not in T0's own.
+since() { out=$(FX=$tmp/fx GH=$tmp/gh NOW=$T0 SINCE="$1" RECHECK_SEC=0 MERGEABLE_WAIT=0 bash "$alarm" "$REPO" 2>&1); rc=$?; }
+reset
+ran '[]'
+pushed_at 90
+since "$(at 120)"
+check 'tick N failed, a head pushed in its window: tick N+1 with SINCE names it' \
+  '1|never ran: #12 at aaaaaaa has no run of pr-gates, not-held, release-window' "$rc|$out"
+
+reset
+ran '[]'
+pushed_at 90
+since "$(at 60)"
+check 'the tick before was good (SINCE an hour ago): its window is not judged twice' '0|' "$rc|$out"
+
+reset
+ran '[]'
+pushed_at 90
+since 'not-a-time'
+check 'a malformed SINCE changes nothing' '0|' "$rc|$out"
+
+reset
+ran '[]'
+pushed_at 2000
+since "$(at 3000)"
+check 'SINCE reaches back a day at most' '0|' "$rc|$out"
+
+# A PR not updated since the last window began is not read (Dec 23).
+reset
+ran '[]'
+echo "[{\"number\": 12, \"updated_at\": \"$(at 300)\", \"head\": {\"repo\": {\"full_name\": \"$REPO\"}}}]" >"$tmp/fx/pulls.json"
+run
+check 'a PR not updated since the last window began is not read at all' '0|' "$rc|$out"
+
+reset
+ran '[]'
+echo "[{\"number\": 12, \"updated_at\": \"$(at 100)\", \"head\": {\"repo\": {\"full_name\": \"$REPO\"}}}]" >"$tmp/fx/pulls.json"
+run
+check 'a PR updated inside the last window is read' \
+  '1|never ran: #12 at aaaaaaa has no run of pr-gates, not-held, release-window' "$rc|$out"
+
 echo "gate-start-alarm fixtures: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

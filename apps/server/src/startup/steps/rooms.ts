@@ -28,7 +28,6 @@ import {
   setRoomRepoService,
   setRoomFilesService,
   setRoomFileEditor,
-  setRoomWorktreeManager,
   setRoomMergeService,
 } from '../../services/rooms/index.js';
 import { finishTargetedTurnsAtRunEnd } from '../../services/rooms/canvas/targeted-turn-end.js';
@@ -71,10 +70,9 @@ import {
 import { readOwnerAccount } from '../../services/core/auth/index.js';
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import path from 'path';
-import { wireAgentHomes } from '../agent-facts.js';
-import { setAgentSessionSources, continueActivity } from '../../services/session/index.js';
+import { wireRoomTurnSources } from '../compose/space.js';
+import { continueActivity } from '../../services/session/index.js';
 import { runBootSessionReconcile } from '../../services/session/catalog/boot-session-reconcile.js';
-import { roomWorktreesOfAgent } from '../../services/runtimes/claude-code/migrate-room-transcripts.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { wireTeammateSpend } from '../../services/communities/remote/wake/teammate-spend-wiring.js';
 import {
@@ -445,28 +443,8 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
     // only reads leaves no mark on any timestamp.
     busyAgentPaths: () => roomService.listBusyAgentPaths(),
   });
-  // Every room turn in a room with files is granted its agent's copy through
-  // this manager before its context is built (`room-turn-place.ts`, spec
-  // `agent-home-desk` §5.1).
-  setRoomWorktreeManager(roomWorktrees);
-  // Which folders are agent homes, which agent a chat is, and every agent's
-  // facts, off the live registry (spec `agent-home-desk` §3.1,
-  // `computer-side-starts-alone` §5.3).
-  wireAgentHomes(refs, db, dorkHome);
-  // Where else an agent's conversations are: session storage is derived per
-  // working directory (ADR-0310), and room turns stood in their agent's copy of
-  // the room's files until spec `agent-home-desk` moved them home. Claude Code's
-  // transcripts are moved home at startup (below); Codex lists by the folder a
-  // thread was first seen in and OpenCode cannot move a session, so the folders
-  // those turns stood in stay scanned — a FROZEN list, read once at startup and
-  // never grown, because no turn stands in a room's copy any more (§8.1).
-  refs.frozenWorktrees = [];
-  setAgentSessionSources({
-    extraDirs: (agentPath) =>
-      Promise.resolve(roomWorktreesOfAgent(refs.frozenWorktrees, agentPath)),
-    boundSessionIds: (agentPath) =>
-      Promise.resolve(runtimeRegistry.listSessionIdsForAgentPath(agentPath)),
-  });
+  // The manager, the agent homes and facts, and where else an agent's chats are (`space.ts`).
+  wireRoomTurnSources(refs, { db, dorkHome, roomWorktrees });
   // The only path work takes back into a room's `main` (spec §3.6). It writes
   // in `repo/` and nowhere else — an agent's own working copy has exactly one
   // writer and it is that agent — and it announces every merge through

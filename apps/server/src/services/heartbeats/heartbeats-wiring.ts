@@ -67,7 +67,9 @@ import {
   createHealthGatherer,
   createSchedulesGatherer,
   createWorkspaceGatherer,
+  createWatchItemsGatherer,
   type GathererRegistry,
+  type WatchItemsPort,
   type OwnRun,
 } from './gatherers/index.js';
 
@@ -83,6 +85,8 @@ export interface HeartbeatsWiringDeps extends DeliveryDeps {
   todoPromises: TodoPromiseService;
   /** The turn port's space face a beat starts its turn through; `undefined` before startup wired it. */
   turnPort: () => SpaceTurnPort | undefined;
+  /** The run record's kept watch fires a beat reads (one-wake §10.4 gap 4); `undefined` before startup. */
+  watchItems?: () => WatchItemsPort | undefined;
   /** How a beat's mark is read and a refusal it causes recorded, for its room raises. */
   turnMarks: Pick<MarkedRaisePort, 'readOutsideWords' | 'refused' | 'beatStartSources'>;
 }
@@ -136,14 +140,17 @@ function ownRunReader(db: Db) {
  * @param db - The database.
  * @param to-dos - The to-do service.
  * @param openWork - Lanes and chat activity, for open work gone quiet (DOR-3674).
+ * @param watchItems - The run record's kept watch fires.
  */
 function gatherersFor(
   db: Db,
   todoPromises: TodoPromiseService,
-  openWork: OpenWorkReader
+  openWork: OpenWorkReader,
+  watchItems: () => WatchItemsPort | undefined
 ): GathererRegistry {
   return {
     addressed: createAddressedGatherer(db),
+    watches: createWatchItemsGatherer(watchItems),
     todos: createTodosGatherer(todoPromises, openWork),
     schedules: createSchedulesGatherer(ownRunReader(db)),
     health: createHealthGatherer(db),
@@ -226,6 +233,7 @@ export function startHeartbeats(deps: HeartbeatsWiringDeps): HeartbeatsHandle {
     enabled,
   });
   const openWork = createOpenWorkReader(db, { runs: port });
+  const watchItems = deps.watchItems ?? (() => undefined);
   // "Nothing is running" (DOR-3675): one notice in the team room when no chat has run for 30 min
   // while work is open. It reads the same activity and lanes the beats do.
   const idleAlert = createIdleAlert({
@@ -243,7 +251,10 @@ export function startHeartbeats(deps: HeartbeatsWiringDeps): HeartbeatsHandle {
     // An agent a person paused (spec `audit-trail` PR5) never beats.
     isPaused: (agentId) => agentPause()?.pausedAgent(agentId) !== undefined,
     hoursFor: () => hours(),
-    gatherers: gatherersFor(db, deps.todoPromises, openWork.reader),
+    gatherers: gatherersFor(db, deps.todoPromises, openWork.reader, watchItems),
+    readKeptFire: (fireId, runId) => watchItems()?.readKeptFire(fireId, runId) ?? false,
+    // Unreadable, nothing the prompt carried is taken as still kept: stale words never go.
+    stillKept: (fireIds) => watchItems()?.stillKept(fireIds) ?? new Set(),
     todoPromises: deps.todoPromises,
     launcher: createBeatTurnLauncher(deps.turnPort, deps.turnMarks.beatStartSources),
     outbox,

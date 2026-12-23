@@ -165,12 +165,12 @@ report: daily
 - Report shape: finished, in progress, at risk, needed. One line each.
 ```
 
-| Setting  | Values                                                                 | When left out                 |
-| -------- | ---------------------------------------------------------------------- | ----------------------------- |
-| `wake`   | `timed`, `events` or `off`                                             | `events`                      |
-| `watch`  | Any of `addressed`, `todos`, `schedules`, `health`, `workspace`        | Everything except `workspace` |
-| `report` | `daily`, `weekly` or `off`                                             | `daily`                       |
-| `sweep`  | How often, at most, to take a full look around in working hours (`4h`) | Never                         |
+| Setting  | Values                                                                                            | When left out                 |
+| -------- | ------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `wake`   | `timed`, `events` or `off`                                                                        | `events`                      |
+| `watch`  | Any of `addressed`, `watches`, `todos`, `schedules`, `health`, `workspace`. `watches` always runs | Everything except `workspace` |
+| `report` | `daily`, `weekly` or `off`                                                                        | `daily`                       |
+| `sweep`  | How often, at most, to take a full look around in working hours (`4h`)                            | Never                         |
 
 Edits apply on the agent's next beat. If the settings at the top stop making sense, the last good
 ones stay in force and the **Heartbeat** page says what is wrong.

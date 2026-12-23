@@ -282,7 +282,7 @@ describe("the chat a marked turn's note was checked against", () => {
         sessionId: 'chat-juno',
         identity: { agentPath: AGENT },
       });
-      const { binding } = await subjectOfCall(notify, all(latest) as never, call);
+      const { binding } = await subjectOfCall(notify, all(latest) as never, call, {} as never);
       return hashApprovalInput(approvalBindingInput(gateViewOf(notify), call, undefined, binding));
     };
     // The card's call and its retry, both against the group: one approval fits both.

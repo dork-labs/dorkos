@@ -251,7 +251,7 @@ describe('a quiet beat', () => {
     await runner().wake(juno.id, { wake: 'event:test' });
     expect(launches).toHaveLength(0);
     expect(rows('heartbeat.beat')).toHaveLength(1);
-    expect(rows('heartbeat.beat')[0]!.summary).toBe('Checked 4 things. Nothing new.');
+    expect(rows('heartbeat.beat')[0]!.summary).toBe('Checked 5 things. Nothing new.');
     expect(beats()).toMatchObject([{ outcome: 'quiet', kind: 'pulse' }]);
   });
 });

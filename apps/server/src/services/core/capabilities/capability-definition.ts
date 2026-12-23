@@ -320,7 +320,8 @@ export interface CapabilityDefinition<
    */
   describeApprovalSubject?: (
     deps: CapabilityDeps,
-    input: z.infer<In>
+    input: z.infer<In>,
+    context: CapabilityInvocationContext
   ) => Promise<{ label: string; id: string; place?: string } | undefined>;
   /**
    * Describe the change this call would make, from the state it would change,
