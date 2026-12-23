@@ -300,9 +300,11 @@ describe('roomCanvasSources: documents from outside, and what it cannot judge', 
         get: (target, key, receiver) =>
           key === 'canvas' ? { resolvedTreeOf: () => tree } : Reflect.get(target, key, receiver),
       });
-    expect(sourcesOf(inTree(scratch), { type: 'file', sourcePath: 'notes.md' })).toEqual([
-      expect.objectContaining({ kind: 'file-place', place: 'temp' }),
-    ]);
+    for (const sourcePath of ['notes.md', '~notes.md']) {
+      expect(sourcesOf(inTree(scratch), { type: 'file', sourcePath }), sourcePath).toEqual([
+        expect.objectContaining({ kind: 'file-place', place: 'temp' }),
+      ]);
+    }
     expect(sourcesOf(inTree(null), { type: 'file', sourcePath: 'notes.md' })).toEqual([
       expect.objectContaining({ kind: 'unknown' }),
     ]);

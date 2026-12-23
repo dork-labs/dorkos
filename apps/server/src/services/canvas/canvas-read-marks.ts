@@ -211,7 +211,8 @@ export function canvasContentSource(
           ? src
           : undefined;
     if (named === undefined) return { from: 'writer' };
-    const absolute = path.isAbsolute(named) || named.startsWith('~');
+    // Only `~` and `~/…` name the home folder, as `expandTilde` reads them; `~notes.md` is a name.
+    const absolute = path.isAbsolute(named) || named === '~' || named.startsWith('~/');
     if (!absolute && !folder) return unknown;
     const file = absolute ? named : path.resolve(folder!, named);
     const placed = filePlace ? filePlace(file) : unknown.source;
