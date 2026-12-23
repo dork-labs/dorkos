@@ -12,6 +12,7 @@ covers:
   - "fix(turn-power): stored words a DorkOS read returns (to-dos, memory, pages, rooms, tool answers) leave the reader's first outside time unknown"
   - 'fix(spin-off): a cleared spin-off checks the Claude config folder of the account it launches on'
   - 'fix(spin-off): a cleared spin-off follows CLAUDE.md @ imports before it trusts them'
+  - 'feat(db): session_metadata.spin_off_start, backfilled legacy for agent launches'
 ---
 
 ### Added
