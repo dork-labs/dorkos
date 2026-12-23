@@ -151,7 +151,7 @@ router.get('/', async (c) => {
     callerRoute: requestSessionRoute(honoRequestFacts(c)),
     approvalAnswerContext: await approvalAnswerContext(honoRequestFacts(c)),
     serverRole: currentServerRole(),
-    capacity: await describeCapacity(resolveDorkHome()),
+    capacity: await describeCapacity(resolveDorkHome(), runtimeRegistry),
     // Read by Settings → Runtimes' main sign-in switch; written through PATCH
     // by a person only (operator-only for agents, DOR-5190).
     agentsUseMainSignIn: configManager.get('runtimes')?.agentsUseMainSignIn === true,

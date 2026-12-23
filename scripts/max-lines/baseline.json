@@ -69,7 +69,7 @@
     "apps/server/src/services/rooms/repo/room-worktree-manager.ts": 566,
     "apps/server/src/services/rooms/room-capabilities.ts": 1034,
     "apps/server/src/services/rooms/room-store.ts": 932,
-    "apps/server/src/services/runtimes/claude-code/claude-code-runtime.ts": 1034,
+    "apps/server/src/services/runtimes/claude-code/claude-code-runtime.ts": 1033,
     "apps/server/src/services/runtimes/claude-code/sessions/persistent-dispatch.ts": 685,
     "apps/server/src/services/runtimes/claude-code/sessions/session-turn-windows.ts": 601,
     "apps/server/src/services/runtimes/claude-code/sessions/transcript-reader.ts": 538,

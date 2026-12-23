@@ -65,7 +65,7 @@ function busy(
  *
  * @param policy - Where the warm ceiling is read from
  */
-export function recordSoftSize(policy: SessionRecordPolicy): number {
+function recordSoftSize(policy: SessionRecordPolicy): number {
   // Never below the smallest automatic ceiling, so a person who pins one or
   // two warm processes does not also lose their idle chats' records.
   const ceiling = Math.max(policy.warmCeiling?.() ?? 0, SESSIONS.MIN_WARM_SESSIONS);

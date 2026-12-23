@@ -19,8 +19,7 @@ import type { AgentSession } from '../../agent-types.js';
 import { executeSdkQuery } from '../../messaging/message-sender.js';
 import type { MessageSenderOpts } from '../../messaging/message-sender-shared.js';
 import { SESSIONS } from '../../../../../config/constants.js';
-import { turnNotStarted } from '../../../../session/launch/turn-not-started.js';
-import { SLOT_WAIT_BEAT_MS, slotWaitEvent } from './open-turn-window.js';
+import { SLOT_WAIT_BEAT_MS, slotWaitEvent, warmCeilingNotStarted } from './open-turn-window.js';
 import { resolveMaxWarmSessions } from './warm-ceiling-size.js';
 
 /** Cold turns holding a program right now. */
@@ -34,16 +33,16 @@ export function coldTurnsRunning(): number {
   return running.size;
 }
 
-/** What a cold turn's wait reads. Replaced in tests. */
-export interface ColdTurnLimits {
+/** What a cold turn's wait reads and runs. Replaced in tests. */
+interface ColdTurnDeps {
   /** The warm ceiling in force. */
   ceiling?: () => number;
-  /** Warm processes running or starting. */
-  warmLive: () => number;
   /** How long to wait before giving up. */
   waitMs?: number;
   /** How often to say the turn is still waiting. */
   beatMs?: number;
+  /** Starts the turn's own program and streams it; `executeSdkQuery` by default. */
+  run?: () => AsyncIterable<StreamEvent>;
 }
 
 /** Resolves on the next release, or after `ms`, whichever is first. */
@@ -59,30 +58,23 @@ function nextChance(ms: number): Promise<void> {
   });
 }
 
-/**
- * Run one cold turn once a program is free under the warm ceiling.
- *
- * @param sessionId - The chat whose turn this is
- * @param run - Starts the turn's own program and streams it
- * @param limits - The ceiling and the warm count
- */
-export async function* withColdTurnSlot(
+/** Run one cold turn once a program is free under the warm ceiling. */
+async function* withColdTurnSlot(
   sessionId: string,
   run: () => AsyncIterable<StreamEvent>,
-  limits: ColdTurnLimits
+  warmLive: () => number,
+  deps: ColdTurnDeps
 ): AsyncGenerator<StreamEvent> {
-  const ceiling = limits.ceiling ?? (() => resolveMaxWarmSessions());
-  const waitMs = limits.waitMs ?? SESSIONS.WARM_SLOT_WAIT_MS;
-  const beatMs = limits.beatMs ?? SLOT_WAIT_BEAT_MS;
+  const ceiling = deps.ceiling ?? (() => resolveMaxWarmSessions());
+  const waitMs = deps.waitMs ?? SESSIONS.WARM_SLOT_WAIT_MS;
+  const beatMs = deps.beatMs ?? SLOT_WAIT_BEAT_MS;
   const deadline = Date.now() + waitMs;
   let said = 0;
-  while (limits.warmLive() + running.size >= ceiling()) {
+  while (warmLive() + running.size >= ceiling()) {
     const left = deadline - Date.now();
     if (left <= 0) {
-      yield* turnNotStarted(
+      yield* warmCeilingNotStarted(
         sessionId,
-        'warm-ceiling',
-        'Every agent here stayed busy too long, so this didn’t start. Send it again.',
         `cannot start session ${sessionId}: ${ceiling()} Claude programs already, and none came free within ${Math.round(waitMs / 1000)}s`
       );
       return;
@@ -114,6 +106,7 @@ export async function* withColdTurnSlot(
  * @param session - Its in-memory state
  * @param opts - The sender's dependencies
  * @param messageOpts - The caller's overrides
+ * @param deps - Test seams: the ceiling, the waits and the turn itself
  */
 export function coldSdkTurn(
   pumps: { liveCount(): number },
@@ -121,11 +114,9 @@ export function coldSdkTurn(
   content: string,
   session: AgentSession,
   opts: MessageSenderOpts,
-  messageOpts?: MessageOpts
+  messageOpts?: MessageOpts,
+  deps: ColdTurnDeps = {}
 ): AsyncGenerator<StreamEvent> {
-  return withColdTurnSlot(
-    sessionId,
-    () => executeSdkQuery(sessionId, content, session, opts, messageOpts),
-    { warmLive: () => pumps.liveCount() }
-  );
+  const run = deps.run ?? (() => executeSdkQuery(sessionId, content, session, opts, messageOpts));
+  return withColdTurnSlot(sessionId, run, () => pumps.liveCount(), deps);
 }

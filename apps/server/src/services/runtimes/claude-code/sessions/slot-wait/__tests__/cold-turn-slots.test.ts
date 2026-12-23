@@ -1,7 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { SLOT_WAIT_STATUS } from '@dorkos/shared/schemas';
-import { coldTurnsRunning, withColdTurnSlot } from '../cold-turn-slots.js';
+import type { AgentSession } from '../../../agent-types.js';
+import type { MessageSenderOpts } from '../../../messaging/message-sender-shared.js';
+import { coldSdkTurn, coldTurnsRunning } from '../cold-turn-slots.js';
+
+/** A cold turn whose program is `run`, under a ceiling of `ceiling` with `warm` warm processes. */
+function coldTurn(
+  id: string,
+  run: () => AsyncIterable<StreamEvent>,
+  limits: { ceiling: number; warm: number; waitMs: number }
+) {
+  return coldSdkTurn(
+    { liveCount: () => limits.warm },
+    id,
+    'hello',
+    {} as AgentSession,
+    {} as MessageSenderOpts,
+    undefined,
+    { run, ceiling: () => limits.ceiling, waitMs: limits.waitMs, beatMs: 5 }
+  );
+}
 
 /** A turn that streams one event, then holds its program until `end()` is called. */
 function heldTurn() {
@@ -28,14 +47,14 @@ const isWait = (event: StreamEvent) =>
 
 describe('cold turns wait on the warm ceiling (DOR-5754)', () => {
   it('holds a turn past the ceiling, says it is waiting, then runs it when a program frees', async () => {
-    const limits = { ceiling: () => 2, warmLive: () => 1, beatMs: 5, waitMs: 5_000 };
+    const limits = { ceiling: 2, warm: 1, waitMs: 5_000 };
     const first = heldTurn();
-    const firstStream = withColdTurnSlot('first', first.run, limits);
+    const firstStream = coldTurn('first', first.run, limits);
     await firstStream.next();
     expect(coldTurnsRunning()).toBe(1);
 
     const second = heldTurn();
-    const secondStream = withColdTurnSlot('second', second.run, limits);
+    const secondStream = coldTurn('second', second.run, limits);
     const waited = await secondStream.next();
     expect(isWait(waited.value as StreamEvent)).toBe(true);
     expect(coldTurnsRunning()).toBe(1);
@@ -52,12 +71,7 @@ describe('cold turns wait on the warm ceiling (DOR-5754)', () => {
 
   it('says it is waiting before anything else, and gives up in plain words after the wait', async () => {
     const events = await drain(
-      withColdTurnSlot('late', heldTurn().run, {
-        ceiling: () => 3,
-        warmLive: () => 3,
-        beatMs: 5,
-        waitMs: 30,
-      })
+      coldTurn('late', heldTurn().run, { ceiling: 3, warm: 3, waitMs: 30 })
     );
     expect(isWait(events[0]!)).toBe(true);
     expect(events.filter((event) => event.type === 'text_delta')).toEqual([]);

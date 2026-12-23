@@ -58,7 +58,6 @@ const ALLOWED: readonly { file: string; match: string }[] = [
   { file: 'runtimes/claude-code/sessions/session-pump-contract.ts', match: "'warm-ceiling'" },
   { file: 'runtimes/claude-code/sessions/session-pump-registry.ts', match: "'warm-ceiling'" },
   { file: 'runtimes/claude-code/sessions/slot-wait/open-turn-window.ts', match: "'warm-ceiling'" },
-  { file: 'runtimes/claude-code/sessions/slot-wait/cold-turn-slots.ts', match: "'warm-ceiling'" },
 ];
 
 /** A hit the allow list names. */
