@@ -55,9 +55,22 @@ export function forwardedClientAddress(
 ): string | undefined {
   const entries = (forwardedFor ?? '')
     .split(',')
-    .map((entry) => entry.replace(/^ +| +$/g, ''))
+    .map(trimSpaces)
     .filter((entry) => entry !== '');
   return entries.at(-1) ?? peerAddress;
+}
+
+/**
+ * The text with leading and trailing ASCII spaces dropped, and nothing else (a
+ * tab stays). A loop rather than a regex, so a long run of spaces inside an
+ * entry costs one pass.
+ */
+function trimSpaces(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && text[start] === ' ') start += 1;
+  while (end > start && text[end - 1] === ' ') end -= 1;
+  return text.slice(start, end);
 }
 
 /**

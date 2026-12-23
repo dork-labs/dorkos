@@ -29,7 +29,7 @@ import {
   markedBoundOf,
 } from '../../services/core/turn-power/turn-levels.js';
 import {
-  chatReadOutsideWords,
+  chatCarriesOutsideWords,
   chatReadSources,
   aliasClearedSpinOff,
   chatWasCleared,
@@ -73,7 +73,8 @@ export const startServices: StartServices = {
   carriedHoldOf: (...args) => carriedHoldOf(...args),
   lastTurnLevelOf: (...args) => lastTurnLevelOf(...args),
   markedBoundOf: (...args) => markedBoundOf(...args),
-  chatReadOutsideWords: (...args) => chatReadOutsideWords(...args),
+  // Only `startCarriesWords` reads it: what a spin-off carries, so a Record only read counts.
+  chatReadOutsideWords: (...args) => chatCarriesOutsideWords(...args),
   recordMarkRefused: (...args) => recordMarkRefused(...args),
   sendingChatHolds: (...args) => sendingChatHolds(...args),
   marksForTurn: (...args) => marksForTurn(...args),

@@ -22,6 +22,7 @@ import {
   parseCarriedHold,
   parseCarriedWords,
   parseCeiling,
+  rowCarriedSources,
   rowsCarryWords,
   senderCeilingJson,
 } from '../chat-message-ceiling.js';
@@ -101,6 +102,31 @@ describe('the network hold a message row carries on (DOR-3561)', () => {
     expect(parseCarriedHold(JSON.stringify('runtime-default'))).toBe(false);
     expect(parseCarriedHold(JSON.stringify(['runtime-default', CHAIN]))).toBe(false);
     expect(parseCarriedHold('not json')).toBe(false);
+  });
+});
+
+describe('a heartbeat report that passes on a marked beat’s lines (fewer asks §8.2.1)', () => {
+  afterEach(() => heldChats.clear());
+
+  it('holds its receiver with an unknown source, whatever chat sends it', () => {
+    const fromClean = senderCeilingJson(
+      { turnLevelOf: () => LEVEL },
+      { ...CALLER, carriesUnknown: true }
+    );
+    expect(parseCarriedHold(fromClean)).toBe(true);
+    expect(rowCarriedSources(fromClean)).toEqual([{ kind: 'unknown' }]);
+    // A sending chat that holds for a source of its own still passes on an unknown one.
+    heldChats.add(CALLER.sessionId);
+    const fromHeld = senderCeilingJson(
+      { turnLevelOf: () => undefined },
+      { ...CALLER, carriesUnknown: true }
+    );
+    expect(rowCarriedSources(fromHeld)).toEqual([{ kind: 'unknown' }]);
+  });
+
+  it('leaves a clean report clean', () => {
+    const clean = senderCeilingJson({ turnLevelOf: () => LEVEL }, CALLER);
+    expect(parseCarriedHold(clean)).toBe(false);
   });
 });
 

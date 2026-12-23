@@ -1448,29 +1448,6 @@ export function createMockTransport(overrides: Partial<Transport> = {}): Transpo
 }
 
 /**
- * Generate a valid HMAC-SHA256 signature for webhook testing.
- *
- * Produces headers that `WebhookAdapter.handleInbound()` will accept, using
- * the same Stripe-style format: `{timestamp}.{body}`.
- *
- * @param body - The raw request body string to sign
- * @param secret - The HMAC secret to sign with
- * @param timestamp - Optional Unix timestamp in seconds (defaults to now)
- * @returns Object with `signature`, `timestamp`, and `nonce` header values
- */
-export function signPayload(
-  body: string,
-  secret: string,
-  timestamp?: number
-): { signature: string; timestamp: string; nonce: string } {
-  const ts = String(timestamp ?? Math.floor(Date.now() / 1000));
-  const nonce = crypto.randomUUID();
-  const message = `${ts}.${body}`;
-  const signature = crypto.createHmac('sha256', secret).update(message).digest('hex');
-  return { signature, timestamp: ts, nonce };
-}
-
-/**
  * Create a mock ObservedChat with sensible defaults.
  *
  * @param overrides - Partial overrides for the chat fields

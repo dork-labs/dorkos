@@ -9,10 +9,12 @@
 import { agents, eq, type Db } from '@dorkos/db';
 import { isPaidOperation } from '@dorkos/shared/connector-schemas';
 import type { ActivityService } from '../../record/activity/activity-service.js';
+import type { ActivityActor } from '../../record/activity/activity-actor.js';
 import type { ApprovalService } from '../../core/approvals/approval-service.js';
 import {
   chatReadOutsideWords,
   recordMarkRefused,
+  turnLetOutsideTextThrough,
 } from '../../core/turn-power/chat-outside-words.js';
 import { agentMarksRunning } from '../../core/turn-power/turn-marks.js';
 import { nextMonthStart, SpendingStore } from './spending-store.js';
@@ -32,6 +34,11 @@ export interface ConnectorSpendingPort {
   readonly outsider: (sessionId: string | undefined, agentId: string) => boolean;
   /** Writes the Activity lines of spec §9; omitted, nothing is recorded. */
   readonly activity?: Pick<ActivityService, 'emit'>;
+  /**
+   * Who a person's change to spending names in those lines (the owner, behind the spending
+   * writes' bar), handed in from boot; omitted, a change records nothing.
+   */
+  readonly personActor?: ActivityActor;
   /** What to call an agent in those lines, by Mesh id. */
   readonly agentName?: (agentId: string) => string | undefined;
   /** Raises the 80% and limit notices; omitted, the notification service does. */
@@ -168,8 +175,15 @@ export function turnReadOutsideWords(
       .from(agents)
       .where(eq(agents.id, agentId))
       .get()?.path;
-    if (sessionId) return chatReadOutsideWords(sessionId, home);
-    return home === undefined || agentMarksRunning(home).outsider === true;
+    // Spending is a gate the Outside text switch never lifts (D9).
+    if (sessionId) {
+      return chatReadOutsideWords(sessionId, home) || turnLetOutsideTextThrough(sessionId, home);
+    }
+    return (
+      home === undefined ||
+      agentMarksRunning(home).outsider === true ||
+      turnLetOutsideTextThrough(undefined, home)
+    );
   };
 }
 
@@ -189,17 +203,20 @@ export function recordSpendMarkRefusal(sessionId: string | undefined, toolkit: s
  *
  * @param db - The consolidated database.
  * @param activity - Where its Activity lines go.
+ * @param personActor - Who a person's change to spending names in them.
  * @returns The meter, for the routes.
  */
 export function wireConnectorSpending(
   db: Db,
-  activity: Pick<ActivityService, 'emit'>
+  activity: Pick<ActivityService, 'emit'>,
+  personActor: ActivityActor
 ): SpendingStore {
   const store = new SpendingStore(db);
   initConnectorSpending({
     store,
     outsider: turnReadOutsideWords(db),
     activity,
+    personActor,
     agentName: agentNameIn(db),
   });
   return store;

@@ -17,10 +17,12 @@ import {
   type HeartbeatOutboxRow,
   type HeartbeatStateRow,
 } from '@dorkos/db';
+import { BEAT_KEPT_ORIGINS } from '@dorkos/shared/turn-port';
 import { REPORT_KEY_PREFIX } from './raises/raise-store.js';
 import { reserveBeatChat, type CheckFreshBeatChat } from './beat-birth.js';
 import type { BeatChat } from './beat-chat.js';
 import { storedSpellings, storedSpellingsOf } from './renamed-keys.js';
+import { beatsMark, markBeat, type BeatsMark } from './raises/beat-marks.js';
 
 /** A patch to one agent's state row. */
 export type HeartbeatStatePatch = Partial<Omit<HeartbeatStateRow, 'agentId'>>;
@@ -119,12 +121,15 @@ export class HeartbeatStore {
   }
 
   /**
-   * Open a beat row.
+   * Open a beat row, unmarked until its turn or what it queued is found to be marked.
    *
    * @param beat - The new beat.
    */
   insertBeat(beat: NewBeat): void {
-    this.db.insert(heartbeatBeats).values(beat).run();
+    this.db
+      .insert(heartbeatBeats)
+      .values({ marked: 0, ...beat })
+      .run();
   }
 
   /**
@@ -135,6 +140,24 @@ export class HeartbeatStore {
    */
   finishBeat(id: string, finish: BeatFinish): void {
     this.db.update(heartbeatBeats).set(finish).where(eq(heartbeatBeats.id, id)).run();
+  }
+
+  /**
+   * Record that a beat's turn read outside words (`raises/beat-marks.ts`).
+   *
+   * @param id - The beat.
+   */
+  markBeat(id: string): void {
+    markBeat(this.db, id);
+  }
+
+  /**
+   * What these beats' turns read, together (`raises/beat-marks.ts`).
+   *
+   * @param ids - Beat ids.
+   */
+  beatsMark(ids: readonly string[]): BeatsMark {
+    return beatsMark(this.db, ids);
   }
 
   /**
@@ -228,6 +251,34 @@ export class HeartbeatStore {
       .where(and(eq(heartbeatBeats.agentId, agentId), isNotNull(heartbeatBeats.turnSessionId)))
       .all();
     return new Set(rows.map((row) => row.id).filter((id): id is string => id !== null));
+  }
+
+  /**
+   * Whose beat a chat is, and every chat that agent's beats ran in, or
+   * `undefined` for a chat no beat ran in (spec `one-wake-and-watchers` §10.4
+   * gap 4): a watcher's fire for a beat's chat is kept for the next tick, never
+   * a wake. Read from `turn_session_id`, which follows a re-keyed chat and is
+   * kept as long as the beat rows are, so yesterday's beat chat answers too.
+   * A chat started as a beat that no beat row names answers `unconfirmed`
+   * (Security, O13): whose beat it is can't be shown, so its fire is dropped.
+   *
+   * @param sessionId - The chat, by its canonical key.
+   * @param origins - Reads a chat's launch origin; absent, no chat is `unconfirmed`.
+   */
+  beatOfChat(
+    sessionId: string,
+    origins?: { getSessionLaunchOrigin(sessionId: string): string | null }
+  ): { agentId: string; chatKeys: string[] } | 'unconfirmed' | undefined {
+    const row = this.db
+      .select({ agentId: heartbeatBeats.agentId })
+      .from(heartbeatBeats)
+      .where(eq(heartbeatBeats.turnSessionId, sessionId))
+      .orderBy(desc(heartbeatBeats.startedAt))
+      .limit(1)
+      .get();
+    if (row) return { agentId: row.agentId, chatKeys: [...this.beatSessionIds(row.agentId)] };
+    const origin = origins?.getSessionLaunchOrigin(sessionId);
+    return origin && BEAT_KEPT_ORIGINS.has(origin) ? 'unconfirmed' : undefined;
   }
 
   /**

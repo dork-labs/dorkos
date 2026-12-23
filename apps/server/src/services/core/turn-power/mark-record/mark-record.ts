@@ -6,39 +6,41 @@
  * Record only. Nothing here decides anything: no gate reads these rows, and a row that cannot be
  * written changes nothing about the mark, which is placed first and stands either way.
  *
- * ## One row per distinct source per turn
+ * **One row per distinct source per turn**, at most {@link MAX_SOURCES_PER_TURN}: `gh` run forty
+ * times against one host is one row. Distinct by kind and every field ({@link recordKey}). A turn
+ * is `<session>#<serial>` (`turn-serials.ts`); with no serial, `turnId: null`.
  *
- * A turn that runs `gh` forty times against one host writes one row, not forty, and no turn
- * writes more than {@link MAX_SOURCES_PER_TURN}. A source is
- * distinct by its kind and every field it names ({@link recordKey}). A turn is `<session>#<serial>`
- * (`turn-serials.ts`); a session this process sent no turn on still gets its rows, with
- * `turnId: null`, under the session alone.
- *
- * ## What a row never holds
- *
- * Message text, tool arguments, file names, full addresses. Every field is a name checked against a
- * narrow pattern ({@link FIELD_PATTERNS}) and dropped when it does not fit, so free text can never
- * reach a row through it, whatever a caller passes.
+ * **What a row never holds**: message text, tool arguments, file names, full addresses. Each field
+ * is a name that must fit a narrow pattern ({@link FIELD_PATTERNS}) or is dropped.
  *
  * @module services/core/turn-power/mark-record/mark-record
  */
 import type { MessageOpts, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
-import type { TrustedSource } from '@dorkos/shared/permissions';
+import { outsideTextWord, type TrustedSource } from '@dorkos/shared/permissions';
 import { logger } from '../../../../lib/logger.js';
 import { turnSerialOf } from '../turn-serials.js';
 import type { MarkRecordSource, MarkStartKind } from './mark-source.js';
-import { resetSpinOffLaunches, START_WORDS, startKindOf, takeSpinOffLaunch } from './start-kind.js';
+import {
+  resetBeatStartSources,
+  resetSpinOffLaunches,
+  START_WORDS,
+  startKindOf,
+  takeBeatStartSources,
+  takeSpinOffLaunch,
+} from './start-kind.js';
 
 /**
  * What a mark did: `gates` holds what the turn does next; `trusted` is a read from a source the
- * owner trusts (spec `fewer-asks` §7.2), which did not mark the turn; `own-room-reply` is a
- * marked turn's post into the one room whose own words were all it took (§8.2.1), let through
- * without a card; `write-back-carried` is a write back to the one connection a turn and every hold
- * it carried read, which the owner let through unasked (`should-ask.ts`), so no card stood;
- * `cleared` is a spin-off's start a person cleared its launcher's carried mark for, so it started
- * unmarked. Later phases add `record-only` and `off`.
+ * owner trusts (spec `fewer-asks` §7.2), which did not mark the turn; `record-only` and `off` are
+ * reads the agent's "Outside text" switch (§7.1) let through unmarked, recorded all the same;
+ * `own-room-reply` is a marked turn's post into the one room whose own words were all it took
+ * (§8.2.1), let through without a card; `write-back-carried` is a write back to the one connection
+ * a turn and every hold it carried read, which the owner let through unasked (`should-ask.ts`), so
+ * no card stood; `cleared` is a spin-off's start a person cleared its launcher's carried mark for,
+ * so it started unmarked.
  */
-export type MarkEffect = 'gates' | 'trusted' | 'own-room-reply' | 'write-back-carried' | 'cleared';
+export type MarkEffect =
+  'gates' | 'trusted' | 'record-only' | 'off' | 'own-room-reply' | 'write-back-carried' | 'cleared';
 
 /**
  * The trusted source a `trusted` row names: its id and kind, and the place it matched by name (a
@@ -91,6 +93,7 @@ const FIELD_PATTERNS = {
   startKind:
     /^(?:stranger|room-turn|relayed|task|heartbeat|handoff|spin-off|spin-off-cleared|restart|unknown)$/,
   approvalId: /^[0-9A-HJKMNP-TV-Z]{26}$/,
+  reason: /^pre-upgrade-beat-record$/,
 } as const satisfies Record<string, RegExp>;
 
 type FieldName = keyof typeof FIELD_PATTERNS;
@@ -270,11 +273,17 @@ function summaryOf(fields: MarkSourceFields, effect: MarkEffect = 'gates'): stri
       case 'previous-turn':
         return 'kept the mark its previous turn left';
       default:
-        return 'read words from a source DorkOS could not name';
+        return fields.reason
+          ? 'read what an earlier heartbeat raised, from before DorkOS kept its mark'
+          : 'read words from a source DorkOS could not name';
     }
   })();
   if (effect === 'trusted') return `A turn ${what}, a source you trust, so it stays unmarked.`;
   if (effect === 'cleared') return `A turn ${what}.`;
+  // The stop in the words the app's control and history use.
+  if (effect === 'record-only' || effect === 'off') {
+    return `A turn ${what}. Outside text is ${outsideTextWord(effect)}: nothing held.`;
+  }
   if (effect === 'own-room-reply') {
     return "A turn's reply into the room whose own words were all it read was let through without asking.";
   }
@@ -441,9 +450,11 @@ export function recordTurnStartMarks(
       const start = { kind: 'start', startKind: 'spin-off-cleared', ...card } as const;
       writeRow(sessionId, agent, start, 'cleared');
     }
-    const inherited = pendingAtStart.get(sessionId);
+    const inherited = pendingAtStart.get(sessionId) ?? [];
     pendingAtStart.delete(sessionId);
-    for (const source of inherited ?? []) writeRow(sessionId, agent, source, 'gates');
+    const markedBeat = level.outsider === true && opts?.contextPlace === 'heartbeat';
+    if (markedBeat) inherited.push(...takeBeatStartSources(sessionId)); // why, from earlier beats
+    for (const source of inherited) writeRow(sessionId, agent, source, 'gates');
   } catch (err) {
     // The record never costs the turn.
     logger.debug('[mark-record] could not record how a turn started', { err: String(err) });
@@ -503,5 +514,6 @@ export function resetMarkRecord(): void {
   written.clear();
   sessionOfSerial.clear();
   pendingAtStart.clear();
+  resetBeatStartSources();
   resetSpinOffLaunches();
 }

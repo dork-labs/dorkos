@@ -154,8 +154,7 @@ export type RemotePathVerdict = 'serve' | 'not-served' | 'not-normal';
  * The list is `REMOTE_REFUSED_PATHS` from `@dork-labs/cloud-api`, so any edge in
  * front of this server refuses the same paths. Deliberately not on it: the
  * webhook ingress (`/api/connectors/webhooks/`, signature-checked, the only way
- * an outside service reaches a DorkOS on this computer), relay webhooks
- * (`/api/relay/webhooks/`, behind the gate and HMAC), and `/mcp`, which takes an
+ * an outside service reaches a DorkOS on this computer), and `/mcp`, which takes an
  * API key from another device and never a sign-in cookie (`middleware/mcp-auth.ts`).
  *
  * @param target - An origin-form request target (see {@link isOriginForm}).

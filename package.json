@@ -1,7 +1,7 @@
 {
   "name": "@dorkos/monorepo",
   "private": true,
-  "version": "0.159.0",
+  "version": "0.161.0",
   "type": "module",
   "packageManager": "pnpm@10.34.9",
   "scripts": {
@@ -45,6 +45,7 @@
     "check:max-lines": "node scripts/check-max-lines.ts",
     "check:own-mocks": "node scripts/check-own-mocks.ts",
     "check:turn-port": "node scripts/turn-port/check-turn-port-boundary.ts",
+    "check:computer-closure": "node scripts/computer-closure/check-computer-closure.ts",
     "check:computer-wall": "node scripts/computer-wall/check-computer-wall.ts",
     "check:in-session-direct": "node scripts/in-session-direct/check-in-session-direct.ts",
     "check:owner-checks": "node scripts/owner-checks/check-owner-checks.ts",
@@ -101,13 +102,13 @@
     "globals": "^16.5.0",
     "knip": "^6.45.1",
     "lefthook": "^2.2.2",
-    "prettier": "^3.9.9",
+    "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "tsx": "4.23.15",
     "turbo": "2.10.13",
     "typescript": "^5.9.3",
     "vite": "7.3.8",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   },
   "pnpm": {
     "overrides": {
@@ -155,7 +156,16 @@
       "@babel/core": "^7.29.6",
       "jose": "^6.2.10",
       "@simplewebauthn/server>@peculiar/asn1-schema": "2.11.0",
-      "smtp-server>nodemailer": "10.1.4"
+      "smtp-server>nodemailer": "10.1.4",
+      "es-toolkit": "^1.53.1",
+      "http-cache-semantics": "^4.3.0",
+      "parse5@8": "^8.1.1",
+      "hast-util-raw": "^9.2.2",
+      "@types/jsdom>parse5": "^8.1.1",
+      "app-builder-lib>minimatch": "^11.0.8",
+      "@electron/universal>minimatch": "^11.0.8",
+      "katex@0.16": "^0.18.2",
+      "katex@0.17": "^0.18.2"
     },
     "onlyBuiltDependencies": [
       "@posthog/cli",

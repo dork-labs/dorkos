@@ -130,7 +130,7 @@ await this.relay.publish(
 
 - Human DMs: `relay.human.{platform}.{userId}` (e.g., `relay.human.slack.U12345`)
 - Human groups: `relay.human.{platform}.group.{groupId}` (e.g., `relay.human.slack.channel.C67890`)
-- Webhooks: `relay.webhook.{adapterId}` (e.g., `relay.webhook.github`)
+- Webhooks: `relay.webhook.{name}` (e.g., `relay.webhook.github`), an outbound address only
 
 The subject determines how Relay routes responses back to your adapter. When an agent replies, the reply goes to the `replyTo` subject in the original envelope, which typically matches your adapter's prefix.
 
@@ -471,7 +471,7 @@ For adapters that handle external input:
 - **Secret rotation** support with a previous-secret fallback so secrets can be updated without downtime.
 - **Never log secrets** in error messages or diagnostic output.
 
-The built-in `WebhookAdapter` implements all of these patterns and serves as a reference for any adapter that accepts external HTTP requests.
+The built-in `WebhookAdapter` only sends, so it is not a reference for checking incoming requests; its outbound signing is.
 
 <Callout type="warn">
   Always use `crypto.timingSafeEqual()` instead of string equality (`===`) when comparing

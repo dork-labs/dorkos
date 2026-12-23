@@ -103,7 +103,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const LONG_NAME = 'Priya, Kai, Ikechi and 47 others about the quarterly migration plan';
+const LONG_NAME = 'Priya, Kai, Maren and 47 others about the quarterly migration plan';
 
 function room(overrides: Partial<RoomWithRoster> = {}): RoomWithRoster {
   return {

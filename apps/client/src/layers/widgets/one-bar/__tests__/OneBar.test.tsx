@@ -68,7 +68,7 @@ describe('OneBar — truncation priority (I2)', () => {
   it('ellipsizes a long title and keeps the full text reachable', () => {
     // Room names are user-controlled and arrive from bridged Slack/Telegram
     // rooms too; an untruncated one blows the 36px row open on a phone.
-    const long = 'Priya, Kai, Ikechi and 47 others about the quarterly migration plan';
+    const long = 'Priya, Kai, Maren and 47 others about the quarterly migration plan';
     render(
       <BarHarness>
         <OneBar identity={<BarTitle>{long}</BarTitle>} />

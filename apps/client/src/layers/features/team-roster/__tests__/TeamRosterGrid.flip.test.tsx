@@ -95,7 +95,7 @@ describe('the roster FLIP gate', () => {
     // This structure means it is not needed — and inside this `popLayout` list
     // it was measured to make survivors teleport and leave exiting cards in the
     // DOM as ghosts. See `TeamMemberCard`'s `LAYOUT_MOTION` for the numbers.
-    const owner = MOCK_TEAM_ROSTER.find((member) => member.id === 'person-dorian')!;
+    const owner = MOCK_TEAM_ROSTER.find((member) => member.id === 'person-dalton')!;
     const owned = MOCK_TEAM_ROSTER.filter((member) => member.ownerId === owner.id);
 
     const { rerender } = render(
@@ -123,7 +123,7 @@ describe('the roster FLIP gate', () => {
   it('arms the grouped branch on the same boolean', () => {
     // The group toggle is the hero case for the travel, so the clustered tree
     // must not be the one that quietly opted out.
-    const owner = MOCK_TEAM_ROSTER.find((member) => member.id === 'person-dorian')!;
+    const owner = MOCK_TEAM_ROSTER.find((member) => member.id === 'person-dalton')!;
     const owned = MOCK_TEAM_ROSTER.filter((member) => member.ownerId === owner.id);
     render(<TeamRosterGrid members={owned} roster={[owner, ...owned]} grouped />);
 

@@ -39,7 +39,7 @@ import {
 } from '../core/capabilities/capability-definition.js';
 import type { CapabilityDeps, CapabilityHandlerContext } from '../core/capabilities/index.js';
 import { unwrapMcpEnvelope } from '../core/capabilities/mcp-envelope.js';
-import { recordMarkCard, turnReadOutsideWords } from '../core/turn-power/outsider-turn.js';
+import { recordMarkCard, keptGateHolds } from '../core/turn-power/outsider-turn.js';
 import { quoteSummaryValue } from '../core/approvals/index.js';
 import type { MarketplaceConfirmationContext } from './confirmation-provider.js';
 
@@ -111,8 +111,7 @@ function callerContext(
   // allow, or Allowed under Trusted): those were set for the agent's own work, not for words
   // steering it from outside. Only a card answered for this exact call counts (DOR-4851).
   const outsideWords =
-    context.identity !== undefined &&
-    turnReadOutsideWords(context.sessionId, context.identity.agentPath);
+    context.identity !== undefined && keptGateHolds(context.sessionId, context.identity.agentPath);
   const preApproved =
     Boolean(context.trusted) ||
     (!requiresContentApproval &&
@@ -158,7 +157,7 @@ function withMarkCard<T>(
     context.approval?.via !== 'approval' &&
     (personAlreadySaidYes(context.approval) ||
       (runsWhenTrusted && allowedUnderTrusted(context.approval)));
-  if (agentPath && standingYes && turnReadOutsideWords(context.sessionId, agentPath)) {
+  if (agentPath && standingYes && keptGateHolds(context.sessionId, agentPath)) {
     recordMarkCard({ sessionId: context.sessionId, agentPath }, action, card.approvalId);
   }
   return result;

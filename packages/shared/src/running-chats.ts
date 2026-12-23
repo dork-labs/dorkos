@@ -52,9 +52,10 @@ export const AgentChatsCapacitySchema = z.object({
 export type AgentChatsCapacity = z.infer<typeof AgentChatsCapacitySchema>;
 
 /**
- * Where a running chat is: working, holding its turn until someone answers, or
- * `background` — its turn has ended, but work it started (a helper, a shell, a
- * Monitor) is still running and can wake it again (DOR-2065).
+ * Where a running chat is: working (or done with a turn but holding queued
+ * messages that have not started yet), holding its turn until someone answers,
+ * or `background` — its turn has ended, but work it started (a helper, a shell,
+ * a Monitor) is still running and can wake it again (DOR-2065).
  */
 export const RunningChatStateSchema = z.enum(['running', 'needs-you', 'background']);
 

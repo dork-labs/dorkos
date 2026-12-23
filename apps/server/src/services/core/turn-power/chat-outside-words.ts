@@ -38,8 +38,13 @@ import {
   firstOutsideAtOf,
   type ReadMarkSource,
 } from './live-outsider-turns.js';
+import {
+  noteSwitchRead,
+  recordOnlyReadInTurn,
+  switchLetReadThrough,
+} from './mark-record/switch-reads.js';
 import { startSourcesOf } from './carried-sources.js';
-import { everySourcePasses } from './mark-record/source-blocks.js';
+import { everySourcePasses, trustedEntryNow } from './mark-record/source-blocks.js';
 import { UNKNOWN_READ_SOURCE } from './mark-record/mark-source.js';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { outsideWordsDbReady, readRoomTurnWords } from './outside-words.js';
@@ -72,6 +77,90 @@ export function chatReadOutsideWords(
   markStrangerTurns = env.DORKOS_MARK_STRANGER_TURNS
 ): boolean {
   return readChatOutsideWords(sessionId, agentPath, markStrangerTurns) !== false;
+}
+
+/**
+ * Whether what a chat sends on now (a room post, a hand-off, a report, a spin-off) carries outside
+ * words: {@link chatReadOutsideWords}, or a read its current turn made at Record only (spec
+ * `fewer-asks` §7.1), which holds nothing in the turn itself but carries like a mark. Only for
+ * what the chat hands on, never for what holds the chat's own turn.
+ *
+ * @param sessionId - The sending chat, from the verified caller; none reads as clean.
+ * @param agentPath - The sending agent's home, from its verified identity.
+ * @param markStrangerTurns - DOR-3858's boot flag; this boot's value by default.
+ */
+export function chatCarriesOutsideWords(
+  sessionId: string | null | undefined,
+  agentPath?: string,
+  markStrangerTurns = env.DORKOS_MARK_STRANGER_TURNS
+): boolean {
+  if (!sessionId) return false;
+  return (
+    chatReadOutsideWords(sessionId, agentPath, markStrangerTurns) ||
+    recordOnlyReadInTurn(primaryOf(sessionId))
+  );
+}
+
+/**
+ * Note that carried sources a receiving chat took in passed only because its agent's switch is
+ * Off (spec `fewer-asks` §7.1, D9): none needed, or one had no trusted entry for the receiver. The
+ * chat holds nothing for them, but the checks the switch never lifts still count them, as a read
+ * it let through. Call it only for sources that passed for the receiver.
+ *
+ * @param sessionId - The receiving chat.
+ * @param agentPath - The receiving chat's agent, from the server's record.
+ * @param sources - The carried sources it took in.
+ */
+export function noteSwitchCarry(
+  sessionId: string,
+  agentPath: string | undefined,
+  sources: readonly ReadMarkSource[]
+): void {
+  if (sources.every((source) => trustedEntryNow(source, agentPath) !== undefined)) return;
+  noteSwitchRead(primaryOf(sessionId), agentPath, 'off');
+}
+
+/**
+ * Whether the "Outside text" switch let a read through in this turn (Record only or Off): the
+ * turn holds nothing, but it is not clean. For what must never trust such a turn, never for a
+ * gate: an agent it creates is not owner-made (spec `fewer-asks` §7.3), and a memory note it
+ * writes is stamped. With no chat named, any of the agent's current turns counts.
+ *
+ * @param sessionId - The calling chat, from the verified caller, when known.
+ * @param agentPath - The calling agent's home, from its verified identity.
+ */
+export function turnLetOutsideTextThrough(
+  sessionId: string | null | undefined,
+  agentPath: string | undefined
+): boolean {
+  const chat = typeof sessionId === 'string' && sessionId !== '' ? primaryOf(sessionId) : undefined;
+  if (switchLetReadThrough(chat, agentPath)) return true;
+  return chat !== undefined && (postsSwitchReadDraft(sessionId!) || postsSwitchReadDraft(chat));
+}
+
+/** Whether a chat is a room chat posting a draft a switch-read chat handed it. */
+type SwitchReadDrafts = (sessionId: string) => boolean;
+
+let switchReadDrafts: SwitchReadDrafts | undefined;
+
+/**
+ * Set how a room chat running a hand-off from a chat the switch let a read through is found
+ * (fewer asks D9): the rooms layer keeps that fact with the hand-off, so it outlives the drafting
+ * chat's own record. With none set, no chat is one.
+ *
+ * @param next - The check, or `undefined`.
+ */
+export function setSwitchReadDrafts(next: SwitchReadDrafts | undefined): void {
+  switchReadDrafts = next;
+}
+
+/** {@link SwitchReadDrafts}, failing closed: a check that throws says the chat is one. */
+function postsSwitchReadDraft(sessionId: string): boolean {
+  try {
+    return switchReadDrafts?.(sessionId) === true;
+  } catch {
+    return true;
+  }
 }
 
 /**

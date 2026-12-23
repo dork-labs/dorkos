@@ -93,7 +93,7 @@ async function harness(behavior: FakeLaunchBehavior, credentials: Record<string,
       '--fly-region',
       'ord',
       '--neon-org',
-      'org-dorian',
+      'org-dalton',
       '--neon-region',
       neonRegion,
       '--app-name',
@@ -162,7 +162,7 @@ describe('a create the service refuses (DOR-2656)', () => {
     const result = await launch();
 
     expect(result.failure?.message).toBe(
-      `Neon refused to create project ${APP} in organization org-dorian. ` +
+      `Neon refused to create project ${APP} in organization org-dalton. ` +
         "The Neon key in NEON_API_KEY can't create projects there. " +
         'Use a key or sign-in that can, then resume with the command above.'
     );
@@ -236,7 +236,7 @@ describe('an ambiguous create stays uncertain, and --remove-uncertain can clear 
     expect(removal.printed).toContain('it no longer shows in --list-incomplete');
     // The command that moves it forward: a fresh launch with the same choices.
     expect(removal.printed).toContain(
-      `Start again with: dorkos community deploy --version 0.76.0 --fly-org dork-labs --fly-region ord --neon-org org-dorian --neon-region aws-us-east-2 --app-name ${APP}`
+      `Start again with: dorkos community deploy --version 0.76.0 --fly-org dork-labs --fly-region ord --neon-org org-dalton --neon-region aws-us-east-2 --app-name ${APP}`
     );
 
     expect(await journals()).toEqual([]);
@@ -258,7 +258,7 @@ describe('a preflight read the service refuses (DOR-2657)', () => {
     const result = await launch();
 
     expect(result.failure?.message).toBe(
-      "The Neon key in NEON_API_KEY can't read organization org-dorian. " +
+      "The Neon key in NEON_API_KEY can't read organization org-dalton. " +
         'Setup needs a key or sign-in that can create projects in it.'
     );
     expect(`${result.printed}\n${result.failure?.message}`).not.toContain(MARK);
@@ -311,7 +311,7 @@ describe('a Neon organization key, the kind the docs recommend (DOR-2700)', () =
 
     expect(result.printed).toContain('Journal state: bucket_created');
     expect((await state()).neonProject).toMatchObject({
-      org_id: 'org-dorian',
+      org_id: 'org-dalton',
       region_id: 'aws-us-east-2',
     });
   });
@@ -345,7 +345,7 @@ describe('a Neon organization key, the kind the docs recommend (DOR-2700)', () =
     const result = await launch();
 
     expect(result.failure?.message).toBe(
-      "The Neon key in NEON_API_KEY can't read organization org-dorian. " +
+      "The Neon key in NEON_API_KEY can't read organization org-dalton. " +
         'Setup needs a key or sign-in that can create projects in it.'
     );
     expect(await journals()).toEqual([]);

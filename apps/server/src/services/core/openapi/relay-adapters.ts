@@ -24,7 +24,7 @@ import { registerRelayAdapterControlsOpenApi } from './relay/relay-adapter-contr
 /** The refused-settings answer: a problem that names the settings to fix, by key. */
 const invalidSettings = {
   description:
-    '`invalid_request`: the body or a setting failed its checks. `fields` lists the refused settings by key (`token`, `inbound.subject`), never their values.',
+    '`invalid_request`: the body or a setting failed its checks. `fields` lists the refused settings by key (`token`, `subject`), never their values.',
   content: {
     [PROBLEM_CONTENT_TYPE]: {
       schema: ProblemSchema.extend({

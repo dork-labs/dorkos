@@ -4,7 +4,7 @@
  * @module icons/registry
  */
 import type { LucideIcon } from 'lucide-react';
-import { Zap, Route, Network, Terminal, RefreshCw, FileArchive, Sparkles } from 'lucide-react';
+import { Zap, Route, Network, Terminal, FileArchive, Sparkles } from 'lucide-react';
 
 /** Canonical icon mapping for DorkOS subsystems and common UI actions. */
 export const icons = {
@@ -12,7 +12,6 @@ export const icons = {
   relay: Route,
   mesh: Network,
   console: Terminal,
-  loop: RefreshCw,
   wing: FileArchive,
   /**
    * A milestone a room marks — one mark for the whole family, never one per

@@ -8,7 +8,10 @@
  */
 import { marksOf } from '../../turn-power/turn-levels.js';
 import { marksHold, recordMarkRefused } from '../../turn-power/turn-marks.js';
-import { chatReadOutsideWords } from '../../turn-power/chat-outside-words.js';
+import {
+  chatReadOutsideWords,
+  turnLetOutsideTextThrough,
+} from '../../turn-power/chat-outside-words.js';
 
 // Each refusal this signal causes is recorded through it (spec `fewer-asks` §5.3).
 export { recordMarkRefused };
@@ -33,4 +36,16 @@ export function turnReadOutsideWords(turn: OutsideWordsTurn): boolean {
     marksHold(marksOf(turn.sessionId, turn.agentPath)) ||
     chatReadOutsideWords(turn.sessionId, turn.agentPath)
   );
+}
+
+/**
+ * Whether the calling turn is clean enough to vouch for what it makes (spec `fewer-asks` §7.3):
+ * it read nothing from outside the team, including a read the "Outside text" switch let through
+ * unheld. Only for what must never trust such a turn, such as whether an agent it creates is
+ * owner-made; never a gate, which follows the switch.
+ *
+ * @param turn - The calling turn.
+ */
+export function turnIsClean(turn: OutsideWordsTurn): boolean {
+  return !turnReadOutsideWords(turn) && !turnLetOutsideTextThrough(turn.sessionId, turn.agentPath);
 }

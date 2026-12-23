@@ -62,7 +62,7 @@ describe('gatherCliReport', () => {
     const store = fakeStore({
       'tunnel.authtoken': 'ngrok-secret',
       'cloud.instanceToken': 'sk-live-123',
-      'server.cwd': '/Users/dorian/private',
+      'server.cwd': '/Users/dalton/private',
       'tunnel.enabled': true,
     });
     const report = gatherCliReport('bug', '0.45.1', store);
@@ -70,7 +70,7 @@ describe('gatherCliReport', () => {
 
     expect(serialized).not.toContain('ngrok-secret');
     expect(serialized).not.toContain('sk-live-123');
-    expect(serialized).not.toContain('/Users/dorian');
+    expect(serialized).not.toContain('/Users/dalton');
     expect(report.flags['tunnel.enabled']).toBe(true);
   });
 

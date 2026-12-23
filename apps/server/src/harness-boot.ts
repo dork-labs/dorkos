@@ -42,6 +42,7 @@ import { composeDorkOsCapabilityRegistry } from './services/core/self-descriptio
 import { runtimeRegistry } from './services/core/runtime-registry.js';
 import { setChatTurnRecordDb } from './services/core/turn-power/chat-row/chat-turn-record.js';
 import { setOutsideWordsDb } from './services/core/turn-power/outside-words.js';
+import { setSwitchReadsDb } from './services/core/turn-power/mark-record/switch-reads.js';
 import {
   createChatRiseFacts,
   setChatRiseFacts,
@@ -144,6 +145,8 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
   setChatTurnRecordDb(db);
   // Whether each chat's latest turn read outside words, so a restart cannot clear it (DOR-4148).
   setOutsideWordsDb(db);
+  // Reads the "Outside text" switch let through, so a restart cannot clear them (fewer asks §7.1).
+  setSwitchReadsDb(db);
   // Whether each chat may follow its agent's level up at a turn's start (DOR-3175).
   setChatRiseFacts(createChatRiseFacts(db));
 

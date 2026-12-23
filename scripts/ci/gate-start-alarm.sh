@@ -49,6 +49,7 @@
 #      MERGEABLE_WAIT (default 3, seconds between re-reads of a PR whose
 #      mergeability GitHub has not worked out yet), CALL_TIMEOUT (default 20, seconds
 #      any one GitHub call may take), PARALLEL (default 4, PRs judged at once).
+#      SINCE (the last tick that read GitHub: failed ticks' windows are covered).
 # Fixtures: scripts/test-gate-start-alarm.sh.
 set -uo pipefail
 
@@ -73,12 +74,22 @@ GATES='["pr-gates","not-held","release-window"]'
 
 [[ "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "gate-start-alarm: bad repository '$REPO'" >&2; exit 2; }
 ago() { jq -nr --argjson now "$NOW" --argjson m "$1" '$now - $m * 60 | todate'; }
-fail_since=$(ago $((WINDOW_MIN + 5)))
-stuck_from=$(ago $((2 * WINDOW_MIN)))
+# SINCE is the UTC time of the last tick that read GitHub, from the wrapper's state.
+# When the ticks after it failed (a timeout, a TLS error, a deadline), nothing judged
+# their windows, so every window's start moves back to cover them, up to a day (Dec 23,
+# DorkOS Code). Unset, malformed or recent, it changes nothing.
+missed=0
+if [[ "${SINCE:-}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]; then
+  missed=$(jq -nr --argjson now "$NOW" --arg s "$SINCE" --argjson w "$WINDOW_MIN" \
+    '(($now - ($s | fromdate)) / 60 | floor) - $w | if . < 0 then 0 elif . > 1380 then 1380 else . end') || missed=0
+  [[ "$missed" =~ ^[0-9]{1,4}$ ]] || missed=0
+fi
+fail_since=$(ago $((WINDOW_MIN + 5 + missed)))
+stuck_from=$(ago $((2 * WINDOW_MIN + missed)))
 stuck_to=$(ago "$WINDOW_MIN")
-push_from=$(ago $((WINDOW_MIN + GRACE_MIN)))
+push_from=$(ago $((WINDOW_MIN + GRACE_MIN + missed)))
 push_to=$(ago "$GRACE_MIN")
-prev_from=$(ago $((2 * WINDOW_MIN + GRACE_MIN)))
+prev_from=$(ago $((2 * WINDOW_MIN + GRACE_MIN + missed)))
 cant() { echo "gate-start-alarm: could not $1" >&2; exit 2; }
 # Every GitHub call gets its own deadline (Dec 23: three hourly runs outlived the 120 s their
 # scheduled Bash call allows). A call killed by the alarm fails like any failed call: exit 2.
@@ -158,8 +169,11 @@ gates_on() {
 }
 
 # 3. Gates that never ran on a PR head pushed in the window, and heals.
+# A PR not updated since the start of the last tick's window has no push in either
+# window, so it is not read at all: each PR costs several GitHub calls (Dec 23).
 prs=$(gh_ api "repos/$REPO/pulls?state=open&base=main&sort=updated&direction=desc&per_page=100" \
-  --jq ".[] | select(.head.repo.full_name == \"$REPO\") | .number") || cant "list pull requests"
+  --jq ".[] | select(.head.repo.full_name == \"$REPO\" and (.updated_at // \"$prev_from\") >= \"$prev_from\") | .number") ||
+  cant "list pull requests"
 # One PR: prints its `never ran:` and `healed:` lines; exits 2 (cant) if GitHub cannot be read.
 judge_pr() {
   local number=$1 pr sha ref state unsure ref_q activity pushed previous started old old_missing missing

@@ -29,6 +29,17 @@ describe('forwardedClientAddress', () => {
   it('is nothing when there is neither a header nor a peer', () => {
     expect(forwardedClientAddress(undefined, undefined)).toBeUndefined();
   });
+
+  it('trims spaces but not tabs around an entry', () => {
+    expect(forwardedClientAddress(' \t203.0.113.1\t ', undefined)).toBe('\t203.0.113.1\t');
+  });
+
+  it('reads an entry with a long run of spaces inside it in linear time', () => {
+    const entry = `a${' '.repeat(100_000)}b`;
+    const start = performance.now();
+    expect(forwardedClientAddress(entry, undefined)).toBe(entry);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
 });
 
 describe('nodeTransportFacts', () => {

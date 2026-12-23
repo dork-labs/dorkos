@@ -31,6 +31,7 @@ export type HeartbeatWake = z.infer<typeof HeartbeatWakeSchema>;
 /** The gatherers a beat can run, in the order a beat reads them (spec §5). */
 export const HEARTBEAT_GATHERERS = [
   'addressed',
+  'watches',
   'todos',
   'schedules',
   'health',
@@ -69,10 +70,18 @@ const WatchSchema = z.preprocess(
  */
 export const DEFAULT_HEARTBEAT_WATCH: readonly HeartbeatGatherer[] = [
   'addressed',
+  'watches',
   'todos',
   'schedules',
   'health',
 ];
+
+/**
+ * Gatherers every beat runs, whatever `watch:` says. `watches` reads the fires of watches the
+ * agent asked for, which wait for its beat (one-wake §10.4 gap 4): left out, they would pile up
+ * until the oldest were dropped unread.
+ */
+const ALWAYS_WATCHED: readonly HeartbeatGatherer[] = ['watches'];
 
 /** How often an agent reports up. */
 export const HEARTBEAT_REPORTS = ['daily', 'weekly', 'off'] as const;
@@ -137,7 +146,7 @@ export type HeartbeatFrontmatter = z.infer<typeof HeartbeatFrontmatterSchema>;
 export interface HeartbeatSettings {
   /** How the agent wakes. No file, or no `wake:`, means events. */
   wake: HeartbeatWake;
-  /** Which gatherers run, de-duplicated, in registry order. */
+  /** Which gatherers run, de-duplicated, in registry order, with every always-on one. */
   watch: HeartbeatGatherer[];
   /** How often it reports up. */
   report: HeartbeatReport;
@@ -157,7 +166,9 @@ export function resolveHeartbeatSettings(
   const watch = frontmatter?.watch ?? DEFAULT_HEARTBEAT_WATCH;
   return {
     wake: frontmatter?.wake ?? 'events',
-    watch: HEARTBEAT_GATHERERS.filter((name) => watch.includes(name)),
+    watch: HEARTBEAT_GATHERERS.filter(
+      (name) => watch.includes(name) || ALWAYS_WATCHED.includes(name)
+    ),
     report: frontmatter?.report ?? 'daily',
     sweepMs: frontmatter?.sweep ? parseHeartbeatInterval(frontmatter.sweep) : null,
   };

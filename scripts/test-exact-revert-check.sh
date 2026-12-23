@@ -86,6 +86,40 @@ put a.txt one 2 3
 H_CONFLICT=$(commit "Revert \"feat(server): a second merge (#72)\"
 
 This reverts commit $S2.")
+# With a merge commit (release-gate.sh): S3 merged, main moved on (M3),
+# auto-revert's head H3 off M3, and the queue's commit for it R3 on a main that
+# moved again (Q1). R3_EXTRA is that commit plus one more line in another file.
+G switch -q main
+put e.txt e1 e2 e3
+S3=$(commit 'feat(server): a third merge (#74)')
+put c.txt w
+M3=$(commit 'fix(client): main moved on again (#75)')
+G switch -q -c "auto-revert/${S3:0:12}" "$M3"
+G revert --no-edit "$S3" >/dev/null || exit 1
+H3=$(G rev-parse HEAD)
+G switch -q -c q-exact "$M3"
+put f.txt f
+Q1=$(commit 'fix: queued ahead of the revert (#76)')
+G revert --no-edit "$S3" >/dev/null || exit 1
+R3=$(G rev-parse HEAD)
+G switch -q -c q-extra "$Q1"
+G revert --no-edit "$S3" >/dev/null || exit 1
+put c.txt w extra
+G add -A && G commit -q --amend --no-edit
+R3_EXTRA=$(G rev-parse HEAD)
+# S4 edits two far-apart lines; Q2 puts one back by hand. Reverting S4 on Q2 is
+# clean and undoes only the other line, so H4 (here also the queue's commit) is
+# the tree git revert makes there, yet not the inverse of S4's change.
+G switch -q main
+put g.txt 1 2 3 4 5 6 7 8 9
+commit 'feat: g (#77)' >/dev/null
+put g.txt one 2 3 4 5 6 7 8 nine
+S4=$(commit 'feat: g edits (#78)')
+put g.txt one 2 3 4 5 6 7 8 9
+Q2=$(commit 'fix: line 9 put back by hand (#79)')
+G switch -q -c "auto-revert/${S4:0:12}" "$Q2"
+G revert --no-edit "$S4" >/dev/null || exit 1
+H4=$(G rev-parse HEAD)
 G switch -q main
 export EXACT_REVERT_REMOTE="file://$srv"
 
@@ -119,6 +153,8 @@ case "$f" in
   compare)
     range=${url##*/compare/}; range=${range%%\?*}
     a=${range%%...*} b=${range##*...}
+    # MAIN_REF stands in for where main is, for the merge-commit cases.
+    [ "$b" = main ] && b=${MAIN_REF:-main}
     a=$(git -C "$SRV" rev-parse "$a^{commit}") && b=$(git -C "$SRV" rev-parse "$b^{commit}") || exit 1
     if [ "$a" = "$b" ]; then st=identical
     elif git -C "$SRV" merge-base --is-ancestor "$a" "$b"; then st=ahead
@@ -263,6 +299,48 @@ pull ".head.sha=$H_CONFLICT" ".head.ref=auto-revert/${S2:0:12}"
 run 12 "$H_CONFLICT"
 check 'a revert that conflicts on its parent, resolved by hand: fails' 1 "$rc"
 check 'and says it conflicts' yes "$(has "$out" 'conflicts')"
+
+# --- with the merge commit: a merged PR, checked again at the commit on main ---
+# merged_pull <head> <merge commit> [field=value]...: S3's revert, merged.
+merged_pull() {
+  pull ".head.sha=$1" ".head.ref=auto-revert/${S3:0:12}" .state=closed \
+    .merged_at=2026-12-23T09:00:00Z ".merge_commit_sha=$2" "${@:3}"
+}
+merged_pull "$H3" "$R3"
+MAIN_REF=q-exact MERGED="$S3" run 12 "$H3" "$R3"
+check 'merged, and the commit on main is the exact revert on a main that moved: passes' 0 "$rc"
+check 'it prints the line release-gate.sh reads' "exact-revert $S3 pr=70 head=$H3 merge=$R3" "$out"
+check 'it asks GitHub whether the merge commit is on main' yes "$(has "$(cat "$GH_LOG")" "compare/$R3...main")"
+pull ".head.sha=$H3" ".head.ref=auto-revert/${S3:0:12}"
+MAIN_REF=q-exact MERGED="$S3" run 12 "$H3" "$R3"
+check 'with a merge commit, a PR still open: fails' 1 "$rc"
+check 'and says it has not merged' yes "$(has "$out" 'has not merged')"
+merged_pull "$H3" "$R3" .merged_at=null
+MAIN_REF=q-exact MERGED="$S3" run 12 "$H3" "$R3"
+check 'closed without merging: fails' 1 "$rc"
+merged_pull "$H3" "$Q1"
+MAIN_REF=q-exact MERGED="$S3" run 12 "$H3" "$R3"
+check 'a merge commit that is not the PR'"'"'s: fails' 1 "$rc"
+check 'and says so' yes "$(has "$out" "merge commit is not ${R3:0:10}")"
+merged_pull "$H3" "$R3"
+MERGED="$S3" run 12 "$H3" "$R3"
+check 'a merge commit that is not on main: fails' 1 "$rc"
+check 'and says so' yes "$(has "$out" "${R3:0:10} is not on main")"
+# The near-revert: exact at the head, one more line in the commit on main.
+merged_pull "$H3" "$R3_EXTRA"
+MAIN_REF=q-extra MERGED="$S3" run 12 "$H3" "$R3_EXTRA"
+check 'an exact head, but the commit on main is the revert plus one line: fails' 1 "$rc"
+check 'and says its tree differs' yes "$(has "$out" "${R3_EXTRA:0:10} is not exactly the revert")"
+# The tree git revert makes, but only part of the inverse: the change check.
+pull ".head.sha=$H4" ".head.ref=auto-revert/${S4:0:12}" .state=closed \
+  .merged_at=2026-12-23T09:00:00Z ".merge_commit_sha=$H4"
+MAIN_REF="auto-revert/${S4:0:12}" MERGED="$S4" run 12 "$H4" "$H4"
+check 'a clean revert that undoes only part of the reverted change: fails' 1 "$rc"
+check 'and says it is not the inverse' yes "$(has "$out" 'is not line for line the inverse')"
+merged_pull "$H3" "$R3"
+MAIN_REF=q-exact MERGED="$S3" FAKE_FAIL=compare run 12 "$H3" "$R3"
+check 'with a merge commit, an unreadable compare is exit 2' 2 "$rc"
+FAKE_FAIL=
 
 # --- reads that fail are exit 2, never a pass ---
 for f in pull pulls compare; do

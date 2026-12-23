@@ -22,7 +22,7 @@ const MARK_HOME = 'services/core/turn-power/';
  * the mark itself read off a record.
  */
 const READS_MARK =
-  /\b(?:turnReadOutsideWords|marksHold|outsideWordsHold|ceilingHoldsForOutsider|chatReadOutsideWords|roomTurnReadOutsideWords|ownExtensionsHeldByMark|readsOutsiderWords)\(|\.outsider === true|\.readOutsideWords\b/;
+  /\b(?:turnReadOutsideWords|marksHold|outsideWordsHold|ceilingHoldsForOutsider|chatReadOutsideWords|roomTurnReadOutsideWords|ownExtensionsHeldByMark|readsOutsiderWords|keptGateHolds|keptMarksOf|keptOutsideWordsHold|turnIsClean|chatCarriesOutsideWords)\(|\.outsider === true|\.readOutsideWords\b/;
 
 /** The recorders: the helper itself, and what a gate was handed or wraps it in. */
 const RECORDERS =
@@ -93,6 +93,9 @@ const GATES: Record<string, string> = {
   'services/todos/todo-capabilities.ts': 'services/todos/todo-capabilities.ts',
   'services/publishing/page-write-capabilities.ts':
     'services/publishing/page-write-capabilities.ts',
+  // A marked note whose check is gone, or found another chat: refused at the send.
+  'startup/steps/capability-wiring/notify-user-hold.ts':
+    'startup/steps/capability-wiring/notify-user-hold.ts',
   'services/session/local-browser/outside-turn.ts':
     'services/session/local-browser/handoff-guards/outside-turn-reason.ts',
 };
@@ -107,6 +110,7 @@ const NOT_GATES: Record<string, string> = {
   'startup/agent-tool-reach/session-start.ts': 'wiring: hands spin-off starts their checks',
   'startup/agent-tool-reach/core-tool-reach.ts': 'wiring: hands the core tools their checks',
   'startup/agent-tool-reach/builder-tool-reach.ts': 'wiring: hands create_extension its checks',
+  'routes/tasks-create-http.ts': 'a marked create waits for a person; nothing is refused',
   'routes/tasks-update-http.ts': 'a marked edit waits for a person; nothing is refused',
   'services/connectors/execution/managed-turn-marks.ts': 'maps marks for the managed contract',
   'services/publishing/page-access.ts': 'stamps the mark on a version’s provenance',

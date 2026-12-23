@@ -77,6 +77,7 @@ import { handoffOriginOf } from './handoff-origin.js';
 import { sharedFromIn } from './handoff-presentation.js';
 import {
   postForBusySeat,
+  switchReadHandoffRefusal,
   roomIsTeamOnly,
   standInFor,
   type SeatStandInPort,
@@ -100,8 +101,11 @@ export class RoomHandoffs {
   private stopped = false;
   private booted = false;
   private notifyTerminals: () => void = () => {};
-  /** The hand-off a seat is running right now, by `(room, agent)`. */
-  private readonly running = new Map<string, RoomHandoff>();
+  /**
+   * The hand-off a seat is running right now, by `(room, agent)`. Read outside this class only to
+   * find a room chat running a draft from a chat the switch let a read through (fewer asks D9).
+   */
+  readonly running = new Map<string, RoomHandoff>();
   /** Spin-off reports into the seat that started them (DOR-3488). */
   readonly reports: RoomSeatReports;
   /** How each hand-off stands, by the id its sender holds (DOR-3778). */
@@ -187,15 +191,19 @@ export class RoomHandoffs {
     };
     if (author.kind !== 'agent' || sessionId === undefined) return asWritten;
     if (!this.isSeat(input.roomId, author.id, sessionId)) {
+      // An outside send the "Outside text" switch never lifts (fewer asks D9): refused before a
+      // hand-off exists, so nothing is left for the room chat or a stand-in to post later.
       return {
-        result: await this.handOff({
-          roomId: input.roomId,
-          author,
-          text: input.text,
-          ...(input.replyTo !== undefined ? { replyTo: input.replyTo } : {}),
-          verbatim: input.verbatim === true,
-          callerSessionId: sessionId,
-        }),
+        result:
+          switchReadHandoffRefusal(this.core, input.roomId, sessionId, author) ??
+          (await this.handOff({
+            roomId: input.roomId,
+            author,
+            text: input.text,
+            ...(input.replyTo !== undefined ? { replyTo: input.replyTo } : {}),
+            verbatim: input.verbatim === true,
+            callerSessionId: sessionId,
+          })),
       };
     }
     const handoff = this.runningFor(input.roomId, author.id);

@@ -368,7 +368,7 @@ Built on **Shadcn Sidebar** (`layers/shared/ui/sidebar.tsx`) with `collapsible="
 - **SidebarTrigger**: Toggle button in `SidebarInset` header (outside the sidebar itself)
 - **Places, never sessions or threads** (DOR-3092): from the top, the Threads and Directory doors, your own sections, Channels, Direct messages and Add-ons — see [Sections](#sections) below. An agent is one row, as its direct message. Sessions are reached through ⌘K and the agent's profile, threads through the Threads page.
 - **Rows**: `SidebarModelRow` draws each row from `buildSidebarModel`'s output; `isActive` highlights whichever row matches the current route.
-- **Header block**: `SidebarHeaderBlock`, mounted in `Sidebar` above the body-swap region — persistent chrome that survives a `sidebar.body` takeover (spec BC-43→46). A button named after the operator ("Dorian's team"), opening you (your profile) / DorkOS account / Settings above the destinations and a quiet version line below them (DOR-2628); the `NewMenu` (Session, Channel, Direct message, Agent…, Agent group — every create surface in the sidebar, and nowhere else); and `SidebarSearchPill`, the ⌘K pill.
+- **Header block**: `SidebarHeaderBlock`, mounted in `Sidebar` above the body-swap region — persistent chrome that survives a `sidebar.body` takeover (spec BC-43→46). A button named after the operator ("Dalton's team"), opening you (your profile) / DorkOS account / Settings above the destinations and a quiet version line below them (DOR-2628); the `NewMenu` (Session, Channel, Direct message, Agent…, Agent group — every create surface in the sidebar, and nowhere else); and `SidebarSearchPill`, the ⌘K pill.
 - **Footer**: `SidebarFooter` contains `ProgressCard` (onboarding) and `SidebarFooterStrip` — one slim tinted row of destinations (Home, Team, Marketplace, Connections), a `⋯` menu holding the `sidebar.footer` slot, and ✦ Ask DorkBot. No logo, no version line, no `border-t`: separation is a step up the `--sidebar-accent` ramp (spec `sidebar-now-today-library` BC-47, R1)
 - **Dialogs**: All 6 dialogs (Settings, DirectoryPicker, Tasks, Relay, ServerRestartOverlay, ShapeSwitcher) registered in `DialogHost` at the app root level, outside `SidebarProvider` (`layers/widgets/app-layout/model/dialog-contributions.ts`). `OnboardingFlow` renders directly from `AppShell.tsx`, not via `DialogHost`.
 
@@ -672,7 +672,7 @@ The bound behind all four: an identity's colour answers only where that identity
 | Moment          | Where                         | What it does                                                                                                   |
 | --------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | **Roster FLIP** | `TeamRosterGrid`              | Cards travel to their new positions on filter, search and the group toggle. `layout="position"`, spring 280/32 |
-| **Owner echo**  | `TeamMemberCard`              | Hovering or focusing "by @dorian" reveals "· 3 agents" beside it                                               |
+| **Owner echo**  | `TeamMemberCard`              | Hovering or focusing "by @dalton" reveals "· 3 agents" beside it                                               |
 | **Badge wake**  | `IdentityAvatar`'s badge slot | Pointing at an opted-in disc tilts its kind badge −6° and scales it 1.10                                       |
 
 Four rules they establish, each of which cost something to learn:

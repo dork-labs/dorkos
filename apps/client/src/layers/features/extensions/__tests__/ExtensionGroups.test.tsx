@@ -43,7 +43,7 @@ afterEach(() => {
 });
 
 import { ExtensionsSettingsTab } from '../ui/ExtensionsSettingsTab';
-import { approvalSetSummary, memberFacts } from '../ui/ApprovalSetCard';
+import { approvalSetSummary, grantLines, memberFacts } from '../ui/ApprovalSetCard';
 import { groupExtensions } from '../lib/extension-groups';
 import { pluginDisplayName } from '@/layers/entities/extension';
 import { toast } from 'sonner';
@@ -155,6 +155,21 @@ describe('approvalSetSummary', () => {
         member('social', { runsInServer: true, reachesInternet: true }),
       ])
     ).toBe('2 run code here · 2 can reach the internet: Writer, Social.');
+  });
+});
+
+describe('grantLines', () => {
+  // Purpose: the set's events read as each single card says them, a line per service (DOR-5311).
+  it('names every member’s connection events by service, in plain words', () => {
+    const lines = grantLines({
+      fullAccess: [],
+      programs: [],
+      agentTools: [],
+      agents: [],
+      connectionEvents: { github: ['pull_request.opened', 'push'] },
+      network: { anything: false, hosts: [] },
+    });
+    expect(lines).toContainEqual(['Events', 'From github: Pull request opened, Push']);
   });
 });
 

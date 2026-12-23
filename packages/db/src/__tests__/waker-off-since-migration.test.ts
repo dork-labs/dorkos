@@ -85,7 +85,7 @@ describe('the waker off-since migration (DOR-3641)', () => {
     set('paused-granted', `approved_content_key = 'k1'`);
     set(
       'approved',
-      `approved_at = '2026-11-03T00:00:00.000Z', approved_by = '{"kind":"person","userId":null,"name":"Dorian"}', approved_via = 'inbox'`
+      `approved_at = '2026-11-03T00:00:00.000Z', approved_by = '{"kind":"person","userId":null,"name":"Dalton"}', approved_via = 'inbox'`
     );
 
     migrateThrough(MIGRATION_IDX);

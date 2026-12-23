@@ -15,7 +15,7 @@
  * @module services/connectors/access/turn-gate
  */
 import { lastTurnLevelOf } from '../../core/turn-power/turn-levels.js';
-import { recordMarkRefused, turnReadOutsideWords } from '../../core/turn-power/outsider-turn.js';
+import { recordMarkRefused, keptGateHolds } from '../../core/turn-power/outsider-turn.js';
 import { choseFullAutonomy, recordMarkedFullAction } from '../../core/turn-power/full-autonomy.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import {
@@ -83,7 +83,8 @@ export interface TurnGateSources {
 /** The live sources. */
 export const LIVE_TURN_GATE_SOURCES: TurnGateSources = {
   hasTurnRecord: (sessionId) => lastTurnLevelOf(sessionId) !== undefined,
-  marked: turnReadOutsideWords,
+  // Another agent's access is its config: a gate the Outside text switch never lifts (D9).
+  marked: keptGateHolds,
   agentSenders: (sessionId) => [
     ...chatTurnSendersOf(sessionId),
     ...steeredTurnSendersOf(sessionId),

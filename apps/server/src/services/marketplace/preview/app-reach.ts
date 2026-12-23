@@ -14,7 +14,7 @@ import { PACKAGE_TEXT_MAX_BYTES, readPackageFileWithin } from '@dorkos/shared/bo
 import { revealHiddenCharacters } from '@dorkos/shared/marketplace-schemas';
 import { EFFECT_BEARING_PATHS } from '@dorkos/marketplace';
 import { declaredContributions, ExtensionManifestSchema } from '@dorkos/extension-api';
-import { runsAnyProgram } from '@dorkos/shared/extension-approval-schemas';
+import { eventTypeWords, runsAnyProgram } from '@dorkos/shared/extension-approval-schemas';
 import {
   addedSince,
   declaredSet,
@@ -176,7 +176,8 @@ const added = (after: readonly string[], before: readonly string[]): string[] =>
  * never shows "nothing new" for reach DorkOS asks about in Activity.
  */
 function additionsInWords(additions: PermissionSetAdditions, hasServer: boolean): string[] {
-  const { net, run, agents, runtime, apps, slots, wakes, watchTools, ...rest } = additions;
+  const { net, run, agents, runtime, apps, slots, wakes, watchTools, connectionEvents, ...rest } =
+    additions;
   return [
     ...(runtime && hasServer
       ? ['Moves its server code inside DorkOS, with full access to this computer.']
@@ -191,6 +192,10 @@ function additionsInWords(additions: PermissionSetAdditions, hasServer: boolean)
     ...(slots?.length ? [`Shows in new places: ${listed(slots)}`] : []),
     ...(wakes ? ['Can now wake chats.'] : []),
     ...(watchTools?.length ? [`Can now set up watches with: ${listed(watchTools)}`] : []),
+    ...Object.entries(connectionEvents ?? {}).map(
+      ([service, types]) =>
+        `Can now receive these events from ${quoted(service)}: ${listed(types.map(eventTypeWords))}`
+    ),
     ...Object.entries(rest)
       .filter(([, value]) => value !== undefined && value !== false)
       .map(([field]) => `Asks for more access: ${quoted(field)}`),

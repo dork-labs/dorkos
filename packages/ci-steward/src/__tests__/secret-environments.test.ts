@@ -28,14 +28,14 @@ const configured = (name: string, reviewers: string[], secret: string) => ({
   secrets: [secret],
 });
 
-/** ci/config.yaml: release needs Dorian's approval, automation needs nobody's. */
+/** ci/config.yaml: release needs the owner's approval, automation needs nobody's. */
 function files(withEnvironments = true): HandFiles {
   const root = writeRepo(baseSpec());
   dirs.push(root);
   const f = loadHandFiles(root).files!;
   if (withEnvironments)
     f.config.secret_environments = [
-      configured('release', ['doriancollier'], 'CSC_LINK'),
+      configured('release', ['daltonpryce'], 'CSC_LINK'),
       configured('automation', [], 'MERGE_TAIL_APP_PRIVATE_KEY'),
     ];
   return f;
@@ -47,11 +47,11 @@ const httpError = (status: number, text: string) =>
   });
 const NO_ACCESS = httpError(403, 'Resource not accessible by integration');
 
-/** The pilot's rule: Dorian alone, "Prevent self-review" off (GitHub sends false). */
+/** The pilot's rule: the owner alone, "Prevent self-review" off (GitHub sends false). */
 const reviewerRule = {
   type: 'required_reviewers',
   prevent_self_review: false,
-  reviewers: [{ type: 'User', reviewer: { login: 'DorianCollier' } }],
+  reviewers: [{ type: 'User', reviewer: { login: 'DaltonPryce' } }],
 };
 const BRANCH_RULE = { type: 'branch_policy' };
 const environment = (name: string, rules: unknown[]) => ({
@@ -85,7 +85,7 @@ const setEnv = (name: string, key: string, value: unknown) => (rest: Rest) => {
 };
 const releaseRules = (...rules: unknown[]) => setEnv('release', 'protection_rules', rules);
 const user = (login: string) => ({ type: 'User', reviewer: { login } });
-const NEEDS_DORIAN = /it no longer needs doriancollier to approve/;
+const NEEDS_DALTON = /it no longer needs daltonpryce to approve/;
 
 const filler = Array.from({ length: 100 }, (_, i) => ({ name: `OTHER_${i}` }));
 const secretsOnPage2 = (rest: Rest) => {
@@ -107,14 +107,14 @@ describe('checkSecretEnvironments', () => {
   // failure, for the one environment edited. Repository secrets read fine.
   it.each<[string, (rest: Rest) => void, RegExp | null]>([
     ['gone', answer(env('release'), httpError(404, 'Not Found')), /release .*it does not exist/],
-    ['no reviewer', releaseRules(BRANCH_RULE), NEEDS_DORIAN],
+    ['no reviewer', releaseRules(BRANCH_RULE), NEEDS_DALTON],
     [
       'a team with the named login',
       releaseRules({
         ...reviewerRule,
-        reviewers: [{ type: 'Team', reviewer: { login: 'doriancollier', slug: 'x' } }],
+        reviewers: [{ type: 'Team', reviewer: { login: 'daltonpryce', slug: 'x' } }],
       }),
-      /it no longer needs doriancollier to approve.*it also lets team x approve/,
+      /it no longer needs daltonpryce to approve.*it also lets team x approve/,
     ],
     [
       'a second reviewer',
@@ -124,7 +124,7 @@ describe('checkSecretEnvironments', () => {
     [
       'a reviewer where ci/config.yaml gives none',
       setEnv('automation', 'protection_rules', [BRANCH_RULE, reviewerRule]),
-      /automation .*it also lets doriancollier approve, which ci\/config.yaml does not list/,
+      /automation .*it also lets daltonpryce approve, which ci\/config.yaml does not list/,
     ],
     ['admin bypass', setEnv('automation', 'can_admins_bypass', true), /automation .*bypass/],
     // GitHub's default when the field is missing is true.
@@ -227,7 +227,7 @@ describe('checkSecretEnvironments', () => {
     expect(r.notChecked).toHaveLength(1);
     expect(r.failures).toHaveLength(1);
     expect(r.failures[0]).toMatch(
-      /it lets admins bypass its rules.*it no longer needs doriancollier to approve.*it also lets agent-bot approve/
+      /it lets admins bypass its rules.*it no longer needs daltonpryce to approve.*it also lets agent-bot approve/
     );
   });
 });

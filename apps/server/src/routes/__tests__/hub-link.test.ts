@@ -68,7 +68,7 @@ import { computerSigningKey } from '../../services/core/session-relay/pin-store.
 import { createHubLinkRoutes, hubLinkBodyRule, type HubLinkRouteDeps } from '../hub-link.js';
 
 const ORIGIN = 'https://me.dorkos.app';
-const OWNER = { accountId: 'acct_owner', kind: 'person', name: 'Dorian' } as const;
+const OWNER = { accountId: 'acct_owner', kind: 'person', name: 'Dalton' } as const;
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-hub-link-'));
 afterAll(() => fs.rmSync(home, { recursive: true, force: true }));
 

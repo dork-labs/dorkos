@@ -6,7 +6,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { icons } from './registry';
 
-export type SubsystemId = 'tasks' | 'relay' | 'mesh' | 'console' | 'loop' | 'wing';
+export type SubsystemId = 'tasks' | 'relay' | 'mesh' | 'console' | 'wing';
 
 export interface SubsystemDef {
   id: SubsystemId;
@@ -20,6 +20,5 @@ export const SUBSYSTEMS: readonly SubsystemDef[] = [
   { id: 'relay', label: 'Relay', icon: icons.relay },
   { id: 'mesh', label: 'Mesh', icon: icons.mesh },
   { id: 'console', label: 'Console', icon: icons.console },
-  { id: 'loop', label: 'Loop', icon: icons.loop },
   { id: 'wing', label: 'Wing', icon: icons.wing },
 ] as const;

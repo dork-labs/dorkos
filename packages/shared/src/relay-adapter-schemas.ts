@@ -247,7 +247,7 @@ export const WEBHOOK_SERVER_SUBJECT_REFUSAL =
 
 /**
  * Whether a configured webhook address owns only its literal webhook namespace.
- * @param subject - The configured inbound address, also used for outbound routing.
+ * @param subject - The configured address, which routes outbound messages to the webhook.
  */
 export function isWebhookSubject(subject: string): boolean {
   return (
@@ -256,18 +256,6 @@ export function isWebhookSubject(subject: string): boolean {
     /^relay\.webhook\.[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*$/.test(subject)
   );
 }
-
-export const WebhookInboundConfigSchema = z
-  .object({
-    subject: z.string().min(1).refine(isWebhookSubject, {
-      message: WEBHOOK_SERVER_SUBJECT_REFUSAL,
-    }),
-    secret: z.string().min(16),
-    previousSecret: z.string().optional(),
-  })
-  .openapi('WebhookInboundConfig');
-
-export type WebhookInboundConfig = z.infer<typeof WebhookInboundConfigSchema>;
 
 export const WebhookOutboundConfigSchema = z
   .object({
@@ -279,9 +267,17 @@ export const WebhookOutboundConfigSchema = z
 
 export type WebhookOutboundConfig = z.infer<typeof WebhookOutboundConfigSchema>;
 
+/**
+ * A webhook connection: the address messages are routed to, and where they
+ * are sent. A webhook only sends; outside events come in through a
+ * connection's events instead.
+ */
 export const WebhookAdapterConfigSchema = z
   .object({
-    inbound: WebhookInboundConfigSchema,
+    /** The connection's own address under `relay.webhook.`, which routes messages to it. */
+    subject: z.string().min(1).refine(isWebhookSubject, {
+      message: WEBHOOK_SERVER_SUBJECT_REFUSAL,
+    }),
     outbound: WebhookOutboundConfigSchema,
   })
   .openapi('WebhookAdapterConfig');

@@ -419,8 +419,14 @@ export async function readApprovalRecord(
   }
 }
 
-/** Write a connection's approvals, or delete the record when there are none. */
-async function writeApprovalRecord(
+/**
+ * Write a connection's approvals, or delete the record when there are none.
+ *
+ * @param store - The encrypted credential store.
+ * @param adapterId - The connection's id.
+ * @param record - The approvals to keep.
+ */
+export async function writeApprovalRecord(
   store: CredentialStore,
   adapterId: string,
   record: ApprovalRecord

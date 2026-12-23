@@ -84,6 +84,6 @@
     "@dorkos/shared": "workspace:*",
     "@dorkos/typescript-config": "workspace:*",
     "@types/node": "^24",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   }
 }

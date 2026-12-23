@@ -91,7 +91,7 @@ Diff of the live ruleset (read-only, `gh api repos/dork-labs/dorkos/rulesets/198
 
 Nothing else differs: same `bypass_actors`, same `required_status_checks`, same `deletion` and `non_fast_forward` rules, same conditions and enforcement. There is no review rule to change. The body is built FROM the live ruleset at apply time, so a change somebody else made in between is carried, not overwritten; the diff step below shows it before anything is sent.
 
-## To apply (run by Dorian, after Security's OK)
+## To apply (run by the owner, after Security's OK)
 
 Our agents' token must not get admin; this is a person's step. Four commands, one per line:
 

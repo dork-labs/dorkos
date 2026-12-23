@@ -10,6 +10,12 @@ export interface ConnectorEventGrantReview {
   reviewId: string;
   scopes: ConnectorReceiveScope[];
   manageExistingTriggers?: boolean;
+  /**
+   * The mini app that receives these subscriptions' events instead of the
+   * scope's agent (§10.3). Only the owner's own route sets it, after checking
+   * the mini app; an agent's request never can.
+   */
+  extensionId?: string;
 }
 /** Ready means every exact receive generation remains authorized and, when managed, acknowledged. */
 export type ConnectorEventGrantResult =

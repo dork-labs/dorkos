@@ -102,6 +102,8 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     'A shared home between the space side and the computer side of the computer wall (step 6, DOR-5303/DOR-5403); both sides live in the server today.',
   'computer-asks':
     'The asks port between the space side and the computer side (C14, DOR-5459); both sides live in the server today.',
+  'turn-rules':
+    "A contract, so it stays in shared for good: the rules object a turn runs under, which the space side builds and a computer's runtimes read (spec computer-side-starts-alone §5.2, C16, DOR-5152). Both sides live in the server today; W10 carries it to an agent computer.",
   'agent-facts':
     'The agent facts port between the space side and the computer side (C18, DOR-5462); both sides live in the server today.',
   'approval-text':

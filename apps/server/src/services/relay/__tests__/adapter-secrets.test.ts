@@ -203,7 +203,7 @@ describe('a secret field that holds a MAP of secrets (webhook outbound headers)'
       type: 'webhook',
       enabled: true,
       config: {
-        inbound: { subject: 'relay.webhook.wh-1', secret: 'inbound-secret-16-chars' },
+        subject: 'relay.webhook.wh-1',
         outbound: { url: 'https://example.com/hook', secret: 'outbound-secret-16-ch', headers },
       },
     } as AdapterConfig;
@@ -283,7 +283,7 @@ describe('editing a webhook adapter without touching its headers', () => {
   // here because the stored value is an object and `'***'` is a string.
 
   const stored = {
-    inbound: { subject: 'relay.webhook.wh-1', secret: 'file:inbound-ref' },
+    subject: 'relay.webhook.wh-1',
     outbound: {
       url: 'https://example.com/hook',
       secret: 'file:outbound-ref',
@@ -295,7 +295,7 @@ describe('editing a webhook adapter without touching its headers', () => {
     const merged = mergeWithPasswordPreservation(
       stored,
       {
-        inbound: { subject: 'relay.webhook.wh-1', secret: '***' },
+        subject: 'relay.webhook.wh-1',
         outbound: { url: 'https://example.com/hook', secret: '***', headers: '***' },
       },
       WEBHOOK_MANIFEST
@@ -355,7 +355,7 @@ describe('setting webhook custom headers through the form (DOR-796, server half)
   it('accepts headers typed as JSON text and stores them as an object', () => {
     const parsed = parseAdapterConfigForPersist(
       formEntry({
-        inbound: { subject: 'relay.webhook.wh-1', secret: 'inbound-secret-16ch' },
+        subject: 'relay.webhook.wh-1',
         outbound: {
           url: 'https://example.com/hook',
           secret: 'outbound-secret-16c',
@@ -374,7 +374,7 @@ describe('setting webhook custom headers through the form (DOR-796, server half)
     expect(() =>
       parseAdapterConfigForPersist(
         formEntry({
-          inbound: { subject: 'relay.webhook.wh-1', secret: 'inbound-secret-16ch' },
+          subject: 'relay.webhook.wh-1',
           outbound: {
             url: 'https://example.com/hook',
             secret: 'outbound-secret-16c',
@@ -392,7 +392,7 @@ describe('setting webhook custom headers through the form (DOR-796, server half)
 
     const parsed = parseAdapterConfigForPersist(
       formEntry({
-        inbound: { subject: 'relay.webhook.wh-1', secret: 'inbound-secret-16ch' },
+        subject: 'relay.webhook.wh-1',
         outbound: {
           url: 'https://example.com/hook',
           secret: 'outbound-secret-16c',
@@ -424,7 +424,7 @@ describe('setting webhook custom headers through the form (DOR-796, server half)
     // headers are configured without being shown a value.
     const masked = maskSensitiveFields(
       {
-        inbound: { subject: 'relay.webhook.wh-1', secret: 'file:in' },
+        subject: 'relay.webhook.wh-1',
         outbound: {
           url: 'u',
           secret: 'file:out',
@@ -443,7 +443,7 @@ describe('setting webhook custom headers through the form (DOR-796, server half)
     // A client echoing back a masked GET must not overwrite the real values
     // with the mask.
     const stored = {
-      inbound: { subject: 'relay.webhook.wh-1', secret: 'file:in' },
+      subject: 'relay.webhook.wh-1',
       outbound: { url: 'u', secret: 'file:out', headers: { Authorization: 'file:auth' } },
     };
 

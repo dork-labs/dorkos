@@ -12,6 +12,7 @@
  */
 import { isPaidOperation } from '@dorkos/shared/connector-schemas';
 import type { MiniAppAccessRequest } from '../services/connectors/extensions/mini-app-access.js';
+import { PER_BUILD_LINE } from '../services/extensions/connections/mini-app-words.js';
 
 /**
  * The app's Coins icon (lucide), inline so the page loads no file for it. The
@@ -114,6 +115,7 @@ export function decidePage(request: MiniAppAccessRequest, token: string): string
     `<h1 tabindex="-1">Let ${name} read ${app}?</h1>
 ${origin ? `<p class="quiet" data-testid="mini-app-origin">${origin}</p>` : ''}
 <p>It could only read. It never sees your password or sign-in.</p>
+${request.perBuild ? `<p class="quiet" data-testid="mini-app-per-build">${PER_BUILD_LINE}</p>` : ''}
 ${paid ? `<p class="paid" data-testid="mini-app-spends-money">${COINS_ICON}<span>Spends money. Its reads run only under your monthly limit, set in Connections.</span></p>` : ''}
 <section aria-labelledby="reads">
 <h2 id="reads">What it could read</h2>
