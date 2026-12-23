@@ -12,9 +12,9 @@
  *   A url, browser or mcp_app document, and one with a remote `src`, is a page and marks as web.
  *   Every other kind (a file, a diff, a picture or other media) marks.
  * - No mini app opened it.
- * - Its current version was written by the reader itself, from a chat that held no outside words
- *   when it wrote (`noteCanvasWrite`). Every canvas write replaces the whole content, so the current
- *   version is that writer's words alone. A person's write is not recorded here, so it marks.
+ * - Every version since it was opened was written by the reader itself, each from a chat that held
+ *   no outside words when it wrote ({@link canvasOwnCleanWords}). Any revision by anyone else, or
+ *   one no write recorded, marks for good, whatever was written after it.
  *
  * Each write records its writer and, when its chat held outside words, where they came from, so a
  * room's read can pass them on. The record lives in this process: after a restart nothing is
@@ -59,10 +59,18 @@ interface RecordedWrite {
   rev: number;
   /** The writing chat's sources when it held outside words, `[]` when it held none, else `null`. */
   sources: readonly ReadMarkSource[] | null;
+  /** How many writes in a row, this one last, this writer recorded clean. */
+  cleanRun: number;
 }
 
 /** Each document's recorded version, by whom: `scope\0documentId` → the write. */
 const writes = new Map<string, RecordedWrite>();
+
+/**
+ * Every content revision each document had since it was opened, as the canvas service published
+ * it: who wrote each, and how many there were. `unknownPast` when its opening was not seen here.
+ */
+const revisions = new Map<string, { authors: Set<string>; count: number; unknownPast: boolean }>();
 
 /** Whether a writing chat held outside words when it wrote; set by the boot. */
 let writerHolds: ((sessionId: string) => boolean) | undefined;
@@ -135,8 +143,12 @@ export function noteCanvasWrite(write: {
   action: string;
 }): void {
   const key = keyOf(write.scope, write.documentId);
+  const before = writes.get(key);
   writes.delete(key);
-  if (write.action === 'close_canvas') return;
+  if (write.action === 'close_canvas') {
+    revisions.delete(key);
+    return;
+  }
   let sources: readonly ReadMarkSource[] | null;
   try {
     // The sources a read of the chat passes on are the whole rule when the boot handed them in:
@@ -149,8 +161,64 @@ export function noteCanvasWrite(write: {
   } catch {
     sources = null;
   }
-  writes.set(key, { writer: write.writer, rev: write.rev, sources });
+  const clean = sources?.length === 0;
+  const run = clean && before?.writer === write.writer ? before.cleanRun + 1 : clean ? 1 : 0;
+  writes.set(key, { writer: write.writer, rev: write.rev, sources, cleanRun: run });
   while (writes.size > MEMORY) writes.delete(writes.keys().next().value!);
+}
+
+/**
+ * Hear one revision of a document as the canvas service publishes it, whoever wrote it: an agent,
+ * a person, a guest, a mini app. Only a change of its words counts; a pin or a move to the front
+ * leaves them as they were.
+ *
+ * @param scope - The document's canvas scope.
+ * @param document - The document as published.
+ * @param change - Which write produced it.
+ */
+export function noteCanvasRevision(
+  scope: string,
+  document: Pick<CanvasDocument, 'id' | 'lastTouchedBy'>,
+  change: 'opened' | 'updated' | 'activated' | 'pinned' | undefined
+): void {
+  if (change !== 'opened' && change !== 'updated') return;
+  const key = keyOf(scope, document.id);
+  const seen = change === 'opened' ? undefined : revisions.get(key);
+  const next = seen ?? { authors: new Set<string>(), count: 0, unknownPast: change !== 'opened' };
+  next.authors.add(document.lastTouchedBy);
+  next.count += 1;
+  revisions.delete(key);
+  revisions.set(key, next);
+  while (revisions.size > MEMORY) revisions.delete(revisions.keys().next().value!);
+}
+
+/**
+ * Whether a document's words are all the reader's own, written clean: every revision since it was
+ * opened was the reader's, each recorded from a chat that held no outside words, the current one
+ * last. A revision by anyone else, one no write recorded, or an opening this process did not see
+ * fails it.
+ *
+ * @param document - The document read.
+ * @param reader - The reader's author id, as documents in this scope record authors.
+ */
+export function canvasOwnCleanWords(
+  document: Pick<CanvasDocument, 'scope' | 'id' | 'rev'>,
+  reader: string
+): boolean {
+  const key = keyOf(document.scope, document.id);
+  const recorded = writes.get(key);
+  const seen = revisions.get(key);
+  return (
+    recorded !== undefined &&
+    recorded.rev === document.rev &&
+    recorded.writer === reader &&
+    recorded.sources?.length === 0 &&
+    seen !== undefined &&
+    !seen.unknownPast &&
+    seen.authors.size === 1 &&
+    seen.authors.has(reader) &&
+    recorded.cleanRun === seen.count
+  );
 }
 
 /**
@@ -161,6 +229,7 @@ export function noteCanvasWrite(write: {
  */
 export function forgetCanvasWrite(scope: string, documentId: string): void {
   writes.delete(keyOf(scope, documentId));
+  revisions.delete(keyOf(scope, documentId));
 }
 
 /** Whether content shows something from a web address. */
@@ -243,7 +312,7 @@ function webSource(url: string, tool: string): ReadMarkSource {
  */
 export function canvasRecordedWrite(
   document: Pick<CanvasDocument, 'scope' | 'id' | 'rev'>
-): Omit<RecordedWrite, 'rev'> | undefined {
+): Pick<RecordedWrite, 'writer' | 'sources'> | undefined {
   const recorded = writes.get(keyOf(document.scope, document.id));
   return recorded?.rev === document.rev
     ? { writer: recorded.writer, sources: recorded.sources }
@@ -269,10 +338,7 @@ export function canvasReadMark(
   if (!WRITTEN_KINDS.has(content.type) || fromFile || document.openedBy !== undefined) {
     return { kind: 'dorkos-tool', tool };
   }
-  const recorded = canvasRecordedWrite(document);
-  return recorded?.writer === reader && recorded.sources?.length === 0
-    ? null
-    : { kind: 'dorkos-tool', tool };
+  return canvasOwnCleanWords(document, reader) ? null : { kind: 'dorkos-tool', tool };
 }
 
 /**
@@ -307,4 +373,5 @@ export function withCanvasReadMark<T extends object>(
  */
 export function resetCanvasWriteMarks(): void {
   writes.clear();
+  revisions.clear();
 }

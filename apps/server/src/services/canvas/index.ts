@@ -53,6 +53,7 @@ export { publishSessionCanvas, sessionCanvasViewers } from './session-channel.js
 export {
   canvasContentSource,
   canvasReadMark,
+  canvasOwnCleanWords,
   canvasRecordedWrite,
   noteCanvasWrite,
   resetCanvasWriteMarks,
@@ -72,10 +73,8 @@ export {
 } from './canvas-file-access.js';
 export {
   CANVAS_EDIT_HEARTBEAT_MS,
-  CANVAS_EDIT_TTL_MS,
   CANVAS_VERBS,
   CanvasService,
-  MAX_CANVAS_DOCUMENTS,
   NOTHING_ON_THE_CANVAS_MESSAGE,
   NO_DEFAULT_DOCUMENT_MESSAGE,
   OPEN_CANVAS_NEEDS_CONTENT_MESSAGE,
@@ -90,7 +89,9 @@ export {
   type CanvasLedgerEntry,
   type CanvasOpenOptions,
   type CanvasTreePlacement,
+  MAX_CANVAS_DOCUMENTS,
 } from './canvas-service.js';
+export { CANVAS_EDIT_TTL_MS } from './canvas-editor-policy.js';
 
 /** The one canvas service this process serves every scope from. */
 let active: CanvasService | null = null;

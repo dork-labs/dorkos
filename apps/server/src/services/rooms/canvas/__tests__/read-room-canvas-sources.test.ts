@@ -59,6 +59,7 @@ import {
 } from '../../__tests__/room-test-harness.js';
 import type { RoomHarness } from '../../__tests__/room-test-harness.js';
 import { roomCanvasSources } from '../read-room-canvas.js';
+import { noteCanvasRevision } from '../../../canvas/canvas-read-marks.js';
 
 const ANA = '/agents/ana';
 const BO = '/agents/bo';
@@ -253,6 +254,56 @@ describe('rooms.read_canvas follows the room-read rule', () => {
     expect(read.sources).toEqual([expect.objectContaining({ kind: 'room' })]);
   });
 
+  it('the reader’s own doc reads clean in a guest room only while every version is its own', async () => {
+    const river = harness.authors.resolveExternal({
+      platformType: 'telegram',
+      instanceId: 'bot-example',
+      platformUserId: 'platform-person-9',
+      displayName: 'River',
+    });
+    harness.service.addMember(roomId, harness.viewer, { authorId: river.id });
+    /** Ana writes the doc from a clean chat, as the agent write path records it. */
+    const anaWrites = async (documentId?: string) => {
+      const chat = fresh();
+      await ranAtFull(chat);
+      const content = { type: 'markdown', content: 'Plant the beans.', title: 'plan' } as const;
+      const written = documentId
+        ? harness.service.canvas.update(roomId, ana, documentId, content)
+        : harness.service.canvas.open(roomId, ana, content);
+      const id = documentId ?? (written as { id: string }).id;
+      const document = harness.service.canvas.get(roomId, id)!;
+      noteCanvasWrite({
+        scope: roomScope(roomId),
+        documentId: id,
+        rev: document.rev,
+        writer: ana,
+        sessionId: chat,
+        action: documentId ? 'update_canvas' : 'open_canvas',
+      });
+      return document;
+    };
+    const reads = (document: CanvasDocument) =>
+      roomCanvasSources(
+        harness.service,
+        roomId,
+        [harness.service.canvas.get(roomId, document.id)!],
+        ana
+      );
+
+    const own = await anaWrites();
+    expect(reads(own)).toEqual([]);
+    // A guest, then Bo, edit it; Ana writes it clean again afterwards. It never reads clean again.
+    for (const editor of [river.id, bo]) {
+      const document = await anaWrites();
+      harness.service.canvas.update(roomId, editor, document.id, {
+        type: 'markdown',
+        content: 'Plant the beans, then the peas.',
+      });
+      await anaWrites(document.id);
+      expect(reads(document), editor).toEqual([expect.objectContaining({ kind: 'room' })]);
+    }
+  });
+
   it('a page carries web, even in a team-only room', async () => {
     const page = harness.service.canvas.open(roomId, bo, {
       type: 'url',
@@ -329,6 +380,8 @@ describe('roomCanvasSources: documents from outside, and what it cannot judge', 
       lastTouchedBy: ana,
     };
     for (const one of [file, markdown]) {
+      // As the canvas service publishes an opening, then the agent write path records it.
+      noteCanvasRevision(one.scope, one, 'opened');
       noteCanvasWrite({
         scope: one.scope,
         documentId: one.id,

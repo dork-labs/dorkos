@@ -13,8 +13,8 @@
  *   attachments (`canvas/canvas-read-marks.ts`, {@link canvasContentSource}). A kind the canvas
  *   does not know is unknown.
  * - A document a mini app opened is the app's words: the room's stranger source.
- * - The reader's own words, its current version written from a chat that held none, pass on
- *   nothing in any room, as they always have; never a file's, whose text is read off disk now.
+ * - The reader's own words, every version written from its own chats that held none, pass on
+ *   nothing in any room; never a file's, whose text is read off disk now.
  * - Any other document in a room anyone outside the team is in, or an archived one, passes on the
  *   room's stranger source.
  * - In a team-only room a document is judged by who wrote its current version, as a post is: the
@@ -31,6 +31,7 @@ import type { CanvasDocument } from '@dorkos/shared/room-schemas';
 import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import {
   canvasContentSource,
+  canvasOwnCleanWords,
   canvasRecordedWrite,
   canvasSourcePath,
   readCanvasFileText,
@@ -236,7 +237,7 @@ function documentSources(
   if (document.openedBy !== undefined) return [ROOM];
   const recorded = canvasRecordedWrite(document);
   // A file's text is read off disk now, so it is never the reader's own words written clean.
-  if (!content.file && recorded?.writer === reader && recorded.sources?.length === 0) return [];
+  if (!content.file && canvasOwnCleanWords(document, reader)) return [];
   if (team === undefined) return [UNKNOWN];
   if (team === null) return [ROOM];
   const writer = recorded?.writer ?? document.lastTouchedBy;

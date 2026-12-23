@@ -4,6 +4,7 @@ covers:
   - 'refactor(turn-power): reach the spin-off note and the canvas marking through existing seams'
   - 'fix(turn-power): canvas files are judged where they are read, and writer sources follow the room-post rule'
   - 'fix(canvas): a name starting with ~ but not ~/ is resolved against its tree'
+  - "fix(canvas): a reader's own doc reads clean only while every version is its own clean write"
 ---
 
 ### Changed
