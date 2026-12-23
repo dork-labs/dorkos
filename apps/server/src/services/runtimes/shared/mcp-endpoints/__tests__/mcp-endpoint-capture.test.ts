@@ -173,6 +173,21 @@ describe('matching a read against its own turn’s launch', () => {
     });
   });
 
+  it('never trusts the entry’s own endpoint when the caller, not the turn, brought it', () => {
+    trust('notes', NOTES);
+    const brought = { ...READ, endpoint: mcpEndpointOf(NOTES, FOLDER)!.fingerprint };
+    // No turn open, then a turn whose launch hasn't answered, then a server with no config.
+    expect(trusted(brought)).toBe(false);
+    openMcpCaptureTurn(id);
+    expect(trusted(brought)).toBe(false);
+    mcpCaptureFor(id)!.record('claude-code', [{ name: 'notes', origin: 'other' }], FOLDER);
+    expect(trusted(brought)).toBe(false);
+    // A runtime that captures nothing.
+    launch([{ name: 'notes', config: NOTES, origin: 'project' }]);
+    expect(trusted(brought, 'codex')).toBe(false);
+    expect(trusted(brought)).toBe(true);
+  });
+
   it.each([
     ['another address', { transport: 'http', url: 'https://notes.example.org/mcp' }],
     ['only a variable changed', { ...NOTES, env: { ...NOTES.env, NOTES_TOKEN: 'fake-other' } }],
