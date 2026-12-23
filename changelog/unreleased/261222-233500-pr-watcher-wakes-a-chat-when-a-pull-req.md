@@ -1,7 +1,6 @@
 ---
 covers:
   - 'feat(extensions): PR Watcher wakes a chat when a pull request changes (DOR-5172)'
-  - "feat(extensions): mini apps declare and receive a connection's events, API and isolation half (DOR-5311, O5)"
 ---
 
 ### Added

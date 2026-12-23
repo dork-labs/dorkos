@@ -8,6 +8,7 @@ import type {
 import type { ConnectorOwnerAuthority } from '../../core/connections-lease/index.js';
 import { recoverEventReview, storedEventReview } from './subscription-review.js';
 import { ConnectorSubscriptionStore } from './subscription-store.js';
+import { ConnectorEventAppRoutes } from './app-routes.js';
 import {
   ConnectorSubscriptionService,
   type ConnectorEventDestinationPolicy,
@@ -28,7 +29,11 @@ export class ConnectorEventGrantService implements ConnectorEventGrantPort {
     private readonly destinations: ConnectorEventDestinationPolicy,
     private readonly managed: ManagedEventConsentAuthority & ManagedEventConsentStaging,
     private readonly now = () => new Date().toISOString()
-  ) {}
+  ) {
+    this.appRoutes = new ConnectorEventAppRoutes(store.db);
+  }
+
+  private readonly appRoutes: ConnectorEventAppRoutes;
 
   /** Read exact stored event types before checking an agent request's proposed slugs. */
   describe(owner: ConnectorOwnerAuthority, scopes: ConnectorReceiveScope[]) {
@@ -228,13 +233,19 @@ export class ConnectorEventGrantService implements ConnectorEventGrantPort {
     for (const scope of review.scopes)
       if (!(await this.destinations.authorize(owner, scope.agentId, scope.destination)))
         return { state: 'unavailable', selections: [] };
-    const selected = this.store.prepareReview(
-      owner,
-      review.reviewId,
-      review.scopes,
-      review.manageExistingTriggers ?? false,
-      this.now()
-    );
+    // A mini app's route row is written in the same transaction that selects
+    // its subscription, so no generation is ever live without it (§10.3).
+    const selected = this.store.db.transaction(() => {
+      const prepared = this.store.prepareReview(
+        owner,
+        review.reviewId,
+        review.scopes,
+        review.manageExistingTriggers ?? false,
+        this.now()
+      );
+      if (review.extensionId) this.appRoutes.claim(prepared, review.extensionId, this.now());
+      return prepared;
+    });
     return this.reconcileSelected(owner, selected, review.manageExistingTriggers ?? false, signal);
   }
 

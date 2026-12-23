@@ -24,6 +24,7 @@ import {
 import { ConnectorEventNativeDestination } from '../../services/connectors/events/channel-destination.js';
 import { createAgentSubjectResolver } from '../../services/relay/initiate-consent.js';
 import { ConnectorEventDeliveryService } from '../../services/connectors/events/delivery-service.js';
+import { extensionConnectionEvents } from '../../services/extensions/connections/extension-connection-events.js';
 import { ConnectorAgentRequestService } from '../../services/connectors/agent-request-service.js';
 import { connectorAgentRequestsChangedAnnouncer } from '../../services/core/streams/screen/live-change-broadcasts.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
@@ -219,6 +220,7 @@ export function wireDocDelivery(refs: ServerRefs, built: WireDocDeliveryInput) {
           kind: scope.destinationKind,
           id: scope.destinationId,
         }),
+      apps: extensionConnectionEvents,
     });
     refs.connectorAgentRequests = new ConnectorAgentRequestService({
       db,

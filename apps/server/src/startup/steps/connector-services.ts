@@ -35,6 +35,10 @@ import { ManagedConnectorCloudError } from '../../services/core/auth/cloud-link-
 import type { ConnectorOwnerAuthority } from '../../services/core/connections-lease/index.js';
 import { ConnectorSubscriptionService } from '../../services/connectors/events/subscription-service.js';
 import { ConnectorEventGrantService } from '../../services/connectors/events/grant-service.js';
+import {
+  createAppEventRoutesPort,
+  setAppEventRoutes,
+} from '../../services/connectors/events/app-routes.js';
 import { ConnectorEventSessionSourceAdapter } from '../../services/connectors/events/session-source-adapter.js';
 import { CanonicalConnectorEventSessionTarget } from '../../services/connectors/events/session-target.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
@@ -334,6 +338,8 @@ export async function wireConnectorServices(refs: ServerRefs, built: WireConnect
     stage: (id: string, version: number) =>
       managedConnectorAuthority.stageEventSubscriptionChange(id, version),
   };
+  // A removed mini app's routed subscriptions end through this port (§10.3).
+  setAppEventRoutes(createAppEventRoutesPort(db, managedEventConsent.stage));
   const connectorEventGrants = new ConnectorEventGrantService(
     connectorEventSubscriptions,
     connectorEventService,

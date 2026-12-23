@@ -38,6 +38,7 @@ import { configManager } from '../../core/config-manager.js';
 import { logConfigWrite } from '../../core/operator/config-write.js';
 import { logError, logger } from '../../../lib/logger.js';
 import { extensionWakes } from '../wakes/wake-port.js';
+import { getAppEventRoutes } from '../../connectors/events/app-routes.js';
 import type { ExtensionManager } from '../extension-manager.js';
 
 /** The part of the extension manager removal reads and drives. */
@@ -165,6 +166,28 @@ function endWatchesOf(manager: RemovalManager, id: string): void {
   }
 }
 
+/**
+ * End every connected app's subscription a removed mini app receives, as
+ * revoked, and expire the events still waiting for it (one-wake §10.3), unless
+ * another copy of the same id stays. A failure is logged and the removal goes
+ * on: with no handler, its events are never delivered and expire.
+ *
+ * @param manager - The extension manager, for the copies that stay.
+ * @param id - The extension being removed.
+ */
+function endEventRoutesOf(manager: RemovalManager, id: string): void {
+  if (anotherCopyStays(manager, id)) return;
+  try {
+    const ended = getAppEventRoutes()?.endForRemovedApp(id) ?? 0;
+    if (ended > 0) logger.info(`[Extensions] Ended ${ended} event subscription(s) of ${id}`);
+  } catch (err) {
+    logger.warn('[Extensions] could not end a removed extension’s event subscriptions', {
+      extensionId: id,
+      ...logError(err),
+    });
+  }
+}
+
 /** Whether another copy of `id` stays installed; `false` when that can't be read. */
 function anotherCopyStays(manager: RemovalManager, id: string): boolean {
   try {
@@ -199,6 +222,7 @@ export async function removeExtension(manager: RemovalManager, id: string): Prom
   // (one-wake §7.6); fires it already saved are still delivered. Another copy of
   // the same id (shadowed here) holds the same watches, so they stay with it.
   endWatchesOf(manager, id);
+  endEventRoutesOf(manager, id);
 
   // Approvals first: if the delete then fails, what is left asks again.
   // Scoped to this copy's folder, so an approval for another copy of the
