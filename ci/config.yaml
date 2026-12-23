@@ -139,6 +139,7 @@ hand_files:
   ratchets: ci/ratchets.yaml
   steward_owned_paths: ci/steward-owned-paths.json
   census_allowlist: ci/census-allowlist.yaml
+  alarms: ci/alarms.yaml
 
 ledger_dir: ci/ledger
 

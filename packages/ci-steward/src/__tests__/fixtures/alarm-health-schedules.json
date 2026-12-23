@@ -1,0 +1,60 @@
+{
+  "schedules": [
+    {
+      "name": "digest",
+      "enabled": true,
+      "status": "active",
+      "cron": "30 12 * * 1-5",
+      "lastRunAt": "2026-12-18T12:31:00Z",
+      "updatedAt": "2026-11-12T10:00:00Z"
+    },
+    {
+      "name": "hourly",
+      "enabled": false,
+      "status": "active",
+      "cron": "17 * * * *",
+      "lastRunAt": "2026-12-18T08:17:00Z",
+      "updatedAt": "2026-12-18T09:00:00Z"
+    },
+    {
+      "name": "waiting",
+      "enabled": true,
+      "status": "pending_approval",
+      "cron": "0 6 * * *",
+      "lastRunAt": null,
+      "updatedAt": "2026-12-20T04:00:00Z"
+    },
+    {
+      "name": "nightly-job",
+      "enabled": true,
+      "status": "active",
+      "cron": "30 4 * * *",
+      "lastRunAt": "2026-12-19T04:31:00Z",
+      "updatedAt": "2026-11-01T00:00:00Z"
+    },
+    {
+      "name": "fresh",
+      "enabled": true,
+      "status": "active",
+      "cron": "17 * * * *",
+      "lastRunAt": null,
+      "createdAt": "2026-12-21T08:00:00Z",
+      "updatedAt": "2026-12-21T08:00:00Z"
+    },
+    {
+      "name": "old-never",
+      "enabled": true,
+      "status": "active",
+      "cron": "17 * * * *",
+      "lastRunAt": null,
+      "createdAt": "2026-12-01T00:00:00Z",
+      "updatedAt": "2026-12-01T00:00:00Z"
+    },
+    {
+      "name": "not-listed",
+      "enabled": false,
+      "status": "paused",
+      "updatedAt": "2026-10-01T00:00:00Z"
+    }
+  ]
+}
