@@ -160,7 +160,7 @@ describe('access refusals at a create (DOR-2656)', () => {
   });
 
   const neonInput = {
-    organizationId: 'org-ikechi',
+    organizationId: 'org-dalton',
     name: 'community-space',
     regionId: 'aws-us-east-2',
     databaseName: 'community',
@@ -344,8 +344,8 @@ describe('a refused create in the creation phase (DOR-2656)', () => {
       machineSize: 'shared-cpu-1x',
     },
     neon: {
-      organizationId: 'org-ikechi',
-      organizationName: 'Ikechi',
+      organizationId: 'org-dalton',
+      organizationName: 'Dalton',
       projectName: 'dorkos-community-test',
       region: 'aws-us-east-2',
     },
@@ -387,7 +387,7 @@ describe('a refused create in the creation phase (DOR-2656)', () => {
         persisted = LaunchJournalSchema.parse(next);
       }),
       fly: boundary('app-id', 'dork-labs'),
-      neon: boundary('project-id', 'org-ikechi'),
+      neon: boundary('project-id', 'org-dalton'),
       tigris: boundary('bucket-id', 'dork-labs', 'app-id'),
       now: () => '2026-09-21T00:00:01.000Z',
       createProvenanceMarker: () => 'a'.repeat(32),
@@ -399,7 +399,7 @@ describe('a refused create in the creation phase (DOR-2656)', () => {
   // work. Catches a refusal reaching the uncertain path, for each service's create.
   it.each([
     ['fly', 'dork-labs', []],
-    ['neon', 'org-ikechi', ['fly_app_created']],
+    ['neon', 'org-dalton', ['fly_app_created']],
     ['tigris', 'dork-labs', ['fly_app_created', 'neon_project_created']],
   ] as const)(
     'records a refused %s create as an authorization stop, not an uncertain one',

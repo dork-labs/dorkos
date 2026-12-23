@@ -298,7 +298,7 @@ describe('SessionRelayRequestServer', () => {
       'relay.session.send',
     ]);
     for (const entry of h.audits) {
-      expect(entry.actor).toEqual({ accountId: 'acct-owner', kind: 'person', name: 'Ikechi' });
+      expect(entry.actor).toEqual({ accountId: 'acct-owner', kind: 'person', name: 'Dalton' });
       expect(entry.source?.surface).toBe('relay');
       expect(entry.visibility).toBe('participants');
       expect(entry.participants).toEqual(['acct-owner']);

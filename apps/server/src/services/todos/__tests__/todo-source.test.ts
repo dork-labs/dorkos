@@ -42,7 +42,7 @@ describe('todo source', () => {
     state.ownerId = 'owner-1';
     seq = 0;
     db = createTestDb();
-    author('a-owner', 'human', 'user:owner-1', 'Ikechi');
+    author('a-owner', 'human', 'user:owner-1', 'Dalton');
     author('a-guest', 'human', 'user:guest-9', 'Priya');
     author('a-agent', 'agent', '/agents/ana', 'Ana');
   });
@@ -52,7 +52,7 @@ describe('todo source', () => {
     expect(readTodoSourceFacts(db, 'e1')).toEqual({
       entryId: 'e1',
       roomId: 'room-1',
-      author: 'Ikechi',
+      author: 'Dalton',
       marks: {},
       text: 'Ship the fix',
     });

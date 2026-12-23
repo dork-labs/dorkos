@@ -26,7 +26,7 @@ const selection = {
   flyRegion: 'ord',
   appName: 'dorkos-community-test',
   machineSize: 'shared-cpu-1x',
-  neonOrganization: 'org-ikechi',
+  neonOrganization: 'org-dalton',
   neonRegion: 'aws-us-east-2',
   neonProjectName: 'dorkos-community-test',
   bucketName: 'dorkos-community-test',
@@ -46,7 +46,7 @@ const inventory = {
     },
   ],
   flyApps: [],
-  neonOrganizations: [{ id: 'org-ikechi', name: 'Ikechi' }],
+  neonOrganizations: [{ id: 'org-dalton', name: 'Dalton' }],
   neonRegions: [
     {
       id: 'aws-us-east-2',
@@ -67,7 +67,7 @@ describe('Community deployment preflight', () => {
     expect(first.planHash).toBe(second.planHash);
     expect(first.plan.fly).toMatchObject({ organizationId: 'dork-labs', region: 'ord' });
     expect(first.plan.neon).toMatchObject({
-      organizationId: 'org-ikechi',
+      organizationId: 'org-dalton',
       region: 'aws-us-east-2',
     });
     expect(first.readiness).toEqual([
@@ -133,7 +133,7 @@ describe('Community deployment preflight', () => {
       neonProjects: [
         {
           id: 'project-recorded',
-          organizationId: 'org-ikechi',
+          organizationId: 'org-dalton',
           name: selection.neonProjectName,
           regionId: 'aws-us-east-2',
           postgresVersion: 17,

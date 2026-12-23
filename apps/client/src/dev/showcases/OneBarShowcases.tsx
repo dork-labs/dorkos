@@ -66,7 +66,7 @@ const SQUEEZED_FRAME_WIDTH = 236;
  */
 export const SQUEEZED_STRIP_TEST_ID = 'playground-squeezed-tabs';
 
-const LONG_ROOM_NAME = 'Priya, Kai, Ikechi and 47 others about the quarterly migration plan';
+const LONG_ROOM_NAME = 'Priya, Kai, Maren and 47 others about the quarterly migration plan';
 
 /**
  * The 36px row a bar actually lives in, composed the way `AppShell` composes it.

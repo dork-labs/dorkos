@@ -449,7 +449,7 @@ function request(
       thread: null,
       members: [
         { handle: 'ana', displayName: 'Ana', isPerson: false, isSelf: true, origin: 'local' },
-        { handle: 'ikechi', displayName: 'You', isPerson: true, isSelf: false, origin: 'local' },
+        { handle: 'dalton', displayName: 'You', isPerson: true, isSelf: false, origin: 'local' },
       ],
       working: [],
       pending: [],
@@ -2420,7 +2420,7 @@ describe('what a room turn actually sends (ADR-0273)', () => {
     expect(triggered[0].roomContext?.room.name).toBe('#backend');
     // The field the whole phase exists for: an agent can tell a person from a
     // machine. Assert the subject, not that a roster is merely present.
-    expect(triggered[0].roomContext?.members.find((m) => m.handle === 'ikechi')?.isPerson).toBe(
+    expect(triggered[0].roomContext?.members.find((m) => m.handle === 'dalton')?.isPerson).toBe(
       true
     );
     expect(triggered[0].roomContext?.members.find((m) => m.handle === 'ana')?.isPerson).toBe(false);

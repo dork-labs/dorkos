@@ -100,8 +100,8 @@ describe('/api/profile/avatar', () => {
         activeClaims: () => [],
         listRooms: () => [],
         sessionActivity: () => Promise.resolve({}),
-        ownerAccount: () => ({ id: OWNER_USER_ID, name: 'Ikechi' }),
-        ownerEmail: () => 'ikechi@example.com',
+        ownerAccount: () => ({ id: OWNER_USER_ID, name: 'Dalton' }),
+        ownerEmail: () => 'dalton@example.com',
         configDisplayName: () => null,
         configDisplayNameSource: () => null,
         defaultAgentName: () => null,
@@ -131,7 +131,7 @@ describe('/api/profile/avatar', () => {
   beforeEach(async () => {
     db = createTestDb();
     db.insert(user)
-      .values({ id: OWNER_USER_ID, name: 'Ikechi', email: 'ikechi@example.com' })
+      .values({ id: OWNER_USER_ID, name: 'Dalton', email: 'dalton@example.com' })
       .run();
     registry = new AuthorRegistry(db);
     ownerAuthor = registry.bindOwner(OWNER_USER_ID);

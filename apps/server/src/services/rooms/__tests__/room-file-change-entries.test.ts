@@ -67,7 +67,7 @@ describe('file-change entries', () => {
     service.updateMembership(room.id, viewer, ben, 'always');
   });
 
-  function announce(text = 'Ikechi edited ROOM.md'): RoomEntry {
+  function announce(text = 'Dalton edited ROOM.md'): RoomEntry {
     return service.postFileChangeEvent(room.id, {
       text,
       fileChange: CHANGE,
@@ -81,7 +81,7 @@ describe('file-change entries', () => {
     expect(entry.kind).toBe('post');
     expect(entry.body.notice).toBeUndefined();
     expect(entry.authorId).toBe(authors.system().id);
-    expect(entry.body.text).toBe('Ikechi edited ROOM.md');
+    expect(entry.body.text).toBe('Dalton edited ROOM.md');
     expect(entry.body.subjectAuthorId).toBe(human);
     expect(entry.body.fileChange).toEqual(CHANGE);
     const log = service.listEntries(room.id, viewer, { limit: 200 });
@@ -117,7 +117,7 @@ describe('file-change entries', () => {
     await service.triggersIdle();
     const woken = runner.turns.length;
 
-    const entry = announce('Ikechi added @ben notes.md');
+    const entry = announce('Dalton added @ben notes.md');
     await service.triggersIdle();
 
     expect(entry.mentions).toEqual([]);

@@ -24,7 +24,7 @@ const AUTHORS = {
     new Map(
       ids.flatMap((id) => {
         const record = {
-          'h-ikechi': { kind: 'human', naturalKey: 'owner:acct-1' },
+          'h-dalton': { kind: 'human', naturalKey: 'owner:acct-1' },
           'a-otto': { kind: 'agent', naturalKey: '/agents/otto' },
           'x-stranger': { kind: 'external', naturalKey: 'platform:telegram:bot:555' },
         }[id];
@@ -59,7 +59,7 @@ afterEach(() => {
 describe('a refused room turn', () => {
   const entry = (overrides: Record<string, unknown> = {}) => ({
     id: 'e1',
-    authorId: 'h-ikechi',
+    authorId: 'h-dalton',
     cascadeRoot: 'root-0',
     sessionId: null,
     ...overrides,

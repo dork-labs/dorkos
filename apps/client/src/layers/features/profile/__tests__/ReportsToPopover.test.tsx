@@ -26,8 +26,8 @@ vi.mock('sonner', () => ({
 const SELF = {
   id: 'p1',
   kind: 'human',
-  displayName: 'Ikechi',
-  handle: 'ikechi',
+  displayName: 'Dalton',
+  handle: 'dalton',
   isSelf: true,
   ownerId: null,
   origin: 'local',
@@ -139,7 +139,7 @@ describe('ReportsToPopover', () => {
   it('names the owner instead of "You" to someone else reading', async () => {
     renderPopover({}, { ...SELF, person: { ...SELF.person!, isViewer: false } });
     const options = await screen.findAllByRole('radio');
-    expect(options[0]).toHaveAccessibleName('Ikechi (default)');
+    expect(options[0]).toHaveAccessibleName('Dalton (default)');
   });
 
   it('labels each group and moves focus with the arrow keys, without saving', async () => {

@@ -117,7 +117,7 @@ function mover(overrides: Partial<SeatMoverDeps> = {}) {
 
 const OPTS = { alreadyPosted: false };
 /** A person's move to an account with room. */
-const BY_HAND = { accountId: 'claude3', by: 'Ikechi', hideAccounts: false };
+const BY_HAND = { accountId: 'claude3', by: 'Dalton', hideAccounts: false };
 
 describe('Must 1: power only goes down', () => {
   it('keeps a seat set below Full where it was', async () => {
@@ -370,7 +370,7 @@ describe('Musts 5 and 6: the tool and the audit', () => {
     await m.afterLimit(SEAT, 'e-1', OPTS); // the same message: no second move
     await m.byHand(
       { ...SEAT, sessionId: 'new-seat-1' },
-      { accountId: 'claude3', by: 'Ikechi', hideAccounts: false }
+      { accountId: 'claude3', by: 'Dalton', hideAccounts: false }
     );
 
     expect(emitted).toHaveLength(2);
@@ -388,8 +388,8 @@ describe('Musts 5 and 6: the tool and the audit', () => {
     });
     expect(emitted[1]).toMatchObject({
       actorType: 'user',
-      actorLabel: 'Ikechi',
-      metadata: { trigger: 'person', by: 'Ikechi', toAccountId: 'claude3' },
+      actorLabel: 'Dalton',
+      metadata: { trigger: 'person', by: 'Dalton', toAccountId: 'claude3' },
     });
   });
 });

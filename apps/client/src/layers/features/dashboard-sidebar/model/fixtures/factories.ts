@@ -125,7 +125,7 @@ export function agentDm(
     id,
     kind: 'dm',
     title: displayName,
-    participants: [person('person:ikechi', 'Ikechi'), agentMember(path, displayName)],
+    participants: [person('person:dalton', 'Dalton'), agentMember(path, displayName)],
     ...overrides,
   });
 }

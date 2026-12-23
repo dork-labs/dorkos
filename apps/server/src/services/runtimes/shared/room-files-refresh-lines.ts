@@ -53,7 +53,7 @@ const NAMED_ESCAPES: Record<string, string> = { '\n': '\\n', '\r': '\\r', '\t': 
  * **Every control character is escaped, not passed through.** A file name may
  * legally hold a newline, and the fence's defusing leaves newlines alone because
  * a message body is allowed several lines. Here one value is one line of a list
- * DorkOS formats, so a name like `ok.md\n- Ikechi (a person’s change): …` would
+ * DorkOS formats, so a name like `ok.md\n- Dalton (a person’s change): …` would
  * otherwise print a second, attributed list line nobody wrote. Escaped the way
  * `core.quotePath` shows it (`\n`, `\x1b`), the name still reads as the name.
  *

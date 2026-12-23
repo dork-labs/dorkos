@@ -52,16 +52,16 @@ const ROOM = {
     agentMember('author-bo', BO_PATH, 'Bo'),
     {
       roomId: ROOM_ID,
-      authorId: 'author-ikechi',
+      authorId: 'author-dalton',
       responseMode: 'engaged' as const,
       joinedAt: '2026-09-01T00:00:00.000Z',
       joinedSeq: 0,
       lastReadSeq: 0,
       origin: 'local' as const,
-      author: { id: 'author-ikechi', kind: 'human' as const, displayName: 'Ikechi', handle: null },
+      author: { id: 'author-dalton', kind: 'human' as const, displayName: 'Dalton', handle: null },
     },
   ],
-  viewerAuthorId: 'author-ikechi',
+  viewerAuthorId: 'author-dalton',
   reactionFrequents: [],
 } as unknown as RoomWithRoster;
 

@@ -163,7 +163,7 @@ describe('feedback event registry', () => {
           platform: 'darwin-arm64',
           runtimes: [],
           flags: {},
-          cwd: '/Users/ikechi/secret',
+          cwd: '/Users/dalton/secret',
         },
       });
       expect(res.success).toBe(false);
@@ -194,8 +194,8 @@ describe('feedback event registry', () => {
         // doors have to stay shut for this assertion to mean what it says.
         for (const forbidden of [
           { geolocation: { lat: 1, lon: 2 } },
-          { cwd: '/Users/ikechi/secret-project' },
-          { workspacePath: '/Users/ikechi/vault' },
+          { cwd: '/Users/dalton/secret-project' },
+          { workspacePath: '/Users/dalton/vault' },
         ]) {
           expect(FeedbackDiagnosticsSchema.safeParse(report(forbidden)).success).toBe(false);
         }
@@ -233,12 +233,12 @@ describe('feedback event registry', () => {
           surface: 'cockpit',
           distinctId: VALID_DISTINCT_ID,
           timestamp: VALID_TIMESTAMP,
-          identity: { userId: 'user_1', email: 'ikechi@example.com', name: 'Ikechi' },
+          identity: { userId: 'user_1', email: 'dalton@example.com', name: 'Dalton' },
         }
       );
       expect(event.properties).toMatchObject({
-        reporterEmail: 'ikechi@example.com',
-        reporterName: 'Ikechi',
+        reporterEmail: 'dalton@example.com',
+        reporterName: 'Dalton',
       });
       // The identity's userId is never sent — only email/name.
       expect(JSON.stringify(event.properties)).not.toContain('user_1');

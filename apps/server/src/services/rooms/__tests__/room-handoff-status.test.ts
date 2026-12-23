@@ -147,7 +147,7 @@ describe('reading a hand-off by its id', () => {
     harness = createRoomHarness({
       agents,
       runner: runner(),
-      operatorName: () => 'Ikechi',
+      operatorName: () => 'Dalton',
     });
     ({ service, store, human, viewer } = harness);
     service.handoffs.initializeDurable(() => {});

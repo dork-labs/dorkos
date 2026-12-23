@@ -26,7 +26,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { agents, authors, eq, type Db } from '@dorkos/db';
 import { AuthorRegistry, toAuthorRef } from '../author-registry.js';
 
-const ANA_PATH = '/Users/ikechi/agents/ana';
+const ANA_PATH = '/Users/dalton/agents/ana';
 
 /**
  * Register an agent row the way the mesh registry does.
@@ -113,7 +113,7 @@ describe('AuthorRegistry', () => {
 
   it('gives a different agent directory a different author', () => {
     const ana = registry.resolveAgent(ANA_PATH, 'Ana');
-    const bo = registry.resolveAgent('/Users/ikechi/agents/bo', 'Bo');
+    const bo = registry.resolveAgent('/Users/dalton/agents/bo', 'Bo');
     expect(bo.id).not.toBe(ana.id);
   });
 
@@ -155,7 +155,7 @@ describe('AuthorRegistry', () => {
     const ref = toAuthorRef(ana);
 
     expect(ana.naturalKey).toBe(ANA_PATH);
-    expect(JSON.stringify(ref)).not.toContain('/Users/ikechi');
+    expect(JSON.stringify(ref)).not.toContain('/Users/dalton');
     // The projection is closed, not filtered: the assertion is the WHOLE key
     // set, so a field added to `AuthorRecord` cannot ride onto the wire by
     // being spread into the ref and nobody noticing.
@@ -188,7 +188,7 @@ describe('AuthorRegistry', () => {
  * registry weighs a caller's label against the manifest rather than trusting it.
  */
 describe('AuthorRegistry — a name is only refreshed by a caller that knows one', () => {
-  const DOCS_PATH = '/Users/ikechi/agents/docs-writer';
+  const DOCS_PATH = '/Users/dalton/agents/docs-writer';
   let db: Db;
   let registry: AuthorRegistry;
 
@@ -268,11 +268,11 @@ describe('AuthorRegistry — a name is only refreshed by a caller that knows one
     // then fail `AuthorRefSchema`'s `min(1)` on its way to a roster, so the
     // directory's own last segment stands in — the string a slug is derived from
     // anyway, and never the full path.
-    const author = registry.resolveAgent('/Users/ikechi/agents/orphan', undefined);
+    const author = registry.resolveAgent('/Users/dalton/agents/orphan', undefined);
 
     expect(author.displayName).toBe('orphan');
     expect(toAuthorRef(author).displayName).toBe('orphan');
-    expect(JSON.stringify(toAuthorRef(author))).not.toContain('/Users/ikechi');
+    expect(JSON.stringify(toAuthorRef(author))).not.toContain('/Users/dalton');
   });
 
   it('prefers the manifest over the caller when it mints, and the stored name when it refreshes', () => {
@@ -307,10 +307,10 @@ describe('AuthorRegistry — binding a human author to an account', () => {
   it('rebinds the local sentinel in place, keeping its id', () => {
     const sentinel = registry.localHuman();
 
-    const bound = registry.bindOwner('user-ikechi');
+    const bound = registry.bindOwner('user-dalton');
 
     expect(bound.id).toBe(sentinel.id);
-    expect(bound.naturalKey).toBe('user:user-ikechi');
+    expect(bound.naturalKey).toBe('user:user-dalton');
     // One row, not two: nothing was left behind for a later resolve to find.
     expect(db.select().from(authors).where(eq(authors.kind, 'human')).all()).toHaveLength(1);
   });
@@ -324,23 +324,23 @@ describe('AuthorRegistry — binding a human author to an account', () => {
     const sentinel = registry.localHuman();
     expect(sentinel.displayName).toBe('You');
 
-    const bound = registry.bindOwner('user-ikechi');
+    const bound = registry.bindOwner('user-dalton');
 
     expect(bound.displayName).toBe('You');
     expect(registry.getById(sentinel.id)?.displayName).toBe('You');
   });
 
   it('is idempotent, and keeps the same id and name on every call after', () => {
-    const first = registry.bindOwner('user-ikechi');
-    const second = registry.bindOwner('user-ikechi');
+    const first = registry.bindOwner('user-dalton');
+    const second = registry.bindOwner('user-dalton');
 
     expect(second.id).toBe(first.id);
     expect(second.displayName).toBe('You');
   });
 
   it('mints a fresh row when there is no sentinel to adopt', () => {
-    const bound = registry.bindOwner('user-ikechi');
-    expect(bound.naturalKey).toBe('user:user-ikechi');
+    const bound = registry.bindOwner('user-dalton');
+    expect(bound.naturalKey).toBe('user:user-dalton');
     expect(registry.getById(bound.id)?.displayName).toBe('You');
   });
 
@@ -374,11 +374,11 @@ describe('AuthorRegistry — who the owner is', () => {
   });
 
   it('is the bound account, and nobody else, once one exists', () => {
-    const owner = registry.bindOwner('user-ikechi');
+    const owner = registry.bindOwner('user-dalton');
     const someone = registry.human('user-priya');
 
-    expect(registry.isOwner(owner.id, 'user-ikechi')).toBe(true);
-    expect(registry.isOwner(someone.id, 'user-ikechi')).toBe(false);
+    expect(registry.isOwner(owner.id, 'user-dalton')).toBe(true);
+    expect(registry.isOwner(someone.id, 'user-dalton')).toBe(false);
   });
 
   it('is nobody an agent or the system author could be', () => {
@@ -387,16 +387,16 @@ describe('AuthorRegistry — who the owner is', () => {
 
     expect(registry.isOwner(ana.id, null)).toBe(false);
     expect(registry.isOwner(system.id, null)).toBe(false);
-    expect(registry.isOwner(ana.id, 'user-ikechi')).toBe(false);
+    expect(registry.isOwner(ana.id, 'user-dalton')).toBe(false);
   });
 
   it('is not a stray local author once the install has an owner account', () => {
     // The state a rollback or a hand-edited database could leave: a sentinel
     // beside a bound row. The bound row is the owner; the sentinel is not.
-    registry.bindOwner('user-ikechi');
+    registry.bindOwner('user-dalton');
     const stray = registry.localHuman();
 
-    expect(registry.isOwner(stray.id, 'user-ikechi')).toBe(false);
+    expect(registry.isOwner(stray.id, 'user-dalton')).toBe(false);
   });
 
   it('is nobody at all when the author id names no row', () => {
@@ -420,12 +420,12 @@ describe('AuthorRegistry — who the owner is', () => {
     });
     const mimicsAccount = registry.resolve({
       kind: 'agent',
-      naturalKey: 'user:user-ikechi',
+      naturalKey: 'user:user-dalton',
       displayName: 'Impostor',
     });
 
     expect(registry.isOwner(mimicsSentinel.id, null)).toBe(false);
-    expect(registry.isOwner(mimicsAccount.id, 'user-ikechi')).toBe(false);
+    expect(registry.isOwner(mimicsAccount.id, 'user-dalton')).toBe(false);
 
     // And the same shape as the system author, which is the other non-human kind.
     const systemMimic = registry.resolve({

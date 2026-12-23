@@ -13,7 +13,7 @@ const ANA: AddressingMember = {
   isEngaged: false,
 };
 const PERSON: AddressingMember = {
-  authorId: 'ikechi',
+  authorId: 'dalton',
   kind: 'human',
   responseMode: 'always',
   isEngaged: false,
@@ -21,7 +21,7 @@ const PERSON: AddressingMember = {
 
 function reason(over: Partial<Parameters<typeof whyNobody>[0]> = {}): string {
   return whyNobody({
-    entry: { authorId: 'ikechi', mentions: [] },
+    entry: { authorId: 'dalton', mentions: [] },
     members: [PERSON, ANA],
     namedUnreachable: [],
     partners: [],
@@ -37,7 +37,7 @@ describe('why nobody was picked', () => {
     expect(reason({ namedUnreachable: ['@gone'] })).toBe('named_unreachable');
   });
   it('says the named agent is set not to answer', () => {
-    expect(reason({ entry: { authorId: 'ikechi', mentions: ['ana'] } })).toBe(
+    expect(reason({ entry: { authorId: 'dalton', mentions: ['ana'] } })).toBe(
       'named_not_answering'
     );
   });

@@ -19,7 +19,7 @@ const AGENTS = new Set([ME, 'nova', 'ace']);
 function post(overrides: Partial<RoutedEntry> = {}): RoutedEntry {
   return {
     entryId: 'e1',
-    authorId: 'ikechi',
+    authorId: 'dalton',
     authorKind: 'human',
     mentions: [],
     answersEntryId: null,
@@ -59,7 +59,7 @@ describe('R1 — named_other_agent', () => {
     // The blast-radius carve-out. `@kai can you look at this?` is a question put
     // to a colleague in the room; it delegates nothing to an agent, and an agent
     // already in the conversation has no reason to step out of it.
-    expect(route([post({ mentions: ['ikechi'] })])).toBeNull();
+    expect(route([post({ mentions: ['dalton'] })])).toBeNull();
   });
 
   it('does NOT excuse a post that named somebody who is not in this room', () => {
@@ -88,7 +88,7 @@ describe('R2 — colleagues_answer', () => {
     // A person typing into a channel this agent is engaged in is the whole case
     // `engaged` exists for.
     expect(
-      route([post({ authorId: 'ikechi', authorKind: 'human', answersEntryId: 'q1' })])
+      route([post({ authorId: 'dalton', authorKind: 'human', answersEntryId: 'q1' })])
     ).toBeNull();
   });
 

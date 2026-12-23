@@ -38,7 +38,7 @@ expect 'release commit PR, zero components' true "$bot" "$repo" "$repo" release/
 expect 'back-merge PR, large version' true "$bot" "$repo" "$repo" main release-backmerge/v12.345.6789
 
 # ── the author must be exactly the merge-tail app ─────────────────────────────
-expect 'a human author' false ikechi "$repo" "$repo" main release-backmerge/v0.154.0
+expect 'a human author' false dalton "$repo" "$repo" main release-backmerge/v0.154.0
 expect 'dependabot' false 'dependabot[bot]' "$repo" "$repo" main release-backmerge/v0.154.0
 expect 'the app login without [bot]' false dorkos-merge-tail "$repo" "$repo" main release-backmerge/v0.154.0
 expect 'the GraphQL spelling app/...' false app/dorkos-merge-tail "$repo" "$repo" main release-backmerge/v0.154.0

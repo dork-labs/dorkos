@@ -282,7 +282,7 @@ function AskEndings() {
       {
         outcome: 'answered',
         resolvedAt: '2026-08-18T14:01:00.000Z',
-        resolvedBy: 'Ikechi',
+        resolvedBy: 'Dalton',
         byThisWindow: false,
       },
     ],

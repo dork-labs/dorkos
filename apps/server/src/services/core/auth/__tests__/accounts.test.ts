@@ -48,8 +48,8 @@ describe('findOwnerAccount', () => {
   });
 
   it('is the only account, with its name', () => {
-    addUser(db, { id: 'user-ikechi', name: 'Ikechi', createdAt: EARLY, role: 'owner' });
-    expect(findOwnerAccount(db)).toEqual({ id: 'user-ikechi', name: 'Ikechi' });
+    addUser(db, { id: 'user-dalton', name: 'Dalton', createdAt: EARLY, role: 'owner' });
+    expect(findOwnerAccount(db)).toEqual({ id: 'user-dalton', name: 'Dalton' });
   });
 
   it('is the earliest account, whatever the rows say about themselves', () => {
@@ -59,31 +59,31 @@ describe('findOwnerAccount', () => {
     // because a row DID claim the role, just not the right one. Ordering by
     // creation is what the registration policy actually guarantees, so it is
     // the only thing worth reading.
-    addUser(db, { id: 'user-ikechi', name: 'Ikechi', createdAt: EARLY, role: null });
+    addUser(db, { id: 'user-dalton', name: 'Dalton', createdAt: EARLY, role: null });
     addUser(db, { id: 'user-priya', name: 'Priya', createdAt: LATE, role: 'owner' });
 
-    expect(findOwnerAccount(db)?.id).toBe('user-ikechi');
+    expect(findOwnerAccount(db)?.id).toBe('user-dalton');
   });
 
   it('is still the earliest account when nobody carries a stamp at all', () => {
-    addUser(db, { id: 'user-ikechi', name: 'Ikechi', createdAt: EARLY, role: null });
+    addUser(db, { id: 'user-dalton', name: 'Dalton', createdAt: EARLY, role: null });
     addUser(db, { id: 'user-priya', name: 'Priya', createdAt: LATE, role: null });
 
-    expect(findOwnerAccount(db)?.id).toBe('user-ikechi');
+    expect(findOwnerAccount(db)?.id).toBe('user-dalton');
   });
 
   it('does not change its answer when a later row is stamped', () => {
-    addUser(db, { id: 'user-ikechi', name: 'Ikechi', createdAt: EARLY, role: 'owner' });
+    addUser(db, { id: 'user-dalton', name: 'Dalton', createdAt: EARLY, role: 'owner' });
     addUser(db, { id: 'user-priya', name: 'Priya', createdAt: LATE, role: 'member' });
-    expect(findOwnerAccount(db)?.id).toBe('user-ikechi');
+    expect(findOwnerAccount(db)?.id).toBe('user-dalton');
 
     db.update(user).set({ role: 'owner' }).where(eq(user.id, 'user-priya')).run();
-    expect(findOwnerAccount(db)?.id).toBe('user-ikechi');
+    expect(findOwnerAccount(db)?.id).toBe('user-dalton');
   });
 
   it('reports a rename, because the name is a render cache and the id is the identity', () => {
-    addUser(db, { id: 'user-ikechi', name: 'Ikechi', createdAt: EARLY, role: 'owner' });
-    db.update(user).set({ name: 'D' }).where(eq(user.id, 'user-ikechi')).run();
-    expect(findOwnerAccount(db)).toEqual({ id: 'user-ikechi', name: 'D' });
+    addUser(db, { id: 'user-dalton', name: 'Dalton', createdAt: EARLY, role: 'owner' });
+    db.update(user).set({ name: 'D' }).where(eq(user.id, 'user-dalton')).run();
+    expect(findOwnerAccount(db)).toEqual({ id: 'user-dalton', name: 'D' });
   });
 });

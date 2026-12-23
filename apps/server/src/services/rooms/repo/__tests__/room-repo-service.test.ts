@@ -119,7 +119,7 @@ describe('RoomRepoService', () => {
     room = { ...ROOM };
     enabled = true;
     visible = true;
-    operatorName = 'Ikechi';
+    operatorName = 'Dalton';
     pinned = [];
     pinRefuses = false;
     authors = new Map();
@@ -180,7 +180,7 @@ describe('RoomRepoService', () => {
       const repoDir = store.repoPath(ROOM_ID);
       expect(await git(['rev-parse', '--abbrev-ref', 'HEAD'], repoDir)).toBe('main');
       expect(await git(['log', '--format=%an <%ae>%n%s'], repoDir)).toContain(
-        'Ikechi <operator@dorkos.local>'
+        'Dalton <operator@dorkos.local>'
       );
       // ROOM.md is committed, not merely written: a file left untracked would
       // vanish the first time an agent's worktree was created from main.
@@ -459,7 +459,7 @@ describe('RoomRepoService', () => {
       const repoDir = store.repoPath(ROOM_ID);
       expect(await git(['ls-files'], repoDir)).toBe(ROOM_MD_FILENAME);
       expect(await git(['log', '--format=%an <%ae>'], repoDir)).toBe(
-        'Ikechi <operator@dorkos.local>'
+        'Dalton <operator@dorkos.local>'
       );
       expect(store.getRow(ROOM_ID)).toMatchObject({ roomId: ROOM_ID, mode: 'owned' });
       expect(pinned).toEqual([{ roomId: ROOM_ID, authorId: OPERATOR.authorId }]);
@@ -671,7 +671,7 @@ describe('RoomRepoService', () => {
       expect(result.commit).not.toBe(before);
       expect(await git(['status', '--porcelain=v1'], repoDir)).toBe('');
       expect(await git(['log', '--format=%an%n%s', '-n', '1'], repoDir)).toBe(
-        'Ikechi\nKeep changes made outside DorkOS'
+        'Dalton\nKeep changes made outside DorkOS'
       );
       // Both files are in it, which is the whole point of not asking for a list.
       expect(await git(['show', '--name-only', '--format=', 'HEAD'], repoDir)).toContain(
