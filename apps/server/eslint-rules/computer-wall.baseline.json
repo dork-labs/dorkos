@@ -21,13 +21,8 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/core/runtime-registry.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/core/runtime-seam/bind-session-write.ts": {
-      "space": 1,
+      "space": 0,
       "frontDoor": 0,
       "tables": 1
     },
@@ -37,12 +32,12 @@
       "tables": 0
     },
     "src/services/core/runtime-seam/person-draft-settings.ts": {
-      "space": 1,
+      "space": 0,
       "frontDoor": 0,
       "tables": 3
     },
     "src/services/core/runtime-seam/recovery-birth-source.ts": {
-      "space": 1,
+      "space": 0,
       "frontDoor": 0,
       "tables": 2
     },
@@ -207,7 +202,7 @@
       "tables": 0
     },
     "src/services/runtimes/claude-code/messaging/launch/required-launch.ts": {
-      "space": 2,
+      "space": 0,
       "frontDoor": 1,
       "tables": 0
     },

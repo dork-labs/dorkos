@@ -15,7 +15,7 @@ import {
 } from './person-draft-settings.js';
 import { reservedChats } from '../../../lib/session-start/reserved-chats.js';
 import { RequiredSessionIdentityError } from '../../../lib/replay/required-session-identity-error.js';
-import { RequiredRoomLaunchStore } from '../../rooms/reseat/required-launch-store.js';
+import { requiredLaunchIn } from '@dorkos/shared/turn-start-hooks';
 import type { TurnOrigin } from '../../session/origin/turn-origin.js';
 import {
   assertFreshSessionBirthKey,
@@ -214,7 +214,7 @@ export function bindSessionWrite(
     } else if (storedDraft) {
       throw new SessionBirthWriteError('context');
     }
-    const currentRequired = new RequiredRoomLaunchStore(tx).forSession(sessionId);
+    const currentRequired = requiredLaunchIn(tx, sessionId);
     if (
       currentRequired?.id !== expectedRequiredId ||
       (currentRequired && currentRequired.destinationSessionId !== sessionId)

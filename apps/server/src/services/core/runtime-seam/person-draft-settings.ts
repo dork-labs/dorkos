@@ -14,7 +14,7 @@ import {
   type Db,
   type DbTransaction,
 } from '@dorkos/db';
-import { RequiredRoomLaunchStore } from '../../rooms/reseat/required-launch-store.js';
+import { requiredLaunchIn } from '@dorkos/shared/turn-start-hooks';
 import { PreparedSettingsWriteError } from './prepared-settings-write.js';
 import type { SessionBirthWriteContext } from './session-birth-write.js';
 import { isPrimaryMetadataId, type pickSettings } from './session-metadata-columns.js';
@@ -89,7 +89,7 @@ export function assertPersonDraftSource(
     !isDeepStrictEqual(draft, witness) ||
     !matchesCurrentSource(tx, witness) ||
     !isPrimaryMetadataId(id) ||
-    new RequiredRoomLaunchStore(tx).forSession(id) ||
+    requiredLaunchIn(tx, id) ||
     tx
       .select()
       .from(sessionBirthAllocations)

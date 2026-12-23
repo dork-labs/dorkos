@@ -1,4 +1,4 @@
-import type { RecoveryLaunchInput } from '../../rooms/reseat/required-launch-store.js';
+import type { RecoveryLaunchInput } from '@dorkos/shared/turn-start-carries';
 /** Physical pre-publication recovery source, separate from permission to launch. */
 import {
   and,

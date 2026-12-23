@@ -28,6 +28,13 @@ import {
 } from '@dorkos/db';
 import { forgetRoomSeatBirths } from '../session-bindings/room-seat-birth.js';
 import { FailedSeatLedger } from './failed-seat-ledger.js';
+import { provideRequiredLaunches } from '@dorkos/shared/turn-start-hooks';
+import type {
+  RecoveryAuthority,
+  RecoveryLaunchInput,
+  RequiredRoomLaunch,
+} from '@dorkos/shared/turn-start-carries';
+export type { RecoveryAuthority, RecoveryLaunchInput, RequiredRoomLaunch };
 
 const authoritySchema = z
   .object({
@@ -41,26 +48,6 @@ const authoritySchema = z
     billing: z.enum(['subscription', 'per-token']),
   })
   .strict();
-/** Positively established previous-turn launch authority, without credentials. */
-export type RecoveryAuthority = Omit<
-  z.infer<typeof authoritySchema>,
-  'version' | 'roomId' | 'authorId'
->;
-/** Immutable identity used by the common mover's publication transaction. */
-export interface RecoveryLaunchInput extends RecoveryAuthority {
-  id: string;
-  destinationSessionId: string;
-  sourceSessionId: string;
-  sourceDispatchId: string;
-  startSeq: number;
-  endSeq: number;
-  roomId: string;
-  authorId: string;
-}
-/** A validated launch restriction, including lifecycle state. */
-export interface RequiredRoomLaunch extends RecoveryLaunchInput {
-  state: 'pending' | 'settled' | 'refused';
-}
 
 type RecoveryReplacement = {
   birth: RecoveryBirthContext;
@@ -498,3 +485,9 @@ export class RequiredRoomLaunchStore {
     });
   }
 }
+
+// The computer reads required launches through its own interface; this store hands itself in.
+provideRequiredLaunches<Db | DbTransaction>({
+  open: (db) => new RequiredRoomLaunchStore(db),
+  forSessionIn: (tx, sessionId) => new RequiredRoomLaunchStore(tx).forSession(sessionId),
+});

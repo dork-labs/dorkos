@@ -10,6 +10,7 @@ import type { RecoveryAuthority } from '../reseat/required-launch-store.js';
 import type { SeatMove } from '../reseat/seat-mover.js';
 import { getRoomSeatMover } from '../reseat/seat-mover-slot.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
+import { requiredLaunchStore } from '../reseat/required-launch-owner.js';
 import type { AsideRun } from './aside.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import { announceMove } from './reseat.js';
@@ -87,7 +88,7 @@ export async function prepareFailedHandoffSeat(
   const prepare = input.prepareCarry;
   if (prepare) input.prepareCarry = () => joinRecoveryCarry(preserved, prepare());
   if (input.handoffTrace) {
-    const witness = runtimeRegistry.requiredLaunches().forSession(moved.newSessionId);
+    const witness = requiredLaunchStore().forSession(moved.newSessionId);
     Object.assign(input.handoffTrace, {
       attempt: 1,
       oldSessionId: old,
@@ -110,7 +111,7 @@ export async function endFailedHandoffAttempt(
   sessionId: string,
   succeeded: boolean
 ): Promise<void> {
-  const store = runtimeRegistry.requiredLaunches();
+  const store = requiredLaunchStore();
   try {
     const requirement = store.forSession(sessionId);
     if (requirement?.state !== 'pending' || !store.hasOwnedAttempt(sessionId)) return;
