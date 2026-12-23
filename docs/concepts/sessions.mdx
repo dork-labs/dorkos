@@ -209,14 +209,15 @@ ignored if you've already started typing, so a link can never overwrite your own
 
 ## When many chats are open
 
-A busy computer never turns a chat away. Two limits decide how much runs at once, and both
-make new work wait instead of fail:
+A busy computer makes new chats wait instead of turning them away. Two limits decide how much
+runs at once:
 
 - **Agent chats at once** caps the chats agents start on their own. Change it in the Control
   Center. When it is full, new agent chats wait in line and start as others finish.
 - **Claude programs running** caps how many Claude Code programs stay open. It is sized to your
   computer's memory unless you set `runtimes.claudeCode.maxWarmProcesses`. When it is full, a
-  chat waits for a program to free up, and says it is waiting.
+  chat waits for a program to free up, and says it is waiting. If none frees up within 45
+  minutes, the chat says so and you can send the message again.
 
 The Control Center shows both, with how full each one is. Old chats you are not using are
 cleared from memory as needed. Your history and settings stay on disk, so sending another

@@ -135,7 +135,10 @@ export function teamBoardFigures(
       key: 'programs',
       text: over ? `${count}, at the limit` : count,
       over,
-      hint: sizedBy === 'setting' ? 'Set by you in Settings' : "Sized to this computer's memory",
+      hint:
+        sizedBy === 'setting'
+          ? 'Set in your config file (maxWarmProcesses)'
+          : "Sized to this computer's memory",
     });
   }
 

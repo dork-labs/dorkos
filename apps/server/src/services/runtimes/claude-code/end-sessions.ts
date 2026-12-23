@@ -76,7 +76,7 @@ export function stopHeldWork(
   return stopEveryTask(ids, (taskId) => port.stopTask(sessionId, taskId));
 }
 
-/** The three live-turn witnesses shared with capacity admission. */
+/** The three live-turn witnesses shared with session-record upkeep. */
 export function sessionTurnIsOpen(port: SessionEndingPort, id: string): boolean {
   return (
     port.sessionStore.findSession(id)?.activeQuery !== undefined ||

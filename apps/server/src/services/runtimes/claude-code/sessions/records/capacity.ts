@@ -5,7 +5,9 @@
  * capped (ADR 261223-012246). Above a soft size, idle records are cleared least
  * recently used first. A busy record is never cleared and never refused: what
  * bounds busy records is the two real limits, agent chats at once and warm
- * processes, plus what people are typing. When busy records grow far past the
+ * processes, plus what people are typing. With Warm agents off, room turns and
+ * a person's own turns run outside the warm limit; a follow-up to DOR-5754
+ * puts them behind it (ADR 261223-012246). When busy records grow far past the
  * warm ceiling anyway, that is a likely leak: it is logged and reported, and the
  * chat still starts.
  *
@@ -59,13 +61,15 @@ function busy(
 /**
  * The record count above which idle records are cleared, and past which busy
  * records raise the leak alarm: {@link SESSIONS.RECORDS_PER_WARM_PROCESS} times
- * the warm ceiling. Never a bare number, so it follows the machine and the
- * person's setting.
+ * the warm ceiling (at least {@link SESSIONS.MIN_WARM_SESSIONS}). Never a
+ * bare number, so it follows the machine and the person's setting.
  *
  * @param policy - Where the warm ceiling is read from
  */
 export function recordSoftSize(policy: SessionRecordPolicy): number {
-  const ceiling = policy.warmCeiling?.() ?? SESSIONS.MIN_WARM_SESSIONS;
+  // Never below the smallest automatic ceiling, so a person who pins one or
+  // two warm processes does not also lose their idle chats' records.
+  const ceiling = Math.max(policy.warmCeiling?.() ?? 0, SESSIONS.MIN_WARM_SESSIONS);
   return SESSIONS.RECORDS_PER_WARM_PROCESS * ceiling;
 }
 
@@ -93,8 +97,8 @@ let alarmedAt: number | undefined;
  * nothing, says so once as a likely leak, and lets the caller insert anyway.
  * Never throws.
  *
- * No await between selection, eviction and the caller's insert, so concurrent
- * starts cannot clear a record another start just made. A brand-new record is
+ * No await between selection, eviction and the caller's insert, so two starts
+ * cannot both take the one idle record they saw. A brand-new record is
  * idle until its turn opens, so between insert and `activeQuery` only the
  * caller's turn lock (`isHoldingWork`) keeps it from being cleared by the next
  * start. Every path that creates a record must take the session's lock first,

@@ -115,7 +115,7 @@ describe('teamBoardFigures', () => {
     expect(programs(24, 'setting')).toMatchObject({
       text: '24 of 24 Claude programs, at the limit',
       over: true,
-      hint: 'Set by you in Settings',
+      hint: 'Set in your config file (maxWarmProcesses)',
     });
   });
 });

@@ -12,7 +12,7 @@ amends: [260812-134510, 261124-174221]
 
 ## Status
 
-Accepted (Dorian, 2026-12-22, DOR-5754).
+Accepted 2026-12-23 (design approved by Dorian on 2026-12-22, DOR-5754).
 
 Amends [260812-134510](260812-134510-persistent-streaming-input-sessions.md): the clause "`MAX_SESSIONS` stays a hard refusal ceiling" is retired. Warmth as a cache rationed by least recent use stands. Amends [261124-174221](261124-174221-one-memory-aware-budget-for-agent-work-on-a-computer.md): "so does the separate `MAX_SESSIONS` ceiling on session records" is retired; the budget itself stands.
 
@@ -42,4 +42,6 @@ So the session-record refusal is gone. Records follow processes: past a soft siz
 ### Negative
 
 - A real leak of busy records no longer stops at 50. It grows until the alarm, which only logs and reports. The four-hour ceilings on parked prompts and background work still free every record eventually.
-- The warm-slot wait still gives up after `SESSIONS.WARM_SLOT_WAIT_MS` (45 minutes). That is a wait on a real resource with a long bound, kept as it is.
+- The warm-slot wait still gives up after `SESSIONS.WARM_SLOT_WAIT_MS` (45 minutes). That is a wait on a real resource with a long bound, kept as it is. The census names it as the one allowed give-up.
+- With Warm agents off (`runtimes.claudeCode.persistentSession: false`, on by default), each turn starts its own Claude program outside the warm ceiling. Turns an agent starts on its own are still held by "Agent chats at once". Room turns are not: `countsTowardCap` leaves out every room turn, whether a person posted or another agent @mentioned. So room turns and a person's own turns on that path had only the 50 records as a cap, and now have none. A Must follow-up linked from DOR-5754 puts those turns behind the same warm wait and counts them in Control Center.
+- The waiting text (`SLOT_WAIT_TEXT`) does not yet name its limit and setting, as rule 3 asks. The same follow-up covers it.

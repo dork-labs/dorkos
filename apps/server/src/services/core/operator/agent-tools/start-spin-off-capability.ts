@@ -81,8 +81,8 @@ export const START_SPIN_OFF_DESCRIPTION =
   'your chats already holds the ticket or PR it is for, that chat comes back instead ' +
   '(see `claim`). The result ' +
   'has `link`, a ready markdown link to the chat: when you tell a person about it, use ' +
-  'that link, never the id. A start is never refused for being busy: past a limit it ' +
-  'waits. The tool that lists running chats reports both limits and how full they are. ' +
+  'that link, never the id. A start past a limit waits rather than being refused (up to ' +
+  '45 minutes for a Claude program). The tool that lists running chats reports both limits. ' +
   'Do not restart the server.';
 
 /** Pin the applied level for this decision. A changed or ended turn cannot start the child. */

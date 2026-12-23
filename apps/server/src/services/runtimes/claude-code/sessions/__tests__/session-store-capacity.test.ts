@@ -19,9 +19,9 @@ afterEach(() => {
   vi.mocked(logger.warn).mockClear();
 });
 
-/** A warm ceiling of 5, so the soft size is 4 x 5 = 20 records. */
-const WARM = 5;
-const SOFT = 20;
+/** The smallest automatic warm ceiling, so the soft size is 4 x 12 = 48 records. */
+const WARM = 12;
+const SOFT = 48;
 
 function store(policy: ConstructorParameters<typeof SessionStore>[0] = {}) {
   return new SessionStore({ warmCeiling: () => WARM, ...policy });
@@ -89,13 +89,15 @@ describe('session records never refuse a chat (DOR-5754)', () => {
     expect(s.findSession('new-chat')).toBeDefined();
   });
 
-  it('follows the warm ceiling read at each start, not a fixed number', () => {
+  it('follows the warm ceiling read at each start, never below the smallest automatic one', () => {
     let ceiling = WARM;
     const s = fullStore({ warmCeiling: () => ceiling });
-    ceiling = 10;
+    ceiling = 20;
     s.ensureSession('new-chat', { permissionMode: 'default' });
     expect(s.sessionIdsWhere(() => true)).toHaveLength(SOFT + 1);
-    expect(s.getCapacity()).toMatchObject({ size: 10, recordAlarmAt: 40, likelyLeak: false });
+    expect(s.getCapacity()).toMatchObject({ size: 20, recordAlarmAt: 80, likelyLeak: false });
+    ceiling = 1;
+    expect(s.getCapacity()).toMatchObject({ size: 1, recordAlarmAt: SOFT });
   });
 
   it('keeps both of two locked starts when only one idle record is left', async () => {
