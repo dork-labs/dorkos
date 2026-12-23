@@ -21,6 +21,7 @@ import {
 import {
   describeFileChanges,
   describePackageInFull,
+  reachBeyondInstalled,
 } from '../marketplace/preview/extension-disclosure.js';
 import type { ApprovableUpdate } from '../marketplace/flows/update-installed.js';
 import { describeUpdateLibraries } from './npm-library-lines.js';
@@ -138,7 +139,8 @@ export function describeUpdatesInFull(updates: readonly ApprovableUpdate[]): str
           update.disclosed,
           update.extensions,
           whenProgramsStart(update),
-          perAppWaitNote(update)
+          perAppWaitNote(update),
+          reachBeyondInstalled(update)
         ),
         ...(once ? [`  ${once}`] : []),
         ...describeUpdateLibraries(update.npmDependencies ?? [], update.installedNpmDependencies),

@@ -14,6 +14,8 @@ import type { InstallResult } from '../types.js';
 import { recordPackageChange } from '../lib/record-package-change.js';
 import { RevertRefusedError } from '../previous/revert-checks.js';
 import { PackageNotInstalledError } from './uninstall/support.js';
+import type { AuditActor } from '@dorkos/shared/audit-schemas';
+import { PersonCardYes } from './approval-carry.js';
 import {
   callerSpelling,
   scanUpdateView,
@@ -34,7 +36,7 @@ export interface RevertDeps extends InstalledUpdatesDeps {
  *
  * @param deps - The update dependencies and the installer.
  * @param req - The project and the one installation to undo; `name`, when
- *   given, must be the package installed there.
+ *   given, must be the package installed there; `approvedBy`, who said yes.
  * @param gate - The surface's way of asking a person.
  * @param settle - Called with the undo once it landed (consent is recorded here).
  * @returns The refusal, or what the reinstall answered.
@@ -43,7 +45,12 @@ export interface RevertDeps extends InstalledUpdatesDeps {
  */
 export async function applyApprovedRevert<R>(
   deps: RevertDeps,
-  req: RequestedProject & { installPath: string; name?: string },
+  req: RequestedProject & {
+    installPath: string;
+    name?: string;
+    /** Read once the gate let the undo run: who said yes on its card, if anyone (DOR-5660). */
+    approvedBy?: () => AuditActor | undefined;
+  },
   gate: ApprovalGate<R>,
   settle?: (landed: ApprovableUpdate[]) => Promise<void>
 ): Promise<{ refused: R } | { result: InstallResult }> {
@@ -93,10 +100,13 @@ export async function applyApprovedRevert<R>(
   const refused = await gate([update]);
   if (refused !== undefined) return { refused };
 
+  // As an update: only a person's yes on the card keeps the mini apps approved.
+  const approvedBy = req.approvedBy?.();
   const result = await deps.installer.revert({
     ...target,
     approvedContentHash: plan.contentHash,
     approvedDisclosure: disclosed,
+    ...(approvedBy && { cardYes: new PersonCardYes(approvedBy, pkg.version) }),
   });
   if (result.ok) {
     await settle?.([update]);

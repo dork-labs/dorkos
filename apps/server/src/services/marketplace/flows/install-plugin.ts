@@ -11,6 +11,7 @@
  *
  * @module services/marketplace/flows/install-plugin
  */
+import { realpathSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import type { ExtensionRecord } from '@dorkos/extension-api';
@@ -34,6 +35,7 @@ import {
   landedOnlyWhatWasSeen,
   planApprovalCarry,
   type ApprovedPackage,
+  type CarryContext,
   type LandedCarry,
   type UpdateApprovalsPort,
 } from './approval-carry.js';
@@ -220,18 +222,25 @@ export class PluginInstallFlow {
    * @param projectPath - The project, for a project install.
    * @param ids - The extension ids the new version carries.
    * @param approved - The staged package and the content hash the person approved.
+   * @param update.installRoot - The folder the update check found. Nothing is
+   *   carried unless the new version installs into exactly that folder.
+   * @param update.context - The update, for the carry's audit line.
    * @returns The plan, or undefined when nothing may be carried.
    */
   async planApprovalCarry(
     manifest: PluginPackageManifest,
     projectPath: string | undefined,
     ids: readonly string[],
-    approved: ApprovedPackage
+    approved: ApprovedPackage,
+    update: { installRoot: string | undefined; context: CarryContext }
   ): Promise<ApprovalCarry | undefined> {
     const port = this.deps.updateApprovals;
     if (!port) return undefined;
     const installRoot = computeInstallRoot(this.deps.dorkHome, manifest, projectPath);
-    return planApprovalCarry(installRoot, ids, port, approved);
+    if (update.installRoot === undefined || !sameFolder(installRoot, update.installRoot)) {
+      return undefined;
+    }
+    return planApprovalCarry(installRoot, ids, port, approved, update.context);
   }
 
   /**
@@ -394,11 +403,17 @@ export class PluginInstallFlow {
     const port = this.deps.updateApprovals;
     if (carry && staged.kind === 'digest' && port) {
       const landed = staged.digest;
-      const done = await port.land(carry.planned, installRoot, landed, async () => {
-        await move();
-        // The files landed: a check that cannot read them moves no pin.
-        return landedOnlyWhatWasSeen(carry, landed).catch(() => false);
-      });
+      const done = await port.land(
+        carry.planned,
+        installRoot,
+        landed,
+        async () => {
+          await move();
+          // The files landed: a check that cannot read them moves no pin.
+          return landedOnlyWhatWasSeen(carry, landed).catch(() => false);
+        },
+        carry.context
+      );
       onLanded?.(done);
       const { moved } = done;
       if (moved > 0) {
@@ -444,4 +459,16 @@ function computeInstallRoot(
     return path.join(projectPath, '.dork', 'plugins', manifest.name);
   }
   return path.join(dorkHome, installRootDirForType(manifest.type), manifest.name);
+}
+
+/**
+ * Whether two paths name one folder: their real paths when both exist, else
+ * the paths as written.
+ */
+function sameFolder(a: string, b: string): boolean {
+  try {
+    return realpathSync.native(a) === realpathSync.native(b);
+  } catch {
+    return path.resolve(a) === path.resolve(b);
+  }
 }
