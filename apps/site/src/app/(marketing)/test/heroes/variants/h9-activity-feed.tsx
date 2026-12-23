@@ -14,7 +14,7 @@ interface HeroProps {
   ctaHref: string;
 }
 
-type ModuleId = 'engine' | 'tasks' | 'wing' | 'mesh' | 'relay' | 'agent' | 'loop';
+type ModuleId = 'engine' | 'tasks' | 'wing' | 'mesh' | 'relay' | 'agent';
 
 interface FeedEntry {
   /** Unique key for AnimatePresence — never reused. */
@@ -41,7 +41,6 @@ const MODULE_COLORS: Record<ModuleId, string> = {
   mesh: '#4A90A4',
   relay: '#8B7BA4',
   agent: '#7A756A',
-  loop: '#B8860B',
 };
 
 /** Module label for the badge. */
@@ -52,7 +51,6 @@ const MODULE_LABELS: Record<ModuleId, string> = {
   mesh: 'Mesh',
   relay: 'Relay',
   agent: 'Agent',
-  loop: 'Loop',
 };
 
 /** The full activity pool — cycled through in order, looping back. */
@@ -91,9 +89,6 @@ const ACTIVITY_POOL: Array<Omit<FeedEntry, 'id' | 'secondsAgo'>> = [
   { module: 'mesh', text: 'Mesh coordinating world domination — ETA 47 minutes' },
   { module: 'agent', text: 'Agent applied to 30 jobs on your behalf — 4 interviews booked' },
   { module: 'tasks', text: 'Tasks optimized your portfolio — up 12% since last rebalance' },
-  { module: 'loop', text: 'Loop triaged 8 signals — 3 became hypotheses' },
-  { module: 'loop', text: 'Loop validated hypothesis — conversion up 2.1% after fix' },
-  { module: 'loop', text: 'Loop dispatched next priority task to Tasks' },
 ];
 
 /** Seconds-ago values used for the initial snapshot display. */
