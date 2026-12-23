@@ -45,7 +45,7 @@ import { SERVER_VERSION } from '../../lib/version.js';
 import { registerExtensionDecisionsOpenApi } from '../extensions/inbox/extension-decisions-openapi.js';
 import { registerExtensionApprovalSetOpenApi } from '../extensions/groups/extension-approval-set-openapi.js';
 import { registerExtensionMediaOpenApi } from '../extensions/http/media-openapi.js';
-import { registerConfigBackupsOpenApi } from './config/backups-openapi.js';
+import { registerConfigBackupsOpenApi } from './config/backups/backups-openapi.js';
 import {
   PermissionModeSchema,
   SessionSchema,

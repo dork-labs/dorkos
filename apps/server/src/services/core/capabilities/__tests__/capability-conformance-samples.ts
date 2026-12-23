@@ -377,6 +377,8 @@ export function conformanceSampleInputs(
     'program.revoke': { programId: 'conformance-key' },
     // Behind the account-decision bar: refused before the handler without the mount's proof.
     'connectors.disconnect_impact': { connectionId: 'conformance-connection' },
+    'connectors.set_spending_limit': { limit: '40000000' },
+    'connectors.set_spending_price': { toolkit: 'github', price: '300000' },
     'connectors.rename_connection': { connectionId: 'conformance-connection', label: 'Work' },
     'connectors.remove_connection': { connectionId: 'conformance-connection' },
     'connectors.get_sign_in': { flowId: 'conformance-flow' },
