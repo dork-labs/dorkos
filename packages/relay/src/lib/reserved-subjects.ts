@@ -90,8 +90,8 @@ export function isControlSubject(subject: string): boolean {
  *
  * Deliberately absent: `relay.agent.*`, `relay.session.*`, `relay.external.*`
  * and `agent:*` (an agent, or an agent's reply to a `replyTo` somebody else
- * chose), `relay.webhook.*` (a webhook's inbound subject is operator-written
- * config reachable over HTTP), `relay.human.*` (the console route takes its
+ * chose), `relay.webhook.*` (a webhook's address is outbound routing, never
+ * an inbound sender; nothing trusted mints it), `relay.human.*` (the console route takes its
  * `from` from the caller), `relay.bridge.*` (bridged chats only ever send to
  * agents and people), and the bare `slack:` / `telegram:` senders approval
  * clicks used before DOR-2431 moved them under `relay.system.approval-bridge.*`.

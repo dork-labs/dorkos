@@ -24,6 +24,7 @@ import { hashApprovalInput } from '../../approvals/approval-input-hash.js';
 import { sealHeldState } from './held-state.js';
 import type { CapabilityDeps } from '../capability-definition.js';
 import { CapabilityToolError } from '../mcp-envelope.js';
+import { StepUpRequired, type CapabilityStepUpHold } from './step-up-hold.js';
 import type { CapabilityHandlerContext } from '../registry.js';
 
 declare module '../registry.js' {
@@ -35,6 +36,11 @@ declare module '../registry.js' {
      * while the sheet was up instead of undoing it.
      */
     heldState?: string;
+    /**
+     * Set by the registry, never by a caller: the call is a held call's commit (a confirm-first
+     * or `http.stepUp` hold), run once the person confirmed it, or with no owner yet to ask.
+     */
+    personConfirmedIt?: true;
   }
 }
 
@@ -185,6 +191,19 @@ export function personConfirmed(capabilityId: string, input: unknown, heldState?
 }
 
 /**
+ * The same confirmation, from the input's hash ({@link StepUpRequired.inputHash}), so a step-up
+ * hold never has to keep the input itself (a credential save's input is the key). Only
+ * `routes/capability-step-up.ts` mints one, after the person's password passed.
+ *
+ * @param capabilityId - The capability that was held.
+ * @param inputHash - The held input's hash, as `hashApprovalInput` made it.
+ * @returns An opaque, single-use confirmation for exactly that call.
+ */
+export function personConfirmedHash(capabilityId: string, inputHash: string): unknown {
+  return new PersonConfirmation(capabilityId, inputHash, undefined);
+}
+
+/**
  * The refusal a confirm-first call gets without a confirmation. The HTTP mount
  * holds it for the sheet; any other caller reads the refusal.
  */
@@ -203,26 +222,34 @@ export class ConfirmFirstRequired extends CapabilityToolError {
 
 /**
  * Let a call run only once the person confirmed it, when its capability holds
- * it. Spends the confirmation, so it can never run a second call.
+ * it: a confirm-first hold, or an `http.stepUp` hold (`step-up-hold.ts`), which
+ * compose never lets one capability declare both of. Spends the confirmation,
+ * so it can never run a second call.
  *
  * @param capability - The capability being invoked.
  * @param parsed - Its parsed input, the value that will run.
  * @param confirmed - The confirmation the call carries, if any.
  * @param deps - The registry's deps, for a `front-door` hold's sheet.
  * @param context - The handler's context: a confirmed call's `heldState` is set on it.
- * @throws ConfirmFirstRequired when the call is held and carries no unspent
- *   confirmation for this capability and this input; or the sheet's own
- *   refusal, before anything is held.
+ * @throws ConfirmFirstRequired (or StepUpRequired, for a step-up hold) when the
+ *   call is held and carries no unspent confirmation for this capability and
+ *   this input; or the sheet's or statement's own refusal, before anything is held.
  */
 export function requireConfirmation(
-  capability: { readonly id: string; readonly confirmFirst?: CapabilityConfirmFirst },
+  capability: {
+    readonly id: string;
+    readonly confirmFirst?: CapabilityConfirmFirst;
+    readonly stepUpHold?: CapabilityStepUpHold;
+  },
   parsed: unknown,
   confirmed: unknown,
   deps: CapabilityDeps,
   context: CapabilityHandlerContext
 ): void {
-  const hold = capability.confirmFirst;
-  if (!hold || (hold.when && !hold.when(parsed, deps))) return;
+  const hold = capability.confirmFirst ?? capability.stepUpHold;
+  if (!hold) return;
+  // A confirmation for exactly this call is spent first, even when the call no longer needs
+  // one (the state moved while the sheet was up): the handler still learns it was confirmed.
   if (
     confirmed instanceof PersonConfirmation &&
     !confirmed.used &&
@@ -230,8 +257,13 @@ export function requireConfirmation(
     confirmed.inputHash === hashApprovalInput(parsed)
   ) {
     confirmed.used = true;
+    context.personConfirmedIt = true;
     if (confirmed.heldState !== undefined) context.heldState = confirmed.heldState;
     return;
+  }
+  if (hold.when && !hold.when(parsed, deps)) return;
+  if (!('bar' in hold)) {
+    throw new StepUpRequired(hashApprovalInput(parsed), hold.statement(deps, parsed), hold.action);
   }
   const sheet = hold.bar === 'front-door' ? hold.sheet(deps, parsed) : undefined;
   throw new ConfirmFirstRequired(

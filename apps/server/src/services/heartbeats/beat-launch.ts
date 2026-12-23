@@ -27,6 +27,7 @@ import { runAgentForDisplay } from '@dorkos/shared/run-schemas';
 import type { SpaceTurnPort, TurnRun, WordSource } from '../runs/index.js';
 import { runtimeRegistry } from '../core/runtime-registry.js';
 import { resolveSessionCwd } from '../workspace/resolve-session-cwd.js';
+import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 
 /** What starting a beat turn answered: its turn began, or it never will. */
 export type BeatLaunchResult =
@@ -44,6 +45,8 @@ export interface BeatLaunchRequest {
   messageId: string;
   /** Present only when this beat reserved a new chat. */
   startKey?: string;
+  /** Why it starts marked, from what it read of earlier beats (spec `fewer-asks` §8.2.1). */
+  startSources?: readonly ReadMarkSource[];
   /** The agent, by its Mesh id. */
   agentId: string;
   /** The agent's runtime, named so the launch never falls back to another. */
@@ -249,12 +252,19 @@ function launchOnPort(
  *
  * @param port - The turn port's space face, read per launch; `undefined` before startup wired it.
  */
-export function createBeatTurnLauncher(port: () => SpaceTurnPort | undefined): BeatTurnLauncher {
+export function createBeatTurnLauncher(
+  port: () => SpaceTurnPort | undefined,
+  noteStartSources?: (sessionId: string, sources: readonly ReadMarkSource[]) => void
+): BeatTurnLauncher {
   // Registered now when it can be, so a run a restart left waiting is cancelled at once.
   const now = port();
   if (now) registerBeatPromptSource(now);
   return {
-    launch: (request) => launchOnPort(port(), request),
+    launch: (request) => {
+      // Why the turn starts marked, for the mark record; every launch, so none is left stale.
+      noteStartSources?.(request.sessionId, request.startSources ?? []);
+      return launchOnPort(port(), request);
+    },
     // Both read the run record (spec `turns-survive-restarts` §3.4.1).
     isBusy(sessionId) {
       return (port()?.list(sessionId) ?? []).some((run) => TURN_BEGUN.has(run.status));

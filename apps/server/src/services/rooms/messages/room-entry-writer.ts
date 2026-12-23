@@ -413,7 +413,7 @@ export class RoomEntryWriter {
       ) === true;
     const level = typeof kept === 'object' && !('marks' in kept) ? kept : undefined;
     const rowMarks: TurnMarks | undefined = !carries
-      ? keptMarks
+      ? (keptMarks ?? (level?.outsider === true ? marksOfLevel(level) : undefined))
       : keptMarks
         ? { ...keptMarks, outsider: true }
         : level !== undefined
