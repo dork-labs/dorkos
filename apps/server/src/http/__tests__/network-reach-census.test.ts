@@ -55,7 +55,17 @@ interface Row {
 
 const rows = Object.entries(baseline.routes as Record<string, Row>);
 /** The `handler-rules` rows whose hand route ran only the owner bar, pinned by key (DOR-4978). */
-const OWNER_BAR_ROWS: ReadonlySet<string> = new Set(['POST /api/onboarding/welcome']);
+const OWNER_BAR_ROWS: ReadonlySet<string> = new Set([
+  'POST /api/onboarding/welcome',
+  // The DorkOS account's owner writes that take no hold: each row says it runs "behind its
+  // owner bar, as the hand route ran it", `refuseUnlessAccountOwner` (`routes/cloud-owner-bar.ts`).
+  'DELETE /api/cloud/link-flows/current',
+  'POST /api/cloud/account-link/checks',
+  'DELETE /api/cloud/seats/:seatId/assignment',
+  'POST /api/cloud/credits/undo-filled',
+  'POST /api/cloud/credits/notices/dismiss',
+  'POST /api/cloud/communities/moves/:moveId/cancel',
+]);
 const pending = new Set(pendingFile.routes);
 /**
  * The rows held by hand: until a ruled ticket lands, or for good (DOR-4978: cookies, the
@@ -323,7 +333,8 @@ describe('network modes', () => {
       .filter((capability) => {
         const row = capability.surfaces.http ? rowOf.get(shapeOf(capability)) : undefined;
         const bar = capability.surfaces.http?.callerBar;
-        const ownerBarRow = OWNER_BAR_ROWS.has(shapeOf(capability)) && bar === 'account-owner';
+        const ownerBarShapes = [...OWNER_BAR_ROWS].map((key) => routeKey(...splitEntry(key)));
+        const ownerBarRow = ownerBarShapes.includes(shapeOf(capability)) && bar === 'account-owner';
         return row?.reach !== 'handler-rules' || (bar !== row.bar && !ownerBarRow);
       });
     expect(strays.map((capability) => capability.id)).toEqual([]);

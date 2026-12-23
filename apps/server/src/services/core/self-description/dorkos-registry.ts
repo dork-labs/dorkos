@@ -106,8 +106,9 @@ import { runtimeReadsDomain } from '../runtime-doors/runtime-read-capabilities.j
 import { computerReadsDomains } from '../runtime-doors/computer-read-capabilities.js';
 import { projectsDomain } from '../../projects/project-capabilities.js';
 import { teamDomain } from '../../identity/team-capabilities.js';
-import { CLOUD_FOLDER_READS, createCloudReadDomain } from '../cloud/cloud-read-capabilities.js';
-import { createCloudAccountDomain } from '../cloud/cloud-account-capabilities.js';
+import { CLOUD_FOLDER_READS } from '../cloud/cloud-read-capabilities.js';
+import { createCloudDomains } from '../cloud/doors/cloud-domains.js';
+import { communityMoveUploads } from '../cloud/community-move-upload.js';
 import { onboardingDomain } from '../onboarding/welcome-capability.js';
 import { spendingReadDomain } from '../../connectors/spending/spending-read-capability.js';
 import { getCloudLinkManager } from '../auth/cloud-link.js';
@@ -252,18 +253,17 @@ async function readRemoteAccessReport() {
 }
 
 /**
- * The DorkOS account's reads (DOR-4978): this folder's own, plus the link summary
- * and the hosted-space switch, which live in other domains.
+ * The DorkOS account's reads and doors (DOR-4978), handed the link manager and the hosted-space
+ * switch here, which live in other domains.
  */
-const cloudReadDomain = createCloudReadDomain({
+const cloudDomains = createCloudDomains({
   ...CLOUD_FOLDER_READS,
   linkSummary: () => getCloudLinkManager().getSummary(),
-  spacesEnabled,
-});
-
-/** The DorkOS account's held writes (DOR-4978), handed the link manager's start here. */
-const cloudAccountDomain = createCloudAccountDomain({
   startLink: (options) => getCloudLinkManager().startLink(options),
+  cancelLink: () => getCloudLinkManager().cancelLink(),
+  checkLink: () => getCloudLinkManager().checkLink(),
+  spacesEnabled,
+  uploads: communityMoveUploads,
 });
 
 /**
@@ -479,13 +479,7 @@ export function composeDorkOsCapabilityRegistry(
   // A person stops a chat or a task, reads its queue, a window's reads and report (starting until
   // the session routes wire them), where a chat out of usage could continue, the DorkOS account's
   // reads and doors, and DorkBot's welcome, on every server as the hand routes were (DOR-4978).
-  domains.push(
-    turnControlDomain,
-    chatWindowDomain,
-    cloudReadDomain,
-    cloudAccountDomain,
-    onboardingDomain
-  );
+  domains.push(turnControlDomain, chatWindowDomain, ...cloudDomains, onboardingDomain);
   if (deps.continueOptionsDeps) domains.push(continueOptionsDomain);
   // Unconditional too: the folder picker, the diff review, the workspace reads, the file browser
   // and the docs read what every server has, so their paths answer wherever the hand routes did
@@ -638,8 +632,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     turnControlDomain,
     chatWindowDomain,
     continueOptionsDomain,
-    cloudReadDomain,
-    cloudAccountDomain,
+    ...cloudDomains,
     onboardingDomain,
     spendingReadDomain,
     connectionAccessDomain,

@@ -71,13 +71,7 @@ const EXCEPTIONS: Record<string, string> = {
   'tunnel DELETE /': 'Only closes access.',
   'extensions-trusted-sources DELETE /trusted-sources': 'Removes trust.',
   'permissions DELETE /permissions/trusted-sources/:entryId': 'Removes trust.',
-  'cloud DELETE /link-flows/current': 'Cancels a link.',
   'cloud DELETE /account-link': 'Removes the account link.',
-  'cloud POST /account-link/checks': 'Checks an existing link; can only remove it.',
-  'cloud DELETE /seats/:seatId/assignment': 'Releases a seat.',
-  'cloud POST /credits/undo-filled': 'Removes credits choices.',
-  'cloud POST /credits/notices/dismiss': 'Dismisses a notice.',
-  'cloud-communities POST /moves/:moveId/cancel': 'Cancels a move.',
   'session-relay-passkeys POST /registrations':
     'Consumes the one-use enrol statement from confirmed /options.',
   'session-relay-passkeys DELETE /': 'Existing password check removes a damaged passkey file.',

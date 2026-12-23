@@ -135,6 +135,20 @@ export type AccountDecisionOwnerOnly = (typeof ACCOUNT_DECISION_OWNER_ONLY)[numb
 export const ACCOUNT_OWNER_SENTENCES = [
   'Only the owner can set up DorkOS.',
   'This page is private. Open it in your browser.',
+  // The DorkOS account's owner writes that take no hold (`services/core/cloud/doors/cloud-owner-writes.ts`),
+  // word for word as their hand routes said them (`routes/cloud-owner-bar.ts`).
+  'Only you can stop linking this computer to a DorkOS account, from the DorkOS app.',
+  'Only the owner of this DorkOS can stop linking this computer to a DorkOS account.',
+  'Only you can check this computer’s DorkOS account link, from the DorkOS app.',
+  'Only the owner of this DorkOS can check this computer’s DorkOS account link.',
+  'Only you can change who holds a seat, from the DorkOS app.',
+  'Only the owner of this DorkOS can change who holds a seat.',
+  'Only you can choose what runs on your DorkOS credits, from the DorkOS app.',
+  'Only the owner of this DorkOS can choose what runs on DorkOS credits.',
+  'Only you can dismiss a note about your DorkOS credits, from the DorkOS app.',
+  'Only the owner of this DorkOS can dismiss a note about DorkOS credits.',
+  'Only you can move a space to your DorkOS account, from the DorkOS app.',
+  'Only the owner of this DorkOS can move a space to the DorkOS account.',
 ] as const;
 
 /** One of {@link ACCOUNT_OWNER_SENTENCES}. */

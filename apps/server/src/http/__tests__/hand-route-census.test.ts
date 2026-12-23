@@ -51,7 +51,8 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 388 -> 359: 29 routes the mount can never serve, allowlisted for good (DOR-4978).
 // 359 -> 345: Relay's message reads, mailboxes, dead-letter reads and four connection doors moved onto the capability mount (DOR-4978).
 // 345 -> 344: withdrawing remote access moved onto the mount, behind the front-door bar (DOR-4978).
-const PENDING_CEILING = 344;
+// 344 -> 331: the DorkOS account's organization, credits and hosted-space reads and its owner writes moved onto the capability mount (DOR-4978).
+const PENDING_CEILING = 331;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

@@ -103,6 +103,14 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['config.set_default_agent', 'handler-rules'],
   // DorkBot's first-run welcome (DOR-4978): its signed row keeps only the owner bar, no rule.
   ['onboarding.post_welcome', 'handler-rules'],
+  // The DorkOS account's owner writes that take no hold (DOR-4978): their signed rows keep only
+  // the owner bar, now the declared `account-owner` bar, and no rule.
+  ['cloud.cancel_link_flow', 'handler-rules'],
+  ['cloud.check_account_link', 'handler-rules'],
+  ['cloud.release_seat', 'handler-rules'],
+  ['cloud.undo_filled_credits', 'handler-rules'],
+  ['cloud.dismiss_credits_notice', 'handler-rules'],
+  ['cloud.cancel_move', 'handler-rules'],
 ]);
 
 /**
