@@ -62,6 +62,22 @@ export class ConnectorEventAppRoutes {
       : { kind: 'refused' };
   }
 
+  /**
+   * The mini app a subscription was made for, read from its own column, so
+   * Settings lists it under that app even when its route row is refused.
+   * `undefined` for an agent's own subscription.
+   *
+   * @param subscriptionId - The subscription.
+   */
+  routedExtensionOf(subscriptionId: string): string | undefined {
+    const row = this.db.$client
+      .prepare(
+        'SELECT routed_extension_id AS routed FROM connector_event_subscriptions WHERE id = ?'
+      )
+      .get(subscriptionId) as { routed: string } | undefined;
+    return row?.routed ? row.routed : undefined;
+  }
+
   private extensionFor(subscriptionId: string): string | undefined {
     const row = this.db.$client
       .prepare('SELECT extension_id FROM connector_event_app_routes WHERE subscription_id = ?')

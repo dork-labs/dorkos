@@ -376,6 +376,13 @@ describe('the owner subscribes a mini app (one-wake §10.3)', () => {
       destination_id: 'agent-dorkbot',
       extension_id: 'pr-lookout',
     });
+    // Settings lists it under the mini app, never as DorkBot's.
+    const miniApp = { id: 'pr-lookout', name: 'PR Lookout' };
+    expect(created.body.miniApp).toEqual(miniApp);
+    const listed = await request(target.server).get(`${prefix}/subscriptions`);
+    expect(listed.body.subscriptions.map((s: { miniApp?: unknown }) => s.miniApp)).toEqual([
+      miniApp,
+    ]);
   });
 
   it('refuses a mini app that did not declare the event, and any mini app without the check wired', async () => {

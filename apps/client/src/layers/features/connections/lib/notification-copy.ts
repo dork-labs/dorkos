@@ -76,7 +76,10 @@ export interface NotificationStatus {
  * @param cadence - When the app sends this kind of activity, for a notification with nothing yet.
  */
 export function notificationStatus(
-  subscription: Pick<ConnectionEventSubscription, 'state' | 'lastDelivery' | 'destination'>,
+  subscription: Pick<
+    ConnectionEventSubscription,
+    'state' | 'lastDelivery' | 'destination' | 'miniApp'
+  >,
   destination: string,
   cadence: string
 ): NotificationStatus {
@@ -109,7 +112,8 @@ export function notificationStatus(
     case 'failed':
       break;
   }
-  const inChat = subscription.destination.kind === 'agent';
+  // A mini app's notification has no chat to open (§10.3).
+  const inChat = subscription.destination.kind === 'agent' && !subscription.miniApp;
   switch (last.problem) {
     case 'unknown_outcome':
       return problem(

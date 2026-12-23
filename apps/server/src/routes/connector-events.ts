@@ -10,6 +10,7 @@ import {
   ConnectionEventSubscriptionPageSchema,
   ConnectionEventSubscriptionSchema,
   CreateConnectionEventSubscriptionSchema,
+  type ConnectionEventSubscription,
 } from '@dorkos/shared/connector-event-schemas';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody } from '@dorkos/http-kit';
@@ -20,6 +21,7 @@ import {
   type ConnectorSubscriptionStore,
 } from '../services/connectors/events/subscription-store.js';
 import type { ConnectorSubscriptionService } from '../services/connectors/events/subscription-service.js';
+import { ConnectorEventAppRoutes } from '../services/connectors/events/app-routes.js';
 import type {
   ConnectorEventGrantPort,
   ManagedEventConsentAuthority,
@@ -79,6 +81,7 @@ export function createConnectorEventsRoutes(deps: ConnectorEventsRouterDeps): Ho
   const router = new Hono<ApiEnv>();
   router.onError(answerEventsError);
   const prefix = '/connections/:connectionId/events';
+  const named = receiverNames(deps);
   router.get(`${prefix}/definitions`, async (c) => {
     const owner = resolveConnectorOperator(c, deps);
     if (owner instanceof Response) return owner;
@@ -95,10 +98,12 @@ export function createConnectorEventsRoutes(deps: ConnectorEventsRouterDeps): Ho
     const owner = resolveConnectorOperator(c, deps);
     if (owner instanceof Response) return owner;
     const query = CursorSchema.parse(readQuery(c));
+    const page = deps.store.list(owner, c.req.param('connectionId'), query.cursor);
     return c.json(
-      ConnectionEventSubscriptionPageSchema.parse(
-        deps.store.list(owner, c.req.param('connectionId'), query.cursor)
-      )
+      ConnectionEventSubscriptionPageSchema.parse({
+        ...page,
+        subscriptions: page.subscriptions.map(named),
+      })
     );
   });
   router.post(`${prefix}/subscriptions`, async (c) => {
@@ -149,7 +154,7 @@ export function createConnectorEventsRoutes(deps: ConnectorEventsRouterDeps): Ho
             result.selections[0]!.subscriptionId
           );
           return c.json(
-            ConnectionEventSubscriptionSchema.parse(subscription),
+            ConnectionEventSubscriptionSchema.parse(named(subscription)),
             subscription.state === 'active' ? 201 : 202
           );
         } catch (error) {
@@ -230,6 +235,21 @@ export function createConnectorEventsRoutes(deps: ConnectorEventsRouterDeps): Ho
   router.use(prefix, guardPrefix);
   router.use(`${prefix}/*`, guardPrefix);
   return router;
+}
+
+/**
+ * Names the mini app a routed subscription goes to, so Settings lists it under
+ * that app and never as DorkBot's (§10.3). An agent's own comes back as it is.
+ */
+function receiverNames(
+  deps: ConnectorEventsRouterDeps
+): (subscription: ConnectionEventSubscription) => ConnectionEventSubscription {
+  const routes = new ConnectorEventAppRoutes(deps.store.db);
+  return (subscription) => {
+    const id = routes.routedExtensionOf(subscription.id);
+    if (!id) return subscription;
+    return { ...subscription, miniApp: { id, name: deps.miniApps?.nameOf(id) ?? id } };
+  };
 }
 
 /**

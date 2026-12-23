@@ -82,7 +82,11 @@ function ConnectionNotificationRow({
   const room = rooms.data?.rooms.find((item) => item.id === subscription.destination.id);
   let destination = agent;
   let where = `Goes to ${agent}, all in one chat`;
-  if (subscription.destination.kind === 'room') {
+  if (subscription.miniApp) {
+    // A mini app receives it (§10.3): listed under the app, never as DorkBot's.
+    destination = subscription.miniApp.name;
+    where = `Goes to the mini app ${destination}`;
+  } else if (subscription.destination.kind === 'room') {
     destination = room ? (room.slug ? `#${room.slug}` : room.name) : 'a room this agent left';
     where = `Goes to ${destination}, for ${agent}`;
   } else if (subscription.destination.kind === 'channel') {

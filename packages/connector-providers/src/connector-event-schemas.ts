@@ -275,6 +275,10 @@ export const ConnectionEventSubscriptionSchema = z
     lastDelivery: ConnectionEventLastDeliverySchema.nullable(),
     /** The one chat an agent-bound notification posts into; null until its first event. */
     chatSessionId: z.string().min(1).max(256).nullable(),
+    /** The mini app that receives it instead of an agent (one-wake §10.3); absent for an agent's. */
+    miniApp: z
+      .object({ id: z.string().min(1).max(256), name: z.string().min(1).max(512) })
+      .optional(),
   })
   .strict();
 /** Explicit owner receive intent. The server namespaces this idempotency key beneath the owner. */
@@ -335,6 +339,7 @@ export const ConnectorAgentEventSubscriptionQuerySchema = z
 export const ConnectorAgentEventSubscriptionSchema = ConnectionEventSubscriptionSchema.omit({
   lastDelivery: true,
   chatSessionId: true,
+  miniApp: true,
 })
   .extend({
     toolkit: z.string().min(1).max(128),
