@@ -27,7 +27,7 @@ import {
 import type { CapabilityHandlerContext } from '../../capabilities/registry.js';
 import { registerPreGateRefusal } from '../../capabilities/pre-gate-refusals.js';
 import { applyMaxAgentChatsActionWrite, currentMaxAgentChats } from '../config-write.js';
-import { recordMarkRefused, turnReadOutsideWords } from '../outside-words/outside-words-turn.js';
+import { recordMarkRefused, turnIsClean } from '../outside-words/outside-words-turn.js';
 import {
   MARKED_RAISE_REFUSAL,
   REASON_NOT_ONE_LINE,
@@ -79,7 +79,7 @@ function maxAgentChatsPreGate(input: unknown, turn: MaxAgentChatsTurn): string |
   if (hasHiddenCardCharacters(rawReason)) return REASON_NOT_ONE_LINE;
   const current = currentMaxAgentChats();
   if (!raisesMaxAgentChats(value, current)) return null;
-  if (turnReadOutsideWords(turn)) {
+  if (!turnIsClean(turn)) {
     recordMarkRefused(turn, SET_MAX_AGENT_CHATS_ACTION, 'max-agent-chats');
     return MARKED_RAISE_REFUSAL;
   }
@@ -160,7 +160,7 @@ function setMaxAgentChats(args: SetMaxAgentChatsArgs, context: CapabilityHandler
     ...(approval ? { approvalId: approval.approvalId } : {}),
     ...(approval?.decidedByUserId ? { decidedByUserId: approval.decidedByUserId } : {}),
     ...(reason ? { reason } : {}),
-    marked: turnReadOutsideWords(turn),
+    marked: !turnIsClean(turn),
     ...(context.sessionId ? { sessionId: context.sessionId } : {}),
     ...(context.identity ? { actorName: context.identity.displayName } : {}),
     // A raise applies only while the setting still holds the before it named.

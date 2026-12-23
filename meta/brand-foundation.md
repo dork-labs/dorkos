@@ -24,15 +24,15 @@ It is the office where your people and your agents work.
 
 ## 2. Origin Story
 
-Dorian Collier grew up in Section 8 housing in West Covina with no family connections to tech. He learned to code from library books and a college textbook a mentor gave him. He was a professional programmer before he graduated high school.
+The founder grew up in Section 8 housing in West Covina with no family connections to tech. He learned to code from library books and a college textbook a mentor gave him. He was a professional programmer before he graduated high school.
 
 He never fit in. Turns out that's a feature, not a bug.
 
-Over the next decade, Dorian built products that reached 30 million users. He shipped apps featured on the Apple App Store. He took a startup from zero to exit in twelve months. He created half a million NFTs for Warner Bros, Game of Thrones, and The Matrix. He consulted for Art Blocks, one of the most important platforms in generative art.
+Over the next decade, the founder built products that reached 30 million users. He shipped apps featured on the Apple App Store. He took a startup from zero to exit in twelve months. He created half a million NFTs for Warner Bros, Game of Thrones, and The Matrix. He consulted for Art Blocks, one of the most important platforms in generative art.
 
 The throughline across everything: one person, building systems that let you do what should take a team. Tools that multiply what a single builder can accomplish.
 
-When AI coding agents arrived, Dorian saw the gap immediately. The agents were brilliant — they could write code, fix bugs, create entire features. But they were trapped. Each one stuck in a terminal, starting every session with amnesia, unable to run on a schedule, unable to tell you what they did, unable to coordinate with each other. The smartest tools in the world, and they had no way to work independently.
+When AI coding agents arrived, the founder saw the gap immediately. The agents were brilliant — they could write code, fix bugs, create entire features. But they were trapped. Each one stuck in a terminal, starting every session with amnesia, unable to run on a schedule, unable to tell you what they did, unable to coordinate with each other. The smartest tools in the world, and they had no way to work independently.
 
 He'd seen this before. Every time a powerful capability emerges, the missing piece is always the same: the layer that lets it coordinate, communicate, and persist. Applications needed an OS. Teams needed Slack. AI agents need DorkOS.
 
@@ -66,7 +66,7 @@ Security against strangers stays a stated brand position: localhost-first defaul
 
 ### Target Audience
 
-**Primary: the founder.** Semi-technical and T-shaped, with a strong vision and strong taste. Think of a YC founder. Builds a big or complex business mostly with agents. Persona: **Ikechi, The Founder** (`personas/the-ai-native-founder.md`).
+**Primary: the founder.** Semi-technical and T-shaped, with a strong vision and strong taste. Think of a YC founder. Builds a big or complex business mostly with agents. Persona: **Maren, The Founder** (`personas/the-ai-native-founder.md`).
 
 **Secondary: the developer.** Runs many agents across many projects. Persona: **Kai, The Autonomous Builder** (`personas/the-autonomous-builder.md`).
 
@@ -211,7 +211,7 @@ _Predecessor:_ "Built by dorks. For dorks. Run by you." — retired from custome
 - **Personal**: We named it after ourselves.
 - **Defiant**: The ones who care too much build the things that matter most.
 - **Community**: Every great system was built by someone who couldn't stop thinking about it.
-- **Signature**: signed "— Dorian" (the founder's real name; the "Dorkian" pen name is retired, 2026-07-09).
+- **Signature**: signed with the founder's real name (the "Dorkian" pen name is retired, 2026-07-09).
 
 ---
 
@@ -433,11 +433,11 @@ Want agents working while your laptop is closed? Keep DorkOS on a computer that 
 
 ## 15. A Founder's Team _(rewritten 2026-10-06)_
 
-What does "one founder, a whole company" look like? Here is the kind of team Ikechi runs. Every capability in this table is built today except where marked.
+What does "one founder, a whole company" look like? Here is the kind of team Maren runs. Every capability in this table is built today except where marked.
 
 | Who        | Kind                          | What they own                                                    |
 | ---------- | ----------------------------- | ---------------------------------------------------------------- |
-| **Ikechi** | Person (founder)              | Vision, product calls, the final word                            |
+| **Maren**  | Person (founder)              | Vision, product calls, the final word                            |
 | **Ada**    | Person (cofounder, part time) | Sales calls, partnerships                                        |
 | **Forge**  | Agent                         | Builds and ships the app                                         |
 | **Inbox**  | Agent                         | Works the support inbox in Gmail, escalates in `#support`        |
@@ -445,9 +445,9 @@ What does "one founder, a whole company" look like? Here is the kind of team Ike
 | **Herald** | Agent                         | Drafts the weekly update and posts it in `#team`                 |
 | **Scout**  | Agent                         | Researches competitors and customers, posts findings in a thread |
 
-They all meet in `#team`, with channels and threads for each area. Ikechi talks to an agent in a direct chat when he wants the full working view, and in a channel when he only needs the result.
+They all meet in `#team`, with channels and threads for each area. Maren talks to an agent in a direct chat when he wants the full working view, and in a channel when he only needs the result.
 
-Today Ada is a person Ikechi works with outside DorkOS; more than one person on one server is **Roadmap**. The table becomes a single shared space when equal accounts ship (internal; never in public copy, Decision 20).
+Today Ada is a person Maren works with outside DorkOS; more than one person on one server is **Roadmap**. The table becomes a single shared space when equal accounts ship (internal; never in public copy, Decision 20).
 
 **Kai's version** (the developer, secondary) is the same idea pointed at code: ten agents across five projects, each on a schedule (tests at 2am, docs every six hours, errors every thirty minutes), reporting into rooms and to his phone. His agents need not share a vendor: one can run on Claude Code, another on Codex, another on a local model through OpenCode.
 

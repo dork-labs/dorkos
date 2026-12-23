@@ -5,6 +5,7 @@
  * @module cli/startup-diagnostics
  */
 import os from 'os';
+import { repoUrl } from '@dorkos/shared/links';
 
 /** Minimum Node.js version required by DorkOS and its bundled provider SDKs. */
 export const MIN_NODE_VERSION = '22.22.3';
@@ -205,7 +206,7 @@ export function diagnoseStartupError(err: unknown): Diagnostic {
       `  cat ~/.dork/logs/dorkos-${new Date().toISOString().slice(0, 10)}.ndjson | tail -20`,
       '',
       'If this persists, please report the issue:',
-      '  https://github.com/doriancollier/dorkos/issues',
+      `  ${repoUrl('/issues')}`,
     ].join('\n'),
   };
 }

@@ -59,7 +59,7 @@ describe('AccountIds', () => {
   });
 
   it('gives the owner their account id once they have one', () => {
-    owner = { id: 'user-abc', name: 'Dorian' };
-    expect(ids.owner()).toEqual({ accountId: 'user-abc', kind: 'person', name: 'Dorian' });
+    owner = { id: 'user-abc', name: 'Dalton' };
+    expect(ids.owner()).toEqual({ accountId: 'user-abc', kind: 'person', name: 'Dalton' });
   });
 });

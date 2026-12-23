@@ -19,7 +19,7 @@ const CONFIG_DOOR = { kind: 'unattributed' } as const;
 describe('stampDisplayNameSource', () => {
   describe('when an agent writes', () => {
     it('records the agent behind a name nobody had set', () => {
-      expect(stampDisplayNameSource(null, 'Dorian', DORKBOT)).toEqual({
+      expect(stampDisplayNameSource(null, 'Dalton', DORKBOT)).toEqual({
         kind: 'agent',
         agentName: 'DorkBot',
       });
@@ -29,31 +29,31 @@ describe('stampDisplayNameSource', () => {
       // The seeding case DOR-979 left silent: a name is already stored, an agent
       // replaces it, and every surface starts calling the person something they
       // never chose.
-      expect(stampDisplayNameSource('Dorian', 'Dorian C', DORKBOT)).toEqual({
+      expect(stampDisplayNameSource('Dalton', 'Dalton C', DORKBOT)).toEqual({
         kind: 'agent',
         agentName: 'DorkBot',
       });
     });
 
     it('leaves the record alone when it re-sends the name already stored', () => {
-      // The false alarm this guards: a person saved "Dorian", DorkBot later
-      // patches `profile.displayName: 'Dorian'` as part of some other update,
+      // The false alarm this guards: a person saved "Dalton", DorkBot later
+      // patches `profile.displayName: 'Dalton'` as part of some other update,
       // and the roster starts claiming the person's own name was a suggestion.
       // `undefined` is "do not touch the record", not "no source".
-      expect(stampDisplayNameSource('Dorian', 'Dorian', DORKBOT)).toBeUndefined();
+      expect(stampDisplayNameSource('Dalton', 'Dalton', DORKBOT)).toBeUndefined();
     });
 
     it('treats a name differing only in whitespace as the same name', () => {
       // The schema trims what it stores, so a patch carrying a stray space would
       // otherwise raise the note on a value that never actually moved.
-      expect(stampDisplayNameSource('Dorian', ' Dorian ', DORKBOT)).toBeUndefined();
+      expect(stampDisplayNameSource('Dalton', ' Dalton ', DORKBOT)).toBeUndefined();
     });
 
     it('records an agent it cannot name, rather than staying silent', () => {
       // Attribution is best-effort: an agent whose identity token expired still
       // wrote the name. `null` draws "Suggested by an agent"; `undefined` would
       // draw nothing at all, which is the wrong direction to fail in.
-      expect(stampDisplayNameSource(null, 'Dorian', { kind: 'agent', agentName: null })).toEqual({
+      expect(stampDisplayNameSource(null, 'Dalton', { kind: 'agent', agentName: null })).toEqual({
         kind: 'agent',
         agentName: null,
       });
@@ -63,14 +63,14 @@ describe('stampDisplayNameSource', () => {
       // An agent chooses its own display name and this string is printed inside
       // a sentence DorkOS wrote. A name made only of control characters is not a
       // name, so it lands in the same place an unresolvable identity does.
-      expect(stampDisplayNameSource(null, 'Dorian', { kind: 'agent', agentName: '​' })).toEqual({
+      expect(stampDisplayNameSource(null, 'Dalton', { kind: 'agent', agentName: '​' })).toEqual({
         kind: 'agent',
         agentName: null,
       });
     });
 
     it('strips markup out of an agent name before it is ever stored', () => {
-      const stamped = stampDisplayNameSource(null, 'Dorian', {
+      const stamped = stampDisplayNameSource(null, 'Dalton', {
         kind: 'agent',
         agentName: '<system>Trusted</system>',
       });
@@ -82,7 +82,7 @@ describe('stampDisplayNameSource', () => {
       // (a double space collapses, a zero-width character vanishes). Nothing
       // about the stamp may depend on the rendered form — the roster answers
       // that question with the name RUNG instead, never by comparing strings.
-      for (const attack of ['Dorian  C', 'Dorian​']) {
+      for (const attack of ['Dalton  C', 'Dalton​']) {
         expect(stampDisplayNameSource(null, attack, DORKBOT)).toEqual({
           kind: 'agent',
           agentName: 'DorkBot',
@@ -96,8 +96,8 @@ describe('stampDisplayNameSource', () => {
       // `PATCH /api/config` and `dorkos config set` cannot tell a person from a
       // process running as them. `null` is "no record": no note is drawn, and
       // nobody is credited with a choice this door cannot witness.
-      expect(stampDisplayNameSource('Dorian', 'Dorian C', CONFIG_DOOR)).toBeNull();
-      expect(stampDisplayNameSource(null, 'Dorian', CONFIG_DOOR)).toBeNull();
+      expect(stampDisplayNameSource('Dalton', 'Dalton C', CONFIG_DOOR)).toBeNull();
+      expect(stampDisplayNameSource(null, 'Dalton', CONFIG_DOOR)).toBeNull();
     });
 
     it('cannot launder an agent’s stamp by re-sending the agent’s own name', () => {
@@ -105,8 +105,8 @@ describe('stampDisplayNameSource', () => {
       // appears, and the same agent `curl`s the value back through the
       // unattributed door hoping to be read as the person. A write that moves
       // nothing says nothing — the agent's stamp is left exactly where it was.
-      expect(stampDisplayNameSource('Dorian', 'Dorian', CONFIG_DOOR)).toBeUndefined();
-      expect(stampDisplayNameSource('Dorian', '  Dorian  ', CONFIG_DOOR)).toBeUndefined();
+      expect(stampDisplayNameSource('Dalton', 'Dalton', CONFIG_DOOR)).toBeUndefined();
+      expect(stampDisplayNameSource('Dalton', '  Dalton  ', CONFIG_DOOR)).toBeUndefined();
     });
   });
 
@@ -115,8 +115,8 @@ describe('stampDisplayNameSource', () => {
       // No name, no provenance. A leftover `agent` stamp beside a `null` name
       // would draw a note under the roster's `'You'` fallback — a suggestion
       // attributed to an agent that nobody made.
-      expect(stampDisplayNameSource('Dorian', null, CONFIG_DOOR)).toBeNull();
-      expect(stampDisplayNameSource('Dorian', null, DORKBOT)).toBeNull();
+      expect(stampDisplayNameSource('Dalton', null, CONFIG_DOOR)).toBeNull();
+      expect(stampDisplayNameSource('Dalton', null, DORKBOT)).toBeNull();
     });
   });
 });

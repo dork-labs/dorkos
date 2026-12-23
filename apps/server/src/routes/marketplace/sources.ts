@@ -1,5 +1,6 @@
 /**
- * Marketplace routes: `/sources`: list, add, remove and refresh marketplace sources (adding and removing are operator-only).
+ * Marketplace routes: `/sources`: add and remove marketplace sources (operator-only). Listing them and
+ * checking one now (`POST /sources/refreshes`) are capabilities the mount serves (`services/marketplace/doors/`).
  *
  * @module routes/marketplace/sources
  */
@@ -10,10 +11,7 @@ import {
   assertSupportedMarketplaceSourceUrl,
   UnsupportedSourceUrlError,
 } from '../../services/marketplace/sources/source-url-policy.js';
-import {
-  fetchNewSourceListing,
-  refreshSourceListing,
-} from '../../services/marketplace/sources/source-listing.js';
+import { fetchNewSourceListing } from '../../services/marketplace/sources/source-listing.js';
 import type { MarketplaceSource } from '../../services/marketplace/types.js';
 import { problem, readJsonBody, sendProblem } from '@dorkos/http-kit';
 import { readQuery } from '../../http/request-query.js';
@@ -32,9 +30,6 @@ export const AddSourceBodySchema = z.object({
   source: z.string().min(1),
   enabled: z.boolean().optional(),
 });
-
-/** Body schema for `POST /api/marketplace/sources/refreshes`: the one source to check now. */
-const RefreshSourceBodySchema = z.object({ name: z.string().min(1) }).strict();
 
 /**
  * Answer an add that was refused. An address DorkOS will not fetch from is
@@ -173,33 +168,5 @@ export function mountSourceRoutes(
       logger.warn(`[Marketplace] Removed source ${name} but kept its listing`, err);
     }
     return c.body(null, 204);
-  });
-
-  // POST /sources/refreshes { name } -- force refetch of a source's
-  // marketplace.json. The name rides in the body, so a name saved by an older
-  // DorkOS that holds a `/` needs no second spelling (DOR-4212).
-  app.post('/sources/refreshes', async (c) => {
-    const parsed = RefreshSourceBodySchema.safeParse(readJsonBody(c, { emptyAs: {} }));
-    if (!parsed.success) return validationFailed(c, parsed.error);
-    const { name } = parsed.data;
-    try {
-      const source = await sourceManager.get(name);
-      if (!source) {
-        return problem(c, 'not_found', { detail: 'There is no package source by that name.' });
-      }
-
-      // "Check now": an unreachable source answers with its last copy marked
-      // `stale`, never the old copy passed off as new (DOR-2304).
-      const refreshed = await refreshSourceListing({ fetcher, cache }, source);
-      // "I just pushed; check again": the update check shares commit lookups
-      // for a minute, and a refresh is how the operator asks it to look now.
-      updateFlow.clearMemos();
-      return c.json(refreshed);
-    } catch (err) {
-      logger.error(`[Marketplace] Failed to refresh source ${name}`, err);
-      return problem(c, 'upstream_unavailable', {
-        detail: "Couldn't fetch that source's listing, and none is saved. Try again.",
-      });
-    }
   });
 }

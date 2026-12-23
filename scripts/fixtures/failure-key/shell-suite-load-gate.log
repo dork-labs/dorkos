@@ -1,0 +1,18 @@
+2026-12-09T18:45:48.6082818Z ##[group]Run bash scripts/run-scripts-suites.sh --suites harness
+2026-12-09T18:45:48.6083345Z [36;1mbash scripts/run-scripts-suites.sh --suites harness[0m
+2026-12-09T18:45:48.6120729Z shell: /usr/bin/bash -e {0}
+2026-12-09T18:45:48.6120979Z env:
+2026-12-09T18:45:48.6121834Z ##[endgroup]
+2026-12-09T18:47:14.9848512Z 
+2026-12-09T18:47:14.9848634Z == a waiter sees how long the slot has been held ==
+2026-12-09T18:47:19.4118560Z ok   the waiting notice names the longest hold
+2026-12-09T18:47:19.4128644Z ok   and the waiter still runs once the slot is free
+2026-12-09T18:47:19.4128849Z 
+2026-12-09T18:47:19.4129203Z == an idle holder gives its slot back; memory to spare starts one more ==
+2026-12-09T18:47:27.6668746Z ok   the app job ran while the idle job still ran, which ended on its own
+2026-12-09T18:47:27.6700885Z ok   the idle job was told why
+2026-12-09T18:47:27.6734442Z FAIL and told when it got busy again, outside the line — 'is busy again' not in: [load-gate] this bash job used next to no CPU for 0 min, so it gave its heavy-job slot to the next in line. It keeps running; nothing was stopped.
+2026-12-09T18:47:28.2622335Z ok   free memory starts a second job past slots: 1, in its own slot
+2026-12-09T18:47:32.8715764Z FAIL  scripts/test-load-gate-turn.sh exited 1 (57s)
+2026-12-09T18:47:32.8733224Z ##[error]scripts/test-load-gate-turn.sh exited 1. Run it alone: bash scripts/test-load-gate-turn.sh
+2026-12-09T18:48:10.7930280Z ##[error]Process completed with exit code 1.

@@ -185,7 +185,7 @@ describe('a turn that carries an outsider’s words', () => {
 });
 
 describe('a teammate’s turn', () => {
-  // It runs at the agent's set level (Dorian 2026-10-30, DOR-3440): the teammate's mark only
+  // It runs at the agent's set level (the owner 2026-10-30, DOR-3440): the teammate's mark only
   // records the turn for the space's monthly limit, so it is no ceiling and holds nothing back.
   const MARKS = { teammate: [{ roomId: 'room-1', authorId: 'pat' }] };
 

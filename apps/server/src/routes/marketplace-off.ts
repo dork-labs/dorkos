@@ -14,9 +14,10 @@
  * @module routes/marketplace-off
  */
 import type { Hono, MiddlewareHandler } from 'hono';
-import { problem } from '@dorkos/http-kit';
+import { problem, problemBody } from '@dorkos/http-kit';
 import { MARKETPLACE_OFF_CODES } from '@dorkos/shared/constants';
 import type { ApiEnv } from '../http/api-chain.js';
+import type { CapabilityDoorPorts } from './capability-dispatch.js';
 
 /** Why the marketplace is off, as every `/api/marketplace` call answers it. */
 export interface MarketplaceOff {
@@ -103,4 +104,43 @@ export function mountMarketplaceOffWhen(
   };
   app.use('/api/marketplace', refuseWhenOff);
   app.use('/api/marketplace/*', refuseWhenOff);
+}
+
+/** What the marketplace precheck reads: the API's marketplace facts, on every request. */
+export interface MarketplaceMountFact {
+  /** Present only when the marketplace started. */
+  readonly marketplace?: unknown;
+  /** Why it did not start, when it did not (ignored while {@link marketplace} is set). */
+  readonly marketplaceOff?: MarketplaceOff;
+  /** Why a started marketplace is off now, or `undefined` while it is on. */
+  readonly marketplaceOffNow?: () => MarketplaceOff | undefined;
+}
+
+/**
+ * The doors' ports with the `marketplace` precheck added (`http.precheck:
+ * 'marketplace'`, DOR-4978): a marketplace capability the mount serves answers
+ * exactly what {@link mountMarketplaceOff} and {@link mountMarketplaceOffWhen}
+ * answer, on its REST path and on `/invoke`, before any bar and before its
+ * input is read. Read from the same facts `http/hono-api.ts` mounts those on.
+ *
+ * @param ports - The ports boot handed over, if any.
+ * @param fact - The app's route deps, read on every request.
+ * @returns The ports the mount and `/invoke` run.
+ */
+export function withMarketplacePrecheck(
+  ports: CapabilityDoorPorts | undefined,
+  fact: MarketplaceMountFact
+): CapabilityDoorPorts {
+  const offNow = (): MarketplaceOff | undefined =>
+    fact.marketplace ? fact.marketplaceOffNow?.() : fact.marketplaceOff;
+  return {
+    ...ports,
+    prechecks: {
+      ...ports?.prechecks,
+      marketplace: () => {
+        const off = offNow();
+        return off ? problemBody(off.code, { detail: off.message }) : undefined;
+      },
+    },
+  };
 }

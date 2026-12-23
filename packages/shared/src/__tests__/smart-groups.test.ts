@@ -9,7 +9,7 @@ const WEEK = 7 * DAY;
 
 function candidate(overrides: Partial<SmartGroupCandidate> = {}): SmartGroupCandidate {
   return {
-    projectPath: '/Users/dorian/work/alpha',
+    projectPath: '/Users/dalton/work/alpha',
     runtime: 'claude-code',
     namespace: 'default',
     attention: 'active',
@@ -74,12 +74,12 @@ describe('evaluateSmartGroup', () => {
     });
 
     it('pathPrefix: matches a plain startsWith', () => {
-      const rules: SmartGroupRules = { pathPrefix: '/Users/dorian/work' };
+      const rules: SmartGroupRules = { pathPrefix: '/Users/dalton/work' };
       const candidates = [
-        candidate({ projectPath: '/Users/dorian/work/alpha' }),
-        candidate({ projectPath: '/Users/dorian/personal/beta' }),
+        candidate({ projectPath: '/Users/dalton/work/alpha' }),
+        candidate({ projectPath: '/Users/dalton/personal/beta' }),
       ];
-      expect(evaluateSmartGroup(rules, candidates, NOW)).toEqual(['/Users/dorian/work/alpha']);
+      expect(evaluateSmartGroup(rules, candidates, NOW)).toEqual(['/Users/dalton/work/alpha']);
     });
   });
 

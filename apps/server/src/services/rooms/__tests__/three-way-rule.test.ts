@@ -112,7 +112,7 @@ describe('the three-way rule — an agent may open a room with an agent, with yo
     // she would be spending the owner's model quota with the server process's
     // filesystem access. The owner being in the room makes that visible, not
     // consented, so this stays exactly as narrow as it was.
-    const harness = open({ ownerUserId: 'user-dorian' });
+    const harness = open({ ownerUserId: 'user-dalton' });
     const priya = harness.authors.human('user-priya').id;
     expect(() =>
       harness.service.createRoom(
@@ -363,7 +363,7 @@ describe('the addressing matrix a DM member addition must not move', () => {
       responseMode: 'direct-only',
       isEngaged: false,
     } as const;
-    const entry = { authorId: 'dorian', mentions: [] };
+    const entry = { authorId: 'dalton', mentions: [] };
     expect(
       ids(
         selectTriggerTargets({ roomKind: 'dm', authorKind: 'human', entry, members: [directOnly] })

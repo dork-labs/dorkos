@@ -1,39 +1,20 @@
 /**
- * The feedback routes (`routes/feedback.ts`): sending a report, reading this
- * install's own reports back, and previewing the room excerpt a report would
- * attach. These entries describe what the routes answer today; they validate
- * nothing. `FeedbackListItem` is an interface in
- * `@dorkos/shared/telemetry-events`, mirrored here by hand.
+ * The feedback routes (`routes/feedback.ts`): sending a report and previewing
+ * the room excerpt a report would attach. These entries describe what the
+ * routes answer today; they validate nothing. Reading this install's own
+ * reports back is `feedback.list_mine`, which the mount describes (DOR-4978).
  *
  * @module services/core/openapi/feedback-openapi
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import {
-  FEEDBACK_TRACKING_STATUSES,
   FeedbackSubmissionSchema,
   MAX_FEEDBACK_ROOM_ID_LEN,
 } from '@dorkos/shared/telemetry-events';
 import { problemResponse } from './problem-openapi.js';
 
 const TAGS = ['Feedback'];
-
-/** Mirrors `FeedbackListItem`: the reporter's own words, never contact details or ticket ids. */
-const FeedbackListItemSchema = z
-  .object({
-    id: z.string().describe('The report’s id, also its public tracking page’s.'),
-    kind: FeedbackSubmissionSchema.shape.kind,
-    message: z.string().describe('The words the reporter sent.'),
-    status: z.enum(FEEDBACK_TRACKING_STATUSES),
-    createdAt: z.string().describe('When it arrived, ISO 8601.'),
-    shippedVersion: z
-      .string()
-      .optional()
-      .describe('The DorkOS version it shipped in, once `status` is `shipped`.'),
-    hasScreenshot: z.boolean(),
-    hasTranscript: z.boolean(),
-  })
-  .openapi('FeedbackListItem');
 
 /**
  * Register the feedback routes.
@@ -69,22 +50,7 @@ export function registerFeedbackOpenApi(registry: OpenAPIRegistry): void {
       413: problemResponse('`request_too_large`: the body is over 2 MB'),
     },
   });
-  registry.registerPath({
-    method: 'get',
-    path: '/api/feedback/mine',
-    tags: TAGS,
-    summary: 'List the reports this install sent',
-    description:
-      'This install’s own reports and where each stands, newest first, read from the DorkOS ' +
-      'feedback site for the app. The site answers at most 200.',
-    responses: {
-      200: {
-        description: 'This install’s reports',
-        content: { 'application/json': { schema: z.array(FeedbackListItemSchema) } },
-      },
-      502: problemResponse('`upstream_unavailable`: the feedback site could not be read'),
-    },
-  });
+  // `GET /api/feedback/mine` is `feedback.list_mine`, described by the mount (DOR-4978).
   registry.registerPath({
     method: 'get',
     path: '/api/feedback/room-transcript',

@@ -64,7 +64,7 @@ export const RESEAT_RUNTIME = 'claude-code';
 /**
  * Whether an AGENT may move its own seat with the `reseat` tool (Security
  * Must 5). A tool that lets an agent spend another account widens what agents
- * can do, so it is on only with Dorian's own yes (DOR-3145), and only within his
+ * can do, so it is on only with the owner's own yes (DOR-3145), and only within their
  * four limits:
  *
  * 1. only when its account is at {@link AGENT_RESEAT_MIN_PCT}% usage or more;
@@ -81,7 +81,7 @@ export const AGENT_MAY_RESEAT_OWN_SEAT = true;
 
 /**
  * How far through its 5-hour or weekly window the seat's account must be before
- * its agent may move it (DOR-3145, Dorian's first limit). Below it, the agent's
+ * its agent may move it (DOR-3145, the owner's first limit). Below it, the agent's
  * own account still has room and a move would only spend another.
  */
 export const AGENT_RESEAT_MIN_PCT = 80;

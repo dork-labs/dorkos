@@ -27,6 +27,9 @@ const WAKES_PART = 'wakes chats that ask it to watch';
 /** How a card line starts the tools that may register watches. */
 const WATCH_TOOLS_PART = 'watch tools ';
 
+/** How a card line starts one service's events it accepts (one-wake §10.3). */
+const EVENTS_PART = 'events from ';
+
 /** How a card line starts the places an extension shows in. */
 const PLACES_PART = 'shows in ';
 
@@ -61,8 +64,42 @@ function parsePlaces(text: string): ExtensionContributionKey[] | null {
 }
 
 /**
+ * The events parts of a card line, one per service, services A–Z and each
+ * service's types sorted. Raw names, as hosts and programs are, so the line
+ * reads back to the very set it was written from.
+ */
+function eventsParts(events: ApprovedPermissionSet['connectionEvents']): string[] {
+  return Object.keys(events ?? {})
+    .sort()
+    .filter((service) => events![service]!.length > 0)
+    .map((service) => `${EVENTS_PART}${service}: ${[...events![service]!].sort().join(', ')}`);
+}
+
+/**
+ * The events parts taken out of a card line's parts, as event types by
+ * service, and the parts left. `null` when one is not a part
+ * {@link eventsParts} writes.
+ */
+function takeEvents(
+  parts: readonly string[]
+): { events: Record<string, string[]>; rest: string[] } | null {
+  const events: Record<string, string[]> = {};
+  const rest: string[] = [];
+  for (const part of parts) {
+    if (!part.startsWith(EVENTS_PART)) {
+      rest.push(part);
+      continue;
+    }
+    const at = part.indexOf(': ');
+    if (at < 0) return null;
+    events[part.slice(EVENTS_PART.length, at)] = part.slice(at + 2).split(', ');
+  }
+  return { events, rest };
+}
+
+/**
  * One extension's permission set as a card line: where it runs, then every
- * host, program, agent and wake grant, never a count.
+ * host, program, agent, wake and event grant, never a count.
  *
  * @param set - What it declares.
  * @param hasServer - Whether it has a server half; without one it is screens only.
@@ -70,10 +107,14 @@ function parsePlaces(text: string): ExtensionContributionKey[] | null {
 export function describePermissionSet(set: ApprovedPermissionSet, hasServer: boolean): string {
   // The places it shows in (DOR-4282), in DorkOS's words, which read back to keys.
   const places = placesPart(set.slots);
+  // The connected apps' events (one-wake §10.3): the yes records them too.
+  const events = eventsParts(set.connectionEvents);
   if (set.runtime === 'in-process') {
-    return [hasServer ? IN_PROCESS_LINE : SCREENS_ONLY_LINE, ...(places ? [places] : [])].join(
-      '; '
-    );
+    return [
+      hasServer ? IN_PROCESS_LINE : SCREENS_ONLY_LINE,
+      ...events,
+      ...(places ? [places] : []),
+    ].join('; ');
   }
   const parts = [
     SEPARATE_LINE,
@@ -83,6 +124,7 @@ export function describePermissionSet(set: ApprovedPermissionSet, hasServer: boo
     // Waking chats (one-wake §7.3): the yes records them, so the card names them.
     ...(set.wakes ? [WAKES_PART] : []),
     ...(set.watchTools?.length ? [`${WATCH_TOOLS_PART}${set.watchTools.join(', ')}`] : []),
+    ...events,
     ...(places ? [places] : []),
   ];
   return parts.join('; ');
@@ -97,11 +139,13 @@ export function describePermissionSet(set: ApprovedPermissionSet, hasServer: boo
  */
 export function parsePermissionSet(text: string): ApprovedPermissionSet | null {
   const placesAt = text.lastIndexOf(`; ${PLACES_PART}`);
-  const line = placesAt < 0 ? text : text.slice(0, placesAt);
   const slots = placesAt < 0 ? [] : parsePlaces(text.slice(placesAt + 2 + PLACES_PART.length));
-  if (slots === null) return null;
+  const taken = takeEvents((placesAt < 0 ? text : text.slice(0, placesAt)).split('; '));
+  if (slots === null || taken === null) return null;
+  const line = taken.rest.join('; ');
+  const events = Object.keys(taken.events).length > 0 ? { connectionEvents: taken.events } : {};
   if (line === IN_PROCESS_LINE || line === SCREENS_ONLY_LINE) {
-    return { runtime: 'in-process', net: [], run: [], agents: false, slots };
+    return { runtime: 'in-process', net: [], run: [], agents: false, slots, ...events };
   }
   if (!line.startsWith(`${SEPARATE_LINE}; `)) return null;
   const set: ApprovedPermissionSet = {
@@ -110,6 +154,7 @@ export function parsePermissionSet(text: string): ApprovedPermissionSet | null {
     run: [],
     agents: false,
     slots,
+    ...events,
   };
   for (const part of line.slice(SEPARATE_LINE.length + 2).split('; ')) {
     if (part === 'no internet') continue;

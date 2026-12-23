@@ -1,0 +1,17 @@
+2026-12-22T05:01:02.2474500Z ##[group]Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+2026-12-22T05:01:02.2475860Z with:
+2026-12-22T05:01:02.2476690Z   name: browser-proof-macos
+2026-12-22T05:01:02.2477810Z   path: apps/desktop/browser-proof-artifacts/
+2026-12-22T05:01:02.2484610Z ##[endgroup]
+2026-12-22T05:01:02.5578250Z With the provided path, there will be 31 files uploaded
+2026-12-22T05:01:02.5603650Z Artifact name is valid!
+2026-12-22T05:01:02.5604140Z Root directory input is valid!
+2026-12-22T05:01:37.0969600Z ##[error]Failed to CreateArtifact: Unable to make request: ETIMEDOUT
+If you are using self-hosted runners, please make sure your runner has access to all GitHub endpoints: https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners/about-self-hosted-runners#communication-between-self-hosted-runners-and-github
+2026-12-22T05:01:37.1429130Z Post job cleanup.
+2026-12-22T05:01:37.4762540Z Pruning is unnecessary.
+2026-12-22T05:01:37.5007880Z Post job cleanup.
+2026-12-22T05:01:37.6900490Z [command]/opt/homebrew/bin/git version
+2026-12-22T05:01:37.7735430Z git version 2.56.1
+2026-12-22T05:01:37.7775860Z Copying '/Users/runner/.gitconfig' to '/Users/runner/work/_temp/a74a321f-c281-410e-b246-54e561968dcf/.gitconfig'
+2026-12-22T05:01:37.7810900Z Temporarily overriding HOME='/Users/runner/work/_temp/a74a321f-c281-410e-b246-54e561968dcf' before making global git config changes

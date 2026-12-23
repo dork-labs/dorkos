@@ -31,6 +31,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'marketplace.check_files',
   'marketplace.skip_security_update',
   'marketplace.revert_update',
+  'marketplace.create_source_refresh',
   'connectors.shell_list_granted_operations',
   'connectors.shell_execute_read',
   'connectors.shell_execute_write',
@@ -385,6 +386,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'mcp.config',
   'shapes.list',
   'errors.report',
+  'feedback.list_mine',
   'workbench.check_port',
   'terminal.close',
 ];

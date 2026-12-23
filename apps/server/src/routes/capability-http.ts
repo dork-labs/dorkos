@@ -275,6 +275,10 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'GET /api/canvas/docs/:id/file-saves',
     ].map((door) => [`${door} skips ALL /api/canvas/docs/*`, CANVAS_DOCS_CATCH_ALL])
   ),
+  // A person's own feedback reports (DOR-4978): the feedback group's catch-all answers only a
+  // path no route serves, and its body rule is the chain's own, which runs before the mount.
+  'GET /api/feedback/mine skips ALL /api/feedback/*':
+    'The feedback catch-all answers only a path no route serves; its body rule runs in the chain, before the mount.',
 });
 
 /**

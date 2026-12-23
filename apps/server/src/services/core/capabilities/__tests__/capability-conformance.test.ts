@@ -211,7 +211,7 @@ const marketplaceDeps = {
       throw new Error('update must not be reached in conformance');
     },
   },
-  sourceManager: { list: async () => [] },
+  sourceManager: { list: async () => [], get: async () => null },
   fetcher: {},
   cache: {},
   uninstallFlow: {

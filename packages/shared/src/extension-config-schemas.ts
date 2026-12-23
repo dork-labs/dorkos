@@ -197,6 +197,13 @@ export const ApprovedPermissionSetSchema = z.object({
    * One newly marked asks again. Absent: none.
    */
   watchTools: z.array(z.string()).optional(),
+  /**
+   * The connected apps' event types it was approved to receive
+   * (`serverCapabilities.connections[].events`, spec `one-wake-and-watchers`
+   * §10.3), by service, each list sorted. One it newly declares asks again.
+   * Absent: none, even on an approval that recorded no set at all.
+   */
+  connectionEvents: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 /** The permission set a person approved for one extension. */

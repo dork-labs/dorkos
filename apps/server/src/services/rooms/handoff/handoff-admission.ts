@@ -9,6 +9,16 @@ import { captureCurrentTransfer } from '../../core/turn-power/current-transfer.j
 import type { AuthorRecord } from '../author-registry.js';
 import type { RoomStore } from '../room-store.js';
 import type { AsideCarry } from '../room-trigger/aside.js';
+import { draftReadThroughSwitch } from './seat-carry.js';
+
+/** Whether the switch let a read through in the drafting chat; a check that throws says it did. */
+function switchReadAtAdmission(sessionId: string, agentPath: string): boolean {
+  try {
+    return draftReadThroughSwitch(sessionId, agentPath);
+  } catch {
+    return true;
+  }
+}
 
 /**
  * Call only with the author/session resolved by the server's capability context.
@@ -75,6 +85,9 @@ export function captureHandoffAdmission(
     admittedSerial: recorded ? serial! : null,
     policyEvidence: recorded ? ('admission-current' as const) : ('conservative-fallback' as const),
     wordEvidence: recorded ? ('recorded' as const) : ('conservative' as const),
+    ...(switchReadAtAdmission(callerSessionId, author.naturalKey)
+      ? { switchRead: true as const }
+      : {}),
     carried,
   });
 }
@@ -103,6 +116,7 @@ export function handoffEnvelopeForAdmission(
         wordEvidence: admission.wordEvidence,
         sessionId: admission.callerSessionId,
         turnSerial: admission.admittedSerial,
+        ...(admission.switchRead ? { switchRead: true } : {}),
       },
       source: {
         id: admission.id,

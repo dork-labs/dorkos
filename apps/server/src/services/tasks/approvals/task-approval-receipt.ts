@@ -58,12 +58,18 @@ export function toolTaskApproval(options: {
       };
 }
 
-/** Serialize a receipt into the task row's three audit columns. */
+/**
+ * Serialize a receipt into the task row's three audit columns. An agent's explicit approval also
+ * keeps the schedule off the "Outside text" switch for good (`flagged_origin`, fewer asks §7.1):
+ * a person's later approval never clears that. A trust-setting approval never flags.
+ */
 export function taskApprovalReceiptColumns(receipt: TaskApprovalReceipt) {
+  const byAgent = receipt.approvedBy.kind === 'agent' || receipt.approvedVia === 'agent_tool';
   return {
     approvedAt: receipt.approvedAt,
     approvedBy: JSON.stringify(receipt.approvedBy),
     approvedVia: receipt.approvedVia,
+    ...(byAgent ? { flaggedOrigin: true as const } : {}),
   };
 }
 
@@ -81,7 +87,9 @@ export const CLEARED_APPROVAL_RECEIPT = {
 /**
  * The receipt for work the schedule's own trusted agent re-keyed while it
  * stays live: the agent's trust setting approved it, not the person whose
- * earlier yes covered different content.
+ * earlier yes covered different content. It never flags the schedule
+ * (`flagged_origin`, fewer asks §7.1, Security's ruling): it re-keys only an
+ * edit from an unmarked turn, and a marked one parks for a person instead.
  */
 export function trustedAgentReceiptColumns() {
   return taskApprovalReceiptColumns(
@@ -128,7 +136,7 @@ function standingTaskApproval(
  * The receipt an approval of the row's CURRENT content writes. Approving the
  * same content again keeps the standing receipt unless the new one says more:
  * re-sending `active` on a live task is not a new approval, and must not turn
- * "Dorian, in the Inbox" into "someone, somewhere" (DOR-3641 review, nit 4).
+ * "Dalton, in the Inbox" into "someone, somewhere" (DOR-3641 review, nit 4).
  * New content always takes the new receipt, since nobody approved it before.
  *
  * @param row - The row as it stands, with its standing grant and receipt.

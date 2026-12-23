@@ -90,21 +90,21 @@ function namesIn(context: RoomContextData): string[] {
 
 describe('the operator is named by their own name in an agent`s room context', () => {
   it('login off: the profile name, on the roster and on their messages', async () => {
-    const context = await contextFor({ operatorName: 'Dorian' });
+    const context = await contextFor({ operatorName: 'Dalton' });
 
     const operator = context.members.find((m) => m.isPerson)!;
-    expect(operator.displayName).toBe('Dorian');
-    expect(context.pending.map((e) => e.authorDisplayName)).toContain('Dorian');
+    expect(operator.displayName).toBe('Dalton');
+    expect(context.pending.map((e) => e.authorDisplayName)).toContain('Dalton');
     expect(namesIn(context)).not.toContain('You');
     const block = formatRoomContext(context, { nonce: 'dddd4444' });
-    expect(block).toContain('Dorian (person');
+    expect(block).toContain('Dalton (person');
     expect(block).not.toMatch(/\bYou \(person/);
   });
 
   it('login on: the owner`s account row is named the same way', async () => {
-    const context = await contextFor({ ownerUserId: 'owner-1', operatorName: 'Dorian' });
+    const context = await contextFor({ ownerUserId: 'owner-1', operatorName: 'Dalton' });
 
-    expect(context.members.find((m) => m.isPerson)!.displayName).toBe('Dorian');
+    expect(context.members.find((m) => m.isPerson)!.displayName).toBe('Dalton');
     expect(namesIn(context)).not.toContain('You');
   });
 
@@ -119,14 +119,14 @@ describe('the operator is named by their own name in an agent`s room context', (
   it('a second signed-in person keeps their own name; only the owner is renamed', async () => {
     const context = await contextFor({
       ownerUserId: 'owner-1',
-      operatorName: 'Dorian',
+      operatorName: 'Dalton',
       secondPerson: true,
     });
 
     const people = context.members.filter((m) => m.isPerson).map((m) => m.displayName);
-    expect(people.sort()).toEqual(['Dee', 'Dorian']);
+    expect(people.sort()).toEqual(['Dalton', 'Dee']);
     expect(context.pending.map((e) => e.authorDisplayName)).toEqual(
-      expect.arrayContaining(['Dee', 'Dorian'])
+      expect.arrayContaining(['Dee', 'Dalton'])
     );
   });
 });
@@ -156,13 +156,13 @@ describe('texts the room stores, which the next turn reads back, name the operat
     return { harness, room, texts };
   }
 
-  it('the stop notice: "Dorian stopped Bo", never "You stopped Bo"', async () => {
-    const { harness, room, texts } = roomWithAgents('Dorian');
+  it('the stop notice: "Dalton stopped Bo", never "You stopped Bo"', async () => {
+    const { harness, room, texts } = roomWithAgents('Dalton');
     const bo = harness.authors.resolveAgent('/agents/bo', 'Bo').id;
 
     await harness.service.haltAgent(room.id, bo, harness.viewer);
 
-    expect(texts().some((t) => t.startsWith('Dorian stopped Bo.'))).toBe(true);
+    expect(texts().some((t) => t.startsWith('Dalton stopped Bo.'))).toBe(true);
     expect(texts().some((t) => t.startsWith('You '))).toBe(false);
   });
 
@@ -183,11 +183,11 @@ describe('texts the room stores, which the next turn reads back, name the operat
   });
 
   it('the archive notice names the operator when they archive through a tool', () => {
-    const { harness, room, texts } = roomWithAgents('Dorian');
+    const { harness, room, texts } = roomWithAgents('Dalton');
 
     harness.service.archiveRoomFromTool(room.id, harness.viewer);
 
-    expect(texts().some((t) => t.startsWith('Dorian put this channel away.'))).toBe(true);
+    expect(texts().some((t) => t.startsWith('Dalton put this channel away.'))).toBe(true);
     expect(texts().some((t) => t.startsWith('You '))).toBe(false);
   });
 });

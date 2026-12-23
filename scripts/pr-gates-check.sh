@@ -37,7 +37,7 @@
 #   - The verify-proof reason (`no-proof`) is dropped. The proof arm-door looks
 #     for is the other required checks being green, and as a required check
 #     itself, this one sits beside them.
-#   - Only Security's sign-off counts (DOR-5119, Dorian, Nov 23: release fast,
+#   - Only Security's sign-off counts (DOR-5119, the owner, Nov 23: release fast,
 #     fix forward). No local agent reviews an open PR, so QA's `qa-real-data`
 #     and the designer's `design-ok` are no longer merge gates: QA and the
 #     designer sweep each day's merges instead (DOR-5120). Their reasons are
@@ -160,7 +160,7 @@ explain() {
   esac
 }
 
-# Security's sign-off may come from the cloud Security lens (Dorian, Nov 23):
+# Security's sign-off may come from the cloud Security lens (the owner, Nov 23):
 # its passing `security-verdict` status on the head (security_verdict in
 # ci/security/signoff.sh, the one rule release-gate.sh uses too).
 cloud_security() { # <payload.json> -> pass | none

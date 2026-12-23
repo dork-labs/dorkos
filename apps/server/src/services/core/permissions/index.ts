@@ -68,6 +68,7 @@ export {
   setOwnerMadeWrites,
 } from './owner-made-writes.js';
 export {
+  outsideTextStopAt,
   readAgentOutsideText,
   readOutsideTextOverview,
   setAgentOutsideText,

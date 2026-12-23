@@ -20,7 +20,7 @@ import { resolveAgentVisual } from '@/layers/shared/lib';
 import { teamMemberFace } from '../lib/team-member-face';
 
 const SELF = MOCK_TEAM_ROSTER.find((member) => member.isSelf)!;
-const PHOTO = '/api/profile/avatar/person-dorian?v=abc123';
+const PHOTO = '/api/profile/avatar/person-dalton?v=abc123';
 
 /** Every surface that draws a `TeamMember`'s disc, relative to `src/layers/`. */
 const ROSTER_SURFACES = [

@@ -6,7 +6,8 @@
  *   ones that touch nothing serious.
  * - `work`: the agent should work on it now — a local message to it unanswered,
  *   a to-do it was just woken to start or check in on (DOR-3034), an overdue to-do, a failed or parked run, a lost connection, a failing
- *   check on its own branch, open work gone quiet (DOR-3674).
+ *   check on its own branch, open work gone quiet (DOR-3674), a watch it asked
+ *   for that fired (one-wake §10.4 gap 4).
  * - `undecided`: anything else, including any change with non-empty
  *   `touches`. In PR 3 `undecided` means a turn: unsure goes up to the runtime,
  *   never down to silence (canon §5.2 step 3).
@@ -33,6 +34,7 @@ const WORK_SIGNALS: ReadonlySet<Change['signal']> = new Set([
   'connection-lost',
   'check-failed',
   'work-stalled',
+  'watch-fired',
 ]);
 
 /**

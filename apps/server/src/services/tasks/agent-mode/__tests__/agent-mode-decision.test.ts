@@ -235,7 +235,7 @@ describe('the ceiling (ruling 3)', () => {
   it('lets a Bypass agent set Bypass on its own task, in its own unmarked chat', async () => {
     levels[A] = 'bypassPermissions';
     expect(stateOf(await decide(setMode('bypassPermissions', 'acceptEdits')))).toBe('allowed');
-    // Within the ceiling a raise is the agent's to make (Dorian's rule, Nov 2).
+    // Within the ceiling a raise is the agent's to make (the owner's rule, Nov 2).
     expect(stateOf(await decide(setMode('acceptEdits', 'default')))).toBe('allowed');
   });
 

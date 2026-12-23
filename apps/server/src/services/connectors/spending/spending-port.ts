@@ -14,6 +14,7 @@ import type { ApprovalService } from '../../core/approvals/approval-service.js';
 import {
   chatReadOutsideWords,
   recordMarkRefused,
+  turnLetOutsideTextThrough,
 } from '../../core/turn-power/chat-outside-words.js';
 import { agentMarksRunning } from '../../core/turn-power/turn-marks.js';
 import { nextMonthStart, SpendingStore } from './spending-store.js';
@@ -174,8 +175,15 @@ export function turnReadOutsideWords(
       .from(agents)
       .where(eq(agents.id, agentId))
       .get()?.path;
-    if (sessionId) return chatReadOutsideWords(sessionId, home);
-    return home === undefined || agentMarksRunning(home).outsider === true;
+    // Spending is a gate the Outside text switch never lifts (D9).
+    if (sessionId) {
+      return chatReadOutsideWords(sessionId, home) || turnLetOutsideTextThrough(sessionId, home);
+    }
+    return (
+      home === undefined ||
+      agentMarksRunning(home).outsider === true ||
+      turnLetOutsideTextThrough(undefined, home)
+    );
   };
 }
 

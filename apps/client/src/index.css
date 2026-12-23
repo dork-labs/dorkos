@@ -664,7 +664,7 @@
         over something lighter: the sidebar, a muted panel, an image
 
      Each step up raises all three, in steps big enough to see at a glance
-     (Dorian, 2026-10-17: the first pass was too subtle). `soft` lifts only a
+     (the owner, 2026-10-17: the first pass was too subtle). `soft` lifts only a
      touch, so cards at rest stay close to the page; `card-interactive` stepping to `elevated`
      on hover is what lightens them, which doubles as the hover cue. Every step keeps the same four layers in
      the same order so a hover transition

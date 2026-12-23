@@ -54,7 +54,7 @@ function reaction(overrides: Partial<typeof roomEntryReactions.$inferInsert> = {
   return {
     roomId: 'room-1',
     entryId: 'entry-1',
-    authorId: 'human-dorian',
+    authorId: 'human-dalton',
     emoji: '👍',
     createdAt: NOW,
     ...overrides,

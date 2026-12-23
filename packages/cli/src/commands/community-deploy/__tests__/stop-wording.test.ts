@@ -20,8 +20,8 @@ const plan = createLaunchPlan({
     machineSize: 'shared-cpu-1x',
   },
   neon: {
-    organizationId: 'org-dorian',
-    organizationName: 'Dorian',
+    organizationId: 'org-dalton',
+    organizationName: 'Dalton',
     projectName: 'dor2170-v96d-d172',
     region: 'aws-us-east-2',
   },
@@ -72,7 +72,7 @@ describe('what a person reads when setup stops (DOR-2702)', () => {
       ...uncertain,
       pendingIntent: {
         provider: 'neon' as const,
-        organizationId: 'org-dorian',
+        organizationId: 'org-dalton',
         resourceName: 'dor2170-v96d-d172',
       },
     };

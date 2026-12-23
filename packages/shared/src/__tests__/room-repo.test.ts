@@ -11,7 +11,7 @@ const sidecar = {
   roomId: '01JQ0000000000000000000000',
   mode: 'owned' as const,
   createdAt: '2026-08-27T12:00:00.000Z',
-  createdBy: 'author-dorian',
+  createdBy: 'author-dalton',
   defaultBranch: 'main' as const,
   caps: { ...ROOM_REPO_CAP_DEFAULTS },
   lastMergeSeq: null,
