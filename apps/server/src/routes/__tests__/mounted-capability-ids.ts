@@ -299,6 +299,8 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'cloud.restore_community',
   'onboarding.post_welcome',
   'connectors.get_spending',
+  'connectors.set_spending_limit',
+  'connectors.set_spending_price',
   'connectors.list_owner_access_changes',
   'connectors.get_owner_access_change',
   'connectors.get_writes_back',

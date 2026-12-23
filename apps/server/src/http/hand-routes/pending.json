@@ -363,8 +363,6 @@
     "PUT /api/connectors/connections/:connectionId/events/source",
     "PUT /api/connectors/connections/:connectionId/writes-back",
     "PUT /api/connectors/providers/:provider/credential",
-    "PUT /api/connectors/spending/limit",
-    "PUT /api/connectors/spending/prices/:toolkit",
     "PUT /api/devices/sessions/:id/runs-agents",
     "PUT /api/extensions/:id/data",
     "PUT /api/extensions/:id/enabled",

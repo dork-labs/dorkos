@@ -45,6 +45,7 @@ import type { PermissionAreaId } from '@dorkos/shared/permissions';
 import type { ApprovalSubjectDeclaration } from '../approvals/approval-subject.js';
 import type { GrantedApproval } from './tier-enforcement.js';
 import type { CapabilityConfirmFirst } from './declarations/confirm-first.js';
+import type { CapabilityStepUpHold } from './declarations/step-up-hold.js';
 import type { ToolCallEscalation, ToolCallEscalatorCall } from './tool-call-escalation.js';
 import type { LegacyGateActionId } from './declarations/gate-action.js';
 import type { CapabilityService } from './declarations/requires.js';
@@ -410,12 +411,12 @@ export interface CapabilityDefinition<
    */
   inSessionCard?: InSessionCardKind;
   /**
-   * This capability re-invokes ANOTHER action on the caller's behalf and passes
-   * a presented approval token on to it (spec `agent-permissions` D8). Only the
-   * request tool (`permissions.request_access`) declares it. It makes the tool
-   * advertise `approvalToken`, and hands the presented token to the handler as
-   * `context.approvalToken`, which no other handler ever receives. The token is
-   * still spent only by the gate, against the forwarded action's own binding.
+   * This capability re-invokes ANOTHER action on the caller's behalf and passes a presented
+   * approval token on to it (spec `agent-permissions` D8). Only the request tool
+   * (`permissions.request_access`) declares it. It makes the tool advertise `approvalToken`, and
+   * hands the presented token to the handler as `context.approvalToken`, which no other handler
+   * ever receives. The token is still spent only by the gate, against the forwarded action's own
+   * binding.
    */
   forwardsApproval?: true;
   /**
@@ -431,22 +432,21 @@ export interface CapabilityDefinition<
     context: CapabilityInvocationContext
   ) => Promise<CapabilityPreflightResult>;
   /**
-   * Whether a sign-in on the network may run this `act` or
-   * `destructive` capability over HTTP, and on what terms. A network sign-in
-   * reads, and acts at the computer (DOR-2969), unless the capability declares
-   * a mode (ADR 261125-114705, decision 3); see {@link CapabilityNetworkMode}.
-   * The registry allows each mode only on the ids `NETWORK_MODE_CAPABILITY_IDS`
-   * lists for it.
+   * Whether a sign-in on the network may run this `act` or `destructive` capability over HTTP,
+   * and on what terms. A network sign-in reads, and acts at the computer (DOR-2969), unless the
+   * capability declares a mode (ADR 261125-114705, decision 3); see {@link CapabilityNetworkMode}.
+   * The registry allows each mode only on the ids `NETWORK_MODE_CAPABILITY_IDS` lists for it.
    */
   network?: CapabilityNetworkMode;
   /**
-   * A confirm-first hold (ADR 261125-114705, decision 4): the call runs only
-   * after the person confirms it's them on the "Confirm it's you" sheet. The
-   * registry refuses it otherwise, and the HTTP mount holds it for the sheet;
-   * see {@link CapabilityConfirmFirst}. Only a person-only capability may
-   * declare one, and only the ids `CONFIRM_FIRST_CAPABILITY_IDS` lists.
+   * A confirm-first hold (ADR 261125-114705, decision 4): the call runs only after the person
+   * confirms it's them on the "Confirm it's you" sheet. The registry refuses it otherwise, and the
+   * HTTP mount holds it for the sheet; see {@link CapabilityConfirmFirst}. Only a person-only
+   * capability may declare one, and only the ids `CONFIRM_FIRST_CAPABILITY_IDS` lists.
    */
   confirmFirst?: CapabilityConfirmFirst<z.infer<In>>;
+  /** With `http.stepUp`, what the hand routes' hold helper holds ({@link CapabilityStepUpHold}). */
+  stepUpHold?: CapabilityStepUpHold<z.infer<In>>;
   /**
    * Whether this capability's handler reads or writes as the caller's room
    * author (`context.roomAuthor`), fixed here and never chosen at call time or

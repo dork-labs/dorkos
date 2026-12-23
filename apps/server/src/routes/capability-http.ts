@@ -160,6 +160,9 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
     CONNECTOR_GATE_FOLDED_IN,
   'GET /api/connectors/usage/operator skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
   'GET /api/connectors/spending skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
+  'PUT /api/connectors/spending/limit skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
+  'PUT /api/connectors/spending/prices/:toolkit skips ALL /api/connectors/*':
+    CONNECTOR_GATE_FOLDED_IN,
   'POST /api/connectors/agent-requests/:requestId/decision skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
   'POST /api/connectors/agent-requests/:requestId/authentication-flows skips ALL /api/connectors/*':

@@ -90,4 +90,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'onboarding.post_welcome': 'account-owner',
   // A person here or on an encrypted connection, in Backups' own words (DOR-4978).
   'config.list_backups': 'person-at-this-computer',
+  // The spend limit and an app's price, behind the bar their hand routes ran (DOR-4978).
+  'connectors.set_spending_limit': 'account-owner',
+  'connectors.set_spending_price': 'account-owner',
 };

@@ -62,10 +62,6 @@ import {
   createConnectorWritesBackRoutes,
   type ConnectorWritesBackRouterDeps,
 } from './connector-writes-back.js';
-import {
-  createConnectorSpendingRoutes,
-  type ConnectorSpendingRouteDeps,
-} from './connector-spending.js';
 
 /** What the connector groups read, one entry per group. */
 export interface ConnectorRoutesDeps {
@@ -85,8 +81,6 @@ export interface ConnectorRoutesDeps {
   accessChanges?: ConnectorAccessChangeRouterDeps;
   /** The page outside the app where a person gives a mini app a yes (`/mini-app-access`). */
   miniAppAccess?: MiniAppAccessPageRouterDeps;
-  /** The monthly spend limit and prices per run (`/spending`, DOR-4204 PR 2). */
-  spending?: ConnectorSpendingRouteDeps;
   /** Whether an agent that only read an app may write back to it unasked (DOR-4794). */
   writesBack?: ConnectorWritesBackRouterDeps;
 }
@@ -106,7 +100,7 @@ export function createConnectorRoutes(deps: ConnectorRoutesDeps): Hono<ApiEnv> {
   if (deps.execution) app.route('/', createConnectorExecutionRoutes(deps.execution));
   if (deps.holds) app.route('/', createConnectorHoldRoutes(deps.holds));
   if (deps.accessChanges) app.route('/', createConnectorAccessChangeRoutes(deps.accessChanges));
-  if (deps.spending) app.route('/spending', createConnectorSpendingRoutes(deps.spending));
+  // The spending writes are `connectors.set_spending_*` on the capability mount (DOR-4978).
   if (deps.writesBack) app.route('/', createConnectorWritesBackRoutes(deps.writesBack));
   if (deps.miniAppAccess) app.route('/', createMiniAppAccessPageRoutes(deps.miniAppAccess));
   return app;

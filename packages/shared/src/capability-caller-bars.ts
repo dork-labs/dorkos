@@ -123,7 +123,12 @@ export type AccountDecisionOwnerOnly = (typeof ACCOUNT_DECISION_OWNER_ONLY)[numb
  * The whole sentences an `account-owner` bar may refuse with (`HttpSurface.accountOwnerCopy`), one
  * or two per area. Only these are ever sent, so a new one is an edit here.
  */
-export const ACCOUNT_OWNER_SENTENCES = ['Only the owner can set up DorkOS.'] as const;
+export const ACCOUNT_OWNER_SENTENCES = [
+  'Only the owner can set up DorkOS.',
+  // The monthly spend limit and an app's price per run (`connectors.set_spending_*`, DOR-4978).
+  'Only a person can change spending, in the DorkOS app.',
+  'Only the owner of this DorkOS can change spending.',
+] as const;
 
 /** One of {@link ACCOUNT_OWNER_SENTENCES}. */
 export type AccountOwnerSentence = (typeof ACCOUNT_OWNER_SENTENCES)[number];
@@ -167,4 +172,72 @@ export interface PersonAtThisComputerCopy {
   readonly personOnly: PersonAtThisComputerPersonOnly;
   /** The `operator_only` refusal: another computer on plain `http` (the LAN, a forwarding header). */
   readonly notHere: PersonAtThisComputerNotHere;
+}
+
+/**
+ * What a capability's "Confirm it's you" hold (`HttpSurface.stepUp`) names as the thing only the
+ * owner may change: a closed list, each one the subject its hand routes pass to the front-door
+ * bar (`refuseFrontDoorChange`), so the mount's hold and theirs refuse in the same words. A new
+ * one is an edit here.
+ *
+ * - `a runtime's sign-in`: a runtime's key or the address its prompts go to (`holdCredentialSave`,
+ *   `routes/runtimes-http.ts`); the only subject a `credential` hold may name.
+ * - `remote access`: who can reach this computer from elsewhere (`routes/remote-access.ts`).
+ */
+export const STEP_UP_SUBJECTS = ["a runtime's sign-in", 'remote access'] as const;
+
+/** One of {@link STEP_UP_SUBJECTS}. */
+export type StepUpSubject = (typeof STEP_UP_SUBJECTS)[number];
+
+/**
+ * Which hand hold helper the mount calls for a capability that declares `HttpSurface.stepUp`:
+ * `credential` is `holdCredentialSave` (this computer only, then the front-door bar, then the
+ * hold); `setting` is `runFrontDoorWrite` (the front-door bar, then the hold); `hold` is
+ * `holdForStepUp` alone, behind the capability's own caller bar (compose requires one), as the
+ * spending routes held.
+ */
+export const STEP_UP_HOLD_KINDS = ['credential', 'setting', 'hold'] as const;
+
+/** One of {@link STEP_UP_HOLD_KINDS}. */
+export type StepUpHoldKind = (typeof STEP_UP_HOLD_KINDS)[number];
+
+/**
+ * A capability's "Confirm it's you" hold, served by the hand routes' own hold helpers
+ * (DOR-4978, mount gap D): the same `428` body, the same audit rows, the same held input. Never
+ * with a confirm-first hold or an MCP surface (compose refuses both). A `credential` or `setting`
+ * hold names what the front-door bar guards; a `hold` runs no front-door bar, so names nothing.
+ */
+export type HttpStepUp =
+  | {
+      /** Which hold helper runs it. See {@link StepUpHoldKind}. */
+      readonly kind: 'credential' | 'setting';
+      /** What the front-door bar names as the thing only the owner may change. */
+      readonly subject: StepUpSubject;
+    }
+  | { readonly kind: 'hold'; readonly subject?: undefined };
+
+/**
+ * The sentences a capability's own bad-input refusal may say (`HttpSurface.inputRefusal`), one
+ * per route that had its own: a closed list, so a new one is an edit here.
+ */
+export const INPUT_REFUSAL_SENTENCES = [
+  // The spending routes (`connectors.set_spending_limit`, `connectors.set_spending_price`).
+  'Enter an amount, like 40.',
+  'Enter an amount, like 0.30.',
+  'No such app.',
+] as const;
+
+/** One of {@link INPUT_REFUSAL_SENTENCES}. */
+export type InputRefusalSentence = (typeof INPUT_REFUSAL_SENTENCES)[number];
+
+/**
+ * What a capability answers when its input fails its schema, in place of the mount's generic
+ * `invalid_request` (DOR-4978): its route's own `400 invalid_request` with this `detail` and no
+ * `issues`, as the hand route answered.
+ */
+export interface HttpInputRefusal {
+  /** The sentence for any failure {@link HttpInputRefusal.fields} does not name. */
+  readonly detail: InputRefusalSentence;
+  /** By input field: the sentence when the first failing check is on that field. */
+  readonly fields?: Readonly<Record<string, InputRefusalSentence>>;
 }

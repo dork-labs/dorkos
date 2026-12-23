@@ -9,6 +9,7 @@ import { runsPersonBar } from '@dorkos/shared/capabilities';
 import { assertRaisedHintsOnly } from './annotation-hints.js';
 import type { CapabilityDefinition, CapabilityNetworkMode } from '../capability-definition.js';
 import type { ConfirmFirstBar } from './confirm-first.js';
+import { assertStepUpHold } from './step-up-hold.js';
 import { assertGateActionId } from './gate-action.js';
 import { assertRequires } from './requires.js';
 import { assertExperiment } from './experiment-gate.js';
@@ -164,16 +165,25 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> 
  * @param capability - The capability being composed.
  * @throws When it declares `cancelWindow`, a `network` mode or `confirmFirst`
  *   without being listed for it, a caller bar it may not ({@link assertCallerBar}), a confirm-first bar other than its listed one, `person-held` or `confirmFirst` on a
- *   capability any agent may call, or `handler-rules` with an MCP surface or the account-owner hold.
+ *   capability any agent may call, or `handler-rules` with an MCP surface or the account-owner hold;
+ *   or an `http.stepUp` hold it may not declare ({@link assertStepUpHold}).
  */
 export function assertNarrowDeclarations(
   capability: Pick<
     CapabilityDefinition,
-    'id' | 'cancelWindow' | 'network' | 'confirmFirst' | 'surfaces' | 'gateActionId' | 'requires'
+    | 'id'
+    | 'cancelWindow'
+    | 'network'
+    | 'confirmFirst'
+    | 'stepUpHold'
+    | 'surfaces'
+    | 'gateActionId'
+    | 'requires'
   >
 ): void {
   const { id } = capability;
   assertCallerBar(capability);
+  assertStepUpHold(capability);
   assertGateActionId(capability);
   assertRequires(capability);
   assertExperiment(capability);
