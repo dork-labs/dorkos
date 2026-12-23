@@ -41,9 +41,9 @@ import {
 } from '../../../capabilities/permission-enforcement.js';
 import type { AgentIdentity } from '../../../agent-identity/index.js';
 import type { CoreToolReach } from '../core-tool-reach.js';
+import { START_SPIN_OFF_TOOL_NAMES } from '../../../tool-names/tool-names.js';
 import {
   START_SPIN_OFF_DESCRIPTION,
-  START_SPIN_OFF_TOOL_NAMES,
   chatStartSpinOffToolsDomain,
 } from '../start-spin-off-capability.js';
 

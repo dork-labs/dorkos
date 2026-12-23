@@ -42,10 +42,8 @@ import type { AgentIdentity } from '../../../core/agent-identity/index.js';
 import { noteRoomTurnWords } from '../../../core/turn-power/outside-words.js';
 import { createBuilderToolReach } from '../../../../startup/agent-tool-reach/builder-tool-reach.js';
 import { EXTENSION_API_REFERENCE } from '../extension-api-reference.js';
-import {
-  EXTENSION_BUILDER_TOOL_NAMES,
-  extensionBuilderToolsDomain,
-} from '../builder-tool-capabilities.js';
+import { EXTENSION_BUILDER_TOOL_NAMES } from '../../../core/tool-names/tool-names.js';
+import { extensionBuilderToolsDomain } from '../builder-tool-capabilities.js';
 
 /** The hand table's rows, as they stood before C9b (the hand table, gone since C9b), and the presets. */
 const HAND_ROWS = {
@@ -290,6 +288,23 @@ describe('the mini app builder tools beside one another (D4)', () => {
       expect(JSON.parse((result.content[0] as { text: string }).text)).toMatchObject({
         status: 'not_created',
         reason: 'agent_unverified',
+      });
+    });
+
+    it('holds a native call, which carries no live facts, out of its own folder (C12k)', async () => {
+      manager.createExtension.mockClear();
+      // What the loopback listener hands in: the verified agent and chat, no live facts.
+      const native = { identity: AGENT, sessionId: 'ses-clean', mcpServer: 'in-session' };
+      const result = await invokeCapabilityAsMcpResult(
+        registry,
+        'extensions.create_extension',
+        { name: 'card' },
+        native as Record<string, unknown>
+      );
+      expect(manager.createExtension).not.toHaveBeenCalled();
+      expect(JSON.parse((result.content[0] as { text: string }).text)).toMatchObject({
+        status: 'not_created',
+        reason: 'own_folder_read_only',
       });
     });
 
