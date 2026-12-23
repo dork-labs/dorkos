@@ -28,6 +28,8 @@ import {
 } from '@dorkos/db';
 import { forgetRoomSeatBirths } from '../session-bindings/room-seat-birth.js';
 import { FailedSeatLedger } from './failed-seat-ledger.js';
+// Hands in the space rows a chat's birth reads, wherever the runtime registry loads (C19).
+import './chat-birth-sources.js';
 import { provideRequiredLaunches } from '@dorkos/shared/turn-start-hooks';
 import type {
   RecoveryAuthority,

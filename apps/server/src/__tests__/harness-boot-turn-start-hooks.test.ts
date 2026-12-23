@@ -1,7 +1,7 @@
 /**
  * The normal server hands the computer every turn-start hook (C19): the spin-off watch's
- * observer, a moved chat's starter reservation, the required room launches, and the listener
- * that clears a chat's steering.
+ * observer, a moved chat's starter reservation, the required room launches, the space rows a
+ * chat's birth reads, and the listener that clears a chat's steering.
  * Each is registered by the space module that owns it when that module loads, so a boot that
  * stops loading one would leave its hook silent; this pins that it does not.
  */
@@ -33,6 +33,7 @@ describe('bootInProcessTestServer', () => {
     try {
       expect([...registeredTurnStartHooks()].sort()).toEqual([
         'carried-starter',
+        'chat-birth-sources',
         'required-launches',
         'spin-off-observer',
       ]);

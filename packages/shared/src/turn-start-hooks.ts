@@ -45,7 +45,8 @@ export type CarriedStarterReserver = (input: {
 export class CarriedStarterTaken extends Error {}
 
 /** The hooks a space module hands in, by name. */
-export type TurnStartHookName = 'spin-off-observer' | 'carried-starter' | 'required-launches';
+export type TurnStartHookName =
+  'spin-off-observer' | 'carried-starter' | 'required-launches' | 'chat-birth-sources';
 
 const registered = new Set<TurnStartHookName>();
 const warned = new Set<TurnStartHookName>();
@@ -185,4 +186,89 @@ export function requireOpen(
 export function requiredLaunchIn<D>(tx: D, sessionId: string): RequiredRoomLaunch | null {
   if (!launchSource) throw new Error(UNAVAILABLE);
   return (launchSource as RequiredLaunchSource<D>).forSessionIn(tx, sessionId);
+}
+
+// The space rows a chat's birth re-reads as race guards inside the launch's own transaction
+// (§5.8, C19): the agent registration, the room seat and its author, a chat message's receipt,
+// and a person draft's saved source. The rooms side hands its reads in when it loads
+// (`rooms/reseat/chat-birth-sources.ts`); the computer calls them synchronously with its
+// transaction, typed `D` here so this file names no database. Nothing handed in fails closed.
+
+/** A registered agent, as a chat's birth checks it. */
+export interface BirthAgentRow {
+  id: string;
+  projectPath: string;
+  registeredAt: string;
+  runtime: string;
+}
+
+/** A room seat: the chat an agent holds in a room, and when it took it. */
+export interface BirthRoomSeatRow {
+  sessionId: string;
+  createdAt: string;
+}
+
+/** A room author, as a seat's birth checks it. */
+export interface BirthAuthorRow {
+  kind: string;
+  naturalKey: string;
+  retiredAt: string | null;
+}
+
+/** A chat message's receipt, as the chat it starts checks it. */
+export interface BirthChatReceiptRow {
+  toSessionId: string;
+  fromSessionId: string;
+  fromAgentPath: string;
+  queueMessageId: string | null;
+  deliveryRoute: 'chat' | 'seat';
+}
+
+/** A person draft's saved source: the place or agent the person picked before its first turn. */
+export interface DraftSourceRow {
+  sessionId: string;
+  ownerId: string;
+  sourceKind: 'person-location' | 'person-agent';
+  locationId: string | null;
+  registeredAgentId: string | null;
+  sourcePath: string;
+  sourceCreatedAt: string;
+}
+
+/** The space reads and writes a chat's birth makes, inside the caller's transaction `D`. */
+export interface ChatBirthSources<D> {
+  /** The registered agent `agentId`, if any. */
+  agent(tx: D, agentId: string): BirthAgentRow | undefined;
+  /** Whether a room seat holds the chat `sessionId`. */
+  sessionHasRoomSeat(tx: D, sessionId: string): boolean;
+  /** The seat `authorId` holds in `roomId`, if any. */
+  roomSeat(tx: D, roomId: string, authorId: string): BirthRoomSeatRow | undefined;
+  /** The room author `authorId`, if any. */
+  author(tx: D, authorId: string): BirthAuthorRow | undefined;
+  /** The chat message receipt `receiptId`, if any. */
+  chatReceipt(tx: D, receiptId: string): BirthChatReceiptRow | undefined;
+  /** The saved source of the person draft `sessionId`, if any. */
+  draftSource(tx: D, sessionId: string): DraftSourceRow | undefined;
+  /** Save a person draft's source; returns the rows written. */
+  recordDraftSource(tx: D, row: DraftSourceRow): number;
+  /** Forget a person draft's source once it binds; returns the rows removed. */
+  retireDraftSource(tx: D, sessionId: string): number;
+}
+
+let birthSources: ChatBirthSources<never> | undefined;
+
+/**
+ * Hand in the space reads a chat's birth makes. The last one handed in wins.
+ *
+ * @param source - The reads the rooms side builds.
+ */
+export function provideChatBirthSources<D>(source: ChatBirthSources<D>): void {
+  registered.add('chat-birth-sources');
+  birthSources = source as ChatBirthSources<never>;
+}
+
+/** The space reads a chat's birth makes. Throws when nothing was handed in. */
+export function chatBirthSources<D>(): ChatBirthSources<D> {
+  if (!birthSources) throw new Error('Chat birth sources are unavailable.');
+  return birthSources as ChatBirthSources<D>;
 }

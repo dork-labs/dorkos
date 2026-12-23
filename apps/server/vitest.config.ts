@@ -445,6 +445,8 @@ export default defineConfig({
     // See .github/workflows/test.yml for why a named retry is a different
     // bargain from a silent one.
     retry: process.env.VITEST_RETRY ? Number(process.env.VITEST_RETRY) : 0,
+    // Required room launches and chat-birth sources, handed to the computer as boot does (C19).
+    setupFiles: ['src/__tests__/setup/space-sources.ts'],
     // A folder for this run's build of the composed server, which the contract
     // harness boots instead of transpiling `src/index.ts` per suite (DOR-4190),
     // under `node_modules/.cache/dorkos-contract/`, and the run's boot mode

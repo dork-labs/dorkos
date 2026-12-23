@@ -1,13 +1,5 @@
 /** Synchronous runtime binding with current durable birth and required-identity checks. */
-import {
-  and,
-  eq,
-  isNull,
-  sessionDraftSources,
-  sessionMetadata,
-  type Db,
-  type DbTransaction,
-} from '@dorkos/db';
+import { and, eq, isNull, sessionMetadata, type Db, type DbTransaction } from '@dorkos/db';
 import {
   assertPersonDraftSource,
   readDraftSource,
@@ -15,7 +7,7 @@ import {
 } from './person-draft-settings.js';
 import { reservedChats } from '../../../lib/session-start/reserved-chats.js';
 import { RequiredSessionIdentityError } from '../../../lib/replay/required-session-identity-error.js';
-import { requiredLaunchIn } from '@dorkos/shared/turn-start-hooks';
+import { chatBirthSources, requiredLaunchIn } from '@dorkos/shared/turn-start-hooks';
 import type { TurnOrigin } from '../../session/origin/turn-origin.js';
 import {
   assertFreshSessionBirthKey,
@@ -289,11 +281,8 @@ export function bindSessionWrite(
     if (draft) {
       if (result.changes !== 1) throw new SessionBirthWriteError('metadata');
       assertPersonDraftSource(tx, sessionId, draft);
-      const retired = tx
-        .delete(sessionDraftSources)
-        .where(eq(sessionDraftSources.sessionId, sessionId))
-        .run();
-      if (retired.changes !== 1) throw new SessionBirthWriteError('write');
+      const retired = chatBirthSources<DbTransaction>().retireDraftSource(tx, sessionId);
+      if (retired !== 1) throw new SessionBirthWriteError('write');
     }
     return result.changes > 0;
   });

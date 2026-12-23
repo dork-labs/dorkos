@@ -1,28 +1,27 @@
 /** Existing-row settings write for an admitted, still-unbound person-owned draft. */
 import { isDeepStrictEqual } from 'node:util';
 import {
-  agents,
   and,
   eq,
   isNull,
-  roomSessions,
   sessionBirthAllocations,
-  sessionDraftSources,
   sessionLocations,
   sessionMetadata,
   sessionNativeBindings,
   type Db,
   type DbTransaction,
 } from '@dorkos/db';
-import { requiredLaunchIn } from '@dorkos/shared/turn-start-hooks';
+import {
+  chatBirthSources,
+  requiredLaunchIn,
+  type DraftSourceRow,
+} from '@dorkos/shared/turn-start-hooks';
 import { PreparedSettingsWriteError } from './prepared-settings-write.js';
 import type { SessionBirthWriteContext } from './session-birth-write.js';
 import { isPrimaryMetadataId, type pickSettings } from './session-metadata-columns.js';
 
-type DraftSource = typeof sessionDraftSources.$inferSelect;
-
 /** Exact stored source approved by the person before the write. */
-export type PersonDraftWitness = DraftSource &
+export type PersonDraftWitness = DraftSourceRow &
   (
     | { sourceKind: 'person-location'; locationId: string }
     | { sourceKind: 'person-agent'; registeredAgentId: string }
@@ -34,12 +33,12 @@ export type PersonChatBinding =
 
 /** Read a protected draft by the exact id before accepting a write. */
 export function readDraftSource(db: Db | DbTransaction, id: string) {
-  return db.select().from(sessionDraftSources).where(eq(sessionDraftSources.sessionId, id)).get();
+  return chatBirthSources<Db | DbTransaction>().draftSource(db, id);
 }
 
 /** The registered agent `agentId`, as the agent registry recorded it. */
 export function readRegisteredAgent(db: Db | DbTransaction, agentId: string) {
-  return db.select().from(agents).where(eq(agents.id, agentId)).get();
+  return chatBirthSources<Db | DbTransaction>().agent(db, agentId);
 }
 
 /** Whether a freshly minted chat id already names a session, a runtime binding or a room's chat. */
@@ -51,17 +50,17 @@ export function chatIdInUse(tx: DbTransaction, sessionId: string): boolean {
       .from(sessionNativeBindings)
       .where(eq(sessionNativeBindings.sessionId, sessionId))
       .get() ||
-    tx.select().from(roomSessions).where(eq(roomSessions.sessionId, sessionId)).get()
+    chatBirthSources<DbTransaction>().sessionHasRoomSeat(tx, sessionId)
   );
 }
 
 function matchesCurrentSource(tx: DbTransaction, witness: PersonDraftWitness): boolean {
   if (witness.sourceKind === 'person-agent') {
-    const agent = tx.select().from(agents).where(eq(agents.id, witness.registeredAgentId)).get();
+    const agent = readRegisteredAgent(tx, witness.registeredAgentId);
     return (
       agent?.projectPath === witness.sourcePath &&
       agent.registeredAt === witness.sourceCreatedAt &&
-      !tx.select().from(roomSessions).where(eq(roomSessions.sessionId, witness.sessionId)).get()
+      !chatBirthSources<DbTransaction>().sessionHasRoomSeat(tx, witness.sessionId)
     );
   }
   const location = tx

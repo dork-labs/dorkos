@@ -1,10 +1,8 @@
 import type { RecoveryLaunchInput } from '@dorkos/shared/turn-start-carries';
 /** Physical pre-publication recovery source, separate from permission to launch. */
+import { chatBirthSources } from '@dorkos/shared/turn-start-hooks';
 import {
-  and,
-  authors,
   eq,
-  roomSessions,
   sessionMetadata,
   sessionNativeBindings,
   type Db,
@@ -62,14 +60,9 @@ export function currentRecoveryBirthSource(
 ): boolean {
   if (context.destinationSessionId === context.sourceSessionId) return false;
   if (!context.handoffDispatchId || currentDispatchId() !== context.handoffDispatchId) return false;
-  const seat = tx
-    .select()
-    .from(roomSessions)
-    .where(
-      and(eq(roomSessions.roomId, context.roomId), eq(roomSessions.authorId, context.authorId))
-    )
-    .get();
-  const author = tx.select().from(authors).where(eq(authors.id, context.authorId)).get();
+  const space = chatBirthSources<DbTransaction>();
+  const seat = space.roomSeat(tx, context.roomId, context.authorId);
+  const author = space.author(tx, context.authorId);
   const source = tx
     .select()
     .from(sessionMetadata)
