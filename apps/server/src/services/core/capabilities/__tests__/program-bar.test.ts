@@ -142,7 +142,6 @@ describe('the bar, in the registry', () => {
       'an approval-token retry beside a key',
       facts({ user: PROGRAM, headers: { 'x-dorkos-approval': 'approval-1' } }),
     ],
-    ['the seeded legacy MCP key (a peer)', facts({ user: { ...PROGRAM, legacyMcpKey: true } })],
   ])('refuses %s with the one fixed code, and runs nothing', async (_name, request) => {
     ran.length = 0;
     const callerPass = request ? buildCaller(request, ports) : undefined;

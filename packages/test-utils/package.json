@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./chat-birth-sources-conformance": "./src/chat-birth-sources-conformance.ts",
     "./db": "./src/db.ts",
     "./decision-model-conformance": "./src/decision-model-conformance.ts",
     "./directory-membership-vectors": "./src/directory-membership-vectors.ts",

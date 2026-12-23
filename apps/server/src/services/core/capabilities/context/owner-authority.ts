@@ -49,6 +49,12 @@
  * `context.personBar`. Only that class opens this bar, and it opens no other;
  * a call without one is refused `person_only`.
  *
+ * ## `front-door`: the owner at the front door
+ *
+ * For `http.callerBar: 'front-door'` the mount runs its subject's refusal function
+ * on the real inbound request (`lib/http/front-door-bar.ts`) and on a pass mints a
+ * {@link FrontDoorPass}. Only that class opens this bar, and it opens no other.
+ *
  * ## `chat-turn`: the calling chat
  *
  * No pass from the mount: the registry runs the bar itself, from the verified
@@ -185,6 +191,23 @@ export function accountOwnerPassed(caller: PersonBarCaller): AccountOwnerPass {
   return new AccountOwnerPassMarker(caller);
 }
 
+/** Proof the `front-door` bar passed: the install's owner, at this computer or encrypted. */
+class FrontDoorPassMarker extends PersonBarPassMarker {}
+
+/** An opaque proof the `front-door` bar passed. Never a person proof. */
+export type FrontDoorPass = FrontDoorPassMarker;
+
+/**
+ * Mint the proof, after the `front-door` bar passed on the real request.
+ * Only the HTTP mount calls this.
+ *
+ * @param caller - Whether the request carried a program credential.
+ * @returns The proof.
+ */
+export function frontDoorPassed(caller: PersonBarCaller): FrontDoorPass {
+  return new FrontDoorPassMarker(caller);
+}
+
 /** What the registry adds to a barred capability's handler context. */
 export interface CallerBarContext {
   readonly ownerAuthority?: Readonly<ConnectorOwnerAuthority>;
@@ -201,7 +224,7 @@ export interface CallerBarContext {
  * @returns The frozen owner, the person bar's pass or the calling chat; empty
  *   for a capability without a bar.
  * @throws CapabilityToolError `PERSON_ONLY` when the capability declares a
- *   person's bar (`account-decision`, `person`, `this-computer`, `account-owner`) and the call
+ *   person's bar (`account-decision`, `person`, `this-computer`, `account-owner`, `front-door`) and the call
  *   carries no genuine proof for it, and
  *   `CHAT_TOKEN_REQUIRED` behind the `chat-turn` bar for a call that is not a
  *   chat's own live turn (and behind `agent-shell`, also `CALL_ENDED` for a turn that ended),
@@ -225,7 +248,12 @@ export async function callerBarContext(
     assertProgramCaller(supplied);
     return {};
   }
-  if (bar === 'person' || bar === 'this-computer' || bar === 'account-owner') {
+  if (
+    bar === 'person' ||
+    bar === 'this-computer' ||
+    bar === 'account-owner' ||
+    bar === 'front-door'
+  ) {
     const pass = supplied.personBar;
     // A `this-computer` pass is also a person bar pass; a plain one is never a `this-computer` one.
     if (bar === 'this-computer' && pass instanceof ThisComputerPassMarker)
@@ -233,7 +261,12 @@ export async function callerBarContext(
     // The `account-owner` bar takes only its own pass, and its pass opens no other bar.
     if (bar === 'account-owner' && pass instanceof AccountOwnerPassMarker)
       return { personBar: pass };
-    const plain = pass instanceof PersonBarPassMarker && !(pass instanceof AccountOwnerPassMarker);
+    // The `front-door` bar takes only its own pass, and its pass opens no other bar.
+    if (bar === 'front-door' && pass instanceof FrontDoorPassMarker) return { personBar: pass };
+    const plain =
+      pass instanceof PersonBarPassMarker &&
+      !(pass instanceof AccountOwnerPassMarker) &&
+      !(pass instanceof FrontDoorPassMarker);
     if (bar === 'person' && plain) return { personBar: pass };
     throw new CapabilityToolError({ error: PERSON_ONLY_MESSAGE, code: PERSON_ONLY_CODE });
   }

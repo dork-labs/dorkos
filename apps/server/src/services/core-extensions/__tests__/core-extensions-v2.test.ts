@@ -118,12 +118,18 @@ describe('built-in apps load under extension API version 2', () => {
     expect(registered).toEqual([]);
   });
 
+  it('pr-watcher activates with nothing on screen (each watch shows in its chat)', async () => {
+    const { manifest, registered } = await activateCoreExtension('pr-watcher');
+    expect(manifest.clientApiVersion).toBe(2);
+    expect(registered).toEqual([]);
+  });
+
   it('every built-in app in this folder is covered above', async () => {
     const entries = await fs.readdir(CORE_DIR, { withFileTypes: true });
     const apps = entries
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
       .sort();
-    expect(apps).toEqual(['hello-world', 'linear-issues', 'marketplace']);
+    expect(apps).toEqual(['hello-world', 'linear-issues', 'marketplace', 'pr-watcher']);
   });
 });

@@ -25,6 +25,7 @@ import type { ApprovalServiceAction } from '@dorkos/shared/approval-schemas';
 import type { PermissionAreaId } from '@dorkos/shared/permissions';
 import { isServerPrincipal } from '../../connectors/principal/server-principal.js';
 import type { ServerPrincipalProof } from '../connections-lease/index.js';
+import { markedHoldByInput } from './pre-gate-refusals.js';
 
 /** Actions that ask in a marked turn, by capability id or hand-registered tool name. */
 export const HELD_IN_A_MARKED_TURN: ReadonlySet<string> = new Set([
@@ -78,14 +79,19 @@ const CARD_AREA_WITHOUT_ONE: Readonly<Record<string, PermissionAreaId>> = {
 
 /**
  * The area a held action with no area of its own asks under in a marked turn, or `undefined`
- * when it is not one.
+ * when it is not one. Some are held only for some arguments, as their domain registered
+ * (`registerMarkedHoldByInput`).
  *
  * @param actionId - The action's id.
+ * @param call - The call's arguments and caller, for a hold registered by input.
  */
-export function markedTurnCardArea(actionId: string): PermissionAreaId | undefined {
+export function markedTurnCardArea(
+  actionId: string,
+  call: Parameters<typeof markedHoldByInput>[1] = {}
+): PermissionAreaId | undefined {
   return Object.prototype.hasOwnProperty.call(CARD_AREA_WITHOUT_ONE, actionId)
     ? CARD_AREA_WITHOUT_ONE[actionId]
-    : undefined;
+    : markedHoldByInput(actionId, call);
 }
 
 /**

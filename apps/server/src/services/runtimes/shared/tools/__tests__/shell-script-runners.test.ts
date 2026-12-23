@@ -5,14 +5,14 @@
  *
  * @vitest-environment node
  */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
+import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commandReadsOutsideText } from '../shell-outside-text.js';
+import { madeUpProject } from './made-up-home.js';
 
 // The agent's own folder, in the temp folder, so its own files stay its own.
-const PROJECT = mkdtempSync(path.join(os.tmpdir(), 'made-up-runners-'));
+const PROJECT = madeUpProject('made-up-runners-');
 const marks = (command: string) =>
   commandReadsOutsideText(command, { cwd: PROJECT, agentHome: PROJECT });
 

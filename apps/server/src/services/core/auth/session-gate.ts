@@ -73,7 +73,7 @@ import { fromNodeHeaders } from 'better-auth/node';
 import { logger } from '../../../lib/logger.js';
 // `getAuth` is a hoisted accessor called at request time, so this back-import to
 // the auth barrel (which re-exports this module) is a safe function-level cycle.
-import { getAuth, readAuthDb } from './index.js';
+import { getAuth } from './index.js';
 import type { RequestFacts } from '../../../http/request-facts.js';
 import { isGateExemptPath, isSessionGatedPath } from './gated-paths.js';
 import { gateAccessFor, type GateAccess } from './gate-policy.js';
@@ -96,7 +96,6 @@ import {
   presentedCredential,
   type CredentialHeaders,
 } from '../../../lib/http/program-credential.js';
-import { isLegacyMcpKey } from './programs/credential-marks.js';
 import { isProgramsOwnCall } from '../../../lib/http/program-call.js';
 
 /** The identity resolved from a request's credentials, set on the request as `c.var.user`. */
@@ -122,11 +121,6 @@ export interface RequestUser {
    * a key user without one is named as nobody, never by its owner's id.
    */
   credentialId?: string;
-  /**
-   * Set when the key is the seeded legacy MCP key (`programs/credential-marks.ts`):
-   * a peer, never a program (spec `send-to-an-agent` §6.2).
-   */
-  readonly legacyMcpKey?: true;
   /** The Better Auth session id, present only for a cookie credential. */
   readonly sessionId?: string;
   /**
@@ -240,9 +234,8 @@ let programVerifiedListener: ((keyId: string) => void) | null = null;
  * claims on work stay alive while it calls (DOR-5463). Only the program's own
  * calls count, by the rule `context.caller` follows (`isProgramsOwnCall`): a
  * request with an agent's token is that agent, and an approval retry has no
- * caller, whatever key rides beside either. Set once at boot. Never the seeded
- * legacy MCP key, which is a peer, and never the key itself: only its record
- * id. A listener's failure never fails the request.
+ * caller, whatever key rides beside either. Set once at boot. Never the key
+ * itself: only its record id. A listener's failure never fails the request.
  *
  * @param listener - Called with the key's record id.
  * @returns A function that removes it, if it is still the one set.
@@ -286,14 +279,11 @@ async function verifyApiKeyBearer(
     // The apiKey plugin stores the owning user id in `referenceId`. Require it
     // to be non-empty: a valid key must resolve to an owner, never `''`.
     if (result.valid && result.key?.referenceId) {
-      const db = readAuthDb();
-      const legacy = db !== undefined && isLegacyMcpKey(db, result.key.id);
-      if (!legacy && programsOwnCall) noteProgramVerified(result.key.id);
+      if (programsOwnCall) noteProgramVerified(result.key.id);
       return {
         userId: result.key.referenceId,
         credential: 'api-key',
         credentialId: result.key.id,
-        ...(legacy ? { legacyMcpKey: true as const } : {}),
       };
     }
   } catch (error) {

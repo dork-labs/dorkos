@@ -90,4 +90,6 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'onboarding.post_welcome': 'account-owner',
   // The owner's own view of one of their published pages, for the canvas frame (canvas-html).
   'page.view_token': 'account-owner',
+  // The owner at the front door, in the hand route's own bars: withdrawing remote access (DOR-4978).
+  'remote-access.withdraw': 'front-door',
 };

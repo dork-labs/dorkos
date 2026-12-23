@@ -6,8 +6,10 @@
  * @module shared/transport-owner-made
  */
 import type {
+  AnswerOwnerMadeMovedBody,
   AnswerOwnerMadePromptBody,
   OwnerMadeListResponse,
+  OwnerMadeMovedResponse,
   OwnerMadeWriteResponse,
   SetOwnerMadeBody,
 } from './permissions/owner-made-api-schemas.js';
@@ -37,4 +39,12 @@ export interface OwnerMadeTransport {
    * @param body - The answer and the ticked agents.
    */
   answerOwnerMadePrompt(body: AnswerOwnerMadePromptBody): Promise<OwnerMadeWriteResponse>;
+
+  /**
+   * Answer the Inbox notice for marked agents that moved (`POST /api/permissions/owner-made/moved`):
+   * mark some again, leave the rest. Marking is a raise, so the owner confirms it first.
+   *
+   * @param body - The agents to mark again, and the agents to leave.
+   */
+  answerOwnerMadeMoved(body: AnswerOwnerMadeMovedBody): Promise<OwnerMadeMovedResponse>;
 }

@@ -24,6 +24,7 @@ import { createTelemetryDestinationMethods } from './telemetry-destination-metho
 import { createTelemetryForgetMethods } from './telemetry-forget-methods';
 import { createTelemetryAccountLinkMethods } from './telemetry-account-link-methods';
 import { createLoadGateMethods } from './load-gate-methods';
+import { createWakeMethods } from './wake-methods';
 import { createQueuedChatMethods } from './queued-chat-methods';
 import { createConnectorSpendingMethods } from './connector-spending-methods';
 import { createConnectorWritesBackMethods } from './connector-writes-back-methods';
@@ -102,6 +103,7 @@ export interface HttpTransport
     ReturnType<typeof createTelemetryForgetMethods>,
     ReturnType<typeof createTelemetryAccountLinkMethods>,
     ReturnType<typeof createLoadGateMethods>,
+    ReturnType<typeof createWakeMethods>,
     ReturnType<typeof createQueuedChatMethods>,
     ReturnType<typeof createConnectorSpendingMethods>,
     ReturnType<typeof createConnectorWritesBackMethods>,
@@ -183,6 +185,7 @@ export class HttpTransport implements Transport {
       createTelemetryForgetMethods(baseUrl),
       createTelemetryAccountLinkMethods(baseUrl),
       createLoadGateMethods(baseUrl),
+      createWakeMethods(baseUrl),
       createQueuedChatMethods(baseUrl, () => this.clientId),
       createConnectorSpendingMethods(baseUrl),
       createConnectorWritesBackMethods(baseUrl),

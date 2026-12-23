@@ -118,3 +118,21 @@ export function seedOutsideText(store: {
     ...('strangerTurns' in section ? {} : { strangerTurns: 'ask' }),
   });
 }
+
+/**
+ * Drop `mcp.apiKey` (DOR-5614): the shared MCP key from before sign-in. Nothing
+ * reads it any more, and it is a secret, so it does not stay on disk. Other
+ * `mcp` settings are kept. Running it twice changes nothing.
+ *
+ * @param store - The config store conf hands each migration.
+ */
+export function dropLegacyMcpKey(store: {
+  get: (key: string) => unknown;
+  set: (key: string, value: unknown) => void;
+}): void {
+  const section = store.get('mcp');
+  if (section === null || typeof section !== 'object' || Array.isArray(section)) return;
+  if (!('apiKey' in section)) return;
+  const { apiKey: _dropped, ...rest } = section as Record<string, unknown>;
+  store.set('mcp', rest);
+}

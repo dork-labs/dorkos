@@ -11,8 +11,8 @@
  *
  * ## Two bounds, and neither is session eviction
  *
- * `SESSIONS.MAX_SESSIONS` (50) counts session RECORDS and `SESSIONS.TIMEOUT_MS`
- * (30 min) retires them. Neither is what happens here. This bounds PROCESSES,
+ * Session RECORDS follow this ceiling (`SESSIONS.RECORDS_PER_WARM_PROCESS`)
+ * and `SESSIONS.TIMEOUT_MS` (30 min) retires them. Neither is what happens here. This bounds PROCESSES,
  * two ways at once:
  *
  * - **Time.** A session that has been WARM for `SESSIONS.WARM_IDLE_MS` with no

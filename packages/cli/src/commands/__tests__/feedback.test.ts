@@ -61,7 +61,7 @@ describe('gatherCliReport', () => {
   it('never carries a secret or path into the flags', () => {
     const store = fakeStore({
       'tunnel.authtoken': 'ngrok-secret',
-      'mcp.apiKey': 'sk-live-123',
+      'cloud.instanceToken': 'sk-live-123',
       'server.cwd': '/Users/dorian/private',
       'tunnel.enabled': true,
     });

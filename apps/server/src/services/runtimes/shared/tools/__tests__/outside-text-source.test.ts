@@ -5,6 +5,9 @@
  *
  * @vitest-environment node
  */
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { outsideTextSourceOf, shellOutsideSource } from '../outside-text-source.js';
 
@@ -48,6 +51,54 @@ describe('outsideTextSourceOf', () => {
     ['a helper OpenCode starts', 'opencode', 'task', {}, { kind: 'unknown', tool: 'task' }],
   ])('names %s', (_what, runtime, tool, input, expected) => {
     expect(outsideTextSourceOf(runtime, tool, input)).toEqual(expected);
+  });
+
+  it("names a read of the agent's own folder in a temp folder apart from other temp reads", () => {
+    const own = mkdtempSync(path.join(os.tmpdir(), 'made-up-own-'));
+    try {
+      writeFileSync(path.join(own, 'notes.md'), 'own words');
+      const read = { file_path: path.join(own, 'notes.md') };
+      expect(outsideTextSourceOf('claude-code', 'Read', read, own)).toMatchObject({
+        kind: 'file-place',
+        place: 'own-folder-in-temp',
+      });
+      expect(outsideTextSourceOf('claude-code', 'Bash', { command: 'cat notes.md' }, own)).toEqual({
+        kind: 'file-place',
+        tool: 'Bash',
+        place: 'own-folder-in-temp',
+      });
+      // A temp file outside the own folder is still a temp read.
+      expect(
+        outsideTextSourceOf('claude-code', 'Read', { file_path: '/tmp/salary-review.txt' }, own)
+      ).toMatchObject({ place: 'temp' });
+      // A read that would mark anyway is named for what it read, not for the own folder.
+      expect(
+        outsideTextSourceOf('claude-code', 'Bash', { command: 'cat ~/Downloads/x.pdf' }, own)
+      ).toMatchObject({ place: 'downloads' });
+      // A search with no path searches the own folder.
+      const search = { pattern: 'x' };
+      expect(outsideTextSourceOf('claude-code', 'Grep', search, own)).toMatchObject({
+        place: 'own-folder-in-temp',
+      });
+      // A link in the own folder into a room's attachments is the room's.
+      const attachments = path.join(own, '.dork', '.temp', 'room-attachments', 'r1');
+      mkdirSync(attachments, { recursive: true });
+      writeFileSync(path.join(attachments, 'a.txt'), 'their words');
+      symlinkSync(path.join(attachments, 'a.txt'), path.join(own, 'alias.txt'));
+      const alias = { file_path: path.join(own, 'alias.txt') };
+      expect(outsideTextSourceOf('claude-code', 'Read', alias, own)).toMatchObject({
+        place: 'room-attachments',
+      });
+      // A search of the own folder that reaches those attachments is no own-folder read.
+      expect(
+        outsideTextSourceOf('claude-code', 'Grep', { pattern: 'x', path: own }, own)
+      ).not.toMatchObject({ place: 'own-folder-in-temp' });
+      expect(outsideTextSourceOf('claude-code', 'Grep', search, own)).not.toMatchObject({
+        place: 'own-folder-in-temp',
+      });
+    } finally {
+      rmSync(own, { recursive: true, force: true });
+    }
   });
 
   it('names a shell command that reached the network by its first words, host and repo', () => {

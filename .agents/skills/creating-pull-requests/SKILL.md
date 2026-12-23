@@ -563,6 +563,18 @@ The traps look alike: a **conflicting** PR runs nothing, a PR missing a
 **path-filtered** required check hangs pending, a **held** PR is green and never
 merges, and a **failed-check** PR reads exactly like a slow one.
 
+**In a DorkOS chat, call `watch_pull_request` and end your turn.** PR Watcher, a mini
+app that ships with DorkOS, wakes your chat once for each change: merged, closed,
+checks failed or passed, a review, a comment. A restart loses nothing. Call it with
+`pr: "owner/repo#123"`, and `events` when the default (merged, closed, checks_failed,
+review) doesn't fit. Then end the turn; nothing has to stay running. If no
+`watch_pull_request` tool is offered, PR Watcher is off: tell the person "Turn on PR
+Watcher in Settings, then ask again." If it answers that it needs GitHub, pass its
+words on. Outside DorkOS, `node packages/pr-watch/src/cli.ts owner/repo#123` reports
+the same changes with no DorkOS at all (`--help` for its options). Neither reads
+merge-queue states (`EJECTED`, `CONFLICTING`, `AUTO_MERGE_OFF`) yet; the script
+below does.
+
 For maintainers, `scripts/watch-prs.sh` in this skill reports each PR's state with
 a one-line remedy; its header is the reference and `scripts/test-watch-prs.sh` pins
 its vocabulary. `scripts/pr-age-list.sh` lists open PRs older than three days.

@@ -27,7 +27,8 @@ import type {
   RunningChatsAgent,
   RunningChatsResponse,
   RunningChatState,
-  SessionCapacity,
+  ProcessCapacity,
+  AgentChatsCapacity,
 } from '@dorkos/shared/running-chats';
 import type { SessionStatus } from '@dorkos/shared/session-stream';
 import type { MeshCore } from '@dorkos/mesh';
@@ -39,6 +40,7 @@ import { chatStateOf } from '../chat-read.js';
 import { getSessionStartedByStore } from '../../chat-origin/session-started-by-store.js';
 import { listProjectorStatuses, peekProjector } from '../../../session/session-state-projector.js';
 import {
+  agentChatsCapacity,
   backgroundWorkOf,
   type LiveProjector,
 } from '../../../session/running-chats/background-work.js';
@@ -47,8 +49,10 @@ import type { ReadMarkSource } from '../../../core/turn-power/live-outsider-turn
 
 /** Where the read gets its facts. Replaced in tests. */
 export interface RunningChatSources {
-  /** Record caps use the admission predicate, independently of visible projector counts. */
-  capacity?: () => SessionCapacity[];
+  /** Each runtime's process limit and records, independently of visible projector counts. */
+  capacity?: () => ProcessCapacity[];
+  /** The work limit, "Agent chats at once". */
+  agentChats?: () => AgentChatsCapacity;
   /** Every session with a live projector. */
   statuses: () => LiveProjector[];
   /** Whether a session has a prompt waiting on someone. */
@@ -66,9 +70,10 @@ export interface RunningChatSources {
 const LIVE_SOURCES: RunningChatSources = {
   capacity: () =>
     Object.keys(runtimeRegistry.getAllCapabilities()).flatMap((type) => {
-      const capacity = runtimeRegistry.get(type).getSessionCapacity?.();
+      const capacity = runtimeRegistry.get(type).getProcessCapacity?.();
       return capacity ? [capacity] : [];
     }),
+  agentChats: agentChatsCapacity,
   statuses: listProjectorStatuses,
   needsYou: (sessionId) => peekProjector(sessionId)?.hasPendingInteractions() ?? false,
   agentPathOf: (sessionId) => runtimeRegistry.getSessionAgentPath(sessionId).catch(() => null),
@@ -186,10 +191,12 @@ export async function listRunningChats(
   grouped.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 
   const capacity = sources.capacity?.() ?? [];
+  const agentChats = sources.agentChats?.();
   return {
     total: rows.length,
     agents: grouped,
     unassigned: groupFor(null),
+    ...(agentChats ? { agentChats } : {}),
     ...(capacity.length > 0 ? { capacity } : {}),
   };
 }

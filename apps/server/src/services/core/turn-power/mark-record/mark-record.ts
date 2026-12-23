@@ -31,10 +31,11 @@ import type { MarkRecordSource, MarkStartKind } from './mark-source.js';
 
 /**
  * What a mark did: `gates` holds what the turn does next; `trusted` is a read from a source the
- * owner trusts (spec `fewer-asks` §7.2), which did not mark the turn. Later phases add
- * `record-only` and `off`.
+ * owner trusts (spec `fewer-asks` §7.2), which did not mark the turn; `own-room-reply` is a
+ * marked turn's post into the one room whose own words were all it took (§8.2.1), let through
+ * without a card. Later phases add `record-only` and `off`.
  */
-export type MarkEffect = 'gates' | 'trusted';
+export type MarkEffect = 'gates' | 'trusted' | 'own-room-reply';
 
 /**
  * The trusted source a `trusted` row names: its id and kind, and the place it matched by name (a
@@ -83,7 +84,7 @@ const FIELD_PATTERNS = {
   verb: /^[a-z0-9._+-]{1,40}(?: [a-z0-9._-]{1,40})?$/i,
   host: /^[a-z0-9.-]{1,253}(?::\d{1,5})?$/i,
   repo: /^[\w.-]{1,100}\/[\w.-]{1,100}$/,
-  place: /^(?:temp|downloads|room-attachments)$/,
+  place: /^(?:temp|downloads|room-attachments|own-folder-in-temp)$/,
   startKind: /^(?:stranger|room-turn|relayed|task|heartbeat|handoff|restart|unknown)$/,
 } as const satisfies Record<string, RegExp>;
 
@@ -236,6 +237,7 @@ const START_WORDS: Record<MarkStartKind, string> = {
 /** How a place reads to a person. */
 const PLACE_WORDS: Record<string, string> = {
   temp: 'a temp folder',
+  'own-folder-in-temp': 'its own folder, which is in a temp folder',
   downloads: 'the Downloads folder',
   'room-attachments': "a room's attachments",
 };
@@ -279,6 +281,9 @@ function summaryOf(fields: MarkSourceFields, effect: MarkEffect = 'gates'): stri
     }
   })();
   if (effect === 'trusted') return `A turn ${what}, a source you trust, so it stays unmarked.`;
+  if (effect === 'own-room-reply') {
+    return "A turn's reply into the room whose own words were all it read was let through without asking.";
+  }
   return `A turn ${what}, so DorkOS can't vouch for what it says next.`;
 }
 
@@ -296,7 +301,7 @@ function writeRow(
   const turnId = turnIdOf(sessionId);
   const fields = markSourceFields(source);
   // A trusted read and a marking one from the same place are two rows: what each did differs.
-  const key = `${recordKey(fields)}${effect === 'trusted' ? `|trusted:${trusted?.id ?? ''}` : ''}`;
+  const key = `${recordKey(fields)}${effect === 'trusted' ? `|trusted:${trusted?.id ?? ''}` : effect === 'own-room-reply' ? '|own-room-reply' : ''}`;
   let kept = written.get(sessionId);
   if (!kept || kept.turnId !== turnId) kept = { turnId, keys: new Set(), ids: [], trusted: 0 };
   // Trusted reads have their own budget, so many of them never crowd out the row of one that marks.
@@ -320,7 +325,7 @@ function writeRow(
     summary: summaryOf(fields, effect),
   });
   // Cards and refusals link to what marked the turn; a trusted read marked nothing.
-  if (id !== undefined && effect !== 'trusted') kept.ids.push(id);
+  if (id !== undefined && effect === 'gates') kept.ids.push(id);
 }
 
 /**
