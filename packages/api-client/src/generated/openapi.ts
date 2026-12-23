@@ -7090,7 +7090,7 @@ export interface paths {
          * See every running chat
          * @description **Preview.** This operation may change in any release.
          *
-         *     Every chat running right now, per agent, spin-offs, room turns and scheduled runs included: its title, a ready markdown link, whether it is working or waiting on an answer, and who started it. A chat whose turn ended while its helpers, shells or Monitors still run is listed as `background`; `backgroundWork` is true while such work runs, and absent when nothing says so. Every registered agent is listed, zero included, so you can see who is free. `total` is the live count for this server. A person’s own chat is counted in `privateCount` and never named. A `title` is null when the chat has no title yet or it can't be read, or in a Claude Code run at Never ask, Ask first or Accept edits, which leaves every title out because anyone in a bridged chat can set one; the link still opens the chat. Use the link, never the id, when you tell a person about a chat. `capacity` reports each capped backend’s live records and available starts, including reclaimable idle records. When every record is busy, its message says to wait for a chat to finish; restarting is not needed.
+         *     Every chat running right now, per agent, spin-offs, room turns and scheduled runs included: its title, a ready markdown link, whether it is working or waiting on an answer, and who started it. A chat whose turn ended while its helpers, shells or Monitors still run is listed as `background`; `backgroundWork` is true while such work runs, and absent when nothing says so. Every registered agent is listed, zero included, so you can see who is free. `total` is the live count for this server. A person’s own chat is counted in `privateCount` and never named. A `title` is null when the chat has no title yet or it can't be read, or in a Claude Code run at Never ask, Ask first or Accept edits, which leaves every title out because anyone in a bridged chat can set one; the link still opens the chat. Use the link, never the id, when you tell a person about a chat. `agentChats` reports "Agent chats at once" (runtimes.maxAgentChats): how many are used and the size. `capacity` reports each backend’s program limit: programs used, the size, whether a setting or memory set it, and the setting. A full limit means new work waits; restarting is not needed. Its `likelyLeak` flags busy chat records far past that limit; it never refuses a chat.
          */
         get: operations["audit.running_chats"];
         put?: never;
@@ -21223,11 +21223,17 @@ export interface components {
              * @enum {string|null}
              */
             callerRoute?: "local" | "lan" | "tunnel" | "managed" | "network" | "hub" | null;
-            /** @description How much room this computer has right now, for the Team view: the cap on chats agents may run at once, the one-minute load average (null where the system reports none) and the free bytes on the DorkOS data disk (null when it cannot be read). Absent from an older server */
+            /** @description How much room this computer has right now, for the Team view: the cap on chats agents may run at once, the one-minute load average (null where the system reports none), the free bytes on the DorkOS data disk (null when it cannot be read) and the Claude programs running against their ceiling, with whether a person set it or it is sized to memory (null when no runtime keeps them). Absent from an older server */
             capacity?: {
                 maxAgentChats: number;
                 loadAverage: number | null;
                 freeDiskBytes: number | null;
+                warmProcesses?: {
+                    used: number;
+                    size: number;
+                    /** @enum {string} */
+                    sizedBy: "setting" | "memory";
+                } | null;
             };
             /** @description Whether an automatic account move may put agent work on a runtime's main sign-in (`runtimes.agentsUseMainSignIn`, DOR-5190). Off by default: the main sign-in is kept for the person's own work. Only a person changes it, through PATCH. Absent from an older server */
             agentsUseMainSignIn?: boolean;
@@ -68526,13 +68532,23 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        agentChats?: {
+                            used: number;
+                            size: number;
+                            /** @enum {string} */
+                            setting: "runtimes.maxAgentChats";
+                        };
                         capacity?: {
                             runtime: string;
-                            limit: number;
+                            used: number;
+                            size: number;
+                            /** @enum {string} */
+                            sizedBy: "setting" | "memory";
+                            setting: string;
                             records: number;
-                            live: number;
-                            available: number;
-                            message: string | null;
+                            busyRecords: number;
+                            recordAlarmAt: number;
+                            likelyLeak: boolean;
                         }[];
                         total: number;
                         agents: {

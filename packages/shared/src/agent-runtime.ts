@@ -25,7 +25,7 @@ import type { AdditionalContext, ContextKind } from './additional-context.js';
 import type { SessionSnapshot, SessionEvent, SessionListEvent } from './session-stream.js';
 import type { RuntimeCommandIntentId } from './command-intents.js';
 import type { InterruptReceipt } from './types.js';
-import type { SessionCapacity } from './running-chats.js';
+import type { ProcessCapacity } from './running-chats.js';
 import type { PackageCommandAttachment, PackageCommandRetryInput } from './schemas.js';
 
 /**
@@ -1601,8 +1601,8 @@ export interface AgentRuntime {
 
   /** Create or resume a session. */
   ensureSession(sessionId: string, opts: SessionOpts): void;
-  /** Session-record admission capacity, when this backend has a record cap. */
-  getSessionCapacity?(): SessionCapacity;
+  /** Its process limit and session records, when this backend keeps warm processes (DOR-5754). */
+  getProcessCapacity?(): ProcessCapacity;
 
   /** Return true if the session is currently tracked in memory. */
   hasSession(sessionId: string): boolean;
