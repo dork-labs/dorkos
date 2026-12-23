@@ -49,4 +49,46 @@ describe('a home-only kit tool', () => {
     expect(seen?.context).toEqual({ sessionId: 's-1', callerFacts: {} });
     expect(KitCallContextSchema.safeParse(seen?.context).success).toBe(true);
   });
+
+  it('hands the sub-call door to the three seat tools that make inner calls, and no other', async () => {
+    const doors: Record<string, boolean> = {};
+    const toolFor = (id: string) =>
+      defineKitHomeTool({
+        id,
+        title: id,
+        description: id,
+        tier: 'observe',
+        area: null,
+        areaNote: 'test',
+        input: z.object({}),
+        output: z.unknown(),
+        surfaces: {},
+        run: async (_deps, _input, _context, home) => {
+          doors[id] = home.subCall !== undefined;
+          return { ok: true };
+        },
+      });
+    const ids = [
+      'ui.control',
+      'ui.state',
+      'ui.read_canvas_document',
+      'ui.screenshot',
+      'diff.review',
+    ];
+    const deps = { logger: { debug() {}, info() {}, warn() {}, error() {} } } as CapabilityDeps;
+    const context = {
+      sessionId: 's-1',
+      subCall: async () => ({ ok: true, output: {} }),
+    } as unknown as CapabilityHandlerContext;
+    for (const capability of kitHomeDomain('kithome', ids.map(toolFor)).capabilities) {
+      await capability.invoke(deps, {}, context);
+    }
+    expect(doors).toEqual({
+      'ui.control': true,
+      'ui.state': true,
+      'ui.read_canvas_document': true,
+      'ui.screenshot': false,
+      'diff.review': false,
+    });
+  });
 });
