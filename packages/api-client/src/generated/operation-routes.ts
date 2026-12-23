@@ -464,6 +464,7 @@ export const OPERATION_ROUTES = {
   "ownerFactors.start_authenticator_setup": { method: "POST", path: "/owner-factors/authenticator-setups" },
   "page.get": { method: "GET", path: "/pages/{pageId}" },
   "page.list": { method: "GET", path: "/pages" },
+  "page.list_add": { method: "POST", path: "/pages/{pageId}/list-entries" },
   "page.new_password": { method: "POST", path: "/pages/{pageId}/new-password" },
   "page.opens": { method: "GET", path: "/pages/{pageId}/opens" },
   "page.preview": { method: "POST", path: "/page-previews" },

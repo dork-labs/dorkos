@@ -23,7 +23,6 @@ function makeMockDeps(relayOverrides?: Record<string, unknown>): AgentToolDeps {
             listEndpoints: vi.fn().mockReturnValue([
               {
                 subject: 'relay.agent.a',
-                hash: 'h1',
                 maildirPath: '/tmp/a',
                 registeredAt: new Date().toISOString(),
               },
@@ -39,31 +38,26 @@ describe('relay_list_endpoints with type metadata', () => {
     const mockEndpoints = [
       {
         subject: 'relay.inbox.dispatch.abc',
-        hash: 'h1',
         maildirPath: '/tmp/a',
         registeredAt: new Date().toISOString(),
       },
       {
         subject: 'relay.inbox.query.def',
-        hash: 'h2',
         maildirPath: '/tmp/b',
         registeredAt: new Date().toISOString(),
       },
       {
         subject: 'relay.inbox.myagent',
-        hash: 'h3',
         maildirPath: '/tmp/c',
         registeredAt: new Date().toISOString(),
       },
       {
         subject: 'relay.agent.lifeOS',
-        hash: 'h4',
         maildirPath: '/tmp/d',
         registeredAt: new Date().toISOString(),
       },
       {
         subject: 'relay.human.console.x',
-        hash: 'h5',
         maildirPath: '/tmp/e',
         registeredAt: new Date().toISOString(),
       },
@@ -91,8 +85,8 @@ describe('relay_list_endpoints with type metadata', () => {
     const registeredAt = new Date('2026-03-05T10:00:00.000Z').toISOString();
     const ttlMs = 30 * 60 * 1000;
     const mockEndpoints = [
-      { subject: 'relay.inbox.dispatch.abc', hash: 'h1', maildirPath: '/tmp/a', registeredAt },
-      { subject: 'relay.inbox.query.def', hash: 'h2', maildirPath: '/tmp/b', registeredAt },
+      { subject: 'relay.inbox.dispatch.abc', maildirPath: '/tmp/a', registeredAt },
+      { subject: 'relay.inbox.query.def', maildirPath: '/tmp/b', registeredAt },
     ];
     const mockRelay = {
       listEndpoints: vi.fn().mockReturnValue(mockEndpoints),
@@ -181,7 +175,6 @@ describe('relay_list_endpoints does not hand out owners', () => {
       listEndpoints: vi.fn().mockReturnValue([
         {
           subject: 'relay.inbox.dispatch.theirs',
-          hash: 'relay.inbox.dispatch.theirs',
           maildirPath: '/tmp/x',
           registeredAt: new Date().toISOString(),
           owner: OTHER.subject,

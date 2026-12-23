@@ -82,11 +82,12 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
         // the other to-do writes; it has no default.
         // +1 relevant/ordinary/inSession for `page_share_link` (DOR-4843), in session only like
         // the other share tools; it has no default.
+        // +1 relevant/ordinary/inSession for `page_list_add` (DOR-5714), likewise.
         // +2 relevant/ordinary/inSession for `wakes_list` and `wakes_cancel` (DOR-3563), in
         // session only; `wakes_list`'s page size is the one new default.
-        relevant: 188,
-        ordinary: 176,
-        inSession: 175,
+        relevant: 189,
+        ordinary: 177,
+        inSession: 176,
         external: 133,
         private: 12,
         defaultNodes: 40,

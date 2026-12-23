@@ -134,7 +134,7 @@ it('initial insert failure has zero accounting, mailbox, subscriber, buffer and 
   expect(adapters.deliver).not.toHaveBeenCalled();
   expect(subscriber).not.toHaveBeenCalled();
   const endpoint = relay.getEndpoint(SUBJECT)!;
-  expect(readdirSync(join(dataDir, 'mailboxes', endpoint.hash, 'new'))).toEqual([]);
+  expect(readdirSync(join(dataDir, 'mailboxes', endpoint.subject, 'new'))).toEqual([]);
   // No buffered failed publish can be replayed into a later subscriber.
   const later = vi.fn();
   relay.subscribe(SUBJECT, later);

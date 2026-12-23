@@ -255,6 +255,7 @@
   "operator.update_agent_execution tier=destructive area=agents audience=- mcp=in-session,external",
   "page.get tier=observe area=pages audience=- mcp=in-session,external",
   "page.list tier=observe area=pages audience=- mcp=in-session,external",
+  "page.list_add tier=act area=pages audience=- mcp=in-session",
   "page.new_password tier=act area=pages audience=- mcp=in-session",
   "page.opens tier=observe area=pages audience=person mcp=-",
   "page.preview tier=observe area=pages audience=- mcp=in-session,external",

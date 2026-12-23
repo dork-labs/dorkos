@@ -430,7 +430,7 @@ describe('concurrent safety', () => {
 // ---------------------------------------------------------------------------
 
 describe('MaildirStore — endpoint hash containment', () => {
-  // Every shape a real endpoint hash takes: EndpointRegistry sets `hash: subject`
+  // Every shape a real endpoint hash takes: EndpointRegistry uses the subject
   // verbatim, RelayPublisher uses the synthetic '*', and adapter delivery uses
   // `adapter:<subject>`. All of them must keep working.
   const LEGITIMATE_HASHES = [
