@@ -18,7 +18,7 @@ import { tryGetRoomRepoService } from '../index.js';
 import { refuseOutsideSubCall, requireSeatRoomMember, seatRooms } from './seat-room-caller.js';
 
 /** The internal capability's id. */
-export const READ_ROOM_CANVAS_FOLDERS = 'rooms.read_canvas_folders';
+const READ_ROOM_CANVAS_FOLDERS = 'rooms.read_canvas_folders';
 
 /** What the read answers: the room's shared `repo/` folder, or `null` when it has none. */
 export interface RoomCanvasFolders {

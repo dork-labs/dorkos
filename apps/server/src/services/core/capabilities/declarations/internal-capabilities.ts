@@ -14,7 +14,7 @@ import { TOOLS_PORT_INNER_TOOLS } from '@dorkos/shared/tools-port';
  * Every internal capability's id: the closed, frozen list in `@dorkos/shared/tools-port`
  * (Security, §5.11), the same one the tools port's sub-call door may reach.
  */
-export const INTERNAL_CAPABILITY_IDS: readonly string[] = TOOLS_PORT_INNER_TOOLS;
+const INTERNAL_CAPABILITY_IDS: readonly string[] = TOOLS_PORT_INNER_TOOLS;
 
 /**
  * Whether a capability id is an internal one.

@@ -25,10 +25,10 @@ import { applyRoomCanvasCommandCapability } from './room-canvas-write-capability
 import { readRoomCanvasFoldersCapability } from './room-canvas-folders-capability.js';
 
 /** The internal capability's id. */
-export const READ_ROOM_CANVAS_STATE = 'rooms.read_room_canvas_state';
+const READ_ROOM_CANVAS_STATE = 'rooms.read_room_canvas_state';
 
 /** One document as `get_ui_state` lists it in a room. */
-export interface RoomStateDocument {
+interface RoomStateDocument {
   readonly id: string;
   readonly type: string;
   readonly title: string;
@@ -37,7 +37,7 @@ export interface RoomStateDocument {
 }
 
 /** What the inner read answers: the room's table, or that it could not be reached. */
-export type RoomCanvasStateRead =
+type RoomCanvasStateRead =
   | { readonly kind: 'unreachable' }
   | {
       readonly kind: 'state';

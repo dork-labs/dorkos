@@ -25,12 +25,12 @@ interface CallScope {
 const storage = new AsyncLocalStorage<CallScope>();
 
 /** The `links.causedBy` an inner call's rows carry. */
-export function callCause(callId: string): string {
+function callCause(callId: string): string {
   return `call:${callId}`;
 }
 
 /** The `links.refs` entry an outer call's rows carry once it made an inner call. */
-export function callReference(callId: string): string {
+function callReference(callId: string): string {
   return `dork:call:${callId}`;
 }
 

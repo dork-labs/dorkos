@@ -34,7 +34,7 @@ import type { RoomService } from '../room-service.js';
 import { refuseOutsideSubCall, seatRoomMembership, seatRooms } from './seat-room-caller.js';
 
 /** The internal capability's id. */
-export const APPLY_ROOM_CANVAS_COMMAND = 'rooms.apply_canvas_command';
+const APPLY_ROOM_CANVAS_COMMAND = 'rooms.apply_canvas_command';
 
 /**
  * What a session with no agent behind it is told when it targets a room: a

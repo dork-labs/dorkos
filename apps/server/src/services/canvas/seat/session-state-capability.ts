@@ -18,10 +18,10 @@ import {
 import { frontOfViewIds, peekCanvasService, sessionScope } from '../index.js';
 
 /** The internal capability's id. */
-export const READ_SESSION_STATE = 'canvas.read_session_state';
+const READ_SESSION_STATE = 'canvas.read_session_state';
 
 /** One document as `get_ui_state` lists it. */
-export interface SessionStateDocument {
+interface SessionStateDocument {
   readonly id: string;
   readonly type: string;
   readonly title: string;

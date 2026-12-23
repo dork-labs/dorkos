@@ -11,11 +11,7 @@ import { auditEvents, eq, turnRuns, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { ToolsPortContext, ToolsPortOutcome } from '@dorkos/shared/tools-port';
 import { AuditLog } from '../../record/audit/audit-log.js';
-import {
-  callCause,
-  callReference,
-  runInToolCallScope,
-} from '../../record/audit/call-links/tool-call-scope.js';
+import { runInToolCallScope } from '../../record/audit/index.js';
 import { RunStore } from '../../runs/run-store.js';
 import { createToolsPort, type InProcessCaller, type ToolSource } from '../index.js';
 
@@ -187,10 +183,10 @@ describe('a tool’s inner calls', () => {
     expect(outerRows).toHaveLength(1);
     expect(outerRows[0]!.tool).toBe(OUTER);
     const outerRef = outerRows[0]!.links.refs?.[0];
-    expect(outerRef).toMatch(/^dork:call:/);
+    // The wire formats the audit trail writes: `dork:call:<id>` on the outer call, `call:<id>` inner.
+    expect(outerRef).toMatch(/^dork:call:[0-9A-Z]{26}$/);
     const callId = outerRef!.slice('dork:call:'.length);
-    expect(innerRow!.links.causedBy).toBe(callCause(callId));
-    expect(outerRef).toBe(callReference(callId));
+    expect(innerRow!.links.causedBy).toBe(`call:${callId}`);
   });
 
   it('leaves the links of a call that made no inner call as they were', async () => {

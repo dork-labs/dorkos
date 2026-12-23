@@ -37,7 +37,7 @@ export interface SourceCallDoor {
 }
 
 /** One call's place in the audit trail. */
-export interface ToolCallScopeFacts {
+interface ToolCallScopeFacts {
   /** This call's id, minted before it runs. */
   readonly callId: string;
   /** The outer call's id, for an inner call. */

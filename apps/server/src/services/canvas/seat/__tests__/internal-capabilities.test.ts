@@ -5,7 +5,9 @@
  * port's sub-call door.
  */
 import { describe, expect, it } from 'vitest';
-import { INTERNAL_CAPABILITY_IDS } from '../../../core/capabilities/declarations/internal-capabilities.js';
+// The frozen list where production reads it; the registry and the port both hold this one.
+import { TOOLS_PORT_INNER_TOOLS as INTERNAL_CAPABILITY_IDS } from '@dorkos/shared/tools-port';
+import { isInternalCapability } from '../../../core/capabilities/declarations/internal-capabilities.js';
 import { capabilitiesForMcpServer } from '../../../core/capabilities/mcp-projection.js';
 import { composeCapabilityRegistryForDocs } from '../../../core/self-description/dorkos-registry.js';
 import { SUB_CALL_TOOLS } from '../../../tools-port/index.js';
@@ -24,7 +26,11 @@ describe('internal capabilities', () => {
     ]);
     expect(Object.isFrozen(INTERNAL_CAPABILITY_IDS)).toBe(true);
     expect(SUB_CALL_TOOLS).toBe(INTERNAL_CAPABILITY_IDS);
-    for (const id of INTERNAL_CAPABILITY_IDS) expect(registry.get(id)).toBeDefined();
+    for (const id of INTERNAL_CAPABILITY_IDS) {
+      expect(registry.get(id)).toBeDefined();
+      expect(isInternalCapability(id)).toBe(true);
+    }
+    expect(isInternalCapability('ui.read_canvas_document')).toBe(false);
   });
 
   it('carry no surface, so no agent tool list, /mcp listing or catalog names them', () => {

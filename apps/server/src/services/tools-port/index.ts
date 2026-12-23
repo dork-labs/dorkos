@@ -66,13 +66,7 @@ export type {
 } from './types.js';
 export { ToolCallNotYours } from './types.js';
 export { runOfWireCall } from './run-of-wire-call.js';
-export {
-  SUB_CALL_TOOLS,
-  type ToolCallScope,
-  type ToolCallScopeFacts,
-  type ToolSubCall,
-  type SourceCallDoor,
-} from './sub-call.js';
+export { SUB_CALL_TOOLS, type SourceCallDoor } from './sub-call.js';
 
 /** What startup hands the port. */
 export interface ToolsPortDeps {

@@ -31,7 +31,7 @@ import {
 import { readSessionStateCapability } from './session-state-capability.js';
 
 /** The internal capability's id. */
-export const READ_SESSION_DOCUMENT = 'canvas.read_session_document';
+const READ_SESSION_DOCUMENT = 'canvas.read_session_document';
 
 /** The tool the read mark names: the outer tool the agent called. */
 const OUTER_TOOL = 'ui.read_canvas_document';
@@ -41,7 +41,7 @@ const OUTER_TOOL = 'ui.read_canvas_document';
  * `file` is set for a file document; `tree` is the folder its file or page
  * resolves in, when the row records one.
  */
-export type SessionDocumentRead =
+type SessionDocumentRead =
   | { readonly kind: 'no-canvas' }
   | { readonly kind: 'missing' }
   | {
