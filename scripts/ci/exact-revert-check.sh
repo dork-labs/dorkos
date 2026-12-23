@@ -3,6 +3,10 @@
 # a commit already on main, and nothing else?
 #
 #   scripts/ci/exact-revert-check.sh <pr-number> <head-sha>
+#   scripts/ci/exact-revert-check.sh <pr-number> <head-sha> <merge-sha>
+#
+# With <merge-sha> (scripts/release-gate.sh, rule 4): the same question about a
+# PR that has merged, asked again of the commit the merge queue put on main.
 #
 # Why: auto-revert (.github/workflows/ci-auto-revert.yml, scripts/auto-revert.sh
 # `revert`) opens `auto-revert/<first 12 of sha>` with one commit made by
@@ -33,9 +37,19 @@
 #      exactly H's tree. Any extra file, any extra edit, fails here; a second
 #      commit fails rule 1.
 #
-# Output and exit codes (pr-gates-check.sh reads them):
-#   0  prints `exact-revert <S> pr=<merged PR> head=<head-sha>` and nothing else
-#      on stdout;
+# With <merge-sha> M, rule 1 asks instead that the PR has merged (closed, with
+# merged_at) and that M is its merge commit, and two more rules hold:
+#   6. M is on main, has exactly one parent M^, and S is in M^'s history.
+#   7. M is checked as H was: reverting S on M^ gives exactly M's tree, and M's
+#      change (git diff M^ M) is line for line the inverse of S's (git diff S
+#      S^), with no context lines, hunk positions and blob ids aside. So the
+#      commit on main is the precise inverse of the reverted merge, whatever
+#      the queue did between H and M; a title or a trailer proves nothing.
+#
+# Output and exit codes (pr-gates-check.sh and release-gate.sh read them):
+#   0  prints `exact-revert <S> pr=<merged PR> head=<head-sha>` (with
+#      <merge-sha>, then ` merge=<merge-sha>`) and nothing else on stdout. The
+#      merged PR is S's, the reverted one;
 #   1  not an exact revert: prints `not-exact-revert: <why>` on stdout, or
 #      nothing at all when the branch is not an auto-revert branch, so every
 #      other PR's pr-gates log stays as it was;
@@ -76,16 +90,19 @@ no() {
   exit 1
 }
 
-[ $# -eq 2 ] && [[ "$1" =~ ^[1-9][0-9]*$ ]] && [[ "$2" =~ ^[0-9a-f]{40}$ ]] ||
-  err "usage: exact-revert-check.sh <pr-number> <head-sha>"
+{ [ $# -eq 2 ] || { [ $# -eq 3 ] && [[ "$3" =~ ^[0-9a-f]{40}$ ]]; }; } &&
+  [[ "$1" =~ ^[1-9][0-9]*$ ]] && [[ "$2" =~ ^[0-9a-f]{40}$ ]] ||
+  err "usage: exact-revert-check.sh <pr-number> <head-sha> [<merge-sha>]"
 pr=$1
 want=$2
+merge=${3:-}
 [[ "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || err "unexpected REPO '$REPO'"
 
 # --- rule 1: the pull request itself ---
 pull=$("$GH" api "repos/$REPO/pulls/$pr" --jq '{state, commits, head: .head.sha, ref: .head.ref,
   headRepo: .head.repo.full_name, baseRepo: .base.repo.full_name, base: .base.ref,
-  login: .user.login, type: .user.type} | tojson') || err "could not read #$pr"
+  login: .user.login, type: .user.type, merged: (.merged_at != null), merge: .merge_commit_sha} | tojson') ||
+  err "could not read #$pr"
 field() { jq -r --arg k "$1" '.[$k] // "" | tostring' <<<"$pull" 2>/dev/null; }
 ref=$(field ref) || err "could not read #$pr"
 # Not an auto-revert branch: say nothing, the usual rule applies.
@@ -94,7 +111,12 @@ suffix=${BASH_REMATCH[1]}
 [ "$(field headRepo)" = "$REPO" ] && [ "$(field baseRepo)" = "$REPO" ] ||
   no "#$pr does not come from this repository"
 [ "$(field base)" = main ] || no "#$pr is not into main"
-[ "$(field state)" = open ] || no "#$pr is not open"
+if [ -z "$merge" ]; then
+  [ "$(field state)" = open ] || no "#$pr is not open"
+else
+  [ "$(field state)" = closed ] && [ "$(field merged)" = true ] || no "#$pr has not merged"
+  [ "$(field merge)" = "$merge" ] || no "#$pr's merge commit is not ${merge:0:10}"
+fi
 [ "$(field login)" = "$APP_LOGIN" ] && [ "$(field type)" = Bot ] ||
   no "#$pr was not opened by $APP_LOGIN"
 [ "$(field commits)" = 1 ] || no "#$pr has $(field commits) commits, not exactly one"
@@ -177,4 +199,43 @@ tree=$(head -n 1 "$w/merge")
 [ "$tree" = "$headtree" ] ||
   no "${want:0:10} is not exactly the revert of ${s:0:10} on ${p:0:10} (its tree differs)"
 
-echo "exact-revert $s pr=$merged head=$want"
+if [ -z "$merge" ]; then
+  echo "exact-revert $s pr=$merged head=$want"
+  exit 0
+fi
+
+# --- rule 6: the merge commit M on main, one parent, S in its history ---
+on "$merge" main || no "#$pr's merge commit ${merge:0:10} is not on main"
+fetch "$merge"
+parents_of "$merge" "$w/merge-parents"
+[ "$(count "$w/merge-parents")" = 1 ] || no "${merge:0:10} does not have exactly one parent"
+mp=$(cat "$w/merge-parents")
+on "$s" "$mp" || no "${s:0:10} is not in the history of ${mp:0:10}"
+fetch "$mp"
+
+# --- rule 7: M is exactly the revert of S on M^, and its change is S's inverse ---
+mtree=$(g rev-parse "$merge^{tree}" 2>/dev/null) || err "could not read ${merge:0:10}'s tree"
+g merge-tree --write-tree --no-messages --merge-base="$s" "$mp" "$sp" >"$w/merge-m" 2>"$w/merge.err"
+case $? in
+  0) ;;
+  1) no "reverting ${s:0:10} on ${mp:0:10} conflicts" ;;
+  *) err "could not revert ${s:0:10} on ${mp:0:10}: $(tail -n 1 "$w/merge.err")" ;;
+esac
+tree=$(head -n 1 "$w/merge-m")
+[[ "$tree" =~ ^[0-9a-f]{40}$ ]] || err "could not revert ${s:0:10} on ${mp:0:10}"
+[ "$tree" = "$mtree" ] ||
+  no "${merge:0:10} is not exactly the revert of ${s:0:10} on ${mp:0:10} (its tree differs)"
+# change <from> <to> <file>: the diff, no context, with each hunk's line numbers
+# and each file's blob ids dropped (they move as main moves; the lines may not).
+change() {
+  g diff --no-color --no-ext-diff --no-textconv --no-renames -U0 "$1" "$2" >"$3.raw" 2>"$w/diff.err" ||
+    err "could not diff ${1:0:10} and ${2:0:10}: $(tail -n 1 "$w/diff.err")"
+  sed -E -e '/^index [0-9a-f]+\.\.[0-9a-f]+( [0-7]+)?$/d' -e 's/^@@ -[0-9,]+ \+[0-9,]+ @@.*$/@@/' "$3.raw" >"$3" ||
+    err "could not read the diff of ${1:0:10} and ${2:0:10}"
+}
+change "$s" "$sp" "$w/inverse"
+change "$mp" "$merge" "$w/merged"
+cmp -s "$w/inverse" "$w/merged" ||
+  no "${merge:0:10}'s change is not line for line the inverse of ${s:0:10}'s"
+
+echo "exact-revert $s pr=$merged head=$want merge=$merge"

@@ -4,7 +4,7 @@
 # `workflow_dispatch`, for `action=cut` only. Sourced by
 # scripts/release/daily-release-cut.sh, never run on its own: it uses
 # scripts/daily-release.sh's settings and helpers (GH, NPM, REPO, PACKAGE,
-# SEMVER, SHA_RE, pin) and daily-release-previous.sh's npm_and_tags.
+# SEMVER, SHA_RE, pin_cut) and daily-release-previous.sh's npm_and_tags.
 #
 #   ACTION= REHEARSE= BAD_VERSION= IN_VERSION= IN_P= IN_CONFIRM= \
 #     scripts/daily-release.sh inputs
@@ -26,7 +26,8 @@
 #   reads them, npm_and_tags), and a major above the current major needs
 #   confirm=true.
 # `inputs-pin` (step "Pick the release point P") refuses unless the decision
-#   is CUT, asks release-gate.sh about p (`pin`) and prints `P <p>` only when
+#   is CUT, asks release-gate.sh about p (`pin_cut`, with the version the cut
+#   makes, never <previous>) and prints `P <p>` only when
 #   the gate can cut it (SHIP, or missing only QA's GO).
 #
 # Every refusal is one ::error line that never repeats an input, and exit 1.
@@ -107,7 +108,7 @@ check_cut() {
 pin_input() {
   local decision=$1 previous=$2 p=$3 answer
   [ "$decision" = CUT ] || input_refuse 'p applies only to a new cut; this run decided another step.'
-  answer=$(pin "$previous" "$p")
+  answer=$(pin_cut "$previous" "$p")
   [ "$answer" = "P $p" ] || input_refuse "release-gate.sh does not ship the commit p names: ${answer#NONE }"
   echo "$answer"
 }

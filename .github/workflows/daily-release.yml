@@ -373,6 +373,8 @@ jobs:
           PREVIOUS: ${{ steps.decide.outputs.previous }}
           DECISION: ${{ steps.decide.outputs.decision }}
           IN_P: ${{ inputs.p }}
+          # A dispatch's version is the cut's: the gate is asked with it (cut_answer).
+          IN_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
           if [ -n "$IN_P" ]; then
