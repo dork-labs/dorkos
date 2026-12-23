@@ -17,6 +17,7 @@ import type { RemoteComputerState } from '../../../remote-runs/remote-admission.
 import { RemoteLeases } from '../../../remote-runs/remote-lease.js';
 import { remoteRunOwner } from '../../../wire-receipts/remote-owner.js';
 import type { TurnEffect } from '../../effect-store.js';
+import { ChatComputerBindings } from '../../../remote-runs/chat-bindings.js';
 import { remoteHandTo } from '../start-remote.js';
 import type { StartTurnDeps } from '../start-turn.js';
 
@@ -32,11 +33,16 @@ const READY: RemoteComputerState = {
 
 let record: RunRecord;
 let close: () => void;
+let bindings: ChatComputerBindings;
+/** The chats whose runtime the hand-over recorded, as `session_metadata.runtime` would hold it. */
+let runtimes: Map<string, string>;
 
 beforeEach(() => {
   const db = createTestDb();
   close = () => db.$client.close();
   record = createRunRecord(db, { epoch: 'home-boot', ownerHolds: () => true });
+  bindings = new ChatComputerBindings(db);
+  runtimes = new Map();
 });
 afterEach(() => close());
 
@@ -52,6 +58,31 @@ function queuedRun(): TurnStartRequest {
     runId: run.id,
     attempt: 1,
     sessionId: run.sessionId,
+    agentId: AGENT,
+    content: 'Deploy the fix.',
+    origin: { kind: 'resume' },
+    wireOrigin: 'chat',
+    tier: 'owner',
+  };
+}
+
+/** A second queued run in a chat that already has one. */
+function queuedRunIn(sessionId: string): TurnStartRequest {
+  const run = record.store.create({
+    chatKey: sessionId,
+    status: 'queued',
+    openedBy: 'caller',
+    origin: null,
+  });
+  return { ...requestFor(run.id, run.sessionId) };
+}
+
+/** The request admission built for a run. */
+function requestFor(runId: string, sessionId: string): TurnStartRequest {
+  return {
+    runId,
+    attempt: 1,
+    sessionId,
     agentId: AGENT,
     content: 'Deploy the fix.',
     origin: { kind: 'resume' },
@@ -78,13 +109,27 @@ function faceAnswering(...answers: (RemoteStartOutcome | Error)[]) {
 }
 
 /** The handler's deps with a computer that is in `state` and answers with `face`. */
-function depsWith(face: RemoteComputerFace, state = READY, placedOn: string | null = 'c1') {
+function depsWith(
+  face: RemoteComputerFace,
+  state = READY,
+  placedOn: string | null = 'c1',
+  placedHost = HOST
+) {
   const leases = new RemoteLeases(() => 0);
   const deps = {
     runs: record.store,
     starts: record.starts,
     remote: {
-      placementOf: () => (placedOn ? { computerId: placedOn, hostId: HOST } : null),
+      placementOf: () => (placedOn ? { computerId: placedOn, hostId: placedHost } : null),
+      bindingOf: (sessionId: string) => bindings.get(sessionId),
+      boundHere: (sessionId: string) =>
+        runtimes.has(sessionId) && !runtimes.get(sessionId)!.startsWith('remote:'),
+      computerOfHost: (hostId: string) => (hostId === HOST ? 'c1' : 'c2'),
+      bindings,
+      bindRuntime: (sessionId: string, runtime: string) => {
+        if (!runtimes.has(sessionId)) runtimes.set(sessionId, runtime);
+      },
+      runtimeTypeOf: () => 'claude-code',
       stateOf: () => state,
       faceFor: () => face,
       startOf: (_run: unknown, request: TurnStartRequest) => ({
@@ -205,5 +250,51 @@ describe('remoteHandTo', () => {
     // An old saved wall-clock lease long past: still not this home's to end.
     record.store.annotate(run.id, { leaseUntil: 1 });
     expect(record.store.deadLiveRuns().map((dead) => dead.id)).not.toContain(run.id);
+  });
+});
+
+describe('the store and face picked by binding, then placement (W15)', () => {
+  const OTHER = 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH02';
+
+  it('binds the chat at starting, once, with its forwarding runtime', async () => {
+    const request = queuedRun();
+    await remoteHandTo(depsWith(faceAnswering(accepted).face).deps, EFFECT, CTX, request);
+    expect(bindings.get(request.sessionId)).toMatchObject({
+      hostId: HOST,
+      agentId: AGENT,
+      runtimeType: 'claude-code',
+    });
+    expect(runtimes.get(request.sessionId)).toBe('remote:01KJXYKJYW4N8QGQ5W4GB6YH01:claude-code');
+  });
+
+  it('keeps a bound chat on its computer: after the agent moves, its runs wait bound_elsewhere', async () => {
+    const first = queuedRun();
+    await remoteHandTo(depsWith(faceAnswering(accepted).face).deps, EFFECT, CTX, first);
+    const next = { ...queuedRunIn(first.sessionId) };
+    const { face, sent } = faceAnswering(accepted);
+    await remoteHandTo(depsWith(face, READY, 'c2', OTHER).deps, EFFECT, CTX, next);
+    expect(record.store.get(next.runId)).toMatchObject({
+      status: 'queued',
+      waitReason: 'bound_elsewhere',
+    });
+    expect(sent).toEqual([]);
+  });
+
+  it('keeps a chat that runs on this Mac here when its agent is placed on another computer', async () => {
+    const request = queuedRun();
+    runtimes.set(request.sessionId, 'claude-code');
+    const { face, sent } = faceAnswering(accepted);
+    await remoteHandTo(depsWith(face).deps, EFFECT, CTX, request);
+    expect(record.store.get(request.runId)?.waitReason).toBe('bound_elsewhere');
+    expect(sent).toEqual([]);
+  });
+
+  it('waits not ready when no runtime on that computer would run the agent', async () => {
+    const request = queuedRun();
+    const { deps } = depsWith(faceAnswering(accepted).face);
+    deps.remote!.runtimeTypeOf = () => null;
+    await remoteHandTo(deps, EFFECT, CTX, request);
+    expect(record.store.get(request.runId)?.waitReason).toBe('computer_not_ready');
+    expect(bindings.get(request.sessionId)).toBeUndefined();
   });
 });

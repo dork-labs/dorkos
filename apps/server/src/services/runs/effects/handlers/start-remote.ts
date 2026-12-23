@@ -34,25 +34,25 @@ import {
 import type { RemoteLeases } from '../../remote-runs/remote-lease.js';
 import { remoteHandOverStep, type RemoteHandOverStep } from '../../remote-runs/remote-outcome.js';
 import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
+import type { ChatComputerBindings } from '../../remote-runs/chat-bindings.js';
+import { remoteTargetOf, type RemoteTargetSources } from '../../remote-runs/remote-target.js';
+import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
+import { hostIdOfRef } from '@dorkos/shared/space-computers';
 import type { TurnEffect } from '../effect-store.js';
 import { retryDelayMs, type EffectAnswer, type EffectContext } from '../worker.js';
 import type { StartTurnDeps } from './start-turn.js';
 
-/** Where an agent is placed, as the home's own record says. */
-interface RemotePlacement {
-  /** The computer's channel id. */
-  readonly computerId: string;
-  /** Its record id, `dork:host:` and a ULID. */
-  readonly hostId: string;
-}
-
 /** What the handler needs to send a run to another computer. */
-export interface RemoteStartDeps {
+export interface RemoteStartDeps extends RemoteTargetSources {
+  /** The chats' bindings to other computers, written at `starting`. */
+  readonly bindings: Pick<ChatComputerBindings, 'bind'>;
   /**
-   * The computer the agent is placed on, or `null` when it runs here. Read
-   * from the home's own placement record, never from a computer's report.
+   * Record the chat's runtime as the computer's forwarding runtime
+   * (`session_metadata.runtime`), in the binding's transaction; first write wins.
    */
-  placementOf(agentId: string): RemotePlacement | null;
+  bindRuntime(sessionId: string, forwardingRuntime: string): void;
+  /** The runtime that would run the agent on that computer (its `agents.sync` answer), or `null`. */
+  runtimeTypeOf(computerId: string, agentId: string): string | null;
   /** The computer as the home knows it now. */
   stateOf(computerId: string): RemoteComputerState;
   /** The computer's face. */
@@ -64,8 +64,9 @@ export interface RemoteStartDeps {
 }
 
 /**
- * Hand a run to the computer its agent is placed on, or `null` when it is
- * placed on none (this Mac's face takes it, as today).
+ * Hand a run to the computer its chat is bound to, else its agent is placed
+ * on (`remote-target.ts`), or `null` when it runs here (this Mac's face takes
+ * it, as today).
  *
  * @param deps - The handler's deps, with `remote`.
  * @param effect - The `start_turn` effect.
@@ -79,28 +80,56 @@ export async function remoteHandTo(
   request: TurnStartRequest
 ): Promise<EffectAnswer | null> {
   const remote = deps.remote;
-  const placement =
-    remote && request.agentId !== undefined ? remote.placementOf(request.agentId) : null;
-  if (!remote || !placement) return null;
+  if (!remote) return null;
   const retry = (): EffectAnswer => ({
     kind: 'wait',
     retryAt: ctx.now() + retryDelayMs(effect.attempts),
   });
+  const waitFor = (reason: Parameters<StartTurnDeps['starts']['waiting']>[1]): EffectAnswer => {
+    deps.starts.waiting(request.runId, reason);
+    return retry();
+  };
+  const target = remoteTargetOf(remote, request.sessionId, request.agentId);
+  if (target.kind === 'here') return null;
+  if (target.kind === 'wait') return waitFor(target.wait);
+  const { placement, binding } = target;
 
   const state = remote.stateOf(placement.computerId);
   const wait = remoteComputerWait(state);
-  if (wait !== null || state.bootId === null) {
-    deps.starts.waiting(request.runId, wait ?? 'computer_away');
-    return retry();
+  if (wait !== null || state.bootId === null) return waitFor(wait ?? 'computer_away');
+  const runtimeType =
+    binding?.runtimeType ??
+    request.runtime ??
+    (request.agentId === undefined
+      ? null
+      : remote.runtimeTypeOf(placement.computerId, request.agentId));
+  // No runtime there would run the agent: the computer is not ready for it.
+  if (runtimeType === null || (!binding && request.agentId === undefined)) {
+    return waitFor('computer_not_ready');
   }
   const run = deps.runs.transaction(() => {
     const now = deps.runs.get(request.runId);
     if (now?.status !== 'queued') return null;
-    return deps.runs.move(now, 'starting', {
+    const moved = deps.runs.move(now, 'starting', {
       ownerEpoch: remoteRunOwner(placement.hostId, state.bootId!),
       leaseUntil: null,
       waitReason: null,
     });
+    // The chat's binding, written once, in the transaction that writes `starting` (§6.3).
+    if (!binding) {
+      remote.bindings.bind({
+        sessionId: request.sessionId,
+        hostId: placement.hostId,
+        agentId: request.agentId!,
+        runtimeType,
+        boundAt: deps.runs.stamp(),
+      });
+      remote.bindRuntime(
+        request.sessionId,
+        `${FORWARDING_RUNTIME_PREFIX}${hostIdOfRef(placement.hostId) ?? placement.hostId}:${runtimeType}`
+      );
+    }
+    return moved;
   });
   if (!run) return { kind: 'await' };
   remote.leases.lease(run.id);
