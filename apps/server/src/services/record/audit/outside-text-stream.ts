@@ -23,7 +23,7 @@
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { homeOf, resolveAgentHome, turnAgentOf } from '../../core/agent-identity/agent-home.js';
-import { markRunningTurnOutsider } from '../../core/turn-power/turn-levels.js';
+import { markRunningTurnRead } from '../../core/turn-power/mark-record/attachment-read-sources.js';
 import type { CallPlace } from '../../runtimes/shared/tools/outside-file-places.js';
 import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import {
@@ -53,7 +53,7 @@ const turnMarkers = new Map<string, (source: ReadMarkSource) => void>();
 export function markChatTurnOutsideText(sessionId: string, source: ReadMarkSource): void {
   const mark = turnMarkers.get(sessionId);
   if (mark) mark(source);
-  else markRunningTurnOutsider(sessionId, undefined, source);
+  else markRunningTurnRead(sessionId, undefined, source);
 }
 
 /** A turn's watcher: hand it each event, and end it when the turn's stream ends. */
@@ -121,9 +121,8 @@ export function outsideTextMarker(
   };
   const mark = (source: ReadMarkSource): void => {
     placeOf();
-    if (unplaced)
-      markRunningTurnOutsider(sessionId, unresolvedAgentPath, source, { mayTrust: false });
-    else markRunningTurnOutsider(sessionId, agentHome, source);
+    if (unplaced) markRunningTurnRead(sessionId, unresolvedAgentPath, source, { mayTrust: false });
+    else markRunningTurnRead(sessionId, agentHome, source);
   };
   turnMarkers.delete(sessionId);
   turnMarkers.set(sessionId, mark);

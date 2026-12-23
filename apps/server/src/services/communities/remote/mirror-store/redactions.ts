@@ -18,6 +18,7 @@ import {
   type Db,
 } from '@dorkos/db';
 import { CommunityEntrySchema, type CommunityRef } from '@dorkos/shared/community-adapter';
+import { editedWriterSources } from '@dorkos/shared/stored-mark-sources';
 import { rewriteRoomEntryNotifications } from '../../../notifications/room-entry-notifications.js';
 import type { AuthorRegistry } from '../../../rooms/author-registry.js';
 import { attachmentsToDrop } from './rows.js';
@@ -185,10 +186,18 @@ export function applyRedactionPage(
         keepMentions: boolean,
         renamedTo?: string
       ) => {
+        const before = tx
+          .select({ writerSources: roomEntries.writerSources })
+          .from(roomEntries)
+          .where(and(eq(roomEntries.roomId, localRoomId), eq(roomEntries.id, localEntryId)))
+          .get();
         const row = tx
           .update(roomEntries)
           .set({
             body: JSON.stringify({ text: item.entry.text }),
+            // The Community's text now, whoever changed it: the post's sources widen to an
+            // unknown one, never narrow (spec `fewer-asks` §8.2.1).
+            writerSources: editedWriterSources(before?.writerSources, undefined),
             // A local post's mentions are local author ids; a change only ever removes them.
             ...(keepMentions && item.entry.mentions.length
               ? {}

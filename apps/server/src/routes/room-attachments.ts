@@ -24,6 +24,7 @@ import {
   sanitizeAttachmentName,
   storedExtension,
 } from '../services/rooms/attachments/attachment-paths.js';
+import { attachmentContentHash } from '../services/rooms/attachments/attachment-row-store.js';
 import { sweepUnboundAttachments } from '../services/rooms/attachments/unbound-sweep.js';
 import { configManager } from '../services/core/config-manager.js';
 import type { ApiEnv } from '../http/api-chain.js';
@@ -141,6 +142,7 @@ router.post('/:id/attachments', (c) =>
           size: bytes.byteLength,
           preview: sniffed ? ('image' as const) : null,
           url,
+          contentSha256: attachmentContentHash(bytes),
         };
         rows.create(row, new Date().toISOString());
         stored.push({

@@ -14,7 +14,7 @@
  * @module services/runtimes/claude-code/tool-gate/outside-text-hook
  */
 import type { HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
-import { markRunningTurnOutsider } from '../../../core/turn-power/turn-levels.js';
+import { markRunningTurnRead } from '../../../core/turn-power/mark-record/attachment-read-sources.js';
 import {
   CLAUDE_CODE_OUTSIDE_TEXT_MATCHER,
   toolReadsOutsideText,
@@ -59,7 +59,7 @@ export function outsideTextHookMatcher(
         if (!reads) return {};
         try {
           const source = outsideTextSourceOf('claude-code', hookInput.tool_name, input, place.cwd);
-          markRunningTurnOutsider(sessionId(), agentPath ?? undefined, source);
+          markRunningTurnRead(sessionId(), agentPath ?? undefined, source);
           return {};
         } catch {
           return {

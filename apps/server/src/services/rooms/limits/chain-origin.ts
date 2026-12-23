@@ -8,13 +8,15 @@
  * agents on a `team` chain. One message from anybody else makes it `stranger`; one nobody can place
  * (an author with no record, a post nobody noted, a restart) makes it `unknown`. Both ask.
  *
- * A post's origin is kept here in memory and bounded, oldest first, like the chats' own.
+ * A post's origin is kept here in memory and bounded, oldest first, like the chats' own. Its
+ * sources live on its row (`writer_sources`), read through {@link setPostSourcesStore}.
  *
  * @module server/services/rooms/limits/chain-origin
  */
 import { strictestOrigin, type ChainOrigin } from '@dorkos/shared/turn-start-carries';
 import type { RoomMember } from '@dorkos/shared/room-schemas';
 import type { ReadMarkSource } from '@dorkos/shared/computer-records';
+import { parseWriterSources } from '@dorkos/shared/stored-mark-sources';
 import { authorOrigin, type AuthorRegistry } from '../author-registry.js';
 import { entriesHoldOutsideWords, type ReadEntry } from './turn-ceiling.js';
 
@@ -30,29 +32,48 @@ const MEMORY = 10_000;
 const posts = new Map<string, ChainOrigin>();
 
 /**
- * Each room post's sources: where the words of the verified chats that wrote it came from, taken
- * as it was written, so a read of the post can pass them on (spec `fewer-asks` §8.2.1).
+ * Each room post's sources, for a process with no database wired (tests): where the words of the
+ * verified chats that wrote it came from, so a read of the post can pass them on (spec `fewer-asks`
+ * §8.2.1). With a {@link PostSourcesStore} the row's `writer_sources` is the only answer, so an edit
+ * that rewrote the column is never hidden behind what was kept here.
  */
 const postSources = new Map<string, readonly ReadMarkSource[]>();
+
+/** Where a room post's stored writer sources are read from. */
+export interface PostSourcesStore {
+  /** The post's `writer_sources`, or `null` when it has none or there is no such post. */
+  read(roomId: string, entryId: string): string | null;
+}
+
+let postSourcesStore: PostSourcesStore | null = null;
+
+/**
+ * Read a post's writer sources from its row (`post-sources-store.ts`), set once at boot.
+ *
+ * @param next - The store, or `null` to read only what this process kept.
+ */
+export function setPostSourcesStore(next: PostSourcesStore | null): void {
+  postSourcesStore = next;
+}
 
 /**
  * Keep a room post's chain origin: the strictest of the verified chats that wrote it, the calling
  * chat first. With no calling chat, or for a stand-in DorkOS posted from a hand-off's draft
  * (another chat's words, which Security reads as `unknown`), nothing is kept and the post reads as
- * `unknown`. With `sourcesOf`, the post's sources are kept the same way: every writer chat's.
+ * `unknown`. With `sources`, the post's sources (as its row stores them) are kept the same way.
  *
  * @param entryId - The post's id.
  * @param writers - The verified chats that wrote it, the calling chat first.
  * @param standIn - Whether DorkOS posted it as a hand-off's stand-in.
  * @param originOf - The chats' own record (`chainOriginOf`).
- * @param sourcesOf - Where a chat's words came from (`chatReadSources`).
+ * @param sources - Where the writer chats' words came from, or `undefined` when nobody knows.
  */
 export function carryWriterChats(
   entryId: string,
   writers: readonly (string | null | undefined)[] | undefined,
   standIn: boolean,
   originOf: (sessionId: string) => ChainOrigin,
-  sourcesOf?: (sessionId: string) => readonly ReadMarkSource[]
+  sources?: readonly ReadMarkSource[]
 ): void {
   const caller = writers?.[0];
   if (!writers || standIn || typeof caller !== 'string' || caller === '') return;
@@ -60,21 +81,31 @@ export function carryWriterChats(
   posts.delete(entryId);
   posts.set(entryId, strictestOrigin(chats.map(originOf)));
   while (posts.size > MEMORY) posts.delete(posts.keys().next().value!);
-  if (!sourcesOf) return;
+  if (!sources) return;
   postSources.delete(entryId);
-  postSources.set(entryId, chats.flatMap(sourcesOf));
+  postSources.set(entryId, sources);
   while (postSources.size > MEMORY) postSources.delete(postSources.keys().next().value!);
 }
 
 /**
- * Where a room post's words came from, as its writer chats held them when it was written, or
- * `undefined` when none were kept: a post with no calling chat, a hand-off's stand-in, one from
- * before a restart, or the oldest forgotten. A reader counts that as an unknown source.
+ * Where a room post's words came from, as its writer chats held them when it was written (and as
+ * any edit since widened them), or `undefined` when nobody knows: a post with no calling chat, a
+ * hand-off's stand-in, a row from before the column, a stored value that does not read back, or,
+ * with no store, one this process did not keep. A reader counts that as an unknown source.
  *
  * @param entryId - The post's id.
+ * @param roomId - The post's room.
  */
-export function entrySourcesOf(entryId: string): readonly ReadMarkSource[] | undefined {
-  return postSources.get(entryId);
+export function entrySourcesOf(
+  entryId: string,
+  roomId: string
+): readonly ReadMarkSource[] | undefined {
+  if (!postSourcesStore) return postSources.get(entryId);
+  try {
+    return parseWriterSources(postSourcesStore.read(roomId, entryId));
+  } catch {
+    return undefined;
+  }
 }
 
 /**
