@@ -1027,10 +1027,8 @@ export class SessionTurnWindows {
     } catch (err) {
       // No trace of a turn that never began, and no waiter left parked on it. One whose process
       // died starting was closed by `onCrash`: re-holding it would replay its crash (DOR-4724).
-      if (this.current === record) {
-        this.current = undefined;
-        this.rehold(record.channel.takePending());
-      }
+      if (this.current === record) this.rehold(record.channel.takePending());
+      if (this.current === record) this.current = undefined;
       record.channel.end();
       record.markSettled();
       throw err;

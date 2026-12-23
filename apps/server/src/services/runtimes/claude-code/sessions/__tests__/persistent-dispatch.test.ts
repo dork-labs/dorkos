@@ -15,7 +15,6 @@ import { RuntimeRegistry } from '../../../../core/runtime-registry.js';
  * the thing under test IS the wiring. A test that drove the pump directly would
  * pass with `sendMessage` still hard-wired to `executeSdkQuery`.
  */
-import { renderContextEntry } from '../../messaging/context-builder.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import nodePath from 'node:path';
@@ -191,7 +190,7 @@ vi.mock('../../../../../config/constants.js', async (importOriginal) => {
 
 import { query } from '@anthropic-ai/claude-agent-sdk';
 import { buildClaudeAgentSdkPluginsArray } from '../../messaging/plugin-activation.js';
-import { buildSystemPromptAppend } from '../../messaging/context-builder.js';
+import { buildSystemPromptAppend, renderContextEntry } from '../../messaging/context-builder.js';
 import { AUTO_DOWNGRADE_STATUS } from '../../messaging/permission-mode-guard.js';
 import { TURN_NOT_STARTED_CODE } from '@dorkos/shared/constants';
 import { extensionSkillPluginRoots } from '../../../../core/skills-ledger/skill-plugin-roots.js';
