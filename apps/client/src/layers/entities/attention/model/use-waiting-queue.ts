@@ -19,6 +19,7 @@ import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import type { PendingApproval } from '@dorkos/shared/approval-schemas';
 import type { InteractionPendingEvent } from '@dorkos/shared/interaction-events';
 import type { Task } from '@dorkos/shared/types';
+import type { OwnerMadeAgent } from '@dorkos/shared/permissions';
 import type { SecurityUpdateNotice } from '@dorkos/shared/marketplace-schemas';
 import type { PendingExtensionApproval } from '@dorkos/shared/extension-approval-schemas';
 import type {
@@ -35,7 +36,11 @@ import { useLocalBrowserPersonState } from '@/layers/entities/local-browser';
 import { useUpdateNotices } from '@/layers/entities/marketplace';
 import { TASKS_KEY } from '@/layers/entities/tasks';
 import { useAdapterCatalog, useRelayEnabled } from '@/layers/entities/relay';
-import { isOwnerMadeQuestionOpen, useOwnerMade } from '@/layers/entities/permissions';
+import {
+  isOwnerMadeQuestionOpen,
+  ownerMadeMovedAgents,
+  useOwnerMade,
+} from '@/layers/entities/permissions';
 import {
   deriveWaitingItems,
   type PausedConnectionItem,
@@ -88,6 +93,11 @@ export interface WaitingQueueState {
   securityUpdates: readonly SecurityUpdateNotice[];
   /** The one-time "Which of these agents did you make?" question is open (spec `fewer-asks`). */
   ownerMadeQuestion: boolean;
+  /**
+   * Marked agents that moved, so their marks stopped counting, and that nobody
+   * has left as they are since. One waiting item, however many there are.
+   */
+  ownerMadeMoved: readonly OwnerMadeAgent[];
   /**
    * The same four queues, flattened to one id/kind per item — what an
    * agreement check against {@link deriveAttentionSignals} compares against.
@@ -211,6 +221,7 @@ export function useWaitingQueue(): WaitingQueueState {
   // Not one of the five reads: a failed read only hides the question.
   const { data: ownerMade } = useOwnerMade();
   const ownerMadeQuestion = isOwnerMadeQuestionOpen(ownerMade);
+  const ownerMadeMoved = useMemo(() => ownerMadeMovedAgents(ownerMade), [ownerMade]);
 
   const retryFailed = useCallback(() => {
     for (const queryKey of waitingQueryKeys()) {
@@ -237,6 +248,7 @@ export function useWaitingQueue(): WaitingQueueState {
         browserHandoffId,
         securityUpdates,
         ownerMadeQuestion,
+        ownerMadeMoved: ownerMadeMoved.length,
       }),
     [
       approvals,
@@ -249,6 +261,7 @@ export function useWaitingQueue(): WaitingQueueState {
       browserHandoffId,
       securityUpdates,
       ownerMadeQuestion,
+      ownerMadeMoved,
     ]
   );
 
@@ -264,6 +277,7 @@ export function useWaitingQueue(): WaitingQueueState {
     browserHandoffId,
     securityUpdates,
     ownerMadeQuestion,
+    ownerMadeMoved,
     items,
     isLoading:
       approvalsLoading ||

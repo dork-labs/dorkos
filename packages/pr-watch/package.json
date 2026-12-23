@@ -1,0 +1,22 @@
+{
+  "name": "@dorkos/pr-watch",
+  "version": "0.0.0",
+  "description": "Watch a GitHub pull request from any terminal, script or CI job and report each change once: merged, closed, checks failed or passed, a review, a comment. Needs nothing from DorkOS; DorkOS's PR Watcher mini app carries a copy of its core.",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "pr-watch": "./src/cli.ts"
+  },
+  "scripts": {
+    "sync": "node -e \"require('fs').copyFileSync('src/watch-core.ts','../../apps/server/src/core-extensions/pr-watcher/watch-core.ts')\"",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@dorkos/eslint-config": "workspace:*",
+    "@dorkos/typescript-config": "workspace:*",
+    "@types/node": "^24",
+    "vitest": "^4.1.10"
+  }
+}
