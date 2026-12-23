@@ -66,7 +66,7 @@ Security against strangers stays a stated brand position: localhost-first defaul
 
 ### Target Audience
 
-**Primary: the founder.** Semi-technical and T-shaped, with a strong vision and strong taste. Think of a YC founder. Builds a big or complex business mostly with agents. Persona: **Ikechi, The Founder** (`personas/the-ai-native-founder.md`).
+**Primary: the founder.** Semi-technical and T-shaped, with a strong vision and strong taste. Think of a YC founder. Builds a big or complex business mostly with agents. Persona: **Maren, The Founder** (`personas/the-ai-native-founder.md`).
 
 **Secondary: the developer.** Runs many agents across many projects. Persona: **Kai, The Autonomous Builder** (`personas/the-autonomous-builder.md`).
 
@@ -433,11 +433,11 @@ Want agents working while your laptop is closed? Keep DorkOS on a computer that 
 
 ## 15. A Founder's Team _(rewritten 2026-10-06)_
 
-What does "one founder, a whole company" look like? Here is the kind of team Ikechi runs. Every capability in this table is built today except where marked.
+What does "one founder, a whole company" look like? Here is the kind of team Maren runs. Every capability in this table is built today except where marked.
 
 | Who        | Kind                          | What they own                                                    |
 | ---------- | ----------------------------- | ---------------------------------------------------------------- |
-| **Ikechi** | Person (founder)              | Vision, product calls, the final word                            |
+| **Maren** | Person (founder)              | Vision, product calls, the final word                            |
 | **Ada**    | Person (cofounder, part time) | Sales calls, partnerships                                        |
 | **Forge**  | Agent                         | Builds and ships the app                                         |
 | **Inbox**  | Agent                         | Works the support inbox in Gmail, escalates in `#support`        |
@@ -445,9 +445,9 @@ What does "one founder, a whole company" look like? Here is the kind of team Ike
 | **Herald** | Agent                         | Drafts the weekly update and posts it in `#team`                 |
 | **Scout**  | Agent                         | Researches competitors and customers, posts findings in a thread |
 
-They all meet in `#team`, with channels and threads for each area. Ikechi talks to an agent in a direct chat when he wants the full working view, and in a channel when he only needs the result.
+They all meet in `#team`, with channels and threads for each area. Maren talks to an agent in a direct chat when he wants the full working view, and in a channel when he only needs the result.
 
-Today Ada is a person Ikechi works with outside DorkOS; more than one person on one server is **Roadmap**. The table becomes a single shared space when equal accounts ship (internal; never in public copy, Decision 20).
+Today Ada is a person Maren works with outside DorkOS; more than one person on one server is **Roadmap**. The table becomes a single shared space when equal accounts ship (internal; never in public copy, Decision 20).
 
 **Kai's version** (the developer, secondary) is the same idea pointed at code: ten agents across five projects, each on a schedule (tests at 2am, docs every six hours, errors every thirty minutes), reporting into rooms and to his phone. His agents need not share a vendor: one can run on Claude Code, another on Codex, another on a local model through OpenCode.
 
