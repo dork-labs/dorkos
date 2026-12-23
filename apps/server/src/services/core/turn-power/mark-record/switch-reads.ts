@@ -77,7 +77,9 @@ export function noteSwitchRead(
   agentPath: string | undefined,
   stop: LettingStop
 ): void {
-  const had = reads.get(sessionId);
+  // The saved row too, so an Off read after a restart can't overwrite a Record only one.
+  const saved = entryOf(sessionId);
+  const had = typeof saved === 'object' ? saved : undefined;
   if (had && (had.stop === 'record-only' || had.stop === stop)) return;
   const entry: SwitchRead = { stop, agent: had?.agent ?? agentKey(agentPath) };
   reads.set(sessionId, entry);

@@ -362,12 +362,22 @@ export function noteChainOriginAtStart(
   );
 }
 
-/** A start nothing about it can tie to a stranger: not resumed, steered, staged, bridged or a room's. */
+/**
+ * A start nothing about it can tie to a stranger: not resumed, steered, staged, a room's, or
+ * started from outside (a bridged message, a webhook, a message from outside), as
+ * `mark-record.ts` names stranger starts.
+ */
 function plainStart(opts: MessageOpts | undefined, staged: boolean | undefined): boolean {
   if (opts?.continuationHold === true || opts?.roomTurn !== undefined || staged === true) {
     return false;
   }
-  return opts?.turnStarter !== 'telegram' && opts?.turnStarter !== 'slack';
+  const starter = opts?.turnStarter;
+  return (
+    starter !== 'telegram' &&
+    starter !== 'slack' &&
+    starter !== 'webhook' &&
+    starter !== 'outside-message'
+  );
 }
 
 function noteKnownStart(sessionId: string, known: boolean): void {

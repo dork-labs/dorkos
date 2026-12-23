@@ -111,6 +111,15 @@ describe('a restart', () => {
     expect(keptGateHolds(chat, WREN)).toBe(true);
   });
 
+  it('keeps Record only when an Off read follows a restart in the same read record', async () => {
+    const chat = fresh();
+    noteSwitchRead(chat, WREN, 'record-only');
+    restart();
+    noteSwitchRead(chat, WREN, 'off');
+    restart();
+    expect(recordOnlyReadInTurn(chat)).toBe(true);
+  });
+
   it('forgets it once the read record ends, and stays clean after a restart', async () => {
     stop = 'off';
     const chat = fresh();
@@ -155,6 +164,8 @@ describe('a turn whose start this process can’t place', () => {
   it.each<[string, MessageOpts]>([
     ['a continuation', { continuationHold: true }],
     ['a bridged message', { turnStarter: 'telegram' }],
+    ['a webhook', { turnStarter: 'webhook' }],
+    ['a message from outside', { turnStarter: 'outside-message' }],
     [
       'staged words from another chat',
       {

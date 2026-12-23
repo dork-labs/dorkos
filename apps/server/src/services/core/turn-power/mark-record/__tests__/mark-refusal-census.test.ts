@@ -107,6 +107,7 @@ const NOT_GATES: Record<string, string> = {
   'startup/agent-tool-reach/session-start.ts': 'wiring: hands spin-off starts their checks',
   'startup/agent-tool-reach/core-tool-reach.ts': 'wiring: hands the core tools their checks',
   'startup/agent-tool-reach/builder-tool-reach.ts': 'wiring: hands create_extension its checks',
+  'routes/tasks-create-http.ts': 'a marked create waits for a person; nothing is refused',
   'routes/tasks-update-http.ts': 'a marked edit waits for a person; nothing is refused',
   'services/connectors/execution/managed-turn-marks.ts': 'maps marks for the managed contract',
   'services/publishing/page-access.ts': 'stamps the mark on a version’s provenance',

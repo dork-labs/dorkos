@@ -26,6 +26,8 @@ const KEPT_CHECK =
 const KEPT: Record<string, string> = {
   'routes/extension-secret-agent-gate.ts': 'extensions folder',
   'routes/relay-adapter-setting-routes.ts': 'setup',
+  'routes/tasks-create-http.ts': 'schedules (an agent creating one over HTTP)',
+  'routes/tasks-update-http.ts': 'schedules (an agent editing one over HTTP)',
   'startup/agent-tool-reach/task-tool-reach.ts': "other agents' schedules",
   'startup/steps/capability-wiring/turn-usage-wiring.ts': 'spending',
   'services/connectors/spending/spending-port.ts': 'spending',
