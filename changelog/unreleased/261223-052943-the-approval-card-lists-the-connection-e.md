@@ -14,6 +14,7 @@ covers:
   - 'fix(connectors): harden the program notification list (DOR-5311)'
   - 'fix(connectors): harden the audit trail for ended mini app routes (DOR-5311)'
   - 'fix(connections): harden mini app event delivery (DOR-5311)'
+  - "fix(db): put the mini app route table on the space side's list (DOR-5311)"
 ---
 
 ### Added
