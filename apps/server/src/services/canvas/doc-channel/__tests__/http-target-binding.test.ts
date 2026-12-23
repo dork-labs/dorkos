@@ -9,7 +9,7 @@ import {
 } from '../../../session/resolution/session-key-registry.js';
 import { randomUUID } from 'node:crypto';
 import { noopLogger } from '@dorkos/shared/logger';
-import { docChannelDomain } from '../../../core/self-description/dorkos-registry.js';
+import { docChannelDomain } from '../grant-capabilities.js';
 import { ConnectorRuntimePrincipalService } from '../../../connectors/principal/runtime-principal-service.js';
 import { createServerPrincipal } from '../../../connectors/principal/server-principal.js';
 import { composeDocChannelHttp } from './doc-channel-http.js';

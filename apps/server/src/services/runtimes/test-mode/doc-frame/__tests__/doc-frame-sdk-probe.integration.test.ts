@@ -14,7 +14,8 @@ import { noopLogger } from '@dorkos/shared/logger';
 import type { ServerPrincipalProof } from '../../../../core/connections-lease/index.js';
 import { composeRegistry } from '../../../../core/capabilities/index.js';
 import { setCanvasService, peekCanvasService } from '../../../../canvas/index.js';
-import { docChannelDomain, uiDomain } from '../../../../core/self-description/dorkos-registry.js';
+import { uiDomain } from '../../../../core/self-description/dorkos-registry.js';
+import { docChannelDomain } from '../../../../canvas/doc-channel/grant-capabilities.js';
 import {
   DOC_FIXTURE_AGENT_ID,
   runtimeDocMcpFixture,

@@ -118,8 +118,7 @@ import {
 } from '../runtime-doors/turn-control-capabilities.js';
 import { chatWindowDomain } from '../runtime-doors/chat-window-capabilities.js';
 import { filesDomain } from '../directory/file-capabilities.js';
-import { createDocChannelDownstreamCapabilities } from '../../canvas/doc-channel/downstream/capabilities.js';
-import { createDocChannelGrantCapabilities } from '../../canvas/doc-channel/grant-capabilities.js';
+import { docChannelDomain } from '../../canvas/doc-channel/grant-capabilities.js';
 import { browserSeatKitTools } from '../../session/browser-seat/ui-capabilities.js';
 import { capabilitiesDomain } from './capabilities-domain.js';
 import { agentInstructionsKitTool } from '../../runtimes/context-preview/instructions-capability.js';
@@ -189,15 +188,6 @@ export function createLocalBrowserDomain(service: LocalBrowserService): Capabili
 
 /** The browser seat's tools: home-only kit tools, out of `kit.call` until W15. */
 export const uiDomain = kitHomeDomain('ui', browserSeatKitTools);
-
-/** The canvas doc-channel capabilities, space-side; their ids share the `ui.` prefix. */
-export const docChannelDomain: CapabilityDomain = {
-  name: 'ui',
-  capabilities: [
-    ...createDocChannelGrantCapabilities(),
-    ...createDocChannelDownstreamCapabilities(),
-  ],
-};
 
 /** The workspace reads and the pin: home-only kit tools; the home filters the list's chats. */
 export const workspacesDomain = kitHomeDomain('workspaces', workspaceKitTools, (id) =>

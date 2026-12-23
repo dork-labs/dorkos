@@ -54,7 +54,8 @@ import {
 } from '../../operator/agent-tools/account-agent-capabilities.js';
 import { extensionBuilderToolsDomain } from '../../../extensions/builder-tools/builder-tool-capabilities.js';
 import { relayMessageAgentToolsDomain } from '../../../relay/agent-tools/relay-message-capabilities.js';
-import { docChannelDomain, uiDomain } from '../../self-description/dorkos-registry.js';
+import { uiDomain } from '../../self-description/dorkos-registry.js';
+import { docChannelDomain } from '../../../canvas/doc-channel/grant-capabilities.js';
 import { composeDorkOsCapabilityRegistry } from '../../self-description/dorkos-registry.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 import type { MarketplaceMcpDeps } from '../../../marketplace-mcp/marketplace-mcp-tools.js';

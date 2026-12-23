@@ -32,7 +32,8 @@ import { noopLogger } from '@dorkos/shared/logger';
 import type { PermissionModeId, StreamEvent } from '@dorkos/shared/types';
 import { composeRegistry } from '../../../../core/capabilities/index.js';
 import { peekCanvasService, setCanvasService } from '../../../../canvas/index.js';
-import { docChannelDomain, uiDomain } from '../../../../core/self-description/dorkos-registry.js';
+import { uiDomain } from '../../../../core/self-description/dorkos-registry.js';
+import { docChannelDomain } from '../../../../canvas/doc-channel/grant-capabilities.js';
 import {
   DOC_FIXTURE_AGENT_ID,
   runtimeDocMcpFixture,

@@ -32,7 +32,8 @@ import {
   resetLiveOutsiderTurns,
 } from '../../core/turn-power/live-outsider-turns.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
-import { docChannelDomain, uiDomain } from '../../core/self-description/dorkos-registry.js';
+import { uiDomain } from '../../core/self-description/dorkos-registry.js';
+import { docChannelDomain } from '../doc-channel/grant-capabilities.js';
 import { roomsDomain } from '../../rooms/room-capabilities.js';
 import { setRoomService } from '../../rooms/index.js';
 import {

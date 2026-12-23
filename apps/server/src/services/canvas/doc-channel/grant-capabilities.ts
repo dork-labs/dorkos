@@ -5,9 +5,11 @@ import {
   defineCapability,
   type CapabilityDefinition,
   type CapabilityDeps,
+  type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
 import { isServerPrincipal } from '../../connectors/principal/server-principal.js';
+import { createDocChannelDownstreamCapabilities } from './downstream/capabilities.js';
 import {
   DocRouteGrantError,
   DocRouteGrantRequestSchema,
@@ -141,3 +143,16 @@ export function createDocChannelGrantCapabilities(
     }),
   ];
 }
+
+/**
+ * The canvas doc-channel capabilities as their own domain, space-side: configure,
+ * approve and revoke a route; send and patch. Their ids share the `ui.` prefix
+ * with the browser seat's tools, so the domain is named `ui` too.
+ */
+export const docChannelDomain: CapabilityDomain = {
+  name: 'ui',
+  capabilities: [
+    ...createDocChannelGrantCapabilities(),
+    ...createDocChannelDownstreamCapabilities(),
+  ],
+};

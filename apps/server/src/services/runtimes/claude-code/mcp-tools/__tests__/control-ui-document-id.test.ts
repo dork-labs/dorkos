@@ -32,7 +32,8 @@ import { inSessionCapabilityTools } from '../../../../../startup/agent-tool-reac
 import { registerInSessionTools } from '../index.js';
 import { composeRegistry } from '../../../../core/capabilities/index.js';
 import { uiTurnFacts } from '../../../../session/index.js';
-import { docChannelDomain, uiDomain } from '../../../../core/self-description/dorkos-registry.js';
+import { uiDomain } from '../../../../core/self-description/dorkos-registry.js';
+import { docChannelDomain } from '../../../../canvas/doc-channel/grant-capabilities.js';
 import { setRoomService } from '../../../../rooms/index.js';
 import {
   agentLookupFor,

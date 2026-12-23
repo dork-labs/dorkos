@@ -37,7 +37,8 @@ import {
   sessionScope,
   setCanvasService,
 } from '../../canvas/index.js';
-import { docChannelDomain, uiDomain } from '../self-description/dorkos-registry.js';
+import { uiDomain } from '../self-description/dorkos-registry.js';
+import { docChannelDomain } from '../../canvas/doc-channel/grant-capabilities.js';
 import { roomsDomain } from '../../rooms/room-capabilities.js';
 import { setRoomService } from '../../rooms/index.js';
 import {

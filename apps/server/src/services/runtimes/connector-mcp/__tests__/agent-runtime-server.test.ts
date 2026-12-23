@@ -22,7 +22,8 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { agentToolsTestServer } from './agent-tools-test-server.js';
 import { connectorDomain } from '../../../connectors/connector-capabilities.js';
 import { permissionsDomain } from '../../../core/permissions/permission-capabilities.js';
-import { docChannelDomain, uiDomain } from '../../../core/self-description/dorkos-registry.js';
+import { uiDomain } from '../../../core/self-description/dorkos-registry.js';
+import { docChannelDomain } from '../../../canvas/doc-channel/grant-capabilities.js';
 import { devtoolsCaptureStore } from '../../../session/devtools-capture-store.js';
 
 const principal = createServerPrincipal({

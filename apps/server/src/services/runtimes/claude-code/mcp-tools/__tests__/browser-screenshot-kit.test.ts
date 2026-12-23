@@ -13,7 +13,8 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { AGENT_COMPUTER_MAX_TOOL_OUTPUT_BYTES } from '@dorkos/shared/session-relay-agent-computer';
 import { composeRegistry } from '../../../../core/capabilities/index.js';
-import { docChannelDomain, uiDomain } from '../../../../core/self-description/dorkos-registry.js';
+import { uiDomain } from '../../../../core/self-description/dorkos-registry.js';
+import { docChannelDomain } from '../../../../canvas/doc-channel/grant-capabilities.js';
 import { createServerPrincipal } from '../../../../connectors/principal/server-principal.js';
 import { devtoolsCaptureStore } from '../../../../session/devtools-capture-store.js';
 import {

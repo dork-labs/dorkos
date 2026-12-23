@@ -3,7 +3,8 @@ import { describe, it, expect } from 'vitest';
 import type { DevtoolsConsoleEntry, DevtoolsNetworkEntry } from '@dorkos/shared/schemas';
 import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry } from '../../../core/capabilities/index.js';
-import { docChannelDomain, uiDomain } from '../../../core/self-description/dorkos-registry.js';
+import { uiDomain } from '../../../core/self-description/dorkos-registry.js';
+import { docChannelDomain } from '../../../canvas/doc-channel/grant-capabilities.js';
 import { DevtoolsCaptureStore } from '../../devtools-capture-store.js';
 import {
   SESSION_ID,

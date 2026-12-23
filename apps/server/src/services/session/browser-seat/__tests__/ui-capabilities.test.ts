@@ -41,7 +41,8 @@ import { noopLogger } from '@dorkos/shared/logger';
 import { READ_CONSOLE_INPUT, READ_NETWORK_INPUT } from '../devtools-reads.js';
 import { CLICK_INPUT } from '../driving-contract.js';
 import { composeRegistry } from '../../../core/capabilities/index.js';
-import { docChannelDomain, uiDomain } from '../../../core/self-description/dorkos-registry.js';
+import { uiDomain } from '../../../core/self-description/dorkos-registry.js';
+import { docChannelDomain } from '../../../canvas/doc-channel/grant-capabilities.js';
 
 /** Every `ui` verb: its tool name, its tier, and the arguments it takes. */
 const EXPECTED: Record<string, { tool: string; tier: string; args: string[] }> = {
