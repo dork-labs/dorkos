@@ -49,7 +49,7 @@ function boot(handlers: Pick<Handlers, 'beatOfChat' | 'appOf'> = {}): WakeHarnes
     computer: { registry: runtimeRegistry },
     record: {
       handlers: {
-        beatOfChat: (id) => new HeartbeatStore(harness.db).beatOfChat(id),
+        beatOfChat: (id) => new HeartbeatStore(harness.db).beatOfChat(id, runtimeRegistry),
         audit: (line) => void audited.push(line),
         ...handlers,
       },
@@ -170,12 +170,16 @@ describe('a fire for a watch a beat’s chat holds (§10.4 gap 4)', () => {
 
   // Security, O13 condition 1: kept only for the agent the beat records confirm asked for it.
   it.each([
-    ['nobody is named as asking for it', null],
-    ['another agent asked for it', 'agent-someone-else-demo'],
+    ['nobody is named as asking for it', null, false],
+    ['another agent asked for it', 'agent-someone-else-demo', false],
+    ['no beat record names a chat started as a beat', AGENT, true],
   ] as const)(
     'drops a fire and ends its watch, recorded with no message words, when %s',
-    async (_when, askedBy) => {
+    async (_when, askedBy, unrecorded) => {
       h = boot();
+      if (unrecorded) {
+        h.db.delete(heartbeatBeats).where(eq(heartbeatBeats.turnSessionId, h.sessionId)).run();
+      }
       const reg = register(h.sessionId, askedBy);
       const fired = await fireAndDeliver(reg.id, 'pr-123:merged');
 

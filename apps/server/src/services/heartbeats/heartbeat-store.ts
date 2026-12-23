@@ -17,6 +17,7 @@ import {
   type HeartbeatOutboxRow,
   type HeartbeatStateRow,
 } from '@dorkos/db';
+import { BEAT_KEPT_ORIGINS } from '@dorkos/shared/turn-port';
 import { REPORT_KEY_PREFIX } from './raises/raise-store.js';
 import { reserveBeatChat, type CheckFreshBeatChat } from './beat-birth.js';
 import type { BeatChat } from './beat-chat.js';
@@ -236,10 +237,16 @@ export class HeartbeatStore {
    * gap 4): a watcher's fire for a beat's chat is kept for the next tick, never
    * a wake. Read from `turn_session_id`, which follows a re-keyed chat and is
    * kept as long as the beat rows are, so yesterday's beat chat answers too.
+   * A chat started as a beat that no beat row names answers `unconfirmed`
+   * (Security, O13): whose beat it is can't be shown, so its fire is dropped.
    *
    * @param sessionId - The chat, by its canonical key.
+   * @param origins - Reads a chat's launch origin; absent, no chat is `unconfirmed`.
    */
-  beatOfChat(sessionId: string): { agentId: string; chatKeys: string[] } | undefined {
+  beatOfChat(
+    sessionId: string,
+    origins?: { getSessionLaunchOrigin(sessionId: string): string | null }
+  ): { agentId: string; chatKeys: string[] } | 'unconfirmed' | undefined {
     const row = this.db
       .select({ agentId: heartbeatBeats.agentId })
       .from(heartbeatBeats)
@@ -247,7 +254,9 @@ export class HeartbeatStore {
       .orderBy(desc(heartbeatBeats.startedAt))
       .limit(1)
       .get();
-    return row && { agentId: row.agentId, chatKeys: [...this.beatSessionIds(row.agentId)] };
+    if (row) return { agentId: row.agentId, chatKeys: [...this.beatSessionIds(row.agentId)] };
+    const origin = origins?.getSessionLaunchOrigin(sessionId);
+    return origin && BEAT_KEPT_ORIGINS.has(origin) ? 'unconfirmed' : undefined;
   }
 
   /**

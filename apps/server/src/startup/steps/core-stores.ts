@@ -291,7 +291,7 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       // A watcher's wake into a scheduled run's chat keeps its schedule's mode (one-wake §4.6, O14).
       scheduleCeilingOf: (sessionId) => scheduleCeilingOfChat(db, sessionId),
       // A watcher's fire for a beat's chat is kept for the beat's next tick (one-wake §10.4 gap 4).
-      beatOfChat: (sessionId) => beatChats.beatOfChat(sessionId),
+      beatOfChat: (sessionId) => beatChats.beatOfChat(sessionId, runtimeRegistry),
       // A watcher's notices name its app (one-wake §5.4, §6.5). Read at call time: apps load later.
       appNameOf: (extensionId) => refs.extensionManager?.get(extensionId)?.manifest.name,
       // The line in a chat says when a watch's app is off (one-wake §8.4).

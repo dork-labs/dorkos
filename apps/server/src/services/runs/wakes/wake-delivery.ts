@@ -60,9 +60,10 @@ export interface WatcherDeliveryDeps {
   /**
    * Whose beat a chat is, with every chat that agent's beats ran in, read from
    * the heartbeats domain, which startup hands in (§10.4 gap 4). Absent, or
-   * `undefined` for the chat, it is no beat's chat.
+   * `undefined` for the chat, it is no beat's chat; `unconfirmed` for a chat
+   * started as a beat that no beat record names.
    */
-  beatOfChat?: (sessionId: string) => BeatOfChat | undefined;
+  beatOfChat?: (sessionId: string) => BeatOfChat | 'unconfirmed' | undefined;
 }
 
 /**
@@ -150,7 +151,7 @@ export function deliverWatcherWake(
 function beatOf(
   deps: Pick<WatcherDeliveryDeps, 'beatOfChat'>,
   sessionId: string
-): BeatOfChat | 'unread' | undefined {
+): BeatOfChat | 'unconfirmed' | 'unread' | undefined {
   try {
     return deps.beatOfChat?.(sessionId);
   } catch (err) {
@@ -164,19 +165,20 @@ function beatOf(
 /**
  * Keep a fire whose watch a beat's chat holds, and settle its effect, in one
  * transaction. Only a watch the beat records confirm the beat's own agent
- * asked for is kept (Security, O13): one with no asker or another agent's is
- * dropped, its watch ended as a room's chat's is, and recorded.
+ * asked for is kept (Security, O13): one with no asker, another agent's, or
+ * one in a beat's chat no beat record names, is dropped, its watch ended as a
+ * room's chat's is, and recorded.
  */
 function keepForBeat(
   deps: Pick<WatcherDeliveryDeps, 'wakes' | 'runs'>,
-  beat: BeatOfChat,
+  beat: BeatOfChat | 'unconfirmed',
   fireId: string,
   registration: { id: string; sessionId: string; askedByAgentId: string | null },
   ctx: EffectContext
 ): void {
   const asker = registration.askedByAgentId;
   deps.runs.transaction(() => {
-    if (asker === null || asker !== beat.agentId) {
+    if (beat === 'unconfirmed' || asker === null || asker !== beat.agentId) {
       deps.wakes.refuseFireForBeat(fireId, registration.id);
       ctx.markDone({ dropped: 'not_this_beats_agent' });
       return;
