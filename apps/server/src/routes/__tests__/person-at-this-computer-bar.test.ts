@@ -242,6 +242,22 @@ describe('who it refuses: the same on the REST path, on /invoke and on the hand 
     expect(await threeDoors(caller)).toEqual([refusal, refusal, refusal]);
   });
 
+  // Another site's page, or a null Origin, is not at this computer: the shared decision says so
+  // on every door (Security condition 3), as the hand route always did.
+  it.each([
+    ['another site', 'https://elsewhere.example'],
+    ['a null origin', 'null'],
+  ])('an Origin from %s, the owner’s cookie', async (_n, origin) => {
+    configManager.set('auth', { enabled: true });
+    ownerExists(true);
+    user = OWNER;
+    expect(await threeDoors({ headers: { Origin: origin } })).toEqual([
+      NOT_HERE,
+      NOT_HERE,
+      NOT_HERE,
+    ]);
+  });
+
   it('a hub, the owner’s cookie', async () => {
     mutable.DORKOS_SERVER_ROLE = 'hub';
     configManager.set('auth', { enabled: true });
