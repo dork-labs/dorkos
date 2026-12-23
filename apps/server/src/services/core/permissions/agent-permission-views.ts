@@ -29,6 +29,7 @@ import {
   PermissionHistoryQuerySchema,
   PermissionsResponseSchema,
   PermissionHistoryResponseSchema,
+  STRANGER_TURNS_WORD,
   type AgentLevelResponse,
 } from '@dorkos/shared/permissions';
 import {
@@ -233,7 +234,7 @@ const viewOutsideTextCapability = defineCapability({
   description:
     'What a read of text DorkOS can’t vouch for does to an agent’s turn, for everyone: Ask ' +
     'first (it is held), Flag only or Don’t ask (recorded, nothing held). Counts the agents ' +
-    'set differently. Turns a stranger starts always ask.',
+    `set differently. ${STRANGER_TURNS_WORD} always ask first.`,
   tier: 'observe',
   area: null,
   areaNote: READ_NOTE,

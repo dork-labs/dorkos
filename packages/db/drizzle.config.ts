@@ -33,6 +33,7 @@ export default defineConfig({
     './src/schema/session/session-native-bindings.ts',
     './src/schema/session/session-touches.ts',
     './src/schema/session/session-outside-words.ts',
+    './src/schema/session/session-switch-reads.ts',
     './src/schema/session/session-own-room.ts',
     './src/schema/session/turn-context.ts',
     './src/schema/session/chat-messages.ts',

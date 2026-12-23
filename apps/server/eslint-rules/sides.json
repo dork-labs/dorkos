@@ -297,6 +297,7 @@
       "sessionOutsideWords",
       "sessionOwnRoom",
       "sessionStartedBy",
+      "sessionSwitchReads",
       "sessionTouches",
       "spaceComputerAgents",
       "spaceComputers",
