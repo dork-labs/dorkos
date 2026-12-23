@@ -117,7 +117,7 @@ function namesARoom(capability: { id: string; input: z.ZodType }): boolean {
 describe('every way an agent’s words reach a room is held or left out on purpose', () => {
   const ids = composeCapabilityRegistryForDocs()
     .capabilities.filter(namesARoom)
-    .map((capability) => capability.id);
+    .map((capability): string => capability.id);
 
   beforeAll(() => {
     // The registered holds, with no rooms to read, so every room write is judged outside the team.
