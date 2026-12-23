@@ -39,7 +39,7 @@ import { createDb, databaseHoldsUserData, type Db } from '@dorkos/db';
 import { bootProgress } from '../boot-watch/boot-progress.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
 import type { ServerRefs } from '../server-refs.js';
-import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
+import { serverRolePolicy } from '../compose/role-policy.js';
 import { seedAccountSigninPolicy } from '../../services/runtimes/claude-code/accounts/seed-signin-policy.js';
 
 /** What {@link openConfigAndDatabase} reads from the startup steps before it. */
@@ -138,7 +138,7 @@ export async function openConfigAndDatabase(
   // setting is read live, so a toggle needs no restart. A hub runs no agents
   // and has no computer of its own to keep awake, and an agent computer is a
   // cloud machine nobody sits at, so it starts only on a person's own computer.
-  if (isPersonalComputer()) {
+  if (serverRolePolicy().isPersonalComputer) {
     keepAwakeService.start({
       readSettings: () => configManager.get('keepAwake'),
       onSettingsChange: (listener) => configManager.onChange((change) => listener(change.sections)),

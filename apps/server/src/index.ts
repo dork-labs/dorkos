@@ -101,8 +101,7 @@ import { mountLateRoutes } from './startup/steps/late-routes.js';
 import { composeCapabilities } from './startup/steps/capabilities.js';
 import { startAfterListen } from './startup/steps/after-listen.js';
 import { createServerRefs, type ServerRefs } from './startup/server-refs.js';
-import { currentServerRole } from './lib/server-role.js';
-import { isAgentComputer } from './services/core/server-role/role-checks.js';
+import { serverRolePolicy } from './startup/compose/role-policy.js';
 
 // The live tunnel manager, re-exported for the CLI that started this server.
 //
@@ -359,7 +358,7 @@ async function start() {
     host,
     exposureAllowed: canExpose(),
     allowInsecureBind: env.DORKOS_ALLOW_INSECURE_BIND,
-    hub: currentServerRole() === 'hub',
+    hub: serverRolePolicy().isHub,
   });
   if (!bindCheck.allowed) {
     logger.error(`[Auth] ${bindCheck.reason}`);
@@ -428,7 +427,8 @@ async function start() {
       registerRemoteListener(() => lanAccess.dropConnections());
       // Reconnect Cloud's command stream when the boot rule allows it (DOR-2086); opens nothing.
       // Never on an agent computer, which holds no DorkOS account link (DOR-2940).
-      if (!isAgentComputer()) managedRemoteCommands.boot(db, currentRemoteBootPlan(env));
+      if (!serverRolePolicy().isAgentComputer)
+        managedRemoteCommands.boot(db, currentRemoteBootPlan(env));
 
       // Fire-and-forget: record startup in the activity feed so the dashboard
       // shows when the server was last (re)started.
