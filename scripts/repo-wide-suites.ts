@@ -49,6 +49,8 @@ export const REPO_WIDE_SUITES = [
   '__tests__/check-cli.test.ts',
   // Reads apps/server/src/services, the side map and the computer wall's baseline (DOR-5158).
   '__tests__/check-computer-wall.test.ts',
+  // Walks apps/server/src from the computer side's roots and reads the closure's baseline (DOR-5158).
+  '__tests__/check-computer-closure.test.ts',
   '__tests__/check-design-tokens.test.ts',
   '__tests__/check-design-tokens-floors.test.ts',
   // Reads AGENTS.md, .claude/, .agents/, .dork/, contributing/ and meta/ (DOR-5645).
