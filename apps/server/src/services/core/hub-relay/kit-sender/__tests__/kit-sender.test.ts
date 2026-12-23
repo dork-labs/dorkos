@@ -28,7 +28,7 @@ const CALL: KitCallRequest = {
   sessionId: '5f0c1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b',
   tool: 'get_session_count',
   input: {},
-  callerFacts: { readableSessionIds: [] },
+  callerFacts: {},
 };
 
 const ANSWER: KitCallAnswer = { ok: true, output: { count: 2 } };
@@ -37,12 +37,16 @@ const ANSWER: KitCallAnswer = { ok: true, output: { count: 2 } };
 function computerKit() {
   let finish: (answer: KitCallAnswer) => void = () => undefined;
   let runs = 0;
-  const kit = new KitServer({
-    run: () => {
-      runs += 1;
-      return new Promise((resolve) => (finish = resolve));
+  const kit = new KitServer(
+    {
+      runs: () => true,
+      call: () => {
+        runs += 1;
+        return new Promise((resolve) => (finish = resolve));
+      },
     },
-  });
+    (name) => name
+  );
   return { kit, runs: () => runs, finish: (answer: KitCallAnswer) => finish(answer) };
 }
 

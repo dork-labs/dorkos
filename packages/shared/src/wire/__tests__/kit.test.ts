@@ -15,7 +15,7 @@ const CALL = {
   runId: '01KJXYKJYW4N8QGQ5W4GB6YR01',
   tool: 'diff_view',
   input: { path: 'src/index.ts' },
-  callerFacts: { readableSessionIds: ['5f0c1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b'] },
+  callerFacts: { agentName: 'Atlas' },
 };
 
 describe('KitCallRequestSchema', () => {

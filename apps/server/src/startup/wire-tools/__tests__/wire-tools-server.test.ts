@@ -44,6 +44,21 @@ import {
   setBackgroundCalls,
 } from '../../agent-tool-reach/background-call-reads.js';
 import { createWireToolsServer } from '../wire-tools-server.js';
+import { kitDomain } from '../../../services/core/capabilities/kit/kit-capabilities.js';
+import {
+  KitImageResult,
+  createInProcessKitRunner,
+  defineKitTool,
+  type KitRunner,
+} from '../../../services/core/capability-kit/capability-kit.js';
+import { KitServer } from '../../../services/core/session-relay/wire-clients/kit-server.js';
+import {
+  sendKitCall,
+  type KitCallChannel,
+} from '../../../services/core/hub-relay/kit-sender/kit-sender.js';
+import { RELAY_COMPUTER_OFFLINE } from '../../../services/core/hub-relay/relay-call-errors.js';
+import { AGENT_COMPUTER_MAX_TOOL_OUTPUT_BYTES } from '@dorkos/shared/session-relay-agent-computer';
+import type { KitCallRequest } from '@dorkos/shared/wire/kit';
 
 const OWNER = 'acct_made_up_owner';
 const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
@@ -241,5 +256,93 @@ describe('a tools call from an agent computer', () => {
     const withKit = await names(['kit.call']);
     expect(withKit).toContain('probe_read');
     expect(await names([])).toEqual(withKit.filter((name) => name !== 'probe_read'));
+  });
+
+  it('sends a computer-side kit tool back as kit.call: it runs there once across a drop, and its picture stays inside the bound (D10, O6)', async () => {
+    let computerRuns = 0;
+    const snap = defineKitTool({
+      id: 'snap.take',
+      title: 'Take a snapshot',
+      description: 'Takes a snapshot on the computer.',
+      tier: 'observe',
+      area: null,
+      input: z.object({}),
+      output: z.object({ taken: z.boolean() }),
+      surfaces: { mcp: { toolName: 'snap_take', servers: ['in-session'] } },
+      run: async () => {
+        computerRuns += 1;
+        return new KitImageResult({ mimeType: 'image/png', data: 'iVBORw0KGgo=' }, { taken: true });
+      },
+    });
+    // The computer's side: its own kit runner behind its kit server.
+    const kit = new KitServer(createInProcessKitRunner([snap], { logger: noopLogger }), (name) =>
+      name === 'snap_take' ? 'snap.take' : undefined
+    );
+    // The home's in-process runner, which a forwarded call must never reach.
+    const home: KitRunner = {
+      runs: () => true,
+      call: async () => {
+        ran.push('home:snap');
+        return { ok: true, output: { taken: false } };
+      },
+    };
+    const kitRegistry = composeRegistry([kitDomain('snap', [snap], home)], { logger: noopLogger });
+    // The first connection drops once the call is sent; the same boot comes back.
+    const sent: KitCallRequest[] = [];
+    const listeners = new Set<(channel: KitCallChannel) => void>();
+    const channel = (drops: boolean): KitCallChannel => ({
+      computerId: 'box-made-up',
+      bootId: BOOT,
+      kitCall: (request) => {
+        sent.push(request);
+        const outcome = kit.outcomeOf(request);
+        if (!drops) return outcome.then((body) => ({ ok: true, body }));
+        setTimeout(() => [...listeners].forEach((listener) => listener(channel(false))), 0);
+        return Promise.resolve({ ok: false, error: RELAY_COMPUTER_OFFLINE });
+      },
+    });
+    const first = channel(true);
+    const wire = createWireToolsServer({
+      db,
+      registry: () => kitRegistry,
+      meshCore: () => ({ listWithPaths: () => [{ id: AGENT, projectPath: AGENT_PATH }] }) as never,
+      approvals,
+      isKitTool: (name) => name === 'snap_take',
+      sendKitCall: (_hostId, request, signal) =>
+        sendKitCall(
+          {
+            connection: () => first,
+            onPromoted: (listener) => {
+              listeners.add(listener);
+              return () => listeners.delete(listener);
+            },
+            onDrop: () => () => undefined,
+          },
+          'box-made-up',
+          request,
+          signal
+        ),
+    });
+    const answer = await wire.serve(toolCall('snap_take', 'x'), new AbortController().signal, {
+      ...computer(),
+      agreed: ['kit.call', 'tools.call.images'],
+    });
+    expect(answer).toMatchObject({
+      ok: true,
+      images: [{ mimeType: 'image/png', data: 'iVBORw0KGgo=' }],
+    });
+    expect(JSON.stringify(answer).length).toBeLessThanOrEqual(AGENT_COMPUTER_MAX_TOOL_OUTPUT_BYTES);
+    // Sent twice with one callId, run once, on the computer only, with the home's facts.
+    expect(sent).toHaveLength(2);
+    expect(sent[1]!.callId).toBe(sent[0]!.callId);
+    expect(sent[0]).toMatchObject({
+      tool: 'snap_take',
+      agentId: AGENT,
+      sessionId: CHAT,
+      runId,
+      callerFacts: { agentPath: AGENT_PATH, agentName: 'Prober' },
+    });
+    expect(computerRuns).toBe(1);
+    expect(ran).toEqual([]);
   });
 });

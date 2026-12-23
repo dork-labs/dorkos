@@ -8,7 +8,10 @@
  */
 import type { MeshCore } from '@dorkos/mesh';
 import { logger } from '../../../lib/logger.js';
-import { createInProcessKitRunner } from '../../../services/core/capability-kit/capability-kit.js';
+import {
+  createInProcessKitRunner,
+  type KitRunner,
+} from '../../../services/core/capability-kit/capability-kit.js';
 import type { CapabilityDeps } from '../../../services/core/capabilities/capability-definition.js';
 import { runtimeRegistry } from '../../../services/core/runtime-registry.js';
 import { AgentCompactionService } from '../../../services/session/agent-compaction/agent-compaction-service.js';
@@ -30,8 +33,11 @@ export const COMPUTER_KIT_TOOLS = [
   accountProbeKitTool,
 ] as const;
 
-const COMPUTER_KIT_TOOL_NAMES: ReadonlySet<string> = new Set(
-  COMPUTER_KIT_TOOLS.flatMap((tool) => (tool.surfaces.mcp ? [tool.surfaces.mcp.toolName] : []))
+/** Each computer-side kit tool's id, by its MCP name. */
+const COMPUTER_KIT_TOOL_IDS: ReadonlyMap<string, string> = new Map(
+  COMPUTER_KIT_TOOLS.flatMap((tool) =>
+    tool.surfaces.mcp ? [[tool.surfaces.mcp.toolName, tool.id] as const] : []
+  )
 );
 
 /**
@@ -42,16 +48,28 @@ const COMPUTER_KIT_TOOL_NAMES: ReadonlySet<string> = new Set(
  * @param toolName - The tool's MCP name, e.g. `compact_my_session`.
  */
 export function isKitTool(toolName: string): boolean {
-  return COMPUTER_KIT_TOOL_NAMES.has(toolName);
+  return COMPUTER_KIT_TOOL_IDS.has(toolName);
 }
 
 /**
- * The capability bag's kit entry for this process.
+ * The computer-side kit tool a DorkOS tool's MCP name stands for, by its id;
+ * `undefined` for any other tool, a home-only kit tool included. The kit
+ * server reads it for a `kit.call` from the home (W13).
  *
- * @param meshCore - The agent registry, read per call.
+ * @param toolName - The tool's MCP name, e.g. `compact_my_session`.
  */
-export function kitDepsFor(meshCore: () => MeshCore | undefined): Pick<CapabilityDeps, 'kit'> {
-  const runner = createInProcessKitRunner(COMPUTER_KIT_TOOLS, {
+export function kitToolIdOf(toolName: string): string | undefined {
+  return COMPUTER_KIT_TOOL_IDS.get(toolName);
+}
+
+let computerRunner: KitRunner | undefined;
+
+/**
+ * This process's kit runner over its own services, made on first use: the
+ * one the home's in-process kit calls and the kit server's `kit.call`s share.
+ */
+export function computerKitRunner(): KitRunner {
+  computerRunner ??= createInProcessKitRunner(COMPUTER_KIT_TOOLS, {
     logger,
     chatCountDeps: chatInventoryOf(() => runtimeRegistry),
     sessionCompactionDeps: {
@@ -60,5 +78,15 @@ export function kitDepsFor(meshCore: () => MeshCore | undefined): Pick<Capabilit
       }),
     },
   });
+  return computerRunner;
+}
+
+/**
+ * The capability bag's kit entry for this process.
+ *
+ * @param meshCore - The agent registry, read per call.
+ */
+export function kitDepsFor(meshCore: () => MeshCore | undefined): Pick<CapabilityDeps, 'kit'> {
+  const runner = computerKitRunner();
   return { kit: { runner, agentIdForPath: (agentPath) => meshCore()?.getByPath(agentPath)?.id } };
 }

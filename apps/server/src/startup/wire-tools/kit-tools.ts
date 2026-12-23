@@ -5,15 +5,16 @@
  * agree `kit.call` is listed none of them. A tool it is listed is one it can
  * call.
  *
- * Still to come, with step 6's C15 kit: a `tools.call` that names a kit tool
- * is gated here and then sent to the computer as `kit.call`
- * (`hub-relay/kit-sender/kit-sender.ts`, `sendKitCall`). It hooks into
- * `callTool` in `wire-tools-server.ts`, after the gate allows the call.
+ * Only the computer-side kit tools count (C15's `isKitTool`,
+ * `startup/steps/capability-wiring/kit-wiring.ts`); a home-only kit tool runs
+ * on the home and is listed as any other. A `tools.call` that names a kit tool
+ * is gated on the home and then sent to the computer as `kit.call`
+ * (`kit-forwarding.ts`).
  *
  * @module startup/wire-tools/kit-tools
  */
 
-/** Names a kit tool. Step 6's C15 kit supplies it; with none, no tool is a kit tool. */
+/** Names a computer-side kit tool, by its MCP name; with none, no tool is a kit tool. */
 export type IsKitTool = (name: string) => boolean;
 
 /**

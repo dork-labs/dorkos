@@ -41,7 +41,9 @@
  *
  * The computer tools kit's tools (step 6 §5.9) run on the computer through
  * `kit.call` (W13), so a computer that did not agree it is listed none of
- * them (`kit-tools.ts`).
+ * them (`kit-tools.ts`). A call to one is gated here as any other, and once
+ * the gate allows it, its kit call goes back to that computer as `kit.call`
+ * (`kit-forwarding.ts`); it never runs on the home.
  *
  * @module startup/wire-tools/wire-tools-server
  */
@@ -98,6 +100,8 @@ import { backgroundCalls } from '../agent-tool-reach/background-call-reads.js';
 import { registryToolSource } from '../agent-tool-reach/registry-tool-source.js';
 import { endHeldCall } from './held-call-ending.js';
 import { withoutKitTools, type IsKitTool } from './kit-tools.js';
+import { forwardingKitRunner, type SendKitCall } from './kit-forwarding.js';
+import { withKitRunnerFor } from '../../services/core/capabilities/kit/kit-runner-scope.js';
 
 /** What the server reads, live, at each call. */
 export interface WireToolsWiring {
@@ -112,8 +116,10 @@ export interface WireToolsWiring {
     ApprovalService,
     'awaitDecision' | 'getPending' | 'claimVerdictDelivery' | 'releaseVerdictDelivery'
   >;
-  /** Names a tool of the computer tools kit (C15); without it no tool is one. */
+  /** Names a computer-side tool of the computer tools kit (C15); without it no tool is one. */
   readonly isKitTool?: IsKitTool;
+  /** Sends a `kit.call` to the computer a kit tool's call came from (W13). */
+  readonly sendKitCall?: SendKitCall;
 }
 
 /** The computer a call came on, as the channel proved it. */
@@ -319,7 +325,16 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
     signal: AbortSignal,
     agreed: readonly string[]
   ): Promise<ToolsPortOutcome> {
-    const outcome = await port.call(contextOf(call), caller, call.tool, call.input, signal);
+    const run = () => port.call(contextOf(call), caller, call.tool, call.input, signal);
+    const send = wiring.sendKitCall;
+    const outcome =
+      send && wiring.isKitTool?.(call.tool) && agreed.includes('kit.call')
+        ? await withKitRunnerFor(
+            call.tool,
+            forwardingKitRunner(send, { ...call, hostId: caller.proof.hostId }),
+            run
+          )
+        : await run();
     if (!outcome.ok) {
       if (caller.proof.ownerLinked || outcome.code in TOOLS_PORT_REFUSALS) return outcome;
       logger.warn('[wire-tools] a tool failed for a computer someone else linked', {

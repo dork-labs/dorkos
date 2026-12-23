@@ -13,6 +13,7 @@
 import type { KitCallContext, KitCallerFacts, KitOutcome } from '@dorkos/shared/computer-kit';
 import type { KitRunner, KitToolDefinition } from '../../capability-kit/capability-kit.js';
 import { CapabilityToolError } from '../capability-definition.js';
+import { scopedKitRunnerFor } from './kit-runner-scope.js';
 import { CapabilityImageResult } from '../mcp-envelope.js';
 import type {
   CapabilityDefinition,
@@ -106,7 +107,8 @@ export function kitCapability(tool: KitToolDefinition, fallback?: KitRunner): Ca
     ...listing,
     invoke: async (deps, input, context) =>
       resultOf(
-        await runnerOf(deps, fallback).call(
+        // A wire call's scope sends a computer-side kit tool back to its computer (W13).
+        await (scopedKitRunnerFor(tool.surfaces.mcp?.toolName) ?? runnerOf(deps, fallback)).call(
           tool.id,
           input,
           kitCallContext(deps, context),

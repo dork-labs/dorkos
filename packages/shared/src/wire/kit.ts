@@ -4,7 +4,9 @@
  *
  * The tools of the computer tools kit are listed and gated on the home and run
  * on the computer. Once the home's gate allows a call, the home sends
- * `kit.call` with the call's agent, chat, run, tool, input and caller facts.
+ * `kit.call` with the call's agent, chat, run, tool, input and caller facts
+ * (C15's `KitCallerFactsSchema`, `computer-kit.ts`: the facts the home vouches
+ * for, the same ones a Mac's in-process kit call carries).
  * The computer answers with a `tools.call` answer ({@link KitCallAnswerSchema}),
  * images included. The home gives a call up with `cancel { id }`.
  *
@@ -24,6 +26,7 @@
  */
 import { z } from 'zod';
 import { jsonByteLength } from '../bounded-json.js';
+import { KitCallerFactsSchema } from '../computer-kit.js';
 import { AGENT_ID_PATTERN } from '../dork-ref.js';
 import {
   RelayAgentIdSchema,
@@ -39,23 +42,6 @@ import {
   boundedJsonValue,
 } from '../session-relay-agent-computer.js';
 
-/** Most chats one caller's facts may name. */
-export const KIT_MAX_READABLE_SESSIONS = 500;
-
-/**
- * The caller's facts a kit tool's handler reads in place of the home's readers:
- * which chats the caller may see (spec `computer-side-starts-alone` §5.9).
- *
- * A stand-in until step 6's C15 lands `KitCallerFactsSchema`
- * (`packages/shared/src/computer-kit.ts`); this one is replaced by it.
- */
-export const WireKitCallerFactsSchema = z.strictObject({
-  readableSessionIds: z.array(RelaySessionIdSchema).max(KIT_MAX_READABLE_SESSIONS),
-});
-
-/** See {@link WireKitCallerFactsSchema}. */
-export type WireKitCallerFacts = z.infer<typeof WireKitCallerFactsSchema>;
-
 /** One `kit.call`: the `tools.call` shape, plus its `callId`, `runId?` and caller facts. */
 export const KitCallRequestSchema = z
   .strictObject({
@@ -66,7 +52,7 @@ export const KitCallRequestSchema = z
     runId: z.string().regex(AGENT_ID_PATTERN).optional(),
     tool: ToolNameSchema,
     input: boundedJsonValue(AGENT_COMPUTER_MAX_TOOL_INPUT_BYTES),
-    callerFacts: WireKitCallerFactsSchema,
+    callerFacts: KitCallerFactsSchema,
   })
   .refine((body) => jsonByteLength(body) <= AGENT_COMPUTER_MAX_BODY_BYTES, {
     message: 'Too large to send in one frame',

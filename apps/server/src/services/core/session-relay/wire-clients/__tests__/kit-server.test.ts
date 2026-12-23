@@ -17,7 +17,8 @@ import {
   type KitCallRequest,
 } from '@dorkos/shared/wire/kit';
 import { HubFeatureLink } from '../hub-features.js';
-import { KIT_OUTCOME_KEEP_MS, KitServer, type KitCallRunner } from '../kit-server.js';
+import type { KitRunner } from '../../../capability-kit/capability-kit.js';
+import { KIT_OUTCOME_KEEP_MS, KitServer } from '../kit-server.js';
 
 const CALL: KitCallRequest = {
   op: 'kit.call',
@@ -27,7 +28,7 @@ const CALL: KitCallRequest = {
   runId: '01KJXYKJYW4N8QGQ5W4GB6YR01',
   tool: 'get_session_count',
   input: {},
-  callerFacts: { readableSessionIds: ['5f0c1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b'] },
+  callerFacts: { agentName: 'Atlas' },
 };
 
 const ANSWER: KitCallAnswer = { ok: true, output: { count: 3 } };
@@ -36,9 +37,10 @@ const ANSWER: KitCallAnswer = { ok: true, output: { count: 3 } };
 function gatedRunner() {
   const finishers: Array<(answer: KitCallAnswer) => void> = [];
   const signals: AbortSignal[] = [];
-  const runner: KitCallRunner = {
-    run: (_call, signal) => {
-      signals.push(signal);
+  const runner: KitRunner = {
+    runs: () => true,
+    call: (_toolId, _input, _context, signal) => {
+      signals.push(signal!);
       return new Promise((resolve) => finishers.push(resolve));
     },
   };
@@ -58,12 +60,15 @@ function connect(kit: KitServer | null, home = ['kit.call', 'call.cancel']) {
   return { link, sent, call };
 }
 
+/** The kit tool each call's name stands for. */
+const toolIdOf = (name: string) => (name === 'get_session_count' ? 'operator.count' : undefined);
+
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('kit.call on the computer', () => {
   it('joins a repeat sent on a new connection while the call runs, and runs the tool once', async () => {
     const gate = gatedRunner();
-    const kit = new KitServer(gate.runner);
+    const kit = new KitServer(gate.runner, toolIdOf);
     const first = connect(kit);
     expect(first.call('r1')).toEqual({ kind: 'handled' });
     // The connection drops after the call was sent; the home sends it again.
@@ -78,7 +83,7 @@ describe('kit.call on the computer', () => {
   it('answers a repeat after the call finished with the stored outcome, kept 10 minutes', async () => {
     const gate = gatedRunner();
     let now = 1_000;
-    const kit = new KitServer(gate.runner, { now: () => now });
+    const kit = new KitServer(gate.runner, toolIdOf, { now: () => now });
     connect(kit).call('r1');
     gate.finishers[0]!(ANSWER);
     await settle();
@@ -96,7 +101,7 @@ describe('kit.call on the computer', () => {
 
   it('aborts the run when the home gives the call up', () => {
     const gate = gatedRunner();
-    const { link, call } = connect(new KitServer(gate.runner));
+    const { link, call } = connect(new KitServer(gate.runner, toolIdOf));
     call('r1');
     expect(link.read(JSON.stringify({ type: 'cancel', id: 'r1' }))).toEqual({ kind: 'handled' });
     expect(gate.signals[0]!.aborted).toBe(true);
@@ -117,7 +122,9 @@ describe('kit.call on the computer', () => {
       [picture, picture],
       [huge, KIT_ANSWER_TOO_LARGE],
     ] as const) {
-      const { sent: frames, call } = connect(new KitServer({ run: async () => answer }));
+      const { sent: frames, call } = connect(
+        new KitServer({ runs: () => true, call: async () => answer }, toolIdOf)
+      );
       call('r1');
       await settle();
       expect(frames).toEqual([{ type: 'result', id: 'r1', ok: true, body: sent }]);
@@ -130,7 +137,7 @@ describe('kit.call on the computer', () => {
   it('refuses a kit.call that was not agreed, or with no kit here, and keeps the connection', () => {
     const gate = gatedRunner();
     for (const { kit, home } of [
-      { kit: new KitServer(gate.runner), home: ['call.cancel'] },
+      { kit: new KitServer(gate.runner, toolIdOf), home: ['call.cancel'] },
       { kit: null, home: ['kit.call', 'call.cancel'] },
     ]) {
       expect(connect(kit, home).call('r1')).toMatchObject({

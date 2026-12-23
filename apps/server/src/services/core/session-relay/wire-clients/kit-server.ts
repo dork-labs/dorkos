@@ -21,8 +21,12 @@
  * to answer (`kit-resend.ts` on the home): it gets `call_interrupted` and never
  * runs again.
  *
+ * The tool runs through the computer tools kit's {@link KitRunner} (C15), the
+ * same port a Mac's in-process kit call uses, with the same plain context.
+ *
  * @module services/core/session-relay/wire-clients/kit-server
  */
+import type { KitCallContext } from '@dorkos/shared/computer-kit';
 import type { RelayComputerFrame } from '@dorkos/shared/session-relay';
 import {
   KIT_ANSWER_TOO_LARGE,
@@ -31,23 +35,16 @@ import {
   type KitCallRequest,
   type KitCallRequestFrame,
 } from '@dorkos/shared/wire/kit';
+import type { KitRunner } from '../../capability-kit/capability-kit.js';
 
 /** How long a finished call's outcome is kept for a repeat. */
 export const KIT_OUTCOME_KEEP_MS = 10 * 60_000;
 
 /**
- * Runs one kit tool on this computer. A stand-in for step 6's C15 `KitRunner`
- * (`packages/shared/src/computer-kit.ts`), which replaces it.
+ * Names the kit tool a call's MCP name stands for (`compact_my_session` to
+ * `sessions.compact_my_session`), or `undefined` when it names none here.
  */
-export interface KitCallRunner {
-  /**
-   * Run the call's tool with its input, as its agent, in its chat.
-   *
-   * @param call - The call, as the home's gate allowed it.
-   * @param signal - Aborted when the home gives the call up.
-   */
-  run(call: KitCallRequest, signal: AbortSignal): Promise<KitCallAnswer>;
-}
+export type KitToolIdOf = (toolName: string) => string | undefined;
 
 /** What {@link KitServer} may be given beyond its runner. */
 export interface KitServerOptions {
@@ -79,6 +76,23 @@ const KIT_FAILED: KitCallAnswer = {
   message: 'That tool failed on this computer.',
 };
 
+/** A call that names no kit tool this computer runs. */
+const KIT_TOOL_NOT_FOUND: KitCallAnswer = {
+  ok: false,
+  code: 'tool_not_found',
+  message: 'No such kit tool here.',
+};
+
+/** The plain context the kit runner gets for one call. */
+function contextOf(call: KitCallRequest): KitCallContext {
+  return {
+    agentId: call.agentId,
+    sessionId: call.sessionId,
+    ...(call.runId !== undefined ? { runId: call.runId } : {}),
+    callerFacts: call.callerFacts,
+  };
+}
+
 /** Serves the home's kit calls on this computer, one run per `callId`. */
 export class KitServer {
   private readonly ledger = new Map<string, KitEntry>();
@@ -86,11 +100,13 @@ export class KitServer {
   /**
    * Start with an empty ledger: this process has run no kit call yet.
    *
-   * @param runner - Runs each kit tool.
+   * @param runner - Runs each kit tool: this computer's kit runner.
+   * @param toolIdOf - The kit tool a call's MCP name stands for.
    * @param options - See {@link KitServerOptions}.
    */
   constructor(
-    private readonly runner: KitCallRunner,
+    private readonly runner: KitRunner,
+    private readonly toolIdOf: KitToolIdOf,
     private readonly options: KitServerOptions = {}
   ) {}
 
@@ -133,7 +149,12 @@ export class KitServer {
     const known = this.ledger.get(call.callId);
     if (known) return known.outcome;
     const abort = new AbortController();
-    const outcome = this.runner.run(call, abort.signal).then(
+    const toolId = this.toolIdOf(call.tool);
+    const run =
+      toolId === undefined || !this.runner.runs(toolId)
+        ? Promise.resolve(KIT_TOOL_NOT_FOUND)
+        : this.runner.call(toolId, call.input, contextOf(call), abort.signal);
+    const outcome = run.then(
       (answer) => KitCallAnswerSchema.safeParse(answer).data ?? KIT_ANSWER_TOO_LARGE,
       () => KIT_FAILED
     );

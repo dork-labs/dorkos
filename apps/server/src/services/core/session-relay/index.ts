@@ -53,6 +53,8 @@ import type { LinkToHubResult } from './relay-link.js';
 import { currentServerRole } from '../../../lib/server-role.js';
 import { SessionRelayRequestServer } from './relay-request-server.js';
 import { rekeyWithHubOnce } from './dialer/relay-rekey.js';
+import { KitServer } from './wire-clients/kit-server.js';
+import type { KitRunner } from '../capability-kit/capability-kit.js';
 
 export type { SessionRelayWiring } from './live-deps.js';
 
@@ -263,6 +265,7 @@ export function createSessionRelayDialer(
     server: new SessionRelayRequestServer(liveRelayDeps(() => wiring)),
     reads: new AgentComputerReadServer(liveReadDeps()),
     agents: agentSyncServer(),
+    kit: sessionRelayKitServer(),
     onLinkState: (state) => sessionRelayPresence().update(state),
     onDevice: (device) => {
       sessionRelayDevices().seen(device);
@@ -278,6 +281,24 @@ export function createSessionRelayDialer(
     report: () => wiring?.report ?? null,
     connect,
   });
+}
+
+/** The kit runner the wiring handed over, read per call; none runs no tool. */
+const liveKitRunner: KitRunner = {
+  runs: (toolId) => wiring?.kit?.runner.runs(toolId) ?? false,
+  call: (toolId, input, context, signal) => {
+    const runner = wiring?.kit?.runner;
+    if (!runner) throw new Error('The computer tools kit is not wired yet.');
+    return runner.call(toolId, input, context, signal);
+  },
+};
+
+let kitServer: KitServer | null = null;
+
+/** This computer's kit server for the home's `kit.call`s (W13), made on first use. */
+function sessionRelayKitServer(): KitServer {
+  kitServer ??= new KitServer(liveKitRunner, (name) => wiring?.kit?.toolIdOf(name));
+  return kitServer;
 }
 
 let dialer: RelayDialer | null = null;
