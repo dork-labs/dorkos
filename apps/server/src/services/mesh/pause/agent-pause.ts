@@ -182,15 +182,12 @@ export interface AgentPauseServiceDeps {
    * turn code that reaches this service never imports the run record. Absent,
    * a pause asks the runtime alone, as it does before a run record is installed.
    */
-  turnStops?: PauseTurnStops;
-}
-
-/** The run record's stop writes a pause uses (`services/runs`). */
-export interface PauseTurnStops {
-  /** Write a stop request on a chat's live run. */
-  recordStopRequest: typeof recordStopRequest;
-  /** Stop a chat's live turn through the turn port, else at the fallback given. */
-  stopChatTurn: typeof stopChatTurn;
+  turnStops?: {
+    /** Write a stop request on a chat's live run. */
+    recordStopRequest: typeof recordStopRequest;
+    /** Stop a chat's live turn through the turn port, else at the fallback given. */
+    stopChatTurn: typeof stopChatTurn;
+  };
 }
 
 /** Trim a reason to what the log keeps, or drop an empty one. */
