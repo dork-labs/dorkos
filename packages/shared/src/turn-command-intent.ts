@@ -111,10 +111,11 @@ export function wordsWaitInComposer(start: {
 }
 
 /**
- * A start's words, for a path that launches only words. Until the computer
- * face runs a command intent (W9's next step), a start carrying one never
- * reaches such a path: the space face refuses it at `start()`. A throw here
- * is that rule broken, never a silent empty message.
+ * A start's words, for a path that launches only words. A start carrying a
+ * command intent never reaches such a path: the space face refuses one that
+ * names a room, a source or protection at `start()`, and the computer face
+ * runs every other on the intent's own launch. A throw here is that rule
+ * broken, never a silent empty message.
  *
  * @param start - A parsed start.
  * @throws When the start carries a command intent instead of words.

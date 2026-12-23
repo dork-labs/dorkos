@@ -184,7 +184,7 @@ async function handOver(
   const followed = await followMovedChat(deps, run);
   if (followed === 'refused') return { kind: 'done' };
   if (followed !== 'stay') return goAgainNow(effect, ctx);
-  const words = deps.port.wordsOf(run);
+  const words = deps.port.wordsOf(run) ?? deps.port.commandIntentOf(run.id);
   // A room turn's context is kept in this process with its words (T10).
   const context = start.success && start.data.room ? deps.port.roomContextOf(run.id) : undefined;
   if (
@@ -507,14 +507,14 @@ function waitFor(
  *
  * @param run - The run, `queued`.
  * @param origin - Its origin.
- * @param words - Its words.
+ * @param words - Its words, or the command intent it runs instead.
  * @param start - Its `start_turn` payload.
  * @param verdict - Admission's go.
  */
 export function requestOf(
   run: TurnRun,
   origin: NonNullable<TurnRun['origin']>,
-  words: string,
+  words: string | NonNullable<TurnStartRequest['commandIntent']>,
   start: StartPayload,
   verdict: Extract<AdmissionVerdict, { go: true }>,
   context?: NonNullable<TurnStartRequest['room']>['context']
@@ -523,6 +523,8 @@ export function requestOf(
     accountHint: _accountHint,
     endIfBusy: _endIfBusy,
     roomTrigger: _roomTrigger,
+    // Only its id is saved; the request carries the whole intent, as held.
+    commandIntent: _savedIntent,
     room,
     ...options
   } = start;
@@ -533,7 +535,7 @@ export function requestOf(
     sessionId: run.sessionId,
     ...(run.agentId !== null ? { agentId: run.agentId } : {}),
     ...(run.askedByRef !== null ? { askedByRef: run.askedByRef } : {}),
-    content: words,
+    ...(typeof words === 'string' ? { content: words } : { commandIntent: words }),
     origin,
     wireOrigin: wireOriginOf(origin),
     ...(run.notAfter !== null ? { notAfter: run.notAfter } : {}),

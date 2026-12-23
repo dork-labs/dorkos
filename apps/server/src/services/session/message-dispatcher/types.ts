@@ -557,6 +557,12 @@ export interface DispatchCommandIntentOpts {
    * agent asked for (DOR-2732), so the chat can say so.
    */
   boundaryTag?: CompactionBoundaryTag;
+  /**
+   * The turn port's run this intent is, when the port started it: the run is
+   * marked `started` at the turn's start and `ended` when it settles
+   * (`command-intent-run.ts`), as a message's run is.
+   */
+  runId?: string;
   onError?(err: unknown): void;
 }
 

@@ -16,8 +16,9 @@
  * by `sourceRef` and read back through the {@link WordSource} its kind's owner
  * registered; or a composer's words with no row yet in the run's own start
  * (`composer-words.ts`, §3.7); a restart in between loses neither. Any other
- * caller's are in this process only: a restart cancels the run `start_lost`
- * (§4.7) and its asker hears it. This process's copy goes once the run ends.
+ * caller's are in this process only, and so is a command intent (a `/compact`):
+ * a restart cancels the run `start_lost` (§4.7) and its asker hears it. This
+ * process's copy goes once the run ends.
  *
  * **Refusals at the door.** A start the space face can judge itself is
  * refused before anything is saved, with the plain sentence the caller shows:
@@ -33,9 +34,6 @@
  * {@link SpaceTurnPort.watchEvents} hears what the run's turn says, event by
  * event, for a caller that reads it (a scheduled task's summary, T12).
  *
- * `stop` came with its first caller, the scheduler (T12); `answer` arrives
- * with its own.
- *
  * @module services/runs/turn-port
  */
 import { RunWatchers, type RunWatchFilter } from './run-watchers.js';
@@ -46,15 +44,13 @@ import {
   type FollowLateRunsOptions,
 } from './late-runs.js';
 import {
-  RunIdSchema,
-  StartTurnInputSchema,
   wordsWaitInComposer,
   type RoomTurn,
   type StartTurnInput,
   type StartTurnResult,
   type WaitReason,
 } from '@dorkos/shared/turn-port';
-import { SESSION_RELAY_MAX_MESSAGE_LENGTH } from '@dorkos/shared/session-relay';
+import type { TurnCommandIntent } from '@dorkos/shared/turn-command-intent';
 import {
   NO_ACCOUNT_LEDGER,
   type AccountLeaveReason,
@@ -87,30 +83,12 @@ import {
   writeStopReceipt,
   writeStopRequest,
 } from './run-stops.js';
+import { startPassingDoor, TurnStartRefusedError } from './intents/start-door.js';
 import { RUN_ENDS, runTurnEvents, stopRun, type RunTurnReading } from './run-turn-stream.js';
 
 export { RUN_ENDS };
 
-/** Why the space face refused a start before saving anything. */
-type SpaceRefusalReason =
-  'content_too_long' | 'invalid_input' | 'invalid_agent_path' | 'agent_paused';
-
-/** A start refused at `start()`: nothing was saved. */
-export class TurnStartRefusedError extends Error {
-  /**
-   * Refuse a start.
-   *
-   * @param reason - Which check refused it.
-   * @param message - The plain sentence a caller shows.
-   */
-  constructor(
-    readonly reason: SpaceRefusalReason,
-    message: string
-  ) {
-    super(message);
-    this.name = 'TurnStartRefusedError';
-  }
-}
+export { TurnStartRefusedError };
 
 /** Reads a run's words back from the store its caller keeps them in. */
 export interface WordSource {
@@ -366,8 +344,8 @@ type StartOptions = {
 
 /** The space face. See the module documentation. */
 export class SpaceTurnPort {
-  /** Words held for runs with no source, by run id, until they start or end. */
-  private readonly words = new Map<string, string>();
+  /** Words, or a command intent, held for runs with no source until they start or end. */
+  private readonly words = new Map<string, string | TurnCommandIntent>();
   /** A room turn's context, by run id, kept like its words (`RoomTurnSchema`). */
   private readonly roomContexts = new Map<string, RoomTurn['context']>();
   private readonly sources = new Map<string, WordSource>();
@@ -425,34 +403,7 @@ export class SpaceTurnPort {
   }
 
   private save(input: StartTurnInput, opts: StartOptions): StartTurnResult {
-    const parsed = StartTurnInputSchema.safeParse(input);
-    if (!parsed.success) {
-      const tooLong =
-        typeof input?.content === 'string' &&
-        input.content.length > SESSION_RELAY_MAX_MESSAGE_LENGTH;
-      throw tooLong
-        ? new TurnStartRefusedError(
-            'content_too_long',
-            `Keep the message under ${SESSION_RELAY_MAX_MESSAGE_LENGTH.toLocaleString('en-US')} characters.`
-          )
-        : new TurnStartRefusedError(
-            'invalid_input',
-            `The turn could not be started: ${parsed.error.issues[0]?.message ?? 'bad input'}.`
-          );
-    }
-    const start = parsed.data;
-    const badRunId = opts.runId !== undefined && !RunIdSchema.safeParse(opts.runId).success;
-    // A command intent waits for the computer face to run one (W9's next step), never as words.
-    if (badRunId || start.content === undefined) {
-      const what = badRunId ? 'bad run id' : 'a command intent is not started here yet';
-      throw new TurnStartRefusedError('invalid_input', `The turn could not be started: ${what}.`);
-    }
-    if ((start.endIfBusy || start.room) && start.origin.kind !== 'room') {
-      throw new TurnStartRefusedError(
-        'invalid_input',
-        'The turn could not be started: only a room’s turn ends when its chat is busy.'
-      );
-    }
+    const start = startPassingDoor(input, opts.runId);
     const home = this.deps.agentHome?.();
     if (start.agentId !== undefined && home && home(start.agentId) === undefined) {
       throw new TurnStartRefusedError(
@@ -507,7 +458,8 @@ export class SpaceTurnPort {
       });
       return [created, false];
     });
-    if (!again && !start.protectedWords) this.words.set(run.id, start.content);
+    const said = start.content ?? start.commandIntent;
+    if (!again && !start.protectedWords && said) this.words.set(run.id, said);
     if (start.room) this.roomContexts.set(run.id, start.room.context);
     return { runId: run.id, status: run.status, queuePosition: this.queuePositionOf(run) };
   }
@@ -748,9 +700,8 @@ export class SpaceTurnPort {
   /**
    * Hear every committed status change of the runs `filter` names (all, when
    * absent), the creation of a run the runtime opened included, and every
-   * change of a run's `waitingOnPerson`, as the run reads
-   * after the transaction that changed it. One run may be heard more than once
-   * in one status. A
+   * change of a run's `waitingOnPerson`, as the run reads after the transaction
+   * that changed it. One run may be heard more than once in one status. A
    * listener that throws is logged and never stops the others.
    *
    * @param hear - Called with the run.
@@ -797,12 +748,22 @@ export class SpaceTurnPort {
    */
   wordsOf(run: Pick<TurnRun, 'id' | 'sourceRef' | 'sessionId'>): string | undefined {
     const held = this.words.get(run.id);
-    if (held !== undefined) return held;
+    if (typeof held === 'string') return held;
     if (run.sourceRef === null) return composerWordsOf(this.deps.effects, run.id);
     const colon = run.sourceRef.indexOf(':');
     return this.sources
       .get(run.sourceRef.slice(0, colon))
       ?.read(run.sourceRef.slice(colon + 1), run);
+  }
+
+  /**
+   * A run's command intent, held in this process only: a restart drops it.
+   *
+   * @param runId - The run.
+   */
+  commandIntentOf(runId: string): TurnCommandIntent | undefined {
+    const held = this.words.get(runId);
+    return typeof held === 'object' ? held : undefined;
   }
 
   /**

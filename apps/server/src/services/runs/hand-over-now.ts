@@ -223,7 +223,10 @@ async function letGoNow(
     const request = requestOf(
       run,
       run.origin!,
-      deps.port.wordsOf(run) ?? startWords(input),
+      deps.port.wordsOf(run) ??
+        deps.port.commandIntentOf(runId) ??
+        input.commandIntent ??
+        startWords(input),
       start,
       verdict,
       input.room?.context

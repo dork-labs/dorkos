@@ -142,7 +142,8 @@ async function* metered(
 /**
  * A command intent's turn (a `/compact`), metered as a message's is (DOR-5696):
  * one nameless `agent_turn_completed` through the same consent and allowance.
- * It has no run, so the turn usage ledger gets no row for it.
+ * Its usage is counted here even when the turn port started it (W9): the meter
+ * names no run, so the turn usage ledger gets no row for it.
  *
  * @param runtime - The runtime that runs the intent.
  */

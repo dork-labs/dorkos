@@ -150,6 +150,11 @@ export interface TriggerCommandIntentOpts {
    * `/compact`, whose boundary passes through untouched.
    */
   boundaryTag?: CompactionBoundaryTag;
+  /**
+   * Called once the run's turn opens on the projector, with its `turn_start`'s
+   * `seq`: how a turn port's run is marked `started` (`command-intent-run.ts`).
+   */
+  onTurnStart?(seq: number): void;
   /** Records a detached-turn failure (logging is the caller's concern). */
   onError?(err: unknown): void;
   /**
@@ -318,7 +323,7 @@ export async function triggerCommandIntent(
   // The run continues in the background; the request does not await it. The final
   // `.catch` is the last line of defense against a feedProjector-internal
   // rejection so the detached promise never becomes an unhandled rejection.
-  void feedProjector(projector, guarded)
+  void feedProjector(projector, guarded, opts.onTurnStart ? { onTurnStart: opts.onTurnStart } : {})
     .catch((err: unknown) => opts.onError?.(err))
     .finally(() => {
       releaseOnce();

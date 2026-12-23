@@ -4,11 +4,11 @@
  * the space face saved takes exactly the path every other message takes, and
  * the dispatcher's own hook writes its moments on the run (§4.7).
  *
- * Only `services/runs` calls it, through the face `turn-port/index.ts` hands out
- * (`computer-face.ts`); startup builds it here and installs it. Its requests
- * are plain data (`TurnStartRequest`); what used to be passed beside a
- * message as live objects is resolved here: the runtime and the projector by
- * the launch path itself, Mesh and the room binding as startup references.
+ * Only `services/runs` calls it, through `turn-port/index.ts`; startup builds
+ * and installs it. Its requests are plain data (`TurnStartRequest`): the
+ * runtime and the projector are resolved by the launch path, Mesh and the room
+ * binding read from startup references. A command intent runs on its own path
+ * (`command-intent-launch.ts`).
  *
  * **What it answers.** `accepted`, or a refusal from the closed list in
  * `@dorkos/shared/turn-port`:
@@ -24,17 +24,14 @@
  *
  * **Where the words wait.** A run whose words wait in the composer
  * (`wordsWaitInComposer`) is queued as a row, recorded on its run; never a
- * continuation after a restart, whose words are DorkOS's own. Any other
- * run is handed to the dispatcher without one (`wordsAtSource`): never forced
- * at its wait bound, and handed back to the space side when a launch starts
- * no turn (transition 8, its `start_turn` back to `pending`).
+ * continuation after a restart, whose words are DorkOS's own. Any other run is
+ * handed over without one (`wordsAtSource`): never forced at its wait bound,
+ * and handed back when a launch starts no turn (transition 8).
  *
  * **Who it runs as.** The lock identity names the run, and a mini app's run
  * keeps the extension's prefix, so its turn carries the outsider mark as a
- * mini app's message always has (DOR-4594). A beat's run takes the
- * heartbeat's prefix, so its turn is recorded as a beat chat's. A message sent
- * from the web keeps the relay's prefix, so it is never read as the owner's
- * own clean send (DOR-4693). A chat message runs as the chat that sent it
+ * mini app's message always has (DOR-4594); a beat's takes the heartbeat's;
+ * a web message keeps the relay's, never read as the owner's clean send (DOR-4693). A chat message runs as the chat that sent it
  * (`askedByRef`), which is how the dispatcher holds it to that chat's level,
  * keeps it behind the person's words and joins it with its neighbours; one
  * that names no sending chat is refused before anything is queued (T6). A
@@ -43,12 +40,8 @@
  * sender called it itself (T6b). A message sent by the chat box runs under
  * its window's id and carries the launch details the route always handed the
  * launch path (`chatBox`, T6c), checked in `chat-box-launch.ts`; a steer or a
- * stage that lands without a turn ends its run `superseded` at once.
- *
- * **What a waiting caller hears.** `handOver` answers what `start` answers,
- * plus what this Mac's launch path said: the receipt of an accepted run, or
- * the sentence of a refusal. A caller handing its run over now (a spin-off,
- * the web relay) shows those, as it did when it called the launch path itself.
+ * stage that lands without a turn ends its run `superseded` at once. `handOver`
+ * answers what `start` does, plus an accepted run's receipt or a refusal's sentence.
  *
  * @module services/session/turn-port/computer-turn-port
  */
@@ -106,6 +99,7 @@ import { launchReadsOf, watcherWakeRefusal, type LaunchRegistry } from './launch
 import type { ComputerTurnPort, HandOverResult } from './computer-face.js';
 import { turnPortClientId } from './client-id.js';
 import { launchRoomTurn, type RoomLaunchDeps } from './room-launch.js';
+import { launchCommandIntent } from './intents/command-intent-launch.js';
 import { extensionStartHandover, type ExtensionStartDestination } from './extension-start.js';
 
 /** What the computer face needs at startup. */
@@ -302,9 +296,18 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       const lineHolds = protectedTurn.lineHolds;
       protectedTurn.lineHolds = () => lineHolds?.() !== false && prepared.ownerIsCurrent();
     }
+    // A command intent runs under the identity its typed message would (W9).
+    if (request.commandIntent && !deps.registry) {
+      throw new Error('This computer does not run command intents');
+    }
     // Nothing awaits between admission's cap check and the launch path's own
     // claim of a slot, which it takes before its first await.
     inFlight.add(request.runId);
+    if (request.commandIntent && deps.registry) {
+      return launchCommandIntent(deps.registry, request, clientId).finally(() =>
+        inFlight.delete(request.runId)
+      );
+    }
     const result = await dispatchOrRefuse(dispatch, {
       sessionId: request.sessionId,
       origin: request.origin,
