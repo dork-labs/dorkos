@@ -31,18 +31,15 @@ import type { CapabilityHandlerContext } from '../../core/capabilities/context/i
 import { shareRoomCanvasMedia } from '../canvas/room-canvas-media.js';
 import { RoomError } from '../room-errors.js';
 import type { RoomService } from '../room-service.js';
-import { refuseOutsideSubCall, seatRoomMembership, seatRooms } from './seat-room-caller.js';
+import {
+  NEEDS_AN_AGENT,
+  refuseOutsideSubCall,
+  seatRoomMembership,
+  seatRooms,
+} from './seat-room-caller.js';
 
 /** The internal capability's id. */
 const APPLY_ROOM_CANVAS_COMMAND = 'rooms.apply_canvas_command';
-
-/**
- * What a session with no agent behind it is told when it targets a room: a
- * targeted write is posted in somebody's name, and there is nobody to be. It is
- * refused rather than written as the person, which a fallback would pick.
- */
-const NEEDS_AN_AGENT =
-  'This session is not an agent, so it has no membership to put something on a room with. Open the canvas here instead, or post to the room.';
 
 /** What an agent is told when a room it targets is gone, the same as one it is not in. */
 const NO_SUCH_ROOM =

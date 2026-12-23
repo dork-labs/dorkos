@@ -84,10 +84,14 @@ function parsed(output: unknown): Record<string, unknown> | undefined {
     : undefined;
 }
 
+/** The rooms' own refusals, whose sentence the agent reads as the room said it. */
+const ROOM_REFUSALS = new Set(['ROOM_NOT_FOUND', 'NEEDS_AN_AGENT']);
+
 /**
  * A refused inner call as the room's refusal: a room the caller is not in reads
- * exactly as one that does not exist, in the room's own sentence; anything else
- * (a port refusal, a fault) as a room that could not be reached.
+ * exactly as one that does not exist, and a chat with no agent hears that it is
+ * none, each in the room's own sentence; anything else (a port refusal, a
+ * fault) as a room that could not be reached.
  *
  * @param message - The inner call's refusal text.
  */
@@ -96,7 +100,9 @@ function refusedOf(message: string): RoomWriteOutcome {
   return {
     kind: 'refused',
     reason:
-      payload?.code === 'ROOM_NOT_FOUND' && typeof payload.reason === 'string'
+      typeof payload?.code === 'string' &&
+      ROOM_REFUSALS.has(payload.code) &&
+      typeof payload.reason === 'string'
         ? payload.reason
         : UNREACHABLE,
   };
@@ -119,7 +125,10 @@ export async function writeToRoomCanvas(
   let { command } = input;
   if (subCall === undefined) return { kind: 'refused', reason: UNREACHABLE };
 
-  const read = await subCall('rooms.read_canvas_folders', { roomId });
+  const read = await subCall('rooms.read_canvas_folders', {
+    roomId,
+    ...(input.turn === undefined ? { targeted: true } : {}),
+  });
   if (!read.ok) return refusedOf(read.message);
   const folders = parsed(read.output);
   if (folders === undefined) return { kind: 'refused', reason: UNREACHABLE };

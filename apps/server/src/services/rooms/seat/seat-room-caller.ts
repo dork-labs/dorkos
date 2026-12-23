@@ -24,6 +24,26 @@ import { callerViewer } from '../service/room-caller-author.js';
 const NOT_A_ROOM_MEMBER =
   'No such room. Check the id — get_room or list_member_rooms will tell you which rooms you are in.';
 
+/**
+ * What a session with no agent behind it is told when it targets a room: a
+ * targeted write is posted in somebody's name, and there is nobody to be. It is
+ * refused rather than written as the person, which a fallback would pick.
+ */
+export const NEEDS_AN_AGENT =
+  'This session is not an agent, so it has no membership to put something on a room with. Open the canvas here instead, or post to the room.';
+
+/**
+ * Refuse a targeted write's call from a chat with no agent behind it, before
+ * anything about the room is asked, so it hears why rather than "no such room".
+ *
+ * @param context - The inner call's context.
+ * @throws {CapabilityToolError} `NEEDS_AN_AGENT` when the context names no agent.
+ */
+export function refuseTargetWithoutAgent(context: CapabilityHandlerContext): void {
+  if (context.identity !== undefined) return;
+  throw new CapabilityToolError({ code: 'NEEDS_AN_AGENT', success: false, reason: NEEDS_AN_AGENT });
+}
+
 /** The refusal for a room the caller may not reach, the same for any reason. */
 function notARoomMember(): CapabilityToolError {
   return new CapabilityToolError({

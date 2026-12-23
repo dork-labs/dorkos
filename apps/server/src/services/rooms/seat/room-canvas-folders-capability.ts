@@ -15,7 +15,12 @@
 import { z } from 'zod';
 import { defineCapability } from '../../core/capabilities/capability-definition.js';
 import { tryGetRoomRepoService } from '../index.js';
-import { refuseOutsideSubCall, requireSeatRoomMember, seatRooms } from './seat-room-caller.js';
+import {
+  refuseOutsideSubCall,
+  refuseTargetWithoutAgent,
+  requireSeatRoomMember,
+  seatRooms,
+} from './seat-room-caller.js';
 
 /** The internal capability's id. */
 const READ_ROOM_CANVAS_FOLDERS = 'rooms.read_canvas_folders';
@@ -50,11 +55,16 @@ export const readRoomCanvasFoldersCapability = defineCapability({
   area: null,
   areaNote: "the agent's own window seat, read for control_ui",
   // No author: the caller's own identity decides membership (seat-room-caller).
-  input: z.object({ roomId: z.string().min(1) }),
+  input: z.object({
+    roomId: z.string().min(1),
+    // A targeted write's read: a chat with no agent hears why first. It can only refuse more.
+    targeted: z.boolean().optional(),
+  }),
   output: z.unknown(),
   surfaces: {},
   invoke: async (_deps, input, context): Promise<RoomCanvasFolders> => {
     refuseOutsideSubCall(READ_ROOM_CANVAS_FOLDERS, context);
+    if (input.targeted === true) refuseTargetWithoutAgent(context);
     requireSeatRoomMember(seatRooms(), input.roomId, context, 'read');
     return { repo: roomRepoFolder(input.roomId) };
   },
