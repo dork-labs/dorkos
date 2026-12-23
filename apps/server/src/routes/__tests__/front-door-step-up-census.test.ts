@@ -15,7 +15,6 @@ const M3_GROUPS = [
   'connector-events',
   'connector-providers',
   'connector-spending',
-  'connector-access-changes',
   'connector-writes-back',
   'mini-app-access-page',
   'marketplace/package-actions',
@@ -92,8 +91,6 @@ const EXCEPTIONS: Record<string, string> = {
     'Confirms the secret the confirmed /authenticator-setups made; needs its code.',
   // DOR-4355 M3, route by route: each of these only narrows, reads or answers once.
   'connector-management POST /reviews': 'Asks the owner to review an agent; grants nothing.',
-  'connector-management POST /reconciliation/previews':
-    'Builds a review of current access to read; writes no grant.',
   'connector-events DELETE ${prefix}/subscriptions/:subscriptionId':
     'Removes an event subscription.',
   'connector-providers DELETE /:provider/credential': 'Removes a saved provider key.',
@@ -557,7 +554,6 @@ describe('front-door write census', () => {
       'connector-management': '/api/connectors',
       'connector-resources': '/api/connectors',
       'connector-events': '/api/connectors',
-      'connector-access-changes': '/api/connectors',
       'connector-writes-back': '/api/connectors',
       'mini-app-access-page': '/api/connectors',
       'connector-providers': '/api/connectors/providers',

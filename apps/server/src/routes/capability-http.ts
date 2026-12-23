@@ -192,6 +192,12 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'DELETE /api/connectors/connections/:connectionId/agent-allowances/:agentId',
       'GET /api/connectors/connections/:connectionId/agent-allowances/:agentId/teams',
       'GET /api/connectors/connections/:connectionId',
+      // Agents' requests, the preview, Undo and an app's actions (`owner-request-capabilities.ts`).
+      'GET /api/connectors/agent-requests',
+      'GET /api/connectors/agent-requests/:requestId',
+      'POST /api/connectors/reconciliation/previews',
+      'POST /api/connectors/access-changes/:changeId/reversal',
+      'GET /api/connectors/apps/:toolkit/actions',
     ].map((door) => [`${door} skips ALL /api/connectors/*`, CONNECTOR_GATE_FOLDED_IN])
   ),
   // The providers group's own gate, and the one in front of every group, folded in the same way.

@@ -404,6 +404,14 @@ export function conformanceSampleInputs(
       connectionId: 'conformance-connection',
       agentId: 'agent-a',
     },
+    'connectors.list_agent_requests': {},
+    'connectors.get_agent_request': { requestId: 'conformance-request' },
+    'connectors.preview_reconciliation': { connectionId: 'conformance-connection' },
+    'connectors.reverse_access_change': { changeId: 'conformance-change' },
+    'connectors.list_app_actions': {
+      toolkit: 'gmail',
+      providerInstanceId: 'conformance-provider',
+    },
     'connectors.answer_agent_request': { requestId: 'conformance-request', decision: 'denied' },
     'connectors.start_agent_request_sign_in': {
       requestId: 'conformance-request',

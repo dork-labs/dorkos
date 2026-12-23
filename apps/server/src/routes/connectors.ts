@@ -1,7 +1,7 @@
 /**
  * Every `/api/connectors` group, in the one order they answer in.
  *
- * Nine groups share the prefix, and the order is part of what they answer:
+ * Eight groups share the prefix, and the order is part of what they answer:
  *
  * 1. **Provider keys** (`/providers`), behind their own migration gate.
  * 2. **Notifications** (`/connections/:id/events/*`): any path under one
@@ -14,13 +14,11 @@
  *    exists.
  * 6. **Held actions** (`DELETE /holds/:id`): cancelling an agent's action in
  *    a connected app while it waits out its cancel window.
- * 7. **Access changes** (`/access-changes`): the person's list of what agents
- *    took away, and Undo.
- * 8. **Mini app access**: the one page outside the app where a person
+ * 7. **Mini app access**: the one page outside the app where a person
  *    gives a mini app a yes (`routes/mini-app-access-page.ts`). The list and
  *    taking a yes back are capabilities the mount serves
  *    (`services/connectors/owner-access/`, DOR-4978).
- * 9. **Writes back** (`/connections/:id/writes-back`): the person's switch that lets an agent
+ * 8. **Writes back** (`/connections/:id/writes-back`): the person's switch that lets an agent
  *    that only read an app write back to it without asking (DOR-4794).
  *
  * No route in one group shares a method and path with a route in another, so
@@ -51,10 +49,6 @@ import {
 } from './connector-resources.js';
 import { createConnectorHoldRoutes, type ConnectorHoldRouterDeps } from './connector-holds.js';
 import {
-  createConnectorAccessChangeRoutes,
-  type ConnectorAccessChangeRouterDeps,
-} from './connector-access-changes.js';
-import {
   createMiniAppAccessPageRoutes,
   type MiniAppAccessPageRouterDeps,
 } from './mini-app-access-page.js';
@@ -81,8 +75,6 @@ export interface ConnectorRoutesDeps {
   execution?: ConnectorExecutionRouterDeps;
   /** Cancelling an agent's action while it waits out its cancel window (`/holds`). */
   holds?: ConnectorHoldRouterDeps;
-  /** Agent-made access changes: the person's list and Undo (`/access-changes`). */
-  accessChanges?: ConnectorAccessChangeRouterDeps;
   /** The page outside the app where a person gives a mini app a yes (`/mini-app-access`). */
   miniAppAccess?: MiniAppAccessPageRouterDeps;
   /** The monthly spend limit and prices per run (`/spending`, DOR-4204 PR 2). */
@@ -105,7 +97,6 @@ export function createConnectorRoutes(deps: ConnectorRoutesDeps): Hono<ApiEnv> {
   app.route('/', createConnectorResourcesRoutes(deps.resources));
   if (deps.execution) app.route('/', createConnectorExecutionRoutes(deps.execution));
   if (deps.holds) app.route('/', createConnectorHoldRoutes(deps.holds));
-  if (deps.accessChanges) app.route('/', createConnectorAccessChangeRoutes(deps.accessChanges));
   if (deps.spending) app.route('/spending', createConnectorSpendingRoutes(deps.spending));
   if (deps.writesBack) app.route('/', createConnectorWritesBackRoutes(deps.writesBack));
   if (deps.miniAppAccess) app.route('/', createMiniAppAccessPageRoutes(deps.miniAppAccess));

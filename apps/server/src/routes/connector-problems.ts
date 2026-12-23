@@ -12,13 +12,10 @@ import type { Context } from 'hono';
 import { problemBody, sendProblem } from '@dorkos/http-kit';
 import type { Problem } from '@dorkos/shared/problem';
 import { logger } from '../lib/logger.js';
-import type { NarrowingRefusal } from '../services/connectors/access/access-narrowing.js';
 import type { ConnectorEventAccessError } from '../services/connectors/events/access-query-service.js';
-import type { ConnectorAppActionsError } from '../services/connectors/resources/app-actions-service.js';
 
 import {
   AGENT_GONE,
-  APP_NOT_SET_UP,
   BAD_CURSOR,
   type ConnectorProblem,
 } from '../services/connectors/resources/owner-refusals.js';
@@ -38,15 +35,6 @@ export {
   type ConnectorProblem,
 } from '../services/connectors/resources/owner-refusals.js';
 
-/** What agents can do in an app. */
-export const APP_ACTIONS_PROBLEM: Record<ConnectorAppActionsError['code'], ConnectorProblem> = {
-  provider_not_found: APP_NOT_SET_UP,
-  actions_unavailable: {
-    code: 'upstream_unavailable',
-    detail: 'Couldn’t load what agents can do in this app. Try again.',
-  },
-};
-
 /** A program's reads of an agent's notifications. */
 export const EVENT_ACCESS_PROBLEM: Record<ConnectorEventAccessError['code'], ConnectorProblem> = {
   credential_unavailable: {
@@ -55,39 +43,6 @@ export const EVENT_ACCESS_PROBLEM: Record<ConnectorEventAccessError['code'], Con
   },
   agent_not_owned: AGENT_GONE,
   invalid_cursor: BAD_CURSOR,
-};
-
-/** Undoing an agent's change to another agent's access. */
-export const NARROWING_PROBLEM: Record<NarrowingRefusal, ConnectorProblem> = {
-  UNDO_STALE: {
-    code: 'precondition_failed',
-    detail: 'Access changed since then. Set it on the Connections page.',
-  },
-  UNDO_NOT_FOUND: { code: 'not_found', detail: 'Nothing to undo there.' },
-  GRANT_NOT_FOUND: { code: 'not_found', detail: 'That app or agent isn’t here.' },
-  GRANT_MANAGED_UNAVAILABLE: {
-    code: 'temporarily_unavailable',
-    detail: 'This app’s DorkOS account isn’t linked right now.',
-  },
-  GRANT_REASON_REQUIRED: { code: 'invalid_request', detail: 'Say why, in one line.' },
-  GRANT_NARROW_RATE: {
-    code: 'rate_limited',
-    detail: 'Too many access changes this hour. Try again later.',
-  },
-  GRANT_NOT_A_NARROWING: { code: 'invalid_request', detail: 'That would add access.' },
-  GRANT_NOTHING_TO_NARROW: {
-    code: 'invalid_request',
-    detail: 'That agent has no access of its own on this app.',
-  },
-  GRANT_MARKS_UNREADABLE: {
-    code: 'forbidden',
-    detail: 'This turn can’t change access. Ask a person.',
-  },
-  GRANT_MARKED_TURN: { code: 'forbidden', detail: 'This turn can’t change access. Ask a person.' },
-  GRANT_AGENT_STARTED: {
-    code: 'forbidden',
-    detail: 'This turn can’t change access. Ask a person.',
-  },
 };
 
 /**

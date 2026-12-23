@@ -190,8 +190,6 @@ import {
   ConnectorProgramReviewStatusSchema,
   ConnectorReconciliationApplyRequestSchema,
   ConnectorReconciliationApplyResponseSchema,
-  ConnectorReconciliationPreviewRequestSchema,
-  ConnectorReconciliationPreviewSchema,
   ConnectorUsagePageSchema,
 } from '@dorkos/shared/connector-schemas';
 import {
@@ -199,8 +197,6 @@ import {
   ConnectorAuthenticationFlowStateSchema,
   ConnectorCatalogResourcePageSchema,
   CONNECTOR_LOGO_SERVICE_ID,
-  ConnectorAppActionsQuerySchema,
-  ConnectorAppActionsSchema,
   ConnectorLifecycleResultSchema,
   ConnectorReconnectRequestSchema,
 } from '@dorkos/shared/connector-resource-schemas';
@@ -2795,32 +2791,6 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'get',
-  path: '/api/connectors/apps/{toolkit}/actions',
-  tags: ['Connectors'],
-  summary: 'List what an app lets agents do through one configured way',
-  description:
-    'Owner only. Returns every action the app offers at one exact service version, each with ' +
-    'the safety classification the grant review stores and execution enforces. The list is ' +
-    'kept for 24 hours and served at once while it refreshes. A way that cannot list trusted ' +
-    'actions answers `unlisted`; a list that stopped part way says `complete: false`.',
-  request: {
-    params: z.object({ toolkit: z.string().min(1).max(200) }),
-    query: ConnectorAppActionsQuerySchema,
-  },
-  responses: {
-    200: {
-      description: 'The app’s actions, or an honest unlisted answer',
-      content: { 'application/json': { schema: ConnectorAppActionsSchema } },
-    },
-    400: problemResponse('Invalid app id or query'),
-    403: problemResponse('Only the owner can read this, from the DorkOS app'),
-    404: problemResponse('The named way of reaching apps is not set up'),
-    502: problemResponse('The service could not list the app’s actions just now'),
-  },
-});
-
-registry.registerPath({
   method: 'post',
   path: '/api/connectors/connections/{connectionId}/reconnect',
   tags: ['Connectors'],
@@ -2912,25 +2882,6 @@ registry.registerPath({
       content: { 'application/json': { schema: ConnectorManagementReviewDecisionResultSchema } },
     },
     409: problemResponse('Review is no longer pending or the target changed'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/connectors/reconciliation/previews',
-  tags: ['Connectors'],
-  summary: 'Preview a complete immutable grant revision',
-  request: {
-    body: {
-      content: { 'application/json': { schema: ConnectorReconciliationPreviewRequestSchema } },
-    },
-  },
-  responses: {
-    201: {
-      description: 'Complete immutable grant preview',
-      content: { 'application/json': { schema: ConnectorReconciliationPreviewSchema } },
-    },
-    409: problemResponse('The connection must be reconciled before it can be edited'),
   },
 });
 
