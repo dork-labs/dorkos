@@ -13,7 +13,10 @@
 import type { Db } from '@dorkos/db';
 import type { ConnectorEventContent } from '@dorkos/shared/connector-event-schemas';
 import type { ConnectorEventInboxStore, LeasedConnectorEvent } from '../event-inbox-store.js';
-import type { ExtensionConnectionEvents } from '../../extensions/connections/extension-connection-events.js';
+import type {
+  ConnectionEventForApp,
+  ExtensionConnectionEvents,
+} from '../../extensions/connections/extension-connection-events.js';
 import type { ActiveEventSubscription } from './subscription-store.js';
 import type { AppRouteEndReason } from './app-route-audit.js';
 
@@ -138,7 +141,7 @@ export async function deliverToApp(input: AppDeliveryInput): Promise<void> {
   const signal = AbortSignal.any([input.signal, bound.signal]);
   let result: Awaited<ReturnType<AppDeliveryInput['apps']['deliver']>>;
   try {
-    const event = {
+    const event: ConnectionEventForApp = {
       eventId: row.id,
       service: scope.toolkit,
       eventType: scope.definition.eventType,

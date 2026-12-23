@@ -18,7 +18,7 @@ export const CONNECTIONS_MAX_SERVICES = 8;
 export const CONNECTION_OPERATIONS_MAX = 32;
 
 /** The most event types one service declaration may list (spec `one-wake-and-watchers` §10.3). */
-export const CONNECTION_EVENTS_MAX = 16;
+const CONNECTION_EVENTS_MAX = 16;
 
 /** The longest `why` line, shown on the person's card. */
 export const CONNECTION_WHY_MAX = 120;

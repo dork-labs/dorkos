@@ -25,9 +25,8 @@ import { createProxyCtx, type ProxyCtx } from '../../child/proxy-ctx.js';
 import type { CtxChildMessage, HostMessage, RetMessage } from '../../ipc-protocol.js';
 import { createCtxConnections } from '../../../connections/ctx-connections.js';
 import {
-  createExtensionConnectionEvents,
   type ConnectionEventForApp,
-  type ExtensionConnectionEvents,
+  ExtensionConnectionEvents,
 } from '../../../connections/extension-connection-events.js';
 
 const EVENT: ConnectionEventForApp = {
@@ -113,7 +112,7 @@ function startApp(id: string, events?: ExtensionConnectionEvents): App {
 describe('connections.onEvent across two isolated apps', () => {
   // Purpose: an event delivered for one app id reaches only that app's handler.
   it("never hands one app's event to another app", async () => {
-    const events = createExtensionConnectionEvents();
+    const events = new ExtensionConnectionEvents();
     const alpha = startApp('pr-pal', events);
     const beta = startApp('issue-buddy', events);
     const heardByAlpha = vi.fn();
@@ -132,7 +131,7 @@ describe('connections.onEvent across two isolated apps', () => {
 
   // Purpose: the host binds to its own ctx; a child naming another app in its message changes nothing.
   it("binds a forged binding to the sender's own id, never the one it names", async () => {
-    const events = createExtensionConnectionEvents();
+    const events = new ExtensionConnectionEvents();
     startApp('pr-pal', events);
     const beta = startApp('issue-buddy', events);
     beta.dispatcher.handle({
@@ -149,7 +148,7 @@ describe('connections.onEvent across two isolated apps', () => {
 
   // Purpose: an app with no connections declared can't register, in the child or over the wire.
   it('refuses an app with no connections declared', async () => {
-    const events = createExtensionConnectionEvents();
+    const events = new ExtensionConnectionEvents();
     const gamma = startApp('plain-notes');
     // No member at all: calling it throws at once, as in-process.
     expect('connections' in gamma.proxy.ctx).toBe(false);

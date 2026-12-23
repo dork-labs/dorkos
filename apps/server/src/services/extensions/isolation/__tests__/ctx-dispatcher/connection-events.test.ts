@@ -10,7 +10,7 @@ import type { ExtensionConnectionsApi } from '@dorkos/extension-api/server';
 import { setup } from './fixtures.js';
 import { createCtxConnections } from '../../../connections/ctx-connections.js';
 import {
-  createExtensionConnectionEvents,
+  ExtensionConnectionEvents,
   type ConnectionEventForApp,
 } from '../../../connections/extension-connection-events.js';
 import type { RetMessage } from '../../ipc-protocol.js';
@@ -28,7 +28,7 @@ const EVENT: ConnectionEventForApp = {
 /** A dispatcher whose real ctx has `connections`, backed by a fresh registry. */
 function withConnections() {
   const t = setup();
-  const events = createExtensionConnectionEvents();
+  const events = new ExtensionConnectionEvents();
   const { api } = createCtxConnections(
     'ext-a',
     { read: vi.fn(), status: vi.fn(async () => []) },

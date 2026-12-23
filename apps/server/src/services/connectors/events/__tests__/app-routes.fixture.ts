@@ -19,10 +19,7 @@ import { ConnectorEventInboxStore } from '../../event-inbox-store.js';
 import { ConnectorEventDeliveryService } from '../delivery-service.js';
 import { ConnectorEventSessionSourceAdapter } from '../session-source-adapter.js';
 import type { DeliveryRefusal } from '../app-delivery.js';
-import {
-  createExtensionConnectionEvents,
-  type ExtensionConnectionEvents,
-} from '../../../extensions/connections/extension-connection-events.js';
+import { ExtensionConnectionEvents } from '../../../extensions/connections/extension-connection-events.js';
 
 type Approval = Awaited<ReturnType<ConnectorEventGrantService['approve']>>;
 type Scope = Parameters<ConnectorEventGrantService['approve']>[1]['scopes'][number];
@@ -183,7 +180,7 @@ export async function fixture(route = true): Promise<RoutesFixture> {
     () => BASE
   );
   const prepareTarget = vi.spyOn(sessions, 'prepareTarget') as unknown as MockInstance<AnyFn>;
-  const apps = createExtensionConnectionEvents();
+  const apps = new ExtensionConnectionEvents();
   const whyRefused: Mock<() => DeliveryRefusal | 'not_ready' | null> = vi.fn(() => null);
   let now = BASE;
   const worker = new ConnectorEventDeliveryService({
