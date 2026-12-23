@@ -257,8 +257,11 @@ STUCK_QUERY='query($owner:String!,$name:String!,$number:Int!){
           ... on StatusContext{ context state createdAt isRequired(pullRequestNumber:$number) } } } } } } } } } }'
 
 # What the Dependabot path reads for one pull request the list could not rule
-# out: the list's fields, the whole auto-merge and queue history (totalCount
-# says whether it is whole), and when the head was pushed. No checks: arming
+# out: the list's fields, the whole auto-merge and queue history (filteredCount
+# says whether it is whole: totalCount counts every timeline item, whatever
+# itemTypes asks for, so a Dependabot pull request with no queue or auto-merge
+# event read as unknown and was never armed, #6033 and #6061 on 2026-12-23),
+# and when the head was pushed. No checks: arming
 # does not wait for them.
 ARM_QUERY='query($owner:String!,$name:String!,$number:Int!){
   repository(owner:$owner,name:$name){
@@ -267,7 +270,7 @@ ARM_QUERY='query($owner:String!,$name:String!,$number:Int!){
       isInMergeQueue autoMergeRequest{ enabledAt } mergeQueueEntry{ state }
       author{ __typename login }
       labels(first:100){ nodes{ name } }
-      events: timelineItems(last:100, itemTypes:['"$EVENT_TYPES"']){ totalCount '"$EVENT_FIELDS"' }
+      events: timelineItems(last:100, itemTypes:['"$EVENT_TYPES"']){ filteredCount '"$EVENT_FIELDS"' }
       commits(last:1){ nodes{ commit{ oid checkSuites(first:50){ nodes{ createdAt } } } } } } } }'
 
 # The part of the rule the cheap list read can already answer, shared with the
@@ -578,8 +581,8 @@ arm_verdict() {
     def since: ([head.checkSuites.nodes[]?.createdAt | strings] | min);
     arm_pre($hold; $app) as $pre
     | if $pre != "eligible"                                 then "SKIP \($pre)"
-      elif (.events.totalCount | type) != "number"
-           or .events.totalCount > (.events.nodes | length) then "SKIP history-unknown"
+      elif (.events.filteredCount | type) != "number"
+           or .events.filteredCount > (.events.nodes | length) then "SKIP history-unknown"
       elif head == null or head.oid != .headRefOid          then "SKIP head-unknown"
       elif since == null                                    then "SKIP head-unknown"
       elif (since as $s
