@@ -290,6 +290,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'team.member_rooms',
   'lan-access.status',
   'remote-access.report',
+  'remote-access.withdraw',
   'sessions.interrupt',
   'sessions.stop_task',
   'sessions.queue',

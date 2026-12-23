@@ -5,7 +5,7 @@
  *
  * @module services/core/capabilities/declarations/narrow-declarations
  */
-import { runsPersonBar } from '@dorkos/shared/capabilities';
+import { FRONT_DOOR_SUBJECTS, runsPersonBar } from '@dorkos/shared/capabilities';
 import { assertRaisedHintsOnly } from './annotation-hints.js';
 import type { CapabilityDefinition, CapabilityNetworkMode } from '../capability-definition.js';
 import type { ConfirmFirstBar } from './confirm-first.js';
@@ -233,7 +233,7 @@ export function assertNarrowDeclarations(
  * `account-owner` hold, which runs its own owner bar in its own words. Each
  * bar names its own fixed words: `account-decision` its `owner_only`
  * sentence, `person` and `this-computer` their person copy, `account-owner` its two whole
- * sentences; no bar takes another's.
+ * sentences, `front-door` its subject; no bar takes another's.
  *
  * @param capability - The capability being composed.
  * @throws Naming what the declaration may not have.
@@ -256,6 +256,9 @@ function assertCallerBar(
   if (http?.accountOwnerCopy !== undefined && bar !== 'account-owner') {
     fail('names account-owner sentences but not the account-owner bar');
   }
+  if (http?.frontDoorSubject !== undefined && bar !== 'front-door') {
+    fail('names a front-door subject but not the front-door bar');
+  }
   if (bar === undefined) return;
   if (bar === 'chat-turn' || bar === 'agent-shell') return assertChatTurnBar(capability, bar, fail);
   if (bar === 'program') return assertProgramBar(capability, fail);
@@ -268,6 +271,9 @@ function assertCallerBar(
   }
   if (bar === 'account-owner' && http!.accountOwnerCopy === undefined) {
     fail('has the account-owner bar, so it names its own sentences');
+  }
+  if (bar === 'front-door' && !FRONT_DOOR_SUBJECTS.some((s) => s === http!.frontDoorSubject)) {
+    fail('has the front-door bar, so it names its subject from the closed list');
   }
   if (surfaces.mcp !== undefined) fail('has a caller bar, so it has no MCP surface');
   // A hand route behind its bar that answered the network keeps doing so (Security

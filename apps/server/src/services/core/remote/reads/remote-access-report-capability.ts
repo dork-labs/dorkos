@@ -5,9 +5,10 @@
  *
  * The hand route asked nobody who was calling, so neither does this read: an
  * agent or a key reads it as it could before, now also through `dorkos call`,
- * and gets no MCP tool for it. It carries no secret and writes nothing. The
- * actions beside it (`POST /enrolment`, `/mode`, `/withdraw`, `/closures`) stay
- * hand routes behind their own bars (`routes/remote-access.ts`).
+ * and gets no MCP tool for it. It carries no secret and writes nothing. Withdrawing
+ * sits beside it in this domain, behind the `front-door` caller bar
+ * (`../doors/remote-access-withdraw-capability.ts`); the other actions (`POST /enrolment`,
+ * `/mode`, `/closures`) stay hand routes behind their own bars (`routes/remote-access.ts`).
  *
  * @module services/core/remote/reads/remote-access-report-capability
  */
@@ -18,14 +19,26 @@ import {
   defineCapability,
   type CapabilityDomain,
 } from '../../capabilities/capability-definition.js';
+import {
+  createRemoteAccessWithdraw,
+  type RemoteAccessWithdrawPort,
+} from '../doors/remote-access-withdraw-capability.js';
+
+/** The running server's coordinator, late-imported: it is built when its module loads. */
+async function liveCoordinator(): Promise<RemoteAccessWithdrawPort> {
+  const { managedRemoteCoordinator } = await import('../managed-remote-coordinator.js');
+  return managedRemoteCoordinator;
+}
 
 /**
- * The remote access read, over a report source.
+ * The remote access read and withdrawal.
  *
  * @param report - Where remote access stands right now; read on each call.
+ * @param coordinator - The withdrawal's coordinator; the running server's by default.
  */
-export function createRemoteAccessReadDomain(
-  report: () => Promise<RemoteAccessReport>
+export function createRemoteAccessDomain(
+  report: () => Promise<RemoteAccessReport>,
+  coordinator: () => Promise<RemoteAccessWithdrawPort> = liveCoordinator
 ): CapabilityDomain {
   return {
     name: 'remote-access',
@@ -45,6 +58,7 @@ export function createRemoteAccessReadDomain(
         surfaces: { http: { method: 'get', path: '/api/remote-access/report' } },
         invoke: async () => report(),
       }),
+      createRemoteAccessWithdraw(coordinator),
     ],
   };
 }

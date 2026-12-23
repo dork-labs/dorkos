@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "1959dabe-887b-4a8a-8b1a-ce88a5d536a9",
+  "id": "ec1a6fd6-8098-4442-857f-13ce4bddb878",
   "prevId": "bed69acf-208b-4228-bd63-7bc76e313f03",
   "tables": {
     "a2a_tasks": {
@@ -4774,6 +4774,75 @@
           "type": "text",
           "primaryKey": true,
           "notNull": true,
+          "autoincrement": false
+        },
+        "noted_at": {
+          "name": "noted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "room_own_reply": {
+      "name": "room_own_reply",
+      "columns": {
+        "entry_id": {
+          "name": "entry_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "room_id": {
+          "name": "room_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "noted_at": {
+          "name": "noted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "session_own_room": {
+      "name": "session_own_room",
+      "columns": {
+        "session_id": {
+          "name": "session_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "room_id": {
+          "name": "room_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "noted_at": {
@@ -18797,7 +18866,7 @@
       "checkConstraints": {
         "wake_fires_outcome": {
           "name": "wake_fires_outcome",
-          "value": "\"wake_fires\".\"outcome\" IS NULL OR \"wake_fires\".\"outcome\" IN ('dropped', 'expired', 'kept')"
+          "value": "\"wake_fires\".\"outcome\" IS NULL OR \"wake_fires\".\"outcome\" IN ('dropped', 'expired')"
         },
         "wake_fires_run_or_outcome": {
           "name": "wake_fires_run_or_outcome",
