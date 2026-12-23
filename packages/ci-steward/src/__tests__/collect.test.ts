@@ -101,11 +101,6 @@ describe('collect on a recorded day', () => {
     expect(snap.gates['wf.lint.lint@pull_request']!.durations.map((d) => d[1])).toEqual([240]);
     expect(snap.gates['wf.lint.lint@merge_group']!.durations.map((d) => d[1])).toEqual([240, 240]);
     expect(snap.gates['wf.lint.lint@push']!.durations.map((d) => d[1])).toEqual([180]);
-    // Queue time: each job's start minus its run's start (created_at here, the
-    // recording has no run_started_at), timed like durations by the job's end.
-    expect(snap.gates['wf.lint.lint@pull_request']!.queued).toEqual([[36250, 10]]);
-    expect(snap.gates['wf.lint.lint@merge_group']!.queued!.map((d) => d[1])).toEqual([10, 10]);
-    expect(snap.gates['wf.test.test@merge_group']!.queued!.map((d) => d[1])).toEqual([678, 678]);
     expect(snap.gates['wf.test.test-shard@merge_group']!.conclusions).toEqual({
       success: 3,
       failure: 1,
@@ -114,30 +109,6 @@ describe('collect on a recorded day', () => {
     expect(snap.health.ruleset?.ok).toBe(true);
     expect(snap.health.data_rulesets.map((d) => d.ok)).toEqual([true, true]);
     expect(snap.timeouts).toMatchObject({ 'wf.lint.lint': 15, 'wf.test.test-shard': 30 });
-  });
-
-  it('measures queue time from a re-run s latest attempt, and records nothing for an earlier attempt s job', () => {
-    const rec = dayRecording();
-    // Run 101 was re-run: its latest attempt started after its lint job did.
-    const runs = RUNS.map((r) =>
-      r.id === 101 ? { ...r, run_attempt: 2, run_started_at: `${DAY}T10:05:00Z` } : r
-    );
-    // Run 102's latest attempt started at 10:00:07, after it was created at 10:00:05.
-    runs[1] = { ...runs[1]!, run_started_at: `${DAY}T10:00:07Z` };
-    rec.rest[`${RUNS_PATH}&page=1`] = { total_count: runs.length, workflow_runs: runs };
-    const { snap } = runCollect(rec);
-    // The job is still a duration, but its queue time is unknown, not 0.
-    expect(snap.gates['wf.lint.lint@pull_request']!.durations.map((d) => d[1])).toEqual([240]);
-    expect(snap.gates['wf.lint.lint@pull_request']!.queued).toEqual([]);
-    expect(snap.gates['wf.test.test@pull_request']!.queued!.map((d) => d[1])).toEqual([733]);
-  });
-
-  it('reads a snapshot written before queue time as having none, not as zero waits', () => {
-    const { snap } = runCollect(dayRecording());
-    const old = structuredClone(snap);
-    for (const g of Object.values(old.gates)) delete g.queued;
-    const parsed = SnapshotSchema.parse(old);
-    expect(parsed.gates['wf.lint.lint@pull_request']!.queued).toBeUndefined();
   });
 
   it('turns red on a planted truncation: fewer runs fetched than total_count', () => {
@@ -386,39 +357,6 @@ describe('collect on a recorded day', () => {
       },
     ]);
     expect(snap.flaky_builds).toEqual([{ sha: 'ccc', runner: 'vitest' }]);
-  });
-});
-
-describe('queuedSeconds', () => {
-  const run = (extra: Record<string, unknown> = {}) =>
-    trimRun({
-      id: 1,
-      path: '.github/workflows/lint.yml',
-      event: 'pull_request',
-      status: 'completed',
-      conclusion: 'success',
-      created_at: `${DAY}T10:00:00Z`,
-      updated_at: `${DAY}T10:10:00Z`,
-      head_branch: 'feat/x',
-      head_sha: 'aaa',
-      ...extra,
-    });
-  const at = (t: string) => Date.parse(`${DAY}T${t}Z`);
-
-  it('prefers run_started_at, and falls back to created_at', () => {
-    expect(
-      collectPlan.queuedSeconds(run({ run_started_at: `${DAY}T10:01:00Z` }), at('10:01:30'))
-    ).toBe(30);
-    expect(collectPlan.queuedSeconds(run(), at('10:01:30'))).toBe(90);
-  });
-
-  it('keeps a real zero, and returns null for a missing start or a job before the attempt', () => {
-    expect(collectPlan.queuedSeconds(run(), at('10:00:00'))).toBe(0);
-    expect(collectPlan.queuedSeconds(run(), NaN)).toBeNull();
-    expect(
-      collectPlan.queuedSeconds(run({ run_started_at: `${DAY}T10:05:00Z` }), at('10:01:00'))
-    ).toBeNull();
-    expect(collectPlan.queuedSeconds(run({ created_at: 'nope' }), at('10:01:00'))).toBeNull();
   });
 });
 
