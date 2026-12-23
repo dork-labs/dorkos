@@ -1,8 +1,8 @@
 /**
  * What the capability mount answers when a call's input fails its schema (DOR-4978): the
  * generic `400 invalid_request` with the failure's `issues`, or, for a capability that declares
- * `http.inputRefusal`, its route's own `400 invalid_request` with that sentence and no `issues`,
- * as the hand route answered. The sentence is the declaration's, from a closed list
+ * `http.inputRefusal`, its route's own `400 invalid_request` with that sentence and no `issues`
+ * (or with them, when it declares `issues`), as the hand route answered. The sentence is the declaration's, from a closed list
  * (`INPUT_REFUSAL_SENTENCES`), never the input or the schema's own words.
  *
  * @module routes/capability-input-refusal
@@ -33,5 +33,8 @@ export function inputRefusalProblem(
   const named = error.issues
     .map((issue) => issue.path[0])
     .find((field): field is string => typeof field === 'string' && field in fields);
-  return problem(c, 'invalid_request', { detail: named ? fields[named]! : declared.detail });
+  const detail = named ? fields[named]! : declared.detail;
+  return declared.issues
+    ? validationProblem(c, error, { detail })
+    : problem(c, 'invalid_request', { detail });
 }

@@ -265,8 +265,8 @@ describe('main HTTP admission through the real app', () => {
     // `heartbeats` §12); both are capabilities the mount serves now (DOR-4978).
     // 72 -> 71: the `/assets` trap is no longer an Express mount; it lives in
     // `http/client-files.ts`, and is asked for by hand below.
-    // 71 -> 72: `/api/remote-access`, the remote access report and actions (DOR-2086).
-    expect(mounts).toContain('/api/remote-access');
+    // 71 -> 72: `/api/remote-access`, the remote access report and actions (DOR-2086); every
+    // one is a capability the mount serves now (DOR-4978), so it is asked for by hand below.
     // 72 -> 70: the API docs are one `/api` mount on Hono (`routes/api-docs.ts`),
     // so their two paths are asked for by hand below too.
     // 70 -> 71: `/api/onboarding`, the first-run routes (spec `one-minute-onboarding` §4).
@@ -358,7 +358,8 @@ describe('main HTTP admission through the real app', () => {
     expect(mounts).toContain('/api/runtime-control/starts/admission-fixture');
     // 68 -> 69: the owner's own view of a published page, read-only (canvas-html).
     expect(mounts).toContain('/api/page-views');
-    expect(mounts).toHaveLength(69);
+    // 69 -> 68: remote access's last actions moved there too (DOR-4978).
+    expect(mounts).toHaveLength(68);
     const byHand = [
       '/',
       '/x/fixture',
@@ -398,6 +399,7 @@ describe('main HTTP admission through the real app', () => {
       '/api/read-cursors/room/admission-fixture',
       '/api/team/admission-fixture/rooms',
       '/api/documents/index',
+      '/api/remote-access/enrolment',
     ];
     for (const mount of [...mounts, ...byHand, '/unknown']) {
       expectTerminal(

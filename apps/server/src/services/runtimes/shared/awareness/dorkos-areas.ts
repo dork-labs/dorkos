@@ -320,9 +320,11 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'keep-awake.',
       'git.',
       // Where network access and remote access stand, and the Inbox an agent reads as empty
-      // (DOR-4978). Marking it read and the push devices refuse every agent.
+      // (DOR-4978). Marking it read and the push devices refuse every agent. Closing managed
+      // access and turning off the own tunnel only narrow, so any caller may (DOR-574).
       'lan-access.',
       'remote-access.',
+      'tunnel.',
       'notifications.',
       'push.',
       // The runtime menus, the project list and the team roster (DOR-4978)

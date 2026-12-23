@@ -45,6 +45,7 @@ import { PERSON_READS } from './declarations/person-reads.js';
 import { RELAY_READS } from './declarations/relay-reads.js';
 import { PERSON_TOOL_READS } from './declarations/person-tool-reads.js';
 import { SYSTEM_READS } from './declarations/system-reads.js';
+import { FRONT_DOOR_READS } from './declarations/front-door-reads.js';
 import { ACCOUNT_READS } from './declarations/account-reads.js';
 import { TEMPLATE_READS } from './declarations/template-reads.js';
 import { anySecuritySummary } from './declarations/security-summary-reads.js';
@@ -327,10 +328,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'extensions.follow_folder': 'local',
   // Relay's doors on `/api/relay` (DOR-4978): `declarations/relay-reads.ts`.
   ...RELAY_READS,
-  // Network and remote access, and withdrawing the second (DOR-4978): this computer's own settings.
-  'lan-access.status': 'local',
-  'remote-access.report': 'local',
-  'remote-access.withdraw': 'local',
+  ...FRONT_DOOR_READS,
   // The Inbox (DOR-4978): an agent reads it empty, and is refused its read state and the push
   // devices; each answers counts and device rows only.
   'notifications.list': 'local',

@@ -41,7 +41,6 @@ const M3_GROUPS = [
   'unclaimed-chats',
 ];
 const GROUPS = [
-  'remote-access',
   'tunnel',
   'lan-access',
   'extensions-trusted-sources',
@@ -66,8 +65,6 @@ const EXCEPTIONS: Record<string, string> = {
   'tasks POST /:id/trigger':
     'Runs once under its existing owner bar without changing any lasting credits choice.',
   'tasks PATCH /runs/:id': 'Stops a run.',
-  'remote-access POST /closures': 'Only closes access.',
-  'tunnel DELETE /': 'Only closes access.',
   'extensions-trusted-sources DELETE /trusted-sources': 'Removes trust.',
   'permissions DELETE /permissions/trusted-sources/:entryId': 'Removes trust.',
   'cloud DELETE /link-flows/current': 'Cancels a link.',
@@ -292,7 +289,6 @@ function callsFrom(
 
 // These conditions are the explicit N branches of mixed P/N routes.
 const NARROWING: Record<string, string[]> = {
-  'remote-access POST /mode': ["mode === 'off'"],
   'lan-access POST /': ['!parsed.data.enabled', '!enabled'],
   'config PATCH /': ['guarded.length === 0'],
   'session-relay PATCH /level': ["level !== 'full' || deps.readPin()?.level === 'full'"],

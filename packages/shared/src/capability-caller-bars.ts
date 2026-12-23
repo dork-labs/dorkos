@@ -248,6 +248,8 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Enter an amount, like 40.',
   'Enter an amount, like 0.30.',
   'No such app.',
+  // Choosing a remote access mode (`remote-access.select_mode`), with the failure's `issues`.
+  'Choose off, byo or managed.',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */
@@ -261,6 +263,11 @@ export type InputRefusalSentence = (typeof INPUT_REFUSAL_SENTENCES)[number];
 export interface HttpInputRefusal {
   /** The sentence for any failure {@link HttpInputRefusal.fields} does not name. */
   readonly detail: InputRefusalSentence;
+  /**
+   * Keep the failure's `issues` beside the sentence, for a hand route that answered
+   * `validationProblem` with its own `detail` (`remote-access.select_mode`).
+   */
+  readonly issues?: true;
   /** By input field: the sentence when the first failing check is on that field. */
   readonly fields?: Readonly<Record<string, InputRefusalSentence>>;
 }

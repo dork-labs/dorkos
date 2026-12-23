@@ -1,7 +1,6 @@
 /**
- * The host's own settings in the API document: the person's own tunnel, DorkOS
- * managed remote access, the settings read and the switches on an MCP server
- * every agent gets. These entries
+ * The host's own settings in the API document: the person's own tunnel's status,
+ * the settings read and the switches on an MCP server every agent gets. These entries
  * describe what the hand routes answer today; they validate nothing (the
  * routes in `routes/` do).
  *
@@ -14,7 +13,6 @@ import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import {
   AuthRequiredBodySchema,
-  RemoteAccessReportSchema,
   ServerConfigSchema,
   TunnelStatusSchema,
 } from '@dorkos/shared/schemas';
@@ -50,7 +48,7 @@ const NOT_FROM_NETWORK =
 
 const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
 
-/** The person's own tunnel: its status, and turning it off. */
+/** The person's own tunnel's status. Turning it off is `tunnel.close_tunnel`. */
 function registerTunnelOpenApi(registry: OpenAPIRegistry): void {
   registry.registerPath({
     method: 'get',
@@ -66,51 +64,6 @@ function registerTunnelOpenApi(registry: OpenAPIRegistry): void {
       200: { description: 'The tunnel’s status', ...json(TunnelStatusSchema) },
       401: READ_401,
       403: error('The caller presents an agent identity (`person_only`)'),
-    },
-  });
-  registry.registerPath({
-    method: 'delete',
-    path: '/api/tunnel',
-    tags: ['Access'],
-    summary: 'Turn off your own tunnel',
-    description:
-      'Stops your own tunnel and saves it as off. Any caller the login gate lets in may turn it ' +
-      'off, agents included: turning it off only narrows who can reach this computer. It never ' +
-      'touches DorkOS managed remote access, which has its own close. ' +
-      NOT_FROM_NETWORK,
-    responses: {
-      200: { description: 'The tunnel is off', ...json(z.object({ ok: z.literal(true) })) },
-      401: WRITE_401,
-      403: error('From another device on your network over plain `http` (`not_from_network`)'),
-      500: error(
-        'The tunnel did not stop cleanly, so DorkOS can’t tell whether it is still on ' +
-          '(`internal_error`)'
-      ),
-    },
-  });
-}
-
-/** DorkOS managed remote access: closing it now. Withdrawing is `remote-access.withdraw`. */
-function registerRemoteAccessOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'post',
-    path: '/api/remote-access/closures',
-    tags: ['Access'],
-    summary: 'Close managed remote access now',
-    description:
-      'Closes DorkOS managed remote access at once: new requests are refused, and requests ' +
-      'already running get a short time to finish. It changes no choice and no consent, so it ' +
-      'may be opened again later. Any caller the login gate lets in may close it, agents ' +
-      'included: closing only narrows who can reach this computer. ' +
-      NOT_FROM_NETWORK +
-      'Answers the full remote access report.',
-    responses: {
-      200: {
-        description: 'The remote access report after closing',
-        ...json(RemoteAccessReportSchema),
-      },
-      401: WRITE_401,
-      403: error('From another device on your network over plain `http` (`not_from_network`)'),
     },
   });
 }
@@ -185,14 +138,13 @@ function registerGlobalMcpPatchOpenApi(registry: OpenAPIRegistry): void {
 }
 
 /**
- * Register the host settings routes: the own tunnel, managed remote access, the
- * settings read and an MCP server's switches.
+ * Register the host settings routes: the own tunnel's status, the settings read and an MCP
+ * server's switches.
  *
  * @param registry - The server's OpenAPI registry.
  */
 export function registerHostSettingsOpenApi(registry: OpenAPIRegistry): void {
   registerTunnelOpenApi(registry);
-  registerRemoteAccessOpenApi(registry);
   registerSettingsReadsOpenApi(registry);
   registerGlobalMcpPatchOpenApi(registry);
 }

@@ -53,7 +53,8 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 345 -> 344: withdrawing remote access moved onto the mount, behind the front-door bar (DOR-4978).
 // 344 -> 343: Settings → Backups' list moved onto the capability mount, behind its own bar (DOR-4978).
 // 343 -> 341: the spend limit and an app's price moved onto the capability mount (DOR-4978).
-const PENDING_CEILING = 341;
+// 341 -> 337: remote access setup, mode and close, and turning off the own tunnel, moved onto the mount (DOR-4978).
+const PENDING_CEILING = 337;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

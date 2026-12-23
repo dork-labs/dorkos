@@ -155,7 +155,7 @@ import { mcpConfigDomain } from '../runtime-doors/mcp-config-capability.js';
 import { shapeListDomain } from '../../shapes/shape-list-capability.js';
 import { sessionRelayDomain } from '../session-relay-doors/session-relay-capabilities.js';
 import { createLanAccessReadDomain } from '../lan-access/lan-access-capabilities.js';
-import { createRemoteAccessDomain } from '../remote/reads/remote-access-report-capability.js';
+import { createRemoteAccessDomains } from '../remote/reads/remote-access-report-capability.js';
 
 /** `compact_my_session`, a computer tools kit tool, listed where a kit runner runs it (§5.9). */
 const sessionDomain = kitDomain('session', [compactionKitTool]);
@@ -474,8 +474,8 @@ export function composeDorkOsCapabilityRegistry(
   domains.push(runtimeReadsDomain, ...computerReadsDomains, projectsDomain, teamDomain);
   // Where network access stands, on every server as the hand route was (DOR-4978).
   domains.push(createLanAccessReadDomain(readLanAccessStatus));
-  // Where remote access stands, on every server as the hand route was (DOR-4978).
-  domains.push(createRemoteAccessDomain(readRemoteAccessReport));
+  // Where remote access stands, and its two closes, on every server as before (DOR-4978).
+  domains.push(...createRemoteAccessDomains(readRemoteAccessReport));
   // A person stops a chat or a task, reads its queue, a window's reads and report (starting until
   // the session routes wire them), where a chat out of usage could continue, the DorkOS account's
   // reads and doors, and DorkBot's welcome, on every server as the hand routes were (DOR-4978).
@@ -634,7 +634,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     projectsDomain,
     teamDomain,
     createLanAccessReadDomain(readLanAccessStatus),
-    createRemoteAccessDomain(readRemoteAccessReport),
+    ...createRemoteAccessDomains(readRemoteAccessReport),
     turnControlDomain,
     chatWindowDomain,
     continueOptionsDomain,
