@@ -44,6 +44,7 @@ import {
   runAccountsProbe,
   runAccountsUsage,
 } from './account-tools.js';
+import { kitReadsOf } from './kit-reads.js';
 import {
   CREATE_AGENT_DESCRIPTION,
   CREATE_AGENT_INPUT,
@@ -112,7 +113,12 @@ async function runTool(
     name === 'accounts_usage'
       ? await runAccountsUsage(tools, provenance)
       : name === 'accounts_probe'
-        ? await runAccountsProbe(tools, input as { account: string }, provenance)
+        ? await runAccountsProbe(
+            tools,
+            input as { account: string },
+            provenance,
+            kitReadsOf(deps, context).readAccountProbe
+          )
         : await createCreateAgentHandler(tools)(input as never, {
             ...(context.sessionId ? { sessionId: context.sessionId } : {}),
             ...(context.identity ? { agentPath: context.identity.agentPath } : {}),

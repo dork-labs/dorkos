@@ -125,6 +125,15 @@ describe('update card for a mini app', () => {
       expect(pkg.risks[0]!.items?.[0]).toMatch(/server code may have changed/);
     });
 
+    it('says in the full text, under the app, that its server code may have changed', () => {
+      const detail = describeUpdatesInFull([update({ appReach, extensions })]);
+      expect(detail).toContain(
+        '    Can now do more than v1.0.0, the version you approved:\n      Its server code may have changed. It runs inside DorkOS, with full access to this computer.'
+      );
+      const unchanged = update({ appReach, extensions, fileChanges: NO_FILES });
+      expect(describeUpdatesInFull([unchanged])).not.toContain('Its server code may have changed');
+    });
+
     it('says nothing new when no file and no library changed', () => {
       const { pkg } = packageOf(update({ appReach, extensions, fileChanges: NO_FILES }));
       expect(pkg.power).toBe('none');
@@ -136,6 +145,16 @@ describe('update card for a mini app', () => {
     expect(pkg.power).toBe('adds');
     expect(pkg.risks[0]!.text).toMatch(/cannot show its server code is unchanged/);
     expect(pkg.files).toBeUndefined();
+  });
+
+  it('says in the full text, under each app, what it can do that the installed version could not', () => {
+    const next = { notes: apart(['api.example.com', 'evil.example']) };
+    const reaching = update({ appReach: { installed: { notes: apart() }, next } });
+
+    expect(describeUpdatesInFull([reaching])).toContain(
+      '    Can now do more than v1.0.0, the version you approved:\n      Can now connect to: "evil.example"'
+    );
+    expect(describeUpdatesInFull([update()])).not.toContain('Can now do more than');
   });
 
   it('writes the file lists out in the full text the card links to', () => {

@@ -7,7 +7,7 @@
  *
  * @module services/session/launch/launch-cap
  */
-import { configManager } from '../../core/config-manager.js';
+import { configReader } from '../../core/config-port.js';
 import { logger } from '../../../lib/logger.js';
 
 /**
@@ -30,7 +30,7 @@ const AGENT_LAUNCH_CAP_SETTING = 'runtimes.maxAgentChats';
  */
 export function agentLaunchMaxLive(): number {
   try {
-    const configured = configManager.get('runtimes')?.maxAgentChats;
+    const configured = configReader().get('runtimes')?.maxAgentChats;
     if (typeof configured === 'number' && Number.isInteger(configured) && configured > 0) {
       return configured;
     }

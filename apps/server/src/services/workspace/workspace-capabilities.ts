@@ -22,19 +22,11 @@ import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
 
 import { logger } from '../../lib/logger.js';
 import { assertPageCursor, pageInOwnOrder } from '../../lib/paging/keyset-page.js';
-import { readerFor } from '../record/audit/audit-capabilities.js';
-import { auditTrail } from '../record/audit/audit-trail.js';
-import { readableSessionIds } from '../record/audit/session-visibility.js';
-import {
-  CapabilityToolError,
-  defineCapability,
-  invalidCursor,
-  type CapabilityDomain,
-} from '../core/capabilities/capability-definition.js';
+import { defineKitTool, KitToolError } from '../core/capability-kit/capability-kit.js';
 import { getWorkspaceManager, getWorkspaceRoot, scanWorktrees } from './index.js';
 
 /** `workspaces.list`: every workspace, or one project's, with the chats in each. */
-const workspacesListCapability = defineCapability({
+const workspacesListCapability = defineKitTool({
   id: 'workspaces.list',
   title: 'List workspaces',
   description:
@@ -48,22 +40,11 @@ const workspacesListCapability = defineCapability({
   // Documented as unknown until the list pages by cursor (the API lint's list rule).
   output: z.unknown(),
   surfaces: { http: { method: 'get', path: '/api/workspaces' } },
-  invoke: async (_deps, input, context) => {
-    const workspaces = await getWorkspaceManager().list({ projectKey: input.projectKey });
-    // A person's own chat is theirs (spec `audit-trail` §3.4): an agent never
-    // learns its id or title from the chats attached to a workspace.
-    const reader = readerFor({ accounts: auditTrail()?.accounts }, context);
-    const readable = readableSessionIds(
-      reader,
-      workspaces.flatMap((workspace) => workspace.sessions.map((s) => s.sessionId))
-    );
-    return {
-      workspaces: workspaces.map((workspace) => ({
-        ...workspace,
-        sessions: workspace.sessions.filter((s) => readable.has(s.sessionId)),
-      })),
-    };
-  },
+  // Every chat attached to each workspace; the home keeps only those the
+  // caller may read (`workspaceChatsFilter`, ruling 2a).
+  run: async (_deps, input) => ({
+    workspaces: await getWorkspaceManager().list({ projectKey: input.projectKey }),
+  }),
 });
 
 /**
@@ -78,7 +59,7 @@ async function readWorkspaces<T>(
     return await read(getWorkspaceManager());
   } catch (err) {
     logger.error(`[workspaces] ${route} failed`, { err });
-    throw new CapabilityToolError({ error: 'failed', code: 'WORKSPACE_READ_FAILED' });
+    throw new KitToolError({ error: 'failed', code: 'WORKSPACE_READ_FAILED' });
   }
 }
 
@@ -86,7 +67,7 @@ async function readWorkspaces<T>(
  * `workspaces.get`: one workspace by its id. Its answer names no chat, so every
  * caller reads the same thing, as the hand route let them.
  */
-const workspacesGetCapability = defineCapability({
+const workspacesGetCapability = defineKitTool({
   id: 'workspaces.get',
   title: 'Read one workspace',
   description:
@@ -97,15 +78,12 @@ const workspacesGetCapability = defineCapability({
   areaNote: 'reading',
   input: z.object({ id: z.string().describe('The workspace’s id.') }),
   output: WorkspaceSchema,
-  httpErrors: {
-    404: { description: '`not_found`: no workspace has that id.' },
-  },
   // Stable, as the hand route's group promised.
   surfaces: { http: { method: 'get', path: '/api/workspaces/{id}', stability: 'stable' } },
-  invoke: async (_deps, { id }) => {
+  run: async (_deps, { id }) => {
     const workspace = await readWorkspaces('GET /:id', (manager) => manager.get(id));
     if (!workspace) {
-      throw new CapabilityToolError({
+      throw new KitToolError({
         error: 'No workspace with that id.',
         code: 'WORKSPACE_NOT_FOUND',
       });
@@ -115,7 +93,7 @@ const workspacesGetCapability = defineCapability({
 });
 
 /** `workspaces.lookup`: the workspace whose folder holds a path, or `null`. */
-const workspacesLookupCapability = defineCapability({
+const workspacesLookupCapability = defineKitTool({
   id: 'workspaces.lookup',
   title: 'Find the workspace that holds a path',
   description:
@@ -128,16 +106,23 @@ const workspacesLookupCapability = defineCapability({
   output: z.object({ workspace: WorkspaceSchema.nullable() }),
   // Stable, as the hand route's group promised.
   surfaces: { http: { method: 'get', path: '/api/workspaces/lookup', stability: 'stable' } },
-  invoke: async (_deps, { path }) => ({
+  run: async (_deps, { path }) => ({
     workspace: await readWorkspaces('GET /lookup', (manager) => manager.resolveByPath(path)),
   }),
 });
+
+/** The refusal for a cursor this list did not give (the capability port's `invalidCursor` words). */
+const invalidCursor = () =>
+  new KitToolError({
+    code: 'INVALID_CURSOR',
+    error: 'That cursor was not given by this list. Leave it out to start again.',
+  });
 
 /** The scan's list name, bound into its cursors. */
 const SCAN_LIST = 'workspaces:disk-checkouts';
 
 /** `workspaces.scan`: the real checkouts on disk under the workspace root. */
-const workspacesScanCapability = defineCapability({
+const workspacesScanCapability = defineKitTool({
   id: 'workspaces.scan',
   title: 'List the real checkouts on disk',
   description:
@@ -153,7 +138,7 @@ const workspacesScanCapability = defineCapability({
   input: PageQuerySchema,
   output: WorktreeScanResultSchema.extend({ nextCursor: nextCursorOutput }),
   surfaces: { http: { method: 'get', path: '/api/workspaces/disk-checkouts' } },
-  invoke: async (_deps, input) => {
+  run: async (_deps, input) => {
     // A scan runs git in every checkout, so a cursor this list did not give is
     // refused before it starts. Every reader sees the same disk: a plain cursor.
     assertPageCursor(SCAN_LIST, input.cursor, invalidCursor);
@@ -164,7 +149,7 @@ const workspacesScanCapability = defineCapability({
 });
 
 /** `workspaces.pin`: keep a workspace at the top of the list, or stop. */
-const workspacesPinCapability = defineCapability({
+const workspacesPinCapability = defineKitTool({
   id: 'workspaces.pin',
   title: 'Pin a workspace',
   description:
@@ -179,12 +164,12 @@ const workspacesPinCapability = defineCapability({
   input: z.object({ id: z.string(), pinned: z.boolean() }),
   output: WorkspaceSchema,
   surfaces: { http: { method: 'post', path: '/api/workspaces/{id}/pin', audience: 'person' } },
-  invoke: async (_deps, input) => {
+  run: async (_deps, input) => {
     try {
       return await getWorkspaceManager().setPinned(input.id, input.pinned);
     } catch (err) {
       logger.error('[workspaces] pin failed', { err });
-      throw new CapabilityToolError({
+      throw new KitToolError({
         error: 'No workspace with that id.',
         code: 'WORKSPACE_NOT_FOUND',
       });
@@ -193,7 +178,7 @@ const workspacesPinCapability = defineCapability({
 });
 
 /** `workspaces.read_ports`: the dev ports of the managed workspace a folder is in. */
-const workspacesReadPortsCapability = defineCapability({
+const workspacesReadPortsCapability = defineKitTool({
   id: 'workspaces.read_ports',
   title: 'Read a workspace’s dev ports',
   description:
@@ -210,22 +195,18 @@ const workspacesReadPortsCapability = defineCapability({
     VITE_PORT: z.number().int(),
     SITE_PORT: z.number().int(),
   }),
-  httpErrors: {
-    404: { description: '`not_found`: the folder is in no managed workspace.' },
-  },
   surfaces: { http: { method: 'post', path: '/api/workspaces/ports' } },
-  network: 'handler-rules',
-  invoke: async (_deps, { path }) => {
+  run: async (_deps, { path }) => {
     let workspace;
     try {
       workspace = await getWorkspaceManager().resolveByPath(path);
     } catch (err) {
       // The hand route's answer for any failure: `500 internal_error`.
       logger.error('[workspaces] POST /ports failed', { err });
-      throw new CapabilityToolError({ error: 'failed', code: 'WORKSPACE_PORTS_FAILED' });
+      throw new KitToolError({ error: 'failed', code: 'WORKSPACE_PORTS_FAILED' });
     }
     if (!workspace) {
-      throw new CapabilityToolError({
+      throw new KitToolError({
         error: 'That path isn’t inside a managed workspace.',
         code: 'WORKSPACE_NOT_MANAGED',
       });
@@ -234,15 +215,17 @@ const workspacesReadPortsCapability = defineCapability({
   },
 });
 
-/** The workspace reads and the pin; on every server, as the workspace routes are. */
-export const workspacesDomain: CapabilityDomain = {
-  name: 'workspaces',
-  capabilities: [
-    workspacesListCapability,
-    workspacesGetCapability,
-    workspacesLookupCapability,
-    workspacesScanCapability,
-    workspacesPinCapability,
-    workspacesReadPortsCapability,
-  ],
-};
+/**
+ * The workspace reads and the pin, as kit tools that run on the home only
+ * (ruling 3a); on every server, as the workspace routes are. The home adds
+ * their HTTP refusals and network mode and filters the list's chats
+ * (`dorkos-registry.ts`).
+ */
+export const workspaceKitTools = [
+  workspacesListCapability,
+  workspacesGetCapability,
+  workspacesLookupCapability,
+  workspacesScanCapability,
+  workspacesPinCapability,
+  workspacesReadPortsCapability,
+];

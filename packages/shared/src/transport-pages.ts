@@ -6,6 +6,7 @@
  * Reading a page, its versions and who opened it, updating from the page's own
  * source, taking down, and sharing: a password on, a new one, the link on, an
  * address or domain on the list, and off. A new password comes back to a person once.
+ * The owner's own view of a page, for the canvas, is here too.
  *
  * @module shared/transport-pages
  */
@@ -101,4 +102,16 @@ export interface PagesTransport {
    * @param pageId - The page.
    */
   unsharePage(pageId: string): Promise<PageShareOutput>;
+
+  /**
+   * A short-lived address into a fresh copy of one of this install's own
+   * pages, for the canvas's frame. Only the install's owner gets one: anyone
+   * else is refused (`401`/`403`), and a page with no copyable source is `404`.
+   * An answer off the server's own origin is thrown, never returned. The `url`
+   * is absolute on the server's origin and works for 30 minutes;
+   * `matchesPublished` says whether the copy is the version the page shows now.
+   *
+   * @param pageId - The page.
+   */
+  createPageView(pageId: string): Promise<{ url: string; matchesPublished: boolean }>;
 }

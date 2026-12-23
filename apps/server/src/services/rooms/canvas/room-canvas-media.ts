@@ -48,6 +48,7 @@ import type { UiCanvasContent, UiCommand } from '@dorkos/shared/schemas';
 import { canvasContentForFile } from '@dorkos/shared/viewer-registry';
 import {
   isRoomCanvasMediaUrl,
+  ownPageIdOf,
   ROOM_CANVAS_MEDIA_FILE,
   roomCanvasMediaUrl,
 } from '@dorkos/shared/canvas-media-url';
@@ -157,7 +158,8 @@ function localPagePath(url: string): string | null {
   }
   // Any other scheme is not a file on disk: `https:`, `about:`, `javascript:`.
   if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return null;
-  return trimmed;
+  // The app's own address for one of the owner's pages holds no bytes to share.
+  return ownPageIdOf(trimmed) !== null ? null : trimmed;
 }
 
 /** A short, stable hash of who shared which real path. */

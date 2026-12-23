@@ -11,7 +11,7 @@ import type {
 } from '@dorkos/shared/local-browser';
 import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry } from '../../../core/capabilities/index.js';
-import { createLocalBrowserDomain } from '../capabilities.js';
+import { createLocalBrowserDomain } from '../../../core/self-description/dorkos-registry.js';
 import { LocalBrowserService } from '../service.js';
 import type { LocalBrowserBackend } from '../playwright-backend.js';
 import { PERSON_SAFETY_EXPRESSION } from '../leases/viewer-control/person-safety.js';

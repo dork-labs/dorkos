@@ -21,6 +21,7 @@ type PageMethods = Pick<
   | 'addToPageList'
   | 'newPagePassword'
   | 'unsharePage'
+  | 'createPageView'
 >;
 
 /**
@@ -60,5 +61,6 @@ export function pagesTransportMocks(): PageMethods {
     addToPageList: vi.fn().mockRejectedValue(new Error('addToPageList not mocked')),
     newPagePassword: vi.fn().mockRejectedValue(new Error('newPagePassword not mocked')),
     unsharePage: vi.fn().mockRejectedValue(new Error('unsharePage not mocked')),
+    createPageView: vi.fn().mockRejectedValue(new Error('createPageView not mocked')),
   };
 }

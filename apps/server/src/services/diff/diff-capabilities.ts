@@ -26,33 +26,12 @@ import {
 import { validateBoundary } from '../../lib/boundary.js';
 import { resolveWithinCwd } from '../../lib/file-route-guards.js';
 import { logger } from '../../lib/logger.js';
-import { readerFor } from '../record/audit/audit-capabilities.js';
-import { auditTrail } from '../record/audit/audit-trail.js';
-import { readableSessionIds } from '../record/audit/session-visibility.js';
-import {
-  CapabilityToolError,
-  defineCapability,
-  type CapabilityDomain,
-  type CapabilityHandlerContext,
-} from '../core/capabilities/index.js';
+import { defineKitTool, KitToolError } from '../core/capability-kit/capability-kit.js';
 import { boundaryToolError, pathToolError } from '../core/directory/path-refusal.js';
 import { editBaselineStore, resolveTextBaseline, revertToBaseline } from './index.js';
 
 /** What a write answers when it is done. */
 const DiffOkSchema = z.object({ ok: z.literal(true) });
-
-/**
- * Refuse a caller that may not read the chat, in the words an unknown chat
- * gets, so a private one's existence is not confirmed.
- *
- * @param context - Who is calling.
- * @param sessionId - The chat named.
- */
-function assertCanReadSession(context: CapabilityHandlerContext, sessionId: string): void {
-  const reader = readerFor({ accounts: auditTrail()?.accounts }, context);
-  if (readableSessionIds(reader, [sessionId]).has(sessionId)) return;
-  throw new CapabilityToolError({ error: 'No chat with that id.', code: 'DIFF_SESSION_NOT_FOUND' });
-}
 
 /**
  * Resolve `relPath` inside `cwd`, refusing a path outside it as the file routes do.
@@ -73,7 +52,7 @@ async function confined(cwd: string, relPath: string, what: string) {
 }
 
 /** `diff.baseline`: a file's text diff base beside its current text. */
-const diffBaselineCapability = defineCapability({
+const diffBaselineCapability = defineKitTool({
   id: 'diff.baseline',
   title: 'Read a file’s diff base',
   description:
@@ -87,24 +66,23 @@ const diffBaselineCapability = defineCapability({
   input: DiffBaselineQuerySchema,
   output: DiffBaselineResponseSchema,
   surfaces: { http: { method: 'get', path: '/api/diff/baseline' } },
-  invoke: async (_deps, input, context) => {
-    assertCanReadSession(context, input.sessionId);
+  run: async (_deps, input) => {
     const { validatedCwd, resolved } = await confined(input.cwd, input.path, 'baseline');
     const result = await resolveTextBaseline(validatedCwd, resolved, input.sessionId, input.mode);
     if (result.ok) return result.response;
     if (result.error === 'TOO_LARGE') {
-      throw new CapabilityToolError({
+      throw new KitToolError({
         error: 'This file is too large to diff here.',
         code: 'DIFF_FILE_TOO_LARGE',
       });
     }
     if (result.error === 'NOT_A_FILE') {
-      throw new CapabilityToolError({
+      throw new KitToolError({
         error: 'This path is a folder, not a file.',
         code: 'DIFF_NOT_A_FILE',
       });
     }
-    throw new CapabilityToolError({
+    throw new KitToolError({
       error: 'This file isn’t text, so it has no text diff.',
       code: 'DIFF_BINARY_FILE',
     });
@@ -112,7 +90,7 @@ const diffBaselineCapability = defineCapability({
 });
 
 /** `diff.advance_baseline`: mark a file reviewed, so later edits diff from now. */
-const diffAdvanceBaselineCapability = defineCapability({
+const diffAdvanceBaselineCapability = defineKitTool({
   id: 'diff.advance_baseline',
   title: 'Mark a file’s changes reviewed',
   description:
@@ -130,8 +108,7 @@ const diffAdvanceBaselineCapability = defineCapability({
   surfaces: {
     http: { method: 'post', path: '/api/diff/baseline/advance', audience: 'person' },
   },
-  invoke: async (_deps, input, context) => {
-    assertCanReadSession(context, input.sessionId);
+  run: async (_deps, input) => {
     const { resolved } = await confined(input.cwd, input.path, 'advance');
     await editBaselineStore.advance(input.sessionId, resolved);
     return { ok: true as const };
@@ -139,7 +116,7 @@ const diffAdvanceBaselineCapability = defineCapability({
 });
 
 /** `diff.pending`: the files a chat has unreviewed edits in. */
-const diffPendingCapability = defineCapability({
+const diffPendingCapability = defineKitTool({
   id: 'diff.pending',
   title: 'List files with unreviewed changes',
   description:
@@ -152,8 +129,7 @@ const diffPendingCapability = defineCapability({
   // Documented as unknown until the list pages by cursor (the API lint's list rule).
   output: z.unknown(),
   surfaces: { http: { method: 'get', path: '/api/diff/pending' } },
-  invoke: async (_deps, input, context) => {
-    assertCanReadSession(context, input.sessionId);
+  run: async (_deps, input) => {
     let validatedCwd: string;
     try {
       validatedCwd = await validateBoundary(input.cwd);
@@ -174,7 +150,7 @@ const diffPendingCapability = defineCapability({
 });
 
 /** `diff.revert`: put a file's earlier bytes back, whole. */
-const diffRevertCapability = defineCapability({
+const diffRevertCapability = defineKitTool({
   id: 'diff.revert',
   title: 'Restore a file’s earlier version',
   description:
@@ -192,15 +168,14 @@ const diffRevertCapability = defineCapability({
   input: RevertDiffBaselineRequestSchema,
   output: DiffOkSchema,
   surfaces: { http: { method: 'post', path: '/api/diff/revert' } },
-  invoke: async (_deps, input, context) => {
-    assertCanReadSession(context, input.sessionId);
+  run: async (_deps, input) => {
     const { validatedCwd, resolved } = await confined(input.cwd, input.path, 'revert');
     let outcome: Awaited<ReturnType<typeof revertToBaseline>>;
     try {
       outcome = await revertToBaseline(validatedCwd, resolved, input.sessionId);
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === 'EACCES') {
-        throw new CapabilityToolError({
+        throw new KitToolError({
           error: 'DorkOS isn’t allowed to write this file.',
           code: 'DIFF_WRITE_NOT_ALLOWED',
         });
@@ -209,7 +184,7 @@ const diffRevertCapability = defineCapability({
       throw err;
     }
     if (outcome === 'no-baseline') {
-      throw new CapabilityToolError({
+      throw new KitToolError({
         error: 'This file has no earlier version to restore.',
         code: 'DIFF_NO_EARLIER_VERSION',
       });
@@ -218,13 +193,15 @@ const diffRevertCapability = defineCapability({
   },
 });
 
-/** The diff review; on every server, since every chat can be reviewed. */
-export const diffDomain: CapabilityDomain = {
-  name: 'diff',
-  capabilities: [
-    diffBaselineCapability,
-    diffAdvanceBaselineCapability,
-    diffPendingCapability,
-    diffRevertCapability,
-  ],
-};
+/**
+ * The diff review's kit tools; on every server, since every chat can be
+ * reviewed. They run on the home only (never through a kit runner), and the
+ * home refuses a caller that may not read the named chat before any of them
+ * runs (`record/audit/chat-read/chat-read-check.ts`).
+ */
+export const diffKitTools = [
+  diffBaselineCapability,
+  diffAdvanceBaselineCapability,
+  diffPendingCapability,
+  diffRevertCapability,
+];
