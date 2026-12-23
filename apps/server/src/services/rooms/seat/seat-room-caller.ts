@@ -17,11 +17,35 @@
 import { CapabilityToolError } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/context/invocation-context.js';
 import type { RoomService } from '../room-service.js';
+import { getRoomService } from '../index.js';
 import { callerViewer } from '../service/room-caller-author.js';
 
 /** What a caller outside a room, or with no agent behind it, is told. */
 const NOT_A_ROOM_MEMBER =
   'No such room. Check the id — get_room or list_member_rooms will tell you which rooms you are in.';
+
+/** The refusal for a room the caller may not reach, the same for any reason. */
+function notARoomMember(): CapabilityToolError {
+  return new CapabilityToolError({
+    code: 'ROOM_NOT_FOUND',
+    success: false,
+    reason: NOT_A_ROOM_MEMBER,
+  });
+}
+
+/**
+ * The rooms service, or the not-a-member refusal when this process never stood
+ * one up: with no roster there is no room the caller is a member of.
+ *
+ * @throws {CapabilityToolError} `ROOM_NOT_FOUND` without a rooms service.
+ */
+export function seatRooms(): RoomService {
+  try {
+    return getRoomService();
+  } catch {
+    throw notARoomMember();
+  }
+}
 
 /**
  * Refuse a call that did not come through the tools port's sub-call door.
@@ -59,15 +83,30 @@ export function requireSeatRoomMember(
   context: CapabilityHandlerContext,
   access: 'read' | 'write' = 'read'
 ): string {
+  return seatRoomMembership(rooms, roomId, context, access).authorId;
+}
+
+/**
+ * {@link requireSeatRoomMember}, with whether the room is archived, for a write
+ * that must not copy a file into a room that accepts nothing.
+ *
+ * @param rooms - The rooms service, for its author registry and roster.
+ * @param roomId - The room the inner call names.
+ * @param context - The inner call's context; its identity names the author.
+ * @param access - What the inner call is about to do to the room.
+ * @throws {CapabilityToolError} `ROOM_NOT_FOUND` for a caller the ladder refuses or a non-member.
+ */
+export function seatRoomMembership(
+  rooms: RoomService,
+  roomId: string,
+  context: CapabilityHandlerContext,
+  access: 'read' | 'write'
+): { readonly authorId: string; readonly archived: boolean } {
   try {
     const { author, viewer } = callerViewer(rooms, context, access);
-    rooms.requireMembership(roomId, viewer);
-    return author.id;
+    const { archived } = rooms.requireMembership(roomId, viewer);
+    return { authorId: author.id, archived };
   } catch {
-    throw new CapabilityToolError({
-      code: 'ROOM_NOT_FOUND',
-      success: false,
-      reason: NOT_A_ROOM_MEMBER,
-    });
+    throw notARoomMember();
   }
 }

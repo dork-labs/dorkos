@@ -10,10 +10,15 @@ import type { ServerPrincipalProof } from '../../core/connections-lease/index.js
  *   surface the turn is on (spec `canvas-agent-seat` §9). Membership is checked
  *   at that seam, and a room the agent is not in answers exactly as one that
  *   does not exist.
- * - **In a room**, the room's canvas verbs go through `RoomCanvasService.apply`
- *   and the tool answers the model with what really happened (spec
- *   `room-canvas` §5.2). A verb a room does not accept is refused by that
- *   writer's own allow-list, which is why there is no second room rule here.
+ * - **In a room**, the command goes to the room's canvas writer and the tool
+ *   answers the model with what really happened (spec `room-canvas` §5.2). A
+ *   verb a room does not accept is refused by that writer's own allow-list,
+ *   which is why there is no second room rule here.
+ *
+ * Both room writes are the rooms' own: inner calls through the tools port's
+ * sub-call door (`rooms.read_canvas_folders`, then `rooms.apply_canvas_command`;
+ * spec `computer-side-starts-alone` §5.11, `./room-canvas-write`) that act as
+ * the caller, only in rooms it is in.
  * - **In a session, a canvas verb** goes through the same writer under a
  *   `session:` scope (spec `canvas-agent-seat` §1.2) and answers with the
  *   document id. The canvas is the server's, so the effect is a row and a
@@ -49,51 +54,19 @@ import {
   sessionScope,
   type CanvasApplyResult,
 } from '../../canvas/index.js';
-import {
-  getRoomService,
-  RoomError,
-  roomAuthorFactsById,
-  roomWorkSpace,
-  shareRoomCanvasMedia,
-  tryGetRoomRepoService,
-  type RoomService,
-} from '../../rooms/index.js';
-import { authorRoomViewer } from '../../core/member-checks/member-gate.js';
+import { resolveDorkHome } from '../../../lib/dork-home.js';
 import type { RawSessionEvent } from '../session-state-projector.js';
 // The leaf module rather than the `core/capabilities` barrel, for the reason
 // `./devtools-reads` states in full: the barrel closes an import cycle back to
 // this domain, and the domain reads schemas from these files at module scope.
 import { CapabilityToolError } from '../../core/capabilities/mcp-envelope.js';
-import { resolveDorkHome } from '../../../lib/dork-home.js';
 import { logger } from '../../../lib/logger.js';
 import { emitToSession } from './session-reach.js';
 import { uiTurnFacts, type UiRoomTurn } from './ui-turn-facts.js';
 import { reachesPastTheScreen, uiActionRefusalMessage } from './ui-surface-consent.js';
 import { SESSIONLESS_UI_ERROR, uiStateReport, type UiSubCall } from './ui-state-report.js';
 import { applyUiCommandToState, cloneDefaultUiState } from './ui-state-fold.js';
-
-/**
- * What an agent is told when `target` names a room it is not in — or one that
- * does not exist, which is deliberately the same answer.
- *
- * The room system's own refusal, with the two verbs that fix it. A room id is
- * not a capability, so "no such room" and "you are not in it" must never be
- * distinguishable from out here (`room-visibility.ts`).
- */
-const TARGET_ROOM_NOT_FOUND_MESSAGE =
-  'No such room. Check the id — get_room or list_member_rooms will tell you which rooms you are in.';
-
-/**
- * What an agent is told when it targets a room from a session with no agent
- * behind it.
- *
- * A targeted write is posted in somebody's name and charged to somebody's
- * per-turn allowance, and this session's directory hosts no agent to be — so
- * there is nobody to write as. It is refused rather than written as the
- * operator, which is who a fallback would silently pick.
- */
-const TARGET_NEEDS_AN_AGENT_MESSAGE =
-  'This session is not an agent, so it has no membership to put something on a room with. Open the canvas here instead, or post to the room.';
+import { writeToRoomCanvas } from './room-canvas-write.js';
 
 /**
  * What an agent is told when it hangs `target` on an action a room has no
@@ -195,39 +168,30 @@ export async function controlUi(
   const target = 'target' in command ? command.target : undefined;
   const targetsAnotherRoom = target !== undefined && target.roomId !== roomTurn?.roomId;
 
+  // **A write to a room is the room's to make** (spec `computer-side-starts-alone`
+  // §5.11): a canvas verb `target` sends to another room, or anything a room turn
+  // does, goes through the tools port's inner write (`./room-canvas-write`), which
+  // acts as the caller and only in a room it is in. Asked before anything else
+  // runs, so a refusal pushes no event and reaches no window.
+  if (targetsAnotherRoom && CANVAS_VERBS.has(command.action)) {
+    return toRoom(sessionId, caller, command, target.roomId, roomTurn, 'targeted');
+  }
+  if (roomTurn !== undefined) {
+    return toRoom(sessionId, caller, command, roomTurn.roomId, roomTurn, 'turn');
+  }
+
   // **A canvas shows only files from the agent's folder** (DOR-3519), so a path
   // outside it is an error naming it, before any document or event exists. A
   // one-on-one canvas reads local files only through routes held to the chat's
-  // folder, so an outside file would draw an empty card. A room's canvas also
-  // takes that room's own folders, and copies what it shows to every member.
-  const destination =
-    targetsAnotherRoom && CANVAS_VERBS.has(command.action) ? target.roomId : roomTurn?.roomId;
-  const outsideFolder = await canvasPlacementRefusal(
-    command,
-    destination !== undefined
-      ? {
-          cwd: roomTurn?.cwd ?? caller.cwd,
-          roomFolders: roomCanvasFolders(destination, roomTurn),
-          roomsDir: path.join(resolveDorkHome(), 'rooms'),
-        }
-      : { cwd: caller.cwd }
-  );
+  // folder, so an outside file would draw an empty card. (A room's canvas also
+  // takes that room's own folders, which `toRoom` asks the room for.)
+  const outsideFolder = await canvasPlacementRefusal(command, { cwd: caller.cwd });
   if (outsideFolder !== null) {
     throw new CapabilityToolError({
       success: false,
       action: command.action,
       code: outsideFolder.code,
       error: outsideFolder.message,
-    });
-  }
-
-  if (targetsAnotherRoom && CANVAS_VERBS.has(command.action)) {
-    return applyToTargetedRoom({
-      sessionId,
-      roomId: target.roomId,
-      command,
-      roomTurn,
-      ...(caller.cwd !== undefined ? { cwd: caller.cwd } : {}),
     });
   }
 
@@ -245,52 +209,6 @@ export async function controlUi(
     args.target !== undefined && !CANVAS_VERBS.has(command.action)
       ? { targetIgnored: TARGET_IGNORED_MESSAGE }
       : {};
-
-  // **In a room, this is the writer's call and it answers the model with what
-  // really happened** (spec `room-canvas` §5.2). Synchronous, because the
-  // alternative is refusing an operation the tool has already reported as
-  // successful — a bound that answers later is a silent drop, not a bound.
-  //
-  // A refusal pushes NO event at all, so no room, no session and no viewer
-  // ever sees an effect the model was told did not happen.
-  if (roomTurn !== undefined) {
-    const shared = await shareMediaOrRefuse(roomTurn.roomId, () =>
-      shareRoomCanvasMedia(getRoomService, {
-        roomId: roomTurn.roomId,
-        authorId: roomTurn.authorId,
-        command,
-        cwd: roomTurn.cwd ?? caller.cwd,
-      })
-    );
-    const applied = applyToRoomCanvas(roomTurn, caller.cwd, shared);
-    if (!applied.applied) {
-      throw new CapabilityToolError({ success: false, target: 'room', reason: applied.reason });
-    }
-    noteCanvasWrite({
-      scope: roomScope(roomTurn.roomId),
-      documentId: applied.documentId,
-      rev: applied.rev,
-      writer: roomTurn.authorId,
-      sessionId,
-      action: shared.action,
-    });
-    emitToSession(sessionId, {
-      type: 'ui_command',
-      command: shared,
-      // The stamp the room turn's collector reads. It exists for one decision —
-      // "did the handler already apply this?" — and the client never reads it.
-      // Without it the collector would apply the same command a second time.
-      applied: { documentId: applied.documentId, rev: applied.rev },
-    } as RawSessionEvent);
-    return {
-      success: true,
-      target: 'room',
-      roomId: roomTurn.roomId,
-      documentId: applied.documentId,
-      rev: applied.rev,
-      viewers: applied.viewers,
-    };
-  }
 
   // **A canvas verb in a SESSION is a write too** (spec `canvas-agent-seat`
   // §1.2). It goes through the same writer the room path uses, under a
@@ -464,283 +382,115 @@ function applyToSessionCanvasSafely(
     return {
       applied: false,
       code: 'CANVAS_UNAVAILABLE',
-      reason: err instanceof RoomError ? err.message : 'Your canvas could not be reached just now.',
+      reason: canvasRefusalMessage(err) ?? 'Your canvas could not be reached just now.',
     };
   }
 }
 
 /**
- * Put one canvas command on a room the calling session is a member of (spec
- * `canvas-agent-seat` §9).
+ * The words of a refusal the canvas raised for the agent to read (a document
+ * that is gone, one somebody else is typing in), or `undefined` for a fault
+ * whose message names internals. The canvas raises the rooms' `RoomError`, told
+ * by its name: importing the class would be a second import of the rooms here.
  *
- * **Only ever called for a CANVAS verb**, which the caller decides: the other
- * fifteen actions have no surface in a room and are handled where the command
- * runs.
+ * @param err - What the writer threw.
+ */
+function canvasRefusalMessage(err: unknown): string | undefined {
+  return err instanceof Error && err.name === 'RoomError' ? err.message : undefined;
+}
+
+/**
+ * Put one command on a room's canvas, through the tools port's inner calls
+ * (`./room-canvas-write`), and answer the model with what really happened.
  *
- * **It never falls through.** Every outcome is answered here — a room the agent
- * is not in, no agent behind the session, a refusal from the writer — because
- * the alternative is putting the document on this session's own canvas and
- * telling the model it went to the room.
+ * - **A canvas shows only files from the agent's folders** (DOR-3519): its own,
+ *   its copy of THIS room's files on the room's own turn, and the room's shared
+ *   `repo/`, which only a member is told. Anything else is refused, naming it.
+ * - **A room turn's own command** (spec `room-canvas` §5.2) joins the turn's
+ *   ledger, and its event is stamped with what was written: the room turn's
+ *   collector reads the stamp, and without it would apply the command twice.
+ * - **A canvas verb `target` sent to another room** (spec `canvas-agent-seat` §9)
+ *   pushes no event (viewers of that room see it on the room's stream), and
+ *   never falls through to this session's own canvas.
  *
- * **The session it charges is the one the SURFACE verified**, never one an
- * argument named. Q6 carried a fourth refusal here, for a claude-code session
- * whose `sdkSessionId` had not arrived yet; a capability has no such state — a
- * context either carries a session id or it does not, and the one that does not
- * is refused at the top of {@link controlUi} before any of this runs. Porting
- * that branch would have been a branch nothing could reach.
+ * Synchronous, because a bound that answers later is a silent drop. A refusal
+ * pushes NO event, so nothing shows an effect the model was told did not happen.
  *
- * @param input.sessionId - The calling session, from the verified context.
- * @param input.roomId - The room `target` named.
- * @param input.command - The validated command.
- * @param input.roomTurn - The room this turn is answering in, if any — for the
- *   author it already resolved and the directory it was placed in.
- * @param input.cwd - Where this session stands.
- * @returns What was written, or why nothing was.
+ * @param sessionId - The calling session, from the verified context.
+ * @param caller - The caller, for its folder and the port's door.
+ * @param command - The validated command.
+ * @param roomId - The room it is going to.
+ * @param roomTurn - The room this turn is answering in, if any.
+ * @param kind - A room turn's own write, or a targeted one.
  * @throws {CapabilityToolError} On every refusal.
  */
-async function applyToTargetedRoom(input: {
-  sessionId: string;
-  roomId: string;
-  command: UiCommand;
-  roomTurn: UiRoomTurn | undefined;
-  cwd?: string;
-}): Promise<Record<string, unknown>> {
-  const { sessionId, roomId, roomTurn } = input;
-  let rooms: RoomService;
-  try {
-    rooms = getRoomService();
-  } catch {
-    // No rooms subsystem in this process — a boot that has not stood one up.
-    // Falling through would put the document on this session's own canvas,
-    // which is not what was asked for.
-    throw new CapabilityToolError({
-      success: false,
-      target: 'room',
-      roomId,
-      reason: TARGET_ROOM_NOT_FOUND_MESSAGE,
+async function toRoom(
+  sessionId: string,
+  caller: UiCallerContext,
+  command: UiCommand,
+  roomId: string,
+  roomTurn: UiRoomTurn | undefined,
+  kind: 'turn' | 'targeted'
+): Promise<Record<string, unknown>> {
+  const cwd = roomTurn?.cwd ?? caller.cwd;
+  const placement = (roomFolders: readonly string[]) =>
+    canvasPlacementRefusal(command, {
+      cwd,
+      roomFolders,
+      roomsDir: path.join(resolveDorkHome(), 'rooms'),
     });
-  }
-
-  // Who is writing, resolved server-side and never from the arguments. A room
-  // turn already knows — the runner resolved it — and a one-on-one turn is the
-  // agent whose directory the session runs in, which is the same key the
-  // in-session identity resolver uses.
-  const authorId = roomTurn?.authorId ?? agentAuthorForSession(rooms, input.cwd);
-  if (authorId === null) {
-    throw new CapabilityToolError({
-      success: false,
-      target: 'room',
+  const done = await writeToRoomCanvas(
+    caller.subCall,
+    {
       roomId,
-      reason: TARGET_NEEDS_AN_AGENT_MESSAGE,
-    });
-  }
-
-  const cwd = roomTurn?.cwd ?? input.cwd;
-  // Membership BEFORE a local file is copied into the room's folder, so a room
-  // this agent is not in never receives a byte from it. The writer checks again,
-  // and refuses an archived room, which therefore gets no copy either.
-  let archived: boolean;
-  try {
-    const viewer = authorRoomViewer(
-      roomAuthorFactsById(rooms.authorRegistry, authorId),
-      roomWorkSpace()
-    );
-    archived = rooms.requireMembership(roomId, viewer).archived;
-  } catch {
-    throw new CapabilityToolError({
-      success: false,
-      target: 'room',
-      roomId,
-      reason: TARGET_ROOM_NOT_FOUND_MESSAGE,
-    });
-  }
-  const command = archived
-    ? input.command
-    : await shareMediaOrRefuse(roomId, () =>
-        shareRoomCanvasMedia(() => rooms, {
-          roomId,
-          authorId,
-          command: input.command,
-          cwd,
-        })
-      );
-  try {
-    const applied = rooms.canvas.applyTargeted({
-      sessionId,
-      roomId,
-      authorId,
       command,
-      // The turn's own directory, preferred over the session's, and its copy of
-      // the room's files, for the reasons `applyToRoomCanvas` gives.
       ...(cwd !== undefined ? { cwd } : {}),
       ...(roomTurn?.worktree !== undefined ? { worktree: roomTurn.worktree } : {}),
-    });
-    if (!applied.applied) {
-      throw new CapabilityToolError({
-        success: false,
-        target: 'room',
-        roomId,
-        reason: applied.reason,
-      });
-    }
-    noteCanvasWrite({
-      scope: roomScope(roomId),
-      documentId: applied.documentId,
-      rev: applied.rev,
-      writer: authorId,
-      sessionId,
+      ...(kind === 'turn' && roomTurn !== undefined
+        ? {
+            turn: {
+              turnId: roomTurn.turnId,
+              ...(roomTurn.aheadOfMain !== undefined ? { aheadOfMain: roomTurn.aheadOfMain } : {}),
+            },
+          }
+        : {}),
+    },
+    placement
+  );
+  if (done.kind === 'outside') {
+    throw new CapabilityToolError({
+      success: false,
       action: command.action,
+      code: done.code,
+      error: done.message,
     });
-    // No `ui_command` event: the document went to a room, and this session's own
-    // window has nothing to reveal. Every viewer of that room learns about it on
-    // the room's own stream, which is where the effect already went.
-    return {
-      success: true,
-      target: 'room',
-      roomId,
-      action: input.command.action,
-      documentId: applied.documentId,
-      rev: applied.rev,
-      viewers: applied.viewers,
-    };
-  } catch (err) {
-    if (err instanceof CapabilityToolError) throw err;
+  }
+  if (done.kind === 'refused') {
+    // A targeted write names the room it was sent to; a room turn's is the turn's own.
     throw new CapabilityToolError({
       success: false,
       target: 'room',
-      roomId,
-      reason:
-        err instanceof RoomError && err.code === 'ROOM_NOT_FOUND'
-          ? TARGET_ROOM_NOT_FOUND_MESSAGE
-          : 'That room’s canvas could not be reached just now.',
+      ...(kind === 'targeted' ? { roomId } : {}),
+      reason: done.reason,
     });
   }
-}
-
-/**
- * The folders of the room a canvas command is going to that may also hold a
- * file it shows (DOR-3519): the agent's copy of THAT room's files, as the turn
- * was placed with it, and the room's shared `repo/`, as the repo service says.
- * Another room's folders are never in it, so a targeted write to a second room
- * does not carry this room's copy along.
- *
- * @param roomId - The room the command is going to.
- * @param roomTurn - The room this turn is answering in, if any.
- */
-function roomCanvasFolders(roomId: string, roomTurn: UiRoomTurn | undefined): string[] {
-  const folders: string[] = [];
-  if (roomTurn?.roomId === roomId && roomTurn.worktree !== undefined) {
-    folders.push(roomTurn.worktree);
+  if (done.kind === 'answer') return done.answer;
+  noteCanvasWrite({
+    scope: roomScope(roomId),
+    documentId: done.documentId,
+    rev: done.rev,
+    writer: done.authorId,
+    sessionId,
+    action: done.command.action,
+  });
+  const written = { documentId: done.documentId, rev: done.rev, viewers: done.viewers };
+  if (kind === 'targeted') {
+    return { success: true, target: 'room', roomId, action: command.action, ...written };
   }
-  try {
-    const repo = tryGetRoomRepoService()?.repoPathFor(roomId) ?? null;
-    if (repo !== null) folders.push(repo);
-  } catch {
-    // An id that could be read as a path has no repo; the room refuses it later.
-  }
-  return folders;
-}
-
-/**
- * Copy a local picture, PDF or other media file a canvas command names into the
- * room, so every member can see it, or refuse out loud.
- *
- * Without this the document reached the table naming a file in the agent's own
- * folder, every other member saw a card instead of the picture, and the agent
- * was told it worked. A file that is not the agent's, is too big, or is not a
- * kind the canvas shows is refused here with the reason, before anything is
- * written.
- *
- * @param roomId - The room, for the refusal.
- * @param share - The share itself.
- * @returns The command to apply, pointing at the room's copy.
- * @throws {CapabilityToolError} With the sentence the agent needs.
- */
-async function shareMediaOrRefuse(
-  roomId: string,
-  share: () => Promise<UiCommand>
-): Promise<UiCommand> {
-  try {
-    return await share();
-  } catch (err) {
-    throw new CapabilityToolError({
-      success: false,
-      target: 'room',
-      roomId,
-      reason:
-        err instanceof RoomError
-          ? err.message
-          : 'That file could not be put on the room’s canvas just now.',
-    });
-  }
-}
-
-/**
- * The room author of the agent whose session this is, or `null` when the
- * session's directory hosts no agent.
- *
- * The directory IS the agent-identity key everywhere else in this neighbourhood
- * — the relay sender, the task proposer, the in-session capability principal all
- * resolve from it — so it is the key here too. Asked of the registry's one agent
- * seam FIRST, so a directory with no agent in it is answered rather than minting
- * an author row nothing will ever use.
- *
- * @param rooms - The room service.
- * @param cwd - The session's working directory.
- * @returns The author id, or `null`.
- */
-function agentAuthorForSession(rooms: RoomService, cwd: string | undefined): string | null {
-  if (cwd === undefined) return null;
-  const registry = rooms.authorRegistry;
-  if (registry.agentNameOf(cwd) === null) return null;
-  // Undefined rather than the name: `resolveAgent` refreshes the cached display
-  // name from what it is handed, and `agents.name` is the address rather than
-  // the label. Absent means "this caller does not know", which keeps whatever
-  // the mesh-backed resolve stored.
-  return registry.resolveAgent(cwd, undefined).id;
-}
-
-/**
- * Put one canvas command on the room's table, through the single writer.
- *
- * A thin wrapper so the handler above reads as one decision. It resolves the
- * service late — the rooms subsystem is registered during boot and a handler
- * created before it would otherwise capture nothing — and degrades a wiring
- * failure into a refusal the model can read rather than a stack trace.
- *
- * @param roomTurn - Where this turn is happening.
- * @param sessionCwd - The session's directory, used only when the turn carries
- *   none of its own.
- * @param command - The validated command.
- * @returns What was written, or why nothing was.
- */
-function applyToRoomCanvas(
-  roomTurn: UiRoomTurn,
-  sessionCwd: string | undefined,
-  command: UiCommand
-): CanvasApplyResult {
-  try {
-    return getRoomService().canvas.apply({
-      roomId: roomTurn.roomId,
-      authorId: roomTurn.authorId,
-      turnId: roomTurn.turnId,
-      command,
-      // The turn's own directory (the agent's home), preferred over the
-      // session's, and its copy of the room's files, so a document naming a file
-      // by an absolute path inside that copy is labelled as the copy (spec
-      // `agent-home-desk` §5.6).
-      ...((roomTurn.cwd ?? sessionCwd) ? { cwd: roomTurn.cwd ?? sessionCwd } : {}),
-      ...(roomTurn.worktree !== undefined ? { worktree: roomTurn.worktree } : {}),
-      ...(roomTurn.aheadOfMain !== undefined ? { aheadOfMain: roomTurn.aheadOfMain } : {}),
-    });
-  } catch (err) {
-    return {
-      applied: false,
-      code: 'ROOM_NOT_FOUND',
-      reason:
-        err instanceof RoomError
-          ? err.message
-          : 'That room’s canvas could not be reached just now.',
-    };
-  }
+  emitToSession(sessionId, {
+    type: 'ui_command',
+    command: done.command,
+    applied: { documentId: done.documentId, rev: done.rev },
+  } as RawSessionEvent);
+  return { success: true, target: 'room', roomId, ...written };
 }

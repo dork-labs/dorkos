@@ -82,7 +82,10 @@ function grep(args: string[]): string {
 /** Run `control_ui` for the room turn under test, refusal included. */
 async function control(command: UiCommand): Promise<Record<string, unknown>> {
   try {
-    return await controlUi(command as unknown as Record<string, unknown>, { sessionId: SESSION });
+    return await controlUi(
+      command as unknown as Record<string, unknown>,
+      withInnerReads({ sessionId: SESSION, identity: ANA_IDENTITY })
+    );
   } catch (err) {
     if (err instanceof CapabilityToolError) return err.payload as Record<string, unknown>;
     throw err;

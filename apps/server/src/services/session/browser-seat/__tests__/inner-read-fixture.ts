@@ -6,6 +6,7 @@
  * identity, when the test names one, rides the inner context as the port's does.
  */
 import type { ToolsPortOutcome } from '@dorkos/shared/tools-port';
+import { CapabilityToolError } from '../../../core/capabilities/capability-definition.js';
 import type { AgentIdentity } from '../../../core/agent-identity/agent-identity-service.js';
 import { canvasSeatDomain } from '../../../canvas/seat/session-document-capability.js';
 import { roomsSeatDomain } from '../../../rooms/seat/room-canvas-state-capability.js';
@@ -25,12 +26,18 @@ export function withInnerReads<T extends { sessionId?: string; identity?: AgentI
     subCall: async (tool, input) => {
       const capability = INNER.find((entry) => entry.id === tool);
       if (!capability) return { ok: false, code: 'tool_not_found', message: 'No such tool.' };
-      const output = await capability.invoke({} as never, capability.input.parse(input), {
-        ...(context.sessionId !== undefined ? { sessionId: context.sessionId } : {}),
-        ...(context.identity !== undefined ? { identity: context.identity } : {}),
-        subCallOf: 'call-under-test',
-      });
-      return { ok: true, output: JSON.parse(JSON.stringify(output)) };
+      try {
+        const output = await capability.invoke({} as never, capability.input.parse(input), {
+          ...(context.sessionId !== undefined ? { sessionId: context.sessionId } : {}),
+          ...(context.identity !== undefined ? { identity: context.identity } : {}),
+          subCallOf: 'call-under-test',
+        });
+        return { ok: true, output: JSON.parse(JSON.stringify(output)) };
+      } catch (error) {
+        // A refusal reaches the outer handler as the port hands it on: its payload, as text.
+        if (!(error instanceof CapabilityToolError)) throw error;
+        return { ok: false, code: 'tool_error', message: JSON.stringify(error.payload) };
+      }
     },
   };
 }

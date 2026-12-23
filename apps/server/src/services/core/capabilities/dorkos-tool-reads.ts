@@ -191,6 +191,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'canvas.read_session_document': 'local', // inner read only; its outer answer carries the mark
   'canvas.read_session_state': 'local', // inner read only, for get_ui_state
   'rooms.read_room_canvas_state': 'local', // inner read only, for get_ui_state
+  'rooms.read_canvas_folders': 'local', // inner read only, for control_ui's placement check
+  'rooms.apply_canvas_command': 'local', // inner write only, for control_ui
   'chat.read': 'self',
   'chat.view_received_message': 'self',
   // A run's summary is its own words, which quote what it read: the answer marks only when a run it

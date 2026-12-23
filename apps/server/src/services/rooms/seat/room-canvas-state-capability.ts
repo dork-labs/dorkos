@@ -21,6 +21,8 @@ import {
 import { logger } from '../../../lib/logger.js';
 import { getRoomService } from '../index.js';
 import { requireSeatRoomMember, refuseOutsideSubCall } from './seat-room-caller.js';
+import { applyRoomCanvasCommandCapability } from './room-canvas-write-capability.js';
+import { readRoomCanvasFoldersCapability } from './room-canvas-folders-capability.js';
 
 /** The internal capability's id. */
 export const READ_ROOM_CANVAS_STATE = 'rooms.read_room_canvas_state';
@@ -107,5 +109,9 @@ const readRoomCanvasStateCapability = defineCapability({
 export const roomsSeatDomain: CapabilityDomain = {
   name: 'rooms',
   assertDeps: () => undefined,
-  capabilities: [readRoomCanvasStateCapability],
+  capabilities: [
+    readRoomCanvasStateCapability,
+    readRoomCanvasFoldersCapability,
+    applyRoomCanvasCommandCapability,
+  ],
 };

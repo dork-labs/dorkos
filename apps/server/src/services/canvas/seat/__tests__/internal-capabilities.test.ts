@@ -19,6 +19,8 @@ describe('internal capabilities', () => {
       'canvas.read_session_document',
       'canvas.read_session_state',
       'rooms.read_room_canvas_state',
+      'rooms.read_canvas_folders',
+      'rooms.apply_canvas_command',
     ]);
     expect(Object.isFrozen(INTERNAL_CAPABILITY_IDS)).toBe(true);
     expect(SUB_CALL_TOOLS).toBe(INTERNAL_CAPABILITY_IDS);
@@ -42,6 +44,8 @@ describe('internal capabilities', () => {
       'canvas.read_session_document': { documentId: 'doc-demo' },
       'canvas.read_session_state': {},
       'rooms.read_room_canvas_state': { roomId: 'room-demo' },
+      'rooms.read_canvas_folders': { roomId: 'room-demo' },
+      'rooms.apply_canvas_command': { roomId: 'room-demo', command: { action: 'close_canvas' } },
     };
     for (const id of INTERNAL_CAPABILITY_IDS) {
       const capability = registry.get(id)!;
@@ -49,9 +53,12 @@ describe('internal capabilities', () => {
       await expect(
         capability.invoke({} as never, input, { sessionId: 'chat-demo' })
       ).rejects.toMatchObject({ payload: { code: 'INTERNAL_CAPABILITY' } });
-      await expect(
-        capability.invoke({} as never, input, { sessionId: 'chat-demo', subCallOf: 'call-demo' })
-      ).resolves.toMatchObject({ kind: expect.any(String) });
+      // Through the door it runs: an answer, or a refusal of its own (no room here), never this one.
+      const through = await capability
+        .invoke({} as never, input, { sessionId: 'chat-demo', subCallOf: 'call-demo' })
+        .catch((error: { payload?: { code?: string } }) => error.payload);
+      expect(through).toBeDefined();
+      expect((through as { code?: string }).code).not.toBe('INTERNAL_CAPABILITY');
     }
   });
 });

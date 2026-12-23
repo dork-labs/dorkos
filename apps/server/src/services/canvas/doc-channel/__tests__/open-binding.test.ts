@@ -11,6 +11,7 @@ import {
 import { createRoomSubsystem, setRoomService, type RoomSubsystem } from '../../../rooms/index.js';
 import { controlUi } from '../../../session/browser-seat/ui-control.js';
 import { uiTurnFacts } from '../../../session/browser-seat/ui-turn-facts.js';
+import { withInnerReads } from '../../../session/browser-seat/__tests__/inner-read-fixture.js';
 import {
   createServerPrincipal,
   isServerPrincipal,
@@ -66,6 +67,10 @@ function seed(id: string, runtime: ConnectorRuntime = 'claude-code') {
   db.insert(sessionMetadata)
     .values({ sessionId: `session-${id}`, runtime, agentPath: `/agents/${id}`, createdAt: now })
     .run();
+}
+/** An agent's verified identity, as the tools port carries it onto an inner call. */
+function identityOf(id: string) {
+  return { agentPath: `/agents/${id}`, displayName: id, createdAt: '2026-01-01T00:00:00.000Z' };
 }
 function actor(id: string, runtime: ConnectorRuntime = 'claude-code'): DocChannelActor {
   return {
@@ -240,9 +245,14 @@ describe('common canvas open origin binding', () => {
     uiTurnFacts.bindTurn('session-one', {
       roomTurn: { roomId: room.id, authorId: first.id, turnId: 'first' },
     });
+    // A room write acts as the caller's verified identity, through the port's door (§5.11).
     const opened = await controlUi(
       { action: 'open_canvas', content, channel: declaration },
-      { sessionId: 'session-one', principal: actor('one').principal }
+      withInnerReads({
+        sessionId: 'session-one',
+        principal: actor('one').principal,
+        identity: identityOf('one'),
+      })
     );
     const id = opened.documentId as string;
     expect(channels.getChannel(id)?.openerAgentId).toBe('one');
@@ -255,7 +265,7 @@ describe('common canvas open origin binding', () => {
         content: { ...content, title: 'Changed by two' },
         channel: declaration,
       },
-      { sessionId: 'session-two' }
+      withInnerReads({ sessionId: 'session-two', identity: identityOf('two') })
     );
     expect(channels.getChannel(id)?.openerAgentId).toBe('one');
     const own = grants.grant(
