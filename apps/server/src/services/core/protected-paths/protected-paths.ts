@@ -269,7 +269,9 @@ export const AGENT_FOLDER_SECRET_PATHS = group(
  *   facts, as its home synced them (`session-relay/agent-sync/`, W11).
  *   Only the server writes them, from its home's put.
  * - `hub-signing-key.pem` (and its temp files beside it) is the home's own
- *   signing key (`hub/hub-signing-key.ts`). Only the server creates it.
+ *   signing key (`hub/hub-signing-key.ts`), and `step-up/page-stamp.key` (and
+ *   its temp file) the key page stamps are signed with (`step-up/page-stamp.ts`).
+ *   Only the server creates them.
  * - `hub-relay/` holds the computers this server links: each one's role, its key,
  *   its secret's hash and the id of its record (`hub-relay/computer-store.ts`). An
  *   agent that could rewrite it could make a computer an agent computer, or let
@@ -312,6 +314,7 @@ export const PERSON_ONLY_DATA_PATHS: readonly ProtectedPath[] = [
     ['session-relay', 'folder'],
     ['agent-computer/synced', 'folder'],
     ['hub-signing-key.pem*', 'file'],
+    ['step-up/page-stamp.key*', 'file'],
     ['hub-relay', 'folder'],
     ['extension-snapshots', 'folder'],
     ['cache/extensions', 'folder'],
