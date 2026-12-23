@@ -14,7 +14,9 @@
  * computer face drives `runtime.executeCommandIntent` through the durable
  * projector + session lock via the message dispatcher (trigger-only, `202`;
  * the compaction is delivered solely over `/events`, e.g. a `compact_boundary`).
- * A busy chat `409`s `session_locked` at once, and the intent never runs later.
+ * A chat busy with the same window's turn holds it for a bounded wait; any other
+ * busy chat, or the end of that wait, `409`s `session_locked`, and then it never
+ * runs (`session-command-intent-handover.ts`).
  * The session must already exist (a compact operates on live context): mirroring
  * `/ui-action`, a session present in runtime storage cold-starts, one that exists
  * nowhere `404`s (this route never creates sessions).
@@ -23,10 +25,8 @@
  */
 import type { Context } from 'hono';
 import { z } from 'zod';
-import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import { COMMAND_INTENTS } from '@dorkos/shared/command-intents';
 import type { RuntimeCommandIntentId } from '@dorkos/shared/command-intents';
-import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import type { StartTurnInput } from '@dorkos/shared/turn-port';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import type { ApiEnv } from '../http/api-chain.js';
@@ -37,6 +37,7 @@ import { parseSessionId } from '../lib/route-utils.js';
 import { httpTurnOrigin } from '../services/session/origin/turn-origin.js';
 import { invalidSessionId, sessionLocked, sessionNotFound } from './session-route-replies.js';
 import { STILL_STARTING, type SessionTurns } from './session-chat-box.js';
+import { handOverIntent } from './session-command-intent-handover.js';
 import { DEFAULT_CWD } from '../lib/resolve-root.js';
 import { logger } from '../lib/logger.js';
 import {
@@ -66,51 +67,6 @@ function parseRuntimeIntent(param: unknown): RuntimeCommandIntentId | null {
     (intent) => intent.id === param && intent.fulfillment === 'runtime'
   );
   return descriptor ? (descriptor.id as RuntimeCommandIntentId) : null;
-}
-
-/**
- * Hand a checked command intent over through the turn port (W9) and answer the
- * request, or `undefined` when the run record is not wired yet. A busy chat
- * refuses it at once (`endIfBusy`, set by the port's door). One that admission
- * would hold is taken back and refused, so a person told it failed never has it
- * run later (DOR-1101); one already launching runs, and is answered so.
- *
- * @param c - The request.
- * @param turns - The turn port.
- * @param start - The checked start.
- * @param runtime - The chat's runtime, which names the lock's holder on a refusal.
- * @internal Exported for testing.
- */
-export async function handOverIntent(
-  c: Context<ApiEnv>,
-  turns: SessionTurns,
-  start: StartTurnInput,
-  runtime: Pick<AgentRuntime, 'getLockInfo'>
-): Promise<Response | undefined> {
-  let answered: Promise<HandOverNowAnswer> | undefined;
-  try {
-    answered = turns.handOver(start);
-  } catch (error) {
-    if (error instanceof Error && error.name === 'TurnStartRefusedError') {
-      return problem(c, 'invalid_request', { detail: error.message });
-    }
-    throw error;
-  }
-  if (!answered) return undefined;
-  const answer = await answered;
-  const { sessionId } = start;
-  if (answer.kind === 'handed') return c.json({ sessionId }, 202);
-  const stillWaits = answer.kind === 'waiting';
-  if (stillWaits && turns.port()?.withdraw(answer.runId, 'refused_busy') === false) {
-    return c.json({ sessionId }, 202);
-  }
-  if (stillWaits || answer.reason === 'chat_busy') {
-    const lockInfo = runtime.getLockInfo(sessionId);
-    return sessionLocked(c, lockInfo?.clientId, lockInfo?.acquiredAt ?? Date.now());
-  }
-  return problem(c, 'conflict', {
-    detail: answer.refusal?.message ?? 'The summary couldn’t start. Try again.',
-  });
 }
 
 /**
@@ -200,7 +156,7 @@ async function commandIntent(
       tier: 'owner',
     };
     return (
-      (await handOverIntent(c, turns, start, runtime)) ??
+      (await handOverIntent(c, turns, start, runtime, c.req.header('x-client-id') || undefined)) ??
       problem(c, 'temporarily_unavailable', { detail: STILL_STARTING })
     );
   }

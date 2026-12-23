@@ -610,7 +610,7 @@ export const StartTurnFieldsSchema = z.strictObject({
    * and its caller told so in the same call, so the room can free its claim
    * and try again later, as it always has. A chat held only by the tail of a
    * room's own last turn in that chat is not busy for it. Only origin `room`
-   * may set it; a command intent always carries it (W9), whatever its origin.
+   * may set it, and a command intent whose caller will not wait (W9).
    */
   endIfBusy: z.literal(true).optional(),
 });

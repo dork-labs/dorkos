@@ -44,7 +44,8 @@ export const turnWordsFields = {
   content: RelayMessageContentSchema.optional(),
   /**
    * A command intent the turn runs instead of words. It never waits in a
-   * person's composer, and a busy chat refuses it rather than queueing it.
+   * person's composer: a busy chat holds it rowless, or refuses it when its
+   * caller sets `endIfBusy`, and its caller takes it back at its own bound.
    */
   commandIntent: TurnCommandIntentSchema.optional(),
 };

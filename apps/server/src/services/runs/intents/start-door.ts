@@ -58,7 +58,8 @@ export function startPassingDoor(input: StartTurnInput, runId: string | undefine
   if (runId !== undefined && !RunIdSchema.safeParse(runId).success) {
     throw new TurnStartRefusedError('invalid_input', 'The turn could not be started: bad run id.');
   }
-  // A room's turn and a command intent end, refused, on a busy chat; any other start waits.
+  // A room's turn may end, refused, on a busy chat, and so may a command intent
+  // whose caller asks it to (W9); any other start waits.
   const roomStart = start.origin.kind === 'room';
   const mayEndIfBusy = roomStart || start.commandIntent !== undefined;
   if ((start.endIfBusy && !mayEndIfBusy) || (start.room && !roomStart)) {
@@ -75,7 +76,5 @@ export function startPassingDoor(input: StartTurnInput, runId: string | undefine
       'The turn could not be started: a command intent runs only in a chat of its own.'
     );
   }
-  // A busy chat refuses a command intent rather than queueing it: it is not
-  // words a person would find waiting, and its asker is still listening.
-  return start.commandIntent ? { ...start, endIfBusy: true } : start;
+  return start;
 }

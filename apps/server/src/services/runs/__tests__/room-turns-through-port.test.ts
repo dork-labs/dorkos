@@ -253,8 +253,9 @@ describe('a room’s turn through the turn port', () => {
     ).toThrow(TurnStartRefusedError);
   });
 
-  // W9: a command intent ends on a busy chat too, and the room's own answer is unchanged.
-  it('a /compact on a busy chat ends at once, refused, exactly as a room’s turn does', async () => {
+  // W9: a command intent whose caller will not wait (the route, for a chat busy
+  // with anything but its window's own turn) ends too; the room's answer is unchanged.
+  it('a /compact that will not wait ends at once, refused, exactly as a room’s turn does', async () => {
     const sessionId = chat();
     await rooms.handOver(spinOff(sessionId, 'From Scout: tidy the tests'));
     await settle();
@@ -265,6 +266,7 @@ describe('a room’s turn through the turn port', () => {
       commandIntent: { id: 'compact' },
       origin: { kind: 'interactive' },
       tier: 'owner',
+      endIfBusy: true,
     });
 
     for (const answer of [turn.answer, compact]) {

@@ -17,7 +17,7 @@ import { disposeProjector } from '../../services/session/session-state-projector
 import { createComputerTurnPort } from '../../services/session/turn-port/computer-turn-port.js';
 import { getRunRecord, installRunRecord, uninstallRunRecord } from '../../services/runs/index.js';
 import type { TurnRun } from '../../services/runs/run-store.js';
-import { handOverIntent } from '../session-command-intent-handler.js';
+import { handOverIntent } from '../session-command-intent-handover.js';
 
 const FOLDER = '/demo/agents/compact-route';
 
@@ -66,8 +66,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** The window sending the `/compact`. */
+const WINDOW = 'web-7d1c2f00-0000-4000-8000-0000000000c2';
+
 /** Answer one `/compact` through the route's hand-over, as the route answers it. */
-async function compact(): Promise<{ status: number; body: Record<string, unknown> }> {
+async function compact(
+  windowId?: string,
+  waitMs?: number
+): Promise<{ status: number; body: Record<string, unknown> }> {
   const start: StartTurnInput = {
     sessionId,
     cwd: FOLDER,
@@ -78,7 +84,8 @@ async function compact(): Promise<{ status: number; body: Record<string, unknown
   const app = new Hono();
   app.post(
     '/c',
-    async (c) => (await handOverIntent(c as never, turns, start, inner)) ?? c.body(null, 500)
+    async (c) =>
+      (await handOverIntent(c as never, turns, start, inner, windowId, waitMs)) ?? c.body(null, 500)
   );
   const res = await app.request('/c', { method: 'POST' });
   return { status: res.status, body: (await res.json()) as Record<string, unknown> };
@@ -91,6 +98,18 @@ function chatBusy(): TurnRun {
   run = runs.move(run, 'starting', runs.lease());
   run = runs.move(run, 'started', { runtime: inner.type, runtimeTurnRef: 1 });
   return runs.move(run, 'running');
+}
+
+/** The busy turn is this window's own: it holds the chat's lock. */
+function windowHoldsLock(): void {
+  inner.getLockInfo.mockReturnValue({ clientId: WINDOW, acquiredAt: Date.now() });
+}
+
+/** The busy turn ends, and the worker takes its next pass. */
+async function busyTurnEnds(busy: TurnRun): Promise<void> {
+  inner.getLockInfo.mockReturnValue(null);
+  getRunRecord()!.store.move(getRunRecord()!.store.get(busy.id)!, 'ended');
+  await getRunRecord()!.worker.runOnce();
 }
 
 describe('a /compact sent to the route, through the turn port', () => {
@@ -120,6 +139,39 @@ describe('a /compact sent to the route, through the turn port', () => {
       endingDetail: { cancelledBecause: 'refused_busy' },
     });
     expect(getRunRecord()!.effects.openStartOf(handedRun!)).toBeUndefined();
+    expect(inner.executeCommandIntent).not.toHaveBeenCalled();
+  });
+
+  it('waits for the same window’s own turn, then runs, as it always did', async () => {
+    const busy = chatBusy();
+    windowHoldsLock();
+    const answered = compact(WINDOW, 5_000);
+    await vi.waitFor(() =>
+      expect(getRunRecord()!.store.get(handedRun!)).toMatchObject({
+        status: 'queued',
+        waitReason: 'chat_busy',
+      })
+    );
+    expect(inner.executeCommandIntent).not.toHaveBeenCalled();
+
+    await busyTurnEnds(busy);
+
+    expect((await answered).status).toBe(202);
+    await vi.waitFor(() => expect(inner.executeCommandIntent).toHaveBeenCalledOnce());
+  });
+
+  it('waits for its own window’s turn only to the bound, then is taken back and never runs', async () => {
+    const busy = chatBusy();
+    windowHoldsLock();
+
+    const { status, body } = await compact(WINDOW, 50);
+
+    expect(status).toBe(409);
+    expect(body.code).toBe('session_locked');
+    expect(getRunRecord()!.store.get(handedRun!)?.status).toBe('cancelled');
+    // The person was told it failed: the turn ending later starts nothing.
+    await busyTurnEnds(busy);
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(inner.executeCommandIntent).not.toHaveBeenCalled();
   });
 });
