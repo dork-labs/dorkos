@@ -229,10 +229,11 @@ const config: KnipConfig = {
         // start and end (spec space-computer-contract §5.6, "Not wired yet"). Remove then.
         'src/services/core/hub-relay/rules-copy/home-rules.ts!',
         'src/services/runs/rules-version/run-rules-version.ts!',
-        // W15 (DOR-5163), built and tested over their ports: the remote computer face and the
-        // registry of faces, which the start_turn handler asks from piece 7 of the W15 plan, and
-        // same-boot reconciliation, which the status handler applies from piece 8. Remove then.
-        'src/services/core/hub-relay/remote-face/{remote-face,computer-faces}.ts!',
+        // W15 (DOR-5163), built and tested over their ports: the remote computer face, the
+        // registry of faces and the prompt blocks a remote start carries, which the start_turn
+        // handler uses from piece 7 of the W15 plan, and same-boot reconciliation, which the
+        // status handler applies from piece 8. Remove each then.
+        'src/services/core/hub-relay/remote-face/{remote-face,computer-faces,prompt-blocks}.ts!',
         'src/services/runs/remote-runs/same-boot.ts!',
       ],
       ignoreDependencies: [
