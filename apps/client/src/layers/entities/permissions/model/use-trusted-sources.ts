@@ -50,16 +50,15 @@ export function useTrustedSources() {
 
 /**
  * The MCP servers that can be trusted, each with its endpoint in words. A candidate that doesn't
- * fit its shape is left out, never offered.
+ * fit its shape is left out, never offered. Read only once a person picks the MCP server kind,
+ * where the picker mounts.
  *
- * @param enabled - Whether to read now: only once a person picks the MCP server kind.
  * @returns The TanStack Query result for `GET /api/permissions/trusted-sources/mcp-candidates`.
  */
-export function useMcpTrustCandidates(enabled: boolean) {
+export function useMcpTrustCandidates() {
   const transport = useTransport();
   return useQuery({
     queryKey: permissionKeys.mcpTrustCandidates(),
-    enabled,
     queryFn: async (): Promise<McpTrustCandidate[]> => {
       const answer = await transport.listMcpTrustCandidates();
       const list = Array.isArray(answer?.candidates) ? answer.candidates : [];

@@ -99,6 +99,8 @@ function each<T>(read: (() => readonly T[]) | undefined): readonly T[] {
 /**
  * Every MCP server a person can trust, by server name, then id. A server whose name an entry
  * can't hold, or whose endpoint can't be told apart, is left out.
+ *
+ * @internal Exported for testing.
  */
 export function listMcpTrustCandidates(): ResolvedMcpCandidate[] {
   const found = new Map<string, ResolvedMcpCandidate>();

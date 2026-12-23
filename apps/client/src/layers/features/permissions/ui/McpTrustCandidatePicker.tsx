@@ -74,7 +74,9 @@ function EndpointCard({ candidate }: { candidate: McpTrustCandidate }) {
       </dl>
       <p className="text-muted-foreground text-xs">{MCP_ENDPOINT_BOUND}</p>
       {candidate.unpinned ? (
-        <p className="text-xs text-amber-700 dark:text-amber-400">{MCP_ENDPOINT_UNPINNED}</p>
+        <p className="text-status-warning-fg text-xs" data-testid="mcp-trust-candidate-unpinned">
+          {MCP_ENDPOINT_UNPINNED}
+        </p>
       ) : null}
     </div>
   );
@@ -96,7 +98,7 @@ export function McpTrustCandidatePicker({
   value: string;
   onChange: (candidateId: string) => void;
 }) {
-  const { data, isLoading, error } = useMcpTrustCandidates(true);
+  const { data, isLoading, error } = useMcpTrustCandidates();
   if (isLoading) return <Skeleton className="h-10 w-full" />;
   if (error) {
     return (

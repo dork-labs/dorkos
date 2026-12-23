@@ -29,7 +29,7 @@ export const TRUSTED_SOURCE_KIND_LABEL = {
 export const OUTSIDE_WRITERS_MCP = 'An MCP server can return text other people wrote.';
 
 /** An MCP entry stored with no endpoint: it matches nothing. */
-export const MCP_ENTRY_UNBOUND = 'Not tied to an endpoint, so it trusts nothing.';
+export const MCP_ENTRY_UNBOUND = 'Not tied to an address or command, so it trusts nothing.';
 
 /** The MCP server picker. */
 export const TRUSTED_SOURCE_MCP_LABEL = 'Server';
@@ -39,7 +39,7 @@ export const TRUSTED_SOURCE_MCP_PLACEHOLDER = 'Pick a server';
 
 /** No MCP server to pick. */
 export const TRUSTED_SOURCE_NO_MCP_SERVERS =
-  'No MCP servers to trust yet. Servers show here once an agent uses one.';
+  'No MCP servers to trust yet. Servers you add or agents use show here.';
 
 /** The MCP servers couldn't be read. */
 export const TRUSTED_SOURCE_MCP_LOAD_ERROR = 'Couldn’t load MCP servers.';
@@ -52,7 +52,7 @@ export const MCP_ENDPOINT_BOUND = 'Trusted only while it runs exactly as shown h
 
 /** A launcher that fetches its code at start. A Security Must: said plainly. */
 export const MCP_ENDPOINT_UNPINNED =
-  'It downloads its code at start. That code can change without this changing.';
+  'Its code downloads at each start and can change while this stays the same.';
 
 /** The rows of a picked server's endpoint. */
 export const MCP_ENDPOINT_LABEL = {
