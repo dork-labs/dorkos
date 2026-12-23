@@ -19,7 +19,34 @@ import { ConnectorEventInboxStore } from '../../event-inbox-store.js';
 import { ConnectorEventDeliveryService } from '../delivery-service.js';
 import { ConnectorEventSessionSourceAdapter } from '../session-source-adapter.js';
 import type { DeliveryRefusal } from '../app-delivery.js';
-import { createExtensionConnectionEvents } from '../../../extensions/connections/extension-connection-events.js';
+import {
+  createExtensionConnectionEvents,
+  type ExtensionConnectionEvents,
+} from '../../../extensions/connections/extension-connection-events.js';
+
+type Approval = Awaited<ReturnType<ConnectorEventGrantService['approve']>>;
+type Scope = Parameters<ConnectorEventGrantService['approve']>[1]['scopes'][number];
+type AnyFn = (...args: never[]) => unknown;
+
+/** What {@link fixture} hands a test. */
+export interface RoutesFixture {
+  db: Db;
+  grants: ConnectorEventGrantService;
+  scope: Scope;
+  subscriptionId: string;
+  inbox: ConnectorEventInboxStore;
+  sessions: ConnectorEventSessionSourceAdapter;
+  prepareTarget: MockInstance<AnyFn>;
+  apps: ExtensionConnectionEvents;
+  worker: ConnectorEventDeliveryService;
+  enqueue: (eventId: string, to?: Approval['selections'][number]) => string;
+  state: (id: string) => typeof connectorEventInbox.$inferSelect;
+  later: (ms: number) => void;
+  managed: { ready: () => boolean; reconcile: () => Promise<boolean>; stage: Mock<AnyFn> };
+  whyRefused: Mock<() => DeliveryRefusal | 'not_ready' | null>;
+  subscriptions: ConnectorSubscriptionStore;
+  service: ConnectorSubscriptionService;
+}
 
 export const BASE = '2026-09-07T12:00:00.000Z';
 export const DORKBOT = 'agent-dorkbot';
@@ -38,7 +65,7 @@ const definition: ConnectorEventDefinition = {
 };
 
 /** Build the store, one subscription (routed to {@link APP} unless `route` is false) and the worker. */
-export async function fixture(route = true) {
+export async function fixture(route = true): Promise<RoutesFixture> {
   const db: Db = createTestDb();
   db.insert(connectorProviderInstances)
     .values({
@@ -91,7 +118,7 @@ export async function fixture(route = true) {
     policy,
     () => BASE
   );
-  const stage: Mock = vi.fn();
+  const stage: Mock<AnyFn> = vi.fn();
   const managed = { ready: () => true, reconcile: async () => true, stage };
   const grants = new ConnectorEventGrantService(
     subscriptions,
@@ -154,7 +181,7 @@ export async function fixture(route = true) {
     'boot-one',
     () => BASE
   );
-  const prepareTarget: MockInstance = vi.spyOn(sessions, 'prepareTarget');
+  const prepareTarget = vi.spyOn(sessions, 'prepareTarget') as unknown as MockInstance<AnyFn>;
   const apps = createExtensionConnectionEvents();
   const whyRefused: Mock<() => DeliveryRefusal | 'not_ready' | null> = vi.fn(() => null);
   let now = BASE;
