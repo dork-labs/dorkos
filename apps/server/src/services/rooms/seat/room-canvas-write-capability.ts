@@ -29,6 +29,7 @@ import type { UiCommand } from '@dorkos/shared/types';
 import type { CanvasApplyResult } from '../../canvas/index.js';
 import { defineCapability } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/context/invocation-context.js';
+import { protectedCanvasCommandRefusal } from '../attachments/protected-file-checks.js';
 import { shareRoomCanvasMedia } from '../canvas/room-canvas-media.js';
 import { RoomError } from '../room-errors.js';
 import type { RoomService } from '../room-service.js';
@@ -186,6 +187,11 @@ async function applyRoomCanvasCommand(
   }
   const rooms = seatRooms();
   const { authorId, archived } = seatRoomMembership(rooms, input.roomId, context, 'write');
+
+  // A protected file never reaches a room (DOR-4060), asked again here before any byte is copied:
+  // the outer handler asked it, but this is the door the copy goes through.
+  const protectedSource = protectedCanvasCommandRefusal(input.command, where.cwd);
+  if (protectedSource !== null) return { kind: 'refused', reason: protectedSource };
 
   let command = input.command;
   if (!archived) {

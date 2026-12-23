@@ -4,6 +4,9 @@
  * caller's own identity, never an input, and a room the caller is not in is
  * refused before any folder is read, any file copied or any writer called.
  */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setRoomRepoService, setRoomService } from '../../index.js';
 import {
@@ -136,6 +139,33 @@ describe('rooms.apply_canvas_command', () => {
     for (const [call] of apply.mock.calls) expect(call.turnId).not.toBe('turn-forged');
     expect(targeted.mock.calls[0]![0]).toMatchObject({ cwd: ANA });
     expect(targeted.mock.calls[0]![0]).not.toHaveProperty('worktree');
+  });
+
+  it('refuses a protected file before anything is copied or written', async () => {
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seat-protected-')));
+    const dork = path.join(root, 'home', '.dork');
+    fs.mkdirSync(dork, { recursive: true });
+    fs.writeFileSync(path.join(dork, 'host.key'), 'made-up-secret');
+    vi.stubEnv('HOME', path.join(root, 'home'));
+    vi.stubEnv('DORK_HOME', dork);
+    try {
+      recorded = { roomId: shared, turnId: 'turn-1', cwd: dork };
+      const apply = vi.spyOn(harness.service.canvas, 'apply');
+      const answer = await write(
+        {
+          roomId: shared,
+          command: { action: 'open_canvas', content: { type: 'file', sourcePath: 'host.key' } },
+        },
+        identityOf(ANA, 'Ana')
+      );
+      expect(answer).toMatchObject({ kind: 'refused' });
+      expect(JSON.stringify(answer)).not.toContain('made-up-secret');
+      expect(apply).not.toHaveBeenCalled();
+      expect(fs.readdirSync(root)).toEqual(['home']);
+    } finally {
+      vi.unstubAllEnvs();
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('names a room’s shared folder to a member, and reads no path for anybody else', async () => {
