@@ -170,6 +170,7 @@ describe('Claude Code protected-path adapter', () => {
     expect(PROJECT_PLUGIN_DENY_RULES).toEqual([
       'Edit(//**/.dork/plugins/**)',
       'Write(//**/.dork/plugins/**)',
+      'MultiEdit(//**/.dork/plugins/**)',
       'NotebookEdit(//**/.dork/plugins/**)',
     ]);
   });

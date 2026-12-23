@@ -298,7 +298,7 @@ export const PROJECT_PLUGIN_DENY_RULES: readonly string[] =
 
 function anyDepthWriteRules(entries: readonly ProtectedPath[]): string[] {
   return entries.flatMap((entry) =>
-    WRITE_TOOLS.map((tool) => `${tool}(//**/${protectedPathGlob(entry)})`)
+    ALL_WRITE_TOOLS.map((tool) => `${tool}(//**/${protectedPathGlob(entry)})`)
   );
 }
 
