@@ -91,6 +91,7 @@ export { RUN_LEASE_MS } from './run-store.js';
 export { createRunFactsSink } from './run-facts-sink.js';
 export { setQuietTurn } from './effects/turn-notices.js';
 export { ExtensionStartIntents } from './extension-start/intents.js';
+export { stopChatTurn, type ChatStopAsk, type ChatTurnFallback } from './intents/stop-chat-turn.js';
 export type { ScheduleCapSource } from './schedule-cap.js';
 export type { RoomSlotHolder, RoomSlotSeat } from './room-admission.js';
 export type { RoomHold, RoomTrigger } from './room-hold.js';
@@ -116,6 +117,8 @@ export interface RunRecord {
   notices: TurnNotices;
   /** The space face of the turn port (§3.1). */
   port: SpaceTurnPort;
+  /** The computer face the record hands its runs to: what a chat's stop and answer ask (W9). */
+  computer: () => ComputerTurnPort | undefined;
   /** What a run's moves do to its `start_turn` (§6.2). */
   starts: StartTurns;
   /** A chat's runs as every device reads them (§4.6), by any id the chat answers to. */
@@ -427,6 +430,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     worker,
     notices: new TurnNotices(effects, now),
     port,
+    computer: dispatch.computer,
     starts,
     view,
     recovery,

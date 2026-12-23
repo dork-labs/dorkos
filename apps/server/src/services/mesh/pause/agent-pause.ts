@@ -57,8 +57,7 @@ import { auditTrail, recordAudit } from '../../record/audit/audit-trail.js';
 import { UNIDENTIFIED_ACCOUNT_ID } from '../../record/audit/account-ids.js';
 import { logger } from '../../../lib/logger.js';
 import { recordPausedQueueActivity } from './paused-queue-activity.js';
-import { recordStopRequest } from '../../runs/index.js';
-import { stopChatTurn } from '../../runs/intents/stop-chat-turn.js';
+import { recordStopRequest, stopChatTurn } from '../../runs/index.js';
 import { reportAgentPaused } from '../../../lib/telemetry-events/product-events.js';
 
 /**

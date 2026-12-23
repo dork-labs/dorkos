@@ -20,13 +20,7 @@
  *
  * @module services/runs/intents/answer-chat-turn
  */
-import type { TurnAnswer } from '@dorkos/shared/turn-answer';
-import {
-  answerAtRuntime,
-  chatKeyOf,
-  getComputerTurnPort,
-  type AnswerRuntime,
-} from '../../session/turn-port/index.js';
+import { answerAtRuntime, type AnswerRuntime, type TurnAnswer } from '@dorkos/shared/turn-answer';
 import { getRunRecord } from '../index.js';
 
 /**
@@ -47,9 +41,10 @@ export function answerChatTurn(
   response: TurnAnswer,
   runtime: AnswerRuntime
 ): Promise<boolean> | boolean {
-  const live = getRunRecord()?.store.liveRunOf(chatKeyOf(sessionId));
-  const viaPort = live
-    ? getComputerTurnPort()?.answer?.(live.id, interactionId, response)
-    : undefined;
+  // The store reads the chat by any id it has had, and the record hands its
+  // runs to the computer face startup wired (`RunRecord.computer`).
+  const record = getRunRecord();
+  const live = record?.store.liveRunOf(sessionId);
+  const viaPort = live ? record?.computer()?.answer?.(live.id, interactionId, response) : undefined;
   return viaPort ?? answerAtRuntime(runtime, sessionId, interactionId, response);
 }

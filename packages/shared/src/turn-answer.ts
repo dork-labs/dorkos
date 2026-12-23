@@ -11,9 +11,15 @@
  * proof that a person gave it never crosses: it is checked by the caller,
  * before the port is asked (spec `space-computer-contract` §6, "Answers").
  *
+ * {@link answerAtRuntime} is the one mapping from an answer to the runtime's
+ * call. It lives here, beside the answer it reads, so the computer face, the
+ * space face's fallback and a linked Mac's approval share it without one
+ * server domain importing another.
+ *
  * @module shared/turn-answer
  */
 import { z } from 'zod';
+import type { AgentRuntime } from './agent-runtime.js';
 
 /**
  * A label for the person who answered, printed verbatim on the receipt.
@@ -62,3 +68,41 @@ export const TurnAnswerSchema = z.discriminatedUnion('kind', [
 
 /** A person's answer to a turn's ask. See {@link TurnAnswerSchema}. */
 export type TurnAnswer = z.infer<typeof TurnAnswerSchema>;
+
+/** A runtime's three answer methods. */
+export type AnswerRuntime = Pick<
+  AgentRuntime,
+  'approveTool' | 'submitAnswers' | 'submitElicitation'
+>;
+
+/**
+ * Give an answer to a chat's runtime, with exactly the options the caller
+ * would have passed it itself.
+ *
+ * @param runtime - The chat's runtime.
+ * @param sessionId - The chat, by the id the runtime knows it by.
+ * @param interactionId - The ask: a tool call's id, or an elicitation's.
+ * @param response - The answer.
+ * @returns The runtime's answer: false when nothing of that id was waiting.
+ */
+export function answerAtRuntime(
+  runtime: AnswerRuntime,
+  sessionId: string,
+  interactionId: string,
+  response: TurnAnswer
+): boolean {
+  switch (response.kind) {
+    case 'tool': {
+      const { kind: _kind, approved, ...options } = response;
+      return runtime.approveTool(sessionId, interactionId, approved, options);
+    }
+    case 'question': {
+      const { kind: _kind, answers, ...options } = response;
+      return runtime.submitAnswers(sessionId, interactionId, answers, options);
+    }
+    case 'elicitation': {
+      const { kind: _kind, action, content, ...options } = response;
+      return runtime.submitElicitation(sessionId, interactionId, action, content, options);
+    }
+  }
+}

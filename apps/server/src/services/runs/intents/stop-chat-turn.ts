@@ -15,7 +15,6 @@
  */
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { InterruptReceipt } from '@dorkos/shared/schemas';
-import { chatKeyOf, getComputerTurnPort } from '../../session/turn-port/index.js';
 import { getRunRecord, recordStopReceipt, recordStopRequest } from '../index.js';
 import type { RunStopRequest } from '../run-store.js';
 
@@ -35,7 +34,7 @@ export type ChatStopAsk = Pick<RunStopRequest, 'by' | 'via'> & {
 
 /** Whether the chat's live run has a turn under way. */
 function turnUnderWay(sessionId: string): boolean {
-  const live = getRunRecord()?.store.liveRunOf(chatKeyOf(sessionId));
+  const live = getRunRecord()?.store.liveRunOf(sessionId);
   return live?.status === 'started' || live?.status === 'running';
 }
 
@@ -60,7 +59,7 @@ export async function stopChatTurn<R extends { outcome: string } = InterruptRece
   const request =
     underWayOnly && !turnUnderWay(sessionId) ? undefined : recordStopRequest(sessionId, asked);
   try {
-    const viaPort = request ? await getComputerTurnPort()?.stop(request.runId) : undefined;
+    const viaPort = request ? await getRunRecord()?.computer()?.stop(request.runId) : undefined;
     const receipt = viaPort ?? (await interrupt());
     recordStopReceipt(request, receipt);
     return receipt;
