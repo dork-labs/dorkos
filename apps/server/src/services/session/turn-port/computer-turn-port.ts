@@ -58,6 +58,7 @@ import {
   isRelayOrigin,
   originCarriesOutsideWords,
   personsOwnStart,
+  startWords,
   TurnStartRequestSchema,
   wordsWaitInComposer,
   type RefusalReason,
@@ -256,10 +257,9 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
     if (prepared && !holdsCappedLaunch(prepared.reservation, request))
       return { answer: { refused: 'chat_busy' }, capFull: true };
     if (request.room) return handOverRoom(request, request.room);
-    // A continuation after a restart (attempt 2 on) carries DorkOS's own
-    // words, never a person's: they stay at their source, out of every
-    // composer, whatever origin it copied from the turn it picks up (§7.3).
-    // A run with a deadline never waits as a row either (§3.5, T7).
+    // A continuation (attempt 2 on, §7.3) carries DorkOS's own words, never a person's: they
+    // stay at their source, out of every composer, whatever origin it copied. A run with a
+    // deadline never waits as a row either (§3.5, T7).
     const composer = wordsWaitInComposer(request) && request.attempt === 1;
     const chatBusy = chatBusyFor(request);
     if (!composer && chatBusy) return { answer: { refused: 'chat_busy' } };
@@ -314,7 +314,7 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       ...(agentRun ? { chatBirthSource: { agentRun } } : {}),
       ...(composer ? {} : { wordsAtSource: true as const }),
       request: {
-        content: request.content,
+        content: startWords(request),
         ...(request.cwd !== undefined ? { cwd: request.cwd } : {}),
         ...(agentPath !== undefined ? { agentPath } : {}),
         ...(request.seedContext !== undefined ? { seedContext: request.seedContext } : {}),

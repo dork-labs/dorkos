@@ -57,9 +57,10 @@ import {
 } from './schemas.js';
 import type { DirectoryGrant, TurnPermissionCeiling, TurnStarter } from './agent-runtime.js';
 import { RunEndingSchema, RunStatusSchema, type RunStatus } from './run-schemas.js';
-import { ChatBoxSchema, type ChatBox } from './turn-chat-box.js';
+import { ChatBoxSchema } from './turn-chat-box.js';
 import { TurnOriginSchema, wireOriginOf, type TurnOrigin } from './turn-origin.js';
 import { protectedStartFields } from './turn-start-carries.js';
+import { checkTurnWords, turnWordsFields } from './turn-command-intent.js';
 import type { ApprovalVerdictData } from './additional-context.js';
 
 // The record's words live in `run-schemas.ts`, which the session stream reads too.
@@ -108,45 +109,7 @@ export const MESSAGEABLE_ORIGINS: ReadonlySet<string> = new Set([
   'account-resume',
 ]);
 
-/**
- * Whether a turn's words wait as a queue row a person can see, edit, reorder
- * and remove (spec §3.5): a person's own message, another chat's message, a
- * mini app's message to an agent (`ctx.agent.send`), a watcher's wake (spec
- * `one-wake-and-watchers` §5.4), or an agent's message
- * sent by the chat box (an `agent-launch` start that carries `chatBox`, T6c,
- * §3.8). Every other start's words stay at their source (a room entry, a
- * wake, a heartbeat raise, a spin-off's prompt) and wait on the space side
- * until the chat is free. On a Mac, a run whose words wait in the composer
- * skips admission's chat-busy check and is queued as a row; any other run is
- * handed over only when no live run holds its chat, and the computer face
- * refuses it `chat_busy` otherwise. It reads the start, not the origin alone.
- *
- * A run with a deadline (`notAfter`) never waits as a row, whatever its
- * origin: a row never expires by the clock (ADR `260811-184735`), so a
- * caller that asked not to run late (a widget click, T7) waits at its source.
- * A protected source's start (`protectedWords`, T11b) never does either.
- *
- * @param start - The start: what is starting the turn, its chat box details,
- *   its deadline when its caller set one, and whether its words are protected.
- * @returns True when the words wait in the composer.
- */
-export function wordsWaitInComposer(start: {
-  origin: TurnOrigin;
-  chatBox?: ChatBox | undefined;
-  notAfter?: number | null | undefined;
-  protectedWords?: true | undefined;
-}): boolean {
-  const { origin, notAfter } = start;
-  if ((notAfter !== undefined && notAfter !== null) || start.protectedWords) return false;
-  return (
-    origin.kind === 'interactive' ||
-    origin.kind === 'session-relay' ||
-    origin.kind === 'chat-message' ||
-    origin.kind === 'extension-message' ||
-    origin.kind === 'watcher-wake' ||
-    (origin.kind === 'agent-launch' && start.chatBox !== undefined)
-  );
-}
+export { startWords, wordsWaitInComposer } from './turn-command-intent.js';
 
 /**
  * Whether a person typed the words (here, or from the web through the
@@ -512,12 +475,8 @@ const callerTurnFields = {
    * launch path's own ladder places it (an agent's home, else the default).
    */
   cwd: z.string().min(1).optional(),
-  /**
-   * The words, inline, as `turn.start` carries them: never empty, at most
-   * `SESSION_RELAY_MAX_MESSAGE_LENGTH` (200,000) characters. Longer is
-   * refused at parse, naming the cap, before anything is saved.
-   */
-  content: RelayMessageContentSchema,
+  /** The words or a command intent, exactly one. See `turn-command-intent.ts`. */
+  ...turnWordsFields,
   /** What is starting the turn. */
   origin: TurnOriginSchema,
   /**
@@ -616,7 +575,7 @@ const callerTurnFields = {
  * `askedByRef` with T6, `startKey` with T7. The schema is strict, so adding an
  * optional field later changes nothing a caller sends today.
  */
-export const StartTurnInputSchema = z.strictObject({
+export const StartTurnFieldsSchema = z.strictObject({
   ...callerTurnFields,
   /**
    * The key the caller's source made this run under (spec §4.1 `start_key`,
@@ -655,6 +614,8 @@ export const StartTurnInputSchema = z.strictObject({
    */
   endIfBusy: z.literal(true).optional(),
 });
+/** {@link StartTurnFieldsSchema}, holding words or a command intent, exactly one. */
+export const StartTurnInputSchema = StartTurnFieldsSchema.superRefine(checkTurnWords);
 
 /** What a caller hands `start()`. See {@link StartTurnInputSchema}. */
 export type StartTurnInput = z.infer<typeof StartTurnInputSchema>;
@@ -718,8 +679,12 @@ export const WakeRequestSchema = z.strictObject({
   sourceKind: WakeSourceKindSchema.exclude(['watcher']),
   /** The event's id at its source: one id, one turn, however often it is saved. */
   eventId: z.string().regex(/^[^\s]{1,120}$/u, { message: 'Not an event id' }),
-  /** The turn, minus what the wake names itself: its key and where its words wait. */
-  start: StartTurnInputSchema.omit({ startKey: true, sourceRef: true }),
+  /** The turn's words, minus what the wake names itself: its key and where its words wait. */
+  start: StartTurnFieldsSchema.omit({
+    startKey: true,
+    sourceRef: true,
+    commandIntent: true,
+  }).extend({ content: RelayMessageContentSchema }),
   /**
    * Start it only in a chat that is stored somewhere, probed in this folder:
    * an event can outlive its chat, and a turn must never make a new one.
@@ -790,7 +755,8 @@ export const TurnStartRequestSchema = z
   .refine((request) => (request.attempt === 1) === (request.continuesRunId === undefined), {
     message: 'A first attempt continues nothing; a later attempt names the run it continues',
     path: ['continuesRunId'],
-  });
+  })
+  .superRefine(checkTurnWords);
 
 /** What the computer face is asked to start. See {@link TurnStartRequestSchema}. */
 export type TurnStartRequest = z.infer<typeof TurnStartRequestSchema>;

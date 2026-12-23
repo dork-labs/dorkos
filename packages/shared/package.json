@@ -661,6 +661,10 @@
       "types": "./src/turn-chat-box.ts",
       "default": "./dist/turn-chat-box.js"
     },
+    "./turn-command-intent": {
+      "types": "./src/turn-command-intent.ts",
+      "default": "./dist/turn-command-intent.js"
+    },
     "./turn-start-carries": {
       "types": "./src/turn-start-carries.ts",
       "default": "./dist/turn-start-carries.js"

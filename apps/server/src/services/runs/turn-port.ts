@@ -388,8 +388,7 @@ export class SpaceTurnPort {
    * @param input - A {@link StartTurnInput}; parsed here, so a caller cannot pass more.
    * @param opts.runId - An existing space-side ULID shared with the source, queue and receipt.
    * @param opts.recordExtensionStarter - Write the starter after inserting its run, before commit.
-   * @param opts.handOverAt - Epoch ms before which the worker leaves its hand-over
-   *   alone: a caller handing the run over now (`hand-over-now.ts`) goes first.
+   * @param opts.handOverAt - Epoch ms the worker waits, so `hand-over-now.ts` goes first.
    * @returns The run's id, its status (`queued`) and its place among the chat's waiting runs.
    *   A start under a `startKey` that already made a run saves nothing and answers that run.
    * @throws {TurnStartRefusedError} When the start is refused before anything is saved.
@@ -442,11 +441,11 @@ export class SpaceTurnPort {
           );
     }
     const start = parsed.data;
-    if (opts.runId !== undefined && !RunIdSchema.safeParse(opts.runId).success) {
-      throw new TurnStartRefusedError(
-        'invalid_input',
-        'The turn could not be started: bad run id.'
-      );
+    const badRunId = opts.runId !== undefined && !RunIdSchema.safeParse(opts.runId).success;
+    // A command intent waits for the computer face to run one (W9's next step), never as words.
+    if (badRunId || start.content === undefined) {
+      const what = badRunId ? 'bad run id' : 'a command intent is not started here yet';
+      throw new TurnStartRefusedError('invalid_input', `The turn could not be started: ${what}.`);
     }
     if ((start.endIfBusy || start.room) && start.origin.kind !== 'room') {
       throw new TurnStartRefusedError(

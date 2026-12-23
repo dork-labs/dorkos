@@ -37,7 +37,7 @@ import { getChatLinkStore } from '../fleet/chat-link-store.js';
 import type { RoomContextData } from '@dorkos/shared/additional-context';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { PermissionModeId } from '@dorkos/shared/schemas';
-import type { TurnOrigin, TurnStartRequest } from '@dorkos/shared/turn-port';
+import { startWords, type TurnOrigin, type TurnStartRequest } from '@dorkos/shared/turn-port';
 import { logger } from '../../../lib/logger.js';
 import type { RoomSeatSource } from '@dorkos/shared/turn-chat-box';
 import {
@@ -167,7 +167,7 @@ export async function launchRoomTurn(
   const result = await dispatchMessage({
     sessionId,
     clientId: turnPortClientId(request.runId),
-    content: request.content,
+    content: startWords(request),
     cwd,
     forAgent: room.agentPath,
     runId: request.runId,

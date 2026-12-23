@@ -32,7 +32,7 @@
  *
  * @module services/runs/hand-over-now
  */
-import type { StartTurnInput, WaitReason } from '@dorkos/shared/turn-port';
+import { startWords, type StartTurnInput, type WaitReason } from '@dorkos/shared/turn-port';
 import { logger } from '../../lib/logger.js';
 import { RESTORED_COMMAND_WAITING, type HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import { accountOutLine } from '@dorkos/shared/turn-account';
@@ -223,7 +223,7 @@ async function letGoNow(
     const request = requestOf(
       run,
       run.origin!,
-      deps.port.wordsOf(run) ?? input.content,
+      deps.port.wordsOf(run) ?? startWords(input),
       start,
       verdict,
       input.room?.context

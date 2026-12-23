@@ -117,9 +117,10 @@ const BASELINE: Record<string, number> = {
   'server/startup/agent-tool-reach/background-calls.ts': 1,
   'server/startup/computers/agent-run-starts.ts': 2,
   'shared/turn-chat-box.ts': 2,
+  'shared/turn-command-intent.ts': 6, // wordsWaitInComposer, moved from turn-port.ts
   'shared/turn-origin-marks.ts': 14,
   'shared/turn-origin.ts': 14,
-  'shared/turn-port.ts': 20,
+  'shared/turn-port.ts': 14,
 };
 
 describe('origin-kind trust sites', () => {

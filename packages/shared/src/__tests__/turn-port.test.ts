@@ -79,6 +79,7 @@ const SAMPLES: Record<string, readonly unknown[]> = {
   RunIdSchema: [RUN],
   TurnPreparationSchema: [FULL_INPUT.prepare],
   RoomTurnSchema: [ROOM_TURN],
+  StartTurnFieldsSchema: [MINIMAL_INPUT],
   StartTurnInputSchema: [
     MINIMAL_INPUT,
     {
@@ -322,9 +323,8 @@ describe('every exported schema is plain data', () => {
 });
 
 /**
- * Whether a type, all the way down, is made of JSON values only: strings,
- * numbers, booleans, null, arrays and objects of the same. A function anywhere
- * in it, or a class instance (whose methods are functions), makes it false.
+ * Whether a type, all the way down, is JSON values only (strings, numbers, booleans, null,
+ * arrays, objects). A function anywhere in it, or a class instance, makes it false.
  */
 type PlainLeaf = string | number | boolean | null | undefined;
 // A JSON value (a page event's payload, T11b) is plain by its own type; checked
