@@ -165,6 +165,8 @@
   "todos.view_card GET /api/todos/{id} (observe)",
   "todos.view_list GET /api/todos (observe)",
   "todos.view_promises GET /api/todo-promises (observe)",
+  "wakes.cancel DELETE /api/wakes/{registrationId} (act)",
+  "wakes.list GET /api/wakes (observe)",
   "work-claims.create_program_claim POST /api/program-claims (act)",
   "work-claims.delete_program_claim DELETE /api/program-claims (act)",
   "work-claims.list_program_claims GET /api/program-claims (observe)",
