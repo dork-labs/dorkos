@@ -28,11 +28,13 @@ import {
   findOwnPageByOrigin,
   forgetOwnPageCopies,
   forgetOwnPageOrigins,
-  OWN_PAGE_ORIGIN_TTL_MS,
-  PAGE_VIEW_TOKEN_TTL_MS,
   pageViewTokenSigner,
-  PageViewTokenSigner,
 } from '../page-owner-view.js';
+
+/** How long an origin's answer is kept: one minute, as the module keeps it. */
+const OWN_PAGE_ORIGIN_TTL_MS = 60_000;
+/** How long a view token works: thirty minutes, as the module mints it. */
+const PAGE_VIEW_TOKEN_TTL_MS = 30 * 60_000;
 import type { PublishingDeps } from '../publishing-deps.js';
 import { testDocThread } from './doc-thread-fixture.js';
 import {
@@ -213,7 +215,7 @@ describe('findOwnPageByOrigin', () => {
 });
 
 describe('the view token', () => {
-  const signer = new PageViewTokenSigner('made-up-secret');
+  const signer = pageViewTokenSigner;
 
   it('names its page and copy until it expires', () => {
     const token = signer.mint('pg_q3', 'a'.repeat(64), 1_000);
@@ -229,11 +231,13 @@ describe('the view token', () => {
 
   it('refuses a token another key signed, a changed payload and a malformed one', () => {
     const token = signer.mint('pg_q3', 'a'.repeat(64));
-    expect(new PageViewTokenSigner('other').verify(token)).toEqual({
+    // Another key's signature: same payload, a signature this key never made.
+    const [body, sig] = token.split('.');
+    const otherSig = `${sig!.startsWith('A') ? 'B' : 'A'}${sig!.slice(1)}`;
+    expect(signer.verify(`${body}.${otherSig}`)).toEqual({
       ok: false,
       error: 'bad_signature',
     });
-    const [, sig] = token.split('.');
     const forged = Buffer.from(
       JSON.stringify({ pageId: 'pg_other', digest: 'a'.repeat(64), exp: Date.now() + 60_000 })
     ).toString('base64url');

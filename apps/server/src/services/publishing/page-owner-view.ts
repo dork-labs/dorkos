@@ -51,7 +51,7 @@ function httpsOrigin(url: string): string | undefined {
 }
 
 /** How long one origin's answer is kept, so a canvas reopening it asks DorkOS Publish once. */
-export const OWN_PAGE_ORIGIN_TTL_MS = 60_000;
+const OWN_PAGE_ORIGIN_TTL_MS = 60_000;
 
 /** The kept answers, by origin: the page (or `null`) and when the answer ends, epoch ms. */
 const originAnswers = new Map<string, { page: OwnPage | null; until: number }>();
@@ -243,10 +243,10 @@ export function forgetOwnPageCopies(): void {
 }
 
 /** How long a view token lasts. */
-export const PAGE_VIEW_TOKEN_TTL_MS = 30 * 60_000;
+const PAGE_VIEW_TOKEN_TTL_MS = 30 * 60_000;
 
 /** What a view token names. */
-export interface PageViewTokenPayload {
+interface PageViewTokenPayload {
   /** The page. */
   readonly pageId: string;
   /** The kept copy. */
@@ -256,13 +256,13 @@ export interface PageViewTokenPayload {
 }
 
 /** Why a view token was refused. */
-export type PageViewTokenError = 'malformed' | 'bad_signature' | 'expired';
+type PageViewTokenError = 'malformed' | 'bad_signature' | 'expired';
 
 /**
  * Mints and checks the view tokens. One per process (the exported signer), so a
  * restart ends every token; a test makes one with a fixed key.
  */
-export class PageViewTokenSigner {
+class PageViewTokenSigner {
   readonly #secret: Buffer;
 
   /**
