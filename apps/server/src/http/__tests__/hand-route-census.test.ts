@@ -55,7 +55,8 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 343 -> 341: the spend limit and an app's price moved onto the capability mount (DOR-4978).
 // 341 -> 332: the agent computer's reads and seven of its writes moved onto the mount, behind the owner bar (DOR-4978).
 // 332 -> 319: the DorkOS account's organization, credits and hosted-space reads and its owner writes moved onto the capability mount (DOR-4978).
-const PENDING_CEILING = 319;
+// 319 -> 316: the Agent browser's modes, profile list and stopping a share moved onto the mount, behind the local-browser bar (DOR-4978).
+const PENDING_CEILING = 316;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

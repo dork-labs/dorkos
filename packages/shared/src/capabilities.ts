@@ -24,6 +24,7 @@ import type {
   HttpCallerBar,
   HttpInputRefusal,
   HttpStepUp,
+  LocalBrowserPersonOnly,
   PersonBarCopy,
 } from './capability-caller-bars.js';
 import type { HttpExperiment } from './capability-experiments.js';
@@ -313,6 +314,8 @@ export interface HttpSurface {
    * - `account-owner`, `front-door` (`audience: 'person'`): `accountOwnerCopy`, `frontDoorSubject`.
    * - `person-at-this-computer` (with `audience: 'person'`): a person here or on an encrypted
    *   connection (`personAtThisComputerCopy`).
+   * - `local-browser` (`audience: 'person'`): the Agent browser's own decision, and
+   *   `localBrowserPersonOnly` where its hand route also asked for the person.
    */
   callerBar?: HttpCallerBar;
   /** With `callerBar: 'account-decision'`, its `owner_only` sentence ({@link ACCOUNT_DECISION_OWNER_ONLY}). */
@@ -329,6 +332,11 @@ export interface HttpSurface {
   stepUp?: HttpStepUp;
   /** Its route's own `400` for input that fails its schema ({@link HttpInputRefusal}). */
   inputRefusal?: HttpInputRefusal;
+  /**
+   * With `callerBar: 'local-browser'`, the person check after the bar and its sentence
+   * ({@link LocalBrowserPersonOnly}); absent, only the bar runs.
+   */
+  localBrowserPersonOnly?: LocalBrowserPersonOnly;
   /** A check that answers first, before any bar. See {@link HttpPrecheck}. */
   precheck?: HttpPrecheck;
   /**

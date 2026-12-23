@@ -447,6 +447,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'approvals.withdraw': 'local',
   'local_browser.state': 'local',
   'local_browser.ask_person': 'local',
+  // The Agent browser's human controls (DOR-4978): its modes, and profiles a person named.
+  'local-browser.get_modes': 'local',
+  'local-browser.list_profiles': 'local',
+  'local-browser.stop_profile_share': 'local',
   'memory.write': 'local',
   // A person's memory tidy doors (DOR-4308): a mode, counts, a time and yes-or-no answers.
   'memory.tidy_status': 'local',

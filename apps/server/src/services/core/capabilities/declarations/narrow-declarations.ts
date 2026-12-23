@@ -5,7 +5,11 @@
  *
  * @module services/core/capabilities/declarations/narrow-declarations
  */
-import { FRONT_DOOR_SUBJECTS, runsPersonBar } from '@dorkos/shared/capabilities';
+import {
+  FRONT_DOOR_SUBJECTS,
+  LOCAL_BROWSER_PERSON_ONLY,
+  runsPersonBar,
+} from '@dorkos/shared/capabilities';
 import { assertRaisedHintsOnly } from './annotation-hints.js';
 import type { CapabilityDefinition, CapabilityNetworkMode } from '../capability-definition.js';
 import type { ConfirmFirstBar } from './confirm-first.js';
@@ -259,7 +263,8 @@ export function assertNarrowDeclarations(
  * `account-owner` hold, which runs its own owner bar in its own words. Each
  * bar names its own fixed words: `account-decision` its `owner_only`
  * sentence, `person` and `this-computer` their person copy, `account-owner` and
- * `person-at-this-computer` their two whole sentences, `front-door` its subject; no bar takes
+ * `person-at-this-computer` their two whole sentences, `front-door` its subject, `local-browser`
+ * at most one person sentence; no bar takes
  * another's.
  *
  * @param capability - The capability being composed.
@@ -289,6 +294,9 @@ function assertCallerBar(
   if (http?.frontDoorSubject !== undefined && bar !== 'front-door') {
     fail('names a front-door subject but not the front-door bar');
   }
+  if (http?.localBrowserPersonOnly !== undefined && bar !== 'local-browser') {
+    fail('names a local-browser person sentence but not the local-browser bar');
+  }
   // A request fact is read only behind a bar, which refuses below the mount (DOR-4978 gap E).
   if (http?.requestFacts?.length && bar === undefined) {
     fail('reads a request fact, so it declares a caller bar');
@@ -311,6 +319,10 @@ function assertCallerBar(
   }
   if (bar === 'front-door' && !FRONT_DOOR_SUBJECTS.some((s) => s === http!.frontDoorSubject)) {
     fail('has the front-door bar, so it names its subject from the closed list');
+  }
+  const personOnly = http!.localBrowserPersonOnly;
+  if (personOnly !== undefined && !LOCAL_BROWSER_PERSON_ONLY.some((s) => s === personOnly)) {
+    fail('has the local-browser bar, so its person sentence is from the closed list');
   }
   if (surfaces.mcp !== undefined) fail('has a caller bar, so it has no MCP surface');
   // A hand route behind its bar that answered the network keeps doing so (Security

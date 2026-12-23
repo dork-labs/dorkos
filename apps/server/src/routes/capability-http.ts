@@ -251,6 +251,18 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'The capability runs the same owner bar, then the same window check, in the same words.',
     ])
   ),
+  // The Agent browser's human controls on the mount (DOR-4978) declare the `local-browser` bar,
+  // which runs the same function (`refuseLocalBrowserCaller`) the group's middleware runs.
+  ...Object.fromEntries(
+    [
+      'GET /api/local-browser/capabilities',
+      'GET /api/local-browser/profiles',
+      'DELETE /api/local-browser/profiles/:id/agents/:agentId',
+    ].map((door) => [
+      `${door} skips ALL /api/local-browser/*`,
+      'Its `local-browser` bar runs the same check, `refuseLocalBrowserCaller`, first.',
+    ])
+  ),
   // A canvas document's reads (DOR-5595): the document group's catch-all answers only a path no
   // route serves, and its body limit is the chain's own rule, which runs before the mount.
   ...Object.fromEntries(

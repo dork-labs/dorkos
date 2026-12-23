@@ -2,10 +2,11 @@
  * The caller bars the capability mount runs with a surface's person copy (`http.personCopy`,
  * DOR-4978): `person` and `this-computer`; the `account-owner` and `person-at-this-computer`
  * bars, each with the surface's own two sentences (`http.accountOwnerCopy`,
- * `http.personAtThisComputerCopy`); and the `front-door` bar, for the surface's declared
- * subject (`http.frontDoorSubject`). Each runs on the real inbound request the dispatcher
- * hands it (`capability-dispatch.ts`), on the REST path and on `/invoke` alike, and on a pass mints
- * that bar's own pass, never a person proof.
+ * `http.personAtThisComputerCopy`); the `front-door` bar, for the surface's declared
+ * subject (`http.frontDoorSubject`); and the `local-browser` bar, with the surface's person
+ * sentence where it names one (`http.localBrowserPersonOnly`). Each runs on the real inbound
+ * request the dispatcher hands it (`capability-dispatch.ts`), on the REST path and on `/invoke`
+ * alike, and on a pass mints that bar's own pass, never a person proof.
  *
  * @module routes/capability-person-bars
  */
@@ -19,10 +20,12 @@ import { assessThisComputer } from '../lib/http/this-computer-bar.js';
 import { assessAccountOwner } from '../lib/http/account-owner-bar.js';
 import { assessPersonAtThisComputer } from '../lib/http/person-at-this-computer-bar.js';
 import { assessFrontDoor } from '../lib/http/front-door-bar.js';
+import { assessLocalBrowser } from '../lib/http/local-browser-bar.js';
 import {
   accountOwnerPassed,
   frontDoorPassed,
   personAtThisComputerPassed,
+  localBrowserPassed,
   personBarPassed,
   thisComputerPassed,
   type AccountDecisionPass,
@@ -113,8 +116,27 @@ function frontDoorCheck(http: HttpSurface): CallerBarCheck {
 }
 
 /**
- * The `person`, `this-computer`, `account-owner`, `person-at-this-computer` or `front-door` bar
- * for a surface that declares one, or `undefined`.
+ * The `local-browser` bar: the Agent browser's own decision, the one its hand routes run, on the
+ * real request, then its person check where the surface names one.
+ *
+ * @param http - The capability's HTTP surface.
+ */
+function localBrowserCheck(http: HttpSurface): CallerBarCheck {
+  return (facts) => {
+    const refused = assessLocalBrowser(facts, http.localBrowserPersonOnly);
+    if (refused) return { ok: false, problem: refused };
+    const caller = callerOf(facts);
+    return {
+      ok: true,
+      tag: `local-browser-bar:${caller}`,
+      passes: { personBar: localBrowserPassed(caller) },
+    };
+  };
+}
+
+/**
+ * The `person`, `this-computer`, `account-owner`, `person-at-this-computer`, `front-door` or
+ * `local-browser` bar for a surface that declares one, or `undefined`.
  *
  * @param http - The capability's HTTP surface; its copy is the definition's own (compose requires it).
  */
@@ -123,6 +145,7 @@ export function personBarCheck(http: HttpSurface): CallerBarCheck | undefined {
   if (bar === 'account-owner') return accountOwnerCheck(http);
   if (bar === 'person-at-this-computer') return personAtThisComputerCheck(http);
   if (bar === 'front-door') return frontDoorCheck(http);
+  if (bar === 'local-browser') return localBrowserCheck(http);
   if (bar !== 'person' && bar !== 'this-computer') return undefined;
   const assess = bar === 'person' ? assessPerson : assessThisComputer;
   return (facts) => {
