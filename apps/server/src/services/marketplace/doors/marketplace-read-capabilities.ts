@@ -62,10 +62,11 @@ import {
 
 /**
  * The marketplace's services, or a throw when the marketplace did not start.
+ * Every marketplace door on the mount reads its services through this one.
  *
  * @param deps - The composed dependency bag.
  */
-function marketplaceOf(deps: CapabilityDeps): MarketplaceMcpDeps {
+export function marketplaceOf(deps: CapabilityDeps): MarketplaceMcpDeps {
   if (!deps.marketplaceDeps || deps.marketplaceDeps.isOff?.()) {
     throw new Error('The marketplace is unavailable.');
   }
@@ -140,7 +141,7 @@ const marketplaceListSourcesCapability = defineCapability({
     sources: z.array(MarketplaceSourceSchema.extend({ lastFetch: SourceLastFetchSchema })),
     nextCursor: nextCursorOutput,
   }),
-  surfaces: { http: { method: 'get', path: '/api/marketplace/sources' } },
+  surfaces: { http: { method: 'get', path: '/api/marketplace/sources', precheck: 'marketplace' } },
   invoke: async (deps, query) => {
     const { sourceManager, cache } = marketplaceOf(deps);
     const options = { list: 'sources', query };
@@ -172,7 +173,7 @@ const marketplaceCacheStatusCapability = defineCapability({
   areaNote: READ_NOTE,
   input: z.object({}),
   output: MarketplaceCacheStatusSchema,
-  surfaces: { http: { method: 'get', path: '/api/marketplace/cache' } },
+  surfaces: { http: { method: 'get', path: '/api/marketplace/cache', precheck: 'marketplace' } },
   invoke: async (deps) => {
     const { cache, cacheRetention } = marketplaceOf(deps);
     return orRefuse('MARKETPLACE_CACHE_UNREADABLE', 'read cache status', async () => {
@@ -197,7 +198,7 @@ const marketplaceBrowseCapability = defineCapability({
   areaNote: READ_NOTE,
   input: PageQuerySchema,
   output: z.object({ packages: z.array(AggregatedPackageSchema), nextCursor: nextCursorOutput }),
-  surfaces: { http: { method: 'get', path: '/api/marketplace/packages' } },
+  surfaces: { http: { method: 'get', path: '/api/marketplace/packages', precheck: 'marketplace' } },
   invoke: async (deps, query) => {
     const { sourceManager, fetcher } = marketplaceOf(deps);
     const options = { list: 'packages', query };
@@ -243,7 +244,9 @@ const marketplaceListInstallationsCapability = defineCapability({
   areaNote: READ_NOTE,
   input: PageQuerySchema.extend({ projectPath: ProjectPathQuery, verify: VerifyQuery }),
   output: z.object({ packages: z.array(InstalledPackageSchema), nextCursor: nextCursorOutput }),
-  surfaces: { http: { method: 'get', path: '/api/marketplace/installed' } },
+  surfaces: {
+    http: { method: 'get', path: '/api/marketplace/installed', precheck: 'marketplace' },
+  },
   invoke: async (deps, { projectPath: rawProject, verify, ...query }, context) => {
     const market = marketplaceOf(deps);
     const readable = installationForReader(context);
@@ -293,7 +296,9 @@ const marketplaceReadInstalledCapability = defineCapability({
   areaNote: READ_NOTE,
   input: z.object({ name: z.string(), verify: VerifyQuery }),
   output: z.object({ installations: z.array(InstalledPackageDetailSchema) }),
-  surfaces: { http: { method: 'get', path: '/api/marketplace/installed/{name}' } },
+  surfaces: {
+    http: { method: 'get', path: '/api/marketplace/installed/{name}', precheck: 'marketplace' },
+  },
   invoke: async (deps, input, context) => {
     const { dorkHome, listAgentScopes } = marketplaceOf(deps);
     const readable = installationForReader(context);
@@ -327,7 +332,7 @@ const marketplaceCheckUpdatesCapability = defineCapability({
   areaNote: READ_NOTE,
   input: z.object({ projectPath: ProjectPathQuery }),
   output: InstallationUpdatesResultSchema,
-  surfaces: { http: { method: 'get', path: '/api/marketplace/updates' } },
+  surfaces: { http: { method: 'get', path: '/api/marketplace/updates', precheck: 'marketplace' } },
   invoke: async (deps, input) => {
     const market = marketplaceOf(deps);
     try {
@@ -352,7 +357,9 @@ const marketplaceListHeldBackCapability = defineCapability({
   areaNote: READ_NOTE,
   input: PageQuerySchema,
   output: z.object({ packages: z.array(HeldBackPackageSchema), nextCursor: nextCursorOutput }),
-  surfaces: { http: { method: 'get', path: '/api/marketplace/held-back' } },
+  surfaces: {
+    http: { method: 'get', path: '/api/marketplace/held-back', precheck: 'marketplace' },
+  },
   invoke: async (deps, query, context) => {
     const { dorkHome } = marketplaceOf(deps);
     const options = { list: 'held-back', query, sealedFor: callerReaderKey(context) };
@@ -381,7 +388,14 @@ const marketplaceListDevLinksCapability = defineCapability({
     registryUnreadable: z.string().optional(),
     nextCursor: nextCursorOutput,
   }),
-  surfaces: { http: { method: 'get', path: '/api/marketplace/dev-links', audience: 'person' } },
+  surfaces: {
+    http: {
+      method: 'get',
+      path: '/api/marketplace/dev-links',
+      precheck: 'marketplace',
+      audience: 'person',
+    },
+  },
   invoke: async (deps, query) => {
     const { devLinks } = marketplaceOf(deps);
     if (!devLinks) throw marketplaceRefusal('MARKETPLACE_DEV_LINKS_UNAVAILABLE');
@@ -435,7 +449,9 @@ const marketplaceListUpdateNoticesCapability = defineCapability({
     behindCount: z.number().int().nonnegative(),
     nextCursor: nextCursorOutput,
   }),
-  surfaces: { http: { method: 'get', path: '/api/marketplace/update-notices' } },
+  surfaces: {
+    http: { method: 'get', path: '/api/marketplace/update-notices', precheck: 'marketplace' },
+  },
   invoke: async (deps, query, context) => {
     const { dorkHome, listAgentScopes, updateNoticeMode } = marketplaceOf(deps);
     const options = { list: 'update-notices', query, sealedFor: callerReaderKey(context) };

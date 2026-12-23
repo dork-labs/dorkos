@@ -90,6 +90,7 @@ import { createMarketplaceRoutes, type MarketplaceRouteDeps } from '../routes/ma
 import {
   mountMarketplaceOff,
   mountMarketplaceOffWhen,
+  withMarketplacePrecheck,
   type MarketplaceOff,
 } from '../routes/marketplace-off.js';
 import { createMcpRoutes, type McpServerFactory } from '../routes/mcp.js';
@@ -369,7 +370,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   app.use('/api/runtime-control/starts/*', leasePathOnly);
   const capabilityRoutes = mountedCapabilities();
   const registry = () => deps.capabilities;
-  const ports = deps.capabilityPorts;
+  const ports = withMarketplacePrecheck(deps.capabilityPorts, deps); // the marketplace-off 503 (DOR-4978)
   app.route('/', createCapabilityHttpRoutes({ registry, capabilities: capabilityRoutes, ports }));
   app.route('/api/health', createHealthRoutes(deps));
   app.route('/api/your-browser', createYourBrowserRoutes());
@@ -528,11 +529,8 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   }
   if (deps.capabilities) {
     // A capability behind an owner bar never runs without its policy (DOR-4978).
-    assertCallerBarWired(deps.capabilities, deps.capabilityPorts);
-    app.route(
-      '/api/capabilities',
-      createCapabilitiesInvokeRoutes(deps.capabilities, deps.capabilityPorts)
-    );
+    assertCallerBarWired(deps.capabilities, ports);
+    app.route('/api/capabilities', createCapabilitiesInvokeRoutes(deps.capabilities, ports));
   }
   app.route('/api', createApiDocsRoutes());
   if (deps.relay) {

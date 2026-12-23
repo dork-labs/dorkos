@@ -63,6 +63,7 @@
   "marketplace.check_files POST /api/marketplace/packages/{name}/check-files (act)",
   "marketplace.check_updates GET /api/marketplace/updates (observe)",
   "marketplace.clear_cache DELETE /api/marketplace/cache (act)",
+  "marketplace.create_source_refresh POST /api/marketplace/sources/refreshes (act)",
   "marketplace.list_held_back GET /api/marketplace/held-back (observe)",
   "marketplace.list_installations GET /api/marketplace/installed (observe)",
   "marketplace.list_sources GET /api/marketplace/sources (observe)",
