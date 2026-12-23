@@ -2,7 +2,9 @@
  * A Claude Code tool call that reads outside text marks its turn before it runs (DOR-3969, spec
  * §4.7): `WebFetch`, `WebSearch`, any MCP server's tool but DorkOS's own, a `Bash` command that
  * fetches from the network, and a `Read` or `Grep` in a folder of outside files (DOR-5236;
- * `shared/tools/outside-text-tools.ts` decides which).
+ * `shared/tools/outside-text-tools.ts` decides which). In a chat a person cleared of its launcher's
+ * mark, a `Read`, `Grep` or `Bash` that may reach a file changed since the launcher took outside
+ * words marks too, with the launcher's sources (`shared/tools/cleared-file-reads.ts`).
  *
  * A `PreToolUse` hook, because it fires in every mode, `bypassPermissions` included, for a helper's
  * calls as well as the turn's own, and before the tool runs. So the page is never in the model's
@@ -17,6 +19,7 @@ import type { HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
 import { markRunningTurnOutsider } from '../../../core/turn-power/turn-levels.js';
 import {
   CLAUDE_CODE_OUTSIDE_TEXT_MATCHER,
+  clearedReadSources,
   toolReadsOutsideText,
 } from '../../shared/tools/outside-text-tools.js';
 import { outsideTextSourceOf } from '../../shared/tools/outside-text-source.js';
@@ -56,10 +59,22 @@ export function outsideTextHookMatcher(
           // A call that could not be read counts as one that reads outside text.
           reads = true;
         }
-        if (!reads) return {};
         try {
-          const source = outsideTextSourceOf('claude-code', hookInput.tool_name, input, place.cwd);
-          markRunningTurnOutsider(sessionId(), agentPath ?? undefined, source);
+          // A chat cleared of its launcher's mark owes the launcher's sources on a changed file.
+          const owed = clearedReadSources(
+            'claude-code',
+            sessionId(),
+            hookInput.tool_name,
+            input,
+            place.cwd
+          );
+          if (!reads && owed.length === 0) return {};
+          const sources = reads
+            ? [outsideTextSourceOf('claude-code', hookInput.tool_name, input, place.cwd)]
+            : [];
+          for (const source of [...sources, ...owed]) {
+            markRunningTurnOutsider(sessionId(), agentPath ?? undefined, source);
+          }
           return {};
         } catch {
           return {

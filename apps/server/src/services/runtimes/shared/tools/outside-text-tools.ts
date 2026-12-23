@@ -34,7 +34,11 @@ import {
   type CallPlace,
   type SearchWalk,
 } from './outside-file-places.js';
+import path from 'node:path';
+import { expandTilde } from '../../../../lib/boundary.js';
 import { commandReadsOutsideText, shellCommandOf } from './shell-outside-text.js';
+import { clearedReadOwedOf, readTargetsChangedSince } from './cleared-file-reads.js';
+import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 
 /** What a call that marks read, named for the mark record (`outside-text-source.ts`). */
 export { outsideTextSourceOf } from './outside-text-source.js';
@@ -180,6 +184,94 @@ function inputReadsOutsideText(
   const root = fields[search!.field];
   const start = typeof root === 'string' && root ? root : '.';
   return outsideFileTests(place).searchReaches(start, walkOf(search!, fields));
+}
+
+/**
+ * The paths a local tool call reads, for a check that needs the files themselves rather than the
+ * folders they sit in (`cleared-file-reads.ts`): a file read's file, a search's root, a shell
+ * command's working folder and every path it spells. `unsure` when the input cannot be read, a
+ * relative path has no folder to resolve against, or a command builds a path when it runs.
+ * `undefined` for a call that reads no files by its input.
+ *
+ * @param runtime - The runtime's type.
+ * @param toolName - The tool's name as that runtime reported it.
+ * @param input - The call's input, as an object or its JSON text.
+ * @param cwd - The turn's working folder, when known.
+ */
+export function localReadTargetsOf(
+  runtime: string,
+  toolName: string,
+  input: unknown,
+  cwd: string | undefined
+): { files: string[]; roots: string[] } | 'unsure' | undefined {
+  const isShell = SHELL_TOOLS[runtime] === toolName;
+  const readField = FILE_READ_TOOLS[runtime]?.[toolName];
+  const search = SEARCH_TOOLS[runtime]?.[toolName];
+  if (!isShell && readField === undefined && search === undefined) return undefined;
+  const parsed = parsedInput(input);
+  if (parsed === UNREADABLE || input === undefined) return 'unsure';
+  const resolve = (target: string, base: string | undefined) => {
+    const named = expandTilde(target);
+    return path.isAbsolute(named) ? path.resolve(named) : base ? path.resolve(base, named) : null;
+  };
+  if (isShell) {
+    const shell = shellCommandOf(parsed);
+    const base = shell?.cwd ?? cwd;
+    if (!shell || !base) return 'unsure';
+    const roots = [base];
+    for (const token of shell.command.split(/[\s|;&<>()=:,]+/)) {
+      const word = token.replace(/^['"]+|['"]+$/g, '');
+      // A path built when the command runs cannot be known before it does.
+      if (/[$`]/.test(word) || /^~[^/]/.test(word)) return 'unsure';
+      if (!/^[~/]/.test(word) && !word.split(/[\\/]/).includes('..')) continue;
+      const fixed = word.split(/[*?[{]/)[0]!;
+      const root = resolve(fixed === '' ? '.' : fixed, base);
+      if (root === null) return 'unsure';
+      roots.push(fixed === word ? root : path.dirname(root));
+    }
+    return { files: [], roots };
+  }
+  const fields = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
+  const given = fields[readField ?? search!.field];
+  if (readField !== undefined) {
+    const file = typeof given === 'string' && given ? resolve(given, cwd) : null;
+    return file === null ? 'unsure' : { files: [file], roots: [] };
+  }
+  const root = resolve(typeof given === 'string' && given ? given : '.', cwd);
+  return root === null ? 'unsure' : { files: [], roots: [root] };
+}
+
+/**
+ * The launcher sources a local tool call of a chat a person cleared of its launcher's mark carries
+ * (`cleared-file-reads.ts`): every one when the call may read a file that changed since the
+ * launcher first took outside words, none otherwise, and none for a chat that was not cleared or a
+ * call that reads no files by its input. Never throws.
+ *
+ * @param runtime - The runtime's type.
+ * @param sessionId - The chat making the call, by the id it runs under.
+ * @param toolName - The tool's name as that runtime reported it.
+ * @param input - The call's input, as an object or its JSON text.
+ * @param cwd - The turn's working folder, when known.
+ */
+export function clearedReadSources(
+  runtime: string,
+  sessionId: string,
+  toolName: string,
+  input: unknown,
+  cwd: string | undefined
+): readonly ReadMarkSource[] {
+  const owed = clearedReadOwedOf(sessionId);
+  if (owed === undefined) return [];
+  if (owed === 'unreadable') return [{ kind: 'unknown' }];
+  let targets: ReturnType<typeof localReadTargetsOf>;
+  try {
+    targets = localReadTargetsOf(runtime, toolName, input, cwd);
+  } catch {
+    targets = 'unsure';
+  }
+  if (targets === undefined) return [];
+  if (targets === 'unsure' || owed.since === undefined) return owed.sources;
+  return readTargetsChangedSince(targets, owed.since) ? owed.sources : [];
 }
 
 /** Whether an `mcp__server__tool` name is another server's: neither DorkOS's own nor its connected apps'. */

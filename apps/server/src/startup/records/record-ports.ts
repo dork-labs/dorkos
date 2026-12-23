@@ -44,6 +44,8 @@ import {
 } from '../../services/canvas/index.js';
 import { outsideFileTests } from '../../services/runtimes/shared/tools/outside-file-places.js';
 import { outsideTextSourceOf } from '../../services/runtimes/shared/tools/outside-text-source.js';
+import { setClearedReadOwed } from '../../services/runtimes/shared/tools/cleared-file-reads.js';
+import { clearedReadOwed } from '../../services/core/turn-power/cleared/cleared-spin-offs.js';
 import { writeMarkOutcomeRow } from '../../services/record/audit/mark-outcome-rows.js';
 import {
   setMarkOutcomeSink,
@@ -205,6 +207,9 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
       ? outsideTextSourceOf('claude-code', 'Read', { file_path: path })
       : null
   );
+  // Which chats a person cleared of their launcher's carried mark, and what their file reads
+  // still owe the launcher (Fewer asks item 12): the runtimes' read checks ask through this.
+  setClearedReadOwed(clearedReadOwed);
   // What each mark cost: refusals, and the cards it raised with their answers (§5.2–§5.5).
   setMarkOutcomeSink(writeMarkOutcomeRow);
   setApprovalAnsweredListener(settleMarkCard);

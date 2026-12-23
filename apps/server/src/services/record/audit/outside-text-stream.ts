@@ -2,6 +2,9 @@
  * Mark the turn when a call that reads outside text shows in its stream (DOR-3969, DOR-5236): a web
  * search, a page fetch, another MCP server's tool, a shell command that fetches from the network, a
  * file read in a folder of outside files (`runtimes/shared/tools/outside-text-tools.ts` decides).
+ * In a chat a person cleared of its launcher's mark, a file read, search or shell command that may
+ * reach a file changed since the launcher took outside words marks too, with the launcher's sources
+ * (`runtimes/shared/tools/cleared-file-reads.ts`).
  * Codex, OpenCode and Doe have no hook that runs before a tool, so this is where they are seen, and
  * a send the model makes once the result is back is held. Claude Code is marked earlier, by its
  * `PreToolUse` hook, and again here, which changes nothing.
@@ -27,6 +30,7 @@ import { markRunningTurnOutsider } from '../../core/turn-power/turn-levels.js';
 import type { CallPlace } from '../../runtimes/shared/tools/outside-file-places.js';
 import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import {
+  clearedReadSources,
   outsideTextSourceOf,
   toolReadsOutsideText,
 } from '../../runtimes/shared/tools/outside-text-tools.js';
@@ -130,6 +134,14 @@ export function outsideTextMarker(
   if (turnMarkers.size > MAX_TURN_MARKERS) turnMarkers.delete(turnMarkers.keys().next().value!);
   const sourceOf = (name: string, input: string | undefined): ReadMarkSource =>
     outsideTextSourceOf(runtime, name, input === '' ? undefined : input, opts?.cwd);
+  /**
+   * A chat cleared of its launcher's mark owes the launcher's sources on a changed file
+   * (`cleared-file-reads.ts`). Claude Code's hook asks before the tool runs, so not again here.
+   */
+  const owedBy = (name: string, input: string | undefined): readonly ReadMarkSource[] =>
+    runtime === 'claude-code'
+      ? []
+      : clearedReadSources(runtime, sessionId, name, input === '' ? undefined : input, opts?.cwd);
   const reads = (name: string, input: string | undefined): boolean => {
     try {
       const callPlace = placeOf();
@@ -162,6 +174,7 @@ export function outsideTextMarker(
       if (event.type === 'tool_call_start' && reads(fields.name, fields.input)) {
         mark(sourceOf(fields.name, fields.input));
       }
+      if (event.type === 'tool_call_start') owedBy(fields.name, fields.input).forEach(mark);
       return;
     }
     if (settled.has(fields.id)) return;
@@ -186,6 +199,7 @@ export function outsideTextMarker(
     if (readsOutside || whole || event.type === 'tool_result') {
       settled.add(fields.id);
       open.delete(fields.id);
+      owedBy(call.name, call.input).forEach(mark);
     }
     if (readsOutside) mark(sourceOf(call.name, call.input));
   };

@@ -294,12 +294,36 @@ export function sourceIdentity(source: ReadMarkSource): string {
 }
 
 /**
+ * Chat (by its first id) → when the first source entered its ever-read set, this process, for a
+ * chat whose set was known empty until then. Anything a chat wrote after it may hold those words
+ * (`cleared/cleared-spin-offs.ts`). A chat whose set opened unknown has no time: what it read before is lost.
+ */
+const firstOutsideAt = new Map<string, number>();
+
+/**
+ * When a chat first took words from outside, this process (epoch ms), or `undefined` when that is
+ * not known: it never did, or its set opened unknown or was forgotten. Never a time later than
+ * the truth: only the first source into a set known to be empty sets it.
+ *
+ * @param sessionId - The chat, by its first id.
+ */
+export function firstOutsideAtOf(sessionId: string): number | undefined {
+  return everSources.has(sessionId) ? firstOutsideAt.get(sessionId) : undefined;
+}
+
+/**
  * Add a source to a chat's ever-read set, once; a chat with no set starts one that is unknown.
  * Past {@link EVER_SOURCES_MAX} the oldest are kept and the set holds an unknown source, so a
  * chat that read too many places to list never passes for one app's words.
  */
 function noteEverSource(sessionId: string, source: ReadMarkSource): void {
-  const sources = everSources.get(sessionId) ?? [UNKNOWN_READ_SOURCE];
+  const known = everSources.get(sessionId);
+  if (known?.length === 0 && !firstOutsideAt.has(sessionId)) {
+    firstOutsideAt.set(sessionId, Date.now());
+    if (firstOutsideAt.size > EVER_READ_MAX)
+      firstOutsideAt.delete(firstOutsideAt.keys().next().value!);
+  }
+  const sources = known ?? [UNKNOWN_READ_SOURCE];
   if (!sources.some((kept) => sourceIdentity(kept) === sourceIdentity(source))) {
     if (sources.length < EVER_SOURCES_MAX) sources.push(source);
     else if (!sources.some((kept) => kept.kind === 'unknown')) sources.push(UNKNOWN_READ_SOURCE);
@@ -457,4 +481,5 @@ export function resetLiveOutsiderTurns(): void {
   everRead.clear();
   everSources.clear();
   everStartWords.clear();
+  firstOutsideAt.clear();
 }
