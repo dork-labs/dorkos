@@ -83,7 +83,7 @@
     "hast-util-from-html": "2.1.0",
     "hast-util-sanitize": "5.0.2",
     "hast-util-to-html": "9.0.6",
-    "hono": "^4.13.19",
+    "hono": "^4.13.26",
     "ip-address": "^10.7.6",
     "katex": "0.18.2",
     "kysely": "0.29.2",

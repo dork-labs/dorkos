@@ -26,6 +26,10 @@ import { initCloudLinkManager } from '../services/core/auth/cloud-link.js';
 import { startCreditsRelay, type CreditsRelay } from '../services/core/cloud/credits-relay.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { writeNativeSession } from '../services/core/runtime-seam/native-session-write.js';
+import { setTurnRulesAttach } from '../services/core/runtime-seam/attach-turn-rules.js';
+import { buildTurnRules } from '../services/core/turn-power/turn-rules/builder.js';
+import { setTurnRulesReader } from '../services/runtimes/shared/policy/turn-chosen-mode.js';
+import { holdTurnRules, turnRulesOf } from '../services/session/turn-port/turn-rules/holder.js';
 import {
   applyAndWatchConfiguredDefaultRuntime,
   registerOptionalRuntime,
@@ -49,7 +53,7 @@ import {
   LocalSessionAttachmentStore,
   setSessionAttachmentStore,
 } from '../services/session/attachments/index.js';
-import { currentServerRole } from '../lib/server-role.js';
+import { serverRolePolicy } from './compose/role-policy.js';
 
 /** What registering the runtimes needs from the startup that came before it. */
 export interface RuntimeStartupDeps {
@@ -133,6 +137,9 @@ function registerOpenCode(
  * @returns See {@link RegisteredRuntimes}.
  */
 export async function registerRuntimes(deps: RuntimeStartupDeps): Promise<RegisteredRuntimes> {
+  // Every send holds its turn's rules object, built on the space side (C16).
+  setTurnRulesAttach((request) => holdTurnRules(buildTurnRules(request)));
+  setTurnRulesReader(turnRulesOf);
   // The silence sweep spares a quiet task its runtime still runs (DOR-2065).
   setLiveTaskProbe((sessionId) =>
     runtimeRegistry.listRuntimes().flatMap((runtime) => runtime.liveHelperIds?.(sessionId) ?? [])
@@ -145,7 +152,7 @@ export async function registerRuntimes(deps: RuntimeStartupDeps): Promise<Regist
   // computers it asks Cloud to start. It registers nothing, so nothing on it
   // can start a turn, and a route that needs a runtime refuses as it does for
   // any runtime that is not registered. It still talks to DorkOS Cloud.
-  if (currentServerRole() === 'hub') {
+  if (serverRolePolicy().isHub) {
     initCloudLinkManager();
     logger.info('[DorkOS] Hub mode: no agent runtimes on this server');
     return { claudeRuntime: null, doeRuntime: null, relayAgentRuntime: null, creditsRelay: null };
@@ -155,7 +162,7 @@ export async function registerRuntimes(deps: RuntimeStartupDeps): Promise<Regist
   await reconcileMountTargets(deps.dorkHome).catch((err: unknown) =>
     logger.warn('[CodexAppServer] startup cleanup refused', logError(err))
   );
-  if (currentServerRole() === 'agent-computer') return registerAgentComputerRuntimes(deps);
+  if (serverRolePolicy().isAgentComputer) return registerAgentComputerRuntimes(deps);
   const { db, dorkHome } = deps;
   let claudeRuntime: ClaudeCodeRuntime | null = null;
   let doeRuntime: DoeRuntime | null = null;

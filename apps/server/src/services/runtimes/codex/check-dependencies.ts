@@ -14,7 +14,7 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import type { DependencyCheck } from '@dorkos/shared/agent-runtime';
-import { configManager } from '../../core/config-manager.js';
+import { configReader } from '../../core/config-port.js';
 import { resolveRuntimeBinary } from '../shared/resolve-binary.js';
 import { runBinaryProbe, findBinaryOnPath, logProbeFailure } from '../shared/run-probe.js';
 import { checkCliBinary } from '../shared/program/cli-binary-check.js';
@@ -121,7 +121,7 @@ function runCodex(binary: string, args: string[]): Promise<string> {
  * @returns Absolute path to the binary, or `null` when unresolvable.
  */
 export function resolveCodexBinaryPath(): Promise<string | null> {
-  const { binaryPath } = configManager.get('runtimes').codex;
+  const { binaryPath } = configReader().get('runtimes').codex;
   return resolveRuntimeBinary([
     { resolve: () => binaryPath, authoritative: true },
     { resolve: resolveCodexVendoredBinary },

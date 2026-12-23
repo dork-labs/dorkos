@@ -114,6 +114,19 @@ describe('AgentSyncServer', () => {
     });
   });
 
+  it('names the folder of an agent placed here, after a restart too, and none once removed (S8)', async () => {
+    const homePath = path.join(home, 'agent-computer', 'agents', AGENT, 'home');
+    expect(await server.placementOf(AGENT)).toBeUndefined();
+    await server.apply(put(1));
+    expect(await server.placementOf(AGENT)).toEqual({ homePath, name: 'Scout' });
+    expect(await new AgentSyncServer(() => home).placementOf(AGENT)).toEqual({
+      homePath,
+      name: 'Scout',
+    });
+    await server.apply({ op: 'agents.sync', agentId: AGENT, remove: true });
+    expect(await server.placementOf(AGENT)).toBeUndefined();
+  });
+
   it('reads back after a restart only the version each copy holds', async () => {
     await server.apply(put(4));
     const restarted = new AgentSyncServer(() => home);

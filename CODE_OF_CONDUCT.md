@@ -1,6 +1,6 @@
 # Code of Conduct
 
-**Draft, awaiting Dorian's approval.**
+**Draft, awaiting the owner's approval.**
 
 ## Our pledge
 
@@ -39,7 +39,7 @@ you posted while we look into it. We will not share who reported something witho
 except where the law requires it.
 
 <!--
-NEEDS DORIAN: this reuses the security contact because it's the only reporting address in the
+NEEDS THE OWNER: this reuses the security contact because it's the only reporting address in the
 repo today. If you want a separate, dedicated conduct contact, this is the line to change.
 -->
 

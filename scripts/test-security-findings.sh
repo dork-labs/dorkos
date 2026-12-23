@@ -38,6 +38,8 @@ cat >"$tmp/gh" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$GH_LOG"
 [ "$1" = pr ] && [ "$2" = comment ] && exit 0 # review-gh.sh's verdict comment
+# review-gh.sh's head-move check: the head is still the reviewed one.
+[ "$1" = pr ] && [ "$2" = view ] && { echo "$REVIEW_HEAD_SHA"; exit 0; }
 [ "$1" = api ] || { echo "stub gh: unexpected $*" >&2; exit 1; }
 shift
 # Print a --jq result the way gh does: a string raw, a null as an empty line

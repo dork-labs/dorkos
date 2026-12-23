@@ -16,7 +16,7 @@ import { runsAnyProgram } from '@dorkos/shared/extension-approval-schemas';
 import type { MarketplaceFileChanges, MarketplaceRisk } from '@dorkos/shared/approval-schemas';
 import type { PreviewExtension } from '../types.js';
 import type { ApprovableUpdate } from '../flows/update-installed.js';
-import { appReachAdded } from './app-reach.js';
+import { appReachAdded, type AppReach } from './app-reach.js';
 import { describeEffectsInFull, type DisclosedEffects } from './disclosed-effects.js';
 
 /** Quote an entire declaration and reveal hidden characters. */
@@ -68,21 +68,25 @@ export function extensionDeclarationLines(ext: PreviewExtension): string[] {
  * @param extensions - Its bundled apps, or `undefined` when not previewed.
  * @param where - When its own programs start, in words.
  * @param appNote - A line said under each app, e.g. that an update's new code waits.
+ * @param appLinesOf - More lines said under one app, e.g. what an update adds to it.
  */
 export function describePackageInFull(
   effects: DisclosedEffects | null,
   extensions: readonly PreviewExtension[] | undefined,
   where: string,
-  appNote?: string
+  appNote?: string,
+  appLinesOf?: (ext: PreviewExtension) => readonly string[]
 ): string[] {
   const appLines =
     extensions === undefined
       ? ['  Mini app details were not included in this preview.']
       : extensions.flatMap((ext) => [
           `  Mini app ${whole(ext.id)}:`,
-          ...[...extensionDeclarationLines(ext), ...(appNote ? [appNote] : [])].map(
-            (line) => `    ${line}`
-          ),
+          ...[
+            ...extensionDeclarationLines(ext),
+            ...(appLinesOf?.(ext) ?? []),
+            ...(appNote ? [appNote] : []),
+          ].map((line) => `    ${line}`),
         ]);
   // Unknown old metadata is never evidence that there is no server half.
   const mayRunServer =
@@ -125,6 +129,23 @@ function serverCodeMayChange(update: ApprovableUpdate): boolean {
 }
 
 /**
+ * What one app of an update can do that its installed copy could not, in
+ * words: the card's rows and its full text say the same. An app whose server
+ * half runs inside DorkOS has full access, so a change to code it may load
+ * counts too.
+ */
+function reachAddedLines(update: ApprovableUpdate, before: AppReach, after: AppReach): string[] {
+  const lines = appReachAdded(before, after);
+  const runsInside = after.hasServer && after.set.runtime === 'in-process';
+  if (runsInside && lines.length === 0 && serverCodeMayChange(update)) {
+    lines.push(
+      'Its server code may have changed. It runs inside DorkOS, with full access to this computer.'
+    );
+  }
+  return lines;
+}
+
+/**
  * The app rows of one update.
  *
  * @param update - The update the card is for.
@@ -156,13 +177,7 @@ export function updateAppRows(
       if (ext.hasServer === false) screensOnly += 1;
       continue;
     }
-    const lines = appReachAdded(before, after);
-    const runsInside = after.hasServer && after.set.runtime === 'in-process';
-    if (runsInside && lines.length === 0 && serverCodeMayChange(update)) {
-      lines.push(
-        'Its server code may have changed. It runs inside DorkOS, with full access to this computer.'
-      );
-    }
+    const lines = reachAddedLines(update, before, after);
     if (lines.length === 0) {
       unchanged += 1;
       continue;
@@ -183,6 +198,31 @@ export function updateAppRows(
     });
   }
   return { rows, unchanged, screensOnly };
+}
+
+/**
+ * What each app of an update can do that the installed version could not
+ * (DOR-5660), as lines said under that app. The installed version is usually
+ * the one an earlier yes covered. Only an app on both sides, and only when
+ * the installed copy is vouched for (`appReach`); a new app is listed whole.
+ *
+ * @param update - The update the card is for.
+ * @returns The lines for one app; none when it reaches nothing new.
+ */
+export function reachBeyondInstalled(
+  update: ApprovableUpdate
+): (ext: PreviewExtension) => string[] {
+  const reach = update.appReach;
+  return (ext) => {
+    const before = reach?.installed[ext.id];
+    const after = reach?.next[ext.id];
+    const added = before && after ? reachAddedLines(update, before, after) : [];
+    if (added.length === 0) return [];
+    return [
+      `Can now do more than v${revealHiddenCharacters(update.installedVersion)}, the version you approved:`,
+      ...added.map((line) => `  ${line}`),
+    ];
+  };
 }
 
 /**

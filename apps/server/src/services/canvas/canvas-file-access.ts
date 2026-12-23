@@ -20,7 +20,7 @@
  */
 import { constants as fsConstants, promises as fs } from 'node:fs';
 import path from 'node:path';
-import { isRoomCanvasMediaUrl } from '@dorkos/shared/canvas-media-url';
+import { isRoomCanvasMediaUrl, ownPageIdOf, ownPageViewUrl } from '@dorkos/shared/canvas-media-url';
 import type { UiCanvasContent, UiCommand } from '@dorkos/shared/schemas';
 import { FILE_LIMITS } from '../../config/constants.js';
 import { resolveWithinCwd } from '../../lib/file-route-guards.js';
@@ -33,7 +33,8 @@ import {
 } from '../core/protected-paths/protected-file-guard.js';
 import { contentFor } from './canvas-service.js';
 import { canvasSourcePath } from './document-key.js';
-import { EMBED_REFUSED_MESSAGE, pageRefusesEmbedding } from './embed-check.js';
+import { EMBED_REFUSED_MESSAGE, pageRefusesEmbedding, type FramingProbe } from './embed-check.js';
+import { ownPageAt, type ResolvedOwnPage } from './own-page-resolver.js';
 
 /**
  * A media document's `src` when it names a local file, or `null` for a web
@@ -58,6 +59,8 @@ function localMediaSource(content: UiCanvasContent): string | null {
 function localBrowserSource(content: UiCanvasContent): string | null {
   if (content.type !== 'browser' && content.type !== 'url') return null;
   const url = content.url;
+  // The app's own address for one of the owner's pages: served by the app, never a file.
+  if (ownPageIdOf(url) !== null) return null;
   if (url.startsWith('file://')) return decodeURIComponent(new URL(url).pathname);
   return url.length === 0 || /^[a-z][a-z0-9+.-]*:/i.test(url) ? null : url;
 }
@@ -216,18 +219,59 @@ export interface EmbedRefusal {
 }
 
 /**
+ * A canvas open of one of the install's own pages, which refuses framing, rewritten
+ * to show the page by its stable app address instead (`own-page-resolver.ts`).
+ */
+export interface OwnPageRewrite {
+  /** Always `OWN_PAGE`. */
+  code: 'OWN_PAGE';
+  /** The command to run in place of the one given: an `open_canvas` of a `browser` document. */
+  command: UiCommand;
+}
+
+/**
+ * `command`, opening the owner's own page by its app address. The document
+ * takes the title the agent gave, else the link's host (`abc.dork.page`), never
+ * the page's own title: the page is private to its owner, and a canvas document
+ * is copied wherever the canvas goes, a room's to every member.
+ */
+function ownPageCommand(
+  command: UiCommand,
+  page: ResolvedOwnPage,
+  link: string,
+  givenTitle: string | undefined
+): UiCommand {
+  // The lookup names a page only for an https address, so the link parses.
+  const title = givenTitle?.trim() || new URL(link).host;
+  const content = { type: 'browser' as const, url: ownPageViewUrl(page.pageId), title };
+  if (command.action === 'open_canvas') return { ...command, content };
+  const channel = 'channel' in command ? command.channel : undefined;
+  const target = 'target' in command ? command.target : undefined;
+  return {
+    action: 'open_canvas',
+    content,
+    ...(channel !== undefined ? { channel } : {}),
+    ...(target !== undefined ? { target } : {}),
+  };
+}
+
+/**
  * Why a canvas will not show what a command names, or `null` when it may: a
  * local file outside the agent's folders ({@link canvasOutsideFolderRefusal}),
  * or a web page whose site refuses to be framed, which would only ever draw a
- * blank frame (`embed-check.ts`).
+ * blank frame (`embed-check.ts`). A page that refuses framing but is one of the
+ * install's own is no refusal: the answer is the command to run instead
+ * ({@link OwnPageRewrite}).
  *
  * @param command - The validated `control_ui` command.
  * @param folders - The chat's folder, and for a room its folders and the rooms directory.
+ * @param probe - How a site is asked whether it may be framed; the one in use unless a test hands its own.
  */
 export async function canvasPlacementRefusal(
   command: UiCommand,
-  folders: CanvasFolders
-): Promise<OutsideFolderRefusal | EmbedRefusal | null> {
+  folders: CanvasFolders,
+  probe?: FramingProbe
+): Promise<OutsideFolderRefusal | EmbedRefusal | OwnPageRewrite | null> {
   const outside = await canvasOutsideFolderRefusal(command, folders);
   if (outside !== null) return outside;
   // Asked when a page is opened, never on each update of a document already
@@ -235,9 +279,12 @@ export async function canvasPlacementRefusal(
   if (command.action === 'update_canvas') return null;
   const content = contentFor(command);
   if (content?.type !== 'browser' && content?.type !== 'url') return null;
-  return (await pageRefusesEmbedding(content.url))
-    ? { code: 'EMBED_REFUSED', message: EMBED_REFUSED_MESSAGE }
-    : null;
+  if (!(await pageRefusesEmbedding(content.url, probe))) return null;
+  const own = await ownPageAt(content.url);
+  if (own !== null) {
+    return { code: 'OWN_PAGE', command: ownPageCommand(command, own, content.url, content.title) };
+  }
+  return { code: 'EMBED_REFUSED', message: EMBED_REFUSED_MESSAGE };
 }
 
 /** What a read answers: the text, or `null` and the sentence saying why there is none. */

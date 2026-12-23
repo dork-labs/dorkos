@@ -415,17 +415,37 @@ jobs:
       # assumes — see "Revert PR-authored agent config", which is what actually
       # hardens the head's config, and note that same-repo is a floor, not a
       # substitute for it.
+      #
+      # It also outputs `head`: the one commit this run reviews. On
+      # `pull_request` that is the event's head SHA. On a dispatch it is the PR's
+      # `headRefOid`, read in the same `gh pr view` call as the fork check, so the
+      # checkout and the Security verdict below both name the commit that was
+      # read here, even if the PR moves on while the review runs. Either way it
+      # must be exactly 40 lowercase hex characters, or the step fails.
       - name: Resolve target PR
         id: target
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_PR: ${{ github.event.pull_request.number }}
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
           DISPATCH_PR: ${{ github.event.inputs.pr }}
           REPO: ${{ github.repository }}
         run: |
+          # Fails the step unless $1 is a full, lowercase commit SHA.
+          check_head() {
+            case "$1" in
+              *[!0-9a-f]*) ;;
+              *) [ "${#1}" -eq 40 ] && return 0 ;;
+            esac
+            echo "::error::Could not read a valid head commit for this PR; got '$1'"
+            exit 1
+          }
+
           if [ "$EVENT_NAME" != 'workflow_dispatch' ]; then
+            check_head "$EVENT_HEAD"
             echo "number=$EVENT_PR" >> "$GITHUB_OUTPUT"
+            echo "head=$EVENT_HEAD" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -436,9 +456,18 @@ jobs:
               ;;
           esac
 
-          head_repo=$(gh pr view "$DISPATCH_PR" --repo "$REPO" \
-            --json headRepositoryOwner,headRepository \
-            --jq '"\(.headRepositoryOwner.login)/\(.headRepository.name)"')
+          # One read gives both the head's repository and its commit, so the
+          # fork check and the reviewed commit come from the same answer. A
+          # failed read stops here (the `||` exit), rather than leaving an
+          # empty value that the fork branch below would misreport.
+          pr_info=$(gh pr view "$DISPATCH_PR" --repo "$REPO" \
+            --json headRepositoryOwner,headRepository,headRefOid \
+            --jq '"\(.headRepositoryOwner.login)/\(.headRepository.name) \(.headRefOid)"') || {
+            echo "::error::Could not read PR #$DISPATCH_PR from GitHub."
+            exit 1
+          }
+          head_repo=${pr_info%% *}
+          head_sha=${pr_info#* }
           if [ "$head_repo" != "$REPO" ]; then
             # Written BEFORE the exit, so "Report the outcome class" below can
             # tell a fork refusal apart from an infrastructure failure. An
@@ -449,7 +478,9 @@ jobs:
             exit 1
           fi
 
+          check_head "$head_sha"
           echo "number=$DISPATCH_PR" >> "$GITHUB_OUTPUT"
+          echo "head=$head_sha" >> "$GITHUB_OUTPUT"
 
       # DEPENDABOT, HONESTLY (report 07 §6: 5 of 52 failures in 30 days, every
       # one of them a Dependabot PR). `allowed_bots` below lets the action start
@@ -512,8 +543,9 @@ jobs:
           # the PR's test-merge ref — leave that path exactly as it was. A
           # workflow_dispatch run would otherwise check out the dispatched branch
           # (main) and review the PR against the wrong files, so point it at the
-          # target PR's head instead.
-          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/pull/{0}/head', steps.target.outputs.number) || '' }}
+          # head commit "Resolve target PR" read. A commit, not the PR's branch
+          # ref, so a push during the run cannot change what is checked out.
+          ref: ${{ github.event_name == 'workflow_dispatch' && steps.target.outputs.head || '' }}
 
       # SECURITY (DOR-457). On `pull_request` the action neutralizes the PR head's
       # agent config for us. On `workflow_dispatch` it does not, so do it here.
@@ -625,7 +657,7 @@ jobs:
       #
       # Materialized from the DEFAULT BRANCH, exactly like the failure classifier
       # below and for exactly the same reason: on BOTH triggers the checkout is
-      # PR-authored (the merge ref on `pull_request`, `refs/pull/N/head` on
+      # PR-authored (the merge ref on `pull_request`, the PR's head commit on
       # dispatch), `scripts/` is in neither the action's SENSITIVE_PATHS nor the
       # revert step's path list, and a helper the PR can rewrite is not a helper —
       # the attacker just rewrites it and keeps the destination it wanted. That
@@ -991,10 +1023,11 @@ jobs:
           REVIEW_REPO: ${{ github.repository }}
           REVIEW_PR: ${{ steps.target.outputs.number }}
           # The head this review is about, stamped into the Security verdict by
-          # the helper (DOR-5099). Empty on a dispatch, where the helper resolves
-          # the PR's current head itself. A SHA from the event payload, never a
-          # path, so it cannot point anything into the workspace.
-          REVIEW_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # the helper (DOR-5099). "Resolve target PR" read it once and checked
+          # it is a full SHA, on both triggers, so the verdict names the head the
+          # review is about (on a dispatch, the very commit checked out). A SHA,
+          # never a path, so it cannot point anything into the workspace.
+          REVIEW_HEAD_SHA: ${{ steps.target.outputs.head }}
           # The mode decided above, stamped by the helper into the summary's
           # marker, which is what the next push's mode is decided from.
           REVIEW_MODE: ${{ steps.review-mode.outputs.mode || 'full' }}
@@ -1486,7 +1519,7 @@ jobs:
       # BRANCH, never from the checkout. `scripts/` is not in the action's
       # SENSITIVE_PATHS and not in the revert step above, and on BOTH triggers the
       # checkout is PR-authored (the merge ref on `pull_request`,
-      # `refs/pull/N/head` on dispatch) — so `bash scripts/...` would execute a
+      # the PR's head commit on dispatch) — so `bash scripts/...` would execute a
       # shell script a PR wrote, inside a job that holds CLAUDE_CODE_OAUTH_TOKEN
       # and, via `id-token: write`, can mint the action's App token with
       # contents/pull_requests/issues WRITE. The server-side guard that stops a PR

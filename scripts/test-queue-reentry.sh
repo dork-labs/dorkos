@@ -761,7 +761,7 @@ check 'next sweep: the 2 deferred are queued' "ENQUEUE PR_36 $HEAD ENQUEUE PR_37
 # suite is from 10:00; auto-merge was never on and it was never queued.
 arm_base() {
   base | jq '.author = {__typename: "Bot", login: "dependabot"} | .isInMergeQueue = false
-    | .events = {totalCount: 0, nodes: []}
+    | .events = {filteredCount: 0, nodes: []}
     | .commits.nodes[0].commit.checkSuites = {nodes: [{createdAt: "2026-12-22T10:00:00Z"}]}
     | del(.removals, .labelEvents)'
 }
@@ -771,7 +771,7 @@ arm_of() { # jq filter applied to arm_base(), then the verdict
   rc=$?
 }
 # shellcheck disable=SC2016  # $e is a jq variable
-AEV='.events = {totalCount: 1, nodes: [$e]}'
+AEV='.events = {filteredCount: 1, nodes: [$e]}'
 arm_ev() { # one event, then the verdict
   arm_of "$1 as \$e | $AEV"
 }
@@ -831,8 +831,12 @@ arm_ev "{__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-12-22T10:05:00
 check 'arm: the app already armed this head: one try a head' 'SKIP already-armed' "$out"
 arm_ev "{__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-12-22T09:00:00Z\", actor: $APP}"
 check 'arm: the app armed an older head: this head gets its try' ARM "$out"
-arm_of '.events.totalCount = 150'
+arm_of '.events.filteredCount = 150'
 check 'arm: more history than was read: left alone' 'SKIP history-unknown' "$out"
+arm_of '.events.totalCount = 17'
+check 'arm: totalCount counts every timeline item, not the read types: armed (#6061)' ARM "$out"
+arm_of '.events = {nodes: []}'
+check 'arm: no filteredCount: left alone' 'SKIP history-unknown' "$out"
 arm_of '.events = null'
 check 'arm: history unreadable: left alone' 'SKIP history-unknown' "$out"
 arm_of '.commits.nodes[0].commit.checkSuites.nodes = []'
@@ -862,9 +866,9 @@ arm_pr 42 '.isCrossRepository = true'
 arm_pr 43 '.isDraft = true'
 arm_pr 44 '.labels.nodes += [{name: "do-not-merge"}]'
 arm_pr 45 '.mergeable = "CONFLICTING"'
-arm_pr 46 ".events = {totalCount: 2, nodes: [{__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-12-22T10:05:00Z\", actor: $APP}, {__typename: \"AutoMergeDisabledEvent\", createdAt: \"2026-12-22T10:20:00Z\", actor: $ME}]}"
+arm_pr 46 ".events = {filteredCount: 2, nodes: [{__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-12-22T10:05:00Z\", actor: $APP}, {__typename: \"AutoMergeDisabledEvent\", createdAt: \"2026-12-22T10:20:00Z\", actor: $ME}]}"
 arm_pr 47 '.author = {__typename: "User", login: "doriancollier"}'
-arm_pr 48 ".events = {totalCount: 1, nodes: [{__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-12-22T10:05:00Z\", actor: $APP}]}"
+arm_pr 48 ".events = {filteredCount: 1, nodes: [{__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-12-22T10:05:00Z\", actor: $APP}]}"
 arm_pr 49 '.'
 relist_all
 

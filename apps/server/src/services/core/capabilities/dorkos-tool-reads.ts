@@ -186,9 +186,9 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'rooms.list_member_rooms': 'self',
   'rooms.get_room': 'self',
   'rooms.find_room': 'self',
-  // A canvas document reads clean only as the reader's own words, written clean; a page always
-  // marks as web. The answer says which (fewer-asks §6, `canvas/canvas-read-marks.ts`).
-  'rooms.read_canvas': 'answer',
+  // A room canvas passes on its room's sources (`rooms/canvas/read-room-canvas.ts`); a chat's own
+  // canvas reads clean only as its words, written clean, and its answer says so (fewer-asks §6).
+  'rooms.read_canvas': 'self',
   'ui.read_canvas_document': 'answer',
   'chat.read': 'self',
   'chat.view_received_message': 'self',
@@ -327,10 +327,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'extensions.follow_folder': 'local',
   // Relay's doors on `/api/relay` (DOR-4978): `declarations/relay-reads.ts`.
   ...RELAY_READS,
-  // Where network access stands (DOR-4978): this computer's own setting and addresses.
+  // Network and remote access, and withdrawing the second (DOR-4978): this computer's own settings.
   'lan-access.status': 'local',
-  // Where remote access stands (DOR-4978): this computer's own setting and address.
   'remote-access.report': 'local',
+  'remote-access.withdraw': 'local',
   // The Inbox (DOR-4978): an agent reads it empty, and is refused its read state and the push
   // devices; each answers counts and device rows only.
   'notifications.list': 'local',

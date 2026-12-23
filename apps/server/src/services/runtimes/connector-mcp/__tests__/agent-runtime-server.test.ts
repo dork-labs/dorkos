@@ -22,7 +22,8 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { agentToolsTestServer } from './agent-tools-test-server.js';
 import { connectorDomain } from '../../../connectors/connector-capabilities.js';
 import { permissionsDomain } from '../../../core/permissions/permission-capabilities.js';
-import { uiDomain } from '../../../session/browser-seat/ui-capabilities.js';
+import { uiDomain } from '../../../core/self-description/dorkos-registry.js';
+import { docChannelDomain } from '../../../canvas/doc-channel/grant-capabilities.js';
 import { devtoolsCaptureStore } from '../../../session/devtools-capture-store.js';
 
 const principal = createServerPrincipal({
@@ -219,7 +220,7 @@ describe('createAgentRuntimeMcpServer', () => {
  * facts a call arrives with. A unit test of the handlers would prove neither.
  */
 describe('the `ui` domain over the loopback runtime server', () => {
-  const registry = composeRegistry([uiDomain], { logger: noopLogger });
+  const registry = composeRegistry([uiDomain, docChannelDomain], { logger: noopLogger });
 
   afterEach(() => devtoolsCaptureStore.clear());
 
@@ -230,7 +231,9 @@ describe('the `ui` domain over the loopback runtime server', () => {
     const names = (await client.listTools()).tools.map((tool) => tool.name).sort();
 
     expect(names).toEqual(
-      uiDomain.capabilities.map((capability) => capability.surfaces.mcp!.toolName).sort()
+      [...uiDomain.capabilities, ...docChannelDomain.capabilities]
+        .map((capability) => capability.surfaces.mcp!.toolName)
+        .sort()
     );
     // The five a Codex agent could not reach at all before: one was a stub with
     // no session behind it, and four did not exist on this runtime.
@@ -252,7 +255,9 @@ describe('the `ui` domain over the loopback runtime server', () => {
     const names = (await client.listTools()).tools.map((tool) => tool.name).sort();
 
     expect(names).toEqual(
-      uiDomain.capabilities.map((capability) => capability.surfaces.mcp!.toolName).sort()
+      [...uiDomain.capabilities, ...docChannelDomain.capabilities]
+        .map((capability) => capability.surfaces.mcp!.toolName)
+        .sort()
     );
   });
 

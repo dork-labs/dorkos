@@ -80,7 +80,11 @@ export type ConfirmationOperation =
  *   second card appeared.
  */
 export type ConfirmationResult =
-  | { status: 'approved' }
+  | {
+      status: 'approved';
+      /** The signed-in account that said yes on the card, when login is on. */
+      decidedByUserId?: string;
+    }
   | {
       status: 'declined';
       reason?: string;
@@ -933,7 +937,10 @@ export class TokenConfirmationProvider implements ConfirmationProvider {
     const result = this.approvals.consume(token, binding);
     switch (result.outcome) {
       case 'granted':
-        return { status: 'approved' };
+        return {
+          status: 'approved',
+          ...(result.decidedByUserId && { decidedByUserId: result.decidedByUserId }),
+        };
       case 'pending':
         return { status: 'pending', token, approvalId: result.approvalId };
       case 'incomplete':

@@ -14,6 +14,8 @@
  */
 import { eq, sessionOutsideWords, type Db } from '@dorkos/db';
 import { logger } from '../../../lib/logger.js';
+import { recordTurnMarked, rowSessionOf } from './mark-record/mark-record.js';
+import { noteOwnRoomPost, ownRoomSource, setOwnRoomDb } from './mark-record/own-room-words.js';
 
 // What a mark cost, on the record (spec `fewer-asks` §5.3): a gate that reads the note here
 // writes its refusal through this.
@@ -47,6 +49,8 @@ export function setOutsideWordsDb(handle: Db | undefined): void {
   db = handle;
   chats.clear();
   unsaved.clear();
+  // Whether a room seat took only its own room's words is saved beside the note (§8.2.1).
+  setOwnRoomDb(handle);
 }
 
 /** Whether the note's database is wired, so a failed read is a failure and not early boot. */
@@ -169,12 +173,28 @@ const posts = new Set<string>();
  * @param readOutside - Whether a writer's chat read outside words; the room-turn note alone by
  *   default. The rooms layer passes `chatReadOutsideWords`, which also counts a chat a stranger
  *   started, such as a Telegram chat (DOR-4029).
+ * @param post - The post's room, the chat it names as its own (`RoomEntry.sessionId`), and the yes
+ *   the same-room reply rule gave the call that wrote it, if any.
  */
 export function carryRoomPostWords(
   entryId: string,
   writers: readonly (string | null | undefined)[],
-  readOutside: (sessionId: string) => boolean = roomTurnReadOutsideWords
+  readOutside: (sessionId: string) => boolean = roomTurnReadOutsideWords,
+  post?: {
+    roomId: string;
+    sessionId?: string | null | undefined;
+    letThrough?: { sessionId: string; agentPath: string | undefined; roomId: string };
+  }
 ): void {
+  // A reply the same-room rule let through goes on the record now that it landed (§8.2.1): the
+  // yes given to the very call that wrote this post, for this room and the chat that made it.
+  const reply = post?.letThrough;
+  if (post && reply && reply.roomId === post.roomId && reply.sessionId === writers[0]) {
+    const source = ownRoomSource(reply.roomId);
+    recordTurnMarked(rowSessionOf(reply.sessionId), reply.agentPath, source, 'own-room-reply');
+    // Only a post the seat chat itself made is that chat's own room words on its next turn.
+    if (reply.sessionId === post.sessionId) noteOwnRoomPost(entryId, reply.roomId, reply.sessionId);
+  }
   if (!writers.some((sessionId) => typeof sessionId === 'string' && readOutside(sessionId))) return;
   posts.add(entryId);
   if (posts.size > MEMORY) posts.delete(posts.values().next().value!);

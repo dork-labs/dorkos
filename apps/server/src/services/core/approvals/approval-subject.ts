@@ -239,10 +239,10 @@ async function describedSubject(
 }
 
 /** The subject parts of a capability, read structurally so this module imports no capabilities. */
-interface SubjectDeclaringAction<D, I> {
+interface SubjectDeclaringAction<D, I, C> {
   id: string;
   approvalSubject?: ApprovalSubjectDeclaration;
-  describeApprovalSubject?: (deps: D, input: I) => Promise<NamedSubject | undefined>;
+  describeApprovalSubject?: (deps: D, input: I, context: C) => Promise<NamedSubject | undefined>;
 }
 
 /**
@@ -252,7 +252,7 @@ interface SubjectDeclaringAction<D, I> {
  * @param action - The capability being registered.
  * @throws When `describeApprovalSubject` comes without `approvalSubject`.
  */
-export function assertSubjectDeclared<D, I>(action: SubjectDeclaringAction<D, I>): void {
+export function assertSubjectDeclared<D, I, C>(action: SubjectDeclaringAction<D, I, C>): void {
   if (action.describeApprovalSubject && !action.approvalSubject) {
     throw new Error(
       `Capability registry: "${action.id}" declares describeApprovalSubject without approvalSubject, which says its kind and the field it names.`
@@ -267,17 +267,20 @@ export function assertSubjectDeclared<D, I>(action: SubjectDeclaringAction<D, I>
  * @param action - The capability being called.
  * @param deps - Its dependencies.
  * @param input - The parsed input.
+ * @param context - Who is calling, as the surface verified it: an action that
+ *   names its own subject may name nothing for a caller who may not see it.
  */
-export async function subjectOfCall<D, I>(
-  action: SubjectDeclaringAction<D, I>,
+export async function subjectOfCall<D, I, C>(
+  action: SubjectDeclaringAction<D, I, C>,
   deps: D,
-  input: I
+  input: I,
+  context: C
 ): Promise<{ subject: ApprovalSubject | undefined; binding?: SubjectBinding }> {
   const { describeApprovalSubject: describe, approvalSubject } = action;
   if (!describe || !approvalSubject) {
     return { subject: await resolveApprovalSubject(approvalSubject, input) };
   }
-  return describedSubject(approvalSubject.kind, () => describe(deps, input));
+  return describedSubject(approvalSubject.kind, () => describe(deps, input, context));
 }
 
 /**

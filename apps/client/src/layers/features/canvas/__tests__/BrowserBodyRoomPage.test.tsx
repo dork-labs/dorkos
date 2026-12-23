@@ -53,6 +53,12 @@ describe('a room page that cannot show', () => {
     expect(onOpenExternally).toHaveBeenCalledOnce();
   });
 
+  it('keeps the owner’s private page private from every other viewer', () => {
+    renderBody({ kind: 'private-page' });
+    expect(screen.getByRole('status')).toHaveTextContent('This page is private');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('says "Opening" only once a page has taken a moment', () => {
     vi.useFakeTimers();
     renderBody(null);

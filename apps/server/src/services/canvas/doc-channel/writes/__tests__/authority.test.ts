@@ -15,7 +15,7 @@ import {
   CheckboxSnapshotRegistry,
   checkboxAuthoritySync,
 } from '../authority-snapshot.js';
-import { canvasEditorLockHolder } from '../../../canvas-service.js';
+import { canvasEditorLockHolder } from '../../../canvas-editor-policy.js';
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
   vi.restoreAllMocks();

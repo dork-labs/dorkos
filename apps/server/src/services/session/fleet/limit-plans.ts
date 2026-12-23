@@ -44,7 +44,7 @@ import {
   signinAllowsAutoPick,
   type AccountRanking,
 } from '../../core/usage/account-ranking.js';
-import { configManager } from '../../core/config-manager.js';
+import { configReader } from '../../core/config-port.js';
 import { accountEligibility, projectOfFolder } from '../../core/usage/account-eligibility.js';
 import { getAccountUsageStore } from '../../core/usage/current-usage-store.js';
 import { onProjectorLimitSet, peekProjector } from '../session-state-projector.js';
@@ -600,7 +600,8 @@ async function planEpisode(stored: StoredSessionLimit): Promise<void> {
     const answer = validateLimitedPlan(await callAdvisor('onLimited', info), {
       limitedAccountId: stored.limit.accountId,
       isRegistered: (id) =>
-        mayAutoMoveTo(id) && accountEligibility(configManager, LIMIT_RUNTIME, id, project).eligible,
+        mayAutoMoveTo(id) &&
+        accountEligibility(configReader(), LIMIT_RUNTIME, id, project).eligible,
     });
     if (answer?.mode === 'wait') {
       plan = {

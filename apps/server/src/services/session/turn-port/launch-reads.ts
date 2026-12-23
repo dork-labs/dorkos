@@ -17,7 +17,11 @@ import type { PermissionModeId } from '@dorkos/shared/types';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { levelOfMode } from '@dorkos/shared/permission-semantics';
 import type { AgentExecutionDefaults } from '@dorkos/shared/agent-execution-defaults';
-import { MESSAGEABLE_ORIGINS, type TurnStartRequest } from '@dorkos/shared/turn-port';
+import {
+  WAKEABLE_ORIGINS,
+  WAKE_ONLY_ORIGINS,
+  type TurnStartRequest,
+} from '@dorkos/shared/turn-port';
 import type {
   ComputerLaunchReads,
   FolderAnswer,
@@ -270,7 +274,7 @@ export type WatcherReachRegistry = Pick<
  * Why this computer refuses a watcher's wake, or `undefined` when it takes it
  * (and for every other origin): `chat_not_found` for a chat no runtime is bound
  * to, `chat_not_reachable` for one whose launch origin is not in
- * `MESSAGEABLE_ORIGINS` (the list a mini app's message meets). Without the
+ * `WAKEABLE_ORIGINS` (the list a watch's `register` meets). Without the
  * registry nothing can be proven, so it refuses: a wake may never open a chat.
  * Synchronous on purpose: the computer face awaits nothing between admission's
  * cap check and the launch path's claim of a slot.
@@ -287,5 +291,47 @@ export function watcherWakeRefusal(
   const binding = registry.getSessionBindings([request.sessionId]).get(request.sessionId);
   if (binding === undefined) return 'chat_not_found';
   const origin = registry.getSessionLaunchOrigin(request.sessionId);
-  return origin !== null && MESSAGEABLE_ORIGINS.has(origin) ? undefined : 'chat_not_reachable';
+  return origin !== null && WAKEABLE_ORIGINS.has(origin) ? undefined : 'chat_not_reachable';
+}
+
+/**
+ * The ask stop's level, Default's on every runtime that declares one: it asks
+ * before it edits a file or runs a command. A plain level on purpose, never the
+ * `'runtime-default'` hold: a stranger's hold is set aside in a chat set to
+ * Full (DOR-3394, `ownLevelBounds`), and this bound must hold there too, so a
+ * chat set to Full reads as not Full for a wake and its asks reach a person.
+ */
+const ASK_STOP_LEVEL: TurnPermissionLevel = { asks: 'always', reach: 'edit' };
+
+/** What a watcher's wake into a scheduled run's chat or an agent's direct chat runs under. */
+export interface WakeOnlyBounds {
+  /** Nobody attends it: a held action answers at once and waits for a person. */
+  unattended: true;
+  /** No looser than the ask stop, kept even in a chat set to Full, so no mode approves by itself. */
+  permissionCeiling: TurnPermissionLevel;
+}
+
+/**
+ * The bounds a watcher's wake carries into a chat only a wake may reach
+ * (`WAKE_ONLY_ORIGINS`: a scheduled run's chat and an agent's direct chat,
+ * spec `one-wake-and-watchers` §4.6, O14), or `undefined` for every other
+ * start. Security's three rules for these chats: the turn runs at the stricter
+ * of the chat's own ceiling and the mark's bound (the ask stop is added to the
+ * chat's own level and the mark, never put in their place); it counts against
+ * the agent's turn limits like any wake (it is no person's); and nobody
+ * attends it, so its held actions wait for a person and none is approved by a
+ * mode. Read after `watcherWakeRefusal` took the start.
+ *
+ * @param request - The start the space face handed over.
+ * @param registry - This computer's runtimes, when startup handed them in.
+ */
+export function wakeOnlyBounds(
+  request: Pick<TurnStartRequest, 'origin' | 'sessionId'>,
+  registry: Pick<WatcherReachRegistry, 'getSessionLaunchOrigin'> | undefined
+): WakeOnlyBounds | undefined {
+  if (request.origin.kind !== 'watcher-wake' || !registry) return undefined;
+  const origin = registry.getSessionLaunchOrigin(request.sessionId);
+  return origin !== null && WAKE_ONLY_ORIGINS.has(origin)
+    ? { unattended: true, permissionCeiling: ASK_STOP_LEVEL }
+    : undefined;
 }

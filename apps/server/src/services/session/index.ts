@@ -59,7 +59,7 @@ export { DevtoolsCaptureStore, devtoolsCaptureStore } from './devtools-capture-s
 // module — the turn-fact binding the trigger writes, and the test-mode scenario
 // that drives a real page. The rest of the seat's surface is reached at
 // `./browser-seat/index.js`, which is where its own tests read it — and the `ui`
-// DOMAIN is reached at `./browser-seat/ui-capabilities.js`, deliberately not
+// tools are reached at `./browser-seat/ui-capabilities.js`, deliberately not
 // through either barrel (see the note there).
 export {
   DOCUMENT_INPUT,

@@ -1,6 +1,7 @@
 /** Display-only provenance while one runtime send is in flight. */
 import type { TurnStarter, AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import { primaryOf } from '../resolution/session-key-registry.js';
+import { logger } from '../../../lib/logger.js';
 
 const LABELS: Record<TurnStarter, string> = {
   person: 'you',
@@ -28,8 +29,20 @@ export function onTurnStartersIdle(listener: (sessionId: string) => void): () =>
   return () => idleListeners.delete(listener);
 }
 
+let warnedNoListener = false;
+
 function idle(key: string): void {
+  // Chat messaging registers when it loads; a process without it clears no steering, said once.
+  if (idleListeners.size === 0 && !warnedNoListener) {
+    warnedNoListener = true;
+    logger.warn('[turn-starter] no module listens for idle chats; steering is not cleared here');
+  }
   for (const listener of idleListeners) listener(key);
+}
+
+/** How many modules listen for idle chats, for the boot test. @internal */
+export function turnStartersIdleListenerCount(): number {
+  return idleListeners.size;
 }
 
 /** Record a send only while it runs; a stale settle cannot erase a newer send. */
