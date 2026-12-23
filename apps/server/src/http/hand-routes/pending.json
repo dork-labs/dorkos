@@ -108,8 +108,6 @@
     "GET /api/rooms/:id/entries",
     "GET /api/rooms/:id/files",
     "GET /api/rooms/:id/files/content",
-    "GET /api/rooms/:id/members/:authorId/reseat-options",
-    "GET /api/rooms/:id/repo/status",
     "GET /api/rooms/:id/sessions",
     "GET /api/rooms/threads",
     "GET /api/runtimes/claude-code/signins",

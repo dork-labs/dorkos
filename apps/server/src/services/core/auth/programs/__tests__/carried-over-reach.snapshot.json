@@ -155,6 +155,7 @@
   "relay.turn_off_connection DELETE /api/relay/adapters/{id}/enabled (act)",
   "relay.update_binding PATCH /api/relay/bindings/{id} (act)",
   "remote-access.report GET /api/remote-access/report (observe)",
+  "rooms.repo_status GET /api/rooms/{id}/repo/status (observe)",
   "rooms.reseat POST /api/rooms/{id}/members/{authorId}/reseat (act)",
   "rooms.reseat_options GET /api/rooms/{id}/members/{authorId}/reseat-options (observe)",
   "runs.chat_runs GET /api/sessions/{sessionId}/runs (observe)",

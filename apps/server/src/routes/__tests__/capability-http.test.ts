@@ -119,7 +119,6 @@ describe('the mount', () => {
     expect(Object.keys(HAND_SERVED_CAPABILITIES).sort()).toEqual([
       'capabilities.list',
       'rooms.reseat',
-      'rooms.reseat_options',
     ]);
   });
 

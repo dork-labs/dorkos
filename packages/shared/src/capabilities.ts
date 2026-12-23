@@ -357,6 +357,14 @@ export interface HttpSurface {
    */
   requestFacts?: readonly HttpRequestFact[];
   /**
+   * The room routes' own caller (DOR-4978): on this path and on `POST /api/capabilities/{id}/invoke`
+   * alike, the mount resolves who the caller is in a room with the resolver the hand room routes
+   * run, at this method's read or write, after any caller bar and before the handler, and hands it
+   * on as `context.roomCaller`. Its refusals, and the room refusals the handler throws, answer in
+   * the room routes' own status, code and sentence. Never read from the input.
+   */
+  roomCaller?: true;
+  /**
    * Every answer on this path, refusals included, carries `Cache-Control: no-store`: for an
    * answer about a person's own devices or sign-ins, which no browser or proxy should keep.
    */

@@ -174,6 +174,8 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'relay.turn_off_connection',
   'relay.list_connection_events',
   'relay.list_connection_chats',
+  'rooms.repo_status',
+  'rooms.reseat_options',
   'chat.view_received_message',
   'chat.stop_background_work',
   'todos.view_promises',

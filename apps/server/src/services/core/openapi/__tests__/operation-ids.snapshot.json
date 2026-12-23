@@ -329,7 +329,7 @@
   "GET /api/rooms/{id}/files/raw": "rooms.getFilesRaw",
   "GET /api/rooms/{id}/history": "rooms.view_history",
   "GET /api/rooms/{id}/members/{authorId}/reseat-options": "rooms.reseat_options",
-  "GET /api/rooms/{id}/repo/status": "rooms.getRepoStatus",
+  "GET /api/rooms/{id}/repo/status": "rooms.repo_status",
   "GET /api/rooms/{id}/sessions": "rooms.getSessions",
   "GET /api/runs/account-waits": "runs.account_waits",
   "GET /api/runs/turn-usage": "runs.turn_usage",

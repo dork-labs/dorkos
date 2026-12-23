@@ -21,6 +21,8 @@ import {
   type ClientErrorDeps,
 } from '../../services/telemetry/reporters/client-error-capability.js';
 import { readStateDoorDomain } from '../../services/identity/doors/read-state-capability.js';
+import { repoStatusCapability } from '../../services/rooms/repo/repo-status-capability.js';
+import { getRoomMergeService, getRoomService } from '../../services/rooms/index.js';
 import { readStateDoorDeps } from '../../routes/read-cursors.js';
 import { canvasDocReadDomain } from '../../services/canvas/doc-channel/doors/doc-read-capabilities.js';
 import { setCallerOwnerReader } from '../../routes/capability-caller.js';
@@ -62,6 +64,33 @@ export function withTurnControls(deps: HonoApiDeps = {}): HonoApiDeps {
   return {
     ...deps,
     capabilities: composeRegistry([turnControlDomain, chatWindowDomain], { logger: noopLogger }),
+  };
+}
+
+/**
+ * Route-group deps with a registry holding `rooms.repo_status`, which the
+ * capability mount serves on `GET /api/rooms/{id}/repo/status` (DOR-4978), over
+ * the rooms and merge services the server's singletons hold when it is called,
+ * so a test may set them afresh before each case.
+ *
+ * @param deps - The rest of what the route groups read.
+ * @returns The deps, with `capabilities` set.
+ */
+export function withRoomRepoStatus(deps: HonoApiDeps = {}): HonoApiDeps {
+  const roomDeps = {
+    get rooms() {
+      return getRoomService();
+    },
+    get merges() {
+      return getRoomMergeService();
+    },
+  };
+  return {
+    ...deps,
+    capabilities: composeRegistry([{ name: 'rooms', capabilities: [repoStatusCapability] }], {
+      logger: noopLogger,
+      roomDeps: roomDeps as never,
+    }),
   };
 }
 

@@ -149,7 +149,8 @@ export function resolveCaller(
  * door's maker over the same caller the ladder resolved, at the same access, made the first
  * time it is asked for. The ladder runs once; the maker asks the directory for the member. On
  * an agent computer, where the member gate does not run, the viewer has no member and so no
- * powers.
+ * powers. The capability mount runs this same function for a capability that declares
+ * `http.roomCaller` (`routes/room-caller-pass.ts`), so a moved room route asks it too.
  *
  * @param facts - As for {@link resolveCaller}.
  * @param access - As for {@link resolveCaller}.

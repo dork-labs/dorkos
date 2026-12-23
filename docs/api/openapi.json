@@ -18556,184 +18556,6 @@
           "lastMergeSeq"
         ]
       },
-      "RoomRepoStatus": {
-        "type": "object",
-        "properties": {
-          "mainCommit": {
-            "type": "string"
-          },
-          "mainCommittedAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "main": {
-            "$ref": "#/components/schemas/RoomMainStatus"
-          },
-          "branches": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RoomBranchStatus"
-            }
-          },
-          "strandedWorktrees": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Working copies holding work `main` has not got, including ones no current member maps to."
-          },
-          "size": {
-            "type": "object",
-            "properties": {
-              "usedBytes": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "maxRepoBytes": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "maxFileBytes": {
-                "type": "integer",
-                "minimum": 0
-              }
-            },
-            "required": [
-              "usedBytes",
-              "maxRepoBytes",
-              "maxFileBytes"
-            ]
-          }
-        },
-        "required": [
-          "mainCommit",
-          "mainCommittedAt",
-          "main",
-          "branches",
-          "strandedWorktrees",
-          "size"
-        ]
-      },
-      "RoomMainStatus": {
-        "type": "object",
-        "properties": {
-          "branch": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The branch the room’s own copy is on."
-          },
-          "dirty": {
-            "type": "boolean",
-            "description": "Whether merges and saves are paused because something outside DorkOS wrote in the room’s own copy."
-          },
-          "strays": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RoomStrayChange"
-            }
-          },
-          "strayCount": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "How many uncommitted changes there are in total."
-          }
-        },
-        "required": [
-          "branch",
-          "dirty",
-          "strays",
-          "strayCount"
-        ]
-      },
-      "RoomStrayChange": {
-        "type": "object",
-        "properties": {
-          "path": {
-            "type": "string",
-            "description": "The file that is different, relative to the room’s own copy."
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "added",
-              "modified",
-              "deleted",
-              "untracked"
-            ],
-            "description": "What happened to it: added, modified, deleted, or never tracked at all."
-          },
-          "renamedFrom": {
-            "type": "string",
-            "description": "Where the file was before it was renamed, when that is what happened."
-          }
-        },
-        "required": [
-          "path",
-          "kind"
-        ]
-      },
-      "RoomBranchStatus": {
-        "type": "object",
-        "properties": {
-          "slug": {
-            "type": "string",
-            "description": "The working copy’s directory name, and the tail of the branch."
-          },
-          "branch": {
-            "type": "string"
-          },
-          "agent": {
-            "type": "string",
-            "description": "The agent’s display name, sanitized."
-          },
-          "authorId": {
-            "type": "string",
-            "description": "The agent whose branch this is, by the same author id the roster and the room’s entries carry — so a client can join this row to a member without learning where that agent lives on disk."
-          },
-          "mine": {
-            "type": "boolean",
-            "description": "Whether this row is the caller’s own branch."
-          },
-          "hasWorktree": {
-            "type": "boolean",
-            "description": "Whether the working copy is on disk right now."
-          },
-          "ahead": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Commits the branch holds that `main` does not."
-          },
-          "behind": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Commits `main` holds that the branch does not."
-          },
-          "dirty": {
-            "type": "boolean",
-            "description": "Whether the working copy has changes nobody committed."
-          },
-          "stranded": {
-            "type": "boolean",
-            "description": "Work `main` has not got — `dirty || ahead > 0`. Drives the explorer’s badge."
-          }
-        },
-        "required": [
-          "slug",
-          "branch",
-          "agent",
-          "authorId",
-          "mine",
-          "hasWorktree",
-          "ahead",
-          "behind",
-          "dirty",
-          "stranded"
-        ]
-      },
       "RoomMergeResult": {
         "type": "object",
         "properties": {
@@ -81058,70 +80880,6 @@
         "x-stability": "preview"
       }
     },
-    "/api/rooms/{id}/repo/status": {
-      "get": {
-        "tags": [
-          "Rooms"
-        ],
-        "summary": "What a room’s files hold, and who has work that is not merged",
-        "description": "**Preview.** This operation may change in any release.\n\nWhere the room’s own copy is, and for every agent in the room, how far its working copy has run ahead of the room and how far behind, whether it has changes nobody committed, and whether any of that adds up to work the room has not got. Membership-gated exactly like reading the room’s history: a caller who is not on the roster gets the same 404 an unknown room gets, because a room id is not a capability — and seeing a room is not being in it, so the install’s owner is not exempt. It reports working-copy SLUGS and display names, never the directory an agent lives in. It reads only, and it does not queue behind a merge, so the answer may be one merge out of date — which is what a status always is.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The main tip, one row per agent branch, and the size against the caps",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RoomRepoStatus"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such room, or the caller may not see it (an agent sees only its own rooms)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The room has no files (`conflict`), or room files are switched off on this install (`room_repos_disabled`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "rooms.getRepoStatus",
-        "x-stability": "preview"
-      }
-    },
     "/api/rooms/{id}/repo/merge": {
       "post": {
         "tags": [
@@ -118198,6 +117956,308 @@
           },
           "409": {
             "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/rooms/{id}/repo/status": {
+      "get": {
+        "operationId": "rooms.repo_status",
+        "tags": [
+          "Rooms"
+        ],
+        "summary": "Check the room’s files",
+        "description": "**Preview.** This operation may change in any release.\n\nSee where this room’s files stand: what the room’s own copy is at, and for every agent in the room, how far its working copy has run ahead and how far behind. Use it before you merge, to find out whether you need to sync first, and to see whether anyone is sitting on work nobody has merged. It reads only — it changes nothing and merges nothing.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The room to look at, by its id — not its #name. You must be a member of it."
+            },
+            "required": true,
+            "description": "The room to look at, by its id — not its #name. You must be a member of it.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Check the room’s files result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "mainCommit": {
+                      "type": "string"
+                    },
+                    "mainCommittedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "main": {
+                      "type": "object",
+                      "properties": {
+                        "branch": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "The branch the room’s own copy is on."
+                        },
+                        "dirty": {
+                          "type": "boolean",
+                          "description": "Whether merges and saves are paused because something outside DorkOS wrote in the room’s own copy."
+                        },
+                        "strays": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string",
+                                "description": "The file that is different, relative to the room’s own copy."
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "added",
+                                  "modified",
+                                  "deleted",
+                                  "untracked"
+                                ],
+                                "description": "What happened to it: added, modified, deleted, or never tracked at all."
+                              },
+                              "renamedFrom": {
+                                "type": "string",
+                                "description": "Where the file was before it was renamed, when that is what happened."
+                              }
+                            },
+                            "required": [
+                              "path",
+                              "kind"
+                            ]
+                          },
+                          "description": "The uncommitted changes, up to fifty of them. See `strayCount` for the total."
+                        },
+                        "strayCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "How many uncommitted changes there are in total."
+                        }
+                      },
+                      "required": [
+                        "branch",
+                        "dirty",
+                        "strays",
+                        "strayCount"
+                      ]
+                    },
+                    "branches": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "slug": {
+                            "type": "string",
+                            "description": "The working copy’s directory name, and the tail of the branch."
+                          },
+                          "branch": {
+                            "type": "string"
+                          },
+                          "agent": {
+                            "type": "string",
+                            "description": "The agent’s display name, sanitized."
+                          },
+                          "authorId": {
+                            "type": "string",
+                            "description": "The agent whose branch this is, by the same author id the roster and the room’s entries carry — so a client can join this row to a member without learning where that agent lives on disk."
+                          },
+                          "mine": {
+                            "type": "boolean",
+                            "description": "Whether this row is the caller’s own branch."
+                          },
+                          "hasWorktree": {
+                            "type": "boolean",
+                            "description": "Whether the working copy is on disk right now."
+                          },
+                          "ahead": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Commits the branch holds that `main` does not."
+                          },
+                          "behind": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Commits `main` holds that the branch does not."
+                          },
+                          "dirty": {
+                            "type": "boolean",
+                            "description": "Whether the working copy has changes nobody committed."
+                          },
+                          "stranded": {
+                            "type": "boolean",
+                            "description": "Work `main` has not got — `dirty || ahead > 0`. Drives the explorer’s badge."
+                          }
+                        },
+                        "required": [
+                          "slug",
+                          "branch",
+                          "agent",
+                          "authorId",
+                          "mine",
+                          "hasWorktree",
+                          "ahead",
+                          "behind",
+                          "dirty",
+                          "stranded"
+                        ]
+                      }
+                    },
+                    "strandedWorktrees": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Working copies holding work `main` has not got, including ones no current member maps to."
+                    },
+                    "size": {
+                      "type": "object",
+                      "properties": {
+                        "usedBytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "maxRepoBytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "maxFileBytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "usedBytes",
+                        "maxRepoBytes",
+                        "maxFileBytes"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "mainCommit",
+                    "mainCommittedAt",
+                    "main",
+                    "branches",
+                    "strandedWorktrees",
+                    "size"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`room_not_found`: no such room, or the caller isn’t on its roster.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The room has no files (`room_has_no_repo`), or room files are switched off on this install (`room_repos_disabled`).",
             "content": {
               "application/problem+json": {
                 "schema": {
