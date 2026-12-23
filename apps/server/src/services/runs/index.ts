@@ -389,6 +389,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
         ...(handlerDeps?.scheduleCeilingOf
           ? { scheduleCeilingOf: handlerDeps.scheduleCeilingOf }
           : {}),
+        ...(handlerDeps?.beatOfChat ? { beatOfChat: handlerDeps.beatOfChat } : {}),
       }),
       ...restartHandlers({
         runs: store,

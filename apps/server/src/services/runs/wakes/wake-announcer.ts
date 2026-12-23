@@ -14,6 +14,7 @@ import type { ChatWakes } from '@dorkos/shared/wake-schemas';
 import { logger } from '../../../lib/logger.js';
 import {
   WakeStore,
+  type BeatOfChat,
   type DeadlineAnswer,
   type WakeFireAnswer,
   type WakeFireInput,
@@ -136,6 +137,19 @@ export class AnnouncingWakeStore extends WakeStore {
   override expireFire(fireId: string): void {
     super.expireFire(fireId);
     this.changed(this.chatOfFire(fireId));
+  }
+
+  override keepFireForBeat(fireId: string, beat: BeatOfChat): { kept: boolean; dropped: number } {
+    const answer = super.keepFireForBeat(fireId, beat);
+    // A kept fire leaves the chat's waiting set; a kept one dropped later was never in it.
+    if (answer.kept) this.changed(this.chatOfFire(fireId));
+    return answer;
+  }
+
+  override readKeptFire(fireId: string, runId: string): boolean {
+    const read = super.readKeptFire(fireId, runId);
+    if (read) this.changed(this.chatOfFire(fireId));
+    return read;
   }
 
   override endForUnreachableChat(id: string): boolean {

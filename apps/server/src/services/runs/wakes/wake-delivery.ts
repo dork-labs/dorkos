@@ -5,7 +5,8 @@
  * and no second handler: `handlers/wake-chat.ts` hands a watcher's payload
  * here. Besides it, a watch's deadline (§5.6), the reader of a fire's words
  * (`wake-fire:<fireId>`) and the run watch that ends a registration whose wake
- * the computer refused.
+ * the computer refused. A fire for a watch a beat's chat holds starts no turn:
+ * it is kept for the beat's next tick (§10.4 gap 4, `beat-items.ts`).
  *
  * @module services/runs/wakes/wake-delivery
  */
@@ -16,7 +17,7 @@ import { TurnStartRefusedError, type SpaceTurnPort, type WordSource } from '../t
 import type { EffectAnswer, EffectContext } from '../effects/effect-handler.js';
 import type { TurnEffect } from '../effects/effect-types.js';
 import { WAKE_FIRE_SOURCE } from './wake-fire.js';
-import type { WakeStore } from './wake-store.js';
+import type { BeatOfChat, WakeStore } from './wake-store.js';
 
 /** How soon a fire held behind an earlier one of its registration looks again (§5.3 step 2). */
 const WATCHER_ORDER_RETRY_MS = 1_000;
@@ -36,6 +37,7 @@ export interface WatcherDeliveryDeps {
     | 'expireFire'
     | 'endForUnreachableChat'
     | 'expireAtDeadline'
+    | 'keepFireForBeat'
   >;
   runs: Pick<RunStore, 'findByStartKey' | 'transaction'>;
   port: Pick<SpaceTurnPort, 'start'>;
@@ -51,6 +53,12 @@ export interface WatcherDeliveryDeps {
    * and the computer face's ask stop is its only bound.
    */
   scheduleCeilingOf?: (sessionId: string) => TurnPermissionLevel | undefined;
+  /**
+   * Whose beat a chat is, with every chat that agent's beats ran in, read from
+   * the heartbeats domain, which startup hands in (§10.4 gap 4). Absent, or
+   * `undefined` for the chat, it is no beat's chat.
+   */
+  beatOfChat?: (sessionId: string) => BeatOfChat | undefined;
 }
 
 /**
@@ -92,6 +100,12 @@ export function deliverWatcherWake(
     });
     return { kind: 'done' };
   }
+  // A beat's chat is never woken: its fire waits for the beat's next tick (§10.4 gap 4, P37).
+  const beat = deps.beatOfChat?.(registration.sessionId);
+  if (beat) {
+    keepForBeat(deps, beat, fire.id, registration, ctx);
+    return { kind: 'done' };
+  }
   // A scheduled run's chat keeps its schedule's own mode as a bound (§4.6, Security's ruling).
   const ceiling = deps.scheduleCeilingOf?.(registration.sessionId);
   try {
@@ -120,6 +134,32 @@ export function deliverWatcherWake(
     });
     return { kind: 'done' };
   }
+}
+
+/**
+ * Keep a fire whose watch a beat's chat holds, and settle its effect, in one
+ * transaction. Only the beat's own agent's watch is kept: one another agent
+ * asked for is dropped and its watch ended, as a room's chat's is.
+ */
+function keepForBeat(
+  deps: Pick<WatcherDeliveryDeps, 'wakes' | 'runs'>,
+  beat: BeatOfChat,
+  fireId: string,
+  registration: { id: string; sessionId: string; askedByAgentId: string | null },
+  ctx: EffectContext
+): void {
+  const asker = registration.askedByAgentId;
+  deps.runs.transaction(() => {
+    if (asker !== null && asker !== beat.agentId) {
+      deps.wakes.dropFire(fireId);
+      deps.wakes.endForUnreachableChat(registration.id);
+      ctx.markDone({ dropped: 'other_agents_beat' });
+      return;
+    }
+    const chatKeys = [...new Set([registration.sessionId, ...beat.chatKeys])];
+    deps.wakes.keepFireForBeat(fireId, { agentId: beat.agentId, chatKeys });
+    ctx.markDone({ kept: 'beat' });
+  });
 }
 
 /**

@@ -231,6 +231,26 @@ export class HeartbeatStore {
   }
 
   /**
+   * Whose beat a chat is, and every chat that agent's beats ran in, or
+   * `undefined` for a chat no beat ran in (spec `one-wake-and-watchers` §10.4
+   * gap 4): a watcher's fire for a beat's chat is kept for the next tick, never
+   * a wake. Read from `turn_session_id`, which follows a re-keyed chat and is
+   * kept as long as the beat rows are, so yesterday's beat chat answers too.
+   *
+   * @param sessionId - The chat, by its canonical key.
+   */
+  beatOfChat(sessionId: string): { agentId: string; chatKeys: string[] } | undefined {
+    const row = this.db
+      .select({ agentId: heartbeatBeats.agentId })
+      .from(heartbeatBeats)
+      .where(eq(heartbeatBeats.turnSessionId, sessionId))
+      .orderBy(desc(heartbeatBeats.startedAt))
+      .limit(1)
+      .get();
+    return row && { agentId: row.agentId, chatKeys: [...this.beatSessionIds(row.agentId)] };
+  }
+
+  /**
    * Which of these chats a beat turn ran in, any agent's (DOR-3703, MB2): a
    * beat counts as a scheduled run in a task's run lineage.
    *

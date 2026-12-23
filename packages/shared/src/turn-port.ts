@@ -116,7 +116,8 @@ export const MESSAGEABLE_ORIGINS: ReadonlySet<string> = new Set([
  * tool call, which every watch is by construction (§7.1). A wake there runs
  * unattended, so a held action waits for a person, and at no looser than the
  * runtime's own default mode, so no mode approves anything by itself. A beat's
- * chat (`heartbeat`) is not here: what reaches a beat waits for its next tick.
+ * chat (`heartbeat`) is not here: what reaches a beat waits for its next tick
+ * ({@link BEAT_KEPT_ORIGINS}).
  */
 export const WAKE_ONLY_ORIGINS: ReadonlySet<string> = new Set(['schedule', 'agent-dm']);
 
@@ -128,6 +129,16 @@ export const WAKEABLE_ORIGINS: ReadonlySet<string> = new Set([
   ...MESSAGEABLE_ORIGINS,
   ...WAKE_ONLY_ORIGINS,
 ]);
+
+/**
+ * The launch origins whose chat may hold a watch but is never woken by one
+ * (spec `one-wake-and-watchers` §10.4 gap 4, Security's ruling): a beat's chat
+ * (`heartbeat`). A mini app may register a watch from it, and each fire is
+ * kept for the agent's next beat tick instead of starting a turn. Not in
+ * {@link WAKEABLE_ORIGINS}, so the computer face still refuses a watcher's
+ * wake into it: a second guard if the space side's keeping ever misses.
+ */
+export const BEAT_KEPT_ORIGINS: ReadonlySet<string> = new Set(['heartbeat']);
 
 /**
  * Whether a turn's words wait as a queue row a person can see, edit, reorder

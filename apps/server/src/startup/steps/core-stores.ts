@@ -71,6 +71,7 @@ import {
 } from '../../services/extensions/person-record/person-record.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { scheduleCeilingOfChat } from '../../services/tasks/session/schedule-chat-ceiling.js';
+import { HeartbeatStore } from '../../services/heartbeats/heartbeat-store.js';
 import { chatFolderById } from '../../services/core/agent-identity/session-agent.js';
 import { setContinuationHoldDb } from '../../services/core/turn-power/continuation-hold.js';
 import { ceilingForCarryOn } from '../../services/core/turn-power/carry-on-ceiling.js';
@@ -228,6 +229,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   });
   // The turn usage ledger's pieces get what they read from other domains (DOR-5015).
   wireTurnUsage();
+  // Read-only here: which chats are beats', for a watcher's fire (one-wake §10.4 gap 4).
+  const beatChats = new HeartbeatStore(db);
   const runs = installRunRecord(db, {
     epoch: ulid(),
     // The level and marks a run's turn ended at, frozen for its background work (C11-3).
@@ -287,6 +290,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       roomForSession: (sessionId) => refs.roomSessionPlacePort?.roomFor(sessionId)?.roomId,
       // A watcher's wake into a scheduled run's chat keeps its schedule's mode (one-wake §4.6, O14).
       scheduleCeilingOf: (sessionId) => scheduleCeilingOfChat(db, sessionId),
+      // A watcher's fire for a beat's chat is kept for the beat's next tick (one-wake §10.4 gap 4).
+      beatOfChat: (sessionId) => beatChats.beatOfChat(sessionId),
       // A watcher's notices name its app (one-wake §5.4, §6.5). Read at call time: apps load later.
       appNameOf: (extensionId) => refs.extensionManager?.get(extensionId)?.manifest.name,
       // The line in a chat says when a watch's app is off (one-wake §8.4).
