@@ -16,7 +16,7 @@
 const INBOUND_SECRET_FIELDS = ['secret', 'previousSecret'] as const;
 
 /** One secret field the old inbound part held, as it was saved. */
-export interface RetiredInboundField {
+interface RetiredInboundField {
   /** The field's old label, `inbound.secret` or `inbound.previousSecret`. */
   label: string;
   /** What the file held: cleartext, or a credential reference. */

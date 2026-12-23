@@ -81,8 +81,8 @@ async function dropApprovals(id: string, labels: string[], store: CredentialStor
   try {
     const record = await readApprovalRecord(store, id);
     if (!labels.some((label) => record.refs.has(label))) return;
-    for (const label of labels) record.refs.delete(label);
-    await writeApprovalRecord(store, id, record);
+    const refs = new Map([...record.refs].filter(([label]) => !labels.includes(label)));
+    await writeApprovalRecord(store, id, { ...record, refs });
   } catch (err) {
     logger.warn(`[AdapterConfig] Could not update webhook '${id}' approvals:`, err);
   }
