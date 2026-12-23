@@ -60,7 +60,7 @@ describe('the privacy notice for DorkOS Cloud page', () => {
     expect(text).toContain('never hold your name or email address');
     expect(text).toContain('There is no setting to turn these notes off');
     expect(text).toContain('ask PostHog to delete your usage statistics');
-    expect(text).toContain('PostHog keeps error reports with our usage statistics');
+    expect(text).toContain('PostHog keeps error reports until its own retention period ends');
     expect(text).not.toContain('PostHog deletes error reports after 90 days.');
     expect(text).toContain('it isn’t linked to your usage statistics');
     expect(text).toContain('the only address PostHog sees is our server’s');
@@ -70,6 +70,18 @@ describe('the privacy notice for DorkOS Cloud page', () => {
     );
     expect(rows).toContain('Usage statistics, in PostHog');
     expect(rows).toContain('Error reports, in PostHog');
+    const periods = Object.fromEntries(
+      [...container.querySelectorAll('tbody tr')].map((row) => [
+        row.querySelector('th')?.textContent?.trim(),
+        row.querySelector('td')?.textContent?.trim(),
+      ])
+    );
+    expect(periods['Usage statistics, in PostHog']).toMatch(
+      /^Until you delete your account, or until PostHog’s own retention period ends, if sooner\./
+    );
+    expect(periods['Error reports, in PostHog']).toMatch(
+      /^Until PostHog’s own retention period ends\. A report names no account/
+    );
   });
 
   it('links only pages that exist on this site', () => {
