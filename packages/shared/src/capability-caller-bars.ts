@@ -37,6 +37,13 @@
  *   browser session. Unlike `account-decision` it has no origin rung, no program-header rung and no
  *   `401`; it refuses `person_only` or `owner_only` in the capability's own whole sentences
  *   ({@link AccountOwnerCopy}).
+ * - `person-at-this-computer`: `requirePersonAtThisComputer` (`lib/http/person-at-this-computer-bar.ts`,
+ *   DOR-4978), the one decision Settings → Backups runs: a person (never an agent, an approval token
+ *   or a program credential; a signed-in person only if they own this install), at this computer or
+ *   on an encrypted connection. It refuses `person_only` or `operator_only` in the capability's own
+ *   whole sentences ({@link PersonAtThisComputerCopy}). No origin rung of its own, and not the
+ *   `this-computer` bar: it admits the owner over an encrypted connection and a container-port
+ *   request with a cookie.
  */
 export type HttpCallerBar =
   | 'account-decision'
@@ -45,7 +52,8 @@ export type HttpCallerBar =
   | 'agent-shell'
   | 'program'
   | 'this-computer'
-  | 'account-owner';
+  | 'account-owner'
+  | 'person-at-this-computer';
 
 /** The one sentence the `this-computer` bar refuses a caller elsewhere with (`operator_only`). */
 export const THIS_COMPUTER_ONLY = 'Do this at the computer running DorkOS.';
@@ -63,12 +71,12 @@ export function runsPersonBar(bar: HttpCallerBar | undefined): boolean {
 /**
  * Whether a caller bar's own pass stands in for the person proof, so the mount mints none and the
  * audience check reads the pass instead: the person bars ({@link runsPersonBar}) and
- * `account-owner`.
+ * `account-owner` and `person-at-this-computer`.
  *
  * @param bar - A capability's declared bar, if any.
  */
 export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
-  return runsPersonBar(bar) || bar === 'account-owner';
+  return runsPersonBar(bar) || bar === 'account-owner' || bar === 'person-at-this-computer';
 }
 
 /** The codes the person bar's origin and agent refusals answer with. */
@@ -126,4 +134,37 @@ export interface AccountOwnerCopy {
   readonly personOnly: AccountOwnerSentence;
   /** The `owner_only` refusal: a person signed in to an account that does not own this install. */
   readonly ownerOnly: AccountOwnerSentence;
+}
+
+/**
+ * The whole sentences a `person-at-this-computer` bar may refuse a caller that is not a person
+ * with (`person_only`, {@link PersonAtThisComputerCopy.personOnly}). Only these are ever sent, so a
+ * new one is an edit here.
+ */
+export const PERSON_AT_THIS_COMPUTER_PERSON_ONLY = [
+  // Settings → Backups (`config.list_backups`, `config.remove_backup`, DOR-4978).
+  'Only you can do this, from DorkOS.',
+] as const;
+
+/** One of {@link PERSON_AT_THIS_COMPUTER_PERSON_ONLY}. */
+export type PersonAtThisComputerPersonOnly = (typeof PERSON_AT_THIS_COMPUTER_PERSON_ONLY)[number];
+
+/**
+ * The whole sentences a `person-at-this-computer` bar may refuse a caller elsewhere with
+ * (`operator_only`, {@link PersonAtThisComputerCopy.notHere}). Only these are ever sent.
+ */
+export const PERSON_AT_THIS_COMPUTER_NOT_HERE = [
+  // Settings → Backups (DOR-4978).
+  'Do this on the computer DorkOS runs on.',
+] as const;
+
+/** One of {@link PERSON_AT_THIS_COMPUTER_NOT_HERE}. */
+export type PersonAtThisComputerNotHere = (typeof PERSON_AT_THIS_COMPUTER_NOT_HERE)[number];
+
+/** What one surface behind the `person-at-this-computer` bar says, as two whole sentences. */
+export interface PersonAtThisComputerCopy {
+  /** The `person_only` refusal: an agent, an approval token, a key, or a member who is not the owner. */
+  readonly personOnly: PersonAtThisComputerPersonOnly;
+  /** The `operator_only` refusal: another computer on plain `http` (the LAN, a forwarding header). */
+  readonly notHere: PersonAtThisComputerNotHere;
 }

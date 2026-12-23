@@ -1,12 +1,13 @@
 /**
- * OpenAPI entries for Settings → Backups (DOR-4253): list this computer's
- * database copies, and remove or move an older one.
+ * OpenAPI entries for Settings → Backups (DOR-4253): remove or move an older
+ * database copy. The list is `config.list_backups` on the capability mount
+ * (`backup-capabilities.ts`, DOR-4978), documented from its definition.
  *
- * @module services/core/config/backups-openapi
+ * @module services/core/config/backups/backups-openapi
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
-import { problemResponse as error } from '../openapi/problem-openapi.js';
+import { problemResponse as error } from '../../openapi/problem-openapi.js';
 
 /** The bar every route here carries, said once. */
 const PERSON_BAR =
@@ -14,55 +15,14 @@ const PERSON_BAR =
   'another site, or a request from another computer (except the owner over an encrypted ' +
   'connection) is refused before anything is read. There is no MCP tool for this.';
 
-const BackupCopySchema = z
-  .object({
-    name: z.string().describe('The file name inside the backup folder; the id every action takes.'),
-    kind: z.enum(['daily', 'pre-upgrade']).describe('What the copy was taken for.'),
-    managed: z.boolean().describe('True for `dork-auto-` copies, which DorkOS prunes on its own.'),
-    sizeBytes: z.number().int().nonnegative(),
-    createdAt: z.string().describe('When the copy was taken, from its name (ISO 8601, UTC).'),
-    busy: z.boolean().describe('A write is in progress next to it, so it cannot be acted on now.'),
-  })
-  .openapi('BackupCopy');
-
-const BackupListSchema = z
-  .object({
-    folder: z.string().describe('The backup folder, `<data dir>/backups`.'),
-    copies: z.array(BackupCopySchema).describe('Newest first.'),
-    totalBytes: z.number().int().nonnegative(),
-  })
-  .openapi('BackupList');
-
 const name = z.object({ name: z.string().describe('A listed copy’s file name.') });
 
 /**
- * Register the Backups routes.
+ * Register the Backups hand routes.
  *
  * @param registry - The OpenAPI registry.
  */
 export function registerConfigBackupsOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'get',
-    path: '/api/config/backups',
-    tags: ['Config'],
-    summary: 'List the database backup copies on this computer',
-    description:
-      'Every copy a DorkOS writer made in `<data dir>/backups`: daily and before-update copies, ' +
-      'both the `dork-auto-` ones DorkOS prunes and older `dork-` ones it never touches. Only ' +
-      'regular files with a writer’s name are listed; symbolic links never are. ' +
-      PERSON_BAR,
-    responses: {
-      200: {
-        description: 'The copies and their total size',
-        content: { 'application/json': { schema: BackupListSchema } },
-      },
-      401: error('Login is enabled and the caller is not signed in'),
-      403: error(
-        'Refused: only a person can see this (`person_only`), or only at this computer (`operator_only`)'
-      ),
-    },
-  });
-
   registry.registerPath({
     method: 'delete',
     path: '/api/config/backups/{name}',

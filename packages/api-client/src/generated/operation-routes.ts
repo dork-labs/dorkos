@@ -162,7 +162,7 @@ export const OPERATION_ROUTES = {
   "config.createMcpRotateToken": { method: "POST", path: "/config/mcp/rotate-token" },
   "config.deleteBackups": { method: "DELETE", path: "/config/backups/{name}" },
   "config.get": { method: "GET", path: "/config" },
-  "config.listBackups": { method: "GET", path: "/config/backups" },
+  "config.list_backups": { method: "GET", path: "/config/backups" },
   "config.move_backup": { method: "PATCH", path: "/config/backups/{name}" },
   "config.set_default_agent": { method: "PUT", path: "/config/agents/defaultAgent" },
   "config.update": { method: "PATCH", path: "/config" },

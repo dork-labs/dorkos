@@ -230,8 +230,8 @@ export function assertNarrowDeclarations(
  * no pass with the hold (`routes/capability-confirm-first.ts`). Never with the
  * `account-owner` hold, which runs its own owner bar in its own words. Each
  * bar names its own fixed words: `account-decision` its `owner_only`
- * sentence, `person` and `this-computer` their person copy, `account-owner` its two whole
- * sentences; no bar takes another's.
+ * sentence, `person` and `this-computer` their person copy, `account-owner` and
+ * `person-at-this-computer` their two whole sentences; no bar takes another's.
  *
  * @param capability - The capability being composed.
  * @throws Naming what the declaration may not have.
@@ -254,6 +254,9 @@ function assertCallerBar(
   if (http?.accountOwnerCopy !== undefined && bar !== 'account-owner') {
     fail('names account-owner sentences but not the account-owner bar');
   }
+  if (http?.personAtThisComputerCopy !== undefined && bar !== 'person-at-this-computer') {
+    fail('names person-at-this-computer sentences but not the person-at-this-computer bar');
+  }
   if (bar === undefined) return;
   if (bar === 'chat-turn' || bar === 'agent-shell') return assertChatTurnBar(capability, bar, fail);
   if (bar === 'program') return assertProgramBar(capability, fail);
@@ -266,6 +269,9 @@ function assertCallerBar(
   }
   if (bar === 'account-owner' && http!.accountOwnerCopy === undefined) {
     fail('has the account-owner bar, so it names its own sentences');
+  }
+  if (bar === 'person-at-this-computer' && http!.personAtThisComputerCopy === undefined) {
+    fail('has the person-at-this-computer bar, so it names its own sentences');
   }
   if (surfaces.mcp !== undefined) fail('has a caller bar, so it has no MCP surface');
   // A hand route behind its bar that answered the network keeps doing so (Security

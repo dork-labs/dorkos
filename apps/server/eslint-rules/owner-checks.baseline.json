@@ -196,6 +196,15 @@
         }
       ]
     },
+    "lib/http/person-at-this-computer-bar.ts": {
+      "requirePersonAtThisComputer": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: restore/export config backups"
+        }
+      ]
+    },
     "middleware/audit-actor.ts": {
       "owner": [
         {
@@ -364,15 +373,6 @@
           "class": "b",
           "n": 1,
           "reason": "front door: manage linked computers"
-        }
-      ]
-    },
-    "routes/config-backups.ts": {
-      "requirePersonAtThisComputer": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: restore/export config backups"
         }
       ]
     },

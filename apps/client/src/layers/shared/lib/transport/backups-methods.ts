@@ -17,7 +17,7 @@ export function createBackupsMethods(
   const moveApi = createTransportApiClient(baseUrl, MOVE_TIMEOUT_MS);
   return {
     listBackups(): Promise<BackupCopiesResponse> {
-      return api.call('config.listBackups', {});
+      return api.call('config.list_backups', {});
     },
     async removeBackup(name: string): Promise<void> {
       await api.call('config.deleteBackups', { path: { name } });

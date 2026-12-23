@@ -59,6 +59,7 @@ import type { RequestFacts } from '../../../../../http/request-facts.js';
 import { assessPerson } from '../../../../../lib/http/person-bar.js';
 import { assessThisComputer } from '../../../../../lib/http/this-computer-bar.js';
 import { assessAccountOwner } from '../../../../../lib/http/account-owner-bar.js';
+import { assessPersonAtThisComputer } from '../../../../../lib/http/person-at-this-computer-bar.js';
 import { runsPersonBar } from '@dorkos/shared/capabilities';
 import { thisComputerSwitches } from '../../../runtime-doors/this-computer-switches.js';
 import { configManager, initConfigManager } from '../../../config-manager.js';
@@ -150,6 +151,7 @@ type Verdict =
   | 'person-proof'
   | 'account-decision'
   | 'account-owner'
+  | 'person-at-this-computer'
   | 'chat-turn'
   | 'agent-shell'
   | 'held'
@@ -209,6 +211,14 @@ async function verdictOf(
   if (http.callerBar === 'account-owner') {
     const refused = assessAccountOwner(keyFacts(http.method), http.accountOwnerCopy!);
     return refused ? 'account-owner' : 'reached';
+  }
+  // A person here (DOR-4978): a key is never a person, here or anywhere.
+  if (http.callerBar === 'person-at-this-computer') {
+    const refused = assessPersonAtThisComputer(
+      keyFacts(http.method),
+      http.personAtThisComputerCopy!
+    );
+    return refused ? 'person-at-this-computer' : 'reached';
   }
   if (!runsPersonBar(http.callerBar)) return 'reached';
   // `this-computer` is the person bar, then the place: the key's request is from this computer.

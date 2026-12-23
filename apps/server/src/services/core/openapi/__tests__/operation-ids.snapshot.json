@@ -154,7 +154,7 @@
   "GET /api/computers": "computers.get",
   "GET /api/computers/frame": "computers.getFrame",
   "GET /api/config": "config.get",
-  "GET /api/config/backups": "config.listBackups",
+  "GET /api/config/backups": "config.list_backups",
   "GET /api/connectors/access-changes": "connectors.list_owner_access_changes",
   "GET /api/connectors/access-changes/{changeId}": "connectors.get_owner_access_change",
   "GET /api/connectors/accessible": "connectors.listAccessible",

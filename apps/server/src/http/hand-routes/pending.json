@@ -87,7 +87,6 @@
     "GET /api/computers",
     "GET /api/computers/frame",
     "GET /api/config",
-    "GET /api/config/backups",
     "GET /api/connectors/accessible",
     "GET /api/connectors/accessible/:connectionId/operations",
     "GET /api/connectors/accessible/subscriptions",

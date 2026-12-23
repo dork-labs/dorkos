@@ -21,6 +21,7 @@
 import type {
   AccountDecisionOwnerOnly,
   AccountOwnerCopy,
+  PersonAtThisComputerCopy,
   HttpCallerBar,
   PersonBarCopy,
 } from './capability-caller-bars.js';
@@ -302,6 +303,8 @@ export interface HttpSurface {
    * - `chat-turn` (never with an audience): the handler reads `context.chatTurn`.
    * - `program` (never with an audience): the handler reads `context.caller`, a program.
    * - `account-owner` (with `audience: 'person'`): the install's owner (`accountOwnerCopy`).
+   * - `person-at-this-computer` (with `audience: 'person'`): a person here or on an encrypted
+   *   connection (`personAtThisComputerCopy`).
    */
   callerBar?: HttpCallerBar;
   /** With `callerBar: 'account-decision'`, its `owner_only` sentence ({@link ACCOUNT_DECISION_OWNER_ONLY}). */
@@ -310,6 +313,8 @@ export interface HttpSurface {
   personCopy?: PersonBarCopy;
   /** With `callerBar: 'account-owner'`, its two whole sentences ({@link AccountOwnerCopy}). */
   accountOwnerCopy?: AccountOwnerCopy;
+  /** With `callerBar: 'person-at-this-computer'`, its two whole sentences ({@link PersonAtThisComputerCopy}). */
+  personAtThisComputerCopy?: PersonAtThisComputerCopy;
   /** A check that answers first, before any bar. See {@link HttpPrecheck}. */
   precheck?: HttpPrecheck;
   /**
