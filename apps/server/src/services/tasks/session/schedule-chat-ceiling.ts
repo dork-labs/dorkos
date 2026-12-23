@@ -10,7 +10,7 @@
 import { eq } from 'drizzle-orm';
 import { pulseRuns, pulseSchedules, type Db } from '@dorkos/db';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
-import { levelOfMode, stricterLevel } from '@dorkos/shared/permission-semantics';
+import { levelOfMode, READ_ONLY_LEVEL, stricterLevel } from '@dorkos/shared/permission-semantics';
 import { capabilitiesForTaskRuntime } from '../scheduled-run-power.js';
 
 /**
@@ -18,15 +18,21 @@ import { capabilitiesForTaskRuntime } from '../scheduled-run-power.js';
  * chat's id (`pulse_runs.session_id` to `pulse_schedules.id`), never by a name.
  * Each mode is read in the vocabulary of the runtime its run resolved to, else
  * the schedule's own runtime, else the default: the declared modes the tasks
- * domain reads everywhere (`capabilitiesForTaskRuntime`). A chat no schedule
- * ran in, a schedule since deleted, a runtime that is not registered or a mode
- * it does not declare adds nothing.
+ * domain reads everywhere (`capabilitiesForTaskRuntime`). A schedule since
+ * deleted, a runtime that is not registered or a mode it does not declare adds
+ * nothing, so a chat a schedule started whose mode can't be read at all is held
+ * to read only: it fails closed, never looser than its schedule may have been.
  *
  * @param db - The machine store.
  * @param sessionId - The chat a watcher's wake is for.
- * @returns The level, or `undefined` when no schedule's mode can be read.
+ * @param origins - Reads a chat's launch origin; absent, no chat falls back to read only.
+ * @returns The level, or `undefined` for a chat no schedule started.
  */
-export function scheduleCeilingOfChat(db: Db, sessionId: string): TurnPermissionLevel | undefined {
+export function scheduleCeilingOfChat(
+  db: Db,
+  sessionId: string,
+  origins?: { getSessionLaunchOrigin(sessionId: string): string | null }
+): TurnPermissionLevel | undefined {
   const rows = db
     .select({
       mode: pulseSchedules.permissionMode,
@@ -45,5 +51,6 @@ export function scheduleCeilingOfChat(db: Db, sessionId: string): TurnPermission
     const level = declared?.supported ? levelOfMode(declared, row.mode) : undefined;
     if (level) ceiling = ceiling ? stricterLevel(ceiling, level) : level;
   }
-  return ceiling;
+  if (ceiling) return ceiling;
+  return origins?.getSessionLaunchOrigin(sessionId) === 'schedule' ? READ_ONLY_LEVEL : undefined;
 }

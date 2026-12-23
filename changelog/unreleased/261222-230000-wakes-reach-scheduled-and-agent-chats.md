@@ -7,6 +7,7 @@ covers:
   - "fix(heartbeats): a beat's watch items go only to the agent that asked, and end with the watch (DOR-5171)"
   - 'fix(heartbeats): a watch stopped while its beat waits never reaches the beat (DOR-5171)'
   - "fix(wakes): a beat's chat no beat record names drops its fire, recorded (DOR-5171)"
+  - "fix(wakes): a scheduled run's chat whose schedule mode can't be read wakes read only (DOR-5312)"
 ---
 
 ### Added

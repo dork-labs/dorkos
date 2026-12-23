@@ -364,7 +364,9 @@ describe('a scheduled run’s chat keeps its schedule’s mode (§4.6, O14)', ()
       db,
       epoch: EPOCH,
       launchOrigin: 'schedule',
-      record: { handlers: { scheduleCeilingOf: (id) => scheduleCeilingOfChat(db, id) } },
+      record: {
+        handlers: { scheduleCeilingOf: (id) => scheduleCeilingOfChat(db, id, runtimeRegistry) },
+      },
     });
 
   /** The level the runtime was handed for the wake's turn, its own bounds resolved. */
@@ -397,11 +399,14 @@ describe('a scheduled run’s chat keeps its schedule’s mode (§4.6, O14)', ()
     expect((await wakeLevel()).level).toEqual(READ_ONLY_LEVEL);
   });
 
-  it('falls back to the ask stop alone once the schedule is deleted', async () => {
+  it('holds the chat to read only once its schedule is deleted: it fails closed', async () => {
+    // Fails if a deleted Plan schedule's chat falls back to the ask stop alone.
     const db = createTestDb();
     h = bootScheduled(db);
     const id = scheduleRanIn(db, h.sessionId, 'plan');
     db.delete(pulseSchedules).where(eq(pulseSchedules.id, id)).run();
-    expect((await wakeLevel()).own).toEqual(ASK_STOP);
+    const { own, level } = await wakeLevel();
+    expect(own).toEqual([READ_ONLY_LEVEL, ASK_STOP]);
+    expect(level).toEqual(READ_ONLY_LEVEL);
   });
 });
