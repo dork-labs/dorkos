@@ -27,7 +27,7 @@
  * The general settings doors (`config_patch`, `PATCH /api/config`,
  * `dorkos config set`) follow the same rule through {@link maxAgentChatsDoorRefusal}:
  * they lower for anyone, raise only for a person, and send an agent to the
- * action for a raise.
+ * action for a raise. `dorkos config set` in an agent's shell is the agent's.
  *
  * This module holds the rule and imports no other domain.
  *

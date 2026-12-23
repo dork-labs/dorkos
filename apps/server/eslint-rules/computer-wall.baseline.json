@@ -477,7 +477,7 @@
       "tables": 0
     },
     "src/services/session/fleet/carry-over.ts": {
-      "space": 4,
+      "space": 3,
       "frontDoor": 3,
       "tables": 0
     },
@@ -509,11 +509,6 @@
     "src/services/session/fleet/session-status-hydration.ts": {
       "space": 0,
       "frontDoor": 1,
-      "tables": 0
-    },
-    "src/services/session/launch/dispatch-options.ts": {
-      "space": 2,
-      "frontDoor": 0,
       "tables": 0
     },
     "src/services/session/launch/launch-audit.ts": {
@@ -576,11 +571,6 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/session/origin/active-turn-starter.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/session/recovery/rekey-metadata.ts": {
       "space": 1,
       "frontDoor": 0,
@@ -602,7 +592,7 @@
       "tables": 0
     },
     "src/services/session/trigger-turn.ts": {
-      "space": 3,
+      "space": 1,
       "frontDoor": 0,
       "tables": 0
     },

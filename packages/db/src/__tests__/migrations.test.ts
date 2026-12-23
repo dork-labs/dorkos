@@ -161,7 +161,8 @@ describe('Database Migrations', () => {
 
       runMigrations(db);
 
-      expect(existingRows()).toEqual(before);
+      // Every value the rows held is kept; a later migration may add a column beside them.
+      expect(existingRows()).toMatchObject(before);
       raw
         .prepare(
           `INSERT INTO session_draft_sources
