@@ -26,10 +26,7 @@ import {
   type InstructionsRuntime,
 } from '@dorkos/shared/agent-instructions-schemas';
 import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
-import {
-  defineCapability,
-  type CapabilityDomain,
-} from '../../core/capabilities/capability-definition.js';
+import { defineKitTool } from '../../core/capability-kit/capability-kit.js';
 import { homeOf } from '@dorkos/shared/agent-facts';
 import { runtimeFacts } from '../agent-facts.js';
 
@@ -59,8 +56,11 @@ const RefusalSchema = z.object({ ok: z.literal(false), code: z.string(), error: 
 
 const ViewResultSchema = z.object({ ok: z.literal(true), view: InstructionsViewSchema });
 
-/** The capability. */
-export const agentInstructionsCapability = defineCapability({
+/**
+ * The kit tool: listed and gated on the home (the `instructions` domain), run
+ * here on the computer whose runtimes it reads (spec `computer-side-starts-alone` §5.9).
+ */
+export const agentInstructionsKitTool = defineKitTool({
   id: 'instructions.read',
   title: 'Read what every agent is told',
   description:
@@ -91,7 +91,7 @@ export const agentInstructionsCapability = defineCapability({
       annotations: { idempotentHint: true },
     },
   },
-  invoke: async (_deps, input, context) => {
+  run: async (_deps, input, context) => {
     // Loaded on call: the preview reaches every runtime's builders, which this
     // domain must not pull into the registry's import graph at boot.
     const { buildInstructionsView, buildOwnNextTurnTemplate } = await import('./preview.js');
@@ -109,33 +109,28 @@ export const agentInstructionsCapability = defineCapability({
     if (!reader) {
       return { ok: false as const, code: 'NOT_READY', error: 'DorkOS is still starting.' };
     }
-    const identity = context.identity && !context.identity.inactive ? context.identity : null;
+    // The home names the agent only while its identity is live.
+    const agentPath = context.callerFacts.agentPath;
     const meshCore = reader.meshCore();
-    const agent = identity ? meshCore?.getByPath(identity.agentPath) : undefined;
-    const home = identity ? homeOf(runtimeFacts().home(identity.agentPath)) : undefined;
-    if (!identity || !agent || !home) {
+    const agent = agentPath ? meshCore?.getByPath(agentPath) : undefined;
+    const home = agentPath ? homeOf(runtimeFacts().home(agentPath)) : undefined;
+    if (!agentPath || !agent || !home) {
       return {
         ok: false as const,
         code: 'NO_AGENT',
         error: 'This chat is not one of your agents, so it has no next turn to show.',
       };
     }
-    const own = InstructionsRuntimeSchema.safeParse(await reader.runtimeType(identity.agentPath));
+    const own = InstructionsRuntimeSchema.safeParse(await reader.runtimeType(agentPath));
     const runtime: InstructionsRuntime = input.runtime ?? (own.success ? own.data : 'claude-code');
     const view = await buildOwnNextTurnTemplate({
       runtime,
       place,
       level,
       audience: 'agent',
-      agent: { id: agent.id, home, cwd: identity.agentPath },
+      agent: { id: agent.id, home, cwd: agentPath },
       meshCore: meshCore ?? null,
     });
     return { ok: true as const, view };
   },
 });
-
-/** The domain: one read-only capability. */
-export const instructionsDomain: CapabilityDomain = {
-  name: 'instructions',
-  capabilities: [agentInstructionsCapability],
-};

@@ -267,6 +267,7 @@
   "page.take_down tier=act area=pages audience=- mcp=in-session,external",
   "page.unshare tier=act area=pages audience=- mcp=in-session",
   "page.update tier=act area=pages audience=- mcp=in-session,external",
+  "page.view_token tier=observe area=- audience=person mcp=-",
   "permissions.change tier=act area=permissions audience=- mcp=in-session,external",
   "permissions.get tier=observe area=- audience=- mcp=-",
   "permissions.list tier=observe area=- audience=- mcp=in-session,external",

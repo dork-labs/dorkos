@@ -5,7 +5,7 @@ import type { InferenceModel, InferenceToken } from '@dork-labs/cloud-api';
 import { DoeInferenceConfigSchema, type DoeInferenceConfig } from '@dorkos/shared/config-schema';
 import { RUNTIME_CREDITS_PROTOCOLS, type RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
 import { credentialProvider, type CredentialProvider } from '../../core/credential-provider.js';
-import { configManager } from '../../core/config-manager.js';
+import { configReader } from '../../core/config-port.js';
 import { heldCreditsToken, resolveCreditsLaunch } from '../../core/cloud/credits-inference.js';
 import {
   baseModelId,
@@ -41,7 +41,7 @@ export interface DoeInferenceDeps {
 /** Honest metadata-only readiness. A configured key may still be expired or unavailable. */
 export function inspectDoeInference(
   config: DoeInferenceConfig | null,
-  providers: () => Readonly<Record<string, string>> = () => configManager.get('providers'),
+  providers: () => Readonly<Record<string, string>> = () => configReader().get('providers'),
   creditsReady: (config: DoeInferenceConfig) => boolean = inspectDoeCreditsReady
 ): { configured: boolean; source?: DoeInferenceConfig['source'] } {
   if (!config || !DoeInferenceConfigSchema.safeParse(config).success) return { configured: false };
@@ -106,7 +106,7 @@ export async function resolveDoeInference(
       signal.throwIfAborted();
       const ref =
         config.credentialRef ??
-        (deps.providers ?? (() => configManager.get('providers')))()[
+        (deps.providers ?? (() => configReader().get('providers')))()[
           doeCredentialId(config.endpoint)
         ];
       if (!ref) throw new Error('Save an API key for this endpoint.');
@@ -153,5 +153,5 @@ export async function resolveDoeInference(
 
 /** Read only metadata from the local installation. */
 export function readProfiles() {
-  return configManager.get('runtimes').doe.profiles;
+  return configReader().get('runtimes').doe.profiles;
 }

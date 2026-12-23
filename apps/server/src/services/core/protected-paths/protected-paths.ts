@@ -94,7 +94,8 @@ export const DATA_FOLDER_SECRET_PATHS = group('data', 'read', [
   ['backups', 'folder'],
   ['mcp-local-token', 'file'],
   ['.mcp-local-token.*.tmp', 'file'],
-  ['better-auth-secret', 'file'],
+  // The sign-in secret, and its `<name>.<pid>.tmp` while being made (`auth/secret.ts`).
+  ['better-auth-secret*', 'file'],
   ['.better-auth-secret.*.tmp', 'file'],
   // The key the CLI calls this server with.
   ['api-key', 'file'],
@@ -112,7 +113,7 @@ export const DATA_FOLDER_SECRET_PATHS = group('data', 'read', [
   // under its current and its old name (`dorkos.db`).
   ['dork*.db*', 'file'],
   // Chat bot tokens, stored as written (`relay/adapter-config.ts`).
-  ['relay/adapters.json', 'file'],
+  ['relay/adapters.json*', 'file'],
   ['relay/.adapters.json.*.tmp', 'file'],
   // MCP servers for every agent: arguments stay in plain text, and can hold a secret.
   ['mcp/global-servers.json*', 'file'],
@@ -272,6 +273,10 @@ export const AGENT_FOLDER_SECRET_PATHS = group(
  *   signing key (`hub/hub-signing-key.ts`), and `step-up/page-stamp.key` (and
  *   its temp file) the key page stamps are signed with (`step-up/page-stamp.ts`).
  *   Only the server creates them.
+ * - `relay/adapters.json` holds the chat connections and the bot tokens they
+ *   sign in with (`relay/adapter-config.ts`), and `mcp/global-servers.json` the
+ *   MCP servers every agent starts with. Both with their temp files. Only the
+ *   server writes them, and `better-auth-secret` with its temp file.
  * - `hub-relay/` holds the computers this server links: each one's role, its key,
  *   its secret's hash and the id of its record (`hub-relay/computer-store.ts`). An
  *   agent that could rewrite it could make a computer an agent computer, or let
@@ -297,6 +302,10 @@ export const AGENT_FOLDER_SECRET_PATHS = group(
  *   bindings and every other record (DOR-3218). The sign-ins are refused below
  *   Full only, like the rest of DOR-4136's stores; the key
  *   (`browser-profiles/.binding-key`) and the records at every level.
+ * - `relay/bindings.json` (and its temp files beside it) says which agent answers
+ *   each chat app conversation, and at what level (`relay/binding-store.ts`).
+ *   The server reloads it when it changes; only the server writes it, from the
+ *   binding routes and tools.
  * - `browser/storage-state.json` (and its temp file) is the signed-in session
  *   every agent browser starts from, and `browser/profile/` the profile
  *   `dorkos browser login` saves it from. An agent that could write either could
@@ -315,6 +324,11 @@ export const PERSON_ONLY_DATA_PATHS: readonly ProtectedPath[] = [
     ['agent-computer/synced', 'folder'],
     ['hub-signing-key.pem*', 'file'],
     ['step-up/page-stamp.key*', 'file'],
+    ['relay/adapters.json*', 'file'],
+    ['relay/.adapters.json.*.tmp', 'file'],
+    ['mcp/global-servers.json*', 'file'],
+    ['mcp/.global-servers.json.*.tmp', 'file'],
+    ['better-auth-secret*', 'file'],
     ['hub-relay', 'folder'],
     ['extension-snapshots', 'folder'],
     ['cache/extensions', 'folder'],
@@ -327,6 +341,8 @@ export const PERSON_ONLY_DATA_PATHS: readonly ProtectedPath[] = [
     ['marketplaces.json*', 'file'],
     ['browser-profiles/.binding-key', 'file'],
     ['dork*.db*', 'file'],
+    ['relay/bindings.json*', 'file'],
+    ['relay/.bindings.json.*.tmp', 'file'],
   ]),
   ...belowFull(
     group('data', 'write', [

@@ -8,7 +8,7 @@
  *
  * @module services/extensions/pin/pin-moves
  */
-import type { AuditChange } from '@dorkos/shared/audit-schemas';
+import type { AuditActor, AuditChange } from '@dorkos/shared/audit-schemas';
 import { auditTrail, recordAudit } from '../../record/audit/audit-trail.js';
 import { configManager } from '../../core/config-manager.js';
 import { logConfigWrite } from '../../core/operator/config-write.js';
@@ -33,9 +33,10 @@ export interface PinMoveAudit {
  *   now, or null to write nothing.
  * @param move.subsystem - What the config-write log names as the writer.
  * @param move.action - The audit action every moved pin records.
- * @param move.summary - The fixed audit summary.
+ * @param move.summary - The audit summary, fixed or per moved pin's id.
  * @param move.audits - One entry per moved pin, from the section before.
  * @param move.failed - Logged when the config write fails.
+ * @param move.actor - Who the audit lines name; DorkOS itself by default.
  * @returns The `extensions` section after the write, or null when `next`
  *   wrote nothing or the write failed (logged; nothing is audited then).
  */
@@ -43,9 +44,10 @@ export function writePinMoves(move: {
   next: (before: ExtensionsConfig) => ExtensionsConfig | null;
   subsystem: string;
   action: string;
-  summary: string;
+  summary: string | ((id: string) => string);
   audits: (before: ExtensionsConfig) => PinMoveAudit[];
   failed: string;
+  actor?: AuditActor;
 }): ExtensionsConfig | null {
   const before = configManager.get('extensions');
   const next = move.next(before);
@@ -58,17 +60,18 @@ export function writePinMoves(move: {
   }
   const after = configManager.get('extensions');
   logConfigWrite(move.subsystem, 'extensions', before, after);
-  const system = auditTrail()?.accounts.system();
+  const actor = move.actor ?? auditTrail()?.accounts.system();
   for (const { id, change } of move.audits(before)) {
     recordAudit({
-      ...(system ? { actor: system } : {}),
+      ...(actor ? { actor } : {}),
+      // DorkOS writes the move itself, after the fact; who said yes is the actor.
       source: { surface: 'system' },
       action: move.action,
       operation: 'modify',
       outcome: 'ok',
       target: { type: 'extension', id, name: id },
       change,
-      summary: move.summary,
+      summary: typeof move.summary === 'string' ? move.summary : move.summary(id),
     });
   }
   return after;

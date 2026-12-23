@@ -4,6 +4,20 @@ import { checkPaths } from '../../scripts/security-paths-check.mjs';
 import { securityPathPattern, touchesSecurity } from './security-gate.mjs';
 const pairs = [
   [
+    'apps/server/src/startup/compose/role-policy.ts',
+    'apps/server/src/startup/composex/role-policy.ts',
+  ],
+  ['apps/server/src/harness-boot.ts', 'apps/server/src/harness-bootx.ts'],
+  ['apps/server/src/services/core/config-port.ts', 'apps/server/src/services/core/config-portx.ts'],
+  [
+    'apps/server/src/services/core/config-manager.ts',
+    'apps/server/src/services/core/config-managerx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/connect/credentials.ts',
+    'apps/server/src/services/runtimes/connect/credentialsx.ts',
+  ],
+  [
     'apps/server/src/services/core/runtime-seam/session-birth-write.ts',
     'apps/server/src/services/core/runtime-seam/session-birth-writex.ts',
   ],

@@ -67,7 +67,7 @@
       "tables": 0
     },
     "src/services/diff/diff-capabilities.ts": {
-      "space": 5,
+      "space": 1,
       "frontDoor": 0,
       "tables": 0
     },
@@ -336,11 +336,6 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/runtimes/context-preview/instructions-capability.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/runtimes/doe/auto-model.ts": {
       "space": 0,
       "frontDoor": 6,
@@ -406,11 +401,6 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/session/agent-compaction/compaction-capabilities.ts": {
-      "space": 3,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/session/agent-compaction/compaction-permission.ts": {
       "space": 1,
       "frontDoor": 0,
@@ -423,11 +413,6 @@
     },
     "src/services/session/browser-seat/protected-file-checks.ts": {
       "space": 2,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/session/browser-seat/ui-capabilities.ts": {
-      "space": 3,
       "frontDoor": 0,
       "tables": 0
     },
@@ -493,11 +478,6 @@
     },
     "src/services/session/launch/session-start-pre-gate.ts": {
       "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/session/local-browser/capabilities.ts": {
-      "space": 2,
       "frontDoor": 0,
       "tables": 0
     },
@@ -573,11 +553,6 @@
     },
     "src/services/workspace/providers/git.ts": {
       "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/workspace/workspace-capabilities.ts": {
-      "space": 4,
       "frontDoor": 0,
       "tables": 0
     },

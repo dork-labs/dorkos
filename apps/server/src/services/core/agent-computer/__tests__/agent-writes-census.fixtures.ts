@@ -201,6 +201,8 @@ const PAGES_REFUSED: RefusedGroup = [
     'POST /api/pages/:pageId/list-entries',
     'POST /api/pages/:pageId/new-password',
     'POST /api/pages/:pageId/unshare',
+    // The owner's own view of a page (project canvas-html): person-only, and only a person's own computer answers.
+    'POST /api/pages/:pageId/view-token',
   ],
 ];
 

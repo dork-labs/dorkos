@@ -474,6 +474,7 @@ export const OPERATION_ROUTES = {
   "page.take_down": { method: "DELETE", path: "/pages/{pageId}" },
   "page.unshare": { method: "POST", path: "/pages/{pageId}/unshare" },
   "page.update": { method: "POST", path: "/pages/{pageId}/versions" },
+  "page.view_token": { method: "POST", path: "/pages/{pageId}/view-token" },
   "permissions.add_trusted_source": { method: "POST", path: "/permissions/trusted-sources" },
   "permissions.answer_owner_made": { method: "POST", path: "/permissions/owner-made/answer" },
   "permissions.answer_owner_made_moved": { method: "POST", path: "/permissions/owner-made/moved" },

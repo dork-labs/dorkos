@@ -50,10 +50,17 @@ export interface RoomWriteInput {
   readonly turn?: { readonly turnId: string; readonly aheadOfMain?: number | null };
 }
 
-/** The placement check over a room's folders: `null`, or the refusal's code and sentence. */
+/**
+ * The placement check over a room's folders: `null`, the refusal's code and
+ * sentence, or, for one of the install's own pages, the command to write instead.
+ */
 export type RoomPlacementCheck = (
   roomFolders: readonly string[]
-) => Promise<{ readonly code: string; readonly message: string } | null>;
+) => Promise<
+  | { readonly code: 'OWN_PAGE'; readonly command: UiCommand }
+  | { readonly code: string; readonly message: string }
+  | null
+>;
 
 /** What a surface with no door, or a fault, is told. */
 const UNREACHABLE = 'That room’s canvas could not be reached just now.';
@@ -108,7 +115,8 @@ export async function writeToRoomCanvas(
   input: RoomWriteInput,
   checkPlacement: RoomPlacementCheck
 ): Promise<RoomWriteOutcome> {
-  const { roomId, command } = input;
+  const { roomId } = input;
+  let { command } = input;
   if (subCall === undefined) return { kind: 'refused', reason: UNREACHABLE };
 
   const read = await subCall('rooms.read_canvas_folders', { roomId });
@@ -122,7 +130,10 @@ export async function writeToRoomCanvas(
     ...(input.turn !== undefined && input.worktree !== undefined ? [input.worktree] : []),
     ...(typeof folders.repo === 'string' ? [folders.repo] : []),
   ]);
-  if (outside !== null) return { kind: 'outside', code: outside.code, message: outside.message };
+  if (outside !== null && 'command' in outside) command = outside.command;
+  else if (outside !== null) {
+    return { kind: 'outside', code: outside.code, message: outside.message };
+  }
 
   const outcome = await subCall('rooms.apply_canvas_command', {
     roomId,

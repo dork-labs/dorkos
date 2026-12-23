@@ -41,8 +41,12 @@
  * stricter (it never waits); `mode` and `holdsConnection` are carried and never
  * read, which can never loosen a call.
  *
- * The computer tools kit (step 6 §5.9) is not built yet, so no kit tool is on
- * the list to leave out; W13 brings `kit.call`.
+ * The computer tools kit's tools (step 6 §5.9) run on the computer through
+ * `kit.call` (W13), so a computer that did not agree it is listed none of
+ * them (`kit-tools.ts`). A call to one is gated here as any other, and once
+ * the gate allows it, its kit call goes back to that computer as `kit.call`
+ * (`kit-forwarding.ts`); it never runs on the home, and a computer that did
+ * not agree `kit.call` is refused `needs_update` before the gate.
  *
  * @module startup/wire-tools/wire-tools-server
  */
@@ -101,6 +105,9 @@ import { registryToolSource } from '../agent-tool-reach/registry-tool-source.js'
 import { relayOwnerActor } from '../../services/core/session-relay/live-deps.js';
 import { endHeldCall } from './held-call-ending.js';
 import { runInToolCallScope } from '../../services/record/audit/index.js';
+import { KIT_CALL_NEEDS_UPDATE, withoutKitTools, type IsKitTool } from './kit-tools.js';
+import { forwardingKitRunner, type SendKitCall } from './kit-forwarding.js';
+import { withKitRunnerFor } from '../../services/core/capabilities/kit/kit-runner-scope.js';
 import { createRefusalLimiter } from './refusal-limit.js';
 
 /** What the server reads, live, at each call. */
@@ -116,6 +123,10 @@ export interface WireToolsWiring {
     ApprovalService,
     'awaitDecision' | 'getPending' | 'claimVerdictDelivery' | 'releaseVerdictDelivery'
   >;
+  /** Names a computer-side tool of the computer tools kit (C15); without it no tool is one. */
+  readonly isKitTool?: IsKitTool;
+  /** Sends a `kit.call` to the computer a kit tool's call came from (W13). */
+  readonly sendKitCall?: SendKitCall;
   /** The clock, in milliseconds; the wall clock by default. */
   readonly now?: () => number;
 }
@@ -336,7 +347,11 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
     caller: WireCaller,
     agreed: readonly string[]
   ): Promise<ToolsListAnswer> {
-    const tools = await port.list(contextOf(call), caller);
+    const tools = withoutKitTools(
+      await port.list(contextOf(call), caller),
+      agreed,
+      wiring.isKitTool
+    );
     const exposed = agreed.includes('tools.list.exposure');
     const shaped = tools.map((tool) => {
       if (exposed) return tool;
@@ -358,7 +373,19 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
     signal: AbortSignal,
     agreed: readonly string[]
   ): Promise<ToolsPortOutcome> {
-    const outcome = await port.call(contextOf(call), caller, call.tool, call.input, signal);
+    const run = () => port.call(contextOf(call), caller, call.tool, call.input, signal);
+    const send = wiring.sendKitCall;
+    const isKit = wiring.isKitTool?.(call.tool) ?? false;
+    // A kit tool runs only on the computer: without `kit.call`, never on the home.
+    if (isKit && !(send && agreed.includes('kit.call'))) return KIT_CALL_NEEDS_UPDATE;
+    const outcome =
+      send && isKit
+        ? await withKitRunnerFor(
+            call.tool,
+            forwardingKitRunner(send, { ...call, hostId: caller.proof.hostId }),
+            run
+          )
+        : await run();
     if (!outcome.ok) {
       if (caller.proof.ownerLinked || outcome.code in TOOLS_PORT_REFUSALS) return outcome;
       logger.warn('[wire-tools] a tool failed for a computer someone else linked', {

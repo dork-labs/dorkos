@@ -127,7 +127,7 @@ export async function controlUi(
   if (!parsed.success) {
     throw new CapabilityToolError({ error: 'Invalid UI command', details: parsed.error.issues });
   }
-  const command = parsed.data;
+  let command = parsed.data;
 
   // **An agent reaching in from outside the app cannot be asked**, so an action
   // that writes to the machine is refused rather than run (DOR-639, widened to
@@ -181,12 +181,14 @@ export async function controlUi(
   }
 
   // **A canvas shows only files from the agent's folder** (DOR-3519), so a path
-  // outside it is an error naming it, before any document or event exists. A
+  // outside it is an error naming it, before any document or event exists: a
   // one-on-one canvas reads local files only through routes held to the chat's
   // folder, so an outside file would draw an empty card. (A room's canvas also
-  // takes that room's own folders, which `toRoom` asks the room for.)
+  // takes that room's own folders, which `toRoom` asks the room for.) One of the
+  // install's own pages comes back as the command that shows it instead.
   const outsideFolder = await canvasPlacementRefusal(command, { cwd: caller.cwd });
-  if (outsideFolder !== null) {
+  if (outsideFolder?.code === 'OWN_PAGE') command = outsideFolder.command;
+  else if (outsideFolder !== null) {
     throw new CapabilityToolError({
       success: false,
       action: command.action,
@@ -485,7 +487,7 @@ async function toRoom(
   });
   const written = { documentId: done.documentId, rev: done.rev, viewers: done.viewers };
   if (kind === 'targeted') {
-    return { success: true, target: 'room', roomId, action: command.action, ...written };
+    return { success: true, target: 'room', roomId, action: done.command.action, ...written };
   }
   emitToSession(sessionId, {
     type: 'ui_command',

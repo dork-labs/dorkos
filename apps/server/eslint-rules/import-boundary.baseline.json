@@ -234,9 +234,7 @@
     "decisions -> core": 1,
     "decisions -> core/cloud": 3,
     "decisions -> record": 1,
-    "diff -> core/capabilities": 1,
     "diff -> core/directory": 1,
-    "diff -> record": 3,
     "extensions -> connectors": 2,
     "extensions -> conversations": 1,
     "extensions -> core": 20,
@@ -411,10 +409,10 @@
     "search -> core/codex-rollouts": 3,
     "search -> record": 1,
     "search -> runtimes": 6,
-    "session -> canvas": 4,
+    "session -> canvas": 2,
     "session -> core": 19,
     "session -> core/approvals": 1,
-    "session -> core/capabilities": 8,
+    "session -> core/capabilities": 6,
     "session -> core/cloud": 3,
     "session -> core/openapi": 4,
     "session -> core/project-root": 1,
@@ -425,7 +423,7 @@
     "session -> heartbeats": 1,
     "session -> mesh": 2,
     "session -> record": 2,
-    "session -> rooms": 2,
+    "session -> rooms": 1,
     "session -> telemetry": 4,
     "session -> workbench-serve": 1,
     "session -> workspace": 2,
@@ -482,6 +480,6 @@
     "workspace -> core/turn-power": 2,
     "workspace -> harness": 2,
     "workspace -> marketplace": 1,
-    "workspace -> record": 4
+    "workspace -> record": 1
   }
 }

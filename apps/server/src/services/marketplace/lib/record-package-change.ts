@@ -18,7 +18,10 @@
  * @module services/marketplace/lib/record-package-change
  */
 import type { AuditChange } from '@dorkos/shared/audit-schemas';
-import { recordAudit } from '../../record/audit/audit-trail.js';
+import { personWhoDecided, recordAudit } from '../../record/audit/audit-trail.js';
+
+/** Who said yes on an update card, for the surface that saw it (DOR-5660). */
+export { personWhoDecided };
 import type { ApprovableUpdate } from '../flows/update-installed.js';
 
 /** What a package's sidecar said, either side of a change. */

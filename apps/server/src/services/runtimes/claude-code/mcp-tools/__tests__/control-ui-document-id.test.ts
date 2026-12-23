@@ -32,7 +32,8 @@ import { inSessionCapabilityTools } from '../../../../../startup/agent-tool-reac
 import { registerInSessionTools } from '../index.js';
 import { composeRegistry } from '../../../../core/capabilities/index.js';
 import { uiTurnFacts } from '../../../../session/index.js';
-import { uiDomain } from '../../../../session/browser-seat/ui-capabilities.js';
+import { uiDomain } from '../../../../core/self-description/dorkos-registry.js';
+import { docChannelDomain } from '../../../../canvas/doc-channel/grant-capabilities.js';
 import { setRoomService } from '../../../../rooms/index.js';
 import { withInnerReads } from '../../../../session/browser-seat/__tests__/inner-read-fixture.js';
 import {
@@ -73,7 +74,7 @@ describe('control_ui through the real MCP layer', () => {
     // else (spec `canvas-agent-seat` §5).
     uiTurnFacts.clear();
     uiTurnFacts.bindTurn(SESSION, { roomTurn: { roomId, authorId: ana, turnId: 'turn-1' } });
-    const registry = composeRegistry([uiDomain], { logger: noopLogger });
+    const registry = composeRegistry([uiDomain, docChannelDomain], { logger: noopLogger });
     const server = createSdkMcpServer({
       name: 'dorkos',
       version: '1.0.0',

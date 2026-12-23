@@ -49,7 +49,7 @@ import {
   LocalSessionAttachmentStore,
   setSessionAttachmentStore,
 } from '../services/session/attachments/index.js';
-import { currentServerRole } from '../lib/server-role.js';
+import { serverRolePolicy } from './compose/role-policy.js';
 
 /** What registering the runtimes needs from the startup that came before it. */
 export interface RuntimeStartupDeps {
@@ -145,7 +145,7 @@ export async function registerRuntimes(deps: RuntimeStartupDeps): Promise<Regist
   // computers it asks Cloud to start. It registers nothing, so nothing on it
   // can start a turn, and a route that needs a runtime refuses as it does for
   // any runtime that is not registered. It still talks to DorkOS Cloud.
-  if (currentServerRole() === 'hub') {
+  if (serverRolePolicy().isHub) {
     initCloudLinkManager();
     logger.info('[DorkOS] Hub mode: no agent runtimes on this server');
     return { claudeRuntime: null, doeRuntime: null, relayAgentRuntime: null, creditsRelay: null };
@@ -155,7 +155,7 @@ export async function registerRuntimes(deps: RuntimeStartupDeps): Promise<Regist
   await reconcileMountTargets(deps.dorkHome).catch((err: unknown) =>
     logger.warn('[CodexAppServer] startup cleanup refused', logError(err))
   );
-  if (currentServerRole() === 'agent-computer') return registerAgentComputerRuntimes(deps);
+  if (serverRolePolicy().isAgentComputer) return registerAgentComputerRuntimes(deps);
   const { db, dorkHome } = deps;
   let claudeRuntime: ClaudeCodeRuntime | null = null;
   let doeRuntime: DoeRuntime | null = null;

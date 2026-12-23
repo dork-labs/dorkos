@@ -9,7 +9,7 @@ import { fromNodeHeaders } from '../services/core/auth/index.js';
 import { recordApiKeyCreationRoute } from '../services/core/auth/remote-mcp-audit.js';
 import { refuseFrontDoorChange } from '../lib/caller-authority.js';
 import { presentsProgramCredential } from '../lib/http/program-credential.js';
-import { currentServerRole } from '../lib/server-role.js';
+import { serverRolePolicy } from '../startup/compose/role-policy.js';
 import { frontDoorProblem, runFrontDoorWrite } from '../routes/front-door-step-up.js';
 
 /** Hold a fixed auth write; the hub keeps its existing OAuth owner ceremony. */
@@ -64,7 +64,7 @@ export async function confirmAuthWrite(options: {
   // M2 preserves the hub's existing key flow. A hub has its own owner
   // bar and no local password ceremony; its classifier is never an
   // encrypted computer route (`passwordMayCross` excludes hubs).
-  if (currentServerRole() === 'hub') return run(honoRequestFacts(c));
+  if (serverRolePolicy().isHub) return run(honoRequestFacts(c));
   let reason = 'Create an API key for DorkOS.';
   if (signOutKind) reason = 'Sign other devices out of DorkOS.';
   else if (updating) reason = 'Save these API key settings.';
