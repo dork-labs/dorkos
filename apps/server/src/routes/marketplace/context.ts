@@ -389,13 +389,14 @@ export function createRouteContext(deps: MarketplaceRouteDeps) {
    * @param updates - The reinstalls the person is asked about.
    * @param token - The token a retry presents, when it has one.
    * @param requester - The asking agent's card label and verified home, when known.
-   * @returns `undefined` when the person approved, else the refusal.
+   * @returns The person's yes, with the signed-in account that gave it when
+   *   login is on, else the refusal.
    */
   const askAboutUpdates = async (
     updates: ApprovableUpdate[],
     token: string | undefined,
     requester: { requestedBy: string; requestedByPath: string } | undefined
-  ): Promise<UpdateRefusal | undefined> => {
+  ): Promise<UpdateRefusal | { kind: 'approved'; decidedByUserId?: string }> => {
     const request: ConfirmationRequest = {
       packageName: [...new Set(updates.map((u) => u.packageName))].join(', '),
       operation: 'update',
@@ -405,7 +406,12 @@ export function createRouteContext(deps: MarketplaceRouteDeps) {
     const confirmation = token
       ? await confirmationProvider.resolveToken(token, request)
       : await confirmationProvider.requestInstallConfirmation(request);
-    if (confirmation.status === 'approved') return undefined;
+    if (confirmation.status === 'approved') {
+      return {
+        kind: 'approved',
+        ...(confirmation.decidedByUserId && { decidedByUserId: confirmation.decidedByUserId }),
+      };
+    }
     if (confirmation.status === 'declined') {
       return { kind: 'declined', reason: confirmation.reason ?? 'The update was not approved.' };
     }

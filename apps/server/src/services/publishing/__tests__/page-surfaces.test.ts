@@ -33,7 +33,7 @@ const SHARE_TABLE = {
 describe('the page capabilities on each surface (PS16)', () => {
   it('lists every page capability, and no other', () => {
     expect(pageDomain.capabilities.map((c) => c.id).sort()).toEqual(
-      [...Object.keys(TABLE), ...Object.keys(SHARE_TABLE), 'page.opens'].sort()
+      [...Object.keys(TABLE), ...Object.keys(SHARE_TABLE), 'page.opens', 'page.view_token'].sort()
     );
   });
 

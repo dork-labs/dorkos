@@ -15,12 +15,22 @@ import {
   landedOnlyWhatWasSeen,
   planApprovalCarry,
   type ApprovedPackage,
+  type CarryContext,
   type PlannedApproval,
   type UpdateApprovalsPort,
 } from '../approval-carry.js';
 
 let base: string;
 let root: string;
+
+/** The update each plan belongs to. */
+const UPDATE: CarryContext = {
+  packageName: 'flow',
+  fromVersion: '1.0.0',
+  toVersion: '2.0.0',
+  contentHash: `sha256:${'c'.repeat(64)}`,
+  approvedBy: { accountId: 'install:sample', kind: 'person', name: 'Sam Sample' },
+};
 
 beforeEach(async () => {
   base = await mkdtemp(path.join(tmpdir(), 'dorkos-approval-carry-'));
@@ -82,7 +92,13 @@ async function planThenLand() {
   await land(await writePackage('1.0.0'), '1.0.0');
   await writeFile(path.join(root, 'notes.md'), 'mine\n');
   const v2 = await writePackage('2.0.0');
-  const carry = await planApprovalCarry(root, ['flow'], portPlanningFlow(), await approved(v2));
+  const carry = await planApprovalCarry(
+    root,
+    ['flow'],
+    portPlanningFlow(),
+    await approved(v2),
+    UPDATE
+  );
   expect(carry).toBeDefined();
   await land(v2, '2.0.0');
   return { carry: carry!, v2 };
@@ -97,7 +113,9 @@ describe('planApprovalCarry', () => {
     };
 
     const v2 = await writePackage('2.0.0');
-    expect(await planApprovalCarry(root, ['flow'], empty, await approved(v2))).toBeUndefined();
+    expect(
+      await planApprovalCarry(root, ['flow'], empty, await approved(v2), UPDATE)
+    ).toBeUndefined();
   });
 
   it('plans nothing when the staged package is not the one the person approved', async () => {
@@ -106,7 +124,9 @@ describe('planApprovalCarry', () => {
     const shown = await approved(v2);
     await writeFile(path.join(v2, '.dork', 'extensions', 'flow', 'index.js'), 'other\n');
 
-    expect(await planApprovalCarry(root, ['flow'], portPlanningFlow(), shown)).toBeUndefined();
+    expect(
+      await planApprovalCarry(root, ['flow'], portPlanningFlow(), shown, UPDATE)
+    ).toBeUndefined();
   });
 
   it('plans nothing when the folder changes while it is read', async () => {
@@ -117,7 +137,7 @@ describe('planApprovalCarry', () => {
     );
 
     expect(
-      await planApprovalCarry(root, ['flow'], editsWhilePlanning, await approved(v2))
+      await planApprovalCarry(root, ['flow'], editsWhilePlanning, await approved(v2), UPDATE)
     ).toBeUndefined();
   });
 
@@ -139,9 +159,9 @@ describe('planApprovalCarry', () => {
     };
 
     const v2 = await valid(await writePackage('2.0.0'), true);
-    await planApprovalCarry(root, ['flow'], port, await approved(v2));
+    await planApprovalCarry(root, ['flow'], port, await approved(v2), UPDATE);
     const v3 = await valid(await writePackage('3.0.0'), false);
-    await planApprovalCarry(root, ['flow'], port, await approved(v3));
+    await planApprovalCarry(root, ['flow'], port, await approved(v3), UPDATE);
 
     expect(asked).toEqual([[], ['flow']]);
   });
@@ -164,9 +184,9 @@ describe('planApprovalCarry', () => {
     };
 
     const moved = await proxied(await writePackage('2.0.0'), 'https://other.example');
-    await planApprovalCarry(root, ['flow'], port, await approved(moved));
+    await planApprovalCarry(root, ['flow'], port, await approved(moved), UPDATE);
     const same = await proxied(await writePackage('3.0.0'), 'https://api.example.com');
-    await planApprovalCarry(root, ['flow'], port, await approved(same));
+    await planApprovalCarry(root, ['flow'], port, await approved(same), UPDATE);
 
     expect(asked).toEqual([[], ['flow']]);
   });
@@ -180,7 +200,13 @@ describe('planApprovalCarry', () => {
       land: async () => ({ moved: 0, revert: async () => undefined }),
     };
 
-    await planApprovalCarry(root, ['flow'], port, await approved(await writePackage('2.0.0')));
+    await planApprovalCarry(
+      root,
+      ['flow'],
+      port,
+      await approved(await writePackage('2.0.0')),
+      UPDATE
+    );
 
     expect(asked).toEqual([[]]);
   });

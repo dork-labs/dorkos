@@ -23,7 +23,7 @@
  *
  * @module features/canvas/lib/browser-url
  */
-import { isRoomCanvasMediaUrl } from '@dorkos/shared/canvas-media-url';
+import { isRoomCanvasMediaUrl, ownPageIdOf } from '@dorkos/shared/canvas-media-url';
 import { isLoopbackHost } from '@/layers/shared/lib';
 
 /**
@@ -59,6 +59,7 @@ const BLOCKED_PROTOCOLS = new Set(['javascript:', 'data:', 'blob:']);
 export type BrowserTarget =
   | { mode: 'external'; url: string }
   | { mode: 'room-page'; url: string }
+  | { mode: 'own-page'; pageId: string }
   | { mode: 'proxy'; hostname: string; port: number; path: string }
   | { mode: 'serve'; path: string }
   | { mode: 'blank' }
@@ -168,6 +169,9 @@ export function classifyBrowserTarget(raw: string): BrowserTarget {
   // loaded as-is: sending it through the cwd-confined file route would look for
   // it in the viewer's own folder, where it never is.
   if (isRoomCanvasMediaUrl(raw)) return { mode: 'room-page', url: raw.trim() };
+  // One of this install's own published pages: only its owner gets a copy.
+  const pageId = ownPageIdOf(raw);
+  if (pageId !== null) return { mode: 'own-page', pageId };
   let parsed: URL;
   try {
     parsed = new URL(raw);

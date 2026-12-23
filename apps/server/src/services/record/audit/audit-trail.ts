@@ -15,7 +15,12 @@
  *
  * @module services/record/audit/audit-trail
  */
-import type { AuditEvent, AuditSource, AuditSurface } from '@dorkos/shared/audit-schemas';
+import type {
+  AuditActor,
+  AuditEvent,
+  AuditSource,
+  AuditSurface,
+} from '@dorkos/shared/audit-schemas';
 import { currentAuditActor, runWithAuditActor, type AuditActorContext } from './audit-context.js';
 import type { AccountIds } from './account-ids.js';
 import type { AuditInput, AuditLog } from './audit-log.js';
@@ -52,6 +57,35 @@ export function resetAuditTrail(): void {
 export function auditTrail(): AuditTrail | undefined {
   return active;
 }
+
+/**
+ * The person who made a decision, as the audit trail names them: the
+ * signed-in account that decided, else the person whose request this is,
+ * else this install's person (with no sign-in, the one person here).
+ *
+ * @param decidedByUserId - The account that decided, when login is on.
+ * @returns A person actor.
+ */
+export function personWhoDecided(decidedByUserId?: string): AuditActor {
+  const accounts = active?.accounts;
+  if (decidedByUserId) {
+    const known = accounts?.forUser(decidedByUserId);
+    // `forUser` says "Person" for an account whose name it cannot read.
+    return known && known.name !== UNNAMED_PERSON
+      ? known
+      : { accountId: decidedByUserId, kind: 'person', name: 'a signed-in person' };
+  }
+  const scoped = currentAuditActor()?.actor;
+  if (scoped?.kind === 'person') return scoped;
+  return {
+    accountId: accounts?.installAccountId() ?? 'install',
+    kind: 'person',
+    name: 'the owner',
+  };
+}
+
+/** What `AccountIds.forUser` names an account it knows only by id. */
+const UNNAMED_PERSON = 'Person';
 
 /** What a caller of {@link recordAudit} supplies; who and where default from scope. */
 export type RecordAuditInput = Omit<AuditInput, 'actor' | 'source'> & {

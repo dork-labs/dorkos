@@ -10,7 +10,7 @@
  * @module services/core/load-gate/machine-load-gate
  */
 import { LoadGateSettingsSchema, type LoadGateSettings } from '@dorkos/shared/config-schema';
-import { configManager } from '../config-manager.js';
+import { configReader } from '../config-port.js';
 import { createLoadGate, type LoadGate } from './load-gate.js';
 
 let gate: LoadGate | undefined;
@@ -22,7 +22,7 @@ let gate: LoadGate | undefined;
  * yet; the gate treats that as a failure and lets the job run.
  */
 export function loadGateSettings(): LoadGateSettings {
-  return configManager.get('runtimes')?.loadGate ?? LoadGateSettingsSchema.parse(undefined);
+  return configReader().get('runtimes')?.loadGate ?? LoadGateSettingsSchema.parse(undefined);
 }
 
 /** The server's load gate, made on first use. Nothing touches the disk until a heavy job asks. */

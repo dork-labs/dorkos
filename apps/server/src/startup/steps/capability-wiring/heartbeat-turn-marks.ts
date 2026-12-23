@@ -1,0 +1,17 @@
+/**
+ * How the heartbeats read a beat's mark and record a room raise it refused (spec `fewer-asks`
+ * §8.2.1), handed to them here so `services/heartbeats` imports no turn-power code.
+ *
+ * @module startup/steps/capability-wiring/heartbeat-turn-marks
+ */
+import {
+  recordMarkRefused,
+  turnReadOutsideWords,
+} from '../../../services/core/turn-power/outsider-turn.js';
+import type { MarkedRaisePort } from '../../../services/heartbeats/raises/marked-room-raises.js';
+
+/** The mark reader and refusal record the heartbeats wiring takes. */
+export const heartbeatTurnMarks: Pick<MarkedRaisePort, 'readOutsideWords' | 'refused'> = {
+  readOutsideWords: turnReadOutsideWords,
+  refused: (turn) => recordMarkRefused(turn, 'heartbeat.end_beat', 'room-raise', 'refused'),
+};

@@ -70,7 +70,8 @@ export interface PendingRequest {
   /** Check a `result` body against the request's answer: the body, or `null`. */
   parse: (body: unknown) => unknown;
   resolve: (result: { ok: true; body: unknown } | { ok: false; error: RelayError }) => void;
-  timer: ReturnType<typeof setTimeout>;
+  /** Its timeout; none for a request that waits for its answer or the end (`kit.call`). */
+  timer: ReturnType<typeof setTimeout> | undefined;
 }
 
 /** One open stream, a chat's or a read's. */

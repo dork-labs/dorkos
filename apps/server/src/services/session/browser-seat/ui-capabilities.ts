@@ -1,6 +1,11 @@
 /**
- * The `ui` capability domain — an agent's typed hand on the window it is
- * talking through (spec `canvas-agent-seat` §5, ADR `260912-025252`).
+ * The browser seat's tools — an agent's typed hand on the window it is
+ * talking through (spec `canvas-agent-seat` §5, ADR `260912-025252`). They are
+ * home-only computer tools kit tools (spec `computer-side-starts-alone` §5.9,
+ * the lead's ruling): declared with the kit's types, run on the home only and
+ * never through a kit runner until W15. The home lists them as the `ui` domain
+ * (`core/self-description/dorkos-registry.ts`), beside the canvas doc-channel
+ * capabilities, which are space-side and have a domain of their own there.
  *
  * | Capability                | Tool                   | Tier      | What it is |
  * | ------------------------- | ---------------------- | --------- | ---------- |
@@ -59,15 +64,14 @@
  * @module server/services/session/browser-seat/ui-capabilities
  */
 import { z } from 'zod';
-import { createDocChannelDownstreamCapabilities } from '../../canvas/doc-channel/downstream/capabilities.js';
-import { createDocChannelGrantCapabilities } from '../../canvas/doc-channel/grant-capabilities.js';
 import { CONTROL_UI_DESCRIPTION, CONTROL_UI_INPUT } from './ui-tool-contract.js';
 import {
-  CapabilityImageResult,
-  defineCapability,
-  type CapabilityDomain,
-  type CapabilityHandlerContext,
-} from '../../core/capabilities/index.js';
+  defineKitHomeTool,
+  KitImageResult,
+  type KitCallContext,
+  type KitHomeExtras,
+  type KitHomeToolDefinition,
+} from '../../core/capability-kit/capability-kit.js';
 import { devtoolsCaptureStore } from '../devtools-capture-store.js';
 import {
   READ_CONSOLE_DESCRIPTION,
@@ -139,15 +143,17 @@ const GET_UI_STATE_DESCRIPTION =
  * card there (DOR-625). Reading its principal as the loopback surface would
  * refuse an action the person was just asked about and approved.
  *
- * @param context - What the registry handed the handler.
+ * @param context - Who is calling, as the home vouched for it.
+ * @param home - The home's live facts of this call (its server principal).
  * @returns The caller, as the `ui` handlers see it.
  */
-function callerOf(context: CapabilityHandlerContext): UiCallerContext {
-  const claims = context.serverPrincipal?.claims;
+function callerOf(context: KitCallContext, home: KitHomeExtras): UiCallerContext {
+  const claims = home.serverPrincipal?.claims;
+  const cwd = context.callerFacts.cwd;
   return {
     ...(context.sessionId !== undefined ? { sessionId: context.sessionId } : {}),
-    ...(context.cwd !== undefined ? { cwd: context.cwd } : {}),
-    ...(context.serverPrincipal ? { principal: context.serverPrincipal } : {}),
+    ...(cwd !== undefined ? { cwd } : {}),
+    ...(home.serverPrincipal ? { principal: home.serverPrincipal } : {}),
     ...(claims?.kind === 'runtime' && claims.runtime !== 'claude-code'
       ? { fromRuntimeSurface: true }
       : {}),
@@ -177,14 +183,15 @@ function seatFor(sessionId: string): BrowserSeatHandlers {
  * Build the two recording handlers for one call, bound to the session that made
  * it and to the directory the file will land in.
  *
- * @param context - What the registry handed the handler.
+ * @param context - Who is calling.
  * @param sessionId - The calling session.
  * @returns The handlers, bound to that session's windows.
  */
-function recorderFor(context: CapabilityHandlerContext, sessionId: string): RecordingHandlers {
+function recorderFor(context: KitCallContext, sessionId: string): RecordingHandlers {
+  const cwd = context.callerFacts.cwd;
   return createRecordingHandlers({
     sessionId,
-    ...(context.cwd !== undefined ? { cwd: context.cwd } : {}),
+    ...(cwd !== undefined ? { cwd } : {}),
     store: devtoolsCaptureStore,
     emit: (event) => emitToSession(sessionId, event),
   });
@@ -198,18 +205,18 @@ function recorderFor(context: CapabilityHandlerContext, sessionId: string): Reco
  * it beside its JSON, so the MCP adapters emit an image block the model can
  * actually look at rather than base64 buried in a string.
  *
- * @param context - What the registry handed the handler.
+ * @param context - Who is calling.
  * @param run - The verb, given a seat bound to the calling session.
  * @returns The verb's answer, as plain data or as a picture plus its JSON.
  */
 async function drive(
-  context: CapabilityHandlerContext,
+  context: KitCallContext,
   run: (sessionId: string) => Promise<DrivingAnswer>
 ): Promise<unknown> {
   const sessionId = context.sessionId;
   if (sessionId === undefined) return SESSIONLESS_DRIVING_ANSWER;
   const answer = await run(sessionId);
-  if (answer.image) return new CapabilityImageResult(answer.image, answer.payload);
+  if (answer.image) return new KitImageResult(answer.image, answer.payload);
   return answer.payload;
 }
 
@@ -230,8 +237,8 @@ const SESSIONLESS_DRIVING_ANSWER: Record<string, unknown> = {
 registerUiPreGateChecks();
 
 /**
- * The `ui` domain: what an agent can see and do in the window it is answering
- * in.
+ * The browser seat's tools: what an agent can see and do in the window it is
+ * answering in, as home-only kit tools.
  *
  * Unconditional, like `memory`: there is no service handle to switch off. The
  * canvas service and the room service are resolved per call — the rooms
@@ -239,241 +246,237 @@ registerUiPreGateChecks();
  * otherwise capture nothing — and their absence degrades to a sentence rather
  * than a stack trace.
  */
-export const uiDomain: CapabilityDomain = {
-  name: 'ui',
-  assertDeps: () => undefined,
-  capabilities: [
-    ...createDocChannelGrantCapabilities(),
-    ...createDocChannelDownstreamCapabilities(),
-    defineCapability({
-      id: 'ui.control',
-      title: 'Drive the DorkOS app',
-      description: CONTROL_UI_DESCRIPTION,
-      tier: 'act',
-      area: null,
-      areaNote: "the agent's own window seat",
-      input: z.object(CONTROL_UI_INPUT),
-      output: z.unknown(),
-      surfaces: { mcp: { toolName: 'control_ui', servers: ['in-session'] } },
-      invoke: (_deps, input, context) => controlUi(input, callerOf(context)),
-    }),
-    defineCapability({
-      id: 'ui.state',
-      title: "Read the app's state",
-      description: GET_UI_STATE_DESCRIPTION,
-      tier: 'observe',
-      area: null,
-      areaNote: "the agent's own window seat",
-      input: z.object({}),
-      output: z.unknown(),
-      surfaces: {
-        mcp: {
-          toolName: 'get_ui_state',
-          servers: ['in-session'],
-          annotations: { idempotentHint: true },
-        },
+export const browserSeatKitTools: readonly KitHomeToolDefinition[] = [
+  defineKitHomeTool({
+    id: 'ui.control',
+    title: 'Drive the DorkOS app',
+    description: CONTROL_UI_DESCRIPTION,
+    tier: 'act',
+    area: null,
+    areaNote: "the agent's own window seat",
+    input: z.object(CONTROL_UI_INPUT),
+    output: z.unknown(),
+    surfaces: { mcp: { toolName: 'control_ui', servers: ['in-session'] } },
+    run: (_deps, input, context, home) => controlUi(input, callerOf(context, home)),
+  }),
+  defineKitHomeTool({
+    id: 'ui.state',
+    title: "Read the app's state",
+    description: GET_UI_STATE_DESCRIPTION,
+    tier: 'observe',
+    area: null,
+    areaNote: "the agent's own window seat",
+    input: z.object({}),
+    output: z.unknown(),
+    surfaces: {
+      mcp: {
+        toolName: 'get_ui_state',
+        servers: ['in-session'],
+        annotations: { idempotentHint: true },
       },
-      invoke: (_deps, _input, context) => getUiState(callerOf(context)),
-    }),
-    defineCapability({
-      id: 'ui.read_canvas_document',
-      title: 'Read a document on your canvas',
-      description:
-        'Read one document off the canvas of the window you are talking through — the chart you ' +
-        'drew last turn, the file somebody opened, the page in the browser tab. ' +
-        'It takes a document id, which the tool that reports the window’s state lists for every ' +
-        'document that is open. ' +
-        'A document backed by a file is read off DISK, so you get what the file holds NOW rather ' +
-        'than what it held when the tab was opened. ' +
-        'Reading the canvas notifies nobody and starts no turn.',
-      tier: 'observe',
-      area: null,
-      areaNote: "the agent's own window seat",
-      input: z.object({
-        documentId: z
-          .string()
-          .min(1)
-          .describe(
-            'A document id from get_ui_state. Reads what is on your own canvas — the one in the ' +
-              'window you are talking through.'
-          ),
-      }),
-      output: z.unknown(),
-      surfaces: {
-        mcp: {
-          // **In-session only, and that is a security property rather than a
-          // configuration.** There is no session argument to pass, so there is
-          // no way to name a canvas that is not your own — and the external
-          // `/mcp` surface, which carries no session at all, never sees the
-          // verb.
-          toolName: 'read_canvas_document',
-          servers: ['in-session'],
-          annotations: { idempotentHint: true },
-        },
-      },
-      invoke: (_deps, input, context) => readSessionCanvasDocument(input.documentId, context),
-    }),
-    defineCapability({
-      id: 'ui.read_console',
-      title: "Read the preview's console log",
-      description: READ_CONSOLE_DESCRIPTION,
-      tier: 'observe',
-      area: null,
-      areaNote: "the agent's own window seat",
-      input: z.object(READ_CONSOLE_INPUT),
-      output: z.unknown(),
-      surfaces: {
-        mcp: {
-          toolName: 'browser_read_console',
-          servers: ['in-session'],
-          annotations: { idempotentHint: true },
-        },
-      },
-      invoke: (_deps, input, context) =>
-        readConsole(input as ReadConsoleInput, context.sessionId, devtoolsCaptureStore),
-    }),
-    defineCapability({
-      id: 'ui.read_network',
-      title: "Read the preview's network log",
-      description: READ_NETWORK_DESCRIPTION,
-      tier: 'observe',
-      area: null,
-      areaNote: "the agent's own window seat",
-      input: z.object(READ_NETWORK_INPUT),
-      output: z.unknown(),
-      surfaces: {
-        mcp: {
-          toolName: 'browser_read_network',
-          servers: ['in-session'],
-          annotations: { idempotentHint: true },
-        },
-      },
-      invoke: (_deps, input, context) =>
-        readNetwork(input as ReadNetworkInput, context.sessionId, devtoolsCaptureStore),
-    }),
-    defineCapability({
-      id: 'ui.screenshot',
-      title: 'Take a screenshot of the preview',
-      description: SCREENSHOT_DESCRIPTION,
-      tier: 'act',
-      area: null,
-      areaNote: "the agent's own window seat",
-      input: z.object({}),
-      output: z.unknown(),
-      surfaces: { mcp: { toolName: 'browser_screenshot', servers: ['in-session'] } },
-      invoke: (_deps, _input, context) => takeScreenshot(context.sessionId, devtoolsCaptureStore),
-    }),
-    defineCapability({
-      id: 'ui.click',
-      title: 'Click something in the preview',
-      description: CLICK_DESCRIPTION,
-      tier: 'act',
-      area: null,
-      areaNote: "the agent's own window seat",
-      input: z.object(CLICK_INPUT),
-      output: z.unknown(),
-      surfaces: { mcp: { toolName: 'browser_click', servers: ['in-session'] } },
-      invoke: (_deps, input, context) =>
-        drive(context, (sessionId) => seatFor(sessionId).click(input as ClickInput)),
-    }),
-    defineCapability({
-      id: 'ui.type',
-      title: 'Type into the preview',
-      description: TYPE_DESCRIPTION,
-      tier: 'act',
-      area: null,
-      areaNote: "the agent's own window seat",
-      input: z.object(TYPE_INPUT),
-      output: z.unknown(),
-      surfaces: { mcp: { toolName: 'browser_type', servers: ['in-session'] } },
-      invoke: (_deps, input, context) =>
-        drive(context, (sessionId) => seatFor(sessionId).type(input as TypeInput)),
-    }),
-    defineCapability({
-      id: 'ui.press',
-      title: 'Press a key in the preview',
-      description: PRESS_DESCRIPTION,
-      tier: 'act',
-      area: null,
-      areaNote: "the agent's own window seat",
-      input: z.object(PRESS_INPUT),
-      output: z.unknown(),
-      surfaces: { mcp: { toolName: 'browser_press', servers: ['in-session'] } },
-      invoke: (_deps, input, context) =>
-        drive(context, (sessionId) => seatFor(sessionId).press(input as PressInput)),
-    }),
-    defineCapability({
-      id: 'ui.scroll',
-      title: 'Scroll the preview',
-      description: SCROLL_DESCRIPTION,
-      tier: 'act',
-      area: null,
-      areaNote: "the agent's own window seat",
-      input: z.object(SCROLL_INPUT),
-      output: z.unknown(),
-      surfaces: { mcp: { toolName: 'browser_scroll', servers: ['in-session'] } },
-      invoke: (_deps, input, context) =>
-        drive(context, (sessionId) => seatFor(sessionId).scroll(input as ScrollInput)),
-    }),
-    defineCapability({
-      id: 'ui.wait_for',
-      title: 'Wait for the preview to catch up',
-      description: WAIT_FOR_DESCRIPTION,
-      tier: 'observe',
-      area: null,
-      areaNote: "the agent's own window seat",
-      input: z.object(WAIT_FOR_INPUT),
-      output: z.unknown(),
-      surfaces: { mcp: { toolName: 'browser_wait_for', servers: ['in-session'] } },
-      invoke: (_deps, input, context) =>
-        drive(context, (sessionId) => seatFor(sessionId).waitFor(input as WaitForInput)),
-    }),
-    defineCapability({
-      id: 'ui.read_page',
-      title: "Read the preview's page outline",
-      description: READ_PAGE_DESCRIPTION,
-      tier: 'observe',
-      area: null,
-      areaNote: "the agent's own window seat",
-      input: z.object(READ_PAGE_INPUT),
-      output: z.unknown(),
-      surfaces: {
-        mcp: {
-          toolName: 'browser_read_page',
-          servers: ['in-session'],
-          annotations: { idempotentHint: true },
-        },
-      },
-      invoke: (_deps, input, context) =>
-        drive(context, (sessionId) => seatFor(sessionId).readPage(input as ReadPageInput)),
-    }),
-    defineCapability({
-      id: 'ui.record_start',
-      title: 'Start recording the preview',
-      description: RECORD_START_DESCRIPTION,
-      tier: 'act',
-      area: null,
-      areaNote: "the agent's own window seat",
-      input: z.object(RECORD_START_INPUT),
-      output: z.unknown(),
-      surfaces: { mcp: { toolName: 'browser_record_start', servers: ['in-session'] } },
-      invoke: (_deps, input, context) =>
-        drive(context, (sessionId) =>
-          recorderFor(context, sessionId).start(input as DocumentInput)
+    },
+    run: (_deps, _input, context, home) => getUiState(callerOf(context, home)),
+  }),
+  defineKitHomeTool({
+    id: 'ui.read_canvas_document',
+    title: 'Read a document on your canvas',
+    description:
+      'Read one document off the canvas of the window you are talking through — the chart you ' +
+      'drew last turn, the file somebody opened, the page in the browser tab. ' +
+      'It takes a document id, which the tool that reports the window’s state lists for every ' +
+      'document that is open. ' +
+      'A document backed by a file is read off DISK, so you get what the file holds NOW rather ' +
+      'than what it held when the tab was opened. ' +
+      'Reading the canvas notifies nobody and starts no turn.',
+    tier: 'observe',
+    area: null,
+    areaNote: "the agent's own window seat",
+    input: z.object({
+      documentId: z
+        .string()
+        .min(1)
+        .describe(
+          'A document id from get_ui_state. Reads what is on your own canvas — the one in the ' +
+            'window you are talking through.'
         ),
     }),
-    defineCapability({
-      id: 'ui.record_stop',
-      title: 'Stop recording the preview',
-      description: RECORD_STOP_DESCRIPTION,
-      tier: 'act',
-      area: null,
-      areaNote: "the agent's own window seat",
-      input: z.object({}),
-      output: z.unknown(),
-      surfaces: { mcp: { toolName: 'browser_record_stop', servers: ['in-session'] } },
-      invoke: (_deps, _input, context) =>
-        drive(context, (sessionId) => recorderFor(context, sessionId).stop()),
-    }),
-  ],
-};
+    output: z.unknown(),
+    surfaces: {
+      mcp: {
+        // **In-session only, and that is a security property rather than a
+        // configuration.** There is no session argument to pass, so there is
+        // no way to name a canvas that is not your own — and the external
+        // `/mcp` surface, which carries no session at all, never sees the
+        // verb.
+        toolName: 'read_canvas_document',
+        servers: ['in-session'],
+        annotations: { idempotentHint: true },
+      },
+    },
+    run: (_deps, input, context) =>
+      readSessionCanvasDocument(input.documentId, {
+        ...(context.sessionId !== undefined ? { sessionId: context.sessionId } : {}),
+        ...(context.callerFacts.cwd !== undefined ? { cwd: context.callerFacts.cwd } : {}),
+      }),
+  }),
+  defineKitHomeTool({
+    id: 'ui.read_console',
+    title: "Read the preview's console log",
+    description: READ_CONSOLE_DESCRIPTION,
+    tier: 'observe',
+    area: null,
+    areaNote: "the agent's own window seat",
+    input: z.object(READ_CONSOLE_INPUT),
+    output: z.unknown(),
+    surfaces: {
+      mcp: {
+        toolName: 'browser_read_console',
+        servers: ['in-session'],
+        annotations: { idempotentHint: true },
+      },
+    },
+    run: (_deps, input, context) =>
+      readConsole(input as ReadConsoleInput, context.sessionId, devtoolsCaptureStore),
+  }),
+  defineKitHomeTool({
+    id: 'ui.read_network',
+    title: "Read the preview's network log",
+    description: READ_NETWORK_DESCRIPTION,
+    tier: 'observe',
+    area: null,
+    areaNote: "the agent's own window seat",
+    input: z.object(READ_NETWORK_INPUT),
+    output: z.unknown(),
+    surfaces: {
+      mcp: {
+        toolName: 'browser_read_network',
+        servers: ['in-session'],
+        annotations: { idempotentHint: true },
+      },
+    },
+    run: (_deps, input, context) =>
+      readNetwork(input as ReadNetworkInput, context.sessionId, devtoolsCaptureStore),
+  }),
+  defineKitHomeTool({
+    id: 'ui.screenshot',
+    title: 'Take a screenshot of the preview',
+    description: SCREENSHOT_DESCRIPTION,
+    tier: 'act',
+    area: null,
+    areaNote: "the agent's own window seat",
+    input: z.object({}),
+    output: z.unknown(),
+    surfaces: { mcp: { toolName: 'browser_screenshot', servers: ['in-session'] } },
+    run: (_deps, _input, context) => takeScreenshot(context.sessionId, devtoolsCaptureStore),
+  }),
+  defineKitHomeTool({
+    id: 'ui.click',
+    title: 'Click something in the preview',
+    description: CLICK_DESCRIPTION,
+    tier: 'act',
+    area: null,
+    areaNote: "the agent's own window seat",
+    input: z.object(CLICK_INPUT),
+    output: z.unknown(),
+    surfaces: { mcp: { toolName: 'browser_click', servers: ['in-session'] } },
+    run: (_deps, input, context) =>
+      drive(context, (sessionId) => seatFor(sessionId).click(input as ClickInput)),
+  }),
+  defineKitHomeTool({
+    id: 'ui.type',
+    title: 'Type into the preview',
+    description: TYPE_DESCRIPTION,
+    tier: 'act',
+    area: null,
+    areaNote: "the agent's own window seat",
+    input: z.object(TYPE_INPUT),
+    output: z.unknown(),
+    surfaces: { mcp: { toolName: 'browser_type', servers: ['in-session'] } },
+    run: (_deps, input, context) =>
+      drive(context, (sessionId) => seatFor(sessionId).type(input as TypeInput)),
+  }),
+  defineKitHomeTool({
+    id: 'ui.press',
+    title: 'Press a key in the preview',
+    description: PRESS_DESCRIPTION,
+    tier: 'act',
+    area: null,
+    areaNote: "the agent's own window seat",
+    input: z.object(PRESS_INPUT),
+    output: z.unknown(),
+    surfaces: { mcp: { toolName: 'browser_press', servers: ['in-session'] } },
+    run: (_deps, input, context) =>
+      drive(context, (sessionId) => seatFor(sessionId).press(input as PressInput)),
+  }),
+  defineKitHomeTool({
+    id: 'ui.scroll',
+    title: 'Scroll the preview',
+    description: SCROLL_DESCRIPTION,
+    tier: 'act',
+    area: null,
+    areaNote: "the agent's own window seat",
+    input: z.object(SCROLL_INPUT),
+    output: z.unknown(),
+    surfaces: { mcp: { toolName: 'browser_scroll', servers: ['in-session'] } },
+    run: (_deps, input, context) =>
+      drive(context, (sessionId) => seatFor(sessionId).scroll(input as ScrollInput)),
+  }),
+  defineKitHomeTool({
+    id: 'ui.wait_for',
+    title: 'Wait for the preview to catch up',
+    description: WAIT_FOR_DESCRIPTION,
+    tier: 'observe',
+    area: null,
+    areaNote: "the agent's own window seat",
+    input: z.object(WAIT_FOR_INPUT),
+    output: z.unknown(),
+    surfaces: { mcp: { toolName: 'browser_wait_for', servers: ['in-session'] } },
+    run: (_deps, input, context) =>
+      drive(context, (sessionId) => seatFor(sessionId).waitFor(input as WaitForInput)),
+  }),
+  defineKitHomeTool({
+    id: 'ui.read_page',
+    title: "Read the preview's page outline",
+    description: READ_PAGE_DESCRIPTION,
+    tier: 'observe',
+    area: null,
+    areaNote: "the agent's own window seat",
+    input: z.object(READ_PAGE_INPUT),
+    output: z.unknown(),
+    surfaces: {
+      mcp: {
+        toolName: 'browser_read_page',
+        servers: ['in-session'],
+        annotations: { idempotentHint: true },
+      },
+    },
+    run: (_deps, input, context) =>
+      drive(context, (sessionId) => seatFor(sessionId).readPage(input as ReadPageInput)),
+  }),
+  defineKitHomeTool({
+    id: 'ui.record_start',
+    title: 'Start recording the preview',
+    description: RECORD_START_DESCRIPTION,
+    tier: 'act',
+    area: null,
+    areaNote: "the agent's own window seat",
+    input: z.object(RECORD_START_INPUT),
+    output: z.unknown(),
+    surfaces: { mcp: { toolName: 'browser_record_start', servers: ['in-session'] } },
+    run: (_deps, input, context) =>
+      drive(context, (sessionId) => recorderFor(context, sessionId).start(input as DocumentInput)),
+  }),
+  defineKitHomeTool({
+    id: 'ui.record_stop',
+    title: 'Stop recording the preview',
+    description: RECORD_STOP_DESCRIPTION,
+    tier: 'act',
+    area: null,
+    areaNote: "the agent's own window seat",
+    input: z.object({}),
+    output: z.unknown(),
+    surfaces: { mcp: { toolName: 'browser_record_stop', servers: ['in-session'] } },
+    run: (_deps, _input, context) =>
+      drive(context, (sessionId) => recorderFor(context, sessionId).stop()),
+  }),
+];

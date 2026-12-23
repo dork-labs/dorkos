@@ -44,7 +44,11 @@ import { PROMPT_KINDS, type PromptDecision, type PromptKindKey } from './prompt-
 import { sessionPath } from '@dorkos/shared/session-link';
 import type { ActivityService } from '../../record/activity/activity-service.js';
 import { turnReadOutsideWords } from '../turn-power/outsider-turn.js';
-import { markNotFrom, noteSameSourceDecline } from '../turn-power/marks-from.js';
+import {
+  markNotFrom,
+  noteSameSourceDecline,
+  recordCarriedWriteBack,
+} from '../turn-power/marks-from.js';
 import type { ConnectorGateFacts } from './connector-gate-facts.js';
 import { writesBackSupported } from './writes-back-toolkits.js';
 import {
@@ -137,6 +141,7 @@ export function shouldAsk<K extends PromptKindKey>(
   // `not-marked` keeps the kind's default with the rest (Security, DOR-4794 Should 1).
   if (why !== 'only-this-app') return { decision: PROMPT_KINDS[kind].default, why };
   recordAllowed(kind, facts as SameSourceWriteFacts);
+  recordCarriedPasses(facts as SameSourceWriteFacts);
   return { decision: 'allow', why };
 }
 
@@ -218,6 +223,29 @@ function isSameSourceKind(kind: string): kind is 'connector.write.marked-same-so
   return kind === 'connector.write.marked-same-source';
 }
 
+/** Every turn the call names: its session, and the runtime principal's turn. */
+function namedTurns(facts: SameSourceWriteFacts): { sessionId: string; agentPath?: string }[] {
+  return [
+    ...(facts.sessionId
+      ? [{ sessionId: facts.sessionId, agentPath: facts.identity?.agentPath }]
+      : []),
+    ...(facts.principalTurn ? [facts.principalTurn] : []),
+  ];
+}
+
+/**
+ * The `write-back-carried` row for each marked turn an allowed write passed on a carried hold
+ * (Security's carried write-back ruling): the hop the owner's exemption was kept across.
+ */
+function recordCarriedPasses(facts: SameSourceWriteFacts): void {
+  const same = facts.sameSource;
+  if (!same) return;
+  for (const turn of namedTurns(facts)) {
+    if (!turnReadOutsideWords(turn.sessionId, turn.agentPath)) continue;
+    recordCarriedWriteBack(turn.sessionId, turn.agentPath, same.connectionId, same.toolkit);
+  }
+}
+
 /** Why a same-source write is allowed, or what keeps it asking. */
 function sameSourceWhy(facts: SameSourceWriteFacts): ShouldAskWhy {
   // A reason an earlier call noted never rides a later card (spec §5.4).
@@ -228,12 +256,7 @@ function sameSourceWhy(facts: SameSourceWriteFacts): ShouldAskWhy {
   // The app list again, whatever the switch fact says: an app whose writes are sends always asks.
   if (!writesBackSupported(same.toolkit)) return 'unsupported-app';
   if (same.writesBackUnasked !== true) return 'switch-off';
-  const turns = [
-    ...(facts.sessionId
-      ? [{ sessionId: facts.sessionId, agentPath: facts.identity?.agentPath }]
-      : []),
-    ...(facts.principalTurn ? [facts.principalTurn] : []),
-  ];
+  const turns = namedTurns(facts);
   if (turns.length === 0) return 'no-verified-turn';
   if (!turns.some((turn) => turnReadOutsideWords(turn.sessionId, turn.agentPath))) {
     return 'not-marked';
