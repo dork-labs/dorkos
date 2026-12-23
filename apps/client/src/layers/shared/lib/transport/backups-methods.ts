@@ -16,8 +16,9 @@ export function createBackupsMethods(
   const api = createTransportApiClient(baseUrl);
   const moveApi = createTransportApiClient(baseUrl, MOVE_TIMEOUT_MS);
   return {
-    listBackups(): Promise<BackupCopiesResponse> {
-      return api.call('config.list_backups', {});
+    async listBackups(): Promise<BackupCopiesResponse> {
+      // An observe read behind the person bar: it never answers `202 approval_required`.
+      return (await api.call('config.list_backups', {})) as BackupCopiesResponse;
     },
     async removeBackup(name: string): Promise<void> {
       await api.call('config.deleteBackups', { path: { name } });

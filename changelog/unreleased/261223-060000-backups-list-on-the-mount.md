@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(api): a capability can require a person at this computer in its own words; the backups list moves onto the mount (DOR-4978)'
+  - "fix(client): the backups list reads the mount's answer as its own shape (DOR-4978)"
 ---
 
 ### Changed
