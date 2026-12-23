@@ -40,6 +40,40 @@ function event(
 }
 
 const SITE = { 'repository.full_name': 'acme/site' };
+const MINUTE = 60_000;
+
+/**
+ * Let the watch's first poll, at T0 + 2 minutes, find nothing, so it slows to
+ * a 4-minute pace: the next scheduled read is T0 + 6, and a hint may read from
+ * T0 + 4 (its fastest pace after the last read).
+ */
+async function quietFirstPoll(app: Awaited<ReturnType<typeof boot>>) {
+  vi.setSystemTime(T0 + 2 * MINUTE);
+  await app.tick();
+}
+
+/**
+ * An hour of a stranger's comments on a watched pull request: a comment hint
+ * every 18 seconds (200 in the hour) when `hints` is set, and the scheduled
+ * tick every minute. Returns the GitHub reads the hour cost.
+ */
+async function hourOfComments(events: string[], hints: boolean): Promise<number> {
+  vi.setSystemTime(T0);
+  const gh = github();
+  const app = await boot(gh, wakeStore(), { data: null });
+  await app.call({ pr: 'acme/site#123', events });
+  const start = gh.reads;
+  for (let second = 6; second <= 3_600; second += 6) {
+    await pass(6_000);
+    if (hints && second % 18 === 0) {
+      await app.deliver(
+        event('GITHUB_ISSUE_COMMENT_CREATED_TRIGGER', { ...SITE, 'issue.number': 123 })
+      );
+    }
+    if (second % 60 === 0) await app.tick();
+  }
+  return gh.reads - start;
+}
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -58,6 +92,7 @@ describe('PR Watcher with GitHub events', () => {
     const wakes = wakeStore();
     const app = await boot(gh, wakes, { data: null });
     await app.call({ pr: 'acme/site#123' });
+    await quietFirstPoll(app);
     gh.checks = [{ id: 2, name: 'test', status: 'completed', conclusion: 'failure' }];
 
     const checks = event('GITHUB_CHECK_SUITE_STATUS_CHANGED_TRIGGER', {
@@ -65,12 +100,15 @@ describe('PR Watcher with GitHub events', () => {
       'check_suite.head_sha': 'aaaaaaa1',
     });
     await app.deliver(checks);
-    await pass(5_000);
+    await pass(2 * MINUTE - 1);
+    expect(wakes.api.fire).not.toHaveBeenCalled();
+    await pass(1);
     expect(wakes.api.fire).toHaveBeenCalledTimes(1);
 
+    // The change reset the pace, so the next scheduled read is as soon as a hint could read.
     await app.deliver(checks);
-    await pass(30_000);
-    vi.setSystemTime(T0 + 10 * 60_000);
+    expect(vi.getTimerCount()).toBe(0);
+    vi.setSystemTime(T0 + 10 * MINUTE);
     await app.tick();
 
     expect(wakes.api.fire).toHaveBeenCalledTimes(1);
@@ -84,6 +122,7 @@ describe('PR Watcher with GitHub events', () => {
     const wakes = wakeStore();
     const app = await boot(gh, wakes, { data: null });
     await app.call({ pr: 'acme/site#123' });
+    await quietFirstPoll(app);
     for (let k = 0; k < 40; k++) {
       gh.reviews.push({
         id: 500 + k,
@@ -107,13 +146,13 @@ describe('PR Watcher with GitHub events', () => {
         number: 123,
       })
     );
-    await pass(30_000);
+    await pass(40_000);
 
+    // Every hint waited for the same early poll at T0 + 4, which found the merge.
     const reg = wakes.regs.get('wake-1')!;
     expect(reg.fired.get('merged')).toBe('PR #123 in acme/site was merged by robin-test.');
     expect(reg.state).toBe('fired');
-    // About 80 seconds of events is three or four early polls, two wakes each at most.
-    expect(reg.fired.size - 1).toBeLessThanOrEqual(8);
+    expect(reg.fired.size).toBe(1);
   });
 
   // Purpose: condition 10. A merge the wake store refuses for rate is not counted as
@@ -123,18 +162,19 @@ describe('PR Watcher with GitHub events', () => {
     const wakes = wakeStore();
     const app = await boot(gh, wakes, { data: null });
     await app.call({ pr: 'acme/site#123' });
+    await quietFirstPoll(app);
     const fire = wakes.api.fire.getMockImplementation()!;
     wakes.api.fire.mockImplementationOnce(async () => {
       throw Object.assign(new Error('Too often.'), { code: 'rate_limited' });
     });
     gh.pr = { ...gh.pr, state: 'closed', merged: true, merged_by: { login: 'robin-test' } };
     await app.deliver(event('GITHUB_PULL_REQUEST_EVENT', { ...SITE, 'pull_request.number': 123 }));
-    await pass(5_000);
+    await pass(2 * MINUTE);
     expect(wakes.regs.get('wake-1')!.fired.size).toBe(0);
     expect(wakes.api.fire).toHaveBeenCalledTimes(1);
 
     wakes.api.fire.mockImplementation(fire);
-    vi.setSystemTime(T0 + 5 * 60_000);
+    vi.setSystemTime(T0 + 7 * MINUTE);
     await app.tick();
     expect(wakes.regs.get('wake-1')!.fired.get('merged')).toBe(
       'PR #123 in acme/site was merged by robin-test.'
@@ -168,6 +208,25 @@ describe('PR Watcher with GitHub events', () => {
     expect(gh.reads).toBe(reads);
     expect(wakes.api.list).not.toHaveBeenCalled();
     expect(saved.data).toEqual(before);
+  });
+
+  // Purpose: Security's pace condition (b). A stranger's 200 comments in an hour on a
+  // watch that did not choose comments cost no read beyond the poll's own.
+  it('spends no reads on comment hints for a watch without comments', async () => {
+    const pollAlone = await hourOfComments(['merged', 'review'], false);
+    const withHints = await hourOfComments(['merged', 'review'], true);
+    expect(withHints).toBe(pollAlone);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  // Purpose: Security's pace condition (a). With comments chosen, 200 comment hints in an
+  // hour poll no faster than the poll's fastest pace: at most 30 polls of 4 reads.
+  it('polls at most at the fastest pace however many comment hints come', async () => {
+    const events = ['merged', 'closed', 'checks_failed', 'review', 'comment'];
+    const pollAlone = await hourOfComments(events, false);
+    const withHints = await hourOfComments(events, true);
+    expect(withHints).toBeGreaterThan(pollAlone);
+    expect(withHints).toBeLessThanOrEqual(30 * 4);
   });
 
   // Purpose: condition 12. The manifest names exactly the catalog's five GitHub event

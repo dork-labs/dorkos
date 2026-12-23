@@ -17,7 +17,14 @@ import type {
   ServerExtensionRegister,
   WakesApi,
 } from '@dorkos/extension-api/server';
-import { hintPolls, readEventHint, watchesForHint, type HintPolls } from './event-hint.js';
+import {
+  hintPolls,
+  hintReadAt,
+  paceAllows,
+  readEventHint,
+  watchesForHint,
+  type HintPolls,
+} from './event-hint.js';
 import { connectionReader } from './github-reader.js';
 import {
   WatchReadError,
@@ -78,7 +85,7 @@ const register: ServerExtensionRegister = async (_router, ctx) => {
   });
 
   const hints = hintPolls((ids) =>
-    oneAtATime(() => pollWatches(deps, (_w, _now, id) => ids.includes(id)))
+    oneAtATime(() => pollWatches(deps, (w, now, id) => ids.includes(id) && paceAllows(w, now)))
   );
   const stopEvents =
     typeof connections.onEvent === 'function'
@@ -187,9 +194,11 @@ function refusalWords(code: string | undefined, message: string): string {
 }
 
 /**
- * Security's conditions 9 to 11 on O12: an event names the watches it is about
- * and asks for an early poll of the active ones. It stores nothing, never
- * fires, and resolves at once, so a flood of events cannot fail or pile up.
+ * Security's conditions 9 to 11 on O12: an event names the watches that chose
+ * its kind of change and asks for an early poll of the active ones, at their
+ * fastest pace and no sooner, so a stranger's hints never cost more reads than
+ * the poll could spend on its own. It stores nothing, never fires, and
+ * resolves at once, so a flood of events cannot fail or pile up.
  */
 async function takeHint(
   event: ExtensionConnectionEvent,
@@ -198,10 +207,16 @@ async function takeHint(
   try {
     const hint = readEventHint(event);
     if (!hint) return;
-    const ids = watchesForHint(hint, await deps.store.all());
-    if (ids.length === 0) return;
-    const registrations = await deps.wakes.list({ registrationIds: ids });
-    deps.hints.ask(registrations.filter((r) => r.state === 'active').map((r) => r.id));
+    const watches = await deps.store.all();
+    // A watch whose scheduled poll comes as soon as its pace allows needs no early one.
+    const early = watchesForHint(hint, watches).flatMap((id) => {
+      const at = hintReadAt(watches[id]);
+      return at === null ? [] : [{ id, at }];
+    });
+    if (early.length === 0) return;
+    const registrations = await deps.wakes.list({ registrationIds: early.map((e) => e.id) });
+    const active = new Set(registrations.filter((r) => r.state === 'active').map((r) => r.id));
+    for (const { id, at } of early) if (active.has(id)) deps.hints.ask(id, at);
   } catch (err) {
     // The scheduled poll still finds the change; the event's words stay out of the log.
     console.error('[pr-watcher] Could not read an event:', (err as Error).message);

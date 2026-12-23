@@ -3,12 +3,27 @@
  * file reads which pull request an event is about and which saved watches it
  * names. It never decides what changed; the poll and `watch-core.ts` do, with
  * the same ids as a scheduled poll, so a change seen both ways is one wake.
+ *
+ * Anyone may comment on or review a public pull request, so a stranger sets
+ * how often hints come. A hint therefore only names watches that chose its
+ * kind of change, and never makes a watch read sooner than its fastest pace.
  */
 import type { ExtensionConnectionEvent } from '@dorkos/extension-api/server';
-import type { WatchState } from './watch-core.js';
+import { MIN_INTERVAL_MS, type WatchEvent, type WatchState } from './watch-core.js';
 
-/** What an event says about the pull request it concerns. Any part may be missing. */
+/** The changes each declared GitHub event slug can be about. */
+const SLUG_EVENTS: Readonly<Record<string, readonly WatchEvent[]>> = {
+  GITHUB_PULL_REQUEST_EVENT: ['merged', 'closed'],
+  GITHUB_PULL_REQUEST_STATE_CHANGED_TRIGGER: ['merged', 'closed'],
+  GITHUB_PULL_REQUEST_REVIEW_SUBMITTED_TRIGGER: ['review'],
+  GITHUB_ISSUE_COMMENT_CREATED_TRIGGER: ['comment'],
+  GITHUB_CHECK_SUITE_STATUS_CHANGED_TRIGGER: ['checks_failed', 'checks_passed'],
+};
+
+/** What an event says about the pull request it concerns. Any part but `events` may be missing. */
 export interface EventHint {
+  /** The changes the event can be about; a watch that chose none of them ignores it. */
+  events: readonly WatchEvent[];
   owner?: string;
   repo?: string;
   number?: number;
@@ -43,14 +58,16 @@ function count(value: unknown): number | undefined {
 /**
  * Read the repository, pull request number and head commit from an event's
  * flattened fields, tolerating the shapes GitHub's webhooks and the catalog's
- * triggers use. Returns null for an event from another service.
+ * triggers use. Returns null for an event from another service, or of a type
+ * not declared.
  *
  * @param event - One event `ctx.connections.onEvent` handed over.
  */
 export function readEventHint(event: ExtensionConnectionEvent): EventHint | null {
-  if (event.service !== 'github') return null;
+  const events = SLUG_EVENTS[event.eventType];
+  if (event.service !== 'github' || !events) return null;
   const f = event.fields;
-  const hint: EventHint = {};
+  const hint: EventHint = { events };
   const fullName = text(pick(f, ['repository.full_name', 'repo_full_name', 'full_name']));
   const split = fullName ? /^([^/\s]+)\/([^/\s]+)$/.exec(fullName) : null;
   if (split) {
@@ -83,8 +100,9 @@ export function readEventHint(event: ExtensionConnectionEvent): EventHint | null
 const same = (a: string | undefined, b: string) => a?.toLowerCase() === b.toLowerCase();
 
 /**
- * The ids of the saved watches an event is about. A head commit a watch last
- * saw names it outright; otherwise the repository and number must both match.
+ * The ids of the saved watches an event is about, among those that chose one
+ * of its changes. A head commit a watch last saw names it outright; otherwise
+ * the repository and number must both match.
  * A check suite on a commit no watch has seen yet (a fresh push) names every
  * watch on checks in that repository, since its head moved before a poll did.
  *
@@ -92,7 +110,9 @@ const same = (a: string | undefined, b: string) => a?.toLowerCase() === b.toLowe
  * @param watches - The saved watches, by registration id.
  */
 export function watchesForHint(hint: EventHint, watches: Record<string, WatchState>): string[] {
-  const entries = Object.entries(watches);
+  const entries = Object.entries(watches).filter(([, w]) =>
+    w.events.some((e) => hint.events.includes(e))
+  );
   if (hint.headSha) {
     const bySha = entries.filter(([, w]) => w.headSha !== '' && w.headSha === hint.headSha);
     if (bySha.length > 0) return bySha.map(([id]) => id);
@@ -113,41 +133,66 @@ export function watchesForHint(hint: EventHint, watches: Record<string, WatchSta
 /** Events for one watch within this long of the first become one poll. */
 const GATHER_MS = 5_000;
 
-/** Hints poll one watch at most once in this long; a hint inside it waits for its end. */
-const HINT_GAP_MS = 30_000;
+/**
+ * The earliest a hint may have a watch read: its fastest pace after its last
+ * read. Every poll sets `nextReadAt` to its read time plus `intervalMs`.
+ *
+ * @param state - The saved watch.
+ */
+function paceAllowsAt(state: WatchState): number {
+  return state.nextReadAt - state.intervalMs + MIN_INTERVAL_MS;
+}
 
-/** Early polls asked for by hints, gathered and spaced per watch. */
+/**
+ * When a hint should poll this watch early, or null when its scheduled poll
+ * comes as soon anyway.
+ *
+ * @param state - The saved watch.
+ */
+export function hintReadAt(state: WatchState): number | null {
+  const at = paceAllowsAt(state);
+  return at < state.nextReadAt ? at : null;
+}
+
+/**
+ * Whether an early poll may read this watch now: its fastest pace has passed
+ * since its last read, which a scheduled poll may have made after the hint.
+ *
+ * @param state - The saved watch.
+ * @param now - The current time, epoch ms.
+ */
+export function paceAllows(state: WatchState, now: number): boolean {
+  return now >= paceAllowsAt(state);
+}
+
+/** Early polls asked for by hints, gathered per watch. */
 export interface HintPolls {
-  /** Ask for an early poll of these watches. Returns at once. */
-  ask(ids: readonly string[]): void;
+  /** Ask for an early poll of one watch at `at` (epoch ms) or soon after. Returns at once. */
+  ask(id: string, at: number): void;
   /** Cancel every early poll not yet started. */
   stop(): void;
 }
 
 /**
- * Gather hints into early polls: the first hint for a watch polls it
- * {@link GATHER_MS} later, so a burst is one poll, and never sooner than
- * {@link HINT_GAP_MS} after the last early poll of it. A hint while one is
- * already waiting adds nothing. The scheduled poll keeps running beside it.
+ * Gather hints into early polls: a watch polls at the time asked, and never
+ * sooner than {@link GATHER_MS} after the first hint, so a burst is one poll.
+ * A hint while one is already waiting adds nothing. The scheduled poll keeps
+ * running beside it.
  *
  * @param poll - Polls the given watches now, the same way a scheduled poll does.
  * @param now - The clock, epoch ms.
  */
 export function hintPolls(poll: (ids: string[]) => Promise<void>, now = Date.now): HintPolls {
   const waiting = new Map<string, ReturnType<typeof setTimeout>>();
-  const lastPolled = new Map<string, number>();
   return {
-    ask(ids) {
-      for (const id of ids) {
-        if (waiting.has(id)) continue;
-        const at = Math.max(now() + GATHER_MS, (lastPolled.get(id) ?? -Infinity) + HINT_GAP_MS);
-        const timer = setTimeout(() => {
-          waiting.delete(id);
-          lastPolled.set(id, now());
-          poll([id]).catch((err) => console.error('[pr-watcher] Early poll failed:', err));
-        }, at - now());
-        waiting.set(id, timer);
-      }
+    ask(id, at) {
+      if (waiting.has(id)) return;
+      const delay = Math.max(GATHER_MS, at - now());
+      const timer = setTimeout(() => {
+        waiting.delete(id);
+        poll([id]).catch((err) => console.error('[pr-watcher] Early poll failed:', err));
+      }, delay);
+      waiting.set(id, timer);
     },
     stop() {
       for (const timer of waiting.values()) clearTimeout(timer);

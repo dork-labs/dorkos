@@ -31,8 +31,13 @@ const DEFAULT_EVENTS: readonly WatchEvent[] = ['merged', 'closed', 'checks_faile
 /** The most reads one watch may spend before it stops. */
 const READ_CAP = 2000;
 
-/** The first poll interval, and the one any change resets to. */
-const MIN_INTERVAL_MS = 2 * 60_000;
+/**
+ * The first poll interval, and the one any change resets to: the fastest a
+ * watch ever reads.
+ *
+ * @public The PR Watcher mini app's copy paces its event hints by it.
+ */
+export const MIN_INTERVAL_MS = 2 * 60_000;
 
 /** The slowest a quiet watch polls. */
 const MAX_INTERVAL_MS = 30 * 60_000;
