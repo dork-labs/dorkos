@@ -199,6 +199,8 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'POST /api/sessions/:sessionId/interrupt',
       'DELETE /api/sessions/:sessionId/tasks/:taskId',
       'POST /api/sessions/:sessionId/background-stops',
+      // DOR-3563: a person or the asking agent stops a watch; `lowers-power`, it only takes power away.
+      'DELETE /api/wakes/:registrationId',
       'POST /api/todos',
       'PATCH /api/todos/:id',
       'POST /api/todos/:id/runs',

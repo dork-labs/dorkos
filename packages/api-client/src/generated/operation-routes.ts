@@ -784,6 +784,8 @@ export const OPERATION_ROUTES = {
   "tunnel.open_tunnel": { method: "PUT", path: "/tunnel" },
   "uploads.create": { method: "POST", path: "/uploads" },
   "uploads.get": { method: "GET", path: "/uploads/{filename}" },
+  "wakes.cancel": { method: "DELETE", path: "/wakes/{registrationId}" },
+  "wakes.list": { method: "GET", path: "/wakes" },
   "work-claims.create_program_claim": { method: "POST", path: "/program-claims" },
   "work-claims.delete_program_claim": { method: "DELETE", path: "/program-claims" },
   "work-claims.list_program_claims": { method: "GET", path: "/program-claims" },

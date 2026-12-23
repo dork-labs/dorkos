@@ -22,6 +22,28 @@ describe('promptSourceReader', () => {
     expect(read('Send the report please')).toBeNull();
   });
 
+  it('names a watcher wake only where its nonce matches a fire of this chat', () => {
+    const wake = [
+      'This is a wake from a watcher app, not typed by the person.',
+      '--- BEGIN UNTRUSTED WATCHER WAKE 0a1b2c3d ---',
+      'PR #123 in acme/site was merged.',
+      '--- END UNTRUSTED WATCHER WAKE 0a1b2c3d ---',
+    ].join('\n');
+    const look = vi.fn(
+      (_ids: readonly string[], nonces: readonly string[]) =>
+        new Map(nonces.filter((n) => n === '0a1b2c3d').map((n) => [n, 'PR Watcher']))
+    );
+    expect(promptSourceReader(['s1'], () => [], look)(wake)).toEqual({
+      kind: 'wake',
+      label: 'PR Watcher',
+    });
+    // Typed text shaped like a wake, with a nonce no fire carries, stays the person's.
+    expect(
+      promptSourceReader(['s1'], () => [], look)(wake.replaceAll('0a1b2c3d', 'ffffffff'))
+    ).toBeNull();
+    expect(look).toHaveBeenCalledWith(['s1'], ['0a1b2c3d']);
+  });
+
   it('reads the schedules once for a whole history', () => {
     const look = vi.fn(() => []);
     const read = promptSourceReader(['s1'], look);
