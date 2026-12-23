@@ -103,4 +103,11 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'page.view_token': 'account-owner',
   // The owner at the front door, in the hand route's own bars: withdrawing remote access (DOR-4978).
   'remote-access.withdraw': 'front-door',
+  // The person's Claude sign-in list (DOR-4978).
+  'runtimes.claude_signins': 'account-owner',
+  'runtimes.add_never_use_organization': 'account-owner',
+  'runtimes.remove_never_use_organization': 'account-owner',
+  'runtimes.add_never_use_folder': 'account-owner',
+  'runtimes.remove_never_use_folder': 'account-owner',
+  'runtimes.confirm_signin': 'account-owner',
 };

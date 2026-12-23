@@ -379,6 +379,15 @@ export function conformanceSampleInputs(
     'connectors.disconnect_impact': { connectionId: 'conformance-connection' },
     'connectors.set_spending_limit': { limit: '40000000' },
     'connectors.set_spending_price': { toolkit: 'github', price: '300000' },
+    // The person's Claude sign-in list (DOR-4978), behind the account-owner bar.
+    'runtimes.add_never_use_organization': {
+      orgId: '22222222-2222-4222-8222-222222222222',
+      label: 'Conformance',
+    },
+    'runtimes.remove_never_use_organization': { id: '22222222-2222-4222-8222-222222222222' },
+    'runtimes.add_never_use_folder': { accountId: 'conformance-account' },
+    'runtimes.remove_never_use_folder': { id: 'conformance-account' },
+    'runtimes.confirm_signin': { id: 'conformance-account' },
     'connectors.rename_connection': { connectionId: 'conformance-connection', label: 'Work' },
     'connectors.remove_connection': { connectionId: 'conformance-connection' },
     'connectors.get_sign_in': { flowId: 'conformance-flow' },
