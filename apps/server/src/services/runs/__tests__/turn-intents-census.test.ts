@@ -31,8 +31,6 @@ const SKIPPED = /(^|\/)(__tests__|services\/runtimes)\/|\.(test|spec)\.ts$/u;
  * `commandIntent` on the start request are W9's to add (spec §17.1 items 1 and 4).
  */
 const TO_MOVE: Record<string, number> = {
-  'services/mesh/pause/hold-paused-turns.ts': 3, // the sendMessage/executeCommandIntent wrapper
-  'services/core/runtime-seam/report-empty-turns.ts': 1, // the wrapper W9 unwraps
   // The web Stop's and a linked Mac's approval's runtime fallbacks, before
   // start-up wires the port's stop and answer in.
   'services/core/session-relay/live-deps.ts': 2,
@@ -75,6 +73,12 @@ const COMPUTER_SIDE: Record<string, number> = {
   // it is the runtime, as every caller on this computer holds it, answering a
   // Stop for a send still waiting on its tools. It calls no runtime around a port.
   'services/core/runtime-seam/wait-for-turn-tools.ts': 1,
+  // Two more decorators at that seam, each the runtime as this computer holds it,
+  // and neither wraps a forwarding runtime (W9 part 2): the pause hold's
+  // `executeCommandIntent`, and the empty-turn report noting a stop on its way in.
+  // A pause's own stops go through the port (`stopChatTurn`, in `agent-pause.ts`).
+  'services/mesh/pause/hold-paused-turns.ts': 1,
+  'services/core/runtime-seam/report-empty-turns.ts': 1,
 };
 
 /** Every non-test server file, relative to `src`. */

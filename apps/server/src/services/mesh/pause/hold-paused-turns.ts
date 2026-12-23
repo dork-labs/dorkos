@@ -26,7 +26,8 @@
  *   It is stopped as it opens, and its session ended, so it cannot reopen.
  *
  * A turn that runs is remembered until it ends, so a pause that lands mid-turn
- * can stop it. A pause that lands while the turn is still launching, before
+ * can stop it, through the turn port (`stopChatTurn`), or at this runtime for
+ * a turn the port did not start. A pause that lands while the turn is still launching, before
  * the runtime holds anything to interrupt, is caught at the turn's next event.
  * Which agent a turn belongs to is read from its options, else from the folder
  * its runtime stored for the session.
@@ -42,6 +43,7 @@ import type {
 } from '@dorkos/shared/agent-runtime';
 import type { RuntimeCommandIntentId } from '@dorkos/shared/command-intents';
 import type { StreamEvent } from '@dorkos/shared/types';
+import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
 import {
   AgentPausedError,
   agentPause,
@@ -148,7 +150,7 @@ function holdOrRun(
   const turn: LiveTurn = {
     sessionId,
     opts: withStoredCwd(runtime, sessionId, opts),
-    interrupt: () => runtime.interruptQuery(sessionId),
+    interrupt: runtime,
   };
   const forget = pauses.trackTurn(turn);
   return tracked(runtime, pauses, turn, run(), forget);
@@ -179,7 +181,7 @@ async function* holdRuntimeTurn(
   const turn: LiveTurn = {
     sessionId,
     opts: withStoredCwd(runtime, sessionId, undefined),
-    interrupt: () => runtime.interruptQuery(sessionId),
+    interrupt: runtime,
   };
   const forget = pauses.trackTurn(turn);
   try {
@@ -205,12 +207,15 @@ export function isSessionPaused(runtime: AgentRuntime, sessionId: string): boole
 
 /**
  * Wrap a runtime so no turn starts for a paused agent, and every running turn
- * can be stopped by a pause.
+ * can be stopped by a pause. A forwarding runtime is left as it is: it runs no
+ * turn here, so a pause reaches its chats' turns through the turn port, on the
+ * computer that runs them (spec `space-computer-contract` §6.2).
  *
  * @param runtime - The runtime to wrap.
- * @returns A proxy over the runtime.
+ * @returns A proxy over the runtime, or a forwarding runtime unwrapped.
  */
 export function holdPausedAgents(runtime: AgentRuntime): AgentRuntime {
+  if (runtime.type.startsWith(FORWARDING_RUNTIME_PREFIX)) return runtime;
   return new Proxy(runtime, {
     get(target, prop) {
       if (prop === 'sendMessage') {

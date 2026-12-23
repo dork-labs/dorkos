@@ -104,8 +104,8 @@ export interface LiveTurn {
   sessionId: string;
   /** The turn's options, read only when a pause asks whose turn it is. */
   opts: TurnAgentOpts;
-  /** End it. Answers the runtime's receipt; only an acknowledged stop counts. */
-  interrupt: () => Promise<{ outcome: string }>;
+  /** Ends a turn the port did not start (`stopChatTurn`): its runtime, or its own stop. */
+  interrupt: Pick<AgentRuntime, 'interruptQuery'> | (() => Promise<{ outcome: string }>);
   /**
    * Set by a pause whatever the runtime answered. A turn still launching (its
    * runtime awaiting a sign-in or a settings read) answers `not-running`, so
