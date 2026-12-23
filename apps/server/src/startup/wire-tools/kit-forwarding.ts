@@ -10,7 +10,10 @@
  * No home path crosses (Security S8): the home's in-process caller facts name
  * the agent's folder and the chat's folder on the home, and neither is sent.
  * The wire facts say only whether the home vouches for the agent as live; the
- * computer reads the agent's folder from its own placement.
+ * computer reads the agent's folder from its own placement. That is why
+ * `get_session_count` and `accounts_probe` are not forwarded: they read a
+ * folder the home resolved (a chat's folder, an account's folder), so they
+ * stay home-run until the computer resolves the folder from its own placement.
  *
  * @module startup/wire-tools/kit-forwarding
  */

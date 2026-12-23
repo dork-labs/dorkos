@@ -24,7 +24,8 @@ import { readConfigFile } from '../../../../core/usage/account-usage-reconcile.j
 import { defaultAccountFolder } from '../../../../core/usage/runtime-accounts.js';
 import { createCoreToolReach } from '../../../../../startup/agent-tool-reach/core-tool-reach.js';
 import { mapSdkUsageWindows } from '../../sdk/subscription-usage.js';
-import { probeAccount, resetAccountProbeState } from '../account-probe.js';
+import { logger } from '../../../../../lib/logger.js';
+import { probeAccount, readAccountProbe, resetAccountProbeState } from '../account-probe.js';
 
 let root: string;
 let workPath: string;
@@ -114,7 +115,7 @@ describe('accounts_probe through the kit runner', () => {
     )) as { probe: string; account: { windows: { key: string; usedPct: number }[] } };
 
     expect(call).toHaveBeenCalledTimes(1);
-    expect(call.mock.calls[0]?.[1]).toEqual({ root: workPath });
+    expect(call.mock.calls[0]?.[1]).toEqual({ root: workPath, accountId: 'work' });
     expect(computerRead).toHaveBeenCalledWith(workPath);
     expect(record).toHaveBeenCalledTimes(1);
     expect(answer.probe).toBe('ok');
@@ -122,5 +123,25 @@ describe('accounts_probe through the kit runner', () => {
     expect(store.list('claude-code').find((u) => u.accountId === 'work')?.subscriptionType).toBe(
       'max'
     );
+  });
+  it('logs a failed read by the account id, never by its folder', async () => {
+    const debug = vi.spyOn(logger, 'debug').mockImplementation(() => undefined);
+    const reading = await readAccountProbe(
+      workPath,
+      {
+        isAccountRoot: () => true,
+        binaryPath: undefined,
+        dorkHome: path.join(root, 'dork'),
+        queryFactory: () => {
+          throw new Error('The CLI did not start.');
+        },
+      },
+      'work'
+    );
+    expect(reading).toMatchObject({ probe: 'failed' });
+    const logged = debug.mock.calls.find(([text]) => String(text).includes('[account-probe]'));
+    expect(logged?.[1]).toMatchObject({ accountId: 'work' });
+    expect(JSON.stringify(logged)).not.toContain(workPath);
+    debug.mockRestore();
   });
 });

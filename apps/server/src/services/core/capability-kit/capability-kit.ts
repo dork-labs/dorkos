@@ -9,7 +9,9 @@
 export {
   defineKitTool,
   type KitDeps,
+  type KitRefusalWithPayload,
   type KitRunner,
+  type KitRunnerOutcome,
   type KitToolDefinition,
   type KitToolResult,
 } from './kit-tool.js';

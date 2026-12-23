@@ -105,6 +105,23 @@ export function defineKitTool<In extends z.ZodType, Out extends z.ZodType>(
 }
 
 /**
+ * A kit refusal from this process's own runner: the wire's failed outcome,
+ * plus the handler's payload as it was thrown. `message` is that payload as
+ * JSON text, whole. Only the wire's edge (the kit server) cuts it to the
+ * wire's bound and drops the payload.
+ */
+export type KitRefusalWithPayload = Extract<KitOutcome, { ok: false }> & {
+  /** What the handler threw with `KitToolError`, untouched. */
+  readonly payload: unknown;
+};
+
+/**
+ * What a kit runner answers: the wire's outcome, or, in process, a refusal
+ * that still holds its payload ({@link KitRefusalWithPayload}).
+ */
+export type KitRunnerOutcome = KitOutcome | KitRefusalWithPayload;
+
+/**
  * The port the home calls kit tools through. On a Mac it is a function call
  * into this process's computer side; to an agent computer it becomes a reverse
  * `tools.call` with the same shapes (spec I7). Everything in and out is plain
@@ -131,5 +148,5 @@ export interface KitRunner {
     input: unknown,
     context: KitCallContext,
     signal?: AbortSignal
-  ): Promise<KitOutcome>;
+  ): Promise<KitRunnerOutcome>;
 }

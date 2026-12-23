@@ -71,7 +71,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/core/usage/account-eligibility\.ts$
 ^apps/server/src/services/runtimes/claude-code/credits-root\.ts$
 ^apps/server/src/services/runtimes/claude-code/claude-config-dir\.ts$
-^apps/server/src/services/runtimes/claude-code/accounts/account-login-metadata\.ts$
+^apps/server/src/services/runtimes/claude-code/accounts/(account-login-metadata|account-probe|account-probe-kit-tool)\.ts$
 ^apps/server/src/services/health/account-signin-policy\.ts$
 ^packages/shared/src/turn-account\.ts$
 ^apps/server/src/startup/turn-account-facts\.ts$

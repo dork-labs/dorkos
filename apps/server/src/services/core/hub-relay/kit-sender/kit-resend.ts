@@ -8,7 +8,7 @@
  * sent again to the same boot joins the run or gets the stored outcome. A boot
  * that has started since then has none of that memory: whether the tool ran is
  * not known, so the call is answered `call_interrupted` and never sent again
- * (fail closed). The home's sender (slice 2) calls this on every reconnect.
+ * (fail closed). The home's sender calls this on every reconnect.
  *
  * @module services/core/hub-relay/kit-sender/kit-resend
  */

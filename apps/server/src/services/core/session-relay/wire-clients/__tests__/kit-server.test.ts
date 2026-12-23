@@ -14,6 +14,7 @@ import { SESSION_RELAY_FEATURES } from '@dorkos/shared/session-relay';
 import { AGENT_COMPUTER_MAX_TOOL_OUTPUT_BYTES } from '@dorkos/shared/session-relay-agent-computer';
 import {
   KIT_ANSWER_TOO_LARGE,
+  KIT_INVALID_ANSWER,
   KitCallAnswerSchema,
   type KitCallAnswer,
   type KitCallRequest,
@@ -143,6 +144,75 @@ describe('kit.call on the computer', () => {
       const body = (frames[0] as { body: unknown }).body;
       expect(KitCallAnswerSchema.parse(JSON.parse(JSON.stringify(body)))).toEqual(sent);
     }
+  });
+
+  it('answers a small malformed answer invalid_answer, never kit_answer_too_large (O6)', async () => {
+    const malformed = { ok: true, output: 'x', extra: 1 } as unknown as KitCallAnswer;
+    const kit = new KitServer({ runs: () => true, call: async () => malformed }, toolIdOf, placed);
+    await expect(kit.outcomeOf(CALL)).resolves.toEqual(KIT_INVALID_ANSWER);
+  });
+
+  it('cuts a refusal to 1,000 characters at the wire, and drops its in-process payload', async () => {
+    const payload = { code: 'TOO_MANY', error: 'y'.repeat(2_000) };
+    const kit = new KitServer(
+      {
+        runs: () => true,
+        call: async () => ({
+          ok: false,
+          code: 'TOO_MANY',
+          message: JSON.stringify(payload),
+          payload,
+        }),
+      },
+      toolIdOf,
+      placed
+    );
+    const answer = await kit.outcomeOf(CALL);
+    expect(answer).toEqual({
+      ok: false,
+      code: 'TOO_MANY',
+      message: JSON.stringify(payload).slice(0, 1_000),
+    });
+  });
+
+  it('refuses a callId sent again for another agent, chat or tool, and never hands it that outcome', async () => {
+    const gate = gatedRunner();
+    const kit = new KitServer(gate.runner, toolIdOf, placed);
+    const original = kit.outcomeOf(CALL);
+    for (const other of [
+      { agentId: '01KJXYKJYW4N8QGQ5W4GB6YA02' },
+      { sessionId: '6f0c1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b' },
+      { tool: 'compact_my_session' },
+    ]) {
+      await expect(kit.outcomeOf({ ...CALL, ...other })).resolves.toMatchObject({
+        ok: false,
+        code: 'invalid_input',
+      });
+    }
+    await settle();
+    gate.finishers[0]!(ANSWER);
+    await expect(original).resolves.toEqual(ANSWER);
+    expect(gate.runs()).toBe(1);
+  });
+
+  it('forgets a cancelled call that never finishes, a bounded time after its cancel', async () => {
+    const gate = gatedRunner();
+    let now = 1_000;
+    const kit = new KitServer(gate.runner, toolIdOf, placed, { now: () => now });
+    const { link, call } = connect(kit);
+    call('r1');
+    await settle();
+    link.read(JSON.stringify({ type: 'cancel', id: 'r1' }));
+    // Inside the bound a repeat still joins the stuck run.
+    now += KIT_OUTCOME_KEEP_MS - 1;
+    void kit.outcomeOf(CALL);
+    await settle();
+    expect(gate.runs()).toBe(1);
+    // Past it the entry is gone: the same callId is a new call.
+    now += 1;
+    void kit.outcomeOf(CALL);
+    await settle();
+    expect(gate.runs()).toBe(2);
   });
 
   it('refuses a kit.call that was not agreed, or with no kit here, and keeps the connection', () => {

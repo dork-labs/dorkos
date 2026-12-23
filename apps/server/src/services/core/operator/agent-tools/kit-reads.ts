@@ -5,6 +5,11 @@
  * through the bag's kit runner. A call from the external `/mcp` server stays
  * home-only, and a bag with no runner reads in this process as before.
  *
+ * Both stay home-run: the bag's runner is the home's own, and neither is sent
+ * to an agent computer as `kit.call` (`kit-wiring.ts`), since the folder is
+ * the home's. That holds until the computer resolves the folder from its own
+ * placement.
+ *
  * @module services/core/operator/agent-tools/kit-reads
  */
 import {
@@ -24,7 +29,7 @@ export interface KitReads {
   /** Count the chats in a resolved folder. */
   countChats?(cwd: string): Promise<ChatCountReading>;
   /** Read the account at a resolved folder, writing nothing. */
-  readAccountProbe?(root: string): Promise<AccountProbeReading>;
+  readAccountProbe?(root: string, accountId: string): Promise<AccountProbeReading>;
 }
 
 /**
@@ -73,6 +78,8 @@ export function kitReadsOf(deps: CapabilityDeps, context: CapabilityHandlerConte
   const probe = read(KIT_READ_IDS.accountProbe, AccountProbeReadingSchema);
   return {
     ...(count ? { countChats: (cwd: string) => count({ cwd }) } : {}),
-    ...(probe ? { readAccountProbe: (root: string) => probe({ root }) } : {}),
+    ...(probe
+      ? { readAccountProbe: (root: string, accountId: string) => probe({ root, accountId }) }
+      : {}),
   };
 }

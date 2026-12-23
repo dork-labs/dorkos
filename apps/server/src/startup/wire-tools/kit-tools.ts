@@ -7,7 +7,10 @@
  *
  * Only the computer-side kit tools count (C15's `isKitTool`,
  * `startup/steps/capability-wiring/kit-wiring.ts`); a home-only kit tool runs
- * on the home and is listed as any other. A `tools.call` that names a kit tool
+ * on the home and is listed as any other. So do `get_session_count` and
+ * `accounts_probe`: they stay home-run, listed to every computer and answered
+ * on the home as before, until the computer resolves the folder they read
+ * from its own placement. A `tools.call` that names a kit tool
  * is gated on the home and then sent to the computer as `kit.call`
  * (`kit-forwarding.ts`). A computer that did not agree `kit.call` and calls a
  * kit tool by name anyway is refused `needs_update`: the tool never runs on

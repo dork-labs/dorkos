@@ -140,6 +140,18 @@ describe('a kit tool on the home', () => {
     expect(refusal).toMatchObject({ payload: { code: 'NOT_FOUND', error: 'Nothing there.' } });
   });
 
+  it('hands an in-process refusal over whole: a payload past 1,000 characters and a plain string', async () => {
+    const long = { code: 'TOO_MANY', error: 'Too many.', items: 'x'.repeat(2_000) };
+    for (const payload of [long, 'Nothing to look at.']) {
+      answer = async () => {
+        throw new KitToolError(payload);
+      };
+      const refusal = await call(QUILL).catch((err: unknown) => err);
+      expect(refusal).toBeInstanceOf(CapabilityToolError);
+      expect((refusal as CapabilityToolError).payload).toEqual(payload);
+    }
+  });
+
   it('is left off where no runner runs it, and refuses to compose without one', () => {
     const elsewhere = createInProcessKitRunner([], { logger });
     expect(kitRuns({ logger, kit: { runner: elsewhere } }, domain)).toBe(false);

@@ -9,12 +9,21 @@
  *   same outcome on the connection it came on;
  * - a repeat after it finished gets the stored outcome, kept
  *   {@link KIT_OUTCOME_KEEP_MS} after it finished;
+ * - a repeat is the same call only when it names the same agent, chat and
+ *   tool; one whose `callId` names another call is refused `invalid_input`
+ *   and never handed that call's outcome;
  * - `cancel { id }` from the home aborts the run's signal. Nothing is undone,
- *   and the answer is still sent.
+ *   and the answer is still sent. A cancelled call that never finishes is
+ *   forgotten {@link KIT_OUTCOME_KEEP_MS} after its cancel, so a stuck tool
+ *   does not hold memory for the life of the process.
  *
- * Every answer is checked against the one output bound and one frame before
- * it is kept (O6): one that does not fit is answered `kit_answer_too_large`,
- * never cut and never left unanswered, since the home's call has no timeout.
+ * This is the wire's edge, so a refusal's text is cut to the wire's 1,000
+ * characters here, and only here: a Mac's in-process call hands the payload
+ * over whole. Every answer is then checked against the one output bound and
+ * one frame before it is kept (O6): one that does not fit is answered
+ * `kit_answer_too_large`, never cut and never left unanswered, since the
+ * home's call has no timeout; one that fits but is not an answer is
+ * `invalid_answer`.
  *
  * The ledger is this process's memory, so it outlives a connection but not a
  * restart. A repeat sent to a computer that has since restarted is the home's
@@ -34,14 +43,20 @@
  */
 import type { KitCallContext } from '@dorkos/shared/computer-kit';
 import type { RelayComputerFrame } from '@dorkos/shared/session-relay';
+import { jsonByteLength } from '@dorkos/shared/bounded-json';
+import {
+  AGENT_COMPUTER_MAX_BODY_BYTES,
+  AGENT_COMPUTER_MAX_TOOL_OUTPUT_BYTES,
+} from '@dorkos/shared/session-relay-agent-computer';
 import {
   KIT_ANSWER_TOO_LARGE,
+  KIT_INVALID_ANSWER,
   KitCallAnswerSchema,
   type KitCallAnswer,
   type KitCallRequest,
   type KitCallRequestFrame,
 } from '@dorkos/shared/wire/kit';
-import type { KitRunner } from '../../capability-kit/capability-kit.js';
+import type { KitRunner, KitRunnerOutcome } from '../../capability-kit/capability-kit.js';
 
 /** How long a finished call's outcome is kept for a repeat. */
 export const KIT_OUTCOME_KEEP_MS = 10 * 60_000;
@@ -84,8 +99,58 @@ export interface KitConnection {
 interface KitEntry {
   readonly outcome: Promise<KitCallAnswer>;
   readonly abort: AbortController;
-  /** When the outcome stops being kept; unset while the call runs. */
+  /** The call it is: its agent, chat and tool. A repeat must name the same. */
+  readonly call: string;
+  /** When the entry is forgotten; unset while the call runs and nobody cancelled it. */
   keptUntil?: number;
+}
+
+/** The most characters a refusal's text holds on the wire. */
+const WIRE_MESSAGE_MAX = 1_000;
+
+/** A `callId` sent again naming another agent, chat or tool: nothing runs. */
+const KIT_CALL_ID_REUSED: KitCallAnswer = {
+  ok: false,
+  code: 'invalid_input',
+  message: 'That call id names another call.',
+};
+
+/** Which call a request is, beyond its `callId`. */
+function callKeyOf(call: KitCallRequest): string {
+  return `${call.agentId}|${call.sessionId}|${call.tool}`;
+}
+
+/** Cut text to the wire's bound, never inside a character. */
+function bound(text: string): string {
+  if (text.length <= WIRE_MESSAGE_MAX) return text;
+  const kept = text.slice(0, WIRE_MESSAGE_MAX);
+  const last = kept.charCodeAt(kept.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? kept.slice(0, -1) : kept;
+}
+
+/** Whether a runner's answer is past the output bound or one frame. */
+function tooLarge(answer: KitRunnerOutcome): boolean {
+  try {
+    if (jsonByteLength(answer) > AGENT_COMPUTER_MAX_BODY_BYTES) return true;
+    if (!answer.ok) return false;
+    const shown = answer.images ? { output: answer.output, images: answer.images } : answer.output;
+    return jsonByteLength(shown) > AGENT_COMPUTER_MAX_TOOL_OUTPUT_BYTES;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The runner's answer as the wire carries it: a refusal's text cut to the
+ * bound and its in-process payload dropped, then checked whole.
+ */
+function wireAnswerOf(answer: KitRunnerOutcome): KitCallAnswer {
+  const plain: KitRunnerOutcome = answer.ok
+    ? answer
+    : { ok: false, code: answer.code, message: bound(answer.message) };
+  const parsed = KitCallAnswerSchema.safeParse(plain);
+  if (parsed.success) return parsed.data;
+  return tooLarge(plain) ? KIT_ANSWER_TOO_LARGE : KIT_INVALID_ANSWER;
 }
 
 /** The kit tool failed in a way that left no answer of its own. */
@@ -169,7 +234,7 @@ export class KitServer {
       },
       cancel: (id) => {
         const callId = callIds.get(id);
-        if (callId !== undefined) this.ledger.get(callId)?.abort.abort();
+        if (callId !== undefined) this.cancel(callId);
       },
     };
   }
@@ -183,7 +248,9 @@ export class KitServer {
   outcomeOf(call: KitCallRequest): Promise<KitCallAnswer> {
     this.forgetExpired();
     const known = this.ledger.get(call.callId);
-    if (known) return known.outcome;
+    if (known) {
+      return known.call === callKeyOf(call) ? known.outcome : Promise.resolve(KIT_CALL_ID_REUSED);
+    }
     const abort = new AbortController();
     const run = Promise.resolve()
       .then(() => this.placementOf(call.agentId))
@@ -193,16 +260,25 @@ export class KitServer {
         if (toolId === undefined || !this.runner.runs(toolId)) return KIT_TOOL_NOT_FOUND;
         return this.runner.call(toolId, call.input, contextOf(call, placement), abort.signal);
       });
-    const outcome = run.then(
-      (answer) => KitCallAnswerSchema.safeParse(answer).data ?? KIT_ANSWER_TOO_LARGE,
-      () => KIT_FAILED
-    );
-    const entry: KitEntry = { outcome, abort };
+    const outcome = run.then(wireAnswerOf, () => KIT_FAILED);
+    const entry: KitEntry = { outcome, abort, call: callKeyOf(call) };
     this.ledger.set(call.callId, entry);
     void outcome.then(() => {
-      entry.keptUntil = this.now() + (this.options.keepMs ?? KIT_OUTCOME_KEEP_MS);
+      entry.keptUntil = this.now() + this.keepMs();
     });
     return outcome;
+  }
+
+  /** The home gave the call up: abort it, and forget it in time even if it never finishes. */
+  private cancel(callId: string): void {
+    const entry = this.ledger.get(callId);
+    if (!entry) return;
+    entry.abort.abort();
+    entry.keptUntil ??= this.now() + this.keepMs();
+  }
+
+  private keepMs(): number {
+    return this.options.keepMs ?? KIT_OUTCOME_KEEP_MS;
   }
 
   private forgetExpired(): void {

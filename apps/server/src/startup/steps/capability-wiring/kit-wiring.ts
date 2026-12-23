@@ -22,9 +22,9 @@ import { chatCountKitTool } from '../../../services/session/running-chats/chat-c
 import { chatInventoryOf } from './chat-inventory.js';
 
 /**
- * The kit tools that run on the computer side, through a kit runner. Home-only
- * kit tools (the diff review, the workspace reads, the browser seat) are not
- * here: they never leave the home.
+ * The kit tools this process's in-process runner runs. Home-only kit tools
+ * (the diff review, the workspace reads, the browser seat) are not here: they
+ * never leave the home.
  */
 export const COMPUTER_KIT_TOOLS = [
   compactionKitTool,
@@ -33,9 +33,20 @@ export const COMPUTER_KIT_TOOLS = [
   accountProbeKitTool,
 ] as const;
 
-/** Each computer-side kit tool's id, by its MCP name. */
+/**
+ * The kit tools an agent computer runs when the home calls them back over the
+ * wire as `kit.call` (W13). `get_session_count` and `accounts_probe` are not
+ * here: their handlers read through the bag's runner with a folder the home
+ * resolved, so they stay home-run, as they were over the wire before the kit,
+ * until the computer resolves the folder from its own placement. Sending them
+ * would put a home folder on the wire, and let a computer write usage readings
+ * (Security S8).
+ */
+const WIRE_KIT_TOOLS = [compactionKitTool, agentInstructionsKitTool] as const;
+
+/** Each wire kit tool's id, by its MCP name. */
 const COMPUTER_KIT_TOOL_IDS: ReadonlyMap<string, string> = new Map(
-  COMPUTER_KIT_TOOLS.flatMap((tool) =>
+  WIRE_KIT_TOOLS.flatMap((tool) =>
     tool.surfaces.mcp ? [[tool.surfaces.mcp.toolName, tool.id] as const] : []
   )
 );
@@ -43,7 +54,8 @@ const COMPUTER_KIT_TOOL_IDS: ReadonlyMap<string, string> = new Map(
 /**
  * Whether a DorkOS tool, by its MCP name, is a computer-side kit tool: one a
  * computer runs when the home calls it back. The wire's tool filter (W13)
- * reads this; a home-only kit tool answers `false`.
+ * reads this; a home-only kit tool, and a home-run kit read
+ * (`get_session_count`, `accounts_probe`), answers `false`.
  *
  * @param toolName - The tool's MCP name, e.g. `compact_my_session`.
  */
@@ -53,7 +65,7 @@ export function isKitTool(toolName: string): boolean {
 
 /**
  * The computer-side kit tool a DorkOS tool's MCP name stands for, by its id;
- * `undefined` for any other tool, a home-only kit tool included. The kit
+ * `undefined` for any other tool, a home-only or home-run one included. The kit
  * server reads it for a `kit.call` from the home (W13).
  *
  * @param toolName - The tool's MCP name, e.g. `compact_my_session`.

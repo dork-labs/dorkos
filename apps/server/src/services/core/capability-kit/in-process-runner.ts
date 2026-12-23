@@ -7,19 +7,18 @@
  *   that is called over the wire must.
  * - A handler's output, and its picture, become an `ok` outcome.
  * - A `KitToolError` becomes an `ok: false` outcome: its payload's own
- *   `code` when it has one the wire can carry, else `tool_error`, and the
- *   payload as JSON text in `message`, at most 1,000 characters.
+ *   `code` when it has one the wire can carry, else `tool_error`, the payload
+ *   as JSON text in `message`, and the payload itself, untouched, so the home's
+ *   adapter throws exactly what the handler threw. Nothing is cut here: only
+ *   the wire's edge (`kit-server.ts`) bounds the message to 1,000 characters.
  * - Any other throw is passed on as it is, so a Mac answers exactly as before.
  *
  * @module services/core/capability-kit/in-process-runner
  */
-import type { KitCallContext, KitOutcome } from '@dorkos/shared/computer-kit';
+import type { KitCallContext } from '@dorkos/shared/computer-kit';
 import type { ToolImage } from '@dorkos/shared/tools-port';
 import { KitImageResult, KitToolError } from './kit-results.js';
-import type { KitDeps, KitRunner, KitToolDefinition } from './kit-tool.js';
-
-/** The most characters a failed outcome's message holds (the wire's bound). */
-const MESSAGE_MAX = 1_000;
+import type { KitDeps, KitRunner, KitRunnerOutcome, KitToolDefinition } from './kit-tool.js';
 
 /** A tool's own code, when it fits the wire. */
 const CODE = /^[\w.:-]{1,64}$/;
@@ -31,14 +30,6 @@ function codeOf(payload: unknown): string {
     if (typeof code === 'string' && CODE.test(code)) return code;
   }
   return 'tool_error';
-}
-
-/** Cut text to {@link MESSAGE_MAX} characters, never inside a character. */
-function bound(text: string): string {
-  if (text.length <= MESSAGE_MAX) return text;
-  const kept = text.slice(0, MESSAGE_MAX);
-  const last = kept.charCodeAt(kept.length - 1);
-  return last >= 0xd800 && last <= 0xdbff ? kept.slice(0, -1) : kept;
 }
 
 /**
@@ -65,12 +56,12 @@ export function createInProcessKitRunner(
       input: unknown,
       context: KitCallContext,
       signal?: AbortSignal
-    ): Promise<KitOutcome> {
+    ): Promise<KitRunnerOutcome> {
       const tool = byId.get(toolId);
       if (!tool) return { ok: false, code: 'tool_not_found', message: 'No such kit tool here.' };
       const parsed = tool.input.safeParse(input);
       if (!parsed.success) {
-        return { ok: false, code: 'invalid_input', message: bound(parsed.error.message) };
+        return { ok: false, code: 'invalid_input', message: parsed.error.message };
       }
       try {
         const result = await tool.run(deps, parsed.data, context, signal);
@@ -87,7 +78,8 @@ export function createInProcessKitRunner(
         return {
           ok: false,
           code: codeOf(err.payload),
-          message: bound(JSON.stringify(err.payload)),
+          message: JSON.stringify(err.payload) ?? '',
+          payload: err.payload,
         };
       }
     },

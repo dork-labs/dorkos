@@ -122,7 +122,7 @@ export interface AccountProbeDeps {
    * {@link readAccountProbe} in this process). The home passes the kit
    * runner's read, so the computer reads and the home writes (§5.9).
    */
-  read?: (root: string) => Promise<AccountProbeReading>;
+  read?: (root: string, accountId: string) => Promise<AccountProbeReading>;
 }
 
 /** The shortest gap between two probes of one account. */
@@ -213,10 +213,13 @@ async function runProbe(
   deps: AccountProbeDeps
 ): Promise<AccountProbeResult> {
   const root = account.path;
-  const read = deps.read ?? ((at: string) => readAccountProbe(at, deps));
+  const read = deps.read ?? ((at: string, id: string) => readAccountProbe(at, deps, id));
   const reading: AccountProbeReading = !root
     ? { probe: 'failed', reason: 'not-an-account' }
-    : await read(root).catch((err: unknown) => ({ probe: 'failed', reason: shortReason(err) }));
+    : await read(root, account.id).catch((err: unknown) => ({
+        probe: 'failed',
+        reason: shortReason(err),
+      }));
   if (reading.probe !== 'ok' || !root)
     return { account: store.usageOfAccount(account), ...reading };
   store.record('claude-code', { path: root }, reading.observations as LedgerWindowObservation[], {
@@ -234,10 +237,12 @@ async function runProbe(
  *
  * @param root - The account's folder.
  * @param deps - Injectable collaborators (the store is not read).
+ * @param accountId - The account's id, for the log; never its folder.
  */
 export async function readAccountProbe(
   root: string,
-  deps: AccountProbeDeps = {}
+  deps: AccountProbeDeps = {},
+  accountId?: string
 ): Promise<AccountProbeReading> {
   // The wall clock the sign-in watch dates failures with, not `deps.now`: a
   // probe that began before a failure was noticed must not clear it.
@@ -298,7 +303,7 @@ export async function readAccountProbe(
   } catch (err) {
     if (err instanceof ProbeTimeoutError) return failed('timeout');
     logger.debug('[account-probe] probe failed; nothing recorded', {
-      root,
+      accountId,
       error: err instanceof Error ? err.message : String(err),
     });
     return failed(shortReason(err));

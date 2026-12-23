@@ -22,8 +22,12 @@ export const accountProbeKitTool = defineKitTool({
   tier: 'act',
   area: null,
   areaNote: 'reads usage only: no turn runs, nothing is spent, nothing a person owns changes',
-  input: z.object({ root: z.string().min(1).max(4_096) }),
+  input: z.object({
+    root: z.string().min(1).max(4_096),
+    // For the log only, which names the account, never its folder.
+    accountId: z.string().min(1).max(200).optional(),
+  }),
   output: AccountProbeReadingSchema,
   surfaces: { mcp: { toolName: 'accounts_probe', servers: ['in-session'] } },
-  run: (_deps, input) => readAccountProbe(input.root),
+  run: (_deps, input) => readAccountProbe(input.root, {}, input.accountId),
 });

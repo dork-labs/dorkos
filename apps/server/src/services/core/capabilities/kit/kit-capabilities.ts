@@ -10,8 +10,12 @@
  *
  * @module services/core/capabilities/kit/kit-capabilities
  */
-import type { KitCallContext, KitCallerFacts, KitOutcome } from '@dorkos/shared/computer-kit';
-import type { KitRunner, KitToolDefinition } from '../../capability-kit/capability-kit.js';
+import type { KitCallContext, KitCallerFacts } from '@dorkos/shared/computer-kit';
+import type {
+  KitRunner,
+  KitRunnerOutcome,
+  KitToolDefinition,
+} from '../../capability-kit/capability-kit.js';
 import { CapabilityToolError } from '../capability-definition.js';
 import { scopedKitRunnerFor } from './kit-runner-scope.js';
 import { CapabilityImageResult } from '../mcp-envelope.js';
@@ -69,9 +73,14 @@ export function kitCallContext(
   };
 }
 
-/** The capability's result for a kit outcome; a failed one is thrown as the tool's refusal. */
-function resultOf(outcome: KitOutcome): unknown {
+/**
+ * The capability's result for a kit outcome; a failed one is thrown as the
+ * tool's refusal. An in-process refusal hands its payload over as it was
+ * thrown; one that came over the wire carries it as JSON text in `message`.
+ */
+function resultOf(outcome: KitRunnerOutcome): unknown {
   if (!outcome.ok) {
+    if ('payload' in outcome) throw new CapabilityToolError(outcome.payload);
     let payload: unknown;
     try {
       payload = JSON.parse(outcome.message);

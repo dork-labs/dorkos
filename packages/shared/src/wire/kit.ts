@@ -107,6 +107,16 @@ export const KIT_ANSWER_TOO_LARGE = {
   message: 'That tool answered with more than can be sent back.',
 } as const satisfies KitCallAnswer;
 
+/**
+ * The kit tool answered with something that is not a `kit.call` answer, though
+ * it fits the bounds: a malformed answer, never sent on.
+ */
+export const KIT_INVALID_ANSWER = {
+  ok: false,
+  code: 'invalid_answer',
+  message: 'That tool answered with something this computer cannot send back.',
+} as const satisfies KitCallAnswer;
+
 /** See {@link KitCallAnswerSchema}. */
 export type KitCallAnswer = z.infer<typeof KitCallAnswerSchema>;
 
