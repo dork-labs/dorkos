@@ -37,6 +37,9 @@
  *   browser session. Unlike `account-decision` it has no origin rung, no program-header rung and no
  *   `401`; it refuses `person_only` or `owner_only` in the capability's own whole sentences
  *   ({@link AccountOwnerCopy}).
+ * - `front-door`: the owner-only front door (`lib/http/front-door-bar.ts`, DOR-4978): the same
+ *   refusal function the hand routes for its subject run ({@link FrontDoorSubject}), ending in
+ *   `refuseFrontDoorChange`, so every caller hears the status, code and sentence it heard there.
  */
 export type HttpCallerBar =
   | 'account-decision'
@@ -45,7 +48,8 @@ export type HttpCallerBar =
   | 'agent-shell'
   | 'program'
   | 'this-computer'
-  | 'account-owner';
+  | 'account-owner'
+  | 'front-door';
 
 /** The one sentence the `this-computer` bar refuses a caller elsewhere with (`operator_only`). */
 export const THIS_COMPUTER_ONLY = 'Do this at the computer running DorkOS.';
@@ -62,14 +66,27 @@ export function runsPersonBar(bar: HttpCallerBar | undefined): boolean {
 
 /**
  * Whether a caller bar's own pass stands in for the person proof, so the mount mints none and the
- * audience check reads the pass instead: the person bars ({@link runsPersonBar}) and
- * `account-owner`.
+ * audience check reads the pass instead: the person bars ({@link runsPersonBar}),
+ * `account-owner` and `front-door`.
  *
  * @param bar - A capability's declared bar, if any.
  */
 export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
-  return runsPersonBar(bar) || bar === 'account-owner';
+  return runsPersonBar(bar) || bar === 'account-owner' || bar === 'front-door';
 }
+
+/**
+ * What a `front-door` bar guards (`HttpSurface.frontDoorSubject`): a closed list, each one the
+ * subject its hand routes refuse with, and so the one refusal function they share
+ * (`lib/http/front-door-bar.ts`). A new one is an edit here, with its route named.
+ *
+ * - `remote access`: managed remote access (`routes/remote-access.ts`): the cookie bar under
+ *   login, the trusted-caller bar, the connection bar, then `refuseFrontDoorChange`.
+ */
+export const FRONT_DOOR_SUBJECTS = ['remote access'] as const;
+
+/** One of {@link FRONT_DOOR_SUBJECTS}. */
+export type FrontDoorSubject = (typeof FRONT_DOOR_SUBJECTS)[number];
 
 /** The codes the person bar's origin and agent refusals answer with. */
 export type PersonBarCode = 'person_only' | 'operator_only';

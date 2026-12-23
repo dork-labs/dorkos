@@ -54,6 +54,7 @@ import {
 } from '../../services/rooms/handoff/outbox/outbox-leases.js';
 import { createRoomOutboxLeases } from '../../services/runs/effects/room-outbox-leases.js';
 import { wireExtensionWakes } from './capability-wiring/extension-wakes.js';
+import { wireWakeFences } from './capability-wiring/wake-fences.js';
 import { projectRegistry } from '../../services/projects/project-registry.js';
 import { KnownProjectsStore } from '../../services/projects/known-projects-store.js';
 import { accountRuleRoots } from '../../services/core/usage/account-eligibility.js';
@@ -284,6 +285,11 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       roomForSession: (sessionId) => refs.roomSessionPlacePort?.roomFor(sessionId)?.roomId,
       // A watcher's notices name its app (one-wake §5.4, §6.5). Read at call time: apps load later.
       appNameOf: (extensionId) => refs.extensionManager?.get(extensionId)?.manifest.name,
+      // The line in a chat says when a watch's app is off (one-wake §8.4).
+      appOf: (extensionId) => {
+        const record = refs.extensionManager?.get(extensionId);
+        return record && { name: record.manifest.name, on: record.status !== 'disabled' };
+      },
       audit: (line) => void recordAudit(line),
     },
   });
@@ -292,6 +298,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   setOutboxLeases(createRoomOutboxLeases(getRunRecord()!.effects, runs.epoch));
   // Mini apps reach watches through one port, set once here (one-wake §7).
   wireExtensionWakes(getRunRecord()!);
+  // A wake's message names its app where its fence matches a fire of that chat (one-wake §8.4).
+  wireWakeFences(getRunRecord()!.wakeView);
   // The door a room's turns start through (T10): the space face, as rooms reach it.
   setRoomTurnDoor({
     handOver: (input, handOpts) =>

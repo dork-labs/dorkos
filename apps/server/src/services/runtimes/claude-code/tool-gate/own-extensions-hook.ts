@@ -10,16 +10,20 @@
  * file outside the folder, a home whose folder is the global one, or any other tool gets no
  * answer from it.
  *
- * Held is read at launch and again at each call (through the session's current id), so a write
- * is refused if either says so. That can refuse a little more than the rule, which is fixed at
- * launch: a mark that arrives after the process started. A narrowing, on purpose.
+ * Held is read at launch and again at each call, under every id the turn is known by (the one it
+ * launched with and the runtime's once known), so a write is refused if either says so. That can
+ * refuse a little more than the rule, which is fixed at launch: a mark that arrives after the
+ * process started. A narrowing, on purpose. The launch's hold lasts as long as the process,
+ * as the rule does: for an agent the registry lists, a held launch denies this folder and an
+ * unheld one does not, so the changed rule set relaunches the process before an unheld turn runs
+ * on it (`permissionsDeny`, `sessions/launch-fingerprint.ts`).
  *
  * @module services/runtimes/claude-code/tool-gate/own-extensions-hook
  */
 import path from 'node:path';
 import type { HookCallback, HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
 import type { FileRefusalRecorder } from '../audit-tool-hooks.js';
-import { folderHold, openHomePath } from '../folder-settings/dev-link-deny.js';
+import { folderHoldOfTurn, heldTurnIds, openHomePath } from '../folder-settings/dev-link-deny.js';
 import { editToolFilePath, isEditFamilyTool } from '@dorkos/shared/diff-tools';
 import {
   isInOwnExtensions,
@@ -49,20 +53,22 @@ export function createOwnExtensionsHook(
   const home = turn.agentHome && ownExtensionsDeniable(turn.agentHome) ? turn.agentHome : undefined;
   const heldNow = (): boolean => {
     if (!home) return false;
-    try {
-      return (
-        ownExtensionsWritable(session, session.sdkSessionId || turn.sessionId, home) === undefined
-      );
-    } catch {
-      // Unreadable: the deny rule decides, as it would without this hook.
-      return false;
-    }
+    // Held under either id the turn is known by: the one it launched with, or the runtime's. Each
+    // id is read on its own, so one that can't be read never hides the other's answer.
+    return heldTurnIds(session, turn.sessionId).some((id) => {
+      try {
+        return ownExtensionsWritable(session, id, home) === undefined;
+      } catch {
+        // Unreadable: the deny rule decides, as it would without this hook.
+        return false;
+      }
+    });
   };
   const heldAtLaunch = heldNow();
   /** What holds the turn now, or held it at launch, for the audit line (DOR-5023). */
   const holdNow = () => {
     try {
-      return folderHold(session, session.sdkSessionId || turn.sessionId, home);
+      return folderHoldOfTurn(session, turn.sessionId, home);
     } catch {
       return undefined;
     }

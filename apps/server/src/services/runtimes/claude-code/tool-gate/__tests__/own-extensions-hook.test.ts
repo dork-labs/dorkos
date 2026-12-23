@@ -128,6 +128,29 @@ describe('own mini apps folder refusal', () => {
     );
   });
 
+  it('refuses a held turn’s write whichever id the turn is known by', async () => {
+    // Marked under the launch id after the runtime id is known.
+    const hook = createOwnExtensionsHook(
+      { sdkSessionId: 'own-ext-ids-sdk' },
+      { sessionId: 'own-ext-ids-launch', cwd: home, agentHome: home }
+    );
+    expect(await answer(hook, 'Write', path.join(app, 'index.ts'))).toEqual({});
+    await ran('own-ext-ids-launch', { permissionCeiling: 'runtime-default' });
+    expect(reasonOf(await answer(hook, 'Write', path.join(app, 'index.ts')))).toBeDefined();
+
+    // And marked under the runtime id, which arrived after launch.
+    const session: { sdkSessionId?: string } = {};
+    const later = createOwnExtensionsHook(session, {
+      sessionId: 'own-ext-ids-launch-2',
+      cwd: home,
+      agentHome: home,
+    });
+    session.sdkSessionId = 'own-ext-ids-sdk-2';
+    expect(await answer(later, 'Write', path.join(app, 'index.ts'))).toEqual({});
+    await ran('own-ext-ids-sdk-2', { permissionCeiling: 'runtime-default' });
+    expect(reasonOf(await answer(later, 'Write', path.join(app, 'index.ts')))).toBeDefined();
+  });
+
   it('refuses a write through a link to the folder', async () => {
     const link = path.join(root, 'link');
     await fs.symlink(app, link);

@@ -79,6 +79,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'runs.',
       'work-graph.',
       'sessions.',
+      'wakes.',
     ],
     areas: ['agents', 'messages', 'own_chat'],
   },

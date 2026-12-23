@@ -6,6 +6,9 @@
  *
  * @vitest-environment node
  */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
@@ -13,12 +16,45 @@ import { decorateRuntime } from '../decorate-runtime.js';
 import { marksOf } from '../../turn-power/turn-levels.js';
 import { agentMarksRunning } from '../../turn-power/turn-marks.js';
 import { resetLiveOutsiderTurns } from '../../turn-power/live-outsider-turns.js';
+import { setAgentHomeRegistry } from '../../agent-identity/agent-home.js';
+import { setTrustedSourcesPort } from '../../turn-power/mark-record/trusted-sources.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import {
   SCOUT,
   setUpScopedAuditTrail,
   toolRows,
 } from '../../../record/audit/__tests__/tool-use-harness.js';
+
+/**
+ * A git linked worktree on disk, of a repo that is no agent's home, whose registry fails when it is
+ * asked for the rooms folder (the one owner lookup not caught inside it): the first time only, or
+ * every time.
+ *
+ * @param fails - `'once'` or `'always'`.
+ */
+function worktreeWhoseLookupFails(fails: 'once' | 'always'): string {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'own-turn-')));
+  onTestFinished(() => fs.rmSync(root, { recursive: true, force: true }));
+  const gitDir = path.join(root, 'repo', '.git', 'worktrees', 'wt');
+  const worktree = path.join(root, 'wt');
+  fs.mkdirSync(gitDir, { recursive: true });
+  fs.mkdirSync(worktree);
+  fs.writeFileSync(path.join(worktree, '.git'), `gitdir: ${gitDir}\n`);
+  fs.writeFileSync(path.join(gitDir, 'gitdir'), `${path.join(worktree, '.git')}\n`);
+  fs.writeFileSync(path.join(gitDir, 'commondir'), '../..\n');
+  let failed = false;
+  setAgentHomeRegistry({
+    isRegisteredHome: (dir) => dir === SCOUT.home,
+    listRegisteredHomes: () => [SCOUT.home],
+    managedWorkspaceOwner: () => null,
+    get roomsDir(): string | null {
+      if (failed && fails === 'once') return null;
+      failed = true;
+      throw new Error('registry unavailable');
+    },
+  });
+  return worktree;
+}
 
 /** A runtime of `type` that can start a turn of its own, and reports a session's folder as told. */
 function fake(type: string, sessionCwd: () => string | undefined = () => undefined) {
@@ -166,5 +202,119 @@ describe('a turn a runtime starts on its own', () => {
     await drainOwnTurn(registered, () => startOwnTurn('wake-home-wins', readsOutside('WebSearch')));
 
     expect(toolRows(db)).toEqual([expect.objectContaining({ actorId: SCOUT.id })]);
+  });
+
+  it('marks the recorded agent when the last sent turn named only a folder outside its home', async () => {
+    const db = setUpScopedAuditTrail();
+    resetLiveOutsiderTurns();
+    onTestFinished(resetLiveOutsiderTurns);
+    const sessionId = 'wake-remembered-folder';
+    const { runtime, startOwnTurn } = fake('codex');
+    const registered = decorateRuntime(runtime, {
+      storedPermissionModeOf: () => undefined,
+      getSessionAgentPath: async () => SCOUT.home,
+    });
+    // The chat's last sent turn named a folder that is no agent's home, and no agent.
+    for await (const _event of registered.sendMessage(sessionId, 'hi', {
+      cwd: '/projects/elsewhere',
+    })) {
+      // drain
+    }
+
+    await drainOwnTurn(registered, () => startOwnTurn(sessionId, readsOutside('WebSearch')));
+
+    expect(agentMarksRunning(SCOUT.home).outsider).toBe(true);
+    expect(toolRows(db)).toEqual([expect.objectContaining({ actorId: SCOUT.id })]);
+  });
+
+  it('marks the recorded agent when the folder cannot be looked up', async () => {
+    const db = setUpScopedAuditTrail();
+    resetLiveOutsiderTurns();
+    onTestFinished(resetLiveOutsiderTurns);
+    const sessionId = 'wake-unreadable-folder';
+    const worktree = worktreeWhoseLookupFails('once');
+    const { runtime, startOwnTurn } = fake('codex', () => worktree);
+    const registered = decorateRuntime(runtime, {
+      storedPermissionModeOf: () => undefined,
+      getSessionAgentPath: async () => SCOUT.home,
+    });
+
+    const { seen } = await drainOwnTurn(registered, () =>
+      startOwnTurn(sessionId, readsOutside('WebSearch'))
+    );
+
+    expect(seen).toEqual(['tool_call_start', 'tool_result', 'done']);
+    expect(agentMarksRunning(SCOUT.home).outsider).toBe(true);
+    expect(toolRows(db)).toEqual([expect.objectContaining({ actorId: SCOUT.id })]);
+  });
+
+  it('still marks the chat and the recorded agent when the folder can never be looked up', async () => {
+    setUpScopedAuditTrail();
+    resetLiveOutsiderTurns();
+    onTestFinished(resetLiveOutsiderTurns);
+    const sessionId = 'wake-folder-never-readable';
+    const worktree = worktreeWhoseLookupFails('always');
+    const { runtime, startOwnTurn } = fake('codex', () => worktree);
+    const registered = decorateRuntime(runtime, {
+      storedPermissionModeOf: () => undefined,
+      getSessionAgentPath: async () => SCOUT.home,
+    });
+
+    const { seen } = await drainOwnTurn(registered, () =>
+      startOwnTurn(sessionId, readsOutside('WebSearch'))
+    );
+
+    expect(seen).toEqual(['tool_call_start', 'tool_result', 'done']);
+    expect(marksOf(sessionId, undefined).outsider).toBe(true);
+    expect(agentMarksRunning(SCOUT.home).outsider).toBe(true);
+  });
+
+  describe('with the page host on the trusted list', () => {
+    /** Trust `example.com` for the owner's own agent, Scout, for this test. */
+    function trustExampleCom(): void {
+      setTrustedSourcesPort({
+        list: () => [{ kind: 'host', host: 'example.com', id: 'ts_aaaaaaaa01', addedAt: AT }],
+        ownerMadeAt: (agentPath) => agentPath === SCOUT.home,
+      });
+      onTestFinished(() => setTrustedSourcesPort(undefined));
+    }
+    const AT = '2026-12-01T00:00:00.000Z';
+
+    it('leaves the read unmarked once the agent is resolved', async () => {
+      setUpScopedAuditTrail();
+      resetLiveOutsiderTurns();
+      onTestFinished(resetLiveOutsiderTurns);
+      trustExampleCom();
+      const sessionId = 'wake-trusted-resolved';
+      const worktree = worktreeWhoseLookupFails('once');
+      const { runtime, startOwnTurn } = fake('codex', () => worktree);
+      const registered = decorateRuntime(runtime, {
+        storedPermissionModeOf: () => undefined,
+        getSessionAgentPath: async () => SCOUT.home,
+      });
+
+      await drainOwnTurn(registered, () => startOwnTurn(sessionId, readsOutside('WebFetch')));
+
+      expect(marksOf(sessionId, undefined).outsider).not.toBe(true);
+    });
+
+    it('still marks the read when the folder can never be looked up', async () => {
+      setUpScopedAuditTrail();
+      resetLiveOutsiderTurns();
+      onTestFinished(resetLiveOutsiderTurns);
+      trustExampleCom();
+      const sessionId = 'wake-trusted-never-readable';
+      const worktree = worktreeWhoseLookupFails('always');
+      const { runtime, startOwnTurn } = fake('codex', () => worktree);
+      const registered = decorateRuntime(runtime, {
+        storedPermissionModeOf: () => undefined,
+        getSessionAgentPath: async () => SCOUT.home,
+      });
+
+      await drainOwnTurn(registered, () => startOwnTurn(sessionId, readsOutside('WebFetch')));
+
+      expect(marksOf(sessionId, undefined).outsider).toBe(true);
+      expect(agentMarksRunning(SCOUT.home).outsider).toBe(true);
+    });
   });
 });

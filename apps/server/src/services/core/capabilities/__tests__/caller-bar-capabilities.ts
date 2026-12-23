@@ -88,4 +88,6 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'system.continue_without_shell_check': 'this-computer',
   // The install's owner, in the area's own words: DorkBot's first-run welcome (DOR-4978).
   'onboarding.post_welcome': 'account-owner',
+  // The owner at the front door, in the hand route's own bars: withdrawing remote access (DOR-4978).
+  'remote-access.withdraw': 'front-door',
 };

@@ -46,10 +46,11 @@ const DEADLINE_EVENT_ID = 'dorkos.deadline';
 
 /**
  * Whether a `wake_chat` key is a watch's deadline: an outbox row that is no
- * wake. Whatever counts a chat's waiting wakes skips it.
+ * wake. Whatever counts a chat's waiting wakes skips it: the chat's count
+ * (`wake-view.ts`) reads fires, and this effect never becomes one.
  *
  * @param key - The effect's key.
- * @internal Exported for testing; O9's waiting-wake count uses it next.
+ * @internal Exported for testing.
  */
 export function isWatchDeadlineKey(key: string): boolean {
   return key.startsWith(WATCHER_WAKE_KEY_PREFIX) && key.endsWith(`/${DEADLINE_EVENT_ID}`);

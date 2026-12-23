@@ -1,6 +1,6 @@
 /**
- * `/api/remote-access` (DOR-2086): who may start managed setup, choose a mode
- * and withdraw, and that closing stays open to everyone.
+ * `/api/remote-access` (DOR-2086): who may start managed setup and choose a mode,
+ * and that closing stays open to everyone.
  *
  * The routes are served behind the real `/api` chain with the session gate
  * stubbed open and the identity it would have resolved set in `before`, the
@@ -59,7 +59,6 @@ function deps() {
       startEnrolment: vi.fn(async () => ({ ok: true as const })),
       selectMode: vi.fn(async () => ({ ok: true as const })),
       close: vi.fn(),
-      withdraw: vi.fn(async () => 'done' as const),
     },
     canExpose: vi.fn(() => true),
     stopOwnTunnel: vi.fn(async () => undefined),
@@ -280,50 +279,5 @@ describe('POST /api/remote-access/closures, open to every caller because it only
   });
 });
 
-describe('POST /api/remote-access/withdraw, a person at this computer', () => {
-  const path = '/api/remote-access/withdraw';
-
-  it('lets the person through even with no real login, since it only narrows', async () => {
-    current.canExpose.mockReturnValue(false);
-    const res = await request(app()).post(path);
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual(REPORT);
-    expect(current.coordinator.withdraw).toHaveBeenCalledTimes(1);
-  });
-
-  it('refuses an agent and another device (signed in or not), and lets the owner over managed access', async () => {
-    const agent = await request(app()).post(path).set('x-dorkos-agent', 'agent-token');
-    expect(agent.status).toBe(403);
-    expect(agent.body.code).toBe('person_only');
-    const remote = await request(app({ user: SIGNED_IN }))
-      .post(path)
-      .set('Host', 'box.ngrok.app');
-    expect(remote.status).toBe(403);
-    expect(remote.body.code).toBe('operator_only');
-    const unsigned = await request(app()).post(path).set('Host', 'box.ngrok.app');
-    expect(unsigned.status).toBe(403);
-    expect(unsigned.body.code).toBe('person_only');
-    expect(current.coordinator.withdraw).not.toHaveBeenCalled();
-    // The owner over managed access may withdraw, as at the desk (DOR-3172).
-    const managed = await request(app({ managed: true, user: SIGNED_IN })).post(path);
-    expect(managed.status).toBe(200);
-    expect(current.coordinator.withdraw).toHaveBeenCalledTimes(1);
-  });
-
-  it('refuses an API key under login, and lets a signed-in person through', async () => {
-    loginOn(true);
-    const key = await request(
-      app({
-        user: { userId: 'u1', credential: 'api-key', credentialId: 'key-1' } as RequestUser,
-      })
-    ).post(path);
-    expect(key.status).toBe(403);
-    expect(key.body.code).toBe('person_only');
-    expect(current.coordinator.withdraw).not.toHaveBeenCalled();
-    const cookie = await request(
-      app({ user: { userId: 'u1', credential: 'cookie' } as RequestUser })
-    ).post(path);
-    expect(cookie.status).toBe(200);
-    expect(current.coordinator.withdraw).toHaveBeenCalledTimes(1);
-  });
-});
+// `POST /api/remote-access/withdraw` is `remote-access.withdraw` on the capability mount, behind the
+// `front-door` bar (DOR-4978); `front-door-bar.test.ts` pins every caller's answer.
