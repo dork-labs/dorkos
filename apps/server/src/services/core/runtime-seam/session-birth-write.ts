@@ -4,15 +4,10 @@ export type { TaskRunBirthWriteContext } from './run-birth-source.js';
 import { currentRecoveryBirthSource, type RecoveryBirthContext } from './recovery-birth-source.js';
 /** Synchronous birth transfer. Existing owner routes supply context after their normal admission checks. */
 import {
-  agents,
   and,
-  authors,
   chatLinks,
-  chatMessages,
   eq,
-  roomSessions,
   sessionBirthAllocations,
-  sessionDraftSources,
   sessionLocations,
   sessionMessageQueue,
   sessionMetadata,
@@ -23,6 +18,7 @@ import {
 } from '@dorkos/db';
 import { chatClientId } from '@dorkos/shared/chat-client-id';
 import type { RoomSeatSource } from '@dorkos/shared/turn-chat-box';
+import { chatBirthSources, type DraftSourceRow } from '@dorkos/shared/turn-start-hooks';
 import type { ChatStartBirth } from '../../session/origin/chat-start-birth.js';
 import { primaryOf, queueKeyOf } from '../../session/resolution/session-key-registry.js';
 
@@ -150,13 +146,16 @@ function assertContinuationLink(
     throw new SessionBirthWriteError('source');
 }
 
+/** Read the space rows a birth checks; only the births that check one need them handed in. */
+const space = () => chatBirthSources<DbTransaction>();
+
 /** Re-read location, registration, receipt or seat generation through the caller's existing transaction. */
 function assertSource(
   tx: DbTransaction,
   sessionId: string,
   allocation: SessionBirthAllocation,
   context: SessionBirthWriteContext | undefined
-): typeof sessionDraftSources.$inferInsert | undefined {
+): DraftSourceRow | undefined {
   if (!context || allocation.createdAt !== context.allocationCreatedAt)
     throw new SessionBirthWriteError('context');
   if (context.kind === 'required-recovery') {
@@ -198,6 +197,7 @@ function assertSource(
       ownerId: location.ownerId,
       sourceKind: 'person-location',
       locationId: location.id,
+      registeredAgentId: null,
       sourcePath: location.cwd,
       sourceCreatedAt: location.createdAt,
     };
@@ -205,7 +205,7 @@ function assertSource(
   if (context.kind === 'person-agent') {
     if (context.sessionId !== sessionId || primaryOf(sessionId) !== sessionId)
       throw new SessionBirthWriteError('context');
-    const agent = tx.select().from(agents).where(eq(agents.id, context.registeredAgentId)).get();
+    const agent = space().agent(tx, context.registeredAgentId);
     if (
       allocation.sourceKind !== 'person-agent' ||
       allocation.ownerId !== context.ownerId ||
@@ -214,13 +214,14 @@ function assertSource(
       !agent ||
       agent.projectPath !== context.recordedRegisteredPath ||
       agent.registeredAt !== context.sourceCreatedAt ||
-      tx.select().from(roomSessions).where(eq(roomSessions.sessionId, sessionId)).get()
+      space().sessionHasRoomSeat(tx, sessionId)
     )
       throw new SessionBirthWriteError('source');
     return {
       sessionId,
       ownerId: context.ownerId,
       sourceKind: 'person-agent',
+      locationId: null,
       registeredAgentId: agent.id,
       sourcePath: agent.projectPath,
       sourceCreatedAt: agent.registeredAt,
@@ -242,7 +243,7 @@ function assertSource(
     return;
   }
   if (context.kind === 'computer-mint') {
-    const agent = tx.select().from(agents).where(eq(agents.id, context.agentId)).get();
+    const agent = space().agent(tx, context.agentId);
     if (
       source?.kind !== 'server-mint' ||
       source.owner !== 'computer-local' ||
@@ -280,11 +281,7 @@ function assertSource(
     return;
   }
   if (context.kind === 'chat-message') {
-    const receipt = tx
-      .select()
-      .from(chatMessages)
-      .where(eq(chatMessages.id, context.receiptId))
-      .get();
+    const receipt = space().chatReceipt(tx, context.receiptId);
     if (
       source?.kind !== 'chat-message' ||
       source.receiptId !== context.receiptId ||
@@ -302,7 +299,7 @@ function assertSource(
     if (source.targetAgentId !== context.targetAgent?.id)
       throw new SessionBirthWriteError('source');
     if (context.targetAgent) {
-      const target = tx.select().from(agents).where(eq(agents.id, context.targetAgent.id)).get();
+      const target = space().agent(tx, context.targetAgent.id);
       if (!target || target.projectPath !== context.targetAgent.path)
         throw new SessionBirthWriteError('source');
     }
@@ -329,14 +326,8 @@ function assertSource(
     source.seatCreatedAt !== context.seatCreatedAt
   )
     throw new SessionBirthWriteError('source');
-  const seat = tx
-    .select()
-    .from(roomSessions)
-    .where(
-      and(eq(roomSessions.roomId, context.roomId), eq(roomSessions.authorId, context.authorId))
-    )
-    .get();
-  const author = tx.select().from(authors).where(eq(authors.id, context.authorId)).get();
+  const seat = space().roomSeat(tx, context.roomId, context.authorId);
+  const author = space().author(tx, context.authorId);
   if (
     !seat ||
     seat.sessionId !== sessionId ||
@@ -456,8 +447,7 @@ function writeWithin<T>(
   if (prepared?.kind === 'task-run' && after.runtime !== prepared.runtime)
     throw new SessionBirthWriteError('write');
   if (source && after.runtime === null) {
-    const recorded = tx.insert(sessionDraftSources).values(source).run();
-    if (recorded.changes !== 1) throw new SessionBirthWriteError('write');
+    if (space().recordDraftSource(tx, source) !== 1) throw new SessionBirthWriteError('write');
   }
   const consumed = tx.delete(sessionBirthAllocations).where(key).run();
   if (consumed.changes !== 1) throw new SessionBirthWriteError('write');

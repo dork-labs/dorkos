@@ -516,7 +516,7 @@ async function fixture(variant: Variant = 'positive', projectPolicy?: 'eligible'
   const mover = new RoomSeatMover({
     reseatSettings,
     recoveryCandidate: failedSeatCandidate,
-    requiredLaunches: runtimeRegistry.requiredLaunches(),
+    requiredLaunches: runtimeRegistry.requiredLaunches() as never, // the same store instance
     runtimeOf: async () => 'claude-code',
     newSeatRuntime: async () => 'claude-code',
     rebind: (r, a, s) => store.rebindRoomSession(r, a, s),

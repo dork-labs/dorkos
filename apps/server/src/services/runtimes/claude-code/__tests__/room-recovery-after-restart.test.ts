@@ -194,7 +194,7 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
       if (options.candidateThrows) throw new Error('fixture fault between claim and move');
       return failedSeatCandidate(seat);
     },
-    requiredLaunches: runtimeRegistry.requiredLaunches(),
+    requiredLaunches: runtimeRegistry.requiredLaunches() as never, // the same store instance
     runtimeOf: async () => 'claude-code',
     newSeatRuntime: async () => 'claude-code',
     rebind: (r, a, s) => h.store.rebindRoomSession(r, a, s),

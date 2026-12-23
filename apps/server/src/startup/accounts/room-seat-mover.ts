@@ -15,6 +15,7 @@ import type { RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
 import { sessionPath } from '@dorkos/shared/session-link';
 import type { ActivityService } from '../../services/record/activity/activity-service.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { requiredLaunchStore } from '../../services/rooms/reseat/required-launch-owner.js';
 import { coreRanking } from '../../services/core/usage/account-ranking.js';
 import { projectOfFolder } from '../../services/core/usage/account-eligibility.js';
 import { getAccountUsageStore } from '../../services/core/usage/current-usage-store.js';
@@ -164,7 +165,7 @@ export function createRoomSeatMover(opts: {
         }
       : {}),
     recoveryCandidate: failedSeatCandidate,
-    requiredLaunches: runtimeRegistry.requiredLaunches(),
+    requiredLaunches: requiredLaunchStore(),
     signinHealthy: (root) => {
       const world = testWorldRanking();
       return world && runtimeRegistry.has(TEST_RUNTIME)

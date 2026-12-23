@@ -18,6 +18,19 @@ const pairs = [
     'apps/server/src/services/runtimes/connect/credentialsx.ts',
   ],
   [
+    'apps/server/src/services/core/runtime-seam/session-birth-write.ts',
+    'apps/server/src/services/core/runtime-seam/session-birth-writex.ts',
+  ],
+  [
+    'apps/server/src/services/core/runtime-seam/bind-session-write.ts',
+    'apps/server/src/services/core/runtime-seam/bind-session-writex.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/messaging/launch/required-launch.ts',
+    'apps/server/src/services/runtimes/claude-code/messaging/launch/required-launchx.ts',
+  ],
+  ['packages/shared/src/turn-start-hooks.ts', 'packages/shared/src/turn-start-hooksx.ts'],
+  [
     'apps/server/src/services/runtimes/claude-code/tool-gate/x.ts',
     'apps/server/src/services/runtimes/claude-code/tool-gatex/x.ts',
   ],

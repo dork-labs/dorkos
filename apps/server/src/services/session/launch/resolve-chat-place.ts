@@ -18,7 +18,7 @@ import {
 } from '../../core/runtime-seam/session-birth-write.js';
 import type { BindingBirth } from '../../core/runtime-seam/bind-session-write.js';
 import type { PreparedLaunch } from './launch-cap.js';
-import type { FreshDmBirth } from '../../conversations/chat-messages/sending/chat-message-birth.js';
+import type { FreshDmBirth } from '../../core/runtime-seam/fresh-dm-birth.js';
 import type { AgentRunBirth } from '../../core/runtime-seam/run-birth-source.js';
 import { getChatLinkStore } from '../fleet/chat-link-store.js';
 import { recordedAgentOf } from './session-tool-warnings.js';
