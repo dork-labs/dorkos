@@ -12,13 +12,14 @@ import type { CheckedNotifyTarget } from '../notify-target.js';
 const checkedCalls = new WeakMap<object, CheckedNotifyTarget>();
 
 /**
- * Keep the chat this call's check found.
+ * Keep the chat this call's check found, or forget it when the check found the owner alone.
  *
  * @param call - The call's parsed input.
- * @param target - The chat it was checked against.
+ * @param target - The chat it was checked against, or `null` for the owner alone.
  */
-export function noteCallTarget(call: object, target: CheckedNotifyTarget): void {
-  checkedCalls.set(call, target);
+export function noteCallTarget(call: object, target: CheckedNotifyTarget | null): void {
+  if (target === null) checkedCalls.delete(call);
+  else checkedCalls.set(call, target);
 }
 
 /**

@@ -41,6 +41,7 @@ import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js'
 import { jsonContent } from '../../core/agent-tool-kit/agent-tool-kit.js';
 import type { RelayDeliveryOutcome } from '../../notifications/channels/relay.js';
 import { noteNotifyRefused, notifyTurnMarked, takeCheckedNotifyTarget } from '../notify-target.js';
+import { checkedCallTarget } from './notify-call-target.js';
 
 /** Sender identity on a surface with no session (the external `/mcp` server). */
 const EXTERNAL_MCP_SENDER = 'relay.external.mcp';
@@ -325,10 +326,21 @@ export function createRelayNotifyUserHandler(deps: AgentToolDeps, identity: Send
     // A turn that read outside words was checked against one chat (`notify-target.ts`): it sends
     // there and nowhere else, whichever chat is most recent by now.
     const checked = takeCheckedNotifyTarget(callingSession, args);
+    // The chat this very call's check found, which a person's yes was bound to. The chat's shared
+    // record must name that one: a parallel identical call may have written another since.
+    const own = checkedCallTarget(args);
+    const sameAsOwn =
+      own === undefined
+        ? checked === null || checked === undefined
+        : typeof checked === 'object' &&
+          checked !== null &&
+          checked.bindingId === own.bindingId &&
+          checked.chatId === own.chatId;
     // A later check found another chat, or a marked call's check is gone (an identical call took
     // it, or it was dropped): nothing says where this may go, so it goes nowhere.
     if (
       checked === 'changed' ||
+      !sameAsOwn ||
       (checked === undefined && notifyTurnMarked(callingSession, identity.agentPath))
     ) {
       noteNotifyRefused(callingSession);

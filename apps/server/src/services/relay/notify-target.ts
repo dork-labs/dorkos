@@ -410,7 +410,7 @@ export function noteCheckedNotifyTarget(
       : changed
         ? { ...prior, label: 'a chat that changed since it was checked', changed }
         : prior;
-  if (target !== null) noteCallTarget(input, target);
+  noteCallTarget(input, target);
   checkedTargets.delete(key);
   checkedTargets.set(key, entry);
   if (checkedTargets.size > MAX_CHECKED) checkedTargets.delete(checkedTargets.keys().next().value!);

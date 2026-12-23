@@ -9,6 +9,7 @@ covers:
   - 'fix(relay): the DM note keeps its post inline for the viewer census, and the tool witness reads a clean chat as startup does (fewer asks)'
   - "fix(heartbeats): a yes sends a marked note only on the check its card named, and a marked beat's post keeps its writer's cap (fewer asks)"
   - 'fix(relay): a yes for a marked note is bound to the chat its card named (fewer asks)'
+  - "fix(relay): a marked note sends only to the chat its own call's check found (fewer asks)"
 ---
 
 ### Changed
