@@ -27,7 +27,6 @@ const SKIPPED = /(^|\/)(__tests__|services\/runtimes)\/|\.(test|spec)\.ts$/u;
  * `commandIntent` on the start request are W9's to add (spec §17.1 items 1 and 4).
  */
 const TO_MOVE: Record<string, number> = {
-  'routes/session-interrupt.ts': 1, // the Stop button → stop(runId, by)
   'routes/sessions.ts': 1, // a task stop → stop(runId, by, backgroundWorkId)
   'routes/session-answers.ts': 6, // every answer kind → answer(runId, interactionId, response)
   'services/mesh/pause/hold-paused-turns.ts': 3, // the sendMessage/executeCommandIntent wrapper
