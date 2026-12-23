@@ -306,13 +306,14 @@ tracked:
       the reading. Read by hand with `scripts/queue-reentry.sh sweep
       --dry-run` (an `ARM` line for a pull request opened that long ago is
       one); not computed by the daily collector. Lower is better.
-  - id: tracked.review-head-mismatch
+  - id: tracked.review-head-resolve-failures
     unit: count
     definition: >-
-      Dispatched claude-code-review runs in the window whose checked-out
-      commit differs from the head named in that run's Security verdict.
-      Read by hand from each run's "Resolve target PR" output and the
-      verdict comment; not computed by the daily collector. Lower is better.
+      claude-code-review runs in the window that failed at "Resolve target
+      PR" for a same-repository pull request whose head GitHub reports
+      normally (a fork refusal or a non-numeric dispatch input is not one).
+      Read by hand from the workflow's failed runs; not computed by the
+      daily collector. Lower is better.
   - id: tracked.desktop-release-wall-clock
     unit: minutes
     definition: >-

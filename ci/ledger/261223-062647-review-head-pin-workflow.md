@@ -8,9 +8,9 @@ gates:
   - wf.claude-code-review.review
 prs: []
 hypothesis:
-  metric: tracked.review-head-mismatch
+  metric: tracked.review-head-resolve-failures
   baseline: 0
-  baseline_source: 'Before this change a dispatched review checked out `refs/pull/N/head` and left `REVIEW_HEAD_SHA` empty, so the helper read the PR head again later. The checkout and the verdict each read the head at a different moment. No mismatch has been seen; this entry tracks that it stays at zero.'
+  baseline_source: 'Before this change "Resolve target PR" read no head at all, so it could not fail on one. A dispatched review checked out `refs/pull/N/head` and left `REVIEW_HEAD_SHA` empty, so the helper read the PR head again later: the checkout and the verdict each read the head at a different moment.'
   target: 0
   after_days: 14
 ratchet-release: []
@@ -28,9 +28,10 @@ characters, and a failed `gh` read fails the step instead of reaching the fork b
 The dispatch checkout uses that commit as its `ref:` instead of `refs/pull/N/head`; the
 `pull_request` checkout keeps its default. `REVIEW_HEAD_SHA` in the `&review-env` block is
 `steps.target.outputs.head` on both triggers, so the second-credential attempt gets it too through
-the alias.
+the alias. On a dispatch the commit checked out and the commit the verdict names now come from
+one read, so they match by construction.
 
-Measured by hand (`tracked.review-head-mismatch`, new here) at a reading on 2027-01-06: on every
-dispatched review in the window, the commit checked out and the commit named in the Security
-verdict are the same. Revert if a dispatched review fails at "Resolve target PR" for a PR whose
-head GitHub reports normally.
+What can go wrong is the new check refusing a good PR. Measured by hand
+(`tracked.review-head-resolve-failures`, new here) at a reading on 2027-01-06: no review run in
+the window fails at "Resolve target PR" for a same-repository PR whose head GitHub reports
+normally. Revert if one does.

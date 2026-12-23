@@ -1024,9 +1024,9 @@ jobs:
           REVIEW_PR: ${{ steps.target.outputs.number }}
           # The head this review is about, stamped into the Security verdict by
           # the helper (DOR-5099). "Resolve target PR" read it once and checked
-          # it is a full SHA, on both triggers, so the verdict names the commit
-          # that was checked out. A SHA, never a path, so it cannot point
-          # anything into the workspace.
+          # it is a full SHA, on both triggers, so the verdict names the head the
+          # review is about (on a dispatch, the very commit checked out). A SHA,
+          # never a path, so it cannot point anything into the workspace.
           REVIEW_HEAD_SHA: ${{ steps.target.outputs.head }}
           # The mode decided above, stamped by the helper into the summary's
           # marker, which is what the next push's mode is decided from.
