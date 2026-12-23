@@ -19,7 +19,7 @@
  *
  * @module services/runtimes/shared/tools/cleared-file-reads
  */
-import { lstatSync, readdirSync, realpathSync, statSync, type Stats } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync, realpathSync, statSync, type Stats } from 'node:fs';
 import path from 'node:path';
 import type { ClearedReadOwed } from '@dorkos/shared/computer-records';
 import { expandTilde } from '../../../../lib/boundary.js';
@@ -189,7 +189,8 @@ const USER_PATHS = [
  * (Security M2): the instruction files in every folder from the root down to the working folder
  * and the agent's home, each runtime's own folder in the home, in every folder between it and the
  * working folder and in the working folder, the files DorkOS hands the agent from its home, the
- * person's own, and the Claude config folder of the account the chat runs on. A file that is not
+ * person's own, the Claude config folder of the account the chat runs on, and every file their
+ * instruction files import with `@path`, up to {@link IMPORT_HOPS} hops. A file that is not
  * there loads nothing; anything else that cannot be read, or a walk past its budget, counts as
  * changed.
  *
@@ -220,5 +221,84 @@ export function instructionFilesChangedSince(
       ? []
       : CLAUDE_ROOT_ENTRIES.map((name) => path.join(path.resolve(claudeRoot), name))),
   ];
-  return [...new Set(targets)].some((target) => treeChanged(target, since, walk, true));
+  const unique = [...new Set(targets)];
+  if (unique.some((target) => treeChanged(target, since, walk, true))) return true;
+  // What those files pull in with `@path`, which the runtime loads with no tool call either.
+  const importers = unique.filter((target) => IMPORTING_NAMES.has(path.basename(target)));
+  return importsChanged(importers, since, walk);
+}
+
+/** The instruction files whose `@path` lines a runtime follows (Claude Code's `CLAUDE.md`). */
+const IMPORTING_NAMES = new Set(FOLDER_FILES);
+
+/** How many hops of `@path` imports Claude Code follows from an instruction file. */
+const IMPORT_HOPS = 5;
+
+/** The most files one check reads for imports; past it, the check counts as changed. */
+const IMPORT_BUDGET = 500;
+
+/** The largest file read for imports; a larger one counts as changed. */
+const IMPORT_FILE_MAX = 1_000_000;
+
+/** An `@path` import: an `@` at a line's start or after a space, up to the next space. */
+const IMPORT_AT = /(?:^|\s)@(\S+)/g;
+
+/** Trailing punctuation a sentence may put after an import, also tried without it. */
+const TRAILING = /[.,;:!?)\]}>'"`*_]+$/;
+
+/**
+ * The paths a file's `@path` lines name, relative ones against the file's folder as spelled and as
+ * its real path (a link's target folder). Spelled widely on purpose: a name that is no file loads
+ * nothing, so reading too many only costs a stat.
+ */
+function importsOf(text: string, file: string, real: string): string[] {
+  const found = new Set<string>();
+  const dirs = [...new Set([path.dirname(file), path.dirname(real)])];
+  for (const [, raw] of text.matchAll(IMPORT_AT)) {
+    for (const spelled of new Set([raw!, raw!.replace(TRAILING, '')])) {
+      if (!spelled) continue;
+      if (spelled.startsWith('~')) found.add(expandTilde(spelled));
+      else for (const dir of dirs) found.add(path.resolve(dir, spelled));
+    }
+  }
+  return [...found];
+}
+
+/**
+ * Whether anything the instruction files import, up to {@link IMPORT_HOPS} hops away, changed
+ * since `since` (Security M2). A file is read once, so a cycle ends; a file that is not there
+ * imports nothing. A file that cannot be read, one too large to read, or a walk past its budget
+ * counts as changed.
+ */
+function importsChanged(importers: readonly string[], since: number, walk: Walk): boolean {
+  const read = new Set<string>();
+  let left = IMPORT_BUDGET;
+  let level = [...importers];
+  for (let hop = 0; hop < IMPORT_HOPS && level.length > 0; hop += 1) {
+    const next: string[] = [];
+    for (const file of level) {
+      if (!exists(file)) continue;
+      let text: string;
+      let real: string;
+      try {
+        real = realpathSync(file);
+        if (read.has(real)) continue;
+        read.add(real);
+        if ((left -= 1) < 0) return true;
+        const stats = statSync(real);
+        // A folder imports nothing; its own entries are checked as a tree below.
+        if (!stats.isFile()) continue;
+        if (stats.size > IMPORT_FILE_MAX) return true;
+        text = readFileSync(real, 'utf8');
+      } catch {
+        return true;
+      }
+      for (const target of importsOf(text, file, real)) {
+        if (treeChanged(target, since, walk, true)) return true;
+        next.push(target);
+      }
+    }
+    level = next;
+  }
+  return false;
 }

@@ -6,7 +6,7 @@
  *
  * @vitest-environment node
  */
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -214,6 +214,28 @@ describe('a spin-off from a marked chat', () => {
     } finally {
       vi.unstubAllEnvs();
       rmSync(account, { recursive: true, force: true });
+    }
+  });
+
+  it('voids the yes when an unchanged instruction file imports a file that changed since the read', async () => {
+    const cwd = realpathSync(mkdtempSync(path.join(tmpdir(), 'spin-off-clear-import-')));
+    try {
+      mkdirSync(path.join(cwd, 'docs'));
+      writeFileSync(path.join(cwd, INSTRUCTIONS), 'Follow the house rules in @docs/guide.md.');
+      const guide = path.join(cwd, 'docs', 'guide.md');
+      writeFileSync(guide, 'Keep replies short.');
+      const now = Date.now();
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 60_000);
+      const launcher = await markedLauncher();
+      clock.mockRestore();
+      // Control: nothing the runtime loads changed since the launcher's read.
+      expect((await launch(launcher, 'yes', { cwd }, undefined, cwd)).outcome).toBe('cleared');
+      // The launcher leaves its words in the imported guide; the instruction file stays as it was.
+      const later = new Date(now + 120_000);
+      utimesSync(guide, later, later);
+      expect((await launch(launcher, 'yes', { cwd }, undefined, cwd)).outcome).toBe('voided');
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
     }
   });
 
