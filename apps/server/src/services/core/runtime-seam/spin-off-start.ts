@@ -29,7 +29,7 @@ export type SpinOffStart = NonNullable<typeof sessionMetadata.$inferSelect.spinO
  * @param value - How it started.
  * @returns Whether the row now holds `value`.
  */
-export function writeSpinOffStart(db: Db, sessionId: string, value: SpinOffStart): boolean {
+function writeSpinOffStart(db: Db, sessionId: string, value: SpinOffStart): boolean {
   const row = db
     .insert(sessionMetadata)
     .values({ sessionId, spinOffStart: value, createdAt: new Date().toISOString() })
@@ -49,7 +49,7 @@ export function writeSpinOffStart(db: Db, sessionId: string, value: SpinOffStart
  * @param db - The computer's database.
  * @param to - The id it goes by now.
  */
-export function writeSpinOffStartRenamed(db: Db, to: string): void {
+function writeSpinOffStartRenamed(db: Db, to: string): void {
   db.update(sessionMetadata)
     .set({ spinOffStart: sql`coalesce(${sessionMetadata.spinOffStart}, 'cleared')` })
     .where(eq(sessionMetadata.sessionId, to))
@@ -65,7 +65,7 @@ export function writeSpinOffStartRenamed(db: Db, to: string): void {
  * @param db - The computer's database.
  * @param ids - Every id the chat answers to.
  */
-export function spinOffStartVerdict(db: Db, ids: readonly string[]): boolean | 'unreadable' {
+function spinOffStartVerdict(db: Db, ids: readonly string[]): boolean | 'unreadable' {
   const rows = db
     .select({ start: sessionMetadata.spinOffStart, origin: sessionMetadata.launchOrigin })
     .from(sessionMetadata)
@@ -77,21 +77,6 @@ export function spinOffStartVerdict(db: Db, ids: readonly string[]): boolean | '
   // written before the origin was, which no launch leaves without a value) never was.
   const unknown = rows.length === 0 || rows.some((row) => row.origin === 'agent-launch');
   return unknown ? 'unreadable' : false;
-}
-
-/**
- * What a merged row keeps when a rename joins two rows: `cleared` when either was, else the
- * destination's value, else the source's, as `launch_origin` is kept.
- *
- * @param destination - The value under the id the chat is renamed to.
- * @param source - The value under the id it is renamed from.
- */
-export function mergedSpinOffStart(
-  destination: SpinOffStart | null,
-  source: SpinOffStart | null
-): SpinOffStart | null {
-  if (destination === 'cleared' || source === 'cleared') return 'cleared';
-  return destination ?? source;
 }
 
 /**

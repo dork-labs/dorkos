@@ -14,6 +14,7 @@ covers:
   - 'fix(spin-off): a cleared spin-off follows CLAUDE.md @ imports before it trusts them'
   - 'feat(db): session_metadata.spin_off_start, backfilled legacy for agent launches'
   - "fix(spin-off): a cleared spin-off's start lives on its own row, so no record means not known clean"
+  - "refactor(spin-off): the start record's writers stay inside its module, and the merge sits with the other row merges"
 ---
 
 ### Added

@@ -1,7 +1,7 @@
 /**
  * What a merged chat row keeps of what its turns left on it, when a rename joins two rows: the
- * holds (DOR-4593) and the latest turn's teammates (DOR-5752). Each merge keeps the stricter of
- * the two, so a rename never loosens a chat.
+ * holds (DOR-4593), the latest turn's teammates (DOR-5752) and how an agent's launch started
+ * (`spin_off_start`). Each merge keeps the stricter of the two, so a rename never loosens a chat.
  *
  * @module services/core/turn-power/chat-row/merged-holds
  */
@@ -70,3 +70,21 @@ export function mergedTeammates(a: string | null, b: string | null): string | nu
   if (right === undefined) return b;
   return JSON.stringify(mergeTeammateOrigins(left, right) ?? []);
 }
+
+/**
+ * What a merged chat row keeps of how an agent's launch started (`spin_off_start`): `cleared`
+ * when either row was, else the destination's, else the source's, as `launch_origin` is kept.
+ *
+ * @param destination - The value under the id the chat is renamed to.
+ * @param source - The value under the id it is renamed from.
+ */
+export function mergedSpinOffStart(
+  destination: SpinOffStart | null,
+  source: SpinOffStart | null
+): SpinOffStart | null {
+  if (destination === 'cleared' || source === 'cleared') return 'cleared';
+  return destination ?? source;
+}
+
+/** How an agent's launch started, as `session_metadata.spin_off_start` records it. */
+type SpinOffStart = 'clean' | 'carried' | 'cleared' | 'legacy';
