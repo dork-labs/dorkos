@@ -34,7 +34,8 @@ import {
 import { noteChosenTurn, resetChosenTurns } from '../../core/turn-power/full-autonomy.js';
 import { recordTurnLevels } from '../../core/turn-power/turn-levels.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
-import { uiDomain } from '../../session/browser-seat/ui-capabilities.js';
+import { uiDomain } from '../../core/self-description/dorkos-registry.js';
+import { docChannelDomain } from '../../canvas/doc-channel/grant-capabilities.js';
 import { registerRoomWriteHolds } from '../../../startup/steps/capability-wiring/room-write-holds.js';
 import { roomsDomain } from '../room-capabilities.js';
 import { resetFreshnessForTests } from '../messages/room-freshness.js';
@@ -166,7 +167,7 @@ describe("a marked turn's other room writes (fewer asks §8.1)", () => {
       operatorName: () => 'Casey',
       isOwnerMadeAgent: () => true,
     });
-    registry = composeRegistry([roomsDomain, uiDomain], {
+    registry = composeRegistry([roomsDomain, uiDomain, docChannelDomain], {
       logger: { debug() {}, info() {}, warn() {}, error() {} },
       roomDeps: { rooms: harness.service },
     });
