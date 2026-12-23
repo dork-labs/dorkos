@@ -54,6 +54,8 @@ import { connectionChannel } from '../forwarding-runtime/forwarding-runtimes.js'
 import { ReadSlots } from '../forwarding-runtime/read-slots.js';
 import type { ReadChannel } from '../forwarding-runtime/read-channel.js';
 import { COPIES_ROOT, agentsComputer, agentsHome } from './wire-agents-parts.js';
+import { rulesParts } from './wire-rules-parts.js';
+import type { ComputerRules } from '../../session-relay/rules-copy/computer-rules.js';
 
 const ORIGIN = 'https://home.example.test';
 const LATER = '2099-01-01T00:00:00.000Z';
@@ -203,6 +205,17 @@ const agentsHomeOf: WireParts['inProcess']['agentsHome'] = (disk, state, channel
 
 afterAll(() => fs.rmSync(COPIES_ROOT, { recursive: true, force: true }));
 
+/** The home's rules copies and the computer's (step W10), on the suite's keys. */
+const { rulesHome, rulesComputer } = rulesParts(
+  {
+    home: hubKey,
+    stranger: strangerKey,
+    pinned: pinnableKey(hubKey),
+    computerId: WIRE_COMPUTER_ID,
+  },
+  homeOf
+);
+
 const parts: WireParts = {
   inProcess: {
     homeState,
@@ -210,6 +223,8 @@ const parts: WireParts = {
     forwarding,
     agentsHome: agentsHomeOf,
     agentsComputer,
+    rulesHome,
+    rulesComputer,
     homeLink: (hello, calls, send, role, state, end) => {
       const home = homeOf(state);
       const options = { ...recordedConnection(recordAs(role), EXPERIMENT_ON), calls, home };
@@ -226,10 +241,14 @@ const parts: WireParts = {
       return link;
     },
     homeClosed: (state, end) => homeOf(state).registry.forget(end),
-    computerHello: (served, role, report, reads, agents) =>
-      helloFeatures(served, role, () => (report ? reportOf(report) : null), reads, agents),
-    computerLink: (named, role, send, report) =>
-      new HubFeatureLink(named, role, { send, report: report ? reportOf(report) : null }),
+    computerHello: (served, role, report, reads, agents, rules) =>
+      helloFeatures(served, role, () => (report ? reportOf(report) : null), reads, agents, rules),
+    computerLink: (named, role, send, report, rules) =>
+      new HubFeatureLink(named, role, {
+        send,
+        report: report ? reportOf(report) : null,
+        ...(rules ? { onRenewals: (renewals) => rules.renew(renewals) } : {}),
+      }),
   },
   overWire: {
     homeState,
@@ -237,6 +256,8 @@ const parts: WireParts = {
     forwarding,
     agentsHome: agentsHomeOf,
     agentsComputer,
+    rulesHome,
+    rulesComputer,
     home: (socket, calls, identity, state) => {
       const key = keysOf(identity).home;
       const home = homeOf(state);
@@ -259,9 +280,10 @@ const parts: WireParts = {
         },
         channel: () => connectionChannel(connection),
         agents: () => connection,
+        rules: () => connection,
       };
     },
-    computer: (connect, server, now, identity, report, reads, agents) => {
+    computer: (connect, server, now, identity, report, reads, agents, rules) => {
       const pin = pinAs(identity.pinRole);
       const dialer = new RelayDialer({
         readPin: () => pin,
@@ -271,6 +293,7 @@ const parts: WireParts = {
         server,
         ...(reads ? { reads: reads as unknown as AgentComputerReadServer } : {}),
         ...(agents ? { agents } : {}),
+        ...(rules ? { rules: rules as ComputerRules } : {}),
         connect,
         now,
         report: () => (report ? reportOf(report) : null),
