@@ -12,6 +12,7 @@
 import type { MarkOutcomeRow } from '../../core/turn-power/mark-record/mark-outcomes.js';
 import { currentAuditActor } from './audit-context.js';
 import { auditTrail, recordAudit } from './audit-trail.js';
+import { OWNER_READER } from './visibility.js';
 
 /** The audit action a refusal, reroute or decline writes. */
 const MARK_REFUSED_ACTION = 'turn.mark_refused';
@@ -138,4 +139,33 @@ export function writeMarkOutcomeRow(row: MarkOutcomeRow): void {
     links: shape.links,
     summary: shape.summary,
   });
+}
+
+/**
+ * Whether a card's row says this chat started cleared of its launcher's carried mark: the durable
+ * record a restart keeps (`chat-outside-words.ts`, `clearedReadOwed`). `'unreadable'` with no
+ * audit log or when it cannot be read, which is not known clean.
+ *
+ * @param sessionId - The chat, by the id its card's row was written under.
+ */
+export function spinOffStartedCleared(sessionId: string): boolean | 'unreadable' {
+  const trail = auditTrail();
+  if (!trail) return 'unreadable';
+  try {
+    const page = trail.log.query(
+      { action: MARK_SPIN_OFF_CLEAR_ACTION, sessionId, limit: 100 },
+      OWNER_READER
+    );
+    return page.events.some(
+      (event) =>
+        event.action === MARK_SPIN_OFF_CLEAR_ACTION &&
+        event.change?.some(
+          (entry) =>
+            entry.field === 'markSpinOffClear' &&
+            (entry.after as { outcome?: unknown } | undefined)?.outcome === 'cleared'
+        )
+    );
+  } catch {
+    return 'unreadable';
+  }
 }

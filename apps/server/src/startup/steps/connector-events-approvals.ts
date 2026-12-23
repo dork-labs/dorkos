@@ -35,6 +35,8 @@ import {
 } from '../../services/core/approvals/computer-asks/index.js';
 import { setSpinOffClearApprovals } from '../../services/conversations/chat-messages/spin-off/spin-off-clearing.js';
 import { familyInputHash } from '../../services/core/approvals/approval-retirement.js';
+import { setClearedStartRecord } from '../../services/core/turn-power/chat-outside-words.js';
+import { spinOffStartedCleared } from '../../services/record/audit/mark-outcome-rows.js';
 import { DocChannelMetrics } from '../../services/telemetry/doc-channel-metrics.js';
 import { createDocChannelHttpComposition } from '../../services/canvas/doc-channel/http-composition.js';
 import { identifyCaller } from '../../services/core/capabilities/context/caller.js';
@@ -252,6 +254,8 @@ export async function wireConnectorEventsAndApprovals(
   setAskApprovals(approvalService);
   // The card a marked chat's spin-off raises to start unmarked (Fewer asks item 12).
   setSpinOffClearApprovals(approvalService, familyInputHash);
+  // And, across a restart, which chats such a card cleared: its own audit row says so.
+  setClearedStartRecord(spinOffStartedCleared);
   // A quiet Needs-you row a restart left open is waited on again, so a yes given
   // after it records and projects (DOR-3427). Here, not with the marketplace,
   // because this step runs on every server, relay on or off.

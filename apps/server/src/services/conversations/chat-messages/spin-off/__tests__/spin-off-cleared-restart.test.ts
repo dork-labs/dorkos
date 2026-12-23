@@ -1,0 +1,126 @@
+/**
+ * A spin-off a person cleared still fails closed after a restart (Fewer asks item 12, Security's
+ * Must 5): memory forgets the launcher and when it first read outside text, but the card's own
+ * audit row says the chat started cleared, so every file read it makes after the restart carries
+ * an unknown source. A chat no card cleared reads the same file with no such source (control).
+ * The real mark record, the real audit log over a test database, and Claude Code's real hook.
+ *
+ * @vitest-environment node
+ */
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createTestDb } from '@dorkos/test-utils/db';
+import { outsideTextHookMatcher } from '../../../../runtimes/claude-code/tool-gate/outside-text-hook.js';
+import { setClearedReadOwed } from '../../../../runtimes/shared/tools/cleared-file-reads.js';
+import {
+  clearedReadOwed,
+  noteClearedSpinOff,
+  resetClearedSpinOffs,
+  setClearedStartRecord,
+} from '../../../../core/turn-power/chat-outside-words.js';
+import {
+  readSourcesOf,
+  resetLiveOutsiderTurns,
+} from '../../../../core/turn-power/live-outsider-turns.js';
+import { resetCarriedSources } from '../../../../core/turn-power/carried-sources.js';
+import { lastTurnLevelOf } from '../../../../core/turn-power/turn-levels.js';
+import { noteSpinOffLaunch } from '../../../../core/turn-power/mark-record/start-kind.js';
+import { resetMarkRecord } from '../../../../core/turn-power/mark-record/mark-record.js';
+import { setMarkOutcomeSink } from '../../../../core/turn-power/mark-record/mark-outcomes.js';
+import { AuditLog } from '../../../../record/audit/audit-log.js';
+import { AccountIds } from '../../../../record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../../../record/audit/audit-trail.js';
+import {
+  spinOffStartedCleared,
+  writeMarkOutcomeRow,
+} from '../../../../record/audit/mark-outcome-rows.js';
+import { spinOffCard } from '../spin-off-clearing.js';
+import {
+  ANA,
+  fresh,
+  markedLauncher,
+  setUp,
+  startServices,
+  tearDown,
+  turn,
+} from './spin-off-clearing.fixture.js';
+
+let dir: string;
+beforeEach(() => {
+  setUp();
+  const db = createTestDb();
+  initAuditTrail({
+    log: new AuditLog(db),
+    accounts: new AccountIds({ db, installId: 'inst-1', readOwnerAccount: () => null }),
+  });
+  // The card's row goes to the real audit log, which is what outlives the restart.
+  setMarkOutcomeSink(writeMarkOutcomeRow);
+  setClearedStartRecord(spinOffStartedCleared);
+  setClearedReadOwed(clearedReadOwed);
+  dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'cleared-restart-')));
+});
+afterEach(() => {
+  setClearedReadOwed(undefined);
+  setClearedStartRecord(undefined);
+  resetAuditTrail();
+  tearDown();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+/** Read a file in the chat's own folder, through Claude Code's hook. */
+async function readFile(chat: string, file: string): Promise<void> {
+  const hook = outsideTextHookMatcher(() => chat, ANA.agentPath).hooks[0]!;
+  const event = {
+    hook_event_name: 'PreToolUse',
+    tool_name: 'Read',
+    tool_input: { file_path: file },
+    tool_use_id: 'call-1',
+    session_id: chat,
+    transcript_path: '/tmp/made-up.jsonl',
+    cwd: dir,
+  };
+  await hook(event as never, 'call-1', { signal: new AbortController().signal });
+}
+
+/** Whether the chat's running turn carries a source nobody can name. */
+const carriesUnknown = (chat: string) =>
+  readSourcesOf(chat).some((source) => source.kind === 'unknown');
+
+describe('a cleared spin-off after a restart', () => {
+  it('marks its file reads with an unknown source; a chat never cleared does not', async () => {
+    const launcher = await markedLauncher();
+    // Started as `session_start` starts a cleared chat: its card's row lands with its start.
+    const child = fresh('child');
+    const card = spinOffCard(
+      startServices,
+      { approvalId: '01JCLEAREDCARD0000000000AB', token: 't', family: 'f', outcome: 'granted' },
+      { sessionId: child, agentPath: ANA.agentPath }
+    );
+    card.settle('cleared');
+    const messageId = fresh('run');
+    noteSpinOffLaunch(messageId, card);
+    noteClearedSpinOff(child, launcher);
+    await turn(child, { messageId, turnStarter: 'agent', cwd: dir });
+    const other = fresh('never-cleared');
+    await turn(other, { turnStarter: 'agent', cwd: dir });
+
+    // The restart: memory is gone, the audit log stays.
+    resetClearedSpinOffs();
+    resetLiveOutsiderTurns();
+    resetCarriedSources();
+    resetMarkRecord();
+
+    const file = path.join(dir, 'plan.md');
+    writeFileSync(file, 'The plan.');
+    await turn(child, { turnStarter: 'agent', cwd: dir });
+    await readFile(child, file);
+    expect(lastTurnLevelOf(child)?.outsider).toBe(true);
+    expect(carriesUnknown(child)).toBe(true);
+
+    await turn(other, { turnStarter: 'agent', cwd: dir });
+    await readFile(other, file);
+    expect(carriesUnknown(other)).toBe(false);
+  });
+});
