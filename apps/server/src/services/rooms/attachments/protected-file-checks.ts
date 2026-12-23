@@ -18,11 +18,7 @@ import {
   registerPreGateRefusal,
 } from '../../core/capabilities/pre-gate-refusals.js';
 import { protectedSourceRefusal } from '../../core/protected-paths/protected-file-guard.js';
-import {
-  attachesOnlyOwnFiles,
-  forgetOwnRoomReply,
-  ownRoomReplyAllowed,
-} from '../limits/own-room-reply.js';
+import { attachesOnlyOwnFiles, ownRoomReplyAllowed } from '../limits/own-room-reply.js';
 import { getRoomService } from '../index.js';
 import { authorRoomViewer } from '../../core/member-checks/member-gate.js';
 import { roomAuthorFacts } from '../service/room-author-facts.js';
@@ -86,18 +82,14 @@ export function registerRoomPreGateChecks(deps?: CapabilityDeps): void {
     // and says so on the record once it lands (§8.2.1, the same-room reply rule). A file that is
     // not the agent's own (another room's projected attachment, anything outside its folder) is
     // a second source, so the card stays. Posts only: nothing else.
-    const ownFiles = typeof input === 'object' && input !== null && ownFilesOnly.get(input);
-    if (ownFiles !== true) {
-      forgetOwnRoomReply(sessionId);
+    // The yes is kept for this call alone, by its parsed input, for the post it writes.
+    if (typeof input !== 'object' || input === null || ownFilesOnly.get(input) !== true) {
       return 'rooms';
     }
-    return ownRoomReplyAllowed(sessionId, agentPath, roomId) ? undefined : 'rooms';
+    return ownRoomReplyAllowed(sessionId, agentPath, roomId, input) ? undefined : 'rooms';
   });
 
   registerPreGateRefusal('rooms.post', (input, caller) => {
-    // Every post call starts with no let-through note: only the hold for this call may set one,
-    // so a note from an earlier call that never posted is never taken by a later post.
-    if (caller.sessionId !== undefined) forgetOwnRoomReply(caller.sessionId);
     const attachments = field(input, 'attachments');
     // What the hold above reads for this same call: it is not handed the caller's folder.
     if (typeof input === 'object' && input !== null) {

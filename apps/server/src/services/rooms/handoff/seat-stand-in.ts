@@ -36,7 +36,7 @@ import {
   recordMarkRefused,
   type TurnMarks,
 } from '../../core/turn-power/turn-marks.js';
-import { forgetOwnRoomReply, ownRoomReplyAllowed } from '../limits/own-room-reply.js';
+import { ownRoomReplyAllowed, withOwnRoomReply } from '../limits/own-room-reply.js';
 import { agentPause } from '../../mesh/pause/agent-pause.js';
 import { chatSeenThroughSeq } from '../messages/room-freshness.js';
 import type { RoomPosting } from '../messages/room-posting.js';
@@ -175,12 +175,12 @@ function teamOnlyNow(core: RoomCore, roomId: string): boolean {
 /**
  * Whether a marked draft may still be posted for its busy room chat in a room with people outside
  * the team: by the same-room reply rule the seat's own post gets (spec `fewer-asks` §8.2.1), judged
- * on the drafting chat, now. Asked read only at acceptance; asked with `posting` when the stand-in
- * is due, which notes the `own-room-reply` row for when the post lands.
+ * on the drafting chat, now: at acceptance, and again when the stand-in is due, whose post then
+ * carries the yes to its `own-room-reply` row ({@link postForBusySeat}).
  */
-function ownRoomDraft(handoff: RoomHandoff, posting = true): boolean {
+function ownRoomDraft(handoff: RoomHandoff): boolean {
   const { callerSessionId, agentPath } = handoff.admission;
-  return ownRoomReplyAllowed(callerSessionId, agentPath, handoff.roomId, posting);
+  return ownRoomReplyAllowed(callerSessionId, agentPath, handoff.roomId);
 }
 
 /** Record that a marked draft went to the room chat alone, never posted for it (spec §5.3). */
@@ -210,7 +210,7 @@ export function standInFor(
   // Conservative evidence marks a chat as outside-marked because nothing was recorded; say that.
   if (handoff.admission.wordEvidence !== 'recorded') return { refused: 'unconfirmed' };
   const marked = marksOfCarry(handoff.carried).outsider === true;
-  if (marked && !roomIsTeamOnly(core, handoff.roomId) && !ownRoomDraft(handoff, false)) {
+  if (marked && !roomIsTeamOnly(core, handoff.roomId) && !ownRoomDraft(handoff)) {
     recordStandInRefused(handoff);
     return { refused: 'outside-words' };
   }
@@ -289,26 +289,20 @@ export function postForBusySeat(
   if (scope === undefined || 'refused' in scope) return { kept: true };
   const outbox = core.store.handoffOutbox;
   const dispatchId = newDispatchId();
-  // Somebody outside the team joined since acceptance: the room chat alone may post it now.
-  let ownRoom = false;
   try {
     const room = core.store.getRoom(handoff.roomId);
     if (room === null || room.archived) return { posted: false, reason: 'the room is archived.' };
     // A pause holds every turn of the agent's, and this post speaks for one (M2).
     if (paused(handoff)) return { posted: false, reason: 'it is paused.' };
     if (!owner.targetCurrent()) return { posted: false, reason: GONE };
-    ownRoom = scope.marked === true && !roomIsTeamOnly(core, handoff.roomId);
-    // Let through by the same-room reply rule: noted here, on the record once the post lands,
-    // forgotten on every way out that does not post.
+    // Somebody outside the team joined since acceptance: the room chat alone may post it now,
+    // unless the same-room reply rule lets it through, which its post's record then says.
+    const ownRoom = scope.marked === true && !roomIsTeamOnly(core, handoff.roomId);
     if (ownRoom && !ownRoomDraft(handoff)) {
       recordStandInRefused(handoff);
       return { kept: true, outsideMember: true };
     }
-    const unposted = (result: StandInResult): StandInResult => {
-      if (ownRoom) forgetOwnRoomReply(handoff.admission.callerSessionId);
-      return result;
-    };
-    if (roomMovedOn(core, handoff, scope.freshThroughSeq)) return unposted({ kept: true });
+    if (roomMovedOn(core, handoff, scope.freshThroughSeq)) return { kept: true };
     const now = Date.now();
     const row = outbox.readOwned(handoff.id, handoff.authorId);
     if (row?.state === 'queued') {
@@ -316,7 +310,7 @@ export function postForBusySeat(
         if (!owner.targetCurrent()) throw new Error('Handoff target changed before its claim.');
       });
     } else if (row?.state !== 'preparing' && row?.state !== 'running') {
-      return unposted({ posted: false, reason: NOT_POSTED });
+      return { posted: false, reason: NOT_POSTED };
     }
     outbox.markRunning(handoff.id, dispatchId, now);
     const rendered = renderPostedHandoff(
@@ -329,22 +323,28 @@ export function postForBusySeat(
       roomAuthorFactsById(core.authors, handoff.authorId),
       roomWorkSpace()
     );
-    const entry = port.post(
-      handoff.roomId,
-      viewer,
-      {
-        authorId: handoff.authorId,
-        text: rendered.text,
-        ...(rendered.replyTo !== undefined ? { replyTo: rendered.replyTo } : {}),
-        sharedFrom: rendered.sharedFrom,
-        vouching: [handoff.admission.callerSessionId, handoff.ownedSeatSessionId],
-        carriedMarks: marksOfCarry(handoff.carried),
-        dispatchId,
-      },
-      (entryId, tx, seq) => {
-        if (!owner.targetCurrent()) throw new Error('Handoff no longer owns this post.');
-        outbox.postedBinder(handoff.id, dispatchId, entryId, owner.postedNotice)(tx, seq);
-      }
+    const { callerSessionId, agentPath } = handoff.admission;
+    const verdict = ownRoom
+      ? { sessionId: callerSessionId, agentPath, roomId: handoff.roomId }
+      : undefined;
+    const entry = withOwnRoomReply(verdict, () =>
+      port.post(
+        handoff.roomId,
+        viewer,
+        {
+          authorId: handoff.authorId,
+          text: rendered.text,
+          ...(rendered.replyTo !== undefined ? { replyTo: rendered.replyTo } : {}),
+          sharedFrom: rendered.sharedFrom,
+          vouching: [handoff.admission.callerSessionId, handoff.ownedSeatSessionId],
+          carriedMarks: marksOfCarry(handoff.carried),
+          dispatchId,
+        },
+        (entryId, tx, seq) => {
+          if (!owner.targetCurrent()) throw new Error('Handoff no longer owns this post.');
+          outbox.postedBinder(handoff.id, dispatchId, entryId, owner.postedNotice)(tx, seq);
+        }
+      )
     );
     postedFor.set(entry.id, handoff.admission.callerSessionId);
     if (postedFor.size > POSTED_FOR_MAX) postedFor.delete(postedFor.keys().next().value!);
@@ -357,7 +357,6 @@ export function postForBusySeat(
       cause:
         error instanceof RoomError ? error.code : error instanceof Error ? error.name : 'unknown',
     });
-    if (ownRoom) forgetOwnRoomReply(handoff.admission.callerSessionId);
     return refusalOf(error);
   }
 }

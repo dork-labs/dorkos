@@ -40,7 +40,6 @@ import {
 } from '../../core/turn-power/mark-record/own-room-words.js';
 import {
   allowOwnRoomReply,
-  forgetOwnRoomReply,
   markNotFromRoom,
   setLetThroughReads,
 } from '../../core/turn-power/marks-from.js';
@@ -143,13 +142,7 @@ describe("a community room turn's reply into its own room (fewer asks §8.2.1)",
     resetFreshnessForTests();
     marked = [];
     // As startup wires it (`outside-text-wiring.ts`).
-    setOwnRoomReplyCheck({
-      allow: allowOwnRoomReply,
-      wouldAllow: (sessionId, agentPath, roomId) =>
-        markNotFromRoom(sessionId, roomId, agentPath) === undefined,
-      forget: forgetOwnRoomReply,
-      isOwnPost: isOwnRoomPost,
-    });
+    setOwnRoomReplyCheck({ allow: allowOwnRoomReply, isOwnPost: isOwnRoomPost });
     setTurnMarkedSink((row) => {
       marked.push(row);
       return `row-${marked.length}`;

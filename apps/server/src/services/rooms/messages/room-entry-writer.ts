@@ -18,6 +18,7 @@ import {
 } from '../../core/turn-power/turn-levels.js';
 import { carryRoomPostWords } from '../../core/turn-power/outside-words.js';
 import { carryWriterChats } from '../limits/chain-origin.js';
+import { landedPostOf } from '../limits/own-room-reply.js';
 import { chatReadOutsideWords, chatReadSources } from '../../core/turn-power/chat-outside-words.js';
 import { NO_MARKS, marksOfLevel, type TurnMarks } from '../../core/turn-power/turn-marks.js';
 import { ulid } from 'ulidx';
@@ -486,9 +487,8 @@ export class RoomEntryWriter {
         noteEntryLevel(entry.id, { ...level, outsider: true }, roomId);
       else noteEntryMarks(entry.id, { outsider: true }, roomId);
     } else if (!held) noteEntryLevel(entry.id, kept as TurnPermissionLevel | undefined, roomId);
-    if (opts?.carryWordsFrom) {
-      carryRoomPostWords(entry.id, opts.carryWordsFrom, (id) => chatReadOutsideWords(id), entry);
-    }
+    if (opts?.carryWordsFrom)
+      carryRoomPostWords(entry.id, opts.carryWordsFrom, chatReadOutsideWords, landedPostOf(entry));
     carryWriterChats(
       entry.id,
       opts?.carryWordsFrom,

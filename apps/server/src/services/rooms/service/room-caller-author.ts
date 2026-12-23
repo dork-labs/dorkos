@@ -21,6 +21,7 @@ import {
 import { resolveOperatorAuthor } from '../operator-author.js';
 import { RoomError, type RoomErrorCode } from '../room-errors.js';
 import type { RoomService } from '../room-service.js';
+import { armOwnRoomReply } from '../limits/own-room-reply.js';
 
 /**
  * Read the working directory from the verified invocation, never a tool argument.
@@ -250,4 +251,21 @@ export function toolCallerOf(context: { sessionId?: string; identity?: unknown }
     ...(context.sessionId !== undefined ? { callerSessionId: context.sessionId } : {}),
     ...(context.identity !== undefined ? { callerAgentVerified: true } : {}),
   };
+}
+
+/**
+ * {@link toolCallerOf} for the `rooms.post` handler's own write, built as the post's arguments
+ * are, right before it is written synchronously. It also hands the yes the same-room reply rule
+ * gave this exact call (spec `fewer-asks` §8.2.1) to that write, so the record names this post
+ * and no other (`../limits/own-room-reply.ts`).
+ *
+ * @param context - The capability call's verified context.
+ * @param call - The call's parsed input, as the gate saw it.
+ */
+export function toolPostCallerOf(
+  context: { sessionId?: string; identity?: unknown },
+  call: object
+): ReturnType<typeof toolCallerOf> {
+  armOwnRoomReply(call);
+  return toolCallerOf(context);
 }

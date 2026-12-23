@@ -7,15 +7,15 @@
  * Fails closed: sources live in memory beside the read record only (`live-outsider-turns.ts`). A
  * mark a turn started with (a carried mark, a continuation, a network hold, a stranger's message)
  * has no source, a restart forgets every source, and a read that named no source is unknown. Each
- * of those asks. The one exception is the same-room reply rule, whose one fact survives a restart
- * in `session_own_room` (`mark-record/own-room-words.ts`).
+ * of those asks. The one exception is the same-room reply rule, whose facts survive a restart in
+ * `session_own_room` and `room_own_reply` (`mark-record/own-room-words.ts`).
  *
  * @module services/core/turn-power/marks-from
  */
 import { sourceKey } from './live-outsider-turns.js';
 import { sourceBlocksWriteTo } from './mark-record/source-blocks.js';
 import { roomTurnReadOutsideWords } from './outside-words.js';
-import { isOwnRoomSource, noteOwnRoomReply } from './mark-record/own-room-words.js';
+import { isOwnRoomSource } from './mark-record/own-room-words.js';
 import { turnReadOutsideWords } from './outsider-turn.js';
 import { lastTurnLevelOf } from './turn-levels.js';
 import {
@@ -133,10 +133,10 @@ export function markNotFromRoom(
 
 /**
  * Whether a marked turn's post into room R may go without a card by the same-room reply rule
- * ({@link markNotFromRoom}). When it may, the `turn.marked` row with effect `own-room-reply`
- * (spec `fewer-asks` §5.1) is written once the post lands (`outside-words.ts`), never before; when
- * it may not, any earlier note for the chat is cleared. For the seat's own post and the stand-in
- * that posts a hand-off for a busy seat alike; nothing else asks it.
+ * ({@link markNotFromRoom}). Read only: the rooms layer keeps the yes for the one call it was
+ * given to, and the `turn.marked` row with effect `own-room-reply` (spec `fewer-asks` §5.1) is
+ * written once that call's post lands (`outside-words.ts`), never before. For the seat's own post
+ * and the stand-in that posts a hand-off for a busy seat alike; nothing else asks it.
  *
  * @param sessionId - The chat whose words the post carries.
  * @param agentPath - The posting agent's home, from its verified identity.
@@ -147,18 +147,7 @@ export function allowOwnRoomReply(
   agentPath: string | undefined,
   roomId: string
 ): boolean {
-  const allowed = markNotFromRoom(sessionId, roomId, agentPath) === undefined;
-  noteOwnRoomReply(sessionId, agentPath, allowed ? roomId : undefined);
-  return allowed;
-}
-
-/**
- * Forget a reply the rule let through whose post did not land.
- *
- * @param sessionId - The chat.
- */
-export function forgetOwnRoomReply(sessionId: string): void {
-  noteOwnRoomReply(sessionId, undefined, undefined);
+  return markNotFromRoom(sessionId, roomId, agentPath) === undefined;
 }
 
 export { isOwnRoomPost } from './mark-record/own-room-words.js';

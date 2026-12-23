@@ -198,43 +198,6 @@ export function savedOwnRoom(chat: string): string | undefined {
   return row === 'none' || row === null ? undefined : row;
 }
 
-/** Chat (as the post's call named it) → the reply the rule let through, until its post lands. */
-const letThrough = new Map<string, { agentPath: string | undefined; roomId: string }>();
-
-/**
- * Note that the same-room reply rule let a chat's post into a room through the gate. Its
- * `own-room-reply` row is written only when the post lands ({@link takeOwnRoomReply}), so a post
- * refused later (a file, an archived room) never reads as let through. A later decision on the
- * same chat replaces it, and one the rule did not let through clears it.
- *
- * @param sessionId - The posting chat.
- * @param agentPath - The posting agent's home, from its verified identity.
- * @param roomId - The room, or `undefined` to clear the chat's note.
- */
-export function noteOwnRoomReply(
-  sessionId: string,
-  agentPath: string | undefined,
-  roomId: string | undefined
-): void {
-  letThrough.delete(sessionId);
-  if (roomId === undefined) return;
-  letThrough.set(sessionId, { agentPath, roomId });
-  while (letThrough.size > MEMORY) letThrough.delete(letThrough.keys().next().value!);
-}
-
-/**
- * Take the reply the rule let through for a chat whose post just landed, once.
- *
- * @param sessionId - A chat that wrote the post.
- */
-export function takeOwnRoomReply(
-  sessionId: string
-): { agentPath: string | undefined; roomId: string } | undefined {
-  const reply = letThrough.get(sessionId);
-  letThrough.delete(sessionId);
-  return reply;
-}
-
 // ── The seat's own replies ──────────────────────────────────────────────────────────────────
 //
 // A seat's earlier reply carries its chat's outsider mark, so the next turn shown it would read a
@@ -314,6 +277,5 @@ function rememberPost(entryId: string, value: { roomId: string; sessionId: strin
 export function resetOwnRoomWords(): void {
   pending.clear();
   rows.clear();
-  letThrough.clear();
   ownPosts.clear();
 }

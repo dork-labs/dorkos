@@ -205,7 +205,7 @@ import {
 import { configManager } from '../core/config-manager.js';
 import { POST_TO_ROOM_DESCRIPTION } from './handoff/room-post-description.js';
 import { registerRoomPreGateChecks } from './attachments/protected-file-checks.js';
-import { callerViewer, requireAgentCwd, toolCallerOf } from './service/room-caller-author.js';
+import { callerViewer, requireAgentCwd, toolPostCallerOf } from './service/room-caller-author.js';
 import { UNTRUSTED_NOTE } from './service/room-entry-projection.js';
 import {
   projectMemberMatches,
@@ -424,7 +424,7 @@ export const roomsDomain: CapabilityDomain = {
                 ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
                 // The session the in-session server verified, never an argument,
                 // and whether a verified agent token stood behind the call.
-                ...toolCallerOf(context),
+                ...toolPostCallerOf(context, input),
               },
               seat.handoff ? rooms.handoffs.bindPosted(seat.handoff) : undefined
             )

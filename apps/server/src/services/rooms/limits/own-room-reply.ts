@@ -16,17 +16,17 @@ import { resolveDorkHome } from '../../../lib/dork-home.js';
 
 /** The rule, as startup hands it in. */
 export interface OwnRoomReplyCheck {
-  /**
-   * Whether the post may go without a card. When it may, the `own-room-reply` row is written once
-   * the post lands; when it may not, any earlier note for the chat is cleared.
-   */
+  /** Whether the post may go without a card. Read only: it records nothing. */
   allow(sessionId: string, agentPath: string | undefined, roomId: string): boolean;
-  /** The same answer, read only: for a decision made before anything posts. */
-  wouldAllow(sessionId: string, agentPath: string | undefined, roomId: string): boolean;
-  /** Forget a reply let through whose post did not land, so no row says it posted. */
-  forget(sessionId: string): void;
   /** Whether a post is a reply the rule let through from this seat chat into this room. */
   isOwnPost(entryId: string, roomId: string, sessionId: string): boolean;
+}
+
+/** What the rule let one call through for: the posting chat, its agent, and the room. */
+export interface OwnRoomReplyVerdict {
+  sessionId: string;
+  agentPath: string | undefined;
+  roomId: string;
 }
 
 let check: OwnRoomReplyCheck | undefined;
@@ -41,40 +41,93 @@ export function setOwnRoomReplyCheck(next: OwnRoomReplyCheck | undefined): void 
 }
 
 /**
+ * The verdicts the gate gave, by the call's own parsed input. Keyed by the call, never by the
+ * chat, so two posts from one chat at once cannot take each other's, and a call that never posts
+ * leaves nothing for a later one: its verdict goes when its input does.
+ */
+const letThrough = new WeakMap<object, OwnRoomReplyVerdict>();
+
+/** The verdict of the post being written right now, synchronously, or `undefined`. */
+let writing: OwnRoomReplyVerdict | undefined;
+
+/**
  * Whether a marked turn's post into this room may go without a card by the same-room reply rule.
  *
  * @param sessionId - The chat whose words the post carries.
  * @param agentPath - The posting agent's home, from its verified identity.
  * @param roomId - The room the post goes to.
- * @param posting - `false` to decide without noting anything, before a post is due.
+ * @param call - The call's parsed input, to keep a yes for that call alone
+ *   ({@link armOwnRoomReply}); leave it out to decide without keeping anything.
  */
 export function ownRoomReplyAllowed(
   sessionId: string,
   agentPath: string | undefined,
   roomId: string,
-  posting = true
+  call?: object
 ): boolean {
   if (check === undefined) return false;
+  let allowed: boolean;
   try {
-    return posting
-      ? check.allow(sessionId, agentPath, roomId)
-      : check.wouldAllow(sessionId, agentPath, roomId);
+    allowed = check.allow(sessionId, agentPath, roomId);
   } catch {
-    return false;
+    allowed = false;
+  }
+  if (allowed && call !== undefined) letThrough.set(call, { sessionId, agentPath, roomId });
+  return allowed;
+}
+
+/**
+ * Hand the gate's yes for this call to the post the handler writes next, synchronously. Called as
+ * the post's arguments are built, right before the write; cleared once the write has taken it, and
+ * at the latest when the current task ends, so a write that threw leaves nothing behind.
+ *
+ * @param call - The call's parsed input, as the gate saw it.
+ */
+export function armOwnRoomReply(call: object): void {
+  const verdict = letThrough.get(call);
+  letThrough.delete(call);
+  writing = verdict;
+  if (verdict !== undefined) {
+    queueMicrotask(() => {
+      if (writing === verdict) writing = undefined;
+    });
   }
 }
 
 /**
- * Forget a reply the rule let through whose post did not land.
+ * Run a synchronous post with a verdict the stand-in decided itself (`seat-stand-in.ts`).
  *
- * @param sessionId - The chat.
+ * @param verdict - What the rule let the post through for, or `undefined`.
+ * @param post - The write.
  */
-export function forgetOwnRoomReply(sessionId: string): void {
+export function withOwnRoomReply<T>(verdict: OwnRoomReplyVerdict | undefined, post: () => T): T {
+  const outer = writing;
+  writing = verdict;
   try {
-    check?.forget(sessionId);
-  } catch {
-    // Nothing was noted, or nothing can be: no row is written either way.
+    return post();
+  } finally {
+    writing = outer;
   }
+}
+
+/**
+ * A post that just landed, as the record of the same-room reply rule reads it: its room, the chat
+ * it names as its own, and the yes the rule gave the call that wrote it, taken once.
+ *
+ * @param entry - The landed post.
+ */
+export function landedPostOf(entry: { roomId: string; sessionId?: string | null | undefined }): {
+  roomId: string;
+  sessionId?: string | null | undefined;
+  letThrough?: OwnRoomReplyVerdict;
+} {
+  const verdict = writing;
+  writing = undefined;
+  return {
+    roomId: entry.roomId,
+    sessionId: entry.sessionId,
+    ...(verdict !== undefined ? { letThrough: verdict } : {}),
+  };
 }
 
 /**

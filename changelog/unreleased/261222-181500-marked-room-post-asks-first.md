@@ -14,6 +14,7 @@ covers:
   - "fix(rooms): a community seat's own earlier reply does not stop its next one posting (fewer asks)"
   - 'fix(rooms): the saved only-this-room record reads as final when it cannot be read, with tests for how it narrows (fewer asks)'
   - "fix(rooms): only a same-room reply the seat chat itself posted counts as its room's words next turn (fewer asks)"
+  - "fix(rooms): the same-room reply rule's yes belongs to the one post call it was given to (fewer asks)"
 ---
 
 ### Changed

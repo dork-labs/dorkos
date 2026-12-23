@@ -21,12 +21,7 @@ import {
 } from '../../../services/core/permissions/index.js';
 import type { CapabilityRegistry } from '../../../services/core/capabilities/index.js';
 import { ownerMadeRecord } from '../../../services/core/owner-made.js';
-import {
-  allowOwnRoomReply,
-  forgetOwnRoomReply,
-  isOwnRoomPost,
-  markNotFromRoom,
-} from '../../../services/core/turn-power/marks-from.js';
+import { allowOwnRoomReply, isOwnRoomPost } from '../../../services/core/turn-power/marks-from.js';
 import { setOwnRoomReplyCheck } from '../../../services/rooms/limits/own-room-reply.js';
 
 /** What the Outside text setting reads and writes through. */
@@ -76,11 +71,5 @@ export function wireOutsideText(wiring: OutsideTextWiring): void {
   });
   // The same-room reply rule (§8.2.1): a marked turn's reply into the one room whose own words
   // were all it took. The rooms layer asks it here, so it imports no turn-power code.
-  setOwnRoomReplyCheck({
-    allow: allowOwnRoomReply,
-    wouldAllow: (sessionId, agentPath, roomId) =>
-      markNotFromRoom(sessionId, roomId, agentPath) === undefined,
-    forget: forgetOwnRoomReply,
-    isOwnPost: isOwnRoomPost,
-  });
+  setOwnRoomReplyCheck({ allow: allowOwnRoomReply, isOwnPost: isOwnRoomPost });
 }
