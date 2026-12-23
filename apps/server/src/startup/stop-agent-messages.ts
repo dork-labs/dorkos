@@ -31,10 +31,16 @@ export function stopAgentMessageServices(stopRuns: () => void): void {
       } catch {
         /* Rooms have not been registered yet. */
       }
-      rooms?.dispose();
-      // A room job waiting for the owner account is dropped with its timer (member checks G8a).
-      stopOwnerRoomWait();
-      stopRuns();
+      try {
+        rooms?.dispose();
+      } finally {
+        try {
+          // A room job waiting for the owner account is dropped with its timer (member checks G8a).
+          stopOwnerRoomWait();
+        } finally {
+          stopRuns();
+        }
+      }
     }
   }
 }

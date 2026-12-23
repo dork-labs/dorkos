@@ -26,6 +26,10 @@ const pairs = [
     'apps/server/src/services/core/runtime-seam/bind-session-writex.ts',
   ],
   [
+    'apps/server/src/services/core/runtime-seam/attach-turn-rules.ts',
+    'apps/server/src/services/core/runtime-seam/attach-turn-rulesx.ts',
+  ],
+  [
     'apps/server/src/services/runtimes/claude-code/messaging/launch/required-launch.ts',
     'apps/server/src/services/runtimes/claude-code/messaging/launch/required-launchx.ts',
   ],
