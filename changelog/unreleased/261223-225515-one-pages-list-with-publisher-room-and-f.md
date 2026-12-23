@@ -3,8 +3,6 @@ covers:
   - 'feat(published-pages): one pages list with publisher, room and filters (DOR-5778)'
 ---
 
-### Added
+### Changed
 
-<!-- dorkos-changelog:seeded — rewrite this bullet for a human, then delete this comment. If the change needs no changelog entry, delete the whole fragment instead. See changelog/README.md#seeded-fragments. -->
-
-- One pages list with publisher, room and filters (DOR-5778)
+- **Published pages is easier to scan.** Each row shows which agent published the page, which room it came from, and who can open it. Filter by agent, room, who can open it and when it changed, and the filters stay in the page's address. Copy link, Share and Open show when you point at a row. Everything else is in its ⋯ menu.

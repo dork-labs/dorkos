@@ -1,3 +1,0 @@
-### Changed
-
-- **Published pages is easier to scan.** Each row shows which agent published the page, which room it came from, and who can open it. Filter by agent, room, who can open it and when it changed, and the filters stay in the page's address. Copy link, Share and Open show when you point at a row. Everything else is in its ⋯ menu.
