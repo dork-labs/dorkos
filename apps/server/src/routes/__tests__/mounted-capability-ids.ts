@@ -357,6 +357,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'mcp.config',
   'shapes.list',
   'errors.report',
+  'feedback.list_mine',
   'workbench.check_port',
   'terminal.close',
 ];
