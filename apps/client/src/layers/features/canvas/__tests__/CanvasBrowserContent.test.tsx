@@ -673,7 +673,7 @@ describe('CanvasBrowserContent — external embed fallback', () => {
     );
 
     await screen.findByTitle('Embedded browser');
-    expect(screen.getByText(/can’t always be embedded/i)).toBeInTheDocument();
+    expect(screen.getByText(/doesn’t allow showing it here/i)).toBeInTheDocument();
     // The escape hatch appears in the external footer; the toolbar's is in ⋯.
     expect(
       screen.getAllByRole('button', { name: /open in your browser/i }).length

@@ -17,6 +17,7 @@ import { DocBatchDeliveryPump } from '../../services/canvas/doc-channel/delivery
 import { createPrivateDocPumpGates } from '../../services/canvas/doc-channel/delivery/private-gates.js';
 import { DocDeliveryRunner } from '../../services/canvas/doc-channel/delivery/runner.js';
 import { DocWorkReview } from '../../services/canvas/doc-channel/route-controls/work-review.js';
+import { enableEmbedCheck } from '../../services/canvas/embed-check.js';
 import {
   onProjectorTurnBoundary,
   onProjectorInteractionChange,
@@ -79,6 +80,9 @@ export interface WireDocDeliveryInput {
  * @param built - What the steps before this one built.
  */
 export function wireDocDelivery(refs: ServerRefs, built: WireDocDeliveryInput) {
+  // A web page that refuses to be framed is refused before it reaches a canvas
+  // (DOR-5749). Off until here, so tests that boot no server ask no website.
+  enableEmbedCheck();
   const {
     privateAcceptance,
     handoffTerminalSource,
