@@ -24,7 +24,11 @@ import type {
 } from '../../services/core/capabilities/index.js';
 import { invokeCapabilityAsMcpResult } from '../../services/core/capabilities/mcp-projection.js';
 import { runAsAgent } from '../../services/record/audit/audit-trail.js';
-import { ToolCallNotYours, type WireCaller } from '../../services/tools-port/index.js';
+import {
+  ToolCallNotYours,
+  type SourceCallDoor,
+  type WireCaller,
+} from '../../services/tools-port/index.js';
 import type { FrozenTurnLevel } from '../../services/runs/turn-levels/run-turn-levels.js';
 
 /**
@@ -36,6 +40,7 @@ import type { FrozenTurnLevel } from '../../services/runs/turn-levels/run-turn-l
  * @param caller - The computer and agent the home proved.
  * @param signal - Ends the call when the computer gives it up.
  * @param frozen - Set for a call from an ended run's background work, which is refused here.
+ * @param door - The handler's door to its inner tools (§5.11).
  */
 export function invokeWireToolCall(
   registry: CapabilityRegistry,
@@ -43,7 +48,8 @@ export function invokeWireToolCall(
   input: unknown,
   caller: WireCaller,
   signal: AbortSignal | undefined,
-  frozen: FrozenTurnLevel | undefined
+  frozen: FrozenTurnLevel | undefined,
+  door?: SourceCallDoor
 ): Promise<CallToolResult> {
   if (frozen) throw new ToolCallNotYours('an ended run’s background work over the wire');
   const viaComputer = { via: 'computer' as const, hostId: caller.proof.hostId };
@@ -62,6 +68,8 @@ export function invokeWireToolCall(
           cwd: caller.identity.agentPath,
           mcpServer: 'in-session',
           wireComputer: caller.proof,
+          ...(door ? { subCall: door.subCall } : {}),
+          ...(door?.subCallOf ? { subCallOf: door.subCallOf } : {}),
         },
         // No live chat on the home: a held call's card is on the person's Needs you list.
         caller.hold ? { ...caller.hold, ...(signal ? { signal } : {}) } : undefined,

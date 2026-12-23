@@ -33,6 +33,7 @@ import {
 } from '../../core/turn-power/live-outsider-turns.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
 import { uiDomain } from '../../session/browser-seat/ui-capabilities.js';
+import { canvasSeatDomain } from '../seat/session-document-capability.js';
 import { roomsDomain } from '../../rooms/room-capabilities.js';
 import { setRoomService } from '../../rooms/index.js';
 import {
@@ -126,7 +127,7 @@ beforeEach(() => {
       channels: { publish: () => {}, viewers: () => 0 },
     })
   );
-  registry = composeRegistry([roomsDomain, uiDomain], {
+  registry = composeRegistry([roomsDomain, uiDomain, canvasSeatDomain], {
     logger: { debug() {}, info() {}, warn() {}, error() {} },
     roomDeps: { rooms: harness.service },
   });
@@ -149,6 +150,15 @@ const asAgent = (sessionId: string, agentPath = ANA) => ({
   cwd: agentPath,
   mcpServer: 'in-session' as const,
   retryChannel: 'mcp-argument' as const,
+  // The tools port's door (§5.11): the inner canvas read, through the same registry and gate,
+  // its answer handed back as plain JSON as the port hands it.
+  subCall: async (tool: string, input: unknown) => {
+    const output = await registry.invoke(tool, input, {
+      ...asAgent(sessionId, agentPath),
+      subCallOf: 'call-under-test',
+    });
+    return { ok: true as const, output: JSON.parse(JSON.stringify(output)) };
+  },
 });
 
 describe('ui.read_canvas_document', () => {

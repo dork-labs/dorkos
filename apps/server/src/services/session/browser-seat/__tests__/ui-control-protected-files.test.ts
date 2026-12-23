@@ -31,6 +31,7 @@ import { CapabilityToolError } from '../../../core/capabilities/index.js';
 import { initBoundary } from '../../../../lib/boundary.js';
 import { controlUi, type UiCallerContext } from '../ui-control.js';
 import { readSessionCanvasDocument } from '../read-canvas-document.js';
+import { withInnerReads } from './inner-read-fixture.js';
 import { uiTurnFacts } from '../ui-turn-facts.js';
 import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
 
@@ -163,7 +164,10 @@ describe.each(SURFACES)('from %s', (_name, fromRuntimeSurface) => {
       caller(agent)
     );
     expect(isError).toBe(false);
-    const read = (await readSessionCanvasDocument(String(payload.documentId), caller(agent))) as {
+    const read = (await readSessionCanvasDocument(
+      String(payload.documentId),
+      withInnerReads(caller(agent))
+    )) as {
       content: unknown;
     };
     expect(read.content).toBe('notes ok');
@@ -186,7 +190,10 @@ describe('read_canvas_document never reads a protected file out', () => {
 
   it('row B: a row recorded in the data folder before this fix', async () => {
     const id = recordRow('host.key', dork);
-    const read = (await readSessionCanvasDocument(id, { sessionId: SESSION, cwd: dork })) as {
+    const read = (await readSessionCanvasDocument(
+      id,
+      withInnerReads({ sessionId: SESSION, cwd: dork })
+    )) as {
       content: unknown;
       reason?: string;
     };
@@ -199,7 +206,10 @@ describe('read_canvas_document never reads a protected file out', () => {
     const id = recordRow('notes.md', agent);
     fs.rmSync(path.join(agent, 'notes.md'));
     fs.linkSync(path.join(dork, 'host.key'), path.join(agent, 'notes.md'));
-    const read = (await readSessionCanvasDocument(id, { sessionId: SESSION, cwd: agent })) as {
+    const read = (await readSessionCanvasDocument(
+      id,
+      withInnerReads({ sessionId: SESSION, cwd: agent })
+    )) as {
       content: unknown;
       reason?: string;
     };

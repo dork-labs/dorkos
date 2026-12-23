@@ -17,6 +17,7 @@
   "canvas.list_doc_routes tier=observe area=- audience=- mcp=-",
   "canvas.list_doc_work tier=observe area=- audience=- mcp=-",
   "canvas.read_doc_channel tier=observe area=- audience=- mcp=-",
+  "canvas.read_session_document tier=observe area=- audience=- mcp=-",
   "capabilities.get tier=observe area=- audience=- mcp=-",
   "capabilities.list tier=observe area=- audience=- mcp=in-session,external",
   "chat.read tier=observe area=messages audience=- mcp=in-session",

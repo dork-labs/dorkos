@@ -49,6 +49,7 @@ export function surfaceContext(supplied: CapabilityInvocationContext) {
     ...(supplied.mcpServer ? { mcpServer: supplied.mcpServer } : {}),
     ...(supplied.signal ? { signal: supplied.signal } : {}),
     ...(supplied.subCall ? { subCall: supplied.subCall } : {}),
+    ...(supplied.subCallOf ? { subCallOf: supplied.subCallOf } : {}),
     ...(supplied.connectorAgentId ? { connectorAgentId: supplied.connectorAgentId } : {}),
     ...(supplied.connectorSurface ? { connectorSurface: supplied.connectorSurface } : {}),
     ...(supplied.auditSurface ? { auditSurface: supplied.auditSurface } : {}),

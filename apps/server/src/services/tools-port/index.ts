@@ -36,7 +36,7 @@ import {
 } from '@dorkos/shared/tools-port';
 import { logger } from '../../lib/logger.js';
 import { createToolLister, type LeftOutTools, type ToolLister } from './list.js';
-import { boundMessage, outcomeOf } from './outcome.js';
+import { boundMessage, innerOutcomeOf, outcomeOf } from './outcome.js';
 import { runOfCall, type RunOfCall } from './run-of-call.js';
 import { runOfWireCall } from './run-of-wire-call.js';
 import {
@@ -71,6 +71,7 @@ export {
   type ToolCallScope,
   type ToolCallScopeFacts,
   type ToolSubCall,
+  type SourceCallDoor,
 } from './sub-call.js';
 
 /** What startup hands the port. */
@@ -172,7 +173,7 @@ export function createToolsPort(deps: ToolsPortDeps): ServerToolsPort {
    * (§5.11), and never one the caller's runtime is not shown.
    */
   function reachableInside(caller: ToolsPortCaller, tool: string): boolean {
-    if (!SUB_CALL_TOOLS.has(tool)) return false;
+    if (!SUB_CALL_TOOLS.includes(tool)) return false;
     return caller.transport === 'wire' || !caller.runtimeHiddenToolNames.has(tool);
   }
 
@@ -228,12 +229,18 @@ export function createToolsPort(deps: ToolsPortDeps): ServerToolsPort {
     };
     // The id is minted before the call runs, so its inner calls can name it.
     const callId = mintCallId();
+    // The door carries nothing of its own: the inner call is decided on this call's context and
+    // caller, so its run, marks and ceiling come from the home's record, never from its arguments.
+    // Depth is one (Security, §5.11): an inner call's door refuses every call.
     const subCall: ToolSubCall = (inner, innerInput) =>
-      plainCall(ctx, caller, inner, innerInput, signal, callId);
+      subCallOf === undefined
+        ? plainCall(ctx, caller, inner, innerInput, signal, callId)
+        : Promise.resolve(toolsPortRefusal('tool_not_found'));
+    const door = { subCall, ...(subCallOf !== undefined ? { subCallOf } : {}) };
     try {
       const result = await scope(
         { callId, ...(subCallOf !== undefined ? { subCallOf } : {}) },
-        () => deps.source.invoke(tool, input, caller, signal, work?.frozen, subCall)
+        () => deps.source.invoke(tool, input, caller, signal, work?.frozen, door)
       );
       recorded(result.isError === true ? 'failed' : 'ok');
       return { result };
@@ -258,7 +265,9 @@ export function createToolsPort(deps: ToolsPortDeps): ServerToolsPort {
   ): Promise<ToolsPortOutcome> {
     try {
       const done = await attempt(ctx, caller, tool, input, signal, subCallOf);
-      return 'refused' in done ? toolsPortRefusal(done.refused) : outcomeOf(done.result);
+      if ('refused' in done) return toolsPortRefusal(done.refused);
+      // An inner call stays in this process, so its answer is not cut to the wire's bound.
+      return subCallOf === undefined ? outcomeOf(done.result) : innerOutcomeOf(done.result);
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
       return { ok: false, code: 'tool_error', message: boundMessage(text) };

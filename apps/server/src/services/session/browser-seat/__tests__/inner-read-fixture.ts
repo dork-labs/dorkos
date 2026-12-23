@@ -1,0 +1,30 @@
+/**
+ * The tools port's sub-call door, for tests that call the browser seat's
+ * handlers directly: it runs the internal canvas capability in process, as an
+ * inner call (`subCallOf` set), and hands its answer back as the port does,
+ * as plain JSON (spec `computer-side-starts-alone` §5.11).
+ */
+import type { ToolsPortOutcome } from '@dorkos/shared/tools-port';
+import { canvasSeatDomain } from '../../../canvas/seat/session-document-capability.js';
+
+/**
+ * A caller context with the sub-call door added.
+ *
+ * @param context - The caller facts the test passes.
+ */
+export function withInnerReads<T extends { sessionId?: string }>(
+  context: T
+): T & { subCall: (tool: string, input: unknown) => Promise<ToolsPortOutcome> } {
+  return {
+    ...context,
+    subCall: async (tool, input) => {
+      const capability = canvasSeatDomain.capabilities.find((entry) => entry.id === tool);
+      if (!capability) return { ok: false, code: 'tool_not_found', message: 'No such tool.' };
+      const output = await capability.invoke({} as never, capability.input.parse(input), {
+        ...(context.sessionId !== undefined ? { sessionId: context.sessionId } : {}),
+        subCallOf: 'call-under-test',
+      });
+      return { ok: true, output: JSON.parse(JSON.stringify(output)) };
+    },
+  };
+}

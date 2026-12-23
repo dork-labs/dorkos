@@ -118,6 +118,7 @@ import {
 import { chatWindowDomain } from '../runtime-doors/chat-window-capabilities.js';
 import { filesDomain } from '../directory/file-capabilities.js';
 import { uiDomain } from '../../session/browser-seat/ui-capabilities.js';
+import { canvasSeatDomain } from '../../canvas/seat/session-document-capability.js';
 import { capabilitiesDomain } from './capabilities-domain.js';
 import { instructionsDomain } from '../../runtimes/context-preview/instructions-capability.js';
 import { permissionsDomain } from '../permissions/permission-capabilities.js';
@@ -318,9 +319,8 @@ export function composeDorkOsCapabilityRegistry(
   // A program's claims on work, on `/api/program-claims` behind the program bar (DOR-5463).
   if (deps.programClaimDeps) domains.push(programClaimDomain);
   if (deps.workGraphDeps) domains.push(workGraphDomain);
-  if (deps.auditDeps) domains.push(auditDomain);
   // The work graph's reads take their reader and roster from the audit deps (DOR-4970).
-  if (deps.auditDeps) domains.push(workGraphReadDomain);
+  if (deps.auditDeps) domains.push(auditDomain, workGraphReadDomain);
   if (deps.agentPauseDeps) domains.push(agentPauseDomain);
   if (deps.approvalWithdrawDeps) domains.push(approvalsDomain);
   if (deps.linkDeps) domains.push(linkDomain);
@@ -332,9 +332,8 @@ export function composeDorkOsCapabilityRegistry(
   // right answer is to leave the verb out.
   domains.push(memoryDomain);
   // Unconditional for the same reason: there is no handle to switch off. Every
-  // session has a window, and the canvas it reads is resolved per call.
-  domains.push(uiDomain);
-  domains.push(capabilitiesDomain);
+  // session has a window, and the canvas it reads (internal reads too, §5.11) is resolved per call.
+  domains.push(uiDomain, canvasSeatDomain, capabilitiesDomain);
   // Unconditional too: every agent already receives the text it reads, and the
   // builders it reaches need no service handle (spec `context-viewer` phase 3).
   domains.push(instructionsDomain);
@@ -534,6 +533,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     createLocalBrowserDomain({} as NonNullable<CapabilityDeps['localBrowserDeps']>),
     memoryDomain,
     uiDomain,
+    canvasSeatDomain,
     capabilitiesDomain,
     instructionsDomain,
     permissionsDomain,

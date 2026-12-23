@@ -451,11 +451,6 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/session/browser-seat/read-canvas-document.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/session/browser-seat/ui-capabilities.ts": {
       "space": 3,
       "frontDoor": 0,

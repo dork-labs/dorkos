@@ -232,6 +232,8 @@ export interface CapabilityInvocationContext {
    * and run (§5.11). Only the port sets it; each inner call is gated on its own.
    */
   subCall?: ToolSubCall;
+  /** The outer call's id, on an inner call the tools port made; never from a request. */
+  subCallOf?: string;
   /**
    * Stable agent deliberately selected by a verified program connector route.
    *
@@ -403,6 +405,8 @@ export interface CapabilityHandlerContext {
   signal?: AbortSignal;
   /** See {@link CapabilityInvocationContext.subCall}. */
   subCall?: ToolSubCall;
+  /** The outer call's id, on an inner call the tools port made; never from a request. */
+  subCallOf?: string;
   /** Authenticated live authority established before approval and invocation. */
   preflight?: CapabilityPreflightResult;
   /** Verified program-selected agent; absent for runtime and public MCP callers. */

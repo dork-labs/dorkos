@@ -35,6 +35,10 @@ let refusedByGate: Set<string>;
 let inner: ToolsPortOutcome[];
 /** Every tool the source was asked to run, in order. */
 let invoked: string[];
+/** What each run was decided on: the caller and the frozen level the port handed the source. */
+let decidedOn: { caller: unknown; frozen: unknown }[];
+/** What an inner tool's own inner call answered. */
+let nested: ToolsPortOutcome[];
 
 /** Record one row as the registry's observer would, for a tool that ran or was refused. */
 function recordRow(tool: string, outcome: 'ok' | 'refused'): void {
@@ -53,15 +57,26 @@ function recordRow(tool: string, outcome: 'ok' | 'refused'): void {
 const source = (): ToolSource => ({
   tools: () => [],
   has: (name) => name === OUTER,
-  invoke: async (name, _input, _caller, _signal, _frozen, subCall) => {
+  invoke: async (name, _input, caller, _signal, frozen, door) => {
     invoked.push(name);
+    decidedOn.push({ caller, frozen });
     if (refusedByGate.has(name)) {
       recordRow(name, 'refused');
       return { isError: true, content: [{ type: 'text', text: '{"code":"BLOCKED"}' }] };
     }
-    if (name === OUTER && subCall) {
-      inner.push(await subCall('read_canvas', { roomId: 'room-demo' }));
-      inner.push(await subCall('delete_agent', { agentId: AGENT }));
+    if (name === OUTER && door) {
+      // Arguments that name another run, marks and ceiling change nothing the call is decided on.
+      inner.push(
+        await door.subCall('canvas.read_session_document', {
+          runId: 'run-someone-else',
+          marks: ['clean'],
+          ceiling: 'full',
+        })
+      );
+      inner.push(await door.subCall('delete_agent', { agentId: AGENT }));
+    }
+    if (name !== OUTER && door) {
+      nested.push(await door.subCall('canvas.read_session_document', {}));
     }
     recordRow(name, 'ok');
     return ok;
@@ -118,6 +133,8 @@ beforeEach(() => {
   refusedByGate = new Set();
   inner = [];
   invoked = [];
+  decidedOn = [];
+  nested = [];
 });
 
 describe('a tool’s inner calls', () => {
@@ -127,20 +144,37 @@ describe('a tool’s inner calls', () => {
       port().call(ctx(id), caller(id), OUTER, {}, new AbortController().signal)
     ).resolves.toMatchObject({ ok: true });
 
-    expect(invoked).toEqual([OUTER, 'read_canvas']);
+    expect(invoked).toEqual([OUTER, 'canvas.read_session_document']);
     expect(inner[0]).toMatchObject({ ok: true });
     expect(inner[1]).toMatchObject({ ok: false, code: 'tool_not_found' });
   });
 
+  it('decides an inner call on the outer call’s caller and level, whatever its arguments say', async () => {
+    const id = run();
+    await port().call(ctx(id), caller(id), OUTER, {}, new AbortController().signal);
+
+    expect(decidedOn).toHaveLength(2);
+    expect(decidedOn[1]!.caller).toBe(decidedOn[0]!.caller);
+    expect(decidedOn[1]!.frozen).toEqual(decidedOn[0]!.frozen);
+  });
+
+  it('refuses an inner call made from inside an inner call: depth is one', async () => {
+    const id = run();
+    await port().call(ctx(id), caller(id), OUTER, {}, new AbortController().signal);
+
+    expect(nested).toEqual([expect.objectContaining({ ok: false, code: 'tool_not_found' })]);
+    expect(invoked).toEqual([OUTER, 'canvas.read_session_document']);
+  });
+
   it('decides an inner call on its own: the gate refuses it while the outer call runs', async () => {
-    refusedByGate.add('read_canvas');
+    refusedByGate.add('canvas.read_session_document');
     const id = run();
     await expect(
       port().call(ctx(id), caller(id), OUTER, {}, new AbortController().signal)
     ).resolves.toMatchObject({ ok: true });
 
     expect(inner[0]).toMatchObject({ ok: false });
-    expect(rows().find((row) => row.tool === 'read_canvas')).toBeDefined();
+    expect(rows().find((row) => row.tool === 'canvas.read_session_document')).toBeDefined();
   });
 
   it('links each inner row to the outer call, which keeps one record of its own', async () => {
@@ -148,7 +182,7 @@ describe('a tool’s inner calls', () => {
     await port().call(ctx(id), caller(id), OUTER, {}, new AbortController().signal);
 
     const stored = rows();
-    const [innerRow] = stored.filter((row) => row.tool === 'read_canvas');
+    const [innerRow] = stored.filter((row) => row.tool === 'canvas.read_session_document');
     const outerRows = stored.filter((row) => !row.links.causedBy?.startsWith('call:'));
     expect(outerRows).toHaveLength(1);
     expect(outerRows[0]!.tool).toBe(OUTER);

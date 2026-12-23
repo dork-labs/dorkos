@@ -413,7 +413,7 @@
     "search -> core/codex-rollouts": 3,
     "search -> record": 1,
     "search -> runtimes": 6,
-    "session -> canvas": 5,
+    "session -> canvas": 4,
     "session -> conversations": 2,
     "session -> core": 19,
     "session -> core/approvals": 1,

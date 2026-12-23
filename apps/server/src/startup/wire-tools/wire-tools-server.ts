@@ -96,6 +96,7 @@ import { logger } from '../../lib/logger.js';
 import { backgroundCalls } from '../agent-tool-reach/background-call-reads.js';
 import { registryToolSource } from '../agent-tool-reach/registry-tool-source.js';
 import { endHeldCall } from './held-call-ending.js';
+import { runInToolCallScope } from '../../services/record/audit/index.js';
 
 /** What the server reads, live, at each call. */
 export interface WireToolsWiring {
@@ -174,6 +175,7 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
         runs: reads,
         tellLeftOut: (left) =>
           logger.warn('[wire-tools] tools were left out of an agent computer’s list', left),
+        callScope: runInToolCallScope,
       });
       ports.set(registry, port);
     }

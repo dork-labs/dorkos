@@ -17,15 +17,24 @@
  */
 import { ulid } from 'ulidx';
 import type { ToolSubCall } from '../core/capabilities/context/invocation-context.js';
+import { TOOLS_PORT_INNER_TOOLS } from '@dorkos/shared/tools-port';
 
 export type { ToolSubCall };
 
 /**
- * The tools a tool may call through the port: the canvas and rooms tools the
- * browser seat reaches (§5.11). A tool joins this list only when a browser-seat
- * call moves onto it.
+ * The tools a tool may call through the port: the internal canvas and rooms
+ * capabilities the browser seat reaches (§5.11), by id. They have no surface,
+ * so no agent's list names them and no other door reaches them.
  */
-export const SUB_CALL_TOOLS: ReadonlySet<string> = new Set(['read_canvas']);
+export const SUB_CALL_TOOLS: readonly string[] = TOOLS_PORT_INNER_TOOLS;
+
+/** What the port hands the source for one call's handler. */
+export interface SourceCallDoor {
+  /** The handler's door to its inner tools. */
+  readonly subCall: ToolSubCall;
+  /** The outer call's id, when this call is itself an inner one. */
+  readonly subCallOf?: string;
+}
 
 /** One call's place in the audit trail. */
 export interface ToolCallScopeFacts {

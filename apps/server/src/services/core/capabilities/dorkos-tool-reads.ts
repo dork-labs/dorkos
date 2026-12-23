@@ -185,10 +185,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'rooms.list_member_rooms': 'self',
   'rooms.get_room': 'self',
   'rooms.find_room': 'self',
-  // A canvas document reads clean only as the reader's own words, written clean; a page always
-  // marks as web. The answer says which (fewer-asks §6, `canvas/canvas-read-marks.ts`).
+  // A canvas document reads clean only as the reader's own words, written clean (fewer-asks §6).
   'rooms.read_canvas': 'answer',
   'ui.read_canvas_document': 'answer',
+  'canvas.read_session_document': 'local', // inner read only; its outer answer carries the mark
   'chat.read': 'self',
   'chat.view_received_message': 'self',
   // A run's summary is its own words, which quote what it read: the answer marks only when a run it

@@ -526,6 +526,8 @@ The agent's browser shows and edits canvas documents and shares media to a room 
 
 The browser-seat tools that need `serverPrincipal` stay on the home only, out of the kit's `call`, until W15.
 
+**Inner calls (C15).** The tools port hands each call's handler a sub-call door bound to the same caller and run: the run, marks, ceiling and caller facts come from the home's record, never from the handler's arguments, and depth is one (an inner call's own door refuses). An inner call reaches only a closed, frozen list of internal capabilities, which have no MCP, CLI or HTTP surface and refuse any call that did not come through the door; today that list is `canvas.read_session_document`. Each inner call is gated and audited on its own: its rows carry `links.causedBy: call:<outer id>`, and the outer call's row carries `dork:call:<id>` in `links.refs`, so one record per call (D2) counts the outer call once.
+
 ### 5.12 Read surfaces filed on the computer side (23)
 
 Code that serves a person's screen, not a turn: `core/streams/*-stream-delivery.ts` and `live-change-broadcasts.ts` (7), `core/session-relay/index.ts`'s `operatorAudience` (1), `core/browser-registry/owner-scope.ts` (2), `session/catalog/session-list-broadcaster.ts` (2), `session/running-chats/running-chats.ts` (4), the projector, Claude Code history and the history window reading chat messages (4), origin overlays and re-key moves (3). Each file either moves to a space-side folder, or keeps producing a plain list that the space side filters by who may see it (the existing pattern: the space side hands the computer a resolver, as `setQueuedChatView` does; I7's table). The step decides per file and names the choice. Removes 23. Must not change: what each person sees in lists and streams.
