@@ -87,9 +87,21 @@ import {
   peekProjector,
   disposeProjector,
 } from '../../services/session/session-state-projector.js';
+import { createTestDb } from '@dorkos/test-utils/db';
+import type { StartTurnInput } from '@dorkos/shared/turn-port';
+import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { resetMessageDispatcher } from '../../services/session/message-dispatcher.js';
+import { createComputerTurnPort } from '../../services/session/turn-port/computer-turn-port.js';
+import { getRunRecord, installRunRecord, uninstallRunRecord } from '../../services/runs/index.js';
+
+/** The turn port, as startup hands it to the session routes: the run record, installed per test. */
+const turns = {
+  handOver: (input: StartTurnInput) => getRunRecord()?.handOver(input),
+  port: () => getRunRecord()?.port,
+};
 
 const admission = new MainRequestAdmission();
-const testServer = listeningServer(composedListener(admission));
+const testServer = listeningServer(composedListener(admission, { sessions: { turns } }));
 
 /** Base URL for raw SSE collection through the file-scoped listener. */
 function testServerBaseUrl(): string {
@@ -111,9 +123,21 @@ beforeEach(() => {
   fakeRuntime.subscribeSession = vi.fn((ctx, sessionId, sinceCursor, signal) =>
     getOrCreateProjector(sessionId, ctx.cwd).subscribe(sinceCursor, signal)
   );
+  const computer = createComputerTurnPort({
+    meshCore: () => undefined,
+    roomSessionPlace: () => undefined,
+    registry: runtimeRegistry,
+  });
+  installRunRecord(createTestDb(), {
+    epoch: '01BOOTEPOCHCOMMANDINTENTS0',
+    computer: () => computer,
+    ownerHolds: () => true,
+  });
 });
 
 afterEach(() => {
+  resetMessageDispatcher();
+  uninstallRunRecord();
   disposeProjector(SESSION_ID);
 });
 
