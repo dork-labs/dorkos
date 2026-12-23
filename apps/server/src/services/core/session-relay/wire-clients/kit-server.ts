@@ -12,6 +12,10 @@
  * - `cancel { id }` from the home aborts the run's signal. Nothing is undone,
  *   and the answer is still sent.
  *
+ * Every answer is checked against the one output bound and one frame before
+ * it is kept (O6): one that does not fit is answered `kit_answer_too_large`,
+ * never cut and never left unanswered, since the home's call has no timeout.
+ *
  * The ledger is this process's memory, so it outlives a connection but not a
  * restart. A repeat sent to a computer that has since restarted is the home's
  * to answer (`kit-resend.ts` on the home): it gets `call_interrupted` and never
@@ -20,7 +24,13 @@
  * @module services/core/session-relay/wire-clients/kit-server
  */
 import type { RelayComputerFrame } from '@dorkos/shared/session-relay';
-import type { KitCallAnswer, KitCallRequest, KitCallRequestFrame } from '@dorkos/shared/wire/kit';
+import {
+  KIT_ANSWER_TOO_LARGE,
+  KitCallAnswerSchema,
+  type KitCallAnswer,
+  type KitCallRequest,
+  type KitCallRequestFrame,
+} from '@dorkos/shared/wire/kit';
 
 /** How long a finished call's outcome is kept for a repeat. */
 export const KIT_OUTCOME_KEEP_MS = 10 * 60_000;
@@ -123,7 +133,10 @@ export class KitServer {
     const known = this.ledger.get(call.callId);
     if (known) return known.outcome;
     const abort = new AbortController();
-    const outcome = this.runner.run(call, abort.signal).catch(() => KIT_FAILED);
+    const outcome = this.runner.run(call, abort.signal).then(
+      (answer) => KitCallAnswerSchema.safeParse(answer).data ?? KIT_ANSWER_TOO_LARGE,
+      () => KIT_FAILED
+    );
     const entry: KitEntry = { outcome, abort };
     this.ledger.set(call.callId, entry);
     void outcome.then(() => {

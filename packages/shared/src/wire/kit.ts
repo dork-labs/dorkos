@@ -29,6 +29,7 @@ import {
   RelayAgentIdSchema,
   RelayRequestIdSchema,
   RelaySessionIdSchema,
+  SESSION_RELAY_MAX_INNER_FRAME_BYTES,
 } from '../session-relay.js';
 import {
   AGENT_COMPUTER_MAX_BODY_BYTES,
@@ -84,8 +85,36 @@ export const KitCallRequestFrameSchema = z.strictObject({
 /** See {@link KitCallRequestFrameSchema}. */
 export type KitCallRequestFrame = z.infer<typeof KitCallRequestFrameSchema>;
 
-/** A `kit.call` answer: the same outcome a `tools.call` answers with, images included. */
-export const KitCallAnswerSchema = RelayToolCallAnswerSchema;
+/**
+ * A `kit.call` answer: the same outcome a `tools.call` answers with, images
+ * included, output and pictures together inside the one output bound, and
+ * the whole answer inside one frame.
+ */
+export const KitCallAnswerSchema = RelayToolCallAnswerSchema.refine(
+  (answer) => jsonByteLength(answer) <= AGENT_COMPUTER_MAX_BODY_BYTES,
+  { message: 'Too large to send in one frame' }
+);
+
+/** The kit tool answered with more than one answer carries. Never cut. */
+export const KIT_ANSWER_TOO_LARGE = {
+  ok: false,
+  code: 'kit_answer_too_large',
+  message: 'That tool answered with more than can be sent back.',
+} as const satisfies KitCallAnswer;
 
 /** See {@link KitCallAnswerSchema}. */
 export type KitCallAnswer = z.infer<typeof KitCallAnswerSchema>;
+
+/**
+ * Encode one `kit.call` request frame, checked against its schema and the
+ * inner frame cap, or `null` when it cannot go out.
+ *
+ * @param id - The connection's request id.
+ * @param request - The call.
+ */
+export function encodeKitCallFrame(id: string, request: KitCallRequest): string | null {
+  const parsed = KitCallRequestFrameSchema.safeParse({ type: 'request', id, request });
+  if (!parsed.success) return null;
+  const text = JSON.stringify(parsed.data);
+  return Buffer.byteLength(text, 'utf8') <= SESSION_RELAY_MAX_INNER_FRAME_BYTES ? text : null;
+}

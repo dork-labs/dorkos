@@ -39,8 +39,9 @@
  * stricter (it never waits); `mode` and `holdsConnection` are carried and never
  * read, which can never loosen a call.
  *
- * The computer tools kit (step 6 §5.9) is not built yet, so no kit tool is on
- * the list to leave out; W13 brings `kit.call`.
+ * The computer tools kit's tools (step 6 §5.9) run on the computer through
+ * `kit.call` (W13), so a computer that did not agree it is listed none of
+ * them (`kit-tools.ts`).
  *
  * @module startup/wire-tools/wire-tools-server
  */
@@ -96,6 +97,7 @@ import { logger } from '../../lib/logger.js';
 import { backgroundCalls } from '../agent-tool-reach/background-call-reads.js';
 import { registryToolSource } from '../agent-tool-reach/registry-tool-source.js';
 import { endHeldCall } from './held-call-ending.js';
+import { withoutKitTools, type IsKitTool } from './kit-tools.js';
 
 /** What the server reads, live, at each call. */
 export interface WireToolsWiring {
@@ -110,6 +112,8 @@ export interface WireToolsWiring {
     ApprovalService,
     'awaitDecision' | 'getPending' | 'claimVerdictDelivery' | 'releaseVerdictDelivery'
   >;
+  /** Names a tool of the computer tools kit (C15); without it no tool is one. */
+  readonly isKitTool?: IsKitTool;
 }
 
 /** The computer a call came on, as the channel proved it. */
@@ -289,7 +293,11 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
     caller: WireCaller,
     agreed: readonly string[]
   ): Promise<ToolsListAnswer> {
-    const tools = await port.list(contextOf(call), caller);
+    const tools = withoutKitTools(
+      await port.list(contextOf(call), caller),
+      agreed,
+      wiring.isKitTool
+    );
     const exposed = agreed.includes('tools.list.exposure');
     const shaped = tools.map((tool) => {
       if (exposed) return tool;

@@ -9,7 +9,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import { SESSION_RELAY_FEATURES } from '@dorkos/shared/session-relay';
-import type { KitCallAnswer, KitCallRequest } from '@dorkos/shared/wire/kit';
+import { AGENT_COMPUTER_MAX_TOOL_OUTPUT_BYTES } from '@dorkos/shared/session-relay-agent-computer';
+import {
+  KIT_ANSWER_TOO_LARGE,
+  KitCallAnswerSchema,
+  type KitCallAnswer,
+  type KitCallRequest,
+} from '@dorkos/shared/wire/kit';
 import { HubFeatureLink } from '../hub-features.js';
 import { KIT_OUTCOME_KEEP_MS, KitServer, type KitCallRunner } from '../kit-server.js';
 
@@ -94,6 +100,31 @@ describe('kit.call on the computer', () => {
     call('r1');
     expect(link.read(JSON.stringify({ type: 'cancel', id: 'r1' }))).toEqual({ kind: 'handled' });
     expect(gate.signals[0]!.aborted).toBe(true);
+  });
+
+  it('answers a tool that returns a picture inside the bounds, and one past them with a refusal (O6)', async () => {
+    const picture: KitCallAnswer = {
+      ok: true,
+      output: 'Captured.',
+      images: [{ mimeType: 'image/png', data: 'iVBORw0KGgo=' }],
+    };
+    const huge: KitCallAnswer = {
+      ok: true,
+      output: 'x',
+      images: [{ mimeType: 'image/png', data: 'A'.repeat(AGENT_COMPUTER_MAX_TOOL_OUTPUT_BYTES) }],
+    };
+    for (const [answer, sent] of [
+      [picture, picture],
+      [huge, KIT_ANSWER_TOO_LARGE],
+    ] as const) {
+      const { sent: frames, call } = connect(new KitServer({ run: async () => answer }));
+      call('r1');
+      await settle();
+      expect(frames).toEqual([{ type: 'result', id: 'r1', ok: true, body: sent }]);
+      // What the home reads back is a whole, bounded kit answer.
+      const body = (frames[0] as { body: unknown }).body;
+      expect(KitCallAnswerSchema.parse(JSON.parse(JSON.stringify(body)))).toEqual(sent);
+    }
   });
 
   it('refuses a kit.call that was not agreed, or with no kit here, and keeps the connection', () => {
