@@ -30,7 +30,7 @@ import { getSessionStartedByStore } from '../../services/conversations/chat-orig
 import { getSessionTouchStore } from '../../services/conversations/chat-origin/session-touch-store.js';
 import * as heartbeats from '../../services/heartbeats/index.js';
 import { localBirthGuard } from '../computers/agent-run-starts.js';
-import { handOverTurn, turnPort } from '../../services/runs/index.js';
+import { getRunRecord, handOverTurn, turnPort } from '../../services/runs/index.js';
 import { sessionListBroadcaster } from '../../services/session/catalog/session-list-broadcaster.js';
 import { wireSessionVisibility } from '../../services/record/audit/index.js';
 import { recordAudit } from '../../services/record/audit/audit-trail.js';
@@ -298,6 +298,8 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     todoPromises: todoPromises.service,
     // A beat starts its turn through the turn port, and waits there for a free slot (T8).
     turnPort,
+    // A watch fire for a beat's chat waits for its next beat, which reads it once (one-wake §10.4 gap 4).
+    watchItems: () => getRunRecord()?.wakes,
   });
   sessionListBroadcaster.setOriginResolvers({ ...origins });
   // Who may read each session's transcript (spec `audit-trail` §3.4): an

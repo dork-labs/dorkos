@@ -4,12 +4,18 @@
  * next beat tick, the agent's kept fires are bounded with one audit line for
  * what the bound drops, and a watch another agent asked for is dropped. Over
  * the real space face, outbox worker, computer face and SQLite, with the
- * heartbeats domain's real read of whose beat a chat is.
+ * heartbeats domain's real read of whose beat a chat is. The other half: the
+ * agent's next beat reads it once, marked, through the real `watches` gatherer.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { eq, heartbeatBeats, turnEffects, turnRuns } from '@dorkos/db';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { HeartbeatStore } from '../../heartbeats/heartbeat-store.js';
+import { runBeat } from '../../heartbeats/beat-cycle.js';
+import type { BeatLaunchRequest } from '../../heartbeats/beat-launch.js';
+import { createWatchItemsGatherer } from '../../heartbeats/gatherers/watch-items.js';
+import { resolveHeartbeatSettings } from '@dorkos/shared/heartbeat-schemas';
+import { resolveWorkingHours } from '@dorkos/shared/working-hours';
 import { wakeHarness, type WakeHarness } from './wake-harness.js';
 
 const EPOCH = '01BOOTEPOCHWATCHERBEAT0000';
@@ -152,5 +158,70 @@ describe('a fire for a watch a beat’s chat holds (§10.4 gap 4)', () => {
     expect(h.record().wakes.get(reg.id)).toMatchObject({ state: 'ended', endedBy: 'chat_gone' });
     expect(effectOf(reg.id, 'pr-123:merged')?.state).toBe('done');
     expect(h.record().wakes.keptForBeat([h.sessionId], 10)).toEqual([]);
+  });
+});
+
+/** The agent's next beat, over the real run record and heartbeat tables, with a fake launch. */
+async function nextBeat(launches: BeatLaunchRequest[]) {
+  const wakes = () => h.record().wakes;
+  return runBeat(
+    {
+      store: new HeartbeatStore(h.db),
+      hoursFor: () => resolveWorkingHours({ timezone: 'UTC', workingHours: null }),
+      gatherers: { watches: createWatchItemsGatherer(wakes) },
+      todoPromises: { list: () => [] },
+      launcher: {
+        async launch(request) {
+          launches.push(request);
+          queueMicrotask(() => request.onSettled('ok'));
+          return { status: 'started', sessionId: request.sessionId };
+        },
+        isBusy: () => false,
+        lastError: () => null,
+        rename: async () => undefined,
+      },
+      outbox: {
+        accept: async () => 0,
+        resolve: () => undefined,
+        openRaises: () => [],
+        raiseFailing: async () => undefined,
+        deliverReport: async () => undefined,
+      },
+      clock: { now: () => Date.now(), setTimeout: () => undefined, clearTimeout: () => undefined },
+      onFinished: () => undefined,
+      readKeptFire: (fireId, runId) => wakes().readKeptFire(fireId, runId),
+    },
+    {
+      agent: { id: AGENT, name: 'Demo', runtime: 'claude-code', projectPath: '/agents/demo' },
+      settings: resolveHeartbeatSettings({ watch: ['todos'] }),
+      checklist: null,
+      mtimeMs: 0,
+    },
+    { wake: 'timer' },
+    {}
+  );
+}
+
+describe('the beat’s next tick (§10.4 gap 4, P37)', () => {
+  it('reads a kept fire once, marked, with its fenced words as stored, and adds no tick', async () => {
+    h = boot();
+    const reg = register(h.sessionId, AGENT);
+    const fired = await fireAndDeliver(reg.id, 'pr-123:merged');
+    expect(fired.outcome).toBe('kept');
+    expect(allRuns()).toEqual([]);
+
+    const launches: BeatLaunchRequest[] = [];
+    expect(await nextBeat(launches)).toEqual({ outcome: 'no-end-beat' });
+    expect(launches).toHaveLength(1);
+    expect(launches[0]!.carriedMarks).toEqual({ outsider: true });
+    expect(launches[0]!.content).toContain(fired.content);
+    expect(h.record().wakes.fireById(fired.id)).toMatchObject({
+      runId: launches[0]!.messageId,
+      outcome: null,
+    });
+    // Read once: the tick after it finds nothing kept, and nothing ran besides the beat.
+    expect(await nextBeat(launches)).toEqual({ outcome: 'quiet' });
+    expect(launches).toHaveLength(1);
+    expect(allRuns()).toEqual([]);
   });
 });

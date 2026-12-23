@@ -47,6 +47,7 @@ import {
   type GathererRegistry,
   type GatherResult,
 } from './gatherers/index.js';
+import { readWatchItems } from './gatherers/watch-items.js';
 import { recordBeat } from './record.js';
 import { standingKey, triageByRules } from './triage-rules.js';
 import { readStoredKeys } from './renamed-keys.js';
@@ -118,6 +119,8 @@ export interface BeatCycleDeps {
   triage?: BeatTriagePort;
   /** Which account a beat turn runs on (`beat-accounts.ts`); absent, it runs where its chat is. */
   accounts?: BeatAccounts;
+  /** Marks a kept watch fire read by a beat's run (`watch-items.ts`); absent, none is read. */
+  readKeptFire?(fireId: string, runId: string): boolean;
 }
 
 /** What this beat opened, for the runner to close if anything throws. */
@@ -400,6 +403,8 @@ export async function runTurn(
     onSettled: (outcome, refusal) => settle(outcome, refusal),
   });
   if (launched.status !== 'started') return refused(deps, ctx, track, launched.message);
+  // The beat's run (named by its message id) read the watch fires its prompt carried: once.
+  if (deps.readKeptFire) readWatchItems(ctx.changes, messageId, deps.readKeptFire);
   // A person's own turn in the beat chat while the beat waited made the chat
   // theirs for that turn (`noteTurnStarted`); the beat's turn is its own again.
   if (liveBeatTurn(chat.sessionId)?.beatId !== ctx.beatId) {

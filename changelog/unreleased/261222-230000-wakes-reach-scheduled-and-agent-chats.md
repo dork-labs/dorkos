@@ -3,11 +3,13 @@ covers:
   - "feat(wakes): a scheduled run's chat and an agent-to-agent chat can be woken by a watch they asked for (DOR-5312)"
   - "feat(wakes): a wake into a scheduled run's chat is held to the schedule's own mode too (DOR-5312)"
   - "feat(wakes): a watch a beat's chat holds keeps its fires for the next beat (DOR-5171)"
+  - 'feat(heartbeats): a beat reads the watches its chat holds, once, as outside words (DOR-5171)'
 ---
 
 ### Added
 
 - A scheduled run's chat, and a chat between two agents, can now ask a mini app to watch something and be woken when it changes. Nobody is watching these chats, so a wake there never acts on its own: anything that needs a yes waits for you in your inbox.
+- An agent's heartbeat can ask a mini app to watch something too. What the app hears never starts a beat: it waits, and the agent reads it once at its next check, marked as words from outside.
 
 ### Changed
 

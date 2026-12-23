@@ -186,6 +186,8 @@ export interface BeatRunnerDeps {
   triage?: BeatCycleDeps['triage'];
   /** Which account a beat turn runs on; absent, it runs where its chat is. */
   accounts?: BeatCycleDeps['accounts'];
+  /** Marks a kept watch fire read by a beat's run; absent, none is read. */
+  readKeptFire?: BeatCycleDeps['readKeptFire'];
 }
 
 /** The beat runner. */
@@ -239,6 +241,7 @@ export class BeatRunner {
       onFinished: (beat) => this.notify(beat),
       ...(deps.triage ? { triage: deps.triage } : {}),
       ...(deps.accounts ? { accounts: deps.accounts } : {}),
+      ...(deps.readKeptFire ? { readKeptFire: deps.readKeptFire } : {}),
     };
   }
 
