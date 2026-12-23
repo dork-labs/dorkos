@@ -170,11 +170,12 @@ export function createToolsPort(deps: ToolsPortDeps): ServerToolsPort {
 
   /**
    * Whether an inner call may reach this tool: only one on the fixed list
-   * (§5.11), and never one the caller's runtime is not shown.
+   * (§5.11), never one the caller's runtime is not shown, and never from an
+   * agent computer: the browser seat's tools run on the home until W15.
    */
   function reachableInside(caller: ToolsPortCaller, tool: string): boolean {
-    if (!SUB_CALL_TOOLS.includes(tool)) return false;
-    return caller.transport === 'wire' || !caller.runtimeHiddenToolNames.has(tool);
+    if (!SUB_CALL_TOOLS.includes(tool) || caller.transport === 'wire') return false;
+    return !caller.runtimeHiddenToolNames.has(tool);
   }
 
   /**
@@ -236,7 +237,12 @@ export function createToolsPort(deps: ToolsPortDeps): ServerToolsPort {
       subCallOf === undefined
         ? plainCall(ctx, caller, inner, innerInput, signal, callId)
         : Promise.resolve(toolsPortRefusal('tool_not_found'));
-    const door = { subCall, ...(subCallOf !== undefined ? { subCallOf } : {}) };
+    // An agent computer's call gets no door (Security, §5.11): until W15 the browser seat's tools
+    // run on the home only, so nothing reached over the wire makes an inner call.
+    const door =
+      caller.transport === 'wire'
+        ? undefined
+        : { subCall, ...(subCallOf !== undefined ? { subCallOf } : {}) };
     try {
       const result = await scope(
         { callId, ...(subCallOf !== undefined ? { subCallOf } : {}) },

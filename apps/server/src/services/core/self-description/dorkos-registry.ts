@@ -119,6 +119,7 @@ import { chatWindowDomain } from '../runtime-doors/chat-window-capabilities.js';
 import { filesDomain } from '../directory/file-capabilities.js';
 import { uiDomain } from '../../session/browser-seat/ui-capabilities.js';
 import { canvasSeatDomain } from '../../canvas/seat/session-document-capability.js';
+import { roomsSeatDomain } from '../../rooms/seat/room-canvas-state-capability.js';
 import { capabilitiesDomain } from './capabilities-domain.js';
 import { instructionsDomain } from '../../runtimes/context-preview/instructions-capability.js';
 import { permissionsDomain } from '../permissions/permission-capabilities.js';
@@ -333,7 +334,7 @@ export function composeDorkOsCapabilityRegistry(
   domains.push(memoryDomain);
   // Unconditional for the same reason: there is no handle to switch off. Every
   // session has a window, and the canvas it reads (internal reads too, §5.11) is resolved per call.
-  domains.push(uiDomain, canvasSeatDomain, capabilitiesDomain);
+  domains.push(uiDomain, canvasSeatDomain, roomsSeatDomain, capabilitiesDomain);
   // Unconditional too: every agent already receives the text it reads, and the
   // builders it reaches need no service handle (spec `context-viewer` phase 3).
   domains.push(instructionsDomain);
@@ -534,6 +535,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     memoryDomain,
     uiDomain,
     canvasSeatDomain,
+    roomsSeatDomain,
     capabilitiesDomain,
     instructionsDomain,
     permissionsDomain,

@@ -199,6 +199,8 @@ export interface ToolsPort<Caller> {
  */
 export const TOOLS_PORT_INNER_TOOLS: readonly string[] = Object.freeze([
   'canvas.read_session_document',
+  'canvas.read_session_state',
+  'rooms.read_room_canvas_state',
 ]);
 
 /**

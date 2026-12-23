@@ -148,6 +148,8 @@ function callerOf(context: CapabilityHandlerContext): UiCallerContext {
     ...(context.sessionId !== undefined ? { sessionId: context.sessionId } : {}),
     ...(context.cwd !== undefined ? { cwd: context.cwd } : {}),
     ...(context.serverPrincipal ? { principal: context.serverPrincipal } : {}),
+    // The tools port's door to the inner canvas and rooms reads (§5.11).
+    ...(context.subCall ? { subCall: context.subCall } : {}),
     ...(claims?.kind === 'runtime' && claims.runtime !== 'claude-code'
       ? { fromRuntimeSurface: true }
       : {}),

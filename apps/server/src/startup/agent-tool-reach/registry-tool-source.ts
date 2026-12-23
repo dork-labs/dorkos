@@ -135,9 +135,10 @@ export function registryToolSource(
         return invokeInSessionCapability(registry, principalBound, input, how, signal);
       }
       if (!capability) throw new Error(`No in-session tool named ${name}.`);
-      // A call from an agent computer (W12, `wire-tool-call.ts`).
+      // A call from an agent computer (W12, `wire-tool-call.ts`). It gets no door to inner tools:
+      // the browser seat's tools run on the home only until W15 (Security, §5.11).
       if (caller.transport === 'wire') {
-        return invokeWireToolCall(registry, capability, input, caller, signal, frozen, door);
+        return invokeWireToolCall(registry, capability, input, caller, signal, frozen);
       }
       if (!signal) throw new Error('A loopback call carries its signal.');
       const claims = caller.principal.claims;

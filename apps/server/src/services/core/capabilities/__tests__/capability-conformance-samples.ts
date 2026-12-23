@@ -575,6 +575,8 @@ export function conformanceSampleInputs(
     // session in context and gets the sentence that says so (a wiring fault would throw).
     'ui.read_canvas_document': { documentId: 'conformance-document' },
     'canvas.read_session_document': { documentId: 'conformance-document' }, // refuses: no sub-call
+    'canvas.read_session_state': {}, // refuses: no sub-call
+    'rooms.read_room_canvas_state': { roomId: 'conformance-room', authorId: 'conformance-author' },
     'ui.configure_doc_channel': { documentId: 'conformance-document', channel: { routes: [] } },
     'ui.approve_doc_route': {
       documentId: 'conformance-document',

@@ -28,6 +28,7 @@ import {
   readCanvasFileText,
   sessionScope,
 } from '../index.js';
+import { readSessionStateCapability } from './session-state-capability.js';
 
 /** The internal capability's id. */
 export const READ_SESSION_DOCUMENT = 'canvas.read_session_document';
@@ -103,5 +104,5 @@ const readSessionDocumentCapability = defineCapability({
 export const canvasSeatDomain: CapabilityDomain = {
   name: 'canvas',
   assertDeps: () => undefined,
-  capabilities: [readSessionDocumentCapability],
+  capabilities: [readSessionDocumentCapability, readSessionStateCapability],
 };

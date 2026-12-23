@@ -21,8 +21,8 @@ import type { ServerPrincipalProof } from '../../core/connections-lease/index.js
  * - **Everything else** is an imperative pushed to the window as a `ui_command`
  *   event: panels, the sidebar, a toast, the palette.
  *
- * `get_ui_state` answers with a {@link UiStateReport}: the panel, sidebar and
- * agent parts the CLIENT reported, plus the canvas read straight off the table.
+ * `get_ui_state` lives in `./ui-state-report`, which reads the canvas through
+ * the tools port's sub-call door (spec `computer-side-starts-alone` §5.11).
  *
  * ## One implementation, three runtimes
  *
@@ -37,13 +37,12 @@ import type { ServerPrincipalProof } from '../../core/connections-lease/index.js
  */
 import path from 'node:path';
 import { UiCommandSchema } from '@dorkos/shared/schemas';
-import type { UiState, UiStateReport, UiCommand } from '@dorkos/shared/types';
+import type { UiState, UiCommand } from '@dorkos/shared/types';
 import {
   CANVAS_VERBS,
   SESSION_AGENT_AUTHOR,
   canvasPlacementRefusal,
   canvasSourceRefusal,
-  frontOfViewIds,
   noteCanvasWrite,
   peekCanvasService,
   roomScope,
@@ -70,27 +69,12 @@ import { logger } from '../../../lib/logger.js';
 import { emitToSession } from './session-reach.js';
 import { uiTurnFacts, type UiRoomTurn } from './ui-turn-facts.js';
 import { reachesPastTheScreen, uiActionRefusalMessage } from './ui-surface-consent.js';
-
-/** Default UI state answered with when no client has reported one. */
-const DEFAULT_UI_STATE: UiState = {
-  panels: { settings: false, tasks: false, relay: false, picker: false },
-  sidebar: { open: true },
-  agent: { id: null, cwd: null },
-};
-
-/**
- * What a caller is told when it reaches these verbs from a surface with no
- * session behind it.
- *
- * Registering them without a bound session must not pretend to succeed — there
- * is no window to control or read.
- */
-const SESSIONLESS_UI_ERROR = {
-  error: 'control_ui and get_ui_state require an attached interactive session',
-  detail:
-    'These tools drive and read a live DorkOS window bound to a specific session. ' +
-    'The current surface has no session attached, so there is no window to control or report.',
-};
+import {
+  DEFAULT_UI_STATE,
+  SESSIONLESS_UI_ERROR,
+  uiStateReport,
+  type UiSubCall,
+} from './ui-state-report.js';
 
 /** Deep clone of {@link DEFAULT_UI_STATE} — the seed when a session has no prior snapshot. */
 function cloneDefaultUiState(): UiState {
@@ -197,6 +181,8 @@ export interface UiCallerContext {
    * own surface raises a card instead. See {@link ./ui-surface-consent}.
    */
   fromRuntimeSurface?: boolean;
+  /** The tools port's door to this call's inner reads (§5.11), as the handler context carries it. */
+  subCall?: UiSubCall;
 }
 
 /**
@@ -423,79 +409,16 @@ export async function controlUi(
 }
 
 /**
- * Answer `get_ui_state` for the session that asked.
+ * Answer `get_ui_state` for the session that asked (`./ui-state-report`).
  *
- * In a room it answers about the room's shared table (spec `room-canvas` §5.8).
- * In a session it answers with a {@link UiStateReport}: the panel, sidebar and
- * agent parts the CLIENT reported, plus the canvas read straight off the table
- * (spec `canvas-agent-seat` §1.7).
- *
- * @param caller - The calling session.
+ * @param caller - The calling session and the tools port's door to the inner reads.
  * @returns The report.
- * @throws {CapabilityToolError} When the surface carries no session.
+ * @throws {CapabilityToolError} When the surface carries no session, or the canvas said no.
  */
 export async function getUiState(caller: UiCallerContext): Promise<unknown> {
-  const sessionId = caller.sessionId;
-  if (sessionId === undefined) throw new CapabilityToolError(SESSIONLESS_UI_ERROR);
-
-  // In a room, the private session UI state is not what the agent is looking at
-  // — the room's shared table is (spec `room-canvas` §5.8).
-  const roomTurn = uiTurnFacts.read(sessionId).roomTurn;
-  if (roomTurn !== undefined) return roomUiStateReport(roomTurn);
-  return sessionUiStateReport(sessionId);
-}
-
-/**
- * What `get_ui_state` answers with inside a room turn: the room's shared table.
- *
- * Wrapped the way {@link applyToRoomCanvas} is, and for the same reason the
- * domain states as a property — a rooms subsystem this process never stood up
- * degrades to a sentence the model can read rather than a stack trace that ends
- * its turn. That case is practically unreachable in a booted server and was the
- * one place the claim was false.
- *
- * @param roomTurn - Where this turn is happening.
- * @returns The room's table, or a refusal saying it could not be reached.
- */
-function roomUiStateReport(roomTurn: UiRoomTurn): unknown {
-  let canvas;
-  try {
-    canvas = getRoomService().canvas;
-  } catch (err) {
-    logger.warn('[canvas] a room’s table could not be read for get_ui_state', {
-      roomId: roomTurn.roomId,
-      error: err instanceof Error ? err.message : String(err),
-    });
-    throw new CapabilityToolError({
-      surface: 'room',
-      roomId: roomTurn.roomId,
-      error: 'That room’s canvas could not be reached just now.',
-    });
-  }
-  {
-    const documents = canvas.list(roomTurn.roomId);
-    return {
-      surface: 'room',
-      roomId: roomTurn.roomId,
-      // Live readers of this room's stream. One person with two tabs counts
-      // twice and an agent counts zero, and the teaching says exactly that —
-      // `0` means nobody is looking right now.
-      viewers: canvas.viewers(roomTurn.roomId),
-      // What a bare `update_canvas` would act on, named so the agent can see the
-      // default rather than discover it.
-      yourLastDocumentId: canvas.lastDocumentFor(roomTurn.roomId, roomTurn.authorId)?.id ?? null,
-      canvas: {
-        documents: documents.map((document) => ({
-          id: document.id,
-          type: document.contentType,
-          title: document.title,
-          author: document.authorId,
-          pinned: document.pinned,
-        })),
-        count: documents.length,
-      },
-    };
-  }
+  const done = await uiStateReport(caller);
+  if ('refusal' in done) throw new CapabilityToolError(done.refusal);
+  return done.answer;
 }
 
 /**
@@ -602,45 +525,6 @@ function applyToSessionCanvasSafely(
       reason: err instanceof RoomError ? err.message : 'Your canvas could not be reached just now.',
     };
   }
-}
-
-/**
- * Compose what `get_ui_state` answers with for a one-on-one session.
- *
- * Three of the four parts are the client's own last report; the fourth is a read
- * of the table. A boot that never stood the rooms subsystem up answers with an
- * empty canvas and `viewers: 0`, the honest reading of "there is no table here" rather
- * than a fabricated one.
- *
- * @param sessionId - The session being asked about.
- * @returns The report.
- */
-function sessionUiStateReport(sessionId: string): UiStateReport {
-  const state = uiTurnFacts.read(sessionId).uiState ?? DEFAULT_UI_STATE;
-  const canvas = peekCanvasService();
-  const scope = sessionScope(sessionId);
-  const documents = canvas ? canvas.list(scope) : [];
-  // The same helper the writer's LRU reads, so "the front document of this
-  // view" is one rule over one table rather than two copies that can disagree.
-  const frontOfView = frontOfViewIds(documents);
-  return {
-    canvas: {
-      open: documents.length > 0,
-      viewers: canvas ? canvas.viewers(scope) : 0,
-      documents: documents.map((document) => ({
-        id: document.id,
-        type: document.contentType,
-        title: document.title,
-        author: document.authorId,
-        pinned: document.pinned,
-        active: frontOfView.has(document.id),
-      })),
-      count: documents.length,
-    },
-    panels: state.panels,
-    sidebar: state.sidebar,
-    agent: state.agent,
-  };
 }
 
 /**

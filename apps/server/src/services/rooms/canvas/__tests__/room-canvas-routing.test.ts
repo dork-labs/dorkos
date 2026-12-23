@@ -33,6 +33,7 @@ import type { RawSessionEvent } from '../../../session/session-state-projector.j
 import { toRawSessionEvent } from '../../../session/session-event-normalizer.js';
 import { CapabilityToolError } from '../../../core/capabilities/index.js';
 import { controlUi, getUiState } from '../../../session/browser-seat/ui-control.js';
+import { withInnerReads } from '../../../session/browser-seat/__tests__/inner-read-fixture.js';
 import { uiTurnFacts } from '../../../session/browser-seat/ui-turn-facts.js';
 import { reachesPastTheScreen } from '../../../session/browser-seat/ui-surface-consent.js';
 import { setRoomService } from '../../index.js';
@@ -166,7 +167,10 @@ describe('the `ui.control` handler, inside a room turn', () => {
       action: 'open_canvas',
       content: { type: 'json', data: {}, title: 'notes' },
     });
-    const state = (await getUiState({ sessionId: SESSION })) as Record<string, unknown>;
+    const state = (await getUiState(withInnerReads({ sessionId: SESSION }))) as Record<
+      string,
+      unknown
+    >;
     expect(state).toMatchObject({
       surface: 'room',
       roomId,
@@ -191,7 +195,10 @@ describe('the `ui.control` handler, inside a room turn', () => {
       action: 'open_canvas',
       content: { type: 'json', data: {}, title: 'notes' },
     });
-    const roomState = (await getUiState({ sessionId: SESSION })) as Record<string, unknown>;
+    const roomState = (await getUiState(withInnerReads({ sessionId: SESSION }))) as Record<
+      string,
+      unknown
+    >;
 
     // The session arm, over the same registered writer the harness stood up.
     const canvas = peekCanvasService();
@@ -201,7 +208,10 @@ describe('the `ui.control` handler, inside a room turn', () => {
       data: {},
       title: 'notes',
     });
-    const sessionState = (await getUiState({ sessionId: 'sess-own' })) as Record<string, unknown>;
+    const sessionState = (await getUiState(withInnerReads({ sessionId: 'sess-own' }))) as Record<
+      string,
+      unknown
+    >;
 
     const documentsOf = (state: Record<string, unknown>) =>
       (state.canvas as { documents: Record<string, unknown>[] }).documents;
@@ -225,7 +235,10 @@ describe('the `ui.control` handler, inside a room turn', () => {
       agent: { id: null, cwd: null },
     };
     uiTurnFacts.bindTurn('sess-own-direct', { uiState });
-    const state = (await getUiState({ sessionId: 'sess-own-direct' })) as Record<string, unknown>;
+    const state = (await getUiState(withInnerReads({ sessionId: 'sess-own-direct' }))) as Record<
+      string,
+      unknown
+    >;
     expect(state).toMatchObject({
       panels: uiState.panels,
       sidebar: uiState.sidebar,
