@@ -543,8 +543,9 @@ export function createSessionRoutes(
   // Semantics: capability-gated (unsupported runtime → honest 422, adapter never
   // called), else drives runtime.executeCommandIntent through the durable
   // projector (trigger-only, 202; delivery over /events, e.g. compact_boundary);
-  // busy → 409 SESSION_LOCKED — see the handler's module doc.
-  router.post('/:id/command-intents/:intent', sessionCommandIntentHandler);
+  // busy → 409 SESSION_LOCKED — see the handler's module doc. It starts through
+  // the turn port when one is wired (W9).
+  router.post('/:id/command-intents/:intent', sessionCommandIntentHandler(deps.turns));
 
   // /api/sessions/:id/canvas — this session's own canvas (spec
   // `canvas-agent-seat` §1.6). Six thin handlers over the one writer, in their own
