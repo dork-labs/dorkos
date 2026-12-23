@@ -64,7 +64,7 @@ export function wireRuntimeSettingsDoors(): void {
  *
  * @returns The reader.
  */
-export function runtimeSettingsReader(): RuntimeSettingsReader {
+function runtimeSettingsReader(): RuntimeSettingsReader {
   return {
     accountUsage: (runtime) => getAccountUsageStore()?.list(runtime) ?? null,
     foundAccounts: () => findUnregisteredClaudeFolders({ runtimes: configManager.get('runtimes') }),

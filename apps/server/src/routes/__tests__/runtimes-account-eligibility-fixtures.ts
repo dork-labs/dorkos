@@ -4,11 +4,8 @@
  */
 import type { RequestListener } from 'node:http';
 import { createRuntimesRoutes } from '../runtimes.js';
-import { runtimeSettingsReader } from '../runtime-settings-reader.js';
-import {
-  runtimeReadsDomain,
-  setRuntimeSettingsReader,
-} from '../../services/core/runtime-doors/runtime-read-capabilities.js';
+import { wireRuntimeSettingsDoors } from '../runtime-settings-reader.js';
+import { runtimeReadsDomain } from '../../services/core/runtime-doors/runtime-read-capabilities.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { ActivityService } from '../../services/record/activity/activity-service.js';
@@ -21,7 +18,7 @@ import type { AccountUsageStore } from '../../services/core/usage/account-usage-
  * @param emit - Where the writes record their Activity entries.
  */
 export function accountRulesListener(emit: ActivityService['emit']): RequestListener {
-  setRuntimeSettingsReader(runtimeSettingsReader());
+  wireRuntimeSettingsDoors();
   return honoGroupListener([
     capabilityGroup(runtimeReadsDomain),
     {

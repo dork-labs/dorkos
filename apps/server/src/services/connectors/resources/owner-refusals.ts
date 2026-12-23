@@ -76,7 +76,7 @@ const CONNECTION_REQUEST_FAILED: ConnectorProblem = {
 };
 
 /** No working way to reach the app: nothing to sign in to or list. */
-export const APP_NOT_SET_UP: ConnectorProblem = {
+const APP_NOT_SET_UP: ConnectorProblem = {
   code: 'app_not_set_up',
   detail: 'DorkOS can’t reach this app right now. Check Settings › Connections.',
 };
@@ -247,7 +247,7 @@ export const RECONCILIATION_PROBLEM: Record<ConnectorReconciliationErrorCode, Co
 };
 
 /** What agents can do in an app. */
-export const APP_ACTIONS_PROBLEM: Record<ConnectorAppActionsError['code'], ConnectorProblem> = {
+const APP_ACTIONS_PROBLEM: Record<ConnectorAppActionsError['code'], ConnectorProblem> = {
   provider_not_found: APP_NOT_SET_UP,
   actions_unavailable: {
     code: 'upstream_unavailable',
@@ -256,7 +256,7 @@ export const APP_ACTIONS_PROBLEM: Record<ConnectorAppActionsError['code'], Conne
 };
 
 /** Undoing an agent's change to another agent's access. */
-export const NARROWING_PROBLEM: Record<NarrowingRefusal, ConnectorProblem> = {
+const NARROWING_PROBLEM: Record<NarrowingRefusal, ConnectorProblem> = {
   UNDO_STALE: {
     code: 'precondition_failed',
     detail: 'Access changed since then. Set it on the Connections page.',
@@ -318,7 +318,7 @@ export const MANAGED_CLOUD_PROBLEM: Record<ManagedConnectorCloudErrorCode, Conne
 };
 
 /** An agent's request read while agent identity is off. */
-export const AGENT_REQUESTS_OFF: ConnectorProblem = {
+const AGENT_REQUESTS_OFF: ConnectorProblem = {
   code: 'temporarily_unavailable',
   detail: 'Agents’ requests aren’t available while agent identity is off.',
 };

@@ -51,7 +51,7 @@ const SigninIdentitySchema = z.object({
 });
 
 /** A folder's sign-in state, with masked emails only. */
-export type SigninIdentity = z.infer<typeof SigninIdentitySchema>;
+type SigninIdentity = z.infer<typeof SigninIdentitySchema>;
 
 /** A folder a person told DorkOS never to touch. */
 const NeverUseFolderSchema = z.object({
@@ -87,10 +87,10 @@ const SigninListSchema = z.object({
 });
 
 /** The sign-in list as the computer side reads it. */
-export type SigninList = z.infer<typeof SigninListSchema>;
+type SigninList = z.infer<typeof SigninListSchema>;
 
 /** What confirming one account's sign-in came to. */
-export type SigninConfirmOutcome =
+type SigninConfirmOutcome =
   | { readonly outcome: 'confirmed'; readonly identity: SigninIdentity }
   | { readonly outcome: 'not-registered' | 'keep-out-failed' | 'refused' };
 
