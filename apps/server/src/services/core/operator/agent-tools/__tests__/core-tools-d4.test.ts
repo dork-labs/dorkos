@@ -27,7 +27,8 @@ import {
 } from '../../../capabilities/permission-enforcement.js';
 import { permissionActions } from '../../../permissions/index.js';
 import { createCoreToolReach } from '../../../../../startup/agent-tool-reach/core-tool-reach.js';
-import { CORE_AGENT_TOOL_NAMES, coreAgentToolsDomain } from '../core-agent-capabilities.js';
+import { coreAgentToolsDomain } from '../core-agent-capabilities.js';
+import { CORE_AGENT_TOOL_NAMES } from '../../../tool-names/tool-names.js';
 import { getCoreTools } from '../core-tools.js';
 
 /** The hand table's rows, as they stood before C9b (the hand table, gone since C9b). */
