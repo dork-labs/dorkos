@@ -1,6 +1,7 @@
 ---
 covers:
-  - 'feat(api): a capability can answer its hand route''s own refusals; six routes move onto the mount (DOR-4978)'
+  - "feat(api): a capability can answer its hand route's own refusals; six routes move onto the mount (DOR-4978)"
+  - "feat(api): a capability can answer its hand route's own refusals; six routes move onto the mount (DOR-4978)"
 ---
 
 ### Changed

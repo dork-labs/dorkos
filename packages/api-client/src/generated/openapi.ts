@@ -1571,72 +1571,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cloud/orgs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the organizations this account belongs to
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The first page the service answers, passed on as it parsed. Any caller past the sign-in gate may read it.
-         */
-        get: operations["cloud.list_orgs"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cloud/orgs/{orgId}/seats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List one organization’s seats
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The first page the service answers, passed on as it parsed.
-         */
-        get: operations["cloud.list_org_seats"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cloud/orgs/{orgId}/members": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List who could hold a person seat
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     One organization’s members: the first page the service answers.
-         */
-        get: operations["cloud.list_org_members"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/cloud/seats/{seatId}/assignment": {
         parameters: {
             query?: never;
@@ -7887,6 +7821,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tunnel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Confirm a lasting access or account change
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
+         */
+        put: operations["tunnel.open_tunnel"];
+        post?: never;
+        /**
+         * Turn off your own tunnel
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Stops your own tunnel and saves it as off. Any caller the login gate lets in may turn it off, agents included: turning it off only narrows who can reach this computer. It never touches DorkOS managed remote access, which has its own close. Not from another device on your network.
+         */
+        delete: operations["tunnel.close_tunnel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{sessionId}/interrupt": {
         parameters: {
             query?: never;
@@ -8404,34 +8366,6 @@ export interface paths {
          */
         post: operations["cloud.restore_community"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tunnel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Confirm a lasting access or account change
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
-         */
-        put: operations["tunnel.open_tunnel"];
-        post?: never;
-        /**
-         * Turn off your own tunnel
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Stops your own tunnel and saves it as off. Any caller the login gate lets in may turn it off, agents included: turning it off only narrows who can reach this computer. It never touches DorkOS managed remote access, which has its own close. Not from another device on your network.
-         */
-        delete: operations["tunnel.close_tunnel"];
         options?: never;
         head?: never;
         patch?: never;
@@ -13706,6 +13640,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/feedback/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the reports this install sent
+         * @description This install’s own reports and where each stands, newest first, read from the DorkOS feedback site for the app. The site answers at most 200.
+         */
+        get: operations["feedback.list_mine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects": {
         parameters: {
             query?: never;
@@ -13884,26 +13838,6 @@ export interface paths {
          * @description Posts DorkBot’s welcome into #team as DorkBot, once, without starting any agent turn or notification (and never to a chat bridge), keeps its entry id in `onboarding.welcomeEntryId`, and answers with it. A later call answers with the same entry while #team still holds it, and posts nothing. Only the owner of this DorkOS.
          */
         post: operations["onboarding.post_welcome"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/feedback/mine": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the reports this install sent
-         * @description This install’s own reports and where each stands, newest first, read from the DorkOS feedback site for the app. The site answers at most 200.
-         */
-        get: operations["feedback.list_mine"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -22470,22 +22404,6 @@ export interface components {
             /** @description One line a person can act on. It never holds the key. */
             message: string;
         };
-        FeedbackListItem: {
-            /** @description The report’s id, also its public tracking page’s. */
-            id: string;
-            /** @enum {string} */
-            kind: "feedback" | "bug" | "idea";
-            /** @description The words the reporter sent. */
-            message: string;
-            /** @enum {string} */
-            status: "received" | "triaged" | "in_progress" | "shipped" | "closed";
-            /** @description When it arrived, ISO 8601. */
-            createdAt: string;
-            /** @description The DorkOS version it shipped in, once `status` is `shipped`. */
-            shippedVersion?: string;
-            hasScreenshot: boolean;
-            hasTranscript: boolean;
-        };
         AnswerOwnerMadePromptBody: {
             /** @enum {string} */
             answer: "confirmed" | "dismissed";
@@ -30795,220 +30713,6 @@ export interface operations {
                 };
             };
             500: components["responses"]["InternalErrorProblem"];
-        };
-    };
-    "cloud.list_orgs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The organizations, or `available: false` when this computer is not linked or the service does not serve them */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        available: false;
-                    } | {
-                        /** @enum {boolean} */
-                        available: true;
-                        orgs: {
-                            /** @description An opaque server-issued identifier. Clients never parse or enumerate it. */
-                            id: string;
-                            /** @description The short name that appears in a canonical address. */
-                            slug: string;
-                            name: string;
-                            /**
-                             * @description Whether an organization is one person`s own or a shared one.
-                             * @enum {string}
-                             */
-                            kind: "personal" | "org";
-                            /**
-                             * Format: date-time
-                             * @description An ISO-8601 instant with an explicit UTC offset.
-                             */
-                            createdAt: string;
-                        }[];
-                    };
-                };
-            };
-            /** @description `upstream_unavailable`: the DorkOS account could not be reached, or answered with an error. Nothing from its answer is passed on */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "cloud.list_org_seats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The organization’s id. */
-                orgId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The seats, or `available: false` */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        available: false;
-                    } | {
-                        /** @enum {boolean} */
-                        available: true;
-                        seats: {
-                            /** @description An opaque server-issued identifier. Clients never parse or enumerate it. */
-                            id: string;
-                            /** @description An opaque server-issued identifier. Clients never parse or enumerate it. */
-                            orgId: string;
-                            /**
-                             * @description Whether a seat holds a person or an agent.
-                             * @enum {string}
-                             */
-                            kind: "person" | "agent";
-                            /**
-                             * @description Where a seat is in its lifecycle.
-                             * @enum {string}
-                             */
-                            status: "unassigned" | "assigned" | "suspended" | "released";
-                            /** @description Who or what currently occupies the seat, or null when nobody does. */
-                            subject: {
-                                /** @enum {string} */
-                                kind: "user" | "agent";
-                                /** @description An opaque server-issued identifier. Clients never parse or enumerate it. */
-                                id: string;
-                            } | null;
-                            /** @description A routable address issued to a seat. */
-                            address: {
-                                /** @description An opaque server-issued identifier. Clients never parse or enumerate it. */
-                                id: string;
-                                /** @description An opaque server-issued identifier. Clients never parse or enumerate it. */
-                                orgId: string;
-                                /** @description An opaque server-issued identifier. Clients never parse or enumerate it. */
-                                seatId: string;
-                                /** @description The local part of the address, unique within the organization. */
-                                handle: string;
-                                /** @description The full `dork:<org-slug>/<handle>` form. */
-                                canonical: string;
-                                /**
-                                 * @description Whether an address is live or has been retired.
-                                 * @enum {string}
-                                 */
-                                status: "active" | "retired";
-                                /**
-                                 * Format: date-time
-                                 * @description An ISO-8601 instant with an explicit UTC offset.
-                                 */
-                                issuedAt: string;
-                                /**
-                                 * Format: date-time
-                                 * @description An ISO-8601 instant with an explicit UTC offset.
-                                 */
-                                retiredAt?: string;
-                            } | null;
-                            /**
-                             * Format: date-time
-                             * @description An ISO-8601 instant with an explicit UTC offset.
-                             */
-                            createdAt: string;
-                            /**
-                             * Format: date-time
-                             * @description An ISO-8601 instant with an explicit UTC offset.
-                             */
-                            assignedAt?: string;
-                            /**
-                             * Format: date-time
-                             * @description An ISO-8601 instant with an explicit UTC offset.
-                             */
-                            releasedAt?: string;
-                        }[];
-                    };
-                };
-            };
-            /** @description `upstream_unavailable`: the DorkOS account could not be reached, or answered with an error. Nothing from its answer is passed on */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "cloud.list_org_members": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The organization’s id. */
-                orgId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The members, or `available: false` */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        available: false;
-                    } | {
-                        /** @enum {boolean} */
-                        available: true;
-                        members: {
-                            /** @description An opaque server-issued identifier. Clients never parse or enumerate it. */
-                            id: string;
-                            /** @description An opaque server-issued identifier. Clients never parse or enumerate it. */
-                            orgId: string;
-                            /** @description An opaque server-issued identifier. Clients never parse or enumerate it. */
-                            userId: string;
-                            /**
-                             * @description What a member may do in an organization.
-                             * @enum {string}
-                             */
-                            role: "owner" | "admin" | "member";
-                            /** @description The name to show for this person, taken from their account profile. Never their email address, and absent when they have set no name. */
-                            displayName?: string;
-                            /**
-                             * Format: date-time
-                             * @description An ISO-8601 instant with an explicit UTC offset.
-                             */
-                            createdAt: string;
-                        }[];
-                    };
-                };
-            };
-            /** @description `upstream_unavailable`: the DorkOS account could not be reached, or answered with an error. Nothing from its answer is passed on */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
         };
     };
     "cloud.release_seat": {
@@ -75053,6 +74757,169 @@ export interface operations {
             };
         };
     };
+    "tunnel.open_tunnel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The action completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description This caller cannot change access here */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+        };
+    };
+    "tunnel.close_tunnel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Turn off your own tunnel result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: the tunnel did not stop cleanly, so DorkOS can’t tell whether it is still on.
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`TUNNEL_STOP_FAILED`): “Couldn’t close your link. DorkOS can’t tell if it’s still on.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "sessions.interrupt": {
         parameters: {
             query?: never;
@@ -78556,169 +78423,6 @@ export interface operations {
                 };
             };
             /** @description `internal_error`: something went wrong running it */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signin_unreachable`: the remote server did not answer */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "tunnel.open_tunnel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": Record<string, never>;
-            };
-        };
-        responses: {
-            /** @description The action completed */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description This caller cannot change access here */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "tunnel.close_tunnel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Turn off your own tunnel result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        ok: true;
-                    };
-                };
-            };
-            /** @description A person must allow the call first; nothing ran */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
-                };
-            };
-            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The capability refused because of the state it met, such as `conflict` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: something changed since the caller looked */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /**
-             * @description `internal_error`: the tunnel did not stop cleanly, so DorkOS can’t tell whether it is still on.
-             *
-             *     Says:
-             *
-             *     - `internal_error` (`TUNNEL_STOP_FAILED`): “Couldn’t close your link. DorkOS can’t tell if it’s still on.”
-             */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -106748,6 +106452,137 @@ export interface operations {
             };
         };
     };
+    "feedback.list_mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List the reports this install sent result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The report’s id, also its public tracking page’s. */
+                        id: string;
+                        /** @enum {string} */
+                        kind: "feedback" | "bug" | "idea";
+                        /** @description The words the reporter sent. */
+                        message: string;
+                        /** @enum {string} */
+                        status: "received" | "triaged" | "in_progress" | "shipped" | "closed";
+                        /** @description When it arrived, ISO 8601. */
+                        createdAt: string;
+                        /** @description The DorkOS version it shipped in, once `status` is `shipped`. */
+                        shippedVersion?: string;
+                        hasScreenshot: boolean;
+                        hasTranscript: boolean;
+                    }[];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `upstream_unavailable`: the feedback site could not be read.
+             *
+             *     Says:
+             *
+             *     - `upstream_unavailable` (`FEEDBACK_SITE_UNREACHABLE`): “Couldn’t reach the feedback service.”
+             */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "projects.list": {
         parameters: {
             query?: {
@@ -107810,137 +107645,6 @@ export interface operations {
                 };
             };
             /** @description `temporarily_unavailable`: #team, or DorkBot in it, is not ready yet. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "feedback.list_mine": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description List the reports this install sent result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @description The report’s id, also its public tracking page’s. */
-                        id: string;
-                        /** @enum {string} */
-                        kind: "feedback" | "bug" | "idea";
-                        /** @description The words the reporter sent. */
-                        message: string;
-                        /** @enum {string} */
-                        status: "received" | "triaged" | "in_progress" | "shipped" | "closed";
-                        /** @description When it arrived, ISO 8601. */
-                        createdAt: string;
-                        /** @description The DorkOS version it shipped in, once `status` is `shipped`. */
-                        shippedVersion?: string;
-                        hasScreenshot: boolean;
-                        hasTranscript: boolean;
-                    }[];
-                };
-            };
-            /** @description A person must allow the call first; nothing ran */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
-                };
-            };
-            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The capability refused because of the state it met, such as `conflict` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: something changed since the caller looked */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `internal_error`: something went wrong running it */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /**
-             * @description `upstream_unavailable`: the feedback site could not be read.
-             *
-             *     Says:
-             *
-             *     - `upstream_unavailable` (`FEEDBACK_SITE_UNREACHABLE`): “Couldn’t reach the feedback service.”
-             */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
             503: {
                 headers: {
                     [name: string]: unknown;

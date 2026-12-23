@@ -110,6 +110,9 @@ import { agentPersonaDeps } from './agent-persona-deps.js';
 import { savePersonFile } from '../../services/canvas/doc-channel/writes/person-file-save.js';
 import { seedHeartbeatFile } from '../../services/heartbeats/heartbeat-file.js';
 import { memoryTidyDepsFor } from './capability-wiring/memory-tidy-wiring.js';
+import { closeOwnTunnel } from '../../routes/tunnel.js';
+import { listMyFeedback } from '../../services/telemetry/reporters/feedback-reporter.js';
+import { resolveDorkHome } from '../../lib/dork-home.js';
 
 /** What {@link composeCapabilities} reads from the startup steps before it. */
 export interface ComposeCapabilitiesInput extends ConnectionOwnerServices {
@@ -238,6 +241,9 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // The app's crash reports and the dev-server port check, on every server (DOR-4978).
       clientErrorDeps: { capture: captureClientError },
       portCheckDeps: { probe: probeLoopbackPort, personalComputer: isPersonalComputer },
+      // Turning your own tunnel off and the "Your reports" list, on every server (DOR-4978).
+      tunnelCloseDeps: { close: closeOwnTunnel },
+      feedbackListDeps: { list: () => listMyFeedback({ dorkHome: resolveDorkHome() }) },
       // A person's read cursors, on `/api/read-cursors` (DOR-4978): the stores the hand
       // route reached, read at call time.
       readStateDoorDeps,

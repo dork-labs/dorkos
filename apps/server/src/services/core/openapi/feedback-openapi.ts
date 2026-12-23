@@ -8,7 +8,10 @@
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
-import { FeedbackSubmissionSchema, MAX_FEEDBACK_ROOM_ID_LEN } from '@dorkos/shared/telemetry-events';
+import {
+  FeedbackSubmissionSchema,
+  MAX_FEEDBACK_ROOM_ID_LEN,
+} from '@dorkos/shared/telemetry-events';
 import { problemResponse } from './problem-openapi.js';
 
 const TAGS = ['Feedback'];

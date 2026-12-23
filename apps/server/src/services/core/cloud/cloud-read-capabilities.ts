@@ -413,7 +413,10 @@ function orgReadCapabilities(reads: CloudAccountReads) {
     area: null,
     areaNote: AREA_NOTE,
     input: z.object({}),
-    output: z.union([Unavailable, z.object({ available: z.literal(true), orgs: z.array(OrgSchema) })]),
+    output: z.union([
+      Unavailable,
+      z.object({ available: z.literal(true), orgs: z.array(OrgSchema) }),
+    ]),
     surfaces: { http: { method: 'get', path: '/api/cloud/orgs' } },
     invoke: async (): Promise<CloudOrgsResponse> => {
       try {

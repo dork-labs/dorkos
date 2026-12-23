@@ -3,7 +3,8 @@
  * refusal answers its exact status, code and sentence on the REST path and on `/invoke` alike,
  * and never the error's own words. The oracle is each hand route's answer as it wrote it
  * (`problem(c, code, { detail })`), built here with the same helper. The `/api` chain runs on
- * config and auth in a throwaway data folder; only the network and the tunnel stop are faked.
+ * config and auth in a throwaway data folder; only what boot wires (the site read, the tunnel
+ * stop) is faked, failing.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -19,16 +20,24 @@ import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { initAuth } from '../../services/core/auth/index.js';
 import { composeRegistry, defineCapability } from '../../services/core/capabilities/index.js';
-import { ownRefusals } from '../../services/core/capabilities/declarations/own-refusals.js';
-import { tunnelManager } from '../../services/core/tunnel-manager.js';
-import { tunnelCloseDomain } from '../../services/core/remote/tunnel-close-capability.js';
-import { feedbackListDomain } from '../../services/telemetry/feedback-doors/feedback-list-capability.js';
+import { ownRefusals } from '../../services/core/capabilities/capability-definition.js';
+import { tunnelCloseDomain } from '../../services/core/runtime-doors/tunnel-close-capability.js';
+import { feedbackListDomain } from '../../services/core/runtime-doors/feedback-list-capability.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { logger } from '../../lib/logger.js';
+
+const SECRET_WORDS = 'internal words from the failing service';
+/** What boot wires, failing as a down site and a stop that broke do. */
+const failing = () => Promise.reject(new Error(SECRET_WORDS));
 
 const domains = [feedbackListDomain, tunnelCloseDomain];
-const registry = composeRegistry(domains, { logger: noopLogger });
+const registry = composeRegistry(domains, {
+  logger: noopLogger,
+  feedbackListDeps: { list: failing },
+  tunnelCloseDeps: { close: failing },
+});
 const server = listeningServer(
   honoGroupListener([
     {
@@ -45,20 +54,13 @@ const server = listeningServer(
 let home: string;
 beforeAll(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-own-refusals-'));
-  vi.stubEnv('DORK_HOME', home);
   initConfigManager(home);
   const db = createDb(path.join(home, 'own-refusals-test.db'));
   runMigrations(db);
   initAuth(db, home);
 });
-afterAll(() => {
-  vi.unstubAllEnvs();
-  fs.rmSync(home, { recursive: true, force: true });
-});
-afterEach(() => {
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-});
+afterAll(() => fs.rmSync(home, { recursive: true, force: true }));
+afterEach(() => vi.restoreAllMocks());
 
 /** One route as its hand route was and as the mount serves it. */
 interface Case {
@@ -67,11 +69,7 @@ interface Case {
   readonly id: string;
   /** What the hand route answered, as it wrote it. */
   readonly hand: ReturnType<typeof problemBody>;
-  /** The error the failing service throws; its words must never reach the answer. */
-  readonly fail: () => void;
 }
-
-const SECRET_WORDS = 'internal words from the failing service';
 
 const CASES: Case[] = [
   {
@@ -80,7 +78,6 @@ const CASES: Case[] = [
     id: 'feedback.list_mine',
     // routes/feedback.ts, before the move.
     hand: problemBody('upstream_unavailable', { detail: 'Couldn’t reach the feedback service.' }),
-    fail: () => vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error(SECRET_WORDS))),
   },
   {
     name: 'DELETE /api/tunnel, the stop failing',
@@ -90,16 +87,15 @@ const CASES: Case[] = [
     hand: problemBody('internal_error', {
       detail: 'Couldn’t close your link. DorkOS can’t tell if it’s still on.',
     }),
-    fail: () => {
-      vi.spyOn(tunnelManager, 'stopOwnTunnel').mockRejectedValue(new Error(SECRET_WORDS));
-    },
   },
 ];
 
 describe('a capability answers its hand route’s own refusal', () => {
   describe.each(CASES)('$name', (c) => {
     it.each(['rest', 'invoke'] as const)('through %s', async (door) => {
-      c.fail();
+      // The log keeps the error's words; the answer never does.
+      vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+      vi.spyOn(logger, 'error').mockImplementation(() => undefined);
       const res =
         door === 'rest'
           ? await request(server)[c.rest.method](c.rest.path)

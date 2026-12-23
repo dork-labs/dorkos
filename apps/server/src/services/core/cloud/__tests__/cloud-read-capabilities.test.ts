@@ -64,7 +64,15 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('the account reads', () => {
   it('answer an agent, as the hand routes did', async () => {
-    for (const path of ['/status', '/plan', '/usage', '/nudge', '/offers', '/orgs', '/orgs/o1/seats']) {
+    for (const path of [
+      '/status',
+      '/plan',
+      '/usage',
+      '/nudge',
+      '/offers',
+      '/orgs',
+      '/orgs/o1/seats',
+    ]) {
       const res = await request(server)
         .get(`/api/cloud${path}`)
         .set('x-dorkos-agent', 'agent-token-abc');

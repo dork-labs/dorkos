@@ -5,21 +5,49 @@
  *
  * Any caller past the session gate reads it, as before: it names no person and carries no
  * credential. A site that cannot be read answers the hand route's own `502` and sentence
- * (`declarations/own-refusals.ts`), never the site's words, which stay in the log. No MCP surface.
+ * ({@link ownRefusals}), never the site's words, which stay in the log. The read is wired in by the
+ * composition layer (`feedbackListDeps`, `listMyFeedback` in the telemetry reporters), so this
+ * module imports no telemetry code. No MCP surface.
  *
- * @module services/telemetry/feedback-doors/feedback-list-capability
+ * @module services/core/runtime-doors/feedback-list-capability
  */
 import { z } from 'zod';
-import { FEEDBACK_TRACKING_STATUSES, FeedbackSubmissionSchema } from '@dorkos/shared/telemetry-events';
+import {
+  FEEDBACK_TRACKING_STATUSES,
+  FeedbackSubmissionSchema,
+  type FeedbackListItem,
+} from '@dorkos/shared/telemetry-events';
 
 import {
   defineCapability,
+  ownRefusals,
+  type CapabilityDeps,
   type CapabilityDomain,
-} from '../../core/capabilities/capability-definition.js';
-import { ownRefusals } from '../../core/capabilities/declarations/own-refusals.js';
-import { resolveDorkHome } from '../../../lib/dork-home.js';
+} from '../capabilities/capability-definition.js';
 import { logger, logError } from '../../../lib/logger.js';
-import { listMyFeedback } from '../reporters/feedback-reporter.js';
+
+/** What the list reads. */
+interface FeedbackListDeps {
+  /** This install's own reports, newest first; throws when the site can't be read. */
+  readonly list: () => Promise<FeedbackListItem[]>;
+}
+
+declare module '../capabilities/capability-definition.js' {
+  interface CapabilityDeps {
+    /** The "Your reports" list, on `GET /api/feedback/mine` (DOR-4978). */
+    feedbackListDeps?: FeedbackListDeps;
+  }
+}
+
+/**
+ * The deps, or a fault until boot hands them over.
+ *
+ * @param deps - The registry's deps.
+ */
+function feedbackListDepsOf(deps: CapabilityDeps): FeedbackListDeps {
+  if (!deps.feedbackListDeps) throw new Error('The feedback list is unavailable.');
+  return deps.feedbackListDeps;
+}
 
 /** Mirrors `FeedbackListItem`: the reporter's own words, never contact details or ticket ids. */
 const FeedbackListItemSchema = z.object({
@@ -60,9 +88,10 @@ const listMineCapability = defineCapability({
   output: z.array(FeedbackListItemSchema),
   surfaces: { http: { method: 'get', path: '/api/feedback/mine' } },
   httpErrors: FEEDBACK_LIST_REFUSALS.httpErrors,
-  invoke: async () => {
+  invoke: async (deps) => {
+    const { list } = feedbackListDepsOf(deps);
     try {
-      return await listMyFeedback({ dorkHome: resolveDorkHome() });
+      return await list();
     } catch (err) {
       logger.warn('[Feedback] Failed to read feedback history', logError(err));
       throw FEEDBACK_LIST_REFUSALS.refuse('FEEDBACK_SITE_UNREACHABLE');

@@ -29,6 +29,8 @@ export const conformancePersonDoorDeps: Pick<
   | 'connectionAccessDeps'
   | 'providerKeyDeps'
   | 'terminalCloseDeps'
+  | 'tunnelCloseDeps'
+  | 'feedbackListDeps'
   | 'harnessStatusDeps'
   | 'mcpConfigDeps'
   | 'claimFeedDeps'
@@ -98,6 +100,9 @@ export const conformancePersonDoorDeps: Pick<
   portCheckDeps: { probe: async () => false, personalComputer: () => true },
   // `DELETE /api/terminal/{id}`: no terminal is open, so it closes nothing.
   terminalCloseDeps: { destroy: () => undefined },
+  // `DELETE /api/tunnel` stops nothing, and `GET /api/feedback/mine` reads no reports.
+  tunnelCloseDeps: { close: async () => undefined },
+  feedbackListDeps: { list: async () => [] },
   // `/api/harness/status`: no project folder is there.
   harnessStatusDeps: { read: async () => ({ ok: false, refusal: 'missing' }) },
   // `/api/mcp-config`: no runtime here, and no folder is there.

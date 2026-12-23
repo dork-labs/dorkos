@@ -79,7 +79,7 @@
   "DELETE /api/telemetry-destinations/{id}": "telemetry.remove_destination",
   "DELETE /api/templates/{id}": "templates.delete",
   "DELETE /api/terminal/{id}": "terminal.close",
-  "DELETE /api/tunnel": "tunnel.delete",
+  "DELETE /api/tunnel": "tunnel.close_tunnel",
   "DELETE /api/wakes/{registrationId}": "wakes.cancel",
   "DELETE /api/workspaces/{id}": "workspaces.delete",
   "GET /api/activity": "operator.activity_list",

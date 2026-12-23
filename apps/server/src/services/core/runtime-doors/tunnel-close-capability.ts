@@ -4,28 +4,50 @@
  *
  * Any caller the session gate lets in may turn it off, agents included, as before: turning it off
  * only narrows who can reach this computer. It never gates itself on `canExpose()` either (DOR-574
- * revisited, `routes/tunnel.ts` once said why): that answers "is login set up for exposure", not
- * "may this caller act", and gating on it stranded a running tunnel once login went off. A sign-in
- * on the network never reaches it: the central network list refuses `/api/tunnel` before routing.
+ * revisited): that answers "is login set up for exposure", not "may this caller act", and gating
+ * on it stranded a running tunnel once login went off. A sign-in on the network never reaches it:
+ * the central network list refuses `/api/tunnel` before routing. No MCP surface.
  *
- * It stops the person's OWN tunnel only. DorkOS managed remote access has its own close
- * (DOR-2086), and never both are open at once. A stop that fails answers the hand route's own
- * `500` and sentence (`declarations/own-refusals.ts`); the error itself stays in the log.
- * Opening the tunnel stays a hand route, behind "Confirm it's you" (`routes/tunnel.ts`).
+ * It stops the person's OWN tunnel only (DOR-2086). A stop that fails answers the hand route's own
+ * `500` and sentence ({@link ownRefusals}); the error stays in the log. The stop and its config
+ * write are the hand route's own (`closeOwnTunnel` in `routes/tunnel.ts`), wired in by the
+ * composition layer (`tunnelCloseDeps`), so this module imports no tunnel code. Opening the tunnel
+ * stays a hand route, behind "Confirm it's you".
  *
- * @module services/core/remote/tunnel-close-capability
+ * @module services/core/runtime-doors/tunnel-close-capability
  */
 import { z } from 'zod';
 
 import {
   defineCapability,
+  ownRefusals,
+  type CapabilityDeps,
   type CapabilityDomain,
 } from '../capabilities/capability-definition.js';
-import { ownRefusals } from '../capabilities/declarations/own-refusals.js';
-import { tunnelManager } from '../tunnel-manager.js';
-import { configManager } from '../config-manager.js';
-import { logConfigWrite } from '../operator/config-write.js';
 import { logger, logError } from '../../../lib/logger.js';
+
+/** What turning the tunnel off needs. */
+interface TunnelCloseDeps {
+  /** Stop your own tunnel and save it as off; throws when the stop fails. */
+  readonly close: () => Promise<void>;
+}
+
+declare module '../capabilities/capability-definition.js' {
+  interface CapabilityDeps {
+    /** Turning your own tunnel off, on `DELETE /api/tunnel` (DOR-4978). */
+    tunnelCloseDeps?: TunnelCloseDeps;
+  }
+}
+
+/**
+ * The deps, or a fault until boot hands them over.
+ *
+ * @param deps - The registry's deps.
+ */
+function tunnelCloseDepsOf(deps: CapabilityDeps): TunnelCloseDeps {
+  if (!deps.tunnelCloseDeps) throw new Error('Turning the tunnel off is unavailable.');
+  return deps.tunnelCloseDeps;
+}
 
 /** The close's own refusal, as its hand route answered it. */
 export const TUNNEL_CLOSE_REFUSALS = ownRefusals({
@@ -53,12 +75,10 @@ const closeTunnelCapability = defineCapability({
   output: z.object({ ok: z.literal(true) }),
   surfaces: { http: { method: 'delete', path: '/api/tunnel' } },
   httpErrors: TUNNEL_CLOSE_REFUSALS.httpErrors,
-  invoke: async () => {
+  invoke: async (deps) => {
+    const { close } = tunnelCloseDepsOf(deps);
     try {
-      await tunnelManager.stopOwnTunnel();
-      const before = configManager.get('tunnel');
-      configManager.set('tunnel', { ...before, enabled: false });
-      logConfigWrite('the tunnel route', 'tunnel', before, configManager.get('tunnel'));
+      await close();
       return { ok: true as const };
     } catch (err) {
       logger.error('[Tunnel] Failed to stop', logError(err));

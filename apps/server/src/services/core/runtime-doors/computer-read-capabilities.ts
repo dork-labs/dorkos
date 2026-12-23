@@ -60,6 +60,8 @@ import {
   COMPUTER_READ_SENTENCES as SAYS,
   RUNTIME_READ_SENTENCES,
 } from './runtime-read-refusals.js';
+import { tunnelCloseDomain } from './tunnel-close-capability.js';
+import { feedbackListDomain } from './feedback-list-capability.js';
 
 /** What auto mode stopped since this process started, beside the notes DorkOS attached. */
 const AutoModeStopStatsSchema = z.object({
@@ -387,4 +389,8 @@ export const computerReadsDomains: readonly CapabilityDomain[] = [
   { name: 'runtimes', capabilities: [openRouterSignInStatusCapability] },
   // The runtime menus (`runtime-menu-capabilities.ts`, DOR-4978).
   ...runtimeMenuDomains,
+  // Turning your own tunnel off and this install's own reports, each through what boot wires
+  // (`tunnelCloseDeps`, `feedbackListDeps`), on every server as their hand routes were (DOR-4978).
+  tunnelCloseDomain,
+  feedbackListDomain,
 ];

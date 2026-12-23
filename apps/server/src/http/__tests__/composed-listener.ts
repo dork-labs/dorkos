@@ -29,7 +29,8 @@ import { wireCallerLookups } from '../../services/canvas/doc-channel/__tests__/d
 import type { Db } from '@dorkos/db';
 import type { DebugDeps } from '../../routes/debug.js';
 import { computerReadsDomains } from '../../services/core/runtime-doors/computer-read-capabilities.js';
-import { tunnelCloseDomain } from '../../services/core/remote/tunnel-close-capability.js';
+import { tunnelCloseDomain } from '../../services/core/runtime-doors/tunnel-close-capability.js';
+import { closeOwnTunnel } from '../../routes/tunnel.js';
 import { COMPUTER_READS_PORTS, wireComputerReaders } from './computer-reads-registry.js';
 // The composed app launches turns, which read agent facts through the port; wired as boot does.
 import '../../services/core/agent-identity/__tests__/wire-test-facts.js';
@@ -162,5 +163,7 @@ export function withCanvasDocReads(
  * @returns The deps, with `capabilities` set.
  */
 export function withTunnelClose(deps: HonoApiDeps = {}): HonoApiDeps {
-  return { ...deps, capabilities: composeRegistry([tunnelCloseDomain], { logger: noopLogger }) };
+  const tunnelCloseDeps = { close: closeOwnTunnel };
+  const registry = composeRegistry([tunnelCloseDomain], { logger: noopLogger, tunnelCloseDeps });
+  return { ...deps, capabilities: registry };
 }

@@ -174,7 +174,19 @@ router.put('/', async (c) => {
   });
 });
 
-// DELETE /api/tunnel is `tunnel.close_tunnel` on the capability mount
-// (`services/core/remote/tunnel-close-capability.ts`, DOR-4978).
+/**
+ * Stop your own tunnel and save it as off: what `DELETE /api/tunnel` runs, now
+ * `tunnel.close_tunnel` on the capability mount (`services/core/runtime-doors/tunnel-close-capability.ts`,
+ * DOR-4978), wired in at boot. It stops the person's OWN tunnel only: managed remote
+ * access has its own close (DOR-2086), and never both are open at once.
+ *
+ * @throws When the stop fails; the config is left as it was.
+ */
+export async function closeOwnTunnel(): Promise<void> {
+  await tunnelManager.stopOwnTunnel();
+  const before = configManager.get('tunnel');
+  configManager.set('tunnel', { ...before, enabled: false });
+  logConfigWrite('the tunnel route', 'tunnel', before, configManager.get('tunnel'));
+}
 
 export default router;

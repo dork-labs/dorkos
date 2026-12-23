@@ -11,7 +11,7 @@
  * network list refuses `/api/marketplace/sources` before routing. No MCP surface.
  *
  * Its two refusals are the hand route's own, status, code and sentence
- * (`declarations/own-refusals.ts`).
+ * (`ownRefusals`).
  *
  * @module services/marketplace/doors/marketplace-source-refresh-capability
  */
@@ -20,9 +20,9 @@ import { z } from 'zod';
 import {
   CapabilityToolError,
   defineCapability,
+  ownRefusals,
   type CapabilityDeps,
 } from '../../core/capabilities/capability-definition.js';
-import { ownRefusals } from '../../core/capabilities/declarations/own-refusals.js';
 import type { MarketplaceMcpDeps } from '../../marketplace-mcp/marketplace-mcp-tools.js';
 import { logger } from '../../../lib/logger.js';
 import { refreshSourceListing } from '../sources/source-listing.js';
