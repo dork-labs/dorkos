@@ -5,11 +5,12 @@
  * same sentences through `routes/relay-problems.ts`, so a read says the same
  * thing whichever way it is served.
  *
- * Imports nothing but types, so the mount's refusal table can load it.
+ * Imports nothing but types and the message doors' table, which imports only types, so the
+ * mount's refusal table can load it.
  *
  * @module services/relay/setup-reads/relay-setup-words
  */
-import type { ProblemCode } from '@dorkos/shared/problem';
+import { RELAY_BUS_TOOL_REFUSALS, type RelayBusRefusal } from '../bus-doors/relay-bus-words.js';
 
 /** A connection id that names no connection. */
 const CONNECTION_NOT_FOUND = 'That connection doesn’t exist.';
@@ -21,13 +22,12 @@ export const BINDING_NOT_FOUND = 'That chat route doesn’t exist.';
 export const BINDINGS_STARTING = 'Chat routes aren’t ready yet. Try again soon.';
 
 /** One refusal: its problem code and its fixed sentence. */
-interface RelaySetupRefusal {
-  readonly code: ProblemCode;
-  readonly detail: string;
-}
+type RelaySetupRefusal = RelayBusRefusal;
 
 /** The setup reads' tool codes, each with the hand route's problem code and sentence. */
 export const RELAY_SETUP_TOOL_REFUSALS: Readonly<Record<string, RelaySetupRefusal>> = {
+  // Relay's message and connection doors (DOR-4978), carried here so the mount's table needs no line.
+  ...RELAY_BUS_TOOL_REFUSALS,
   RELAY_CONNECTION_NOT_FOUND: { code: 'not_found', detail: CONNECTION_NOT_FOUND },
   RELAY_CHAT_ROUTE_NOT_FOUND: { code: 'not_found', detail: BINDING_NOT_FOUND },
   RELAY_CHAT_ROUTES_STARTING: { code: 'temporarily_unavailable', detail: BINDINGS_STARTING },

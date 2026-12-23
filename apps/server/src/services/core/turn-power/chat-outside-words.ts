@@ -132,7 +132,33 @@ export function turnLetOutsideTextThrough(
   agentPath: string | undefined
 ): boolean {
   const chat = typeof sessionId === 'string' && sessionId !== '' ? primaryOf(sessionId) : undefined;
-  return switchLetReadThrough(chat, agentPath);
+  if (switchLetReadThrough(chat, agentPath)) return true;
+  return chat !== undefined && (postsSwitchReadDraft(sessionId!) || postsSwitchReadDraft(chat));
+}
+
+/** Whether a chat is a room chat posting a draft a switch-read chat handed it. */
+type SwitchReadDrafts = (sessionId: string) => boolean;
+
+let switchReadDrafts: SwitchReadDrafts | undefined;
+
+/**
+ * Set how a room chat running a hand-off from a chat the switch let a read through is found
+ * (fewer asks D9): the rooms layer keeps that fact with the hand-off, so it outlives the drafting
+ * chat's own record. With none set, no chat is one.
+ *
+ * @param next - The check, or `undefined`.
+ */
+export function setSwitchReadDrafts(next: SwitchReadDrafts | undefined): void {
+  switchReadDrafts = next;
+}
+
+/** {@link SwitchReadDrafts}, failing closed: a check that throws says the chat is one. */
+function postsSwitchReadDraft(sessionId: string): boolean {
+  try {
+    return switchReadDrafts?.(sessionId) === true;
+  } catch {
+    return true;
+  }
 }
 
 /**

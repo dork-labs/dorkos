@@ -3,7 +3,7 @@
  * {@link module:startup/steps/capabilities} from the route deps the hand routes
  * held, each only where its hand routes were mounted: closing a terminal, a
  * project's agent-file status, the installed Shapes, the claim feed (Relay on
- * and the claim feed's store up), the person's profile writes, the push
+ * and the claim feed's store up), Relay's message and connection doors, the person's profile writes, the push
  * devices and their key, where a chat that ran out of usage could continue, and
  * the Activity rows a removed chat connection and a chat route change leave.
  *
@@ -11,6 +11,8 @@
  */
 import type { CapabilityDeps } from '../../../services/core/capabilities/capability-definition.js';
 import { claimFeedDepsFrom } from '../../../services/relay/claim-feed/claim-feed-capabilities.js';
+import { relayBusDepsFrom } from '../../../services/relay/bus-doors/relay-bus-deps.js';
+import { relayLabelSources } from './relay-label-sources.js';
 import { harnessStatusReader } from '../../../services/harness/status-read.js';
 import { mcpConfigReader } from './mcp-config-reader.js';
 import { shapeListDepsFrom } from '../../../services/shapes/shape-list-capability.js';
@@ -164,6 +166,8 @@ export function routeDoorDeps(
   | 'mcpConfigDeps'
   | 'shapeListDeps'
   | 'claimFeedDeps'
+  | 'relayBusDeps'
+  | 'relayConnectionDoorDeps'
   | 'profileDoorDeps'
   | 'recordConnectionRemoved'
   | 'recordChatRouteRemoved'
@@ -188,6 +192,8 @@ export function routeDoorDeps(
     // The installed Shapes, where the marketplace mounted the Shape routes.
     ...(deps.shapes && { shapeListDeps: shapeListDepsFrom(deps.shapes) }),
     ...claimFeedDepsFrom(deps.relay !== undefined, deps.unclaimedChats),
+    // Relay's message and connection doors, where its hand routes were mounted (DOR-4978).
+    ...relayBusDepsFrom(deps.relay, relayLabelSources()),
     // The person's profile writes, on `/api/profile` beside its photo routes.
     ...(deps.profile && { profileDoorDeps: profileDoorDeps(deps.profile) }),
     // A removed chat connection, and a chat route change, in the Activity feed (DOR-4978).

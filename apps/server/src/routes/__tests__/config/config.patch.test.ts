@@ -69,7 +69,7 @@ describe('PATCH /api/config', () => {
     // The write allowlist, proven not to have leaked onto the human path.
     const response = await personPatch({
       tunnel: { enabled: true, domain: 'me.ngrok.app' },
-      mcp: { apiKey: 'chosen-by-a-person' },
+      mcp: { enabled: false },
       telemetry: { usage: false },
       server: { boundary: tmp.dir },
     });

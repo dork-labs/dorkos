@@ -218,13 +218,12 @@ export class ExtensionManager {
   }
 
   /**
-   * The public record for a copy that runs (or would run): the record plus
-   * where each of its declared tools stands right now (DOR-2685). Shadowed
-   * copies never run, so they go through `toPublic` without tool statuses.
+   * The public record for a copy that runs (or would run): the record, where each declared tool
+   * stands (DOR-2685) and the apps it calls. Shadowed copies go through `toPublic` without both.
    */
   private publicOf(record: ExtensionRecord, approvals: ExtensionApprovals): ExtensionRecordPublic {
     const shown = withSupervisedStatus(record, this.serverLifecycle.supervisedStatus(record.id));
-    return toPublic(shown, approvals, this.serverLifecycle.toolStatuses(record));
+    return toPublic(shown, approvals, this.serverLifecycle.toolStatuses(record), this.extensions);
   }
 
   /**

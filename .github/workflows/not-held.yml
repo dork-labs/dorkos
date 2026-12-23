@@ -3,9 +3,9 @@ name: not-held
 # Fails while a pull request carries the `hold` label (DOR-5103).
 #
 # Part of DOR-5098: every merge gate runs in the cloud, and PRs turn on
-# auto-merge when they open. Today `hold` stops a merge only because the local
-# arm script and merge-tail refuse to arm a held PR; once PRs auto-merge, that
-# refusal is gone. This check makes `hold` a gate GitHub enforces: while it is
+# auto-merge when they open. Before that, `hold` stopped a merge only because
+# the retired arming refused a held PR; with auto-merge at open, that refusal
+# is gone. This check makes `hold` a gate GitHub enforces: while it is
 # red, GitHub neither merges nor enqueues the PR, and on a merge-queue entry it
 # takes the held PR back out. Taking the label off re-runs it and the PR goes on.
 #

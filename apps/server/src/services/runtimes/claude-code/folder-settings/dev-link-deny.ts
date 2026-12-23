@@ -156,6 +156,39 @@ export function folderHold(
   return keptOutsideWordsHold(sessionId, agentHome);
 }
 
+/**
+ * Every id a running turn's marks may be kept under: the id it launched with and the runtime's
+ * id once known, so a mark recorded under either holds the turn (as `cross-agent.ts` reads them).
+ *
+ * @param session - The session, with the runtime's id once known.
+ * @param sessionId - The id the turn launched with.
+ */
+export function heldTurnIds(session: { sdkSessionId?: string }, sessionId: string): string[] {
+  return [...new Set([session.sdkSessionId, sessionId])].filter(
+    (id): id is string => typeof id === 'string' && id !== ''
+  );
+}
+
+/**
+ * {@link folderHold} over every id the turn is known by ({@link heldTurnIds}): the first hold
+ * any of them reads, or `undefined` when none does.
+ *
+ * @param session - The session's ceilings, with the runtime's id once known.
+ * @param sessionId - The id the turn launched with.
+ * @param agentHome - The turn's agent's home, when it runs as one.
+ */
+export function folderHoldOfTurn(
+  session: CeilingedSession & { sdkSessionId?: string },
+  sessionId: string,
+  agentHome: string | undefined
+): FolderHold | undefined {
+  for (const id of heldTurnIds(session, sessionId)) {
+    const held = folderHold(session, id, agentHome);
+    if (held !== undefined) return held;
+  }
+  return undefined;
+}
+
 /** The holds a mark placed: a stranger's start, a carried mark, the mark, the outside-words note. */
 const MARK_HOLDS: ReadonlySet<FolderHold> = new Set(['stranger', 'mark', 'note']);
 
@@ -263,11 +296,14 @@ export async function applyLaunchHeldFolderDeny(
  * agent registered since launch are all covered. A home whose mini apps folder is DorkOS's global
  * one is left out, as the file-tool rules leave it out (`ownExtensionsDeniable`).
  *
- * @param turn - The session's ceilings, its current id, the turn's agent home, the agent registry
- *   and DorkOS's data directory.
+ * Held is read under every id the turn is known by ({@link folderHoldOfTurn}): the one it
+ * launched with and the session's runtime id once known.
+ *
+ * @param turn - The session's ceilings and runtime id, the id the turn launched with, the turn's
+ *   agent home, the agent registry and DorkOS's data directory.
  */
 export async function heldShellFolders(turn: {
-  session: CeilingedSession;
+  session: CeilingedSession & { sdkSessionId?: string };
   sessionId: string;
   agentHome: string | undefined;
   registry: Parameters<typeof storedAgentHomesOf>[0];
@@ -275,7 +311,7 @@ export async function heldShellFolders(turn: {
   /** What held an earlier call in this launch, which holds this one too. */
   held?: FolderHold;
 }): Promise<HeldFolders | undefined> {
-  const heldBy = folderHold(turn.session, turn.sessionId, turn.agentHome) ?? turn.held;
+  const heldBy = folderHoldOfTurn(turn.session, turn.sessionId, turn.agentHome) ?? turn.held;
   if (!heldBy) return undefined;
   return { heldBy, ...(await heldFolderNames(turn)) };
 }

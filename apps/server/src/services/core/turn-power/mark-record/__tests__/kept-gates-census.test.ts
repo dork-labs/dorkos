@@ -52,6 +52,8 @@ const KEPT: Record<string, string> = {
     "outside sends (a beat's raise into a room with someone outside the team)",
   'services/rooms/handoff/seat-stand-in.ts':
     'outside sends (a post for a busy room chat, in a room with someone outside the team)',
+  'services/rooms/handoff/room-handoff.ts':
+    'outside sends (a hand-off into a room with someone outside the team)',
 };
 
 /** Where a KEPT gate's check is wired in rather than called in the gate's own file. */
@@ -63,6 +65,7 @@ const WIRED_IN: Record<string, string> = {
   'services/publishing/page-write-capabilities.ts':
     'startup/steps/capability-wiring/publishing-deps.ts',
   'services/rooms/handoff/seat-stand-in.ts': 'services/rooms/handoff/seat-carry.ts',
+  'services/rooms/handoff/room-handoff.ts': 'services/rooms/handoff/seat-carry.ts',
   'services/heartbeats/raises/marked-room-raises.ts':
     'startup/steps/capability-wiring/heartbeat-turn-marks.ts',
 };

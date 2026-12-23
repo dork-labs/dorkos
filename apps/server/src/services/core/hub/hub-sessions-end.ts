@@ -15,8 +15,7 @@
  *    (`hub-relay/computer-rekey.ts`). Live connections close.
  * 3. Then one database transaction: **every sign-in session** (browser and
  *    phone alike: both are rows of `session`), **every API key** at the
- *    `apikey` table (the seeded legacy MCP key too, which the programs list
- *    never touches), **one audit row** (who asked, the counter, the
+ *    `apikey` table, **one audit row** (who asked, the counter, the
  *    assignment it came with, and counts only), and **the applied counter**.
  *    The counter and the deletion share one transaction in one store, so a
  *    counter that reads "applied" always means those sessions are gone.
@@ -91,8 +90,6 @@ interface EndedComputers {
 export interface HubSessionsEndSteps {
   /** The secrets saved since `since` (every one held when `null`), by kind and provider. */
   listSecrets: (since: string | null) => Promise<HubSecretSettingWritten[]>;
-  /** Clear credentials kept outside the database that the hub can revoke itself. */
-  clearKeptCredentials: () => void;
   /** Stop every relay secret working; forget computers linked since `since`. */
   endRelaySecrets: (since: Date | null) => Promise<EndedComputers>;
   /** Close a computer's live connection; `forgotten` when it was dropped, not kept. */
@@ -188,7 +185,6 @@ export async function applyHubSessionsEnd(
   const since = request.exposureSince === null ? null : new Date(request.exposureSince);
   // Listed first: a failure leaves nothing ended, and the next read tries again.
   const secretsListed = await steps.listSecrets(request.exposureSince);
-  steps.clearKeptCredentials();
   // Codes before computers, so a link in flight is refused where it is
   // written (`hub-relay/computer-store.ts`).
   const linkCodes = steps.voidLinkCodes();

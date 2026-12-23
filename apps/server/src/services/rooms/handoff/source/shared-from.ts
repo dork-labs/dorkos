@@ -59,9 +59,16 @@ const KIND_WORDS: Record<RoomSharedFromKind, string> = {
 };
 
 /**
- * The source as a rooms tool hands it to the agent reading the post. The chat's title is not here:
- * rooms code does not read chats (the turn-port boundary), so the posting agent reads it with the
- * tool whose name ends in chat_read, by `chatId`.
+ * Where the posting agent finds the source chat's title. It is never stored: rooms code does not
+ * read chats (the turn-port boundary), and a stored title would reach every member's app through
+ * the entry's body. chat_read decides whether this agent may read that chat, so the line says "if".
+ */
+const TITLE_HOW =
+  'Its title is not kept here. The tool whose name ends in chat_read shows it, by chat id, if you may read that chat.';
+
+/**
+ * The source as a rooms tool hands it to the agent reading the post. The chat's title is not here
+ * ({@link TITLE_HOW} says where to find it).
  *
  * @param from - The stored source.
  * @param ownPost - Whether the reader is the agent that posted it.
@@ -77,6 +84,7 @@ export function sharedFromForAgent(
     chatId: from.sessionId,
     link: dorkLinkPath({ kind: 'chat', id: from.sessionId }),
     ...(from.runtime ? { runtime: from.runtime } : {}),
+    findTitle: TITLE_HOW,
     passReplyOn: passReplyOn(from),
   };
 }
@@ -99,5 +107,5 @@ export function sharedFromLabel(from: RoomSharedFrom, ownPost: boolean): string 
   const kind = KIND_WORDS[from.kind];
   if (!ownPost) return `shared from another of their chats (a ${kind}), ${from.draftedAt}`;
   const runtime = from.runtime ? ` on ${from.runtime}` : '';
-  return `shared from your ${kind} (chat ${from.sessionId}${runtime}), ${from.draftedAt}. ${passReplyOn(from)}`;
+  return `shared from your ${kind} (chat ${from.sessionId}${runtime}), ${from.draftedAt}. ${TITLE_HOW} ${passReplyOn(from)}`;
 }

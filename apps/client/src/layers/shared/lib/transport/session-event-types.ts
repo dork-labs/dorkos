@@ -112,4 +112,7 @@ export const SESSION_EVENT_TYPES = [
   // Registered with the contract in the same PR as the event: a dropped frame
   // leaves a turn whose process died reading "working" in every other window.
   'run_update',
+  // A chat's watches (spec `one-wake-and-watchers` §8.2): the line above the
+  // composer, its list and the history lines a watch leaves when it ends.
+  'wakes_update',
 ] as const;

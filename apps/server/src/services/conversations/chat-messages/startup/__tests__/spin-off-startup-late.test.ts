@@ -14,7 +14,7 @@ import {
   WAIT_LEASE_MS,
   type StartupClock,
 } from '../spin-off-startup.js';
-import { watchSpinOffTurn } from '../spin-off-turn.js';
+import { watchSpinOffTurn } from '../../../../session/launch/spin-off-turn-watch.js';
 import { ChatReportBack } from '../../chat-report-back.js';
 import { readChat } from '../../chat-read.js';
 

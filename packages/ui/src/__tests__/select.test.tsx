@@ -44,7 +44,7 @@ describe('Select portable contract', () => {
             setValue(next);
           }}
         >
-          <SelectTrigger ref={ref} aria-label="Controlled" responsive={false}>
+          <SelectTrigger ref={ref} aria-label="Controlled">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -57,7 +57,6 @@ describe('Select portable contract', () => {
     render(<Controlled />);
     const trigger = screen.getByRole('combobox', { name: 'Controlled' });
     expect(ref.current).toBe(trigger);
-    expect(trigger.className).toContain('h-9');
     fireEvent.keyDown(trigger, { key: 'ArrowDown' });
     expect(screen.getByRole('option', { name: 'Beta' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('option', { name: 'Beta' }));

@@ -94,12 +94,19 @@ export interface OwnerMadePromptAnswer {
   at: string;
 }
 
-/** The file's shape. `marks` and `prompt` are absent in a file written before them. */
+/** A person left a moved agent's notice as it was, in the folder it had moved to. */
+interface MovedLeft {
+  folder: string;
+  at: string;
+}
+
+/** The file's shape. `marks`, `prompt` and `movedLeft` are absent in a file written before them. */
 interface RecordFile {
   version: 1;
   agents: Record<string, Entry>;
   marks?: Record<string, OwnerMadeMark>;
   prompt?: OwnerMadePromptAnswer;
+  movedLeft?: Record<string, MovedLeft>;
 }
 
 /** What the file holds, read. */
@@ -107,6 +114,24 @@ interface Parsed {
   agents: Map<string, Entry>;
   marks: Map<string, OwnerMadeMark>;
   prompt?: OwnerMadePromptAnswer;
+  movedLeft: Map<string, MovedLeft>;
+}
+
+/** An optional map in the file: absent, or an object. */
+const isMapOrAbsent = (v: unknown): boolean =>
+  v === undefined || (typeof v === 'object' && v !== null);
+
+/** Merge two copies of a keyed map: the file's wins unless this copy's is newer. */
+function newestOf<T extends { at: string }>(
+  onDisk: Map<string, T>,
+  mine: Map<string, T>
+): Map<string, T> {
+  const out = new Map(onDisk);
+  for (const [id, value] of mine) {
+    const theirs = out.get(id);
+    if (theirs && value.at > theirs.at) out.set(id, value);
+  }
+  return out;
 }
 
 /** Where the record lives, what it checks against, and where it reports. */
@@ -126,6 +151,7 @@ export class OwnerMadeRecord implements OwnerMadeRecordPort {
   private agents = new Map<string, Entry>();
   private marks = new Map<string, OwnerMadeMark>();
   private prompt: OwnerMadePromptAnswer | undefined;
+  private movedLeft = new Map<string, MovedLeft>();
   private broken = false;
 
   /**
@@ -139,6 +165,7 @@ export class OwnerMadeRecord implements OwnerMadeRecordPort {
       this.agents = parsed.agents;
       this.marks = parsed.marks;
       this.prompt = parsed.prompt;
+      this.movedLeft = parsed.movedLeft;
     }
   }
 
@@ -150,7 +177,8 @@ export class OwnerMadeRecord implements OwnerMadeRecordPort {
         raw.version !== 1 ||
         typeof raw.agents !== 'object' ||
         raw.agents === null ||
-        (raw.marks !== undefined && (typeof raw.marks !== 'object' || raw.marks === null))
+        !isMapOrAbsent(raw.marks) ||
+        !isMapOrAbsent(raw.movedLeft)
       ) {
         throw new Error('the record has an unknown shape');
       }
@@ -158,11 +186,12 @@ export class OwnerMadeRecord implements OwnerMadeRecordPort {
         agents: new Map(Object.entries(raw.agents)),
         marks: new Map(Object.entries(raw.marks ?? {})),
         ...(raw.prompt ? { prompt: raw.prompt } : {}),
+        movedLeft: new Map(Object.entries(raw.movedLeft ?? {})),
       };
     } catch (err) {
       // No file yet is the one normal miss: nobody has made an agent since.
       if ((err as NodeJS.ErrnoException).code === 'ENOENT')
-        return { agents: new Map(), marks: new Map() };
+        return { agents: new Map(), marks: new Map(), movedLeft: new Map() };
       this.fail(err);
       return undefined;
     }
@@ -195,12 +224,8 @@ export class OwnerMadeRecord implements OwnerMadeRecordPort {
       else if (theirs.removed && !mine.removed)
         this.agents.set(agentId, { ...mine, removed: true });
     }
-    const marks = new Map(onDisk.marks);
-    for (const [agentId, mine] of this.marks) {
-      const theirs = marks.get(agentId);
-      if (theirs && mine.at > theirs.at) marks.set(agentId, mine);
-    }
-    this.marks = marks;
+    this.marks = newestOf(onDisk.marks, this.marks);
+    this.movedLeft = newestOf(onDisk.movedLeft, this.movedLeft);
     this.prompt = onDisk.prompt ?? this.prompt;
     return true;
   }
@@ -215,6 +240,7 @@ export class OwnerMadeRecord implements OwnerMadeRecordPort {
         agents: Object.fromEntries(this.agents),
         marks: Object.fromEntries(this.marks),
         ...(this.prompt ? { prompt: this.prompt } : {}),
+        movedLeft: Object.fromEntries(this.movedLeft),
       };
       const fd = fs.openSync(tmp, 'w');
       try {
@@ -285,8 +311,9 @@ export class OwnerMadeRecord implements OwnerMadeRecordPort {
   forget(agentId: string): void {
     if (this.broken || !this.mergeFromDisk()) return;
     const entry = this.agents.get(agentId);
-    // A person's mark goes with the agent: one that comes back is marked again.
-    const hadMark = this.marks.delete(agentId);
+    // A person's mark, and a moved notice they left, go with the agent: one that comes back starts over.
+    const leftGone = this.movedLeft.delete(agentId);
+    const hadMark = this.marks.delete(agentId) || leftGone;
     if (!entry || entry.removed) {
       if (hadMark) this.save();
       return;
@@ -391,6 +418,8 @@ export class OwnerMadeRecord implements OwnerMadeRecordPort {
       if (before?.state === state && before.folder === folder) return true;
       this.marks.set(agentId, { state, folder, at: new Date().toISOString() });
     }
+    // A new word on the agent starts over: a later move asks again.
+    this.movedLeft.delete(agentId);
     if (!this.save()) return false;
     this.deps.audit?.({
       action: 'agent.owner_made',
@@ -406,6 +435,30 @@ export class OwnerMadeRecord implements OwnerMadeRecordPort {
             : 'A person cleared their mark on an agent',
     });
     return true;
+  }
+
+  /**
+   * The folder a person left this moved agent's notice in, if they did. The
+   * notice stays away only while the agent is still in that folder.
+   *
+   * @param agentId - The agent.
+   */
+  movedLeftIn(agentId: string): string | undefined {
+    return this.broken ? undefined : this.movedLeft.get(agentId)?.folder;
+  }
+
+  /**
+   * A person left a moved agent as it is. It changes no mark, so it writes no
+   * audit row; it only keeps the notice away until the agent moves again.
+   *
+   * @param agentId - The agent.
+   * @param folder - The folder the registry has it in now.
+   * @returns Whether it was written.
+   */
+  leaveMoved(agentId: string, folder: string): boolean {
+    if (this.broken || !this.mergeFromDisk()) return false;
+    this.movedLeft.set(agentId, { folder, at: new Date().toISOString() });
+    return this.save();
   }
 
   /** The one-time question's answer, once a person gave one. */

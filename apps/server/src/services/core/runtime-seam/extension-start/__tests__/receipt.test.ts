@@ -15,6 +15,8 @@ import {
   type BindingBirth,
 } from '../../bind-session-write.js';
 import { ExtensionStartReceipts, type VerifiedExtensionStart } from '../receipt.js';
+// The required room launches the birth write re-reads, as the server's boot loads them (C19).
+import '../../../../rooms/reseat/required-launch-store.js';
 
 const start: VerifiedExtensionStart = {
   spaceId: 'fixture-space',

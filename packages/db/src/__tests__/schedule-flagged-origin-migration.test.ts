@@ -1,5 +1,5 @@
 /**
- * Upgrade to 254 (fewer asks §7.1): a schedule a marked turn wrote before `flagged_origin`
+ * The upgrade that adds `flagged_origin` (fewer asks §7.1): a schedule a marked turn wrote before `flagged_origin`
  * existed is flagged only where the database holds evidence a marked turn or an agent wrote or
  * approved it (Security's ruling). A person's approval, an unknown approver, or nothing stays NULL.
  */
@@ -11,13 +11,21 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDb } from '../index.js';
 
-describe('254 schedule flagged origin migration', () => {
+const migrations = fileURLToPath(new URL('../../drizzle/', import.meta.url));
+
+/** This migration's journal index, found by its name, so a renumber keeps the test true. */
+const MIGRATION_IDX = (
+  JSON.parse(readFileSync(join(migrations, 'meta/_journal.json'), 'utf8')) as {
+    entries: { idx: number; tag: string }[];
+  }
+).entries.find((entry) => entry.tag.endsWith('_fewer_asks_switch_reads_and_flagged_origin'))!.idx;
+
+describe('schedule flagged origin migration', () => {
   let directory: string;
   let db: ReturnType<typeof createDb>;
 
   /** Migrate up to and including one journal index, no further. */
   function migrateThrough(lastIdx: number) {
-    const migrations = fileURLToPath(new URL('../../drizzle/', import.meta.url));
     const journal = JSON.parse(readFileSync(join(migrations, 'meta/_journal.json'), 'utf8'));
     journal.entries = journal.entries.filter((entry: { idx: number }) => entry.idx <= lastIdx);
     for (const entry of journal.entries)
@@ -30,7 +38,7 @@ describe('254 schedule flagged origin migration', () => {
     directory = mkdtempSync(join(tmpdir(), 'flagged-origin-'));
     mkdirSync(join(directory, 'meta'));
     db = createDb(':memory:');
-    migrateThrough(253);
+    migrateThrough(MIGRATION_IDX - 1);
   });
 
   afterEach(() => {
@@ -93,7 +101,7 @@ describe('254 schedule flagged origin migration', () => {
     schedule('unreadable-writer', { cross_agent_writer: '{not json' });
     schedule('untouched');
 
-    migrateThrough(254);
+    migrateThrough(MIGRATION_IDX);
 
     expect(flaggedOf('parked-marked')).toBe(1);
     expect(flaggedOf('outsider-writer')).toBe(1);

@@ -8,7 +8,7 @@ import type {
   TurnPermissionLevel,
 } from '@dorkos/shared/agent-runtime';
 import type { AsideCarry } from '../room-trigger/aside.js';
-import { joinSeatCarry } from './join-seat-carry.js';
+import { joinSeatCarry } from '@dorkos/shared/turn-start-carries';
 
 // Shared contracts currently expose TypeScript shapes, not a reusable strict Zod decoder.
 // Existing chat parseCeiling intentionally discards power bounds and catches corrupt input;
@@ -51,6 +51,10 @@ const envelope = z
         wordEvidence: z.enum(['recorded', 'conservative']),
         sessionId: identity,
         turnSerial: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).nullable(),
+        // The "Outside text" switch let a read through in the drafting chat when it was accepted
+        // (fewer asks D9). Kept with the hand-off, since that chat's own record can be cleared
+        // before the room chat or a stand-in posts it.
+        switchRead: z.literal(true).optional(),
       })
       .strict(),
     source: z.object({ id: identity, callerSessionId: identity, agentPath: identity }).strict(),

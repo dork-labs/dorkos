@@ -34,6 +34,7 @@ import { useAskShortcut, useAskTrayRequest } from '@/layers/features/ask';
 import { useScheduleApprovalCards } from '@/layers/features/schedule-approval';
 import { InboxList } from '@/layers/features/inbox';
 import { OwnerMadeQuestionHost, OwnerMadeQuestionItem } from './OwnerMadeQuestion';
+import { OwnerMadeMovedItem } from './OwnerMadeMoved';
 import { BrowserHandoffInboxItem, useBrowserHandoff } from '@/layers/features/browser-handoff';
 import {
   ApprovalsUnavailable,
@@ -120,6 +121,7 @@ export function InboxBell() {
     browserHandoffId,
     securityUpdates = [],
     ownerMadeQuestion,
+    ownerMadeMoved = [],
     items: waitingItems,
     isError,
     retry,
@@ -265,6 +267,7 @@ export function InboxBell() {
     securityCount: securityUpdates.length,
     browserHandoff: !!browserHandoffId,
     ownerMadeQuestion,
+    ownerMadeMoved,
     settlingCount: settling.length,
     unreadable,
     unreadCount,
@@ -355,6 +358,7 @@ export function InboxBell() {
                           browserHandoffId,
                           securityUpdates,
                           ownerMadeQuestion,
+                          ownerMadeMoved,
                         })}
                       </p>
                     ))}
@@ -425,6 +429,7 @@ export function InboxBell() {
                       carries its buttons, so it works with the chat closed. */}
                   <BrowserHandoffInboxItem />
                   <OwnerMadeQuestionItem open={ownerMadeQuestion} onAnswer={() => setOpen(false)} />
+                  <OwnerMadeMovedItem agents={ownerMadeMoved} onChoose={() => setOpen(false)} />
                 </div>
               )}
 

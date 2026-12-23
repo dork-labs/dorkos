@@ -102,7 +102,6 @@ import type {
 } from '@dorkos/shared/additional-context';
 import type { SessionEvent } from '@dorkos/shared/session-stream';
 import { detectAuthError } from '@dorkos/shared/runtime-error-classification';
-import { SessionCapacityError } from '@dorkos/shared/running-chats';
 import type { SessionStateProjector } from './session-state-projector.js';
 import type { LockActivity } from './session-lock.js';
 import { feedProjector } from './session-event-normalizer.js';
@@ -124,11 +123,11 @@ import { installedCommandNotStarted } from './launch/turn-not-started.js';
 import { DispatchContextCleanup } from './launch/dispatch-context-cleanup.js';
 import { runPrepareLaunch } from './launch/prepare-turn-launch.js';
 import { noteRoomTurnWords } from '../core/turn-power/turn-levels.js';
-import type { AsideCarry } from '../rooms/room-trigger/aside.js';
+import type { ProtectedHandoffCarry as AsideCarry } from '@dorkos/shared/turn-start-carries';
 import { SESSIONS } from '../../config/constants.js';
 import { startSpan, SPAN, ATTR } from '../telemetry/index.js';
 import { logError, logger } from '../../lib/logger.js';
-import { watchSpinOffTurn } from '../conversations/chat-messages/startup/spin-off-turn.js';
+import { watchSpinOffTurn } from './launch/spin-off-turn-watch.js';
 import { tapEachEvent, warnOnRuntimeError } from './turn-stream/tap-each-event.js';
 import { pausedErrorEvent } from './launch/paused-error-event.js';
 
@@ -1149,7 +1148,7 @@ export async function* guardTurnErrors(
       type: 'error',
       data: {
         message: errorMessage,
-        code: err instanceof SessionCapacityError ? err.code : 'turn_exception',
+        code: 'turn_exception',
         // A thrown auth error (revoked/expired sign-in) still classifies so the
         // client offers a re-auth affordance rather than a generic failure.
         category: detectAuthError({ message: errorMessage }) ? 'auth_error' : 'execution_error',

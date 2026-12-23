@@ -32,13 +32,15 @@ import type { MarkRecordSource, MarkStartKind } from './mark-source.js';
 /**
  * What a mark did: `gates` holds what the turn does next; `trusted` is a read from a source the
  * owner trusts (spec `fewer-asks` §7.2), which did not mark the turn; `record-only` and `off` are
- * reads the agent's "Outside text" switch (§7.1) let through unmarked, recorded all the same.
+ * reads the agent's "Outside text" switch (§7.1) let through unmarked, recorded all the same;
+ * `own-room-reply` is a marked turn's post into the one room whose own words were all it took
+ * (§8.2.1), let through without a card.
  */
-export type MarkEffect = 'gates' | 'trusted' | 'record-only' | 'off';
+export type MarkEffect = 'gates' | 'trusted' | 'record-only' | 'off' | 'own-room-reply';
 
-/** Whether a row's read left the turn unmarked, so no card or refusal links to it. */
+/** Whether a row's read left the turn unmarked, so it takes the unmarked budget. */
 function leftUnmarked(effect: MarkEffect): boolean {
-  return effect !== 'gates';
+  return effect === 'trusted' || effect === 'record-only' || effect === 'off';
 }
 
 /**
@@ -88,7 +90,7 @@ const FIELD_PATTERNS = {
   verb: /^[a-z0-9._+-]{1,40}(?: [a-z0-9._-]{1,40})?$/i,
   host: /^[a-z0-9.-]{1,253}(?::\d{1,5})?$/i,
   repo: /^[\w.-]{1,100}\/[\w.-]{1,100}$/,
-  place: /^(?:temp|downloads|room-attachments)$/,
+  place: /^(?:temp|downloads|room-attachments|own-folder-in-temp)$/,
   startKind: /^(?:stranger|room-turn|relayed|task|heartbeat|handoff|restart|unknown)$/,
 } as const satisfies Record<string, RegExp>;
 
@@ -241,6 +243,7 @@ const START_WORDS: Record<MarkStartKind, string> = {
 /** How a place reads to a person. */
 const PLACE_WORDS: Record<string, string> = {
   temp: 'a temp folder',
+  'own-folder-in-temp': 'its own folder, which is in a temp folder',
   downloads: 'the Downloads folder',
   'room-attachments': "a room's attachments",
 };
@@ -288,6 +291,9 @@ function summaryOf(fields: MarkSourceFields, effect: MarkEffect = 'gates'): stri
   if (effect === 'record-only' || effect === 'off') {
     return `A turn ${what}. Outside text is ${outsideTextWord(effect)}: nothing held.`;
   }
+  if (effect === 'own-room-reply') {
+    return "A turn's reply into the room whose own words were all it read was let through without asking.";
+  }
   return `A turn ${what}, so DorkOS can't vouch for what it says next.`;
 }
 
@@ -330,8 +336,8 @@ function writeRow(
     },
     summary: summaryOf(fields, effect),
   });
-  // Cards and refusals link to what marked the turn; an unmarked read marked nothing.
-  if (id !== undefined && !leftUnmarked(effect)) kept.ids.push(id);
+  // Cards and refusals link to what marked the turn; an unmarked read or a let-through post did not.
+  if (id !== undefined && effect === 'gates') kept.ids.push(id);
 }
 
 /**

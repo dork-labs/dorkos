@@ -8,6 +8,8 @@
  */
 import type {
   PageDetail,
+  PageListAddInput,
+  PageListAddOutput,
   PageListPage,
   PageOpensPage,
   PagePreview,
@@ -69,6 +71,11 @@ export function createPageMethods(baseUrl: string) {
     async sharePageLink(pageId: string): Promise<PageShareOutput> {
       const answer = await api.call('page.share_link', { path: { pageId }, body: {} });
       return answer as PageShareOutput;
+    },
+
+    async addToPageList({ pageId, add }: PageListAddInput): Promise<PageListAddOutput> {
+      const answer = await api.call('page.list_add', { path: { pageId }, body: { add } });
+      return answer as PageListAddOutput;
     },
 
     async newPagePassword(pageId: string): Promise<PageShareOutput> {

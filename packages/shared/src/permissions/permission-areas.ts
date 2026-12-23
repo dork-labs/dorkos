@@ -79,7 +79,7 @@ export const PERMISSION_AREAS: readonly PermissionArea[] = Object.freeze([
   {
     id: 'own_chat',
     label: 'Own chat',
-    description: 'Summarize its own chat when it gets full',
+    description: 'Summarize its own chat, and stop what it waits on',
     floor: false,
     kind: 'state',
   },

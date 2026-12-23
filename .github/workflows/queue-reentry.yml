@@ -4,7 +4,7 @@ name: queue-reentry
 # (DOR-5098). When the queue removes a pull request (a check failed in the
 # group build, a conflict with an entry ahead, `main` red), GitHub turns its
 # auto-merge off and nothing turned it back on: PRs auto-merge from the moment
-# they open (scripts/open-pr.sh), so nobody re-arms them, and on 2026-11-24
+# they open (scripts/open-pr.sh), so no agent watches for it, and on 2026-11-24
 # 9 of 14 ejections waited over an hour. This turns auto-merge back on once the
 # head is green and merges cleanly, which queues it again; a PR that conflicts
 # with `main` gets one comment per head asking the author to merge `main`.
@@ -23,6 +23,15 @@ name: queue-reentry
 # days from 2026-12-05 until a person toggled auto-merge. One try per head, at
 # most 5 a sweep; a refusal is a fixed-shape `::warning title=queue-reentry::`
 # line (the script's header has it).
+#
+# Fourth, it turns auto-merge on for a Dependabot PR at open, pinned to its
+# head, since Dependabot never runs scripts/open-pr.sh and no agent touches an
+# open PR (#6033 and #6061 sat with auto-merge off from 2026-12-22). Only
+# GitHub's own `dependabot` bot, from a branch of this repository, not a draft,
+# not held, mergeable, never queued, never turned off by anyone but the
+# merge-tail app, and once per head; it shares the 5-a-sweep cap. It does not
+# wait for checks: pr-gates stays red until Security signs that exact head, so
+# auto-merge fires only then.
 #
 # The decision and every GitHub call are scripts/queue-reentry.sh (fixtures:
 # scripts/test-queue-reentry.sh). It never undoes a person's dequeue or a hold,
@@ -59,7 +68,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Print the verdict for every ejected, conflicting or stuck-green PR without changing anything'
+        description: 'Print the verdict for every ejected, conflicting, stuck-green or unarmed Dependabot PR without changing anything'
         type: boolean
         default: false
 
@@ -111,7 +120,7 @@ jobs:
       - name: Mint the merge-tail app token
         id: app-token
         continue-on-error: true
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.MERGE_TAIL_APP_CLIENT_ID }}
           private-key: ${{ secrets.MERGE_TAIL_APP_PRIVATE_KEY }}
@@ -123,7 +132,7 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      - name: Put queue-ejected pull requests back; tell conflicting ones; queue stuck green ones
+      - name: Put queue-ejected pull requests back; tell conflicting ones; queue stuck green ones; arm Dependabot ones
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           REPO: ${{ github.repository }}

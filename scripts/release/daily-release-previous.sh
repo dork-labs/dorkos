@@ -16,6 +16,16 @@
 # hand lands on main. When release/v<latest> exists, the tag must also be at
 # its tip, as the surfaces and back-merge steps require (release_commit).
 #
+# PICKS ABOVE THE RELEASE COMMIT. Release/* PRs merge rebase-only, so a pick
+# of main that lands after the cut sits on top of the release commit and the
+# tag goes on the pick (v0.159.0: the tag at 4276b0fd, a pick of fe9b95f1 on
+# the release commit 5ea44ffc). The tag's commit steps down to the release
+# commit by release_point's rule (scripts/daily-release.sh): each commit
+# stepped over has one parent and exactly one `(cherry picked from commit
+# <sha>)` line whose source is on main, at most 20; a commit with a pick line
+# that breaks it keeps the refusal. Every check below, the re-cut one too, is
+# then made on that commit; the tag must still be at the branch tip.
+#
 # A RE-CUT BY HAND (recut_facts; the 0.153.3 re-cut, #5710). A release by hand
 # can be re-cut before it ships: a second `chore(release): v<latest> ...`
 # commit lands on main after the first, with other PRs in between, takes
@@ -84,14 +94,17 @@ release_subject() { [ "$2" = "chore(release): v$1" ] || [[ "$2" == "chore(releas
 RECUT_ARCHIVE_RE='^changelog/archive/CHANGELOG-v0\.1\.0-to-v[0-9]+\.[0-9]+\.[0-9]+\.md$'
 RECUT_FRAGMENT_RE='^changelog/unreleased/[A-Za-z0-9][A-Za-z0-9._-]*\.md$'
 
-# recut_facts <version>: tag v<version> is at T, VERSION reads <version> there
-# and in T's parent. Empties PREV_WHY when T is a re-cut by hand (header), and
+# recut_facts <version> [<commit>]: tag v<version> is at T (or <commit>, the
+# commit under the cherry-picks above T), VERSION reads <version> there and in
+# its parent. Empties PREV_WHY when it is a re-cut by hand (header), and
 # otherwise sets it to the condition that failed. A read that fails returns 1
 # with PREV_WHY naming it. GET only.
 recut_facts() {
-  local v=$1 raw subject n status file prev first parents at before
-  local not="tag v$v is at ${T:0:12}, which is not the commit that made VERSION read $v nor a re-cut of it"
-  if ! raw=$("$GH" api "repos/$REPO/commits/$T" --jq '(.commit.message | split("\n")[0]), (.files | length | tostring),
+  local v=$1 c=${2:-$T} raw subject n status file prev first parents at before
+  local not="tag v$v is at ${T:0:12}, which"
+  [ "$c" = "$T" ] || not="tag v$v is at ${T:0:12}, on cherry-picks of main above ${c:0:12}, which"
+  not="$not is not the commit that made VERSION read $v nor a re-cut of it"
+  if ! raw=$("$GH" api "repos/$REPO/commits/$c" --jq '(.commit.message | split("\n")[0]), (.files | length | tostring),
     (.files[] | [.status, .filename, (.previous_filename // "")] | @tsv)'); then
     PREV_WHY="tag v$v's commit files"
     return 1
@@ -116,7 +129,7 @@ recut_facts() {
     return 0
   done < <(tail -n +3 <<<"$raw")
   # T is on main's history: main is T or ahead of it.
-  if ! raw=$("$GH" api "repos/$REPO/compare/$T...main" --jq .status); then
+  if ! raw=$("$GH" api "repos/$REPO/compare/$c...main" --jq .status); then
     PREV_WHY="whether tag v$v's commit is on main"
     return 1
   fi
@@ -127,7 +140,7 @@ recut_facts() {
   # The commit that made VERSION read <v>: the newest before T to change it.
   # commits?sha=T lists only T's own history, so it is T's ancestor by
   # construction, and on main because T is.
-  if ! first=$("$GH" api "repos/$REPO/commits?sha=$T&path=VERSION&per_page=1" --jq 'first | .sha // ""'); then
+  if ! first=$("$GH" api "repos/$REPO/commits?sha=$c&path=VERSION&per_page=1" --jq 'first | .sha // ""'); then
     PREV_WHY="the commit that made VERSION read $v"
     return 1
   fi
@@ -174,22 +187,34 @@ previous_facts() {
     PREV_WHY="tag v$v"
     return 1
   fi
-  if ! parents=$("$GH" api "repos/$REPO/git/commits/$T" --jq '[.parents[].sha] | join(" ")'); then
+  # The release commit R: the tag's commit, or the commit under the
+  # cherry-picks of main above it (release_point in scripts/daily-release.sh;
+  # release/* PRs merge rebase-only, so a pick after the cut lands on top and
+  # the tag goes on it, as on v0.159.0).
+  R=$T
+  if release_point main; then
+    parents=$RPARENTS
+  elif [ $? -eq 1 ]; then
+    PREV_WHY="tag v$v is at ${T:0:12}: $WHY"
+    return 0
+  else
     PREV_WHY="tag v$v's commit"
     return 1
   fi
+  local is="tag v$v is at ${T:0:12}, which"
+  [ "$R" = "$T" ] || is="tag v$v is at ${T:0:12}, on ${#ABOVE[@]} cherry-pick(s) of main above ${R:0:12}, which"
   if ! [[ "$parents" =~ $SHA_RE ]]; then
-    PREV_WHY="tag v$v is at ${T:0:12}, which has $(wc -w <<<"$parents" | tr -d ' ') parents, not the one a release commit has"
+    PREV_WHY="$is has $(wc -w <<<"$parents" | tr -d ' ') parents, not the one a release commit has"
     return 0
   fi
-  if ! at=$(version_at "$T") || ! before=$(version_at "$parents"); then
+  if ! at=$(version_at "$R") || ! before=$(version_at "$parents"); then
     PREV_WHY="VERSION at tag v$v"
     return 1
   fi
   if [ "$at" != "$v" ] || [ "$before" = "$v" ]; then
-    PREV_WHY="tag v$v is at ${T:0:12}, which is not the commit that made VERSION read $v (VERSION there reads ${at:-nothing}, and in its parent ${before:-nothing})"
+    PREV_WHY="$is is not the commit that made VERSION read $v (VERSION there reads ${at:-nothing}, and in its parent ${before:-nothing})"
     if [ "$at" = "$v" ]; then
-      recut_facts "$v" || return 1
+      recut_facts "$v" "$R" || return 1
     fi
     [ -z "$PREV_WHY" ] || return 0
   fi

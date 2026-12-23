@@ -19,8 +19,7 @@
  *    carries, and a handler that needs a caller answers `caller_unidentified`.
  * 2. **An approval token** (a retry of a held call): no caller. The approval
  *    binds to the call, not to who carries it.
- * 3. **A verified per-user key:** a program, `{ accountId, keyId }`; or, for
- *    the seeded legacy MCP key, a peer.
+ * 3. **A verified per-user key:** a program, `{ accountId, keyId }`.
  * 4. **The person,** by the unchanged person rule (`isPersonTurn`), with the
  *    owner's account when one exists.
  * 5. **None.**
@@ -51,7 +50,7 @@ import { APPROVAL_TOKEN_HEADER } from '../approval-wording.js';
  * A credential that is neither a person's nor a program's: shared by whatever
  * holds it, so it is a peer in every posture and named for what it is.
  */
-export type PeerCredential = 'override-key' | 'local-token' | 'legacy-key';
+export type PeerCredential = 'override-key' | 'local-token';
 
 /** Who is calling: one kind, each with its id (spec §6.2). */
 export type CallerIdentity =
@@ -153,7 +152,6 @@ export function identifyCaller<F extends CallerFacts>(
   if (facts.headers[APPROVAL_TOKEN_HEADER] !== undefined) return undefined;
   const user = facts.user;
   if (user?.credential === 'api-key') {
-    if (user.legacyMcpKey) return { kind: 'peer', credential: 'legacy-key' };
     return user.credentialId
       ? { kind: 'program', accountId: user.userId, keyId: user.credentialId }
       : undefined;

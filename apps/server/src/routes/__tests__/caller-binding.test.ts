@@ -6,8 +6,8 @@
  * - The HTTP dispatcher alone sets it, on a capability's own REST path, and
  *   only for a verified agent: the digest its token is stored under, never the
  *   token.
- * - A person, a program key, the legacy MCP key, an approval retry and an agent
- *   token that does not verify get none; nor does `/invoke`.
+ * - A person, a program key, an approval retry and an agent token that does
+ *   not verify get none; nor does `/invoke`.
  * - It is frozen, worked out only when a handler reads it, and the same on every
  *   read. A look-alike handed to the registry is dropped.
  * - It is not a request fact: `context.request` keeps its pinned keys
@@ -36,7 +36,6 @@ import {
 import { mintCallerBindingPass } from '../../services/core/capabilities/context/caller-binding.js';
 import { getAuth, initAuth, readOwnerAccount } from '../../services/core/auth/index.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
-import { markLegacyMcpKey } from '../../services/core/auth/programs/credential-marks.js';
 import {
   initAgentIdentityService,
   resetAgentIdentityService,
@@ -86,7 +85,6 @@ let undoNames: () => void = () => undefined;
 const tokens: Record<'own' | 'revoked', string> = { own: '', revoked: '' };
 const projects: Record<'own' | 'revoked', string> = { own: '', revoked: '' };
 let ownerKey = '';
-let legacyKey = '';
 let cookie = '';
 
 /** One probe call: through its own REST path, or through `/invoke`. */
@@ -147,9 +145,6 @@ beforeAll(async () => {
     .join('; ');
   const owner = readOwnerAccount()!;
   ownerKey = (await auth.api.createApiKey({ body: { userId: owner.id, name: 'owner key' } })).key;
-  const shared = await auth.api.createApiKey({ body: { userId: owner.id, name: 'shared' } });
-  markLegacyMcpKey(db, shared.id);
-  legacyKey = shared.key;
 }, 60_000);
 
 afterAll(() => {
@@ -192,12 +187,11 @@ describe('context.callerBinding', () => {
     expect(derive).toHaveBeenCalledTimes(1);
   });
 
-  it('gives none to a person, a program key, the legacy key, an approval retry or a token that does not verify', async () => {
+  it('gives none to a person, a program key, an approval retry or a token that does not verify', async () => {
     const callers: Record<string, string>[] = [
       {},
       { Cookie: cookie },
       { Authorization: `Bearer ${ownerKey}` },
-      { Authorization: `Bearer ${legacyKey}` },
       { 'X-DorkOS-Approval': 'dork_approval_made-up' },
       { 'X-DorkOS-Agent': tokens.revoked },
       { 'X-DorkOS-Agent': 'dork_agent_made-up' },

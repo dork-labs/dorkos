@@ -16,6 +16,7 @@ import {
   PUBLISH_SHARING_OFF,
   PublishCommitResponseSchema,
   PublishKeySchema,
+  PublishListAddResponseSchema,
   PublishListRemoveResponseSchema,
   PublishNewPasswordResponseSchema,
   PublishOpenLogSchema,
@@ -226,6 +227,12 @@ export function createPublishClient(options: PublishClientOptions) {
     /** A new password for a page whose password is on, answered once. */
     newPassword: (pageId: string, expect: PublishPageExpect) =>
       read(PublishNewPasswordResponseSchema, 'POST', v1Path.publishPagePassword(pageId), {
+        expect,
+      }),
+    /** Put one entry on a page's list, as last read. A domain answers a notice. */
+    addListEntry: (pageId: string, add: PublishListEntry, expect: PublishPageExpect) =>
+      read(PublishListAddResponseSchema, 'POST', v1Path.publishPageList(pageId), {
+        add,
         expect,
       }),
     /** Take one entry off a page's list, as last read. */

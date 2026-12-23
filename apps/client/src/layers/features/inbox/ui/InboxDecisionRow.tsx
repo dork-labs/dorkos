@@ -6,7 +6,7 @@
  */
 import type { ApprovalAnswerContext } from '@dorkos/shared/step-up';
 import { RequestCode, ApprovalAnswerNote } from '@/layers/shared/ui';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { isValidElement, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Info, ThumbsDown, ThumbsUp, type LucideIcon } from 'lucide-react';
 import { Button, Textarea, TooltipProvider } from '@/layers/shared/ui';
@@ -79,8 +79,8 @@ export interface InboxDecisionChoice {
 
 /** Props for {@link InboxDecisionRow}. */
 export interface InboxDecisionRowProps {
-  /** The mark in the row's icon tile. */
-  icon: LucideIcon;
+  /** The mark in the row's icon tile: a house icon, or a drawn mark such as an agent's face. */
+  icon: LucideIcon | React.ReactElement;
   /** A question or an outcome, never a command: "Turn on Flow?". */
   title: string;
   /**
@@ -362,7 +362,7 @@ export function InboxDecisionRow({
             history ? 'size-[18px]' : 'size-7'
           )}
         >
-          <Icon className={history ? 'size-3' : 'size-4'} />
+          {isValidElement(Icon) ? Icon : <Icon className={history ? 'size-3' : 'size-4'} />}
         </span>
         <div className="min-w-0 flex-1">
           <p

@@ -6,7 +6,9 @@ import { communityEnc, enc } from './route-segments.js';
  * The paths are here so a caller never hand-builds one and so the conformance
  * fixtures can name a route without repeating a string. Nothing here is a URL:
  * the origin is a runtime value the caller supplies, and no host appears
- * anywhere in this package.
+ * anywhere in this package. Which of them the app calls, which only its older
+ * client reaches, and which are planned is `V1_ROUTE_FAMILIES`
+ * (`route-families.ts`); a route added here joins a family there.
  */
 
 /** The `/v1` paths that take no path parameter. */
@@ -121,6 +123,12 @@ export const V1_ROUTES = {
    * key and ends the machine's one before (`publish-credential.ts`).
    */
   instancesPublishCredential: '/v1/instances/publish-credential',
+  /**
+   * `POST` from a linked machine, with its instance key, to forget its own
+   * install's analytics (`InstanceAnalyticsForgetRequestSchema`). Answered 202
+   * with `InstanceAnalyticsForgetResponseSchema`; a machine forgets only itself.
+   */
+  instancesAnalyticsForget: '/v1/instances/analytics/forget',
   /** DorkOS Publish: the key the request carried (`PublishKeySchema`). Any working key. */
   publishKey: '/v1/publish/key',
   /** DorkOS Publish, step one: send a file list (`PublishUploadRequestSchema`). */

@@ -490,18 +490,18 @@ describe('applyGuardedConfigWrite', () => {
 
   describe('logConfigWrite, for the writers that have their own gate', () => {
     it('names the fully-qualified path and never the value', async () => {
-      // `mcp.apiKey` is a secret the schema declares as one. The migration that
-      // clears it logs through here, which is only safe because the line carries
-      // paths and nothing else.
-      const before = configManager.get('mcp');
-      configManager.set('mcp', { ...before, apiKey: 'dork_mcp_do-not-log-me' });
+      // `tunnel.authtoken` is a secret the schema declares as one. A writer
+      // that sets it logs through here, which is only safe because the line
+      // carries paths and nothing else.
+      const before = configManager.get('tunnel');
+      configManager.set('tunnel', { ...before, authtoken: 'ngrok-do-not-log-me' });
 
       const lines = await infoLines(() => {
-        logConfigWrite('the MCP key migration', 'mcp', before, configManager.get('mcp'));
+        logConfigWrite('the tunnel setup', 'tunnel', before, configManager.get('tunnel'));
       });
 
-      expect(lines).toContain('[Config] Set by the MCP key migration: mcp.apiKey');
-      expect(lines.join('\n')).not.toContain('dork_mcp_do-not-log-me');
+      expect(lines).toContain('[Config] Set by the tunnel setup: tunnel.authtoken');
+      expect(lines.join('\n')).not.toContain('ngrok-do-not-log-me');
     });
 
     it('says nothing when the writer changed nothing', async () => {

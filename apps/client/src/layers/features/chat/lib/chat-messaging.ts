@@ -17,6 +17,7 @@ import {
   type SentChatMessage,
 } from '@dorkos/shared/chat-messages';
 import type { HistoryMessage } from '@dorkos/shared/types';
+import type { EndedWatch } from '@dorkos/shared/wake-schemas';
 import type { ChatMessage } from '@/layers/shared/model';
 
 /** A messaging tool call, as far as its own input and result tell. */
@@ -283,18 +284,63 @@ export function transcriptIdForChatMessage(
   return undefined;
 }
 
-/** Each stop's transcript line, kept as long as the stop itself. */
-const stopLines = new WeakMap<ChatStopNotice, ChatMessage>();
+/** Each stop's and each ended watch's transcript line, kept as long as the record itself. */
+const lineRows = new WeakMap<object, ChatMessage>();
+
+/**
+ * The transcript with a quiet line for each record, placed after the last
+ * message sent at or before it.
+ *
+ * A row with no timestamp is a live one — the turn in flight, a steer into
+ * it — and is newer than any record the server holds, so every record still
+ * waiting is placed before the first such row. A line never lands below the
+ * live turn, where it would take the "newest message" place the streaming
+ * announcer, Retry and the streaming flag all read.
+ *
+ * @param messages - The rendered transcript, oldest first.
+ * @param records - The records, oldest first.
+ * @param atOf - A record's time, ISO 8601.
+ * @param rowOf - A record's line, made once and kept.
+ */
+function interleaveByTime<T extends object>(
+  messages: readonly ChatMessage[],
+  records: readonly T[],
+  atOf: (record: T) => string,
+  rowOf: (record: T) => ChatMessage
+): ChatMessage[] {
+  if (records.length === 0) return messages as ChatMessage[];
+  const out: ChatMessage[] = [];
+  let next = 0;
+  const line = (record: T): ChatMessage => {
+    // One line per record, kept: a fresh object on every streamed word made the
+    // transcript's layout start over from the first line (DOR-2912).
+    let row = lineRows.get(record);
+    if (!row) {
+      row = rowOf(record);
+      lineRows.set(record, row);
+    }
+    return row;
+  };
+  for (const message of messages) {
+    const live = message.timestamp === '';
+    const at = live ? Number.NaN : Date.parse(message.timestamp);
+    const before = (record: T) => live || (!Number.isNaN(at) && Date.parse(atOf(record)) < at);
+    while (next < records.length && before(records[next]!)) {
+      out.push(line(records[next]!));
+      next += 1;
+    }
+    out.push(message);
+  }
+  while (next < records.length) {
+    out.push(line(records[next]!));
+    next += 1;
+  }
+  return out;
+}
 
 /**
  * The transcript with a "Stopped by" line for each time another chat stopped
  * it, placed after the last message sent at or before the stop.
- *
- * A row with no timestamp is a live one — the turn in flight, a steer into
- * it — and is newer than any stop the server has recorded, so every stop
- * still waiting is placed before the first such row. A stop never lands below
- * the live turn, where it would take the "newest message" place the
- * streaming announcer, Retry and the streaming flag all read.
  *
  * @param messages - The rendered transcript, oldest first.
  * @param stops - The stops, oldest first.
@@ -303,40 +349,43 @@ export function interleaveStopNotices(
   messages: readonly ChatMessage[],
   stops: readonly ChatStopNotice[]
 ): ChatMessage[] {
-  if (stops.length === 0) return messages as ChatMessage[];
-  const out: ChatMessage[] = [];
-  let next = 0;
-  const notice = (stop: ChatStopNotice): ChatMessage => {
-    // One line per stop, kept: a fresh object on every streamed word made the
-    // transcript's layout start over from the first stop (DOR-2912).
-    let line = stopLines.get(stop);
-    if (!line) {
-      line = {
-        id: `chat-stop-${stop.id}`,
-        role: 'user',
-        content: '',
-        parts: [],
-        timestamp: stop.at,
-        _chatStop: stop,
-      };
-      stopLines.set(stop, line);
-    }
-    return line;
-  };
-  for (const message of messages) {
-    const live = message.timestamp === '';
-    const at = live ? Number.NaN : Date.parse(message.timestamp);
-    const before = (stop: ChatStopNotice) =>
-      live || (!Number.isNaN(at) && Date.parse(stop.at) < at);
-    while (next < stops.length && before(stops[next]!)) {
-      out.push(notice(stops[next]!));
-      next += 1;
-    }
-    out.push(message);
-  }
-  while (next < stops.length) {
-    out.push(notice(stops[next]!));
-    next += 1;
-  }
-  return out;
+  return interleaveByTime(
+    messages,
+    stops,
+    (stop) => stop.at,
+    (stop) => ({
+      id: `chat-stop-${stop.id}`,
+      role: 'user',
+      content: '',
+      parts: [],
+      timestamp: stop.at,
+      _chatStop: stop,
+    })
+  );
+}
+
+/**
+ * The transcript with a quiet line where each watch ended (spec
+ * `one-wake-and-watchers` §8.4), placed as a stop line is.
+ *
+ * @param messages - The rendered transcript, oldest first.
+ * @param ended - The watches that ended with a line to show, oldest first.
+ */
+export function interleaveWakeEndings(
+  messages: readonly ChatMessage[],
+  ended: readonly EndedWatch[]
+): ChatMessage[] {
+  return interleaveByTime(
+    messages,
+    ended,
+    (watch) => watch.endedAt,
+    (watch) => ({
+      id: `wake-ended-${watch.id}`,
+      role: 'user',
+      content: '',
+      parts: [],
+      timestamp: watch.endedAt,
+      _wakeEnded: watch,
+    })
+  );
 }
