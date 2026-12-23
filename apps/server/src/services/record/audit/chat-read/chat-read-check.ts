@@ -39,3 +39,25 @@ export function chatReadCheck(code: string) {
     throw new CapabilityToolError({ error: 'No chat with that id.', code });
   };
 }
+
+/**
+ * The home's filter for `workspaces.list` (ruling 2a): the handler returns
+ * every chat attached to each workspace, and the caller keeps only those it may
+ * read, so an agent never learns a person's chat id or title from a workspace.
+ *
+ * @param output - What the handler returned.
+ * @param context - Who is calling.
+ */
+export function workspaceChatsFilter(output: unknown, context: CapabilityHandlerContext): unknown {
+  const { workspaces } = output as { workspaces: { sessions: { sessionId: string }[] }[] };
+  const readable = chatsCallerReads(
+    context,
+    workspaces.flatMap((workspace) => workspace.sessions.map((s) => s.sessionId))
+  );
+  return {
+    workspaces: workspaces.map((workspace) => ({
+      ...workspace,
+      sessions: workspace.sessions.filter((s) => readable.has(s.sessionId)),
+    })),
+  };
+}

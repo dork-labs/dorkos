@@ -29,6 +29,8 @@ export interface KitHomeSteps {
   check?(deps: CapabilityDeps, input: unknown, context: CapabilityHandlerContext): void;
   /** Narrow what the handler returned to what this caller may see. */
   filter?(output: unknown, context: CapabilityHandlerContext): unknown;
+  /** Home-side declarations the kit type does not carry (HTTP refusals, a network mode). */
+  listing?: Partial<Omit<CapabilityDefinition, 'invoke' | 'id'>>;
 }
 
 /**
@@ -44,6 +46,7 @@ export function kitHomeCapability(
   const { run, assertDeps: _assertDeps, ...listing } = tool;
   return {
     ...listing,
+    ...steps.listing,
     invoke: async (deps, input, context) => {
       steps.check?.(deps, input, context);
       let result: unknown;

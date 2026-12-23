@@ -139,8 +139,11 @@ import { docReads } from '../../docs/doc-reads.js';
 import { diffKitTools } from '../../diff/diff-capabilities.js';
 import { kitHomeDomain } from '../capabilities/kit/kit-home-capabilities.js';
 import { createInProcessKitRunner } from '../capability-kit/capability-kit.js';
-import { chatReadCheck } from '../../record/audit/chat-read/chat-read-check.js';
-import { workspacesDomain } from '../../workspace/workspace-capabilities.js';
+import {
+  chatReadCheck,
+  workspaceChatsFilter,
+} from '../../record/audit/chat-read/chat-read-check.js';
+import { workspaceKitTools } from '../../workspace/workspace-capabilities.js';
 import { templatesDomain } from '../agent-templates/template-catalog.js';
 import { homeSkillDomain } from '../runtime-doors/home-skill-capability.js';
 import { harnessStatusDomain } from '../runtime-doors/harness-status-capability.js';
@@ -165,6 +168,27 @@ const instructionsDomain = kitDomain(
 export const diffDomain = kitHomeDomain('diff', diffKitTools, {
   check: chatReadCheck('DIFF_SESSION_NOT_FOUND'),
 });
+/** The workspace reads and the pin: home-only kit tools; the home filters the list's chats. */
+export const workspacesDomain = kitHomeDomain('workspaces', workspaceKitTools, (id) =>
+  id === 'workspaces.list'
+    ? { filter: workspaceChatsFilter }
+    : id === 'workspaces.get'
+      ? {
+          listing: {
+            httpErrors: { 404: { description: '`not_found`: no workspace has that id.' } },
+          },
+        }
+      : id === 'workspaces.read_ports'
+        ? {
+            listing: {
+              httpErrors: {
+                404: { description: '`not_found`: the folder is in no managed workspace.' },
+              },
+              network: 'handler-rules',
+            },
+          }
+        : {}
+);
 
 /**
  * The chat family with a person's "Stop all background work" beside

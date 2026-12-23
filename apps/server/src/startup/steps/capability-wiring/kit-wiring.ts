@@ -16,12 +16,34 @@ import { compactionKitTool } from '../../../services/session/agent-compaction/co
 import { agentInstructionsKitTool } from '../../../services/runtimes/context-preview/instructions-capability.js';
 
 /**
+ * The kit tools that run on the computer side, through a kit runner. Home-only
+ * kit tools (the diff review, the workspace reads, the browser seat) are not
+ * here: they never leave the home.
+ */
+export const COMPUTER_KIT_TOOLS = [compactionKitTool, agentInstructionsKitTool] as const;
+
+const COMPUTER_KIT_TOOL_NAMES: ReadonlySet<string> = new Set(
+  COMPUTER_KIT_TOOLS.flatMap((tool) => (tool.surfaces.mcp ? [tool.surfaces.mcp.toolName] : []))
+);
+
+/**
+ * Whether a DorkOS tool, by its MCP name, is a computer-side kit tool: one a
+ * computer runs when the home calls it back. The wire's tool filter (W13)
+ * reads this; a home-only kit tool answers `false`.
+ *
+ * @param toolName - The tool's MCP name, e.g. `compact_my_session`.
+ */
+export function isKitTool(toolName: string): boolean {
+  return COMPUTER_KIT_TOOL_NAMES.has(toolName);
+}
+
+/**
  * The capability bag's kit entry for this process.
  *
  * @param meshCore - The agent registry, read per call.
  */
 export function kitDepsFor(meshCore: () => MeshCore | undefined): Pick<CapabilityDeps, 'kit'> {
-  const runner = createInProcessKitRunner([compactionKitTool, agentInstructionsKitTool], {
+  const runner = createInProcessKitRunner(COMPUTER_KIT_TOOLS, {
     logger,
     sessionCompactionDeps: {
       compaction: new AgentCompactionService({

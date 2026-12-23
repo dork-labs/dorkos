@@ -484,6 +484,6 @@
     "workspace -> core/turn-power": 2,
     "workspace -> harness": 2,
     "workspace -> marketplace": 1,
-    "workspace -> record": 4
+    "workspace -> record": 1
   }
 }
