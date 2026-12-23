@@ -208,8 +208,9 @@ describe('approval-handler', () => {
       expect(traceStore.insertSpan).toHaveBeenCalledOnce();
     });
 
-    it('resolves a real Telegram click on a room-bound session', () => {
-      handleApprovalResponse(
+    it('resolves a real Telegram click on a room-bound session', async () => {
+      // Awaited: a span written after the handler's own await would otherwise go unseen.
+      await handleApprovalResponse(
         forged(approvalBridgePrincipal('telegram', 'tg-main'), BOUND_SESSION),
         [agentManager],
         log,
@@ -221,8 +222,8 @@ describe('approval-handler', () => {
       expect(traceStore.insertSpan).not.toHaveBeenCalled();
     });
 
-    it('resolves a real Telegram click on a session no room owns', () => {
-      handleApprovalResponse(
+    it('resolves a real Telegram click on a session no room owns', async () => {
+      await handleApprovalResponse(
         forged(approvalBridgePrincipal('telegram', 'tg-main')),
         [agentManager],
         log,
