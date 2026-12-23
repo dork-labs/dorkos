@@ -30,6 +30,7 @@ beforeEach(() => {
     bindingOf: () => undefined,
     boundHere: () => false,
     computerOfHost: () => 'c1',
+    agentOfChat: () => undefined,
     queue,
   } as unknown as RemoteStartDeps;
   record = createRunRecord(db, { epoch: 'home-boot', ownerHolds: () => true, remote });

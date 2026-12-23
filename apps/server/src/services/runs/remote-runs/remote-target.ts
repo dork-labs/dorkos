@@ -35,6 +35,8 @@ export interface RemoteTargetSources {
   placementOf(agentId: string): RemotePlacement | null;
   /** A computer record's live channel id, or `null` when none is known. */
   computerOfHost(hostId: string): string | null;
+  /** The agent a chat runs as, for a run that names none (a protected source's), or `undefined`. */
+  agentOfChat(sessionId: string): string | undefined;
 }
 
 /** Where a run goes. */
@@ -59,10 +61,11 @@ export function remoteTargetOf(
   sessionId: string,
   agentId: string | undefined
 ): RemoteTarget {
-  const placement = agentId === undefined ? null : sources.placementOf(agentId);
+  const agent = agentId ?? sources.agentOfChat(sessionId);
+  const placement = agent === undefined ? null : sources.placementOf(agent);
   const binding = sources.bindingOf(sessionId);
   if (binding) {
-    if (agentId !== undefined && placement?.hostId !== binding.hostId) {
+    if (agent !== undefined && placement?.hostId !== binding.hostId) {
       return { kind: 'wait', wait: 'bound_elsewhere' };
     }
     const computerId = sources.computerOfHost(binding.hostId);

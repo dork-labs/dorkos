@@ -127,6 +127,7 @@ function depsWith(
       boundHere: (sessionId: string) =>
         runtimes.has(sessionId) && !runtimes.get(sessionId)!.startsWith('remote:'),
       computerOfHost: (hostId: string) => (hostId === HOST ? 'c1' : 'c2'),
+      agentOfChat: () => undefined,
       bindings,
       bindRuntime: (sessionId: string, runtime: string) => {
         if (!runtimes.has(sessionId)) runtimes.set(sessionId, runtime);

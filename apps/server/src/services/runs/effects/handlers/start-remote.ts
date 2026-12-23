@@ -98,7 +98,9 @@ export async function remoteHandTo(
     deps.starts.waiting(request.runId, reason);
     return retry(reason);
   };
-  const target = remoteTargetOf(remote, request.sessionId, request.agentId);
+  // A protected source's run names no agent: its chat's agent is the one (§6.1).
+  const agentId = request.agentId ?? remote.agentOfChat(request.sessionId);
+  const target = remoteTargetOf(remote, request.sessionId, agentId);
   if (target.kind === 'here') return null;
   if (target.kind === 'wait') return waitFor(target.wait);
   const { placement, binding } = target;
@@ -109,18 +111,13 @@ export async function remoteHandTo(
   const runtimeType =
     binding?.runtimeType ??
     request.runtime ??
-    (request.agentId === undefined
-      ? null
-      : remote.runtimeTypeOf(placement.computerId, request.agentId));
+    (agentId === undefined ? null : remote.runtimeTypeOf(placement.computerId, agentId));
   // Paths are the computer's own, from its sync answer; the home never maps one (§5.2, O7).
-  const cwd =
-    request.agentId === undefined
-      ? null
-      : remote.homeOnComputer(placement.computerId, request.agentId);
+  const cwd = agentId === undefined ? null : remote.homeOnComputer(placement.computerId, agentId);
   // No runtime or home there for the agent yet: the computer is not ready for it.
   if (runtimeType === null || cwd === null) return waitFor('computer_not_ready');
   const { additionalDirectories: _homeFolders, ...rest } = request;
-  const sent: TurnStartRequest = { ...rest, cwd };
+  const sent: TurnStartRequest = { ...rest, cwd, ...(agentId ? { agentId } : {}) };
   const run = deps.runs.transaction(() => {
     const now = deps.runs.get(request.runId);
     if (now?.status !== 'queued') return null;
@@ -134,7 +131,7 @@ export async function remoteHandTo(
       remote.bindings.bind({
         sessionId: request.sessionId,
         hostId: placement.hostId,
-        agentId: request.agentId!,
+        agentId: agentId!,
         runtimeType,
         boundAt: deps.runs.stamp(),
       });

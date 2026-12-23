@@ -27,6 +27,7 @@ function recordPlaced(placed: boolean): RunRecord {
     bindingOf: () => undefined,
     boundHere: () => false,
     computerOfHost: () => 'c1',
+    agentOfChat: () => undefined,
   } as unknown as RemoteStartDeps;
   return createRunRecord(db, { epoch: 'home-boot', ownerHolds: () => true, remote });
 }
