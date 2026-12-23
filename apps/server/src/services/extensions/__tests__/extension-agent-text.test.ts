@@ -157,4 +157,20 @@ describe('list_extensions: an extension waiting for a person (DOR-4678)', () => 
     });
     expectNothingLive(read);
   });
+
+  // Purpose: new connection events read in the card's plain words, by service (DOR-5311).
+  it('names new connection events by service, in plain words', () => {
+    const read = waitingForAgents(
+      waiting({
+        net: [],
+        run: [],
+        agents: false,
+        runtime: false,
+        connectionEvents: { github: ['pull_request.opened'] },
+      })
+    );
+    expect(read).toMatchObject({
+      addsSinceApproval: { connectionEvents: { github: ['Pull request opened'] } },
+    });
+  });
 });

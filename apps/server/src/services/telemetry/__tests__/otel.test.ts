@@ -150,7 +150,7 @@ describe('observability — debug tracing on', () => {
 
     await expect(
       withSpan(SPAN.SESSION_TURN, { [ATTR.SESSION_ID]: 'boom' }, async () => {
-        throw new Error('kaboom /Users/ikechi/secret');
+        throw new Error('kaboom /Users/dalton/secret');
       })
     ).rejects.toThrow('kaboom');
 
@@ -160,7 +160,7 @@ describe('observability — debug tracing on', () => {
     const turn = spans.find((s) => s.name === SPAN.SESSION_TURN);
     expect(turn!.status).toBe('error');
     // The thrown error message (which contains a path) must NOT reach the file.
-    expect(fs.readFileSync(file!, 'utf-8')).not.toContain('/Users/ikechi/secret');
+    expect(fs.readFileSync(file!, 'utf-8')).not.toContain('/Users/dalton/secret');
   });
 
   it('never leaks PII passed through a traced generator (only the event count is recorded)', async () => {
@@ -171,7 +171,7 @@ describe('observability — debug tracing on', () => {
     // are never turned into attributes.
     async function* secretStream() {
       yield { type: 'text', data: 'my password is hunter2' };
-      yield { type: 'text', data: '/home/ikechi/.aws/credentials' };
+      yield { type: 'text', data: '/home/dalton/.aws/credentials' };
       yield { type: 'text', data: 'sk-ant-0xdeadbeef' };
     }
     const seen: unknown[] = [];

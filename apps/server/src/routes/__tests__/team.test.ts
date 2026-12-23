@@ -39,7 +39,7 @@ const fixtureServer = fixtureTarget.server;
 const OWNER_USER_ID = 'user-1';
 
 /** Where Ana lives — the path the mesh strips and this route joins back on. */
-const ANA_PATH = '/Users/ikechi/agents/ana';
+const ANA_PATH = '/Users/dalton/agents/ana';
 
 const ANA: TeamAgentSource = {
   id: 'agent-ana',
@@ -89,8 +89,8 @@ describe('GET /api/team', () => {
         activeClaims: () => [],
         listRooms: () => [],
         sessionActivity: () => Promise.resolve({}),
-        ownerAccount: () => ({ id: OWNER_USER_ID, name: 'Ikechi' }),
-        ownerEmail: () => 'ikechi@example.com',
+        ownerAccount: () => ({ id: OWNER_USER_ID, name: 'Dalton' }),
+        ownerEmail: () => 'dalton@example.com',
         configDisplayName: () => null,
         configDisplayNameSource: () => null,
         defaultAgentName: () => 'ana',
@@ -133,8 +133,8 @@ describe('GET /api/team', () => {
     const res = await request(fixtureTarget.mount(app())).get('/api/team');
     const self = res.body.members.find((m: { isSelf: boolean }) => m.isSelf);
 
-    expect(self.displayName).toBe('Ikechi');
-    expect(self.person.email).toBe('ikechi@example.com');
+    expect(self.displayName).toBe('Dalton');
+    expect(self.person.email).toBe('dalton@example.com');
   });
 
   it('answers 200 with a warning when the mesh read throws', async () => {
@@ -366,8 +366,8 @@ describe('GET /api/team/:memberId/rooms', () => {
         activeClaims: () => [],
         listRooms: () => [],
         sessionActivity: () => Promise.resolve({}),
-        ownerAccount: () => ({ id: OWNER_USER_ID, name: 'Ikechi' }),
-        ownerEmail: () => 'ikechi@example.com',
+        ownerAccount: () => ({ id: OWNER_USER_ID, name: 'Dalton' }),
+        ownerEmail: () => 'dalton@example.com',
         configDisplayName: () => null,
         configDisplayNameSource: () => null,
         defaultAgentName: () => 'ana',

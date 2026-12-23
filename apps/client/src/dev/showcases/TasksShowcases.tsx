@@ -33,7 +33,7 @@ const RUNNING_SCHEDULE: Task = {
   account: null,
   status: 'active',
   approvedAt: '2026-08-01T07:55:00.000Z',
-  approvedBy: { kind: 'person', userId: null, name: 'Ikechi' },
+  approvedBy: { kind: 'person', userId: null, name: 'Dalton' },
   approvedVia: 'created',
   filePath: '',
   createdAt: '2026-08-01T08:00:00.000Z',

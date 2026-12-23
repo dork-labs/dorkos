@@ -43,12 +43,12 @@ describe('addressingLine', () => {
 
 describe('postedReachLine', () => {
   const authors = new Map(
-    [...ROSTER, member('ikechi', 'human')].map(({ author }) => [author.id, author])
+    [...ROSTER, member('dalton', 'human')].map(({ author }) => [author.id, author])
   );
 
   it('says who a post woke and who it only cc’d', () => {
     const entry = {
-      authorId: 'ikechi',
+      authorId: 'dalton',
       mentions: ['ana', 'bo'],
       mentionSpans: [
         { offset: 0, length: 4, authorId: 'ana' },
@@ -61,9 +61,9 @@ describe('postedReachLine', () => {
   it('leaves a person named out of who woke', () => {
     const entry = {
       authorId: 'ana',
-      mentions: ['ikechi', 'bo', 'kai'],
+      mentions: ['dalton', 'bo', 'kai'],
       mentionSpans: [
-        { offset: 0, length: 7, authorId: 'ikechi' },
+        { offset: 0, length: 7, authorId: 'dalton' },
         { offset: 20, length: 3, authorId: 'bo' },
         { offset: 30, length: 4, authorId: 'kai' },
       ],
@@ -72,6 +72,6 @@ describe('postedReachLine', () => {
   });
 
   it('says nothing for a post that names nobody', () => {
-    expect(postedReachLine({ authorId: 'ikechi', mentions: [] }, authors)).toBeNull();
+    expect(postedReachLine({ authorId: 'dalton', mentions: [] }, authors)).toBeNull();
   });
 });

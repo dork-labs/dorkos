@@ -5,7 +5,7 @@ import { addressableHandles } from '../handles/author-handles.js';
 const roster: MentionCandidate[] = [
   { authorId: 'author-ana', names: ['ana', 'Ana Reyes'] },
   { authorId: 'author-bo', names: ['bo-builder', 'Bo'] },
-  { authorId: 'author-ikechi', names: ['Ikechi'] },
+  { authorId: 'author-dalton', names: ['Dalton'] },
 ];
 
 describe('resolveMentions', () => {
@@ -68,7 +68,7 @@ describe('resolveMentions', () => {
     });
 
     it('resolves what the author wrote around a quote, and nothing inside it', () => {
-      const text = ['Ikechi said:', '', '> @ana can you check the deploy?', '', 'Any luck @bo?'];
+      const text = ['Dalton said:', '', '> @ana can you check the deploy?', '', 'Any luck @bo?'];
       expect(resolveMentions(text.join('\n'), roster)).toEqual(['author-bo']);
     });
 

@@ -78,7 +78,7 @@ describe('wakers off (DOR-3641)', () => {
       heartbeatOf: async () => ({ wake: 'events' as HeartbeatWake, savedAt: null }),
       pauses: [],
       personOf: () => OWNER,
-      nameOf: (accountId) => (accountId === OWNER ? 'Ikechi' : null),
+      nameOf: (accountId) => (accountId === OWNER ? 'Dalton' : null),
       ...overrides,
     };
   }
@@ -110,7 +110,7 @@ describe('wakers off (DOR-3641)', () => {
       agentId: SCOUT.id,
       state: 'off',
       offSince: '2026-11-02T09:00:00.000Z',
-      waitingOn: { accountId: OWNER, name: 'Ikechi' },
+      waitingOn: { accountId: OWNER, name: 'Dalton' },
     });
     expect(wakers.find((waker) => waker.id === 'running')).toBeUndefined();
   });
@@ -226,7 +226,7 @@ describe('wakers off (DOR-3641)', () => {
       kind: 'heartbeat',
       name: 'Every heartbeat',
       offSince: null,
-      waitingOn: { accountId: OWNER, name: 'Ikechi' },
+      waitingOn: { accountId: OWNER, name: 'Dalton' },
     });
   });
 

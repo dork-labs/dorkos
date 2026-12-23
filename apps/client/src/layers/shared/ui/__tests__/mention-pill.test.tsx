@@ -40,8 +40,8 @@ describe('MentionPill', () => {
   });
 
   it('draws a local person as a neutral @name pill with no glyph', () => {
-    render(<MentionPill kind="human" label="ikechi" resolved />);
-    const pill = screen.getByText('@ikechi').closest('[data-slot="mention-pill"]') as HTMLElement;
+    render(<MentionPill kind="human" label="dalton" resolved />);
+    const pill = screen.getByText('@dalton').closest('[data-slot="mention-pill"]') as HTMLElement;
 
     expect(pill).toHaveAttribute('data-kind', 'human');
     // The chip tint: `bg-secondary` vanished on the sidebar.
@@ -81,9 +81,9 @@ describe('MentionPill', () => {
   });
 
   it('only carries hover/click affordance when interactive is set', () => {
-    const { container: passive } = render(<MentionPill kind="human" label="ikechi" resolved />);
+    const { container: passive } = render(<MentionPill kind="human" label="dalton" resolved />);
     const { container: active } = render(
-      <MentionPill kind="human" label="ikechi" resolved interactive />
+      <MentionPill kind="human" label="dalton" resolved interactive />
     );
 
     expect(passive.querySelector('[data-slot="mention-pill"]')?.className).not.toMatch(
@@ -112,7 +112,7 @@ describe('MentionPill', () => {
 
     it('steps a neutral pill too, since it has no identity colour to raise', () => {
       const { container } = render(
-        <MentionPill kind="human" label="ikechi" resolved interactive />
+        <MentionPill kind="human" label="dalton" resolved interactive />
       );
       const pill = container.querySelector('[data-slot="mention-pill"]') as HTMLElement;
 

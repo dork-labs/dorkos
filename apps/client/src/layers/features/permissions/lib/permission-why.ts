@@ -140,7 +140,7 @@ export function lastChangeWhy(change: PermissionLastChange | undefined): string 
   const where = SURFACE_PHRASE[change.surface];
   switch (change.attribution) {
     case 'signed-in': {
-      // "You (signed in as Ikechi)" reads mid-sentence as "you (signed in as Ikechi)".
+      // "You (signed in as Dalton)" reads mid-sentence as "you (signed in as Dalton)".
       const who = change.actorLabel.charAt(0).toLowerCase() + change.actorLabel.slice(1);
       return `Changed by ${who} ${on}${where}.`;
     }

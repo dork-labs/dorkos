@@ -56,7 +56,7 @@ else if (name === 'fly' && args[0] === 'version') value = {Name:'fly',Version:'0
 else if (name === 'fly' && args[0] === 'orgs') value = {'dork-labs':'Dork Labs'};
 else if (name === 'fly' && args[0] === 'platform') value = [{code:'ord',name:'Chicago',latitude:41.8,longitude:-87.6,gateway_available:true,requires_paid_plan:false,deprecated:false}];
 else if (name === 'fly' && args[0] === 'apps') value = [];
-else if (name === 'neonctl' && args[0] === 'orgs') value = [{id:'org-ikechi',name:'Ikechi'}];
+else if (name === 'neonctl' && args[0] === 'orgs') value = [{id:'org-dalton',name:'Dalton'}];
 else if (name === 'neonctl' && args[0] === 'api' && args[1] === '/regions') value = {regions:[{region_id:'aws-us-east-2',name:'AWS US East 2',default:false,geo_lat:'40.4',geo_long:'-82.9'}]};
 else if (name === 'neonctl' && args[0] === 'projects') value = [];
 else if (name === 'neonctl' && args[0] === '--version') { process.stdout.write('5.0.0'); process.exit(0); }
@@ -114,7 +114,7 @@ describe('Community command dispatcher', () => {
         '--fly-region',
         'ord',
         '--neon-org',
-        'org-ikechi',
+        'org-dalton',
         '--neon-region',
         'aws-us-east-2',
         '--app-name',
@@ -166,8 +166,8 @@ describe('Community command dispatcher', () => {
         machineSize: 'shared-cpu-1x',
       },
       neon: {
-        organizationId: 'org-ikechi',
-        organizationName: 'Ikechi',
+        organizationId: 'org-dalton',
+        organizationName: 'Dalton',
         projectName: 'dorkos-community-test',
         region: 'aws-us-east-2',
       },
@@ -195,7 +195,7 @@ describe('Community command dispatcher', () => {
           '--fly-region',
           'ord',
           '--neon-org',
-          'org-ikechi',
+          'org-dalton',
           '--neon-region',
           'aws-us-east-2',
           '--app-name',
@@ -232,8 +232,8 @@ describe('Community command dispatcher', () => {
         machineSize: 'shared-cpu-1x',
       },
       neon: {
-        organizationId: 'org-ikechi',
-        organizationName: 'Ikechi',
+        organizationId: 'org-dalton',
+        organizationName: 'Dalton',
         projectName: 'dorkos-community-test',
         region: 'aws-us-east-2',
       },
@@ -275,8 +275,8 @@ describe('Community command dispatcher', () => {
         machineSize: 'shared-cpu-1x',
       },
       neon: {
-        organizationId: 'org-ikechi',
-        organizationName: 'Ikechi',
+        organizationId: 'org-dalton',
+        organizationName: 'Dalton',
         projectName: 'dorkos-community-test',
         region: 'aws-us-east-2',
       },
@@ -292,12 +292,12 @@ describe('Community command dispatcher', () => {
       state: 'uncertain',
       pendingIntent: {
         provider: 'neon',
-        organizationId: 'org-ikechi',
+        organizationId: 'org-dalton',
         resourceName: 'dorkos-community-test',
       },
     });
     expect(recovery).toContain('Manual reconciliation required');
-    expect(recovery).toContain('neonctl projects list --org-id org-ikechi');
+    expect(recovery).toContain('neonctl projects list --org-id org-dalton');
     expect(recovery).toContain('Do not create or adopt a name match');
   });
   // DOR-2559 review: a bucket whose keys never reached the app used to print the generic
@@ -314,8 +314,8 @@ describe('Community command dispatcher', () => {
         machineSize: 'shared-cpu-1x',
       },
       neon: {
-        organizationId: 'org-ikechi',
-        organizationName: 'Ikechi',
+        organizationId: 'org-dalton',
+        organizationName: 'Dalton',
         projectName: 'dorkos-community-test',
         region: 'aws-us-east-2',
       },

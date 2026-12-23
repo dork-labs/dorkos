@@ -96,6 +96,11 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
   e('/api/search', 'order-not-reproducible', 'Ranked by relevance, which shifts between reads.'),
   // Small, fixed or one-resource views.
   e(
+    '/api/connectors/connections/{connectionId}/events/source',
+    'small-fixed',
+    "One connection's setup, with the few mini apps here that may receive its events."
+  ),
+  e(
     '/api/agents/{agentId}/heartbeat',
     'small-fixed',
     "One agent's Heartbeat page: its last 50 beats."

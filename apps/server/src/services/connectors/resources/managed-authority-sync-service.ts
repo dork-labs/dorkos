@@ -54,6 +54,7 @@ import {
 import { everyAgentGrantSubject } from '../every-agent-grants.js';
 import { setAsideByWriteUpgrade } from '../access/composio-write-upgrade.js';
 import { rejectionReason } from './managed-authority-rejection.js';
+import { revokeEventSubscriptions } from '../events/subscription-revoke.js';
 import type {
   ConnectorManagedLifecyclePort,
   ConnectorManagedLifecycleSyncResult,
@@ -707,20 +708,7 @@ export class ManagedAuthoritySyncService implements ConnectorManagedLifecyclePor
       .where(eq(connectionOperationGrants.connectionId, connectionId))
       .run();
     endConnectionAccessLevels(tx, [connectionId]);
-    tx.update(connectorEventSubscriptions)
-      .set({
-        enabled: false,
-        revokedAt: now,
-        scopeVersion: sql`${connectorEventSubscriptions.scopeVersion} + 1`,
-        updatedAt: now,
-      })
-      .where(
-        and(
-          eq(connectorEventSubscriptions.connectionId, connectionId),
-          isNull(connectorEventSubscriptions.revokedAt)
-        )
-      )
-      .run();
+    revokeEventSubscriptions(tx, { connectionIds: [connectionId] }, now, 'connection_removed');
   }
 
   /** Atomically close all one-agent authority and append an empty hosted grant replacement. */
@@ -769,21 +757,12 @@ export class ManagedAuthoritySyncService implements ConnectorManagedLifecyclePor
           )
           .run();
       }
-      tx.update(connectorEventSubscriptions)
-        .set({
-          enabled: false,
-          revokedAt: this.now().toISOString(),
-          scopeVersion: sql`${connectorEventSubscriptions.scopeVersion} + 1`,
-          updatedAt: this.now().toISOString(),
-        })
-        .where(
-          and(
-            eq(connectorEventSubscriptions.agentId, input.agentId),
-            eq(connectorEventSubscriptions.connectionId, input.connectionId),
-            isNull(connectorEventSubscriptions.revokedAt)
-          )
-        )
-        .run();
+      revokeEventSubscriptions(
+        tx,
+        { agentId: input.agentId, connectionIds: [input.connectionId] },
+        this.now().toISOString(),
+        'grant_removed'
+      );
       tx.delete(sessionConnectionOverrides)
         .where(
           and(

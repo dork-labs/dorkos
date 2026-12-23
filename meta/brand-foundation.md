@@ -160,7 +160,7 @@ The full picture, with every capability labelled **Built**, **Next** or **Later*
 
 **The first space to open:** the official DorkOS Community Space (**Next**, not built yet; never claim it until it ships). Every other space feature stays behind an experimental switch.
 
-**Module names.** Engine, Console, Pulse (shipped as Tasks), Relay and Mesh were the Q1 2026 architecture names. Relay and Mesh still exist in code and in the module litepapers (`modules/`); Relay is planned to merge into one conversation system. These names belong in technical docs, not in story copy. Wing remains a vision item only. Loop is a separate Dork Labs product ([looped.me](https://www.looped.me/)).
+**Module names.** Engine, Console, Pulse (shipped as Tasks), Relay and Mesh were the Q1 2026 architecture names. Relay and Mesh still exist in code and in the module litepapers (`modules/`); Relay is planned to merge into one conversation system. These names belong in technical docs, not in story copy. Wing remains a vision item only.
 
 ---
 

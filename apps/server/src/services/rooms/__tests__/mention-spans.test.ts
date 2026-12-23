@@ -108,7 +108,7 @@ describe('mention spans', () => {
     '@ana ping @ana again',
     'thanks @ana.',
     '> can @ana and @bo-builder look?',
-    ['Ikechi said:', '', '> @ana can you check the deploy?', '', 'Any luck @bo-builder?'].join(
+    ['Dalton said:', '', '> @ana can you check the deploy?', '', 'Any luck @bo-builder?'].join(
       '\n'
     ),
     ['```yaml', 'owner: @ana', 'reviewer: @bo-builder', '```', 'so @bo-builder takes it'].join(

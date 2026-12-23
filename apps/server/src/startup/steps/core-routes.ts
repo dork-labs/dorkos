@@ -25,6 +25,7 @@ import {
   waitForExtensions,
 } from '../../services/extensions/boot/extension-readiness.js';
 import { mountRelayRoutes } from './relay-routes.js';
+import { connectorEventMiniApps } from './capability-wiring/connector-event-mini-apps.js';
 import type { SessionOriginResolvers } from '../../services/session/index.js';
 import { getSessionStartedByStore } from '../../services/conversations/chat-origin/session-started-by-store.js';
 import { getSessionTouchStore } from '../../services/conversations/chat-origin/session-touch-store.js';
@@ -218,6 +219,7 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
       grants: connectorEventGrants,
       settings: connectorEventSettings,
       managed: managedEventConsent,
+      miniApps: connectorEventMiniApps(refs, dorkHome, db),
       ...connectorOwnerBoundary,
     },
     management: {

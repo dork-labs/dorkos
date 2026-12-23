@@ -122,7 +122,7 @@ describe('usePendingInteractions', () => {
         interactionId: 'tc-1',
         outcome: 'answered',
         resolvedAt: '2026-08-18T10:02:00.000Z',
-        resolvedBy: 'Ikechi',
+        resolvedBy: 'Dalton',
       })
     );
 
@@ -130,7 +130,7 @@ describe('usePendingInteractions', () => {
     const { result: receipt } = renderHook(() => useAskReceipt('tc-1'));
     expect(receipt.current).toMatchObject({
       outcome: 'answered',
-      resolvedBy: 'Ikechi',
+      resolvedBy: 'Dalton',
       byThisWindow: false,
     });
   });

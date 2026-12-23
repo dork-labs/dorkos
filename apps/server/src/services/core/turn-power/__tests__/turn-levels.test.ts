@@ -63,7 +63,7 @@ function authors(
 
 const REGISTRY = authors({
   ana: { kind: 'agent', naturalKey: '/agents/ana' },
-  ikechi: { kind: 'human', naturalKey: 'operator' },
+  dalton: { kind: 'human', naturalKey: 'operator' },
   stranger: { kind: 'human', naturalKey: 'platform:telegram:4242' },
 });
 
@@ -172,7 +172,7 @@ describe('the ceiling a room entry puts on the turn it starts (DOR-3440)', () =>
     for (const posted of [
       { id: fresh('e'), authorId: 'stranger' },
       { id: fresh('e'), authorId: 'nobody' },
-      { id: fresh('e'), authorId: 'ikechi' },
+      { id: fresh('e'), authorId: 'dalton' },
       { id: fresh('e'), authorId: 'ana' },
       { id: entry, authorId: 'ana' },
     ]) {
@@ -184,13 +184,13 @@ describe('the ceiling a room entry puts on the turn it starts (DOR-3440)', () =>
   it('holds a post a network sign-in wrote, and a burst holding one, to the runtime default', () => {
     const held = fresh('e-network');
     noteEntryHeldToDefault(held);
-    expect(ceilingForEntry(REGISTRY, { id: held, authorId: 'ikechi' })).toEqual({
+    expect(ceilingForEntry(REGISTRY, { id: held, authorId: 'dalton' })).toEqual({
       permissionCeiling: 'runtime-default',
     });
     expect(
       ceilingForEntries(REGISTRY, [
-        { id: held, authorId: 'ikechi' },
-        { id: fresh('e'), authorId: 'ikechi' },
+        { id: held, authorId: 'dalton' },
+        { id: fresh('e'), authorId: 'dalton' },
       ])
     ).toEqual({ permissionCeiling: 'runtime-default' });
   });

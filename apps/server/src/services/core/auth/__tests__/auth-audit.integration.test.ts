@@ -103,7 +103,7 @@ describe('auth events in the audit log (integration)', () => {
     const res = await post('/api/auth/sign-up/email').send({
       email: EMAIL,
       password: PASSWORD,
-      name: 'Ikechi',
+      name: 'Dalton',
     });
     expect(res.status).toBe(200);
 

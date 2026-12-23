@@ -426,7 +426,7 @@ function agentWriter(identity?: AgentIdentity): DisplayNameWriter {
  * `personApprovedAuthority` (`configPatchAuthority`), because the change is then the person's.
  *
  * **This is also where an agent-set display name gets its receipt** (DOR-1022).
- * `profile.displayName` stays writable here — DorkBot saving "call me Ikechi" is
+ * `profile.displayName` stays writable here — DorkBot saving "call me Dalton" is
  * the onboarding flow — but since DOR-979 that name is what the roster and the
  * account menu call the person, so the write now records WHO made it. The name
  * of the writing agent is the identity the surface resolved, and `null` when it

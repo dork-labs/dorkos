@@ -31,7 +31,7 @@ describe('sanitizeFlags', () => {
 
   it('rejects enum values that look like a path or token', () => {
     const result = sanitizeFlags({
-      'logging.level': '/Users/ikechi/.dork/logs',
+      'logging.level': '/Users/dalton/.dork/logs',
       'runtimes.default': 'ghp_abcdefghijklmnopqrstuvwxyz',
       'ui.theme': 'has spaces',
     });
@@ -41,8 +41,8 @@ describe('sanitizeFlags', () => {
 
 describe('redactSecrets', () => {
   it('redacts emails', () => {
-    expect(redactSecrets('reach me at ikechi@example.com now')).not.toContain('ikechi@example.com');
-    expect(redactSecrets('reach me at ikechi@example.com now')).toContain('[email]');
+    expect(redactSecrets('reach me at dalton@example.com now')).not.toContain('dalton@example.com');
+    expect(redactSecrets('reach me at dalton@example.com now')).toContain('[email]');
   });
 
   it('redacts credential-prefixed tokens', () => {
@@ -54,14 +54,14 @@ describe('redactSecrets', () => {
   });
 
   it('redacts unix home directories and absolute paths', () => {
-    const out = redactSecrets('config at /Users/ikechi/.dork/config.json here');
-    expect(out).not.toContain('/Users/ikechi');
-    expect(out).not.toContain('ikechi');
+    const out = redactSecrets('config at /Users/dalton/.dork/config.json here');
+    expect(out).not.toContain('/Users/dalton');
+    expect(out).not.toContain('dalton');
   });
 
   it('redacts windows paths', () => {
-    const out = redactSecrets('at C:\\Users\\Ikechi\\AppData\\config.json');
-    expect(out).not.toContain('Ikechi');
+    const out = redactSecrets('at C:\\Users\\Dalton\\AppData\\config.json');
+    expect(out).not.toContain('Dalton');
     expect(out).toContain('[path]');
   });
 
@@ -86,9 +86,9 @@ describe('redactSecrets', () => {
   });
 
   it('redacts UNC network paths', () => {
-    const out = redactSecrets('share at \\\\CORP-FS\\home\\ikechi here');
+    const out = redactSecrets('share at \\\\CORP-FS\\home\\dalton here');
     expect(out).not.toContain('CORP-FS');
-    expect(out).not.toContain('ikechi');
+    expect(out).not.toContain('dalton');
     expect(out).toContain('[path]');
   });
 
@@ -112,19 +112,19 @@ describe('buildIssueUrl', () => {
     const poisoned: FeedbackReport = {
       kind: 'bug',
       version: '0.45.1',
-      platform: 'darwin-arm64 /Users/ikechi/leak',
+      platform: 'darwin-arm64 /Users/dalton/leak',
       runtimes: ['claude-code', 'ghp_abcdefghijklmnopqrstuvwxyz'],
-      surface: 'ikechi@example.com',
+      surface: 'dalton@example.com',
       flags: { 'tunnel.enabled': false },
     };
     const url = buildIssueUrl(poisoned);
     const params = new URL(url).searchParams;
     const decoded = `${params.get('title')}\n${params.get('body')}`;
 
-    expect(decoded).not.toContain('/Users/ikechi');
+    expect(decoded).not.toContain('/Users/dalton');
     expect(decoded).not.toContain('ghp_abcdefghijklmnopqrstuvwxyz');
-    expect(decoded).not.toContain('ikechi@example.com');
-    expect(decoded).not.toContain('ikechi');
+    expect(decoded).not.toContain('dalton@example.com');
+    expect(decoded).not.toContain('dalton');
   });
 });
 
@@ -196,18 +196,18 @@ describe('a written title and body', () => {
   it('scrubs a token, an absolute path and an email out of written prose', () => {
     const { title, body } = parts({
       ...base,
-      title: 'Crash from ikechi@dorkian.example',
+      title: 'Crash from dalton@dorkian.example',
       body: [
         'Ran with token ghp_abc123DEF456ghi789JKL012mno345 and it died.',
-        'Stack points at /Users/ikechi/Keep/dork-os/dorkos/apps/server/src/index.ts',
+        'Stack points at /Users/dalton/Keep/dork-os/dorkos/apps/server/src/index.ts',
         'The box at 10.0.0.1 is fine.',
       ].join('\n'),
     });
     const decoded = `${title}\n${body}`;
 
     expect(decoded).not.toContain('ghp_abc123DEF456ghi789JKL012mno345');
-    expect(decoded).not.toContain('/Users/ikechi');
-    expect(decoded).not.toContain('ikechi@dorkian.example');
+    expect(decoded).not.toContain('/Users/dalton');
+    expect(decoded).not.toContain('dalton@dorkian.example');
     expect(decoded).not.toContain('10.0.0.1');
     // And the prose around them survives, or the scrub would be useless.
     expect(decoded).toContain('and it died.');
@@ -316,7 +316,7 @@ describe('written prose cannot forge what DorkOS vouched for', () => {
 
 describe('redactSecrets over prose a person would actually write', () => {
   it('still redacts the absolute path that names somebody', () => {
-    expect(redactSecrets('see /Users/ikechi/code/private/notes.md')).toBe('see [home]');
+    expect(redactSecrets('see /Users/dalton/code/private/notes.md')).toBe('see [home]');
     expect(redactSecrets('see ~/code/private/notes.md')).toContain('[home]');
   });
 
@@ -325,9 +325,9 @@ describe('redactSecrets over prose a person would actually write', () => {
   // neither of which was in the anchor class, so a stack trace or a devtools URL
   // printed the account name in the clear.
   it.each([
-    ['a file:// URL', 'at file:///Users/ikechi/Keep/dork-os/app.js:12', 'ikechi'],
-    ['a Linux file:// URL', 'at file:///home/ikechi/app.js:12', 'ikechi'],
-    ['a file:// URL with a drive', 'see file:///C:/Users/ikechi/x.txt', 'ikechi'],
+    ['a file:// URL', 'at file:///Users/dalton/Keep/dork-os/app.js:12', 'dalton'],
+    ['a Linux file:// URL', 'at file:///home/dalton/app.js:12', 'dalton'],
+    ['a file:// URL with a drive', 'see file:///C:/Users/dalton/x.txt', 'dalton'],
   ])('redacts a home directory reached through %s', (_name, input, mustBeGone) => {
     const out = redactSecrets(input);
     expect(out).not.toContain(mustBeGone);

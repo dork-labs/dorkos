@@ -13,7 +13,7 @@ import { AGENT_MAY_RESEAT_OWN_SEAT, mayReseatByHand } from '../seat-mover.js';
 import { mover, OPTS, row, SEAT } from './seat-mover.fixture.js';
 
 /** A person's move to an account with room: the mover's own move, for the rows about what a move carries. */
-const BY_HAND = { accountId: 'claude3', by: 'Ikechi', hideAccounts: false };
+const BY_HAND = { accountId: 'claude3', by: 'Dalton', hideAccounts: false };
 
 describe('RoomSeatMover', () => {
   it('remembers the seat the old session held, so reports follow it (DOR-3720)', async () => {
@@ -233,21 +233,21 @@ describe('RoomSeatMover', () => {
       ranking: async () => [row('claude4'), credits, row('claude2', { fiveHour: 99 })],
     });
     expect(
-      await m.byHand(SEAT, { accountId: CREDITS_ACCOUNT_ID, by: 'Ikechi', hideAccounts: false })
+      await m.byHand(SEAT, { accountId: CREDITS_ACCOUNT_ID, by: 'Dalton', hideAccounts: false })
     ).toBeNull();
     expect(
-      await m.byHand(SEAT, { accountId: 'claude2', by: 'Ikechi', hideAccounts: false })
+      await m.byHand(SEAT, { accountId: 'claude2', by: 'Dalton', hideAccounts: false })
     ).toBeNull();
     expect(
-      await m.byHand({ ...SEAT, sessionId: null }, { by: 'Ikechi', hideAccounts: false })
+      await m.byHand({ ...SEAT, sessionId: null }, { by: 'Dalton', hideAccounts: false })
     ).toBe('nothing-to-move');
   });
 
   it('by hand: moves to the named account and says who did it', async () => {
     const { m, activity } = mover();
-    const move = await m.byHand(SEAT, { accountId: 'claude3', by: 'Ikechi', hideAccounts: false });
-    expect(move).toMatchObject({ reason: { kind: 'by-hand', by: 'Ikechi', to: 'claude3' } });
-    expect(activity).toEqual([expect.objectContaining({ trigger: 'person', by: 'Ikechi' })]);
+    const move = await m.byHand(SEAT, { accountId: 'claude3', by: 'Dalton', hideAccounts: false });
+    expect(move).toMatchObject({ reason: { kind: 'by-hand', by: 'Dalton', to: 'claude3' } });
+    expect(activity).toEqual([expect.objectContaining({ trigger: 'person', by: 'Dalton' })]);
   });
 
   it('never carries a seat on to a kept-out account on its own after a limit', async () => {
@@ -280,13 +280,13 @@ describe('RoomSeatMover', () => {
     const named = mover({ ranking: async () => ranking });
     const move = await named.m.byHand(SEAT, {
       accountId: 'claude-ab1',
-      by: 'Ikechi',
+      by: 'Dalton',
       hideAccounts: false,
     });
     expect(move).toMatchObject({ reason: { kind: 'by-hand', to: 'claude-ab1' } });
 
     const best = mover({ ranking: async () => ranking });
-    await best.m.byHand(SEAT, { by: 'Ikechi', hideAccounts: false });
+    await best.m.byHand(SEAT, { by: 'Dalton', hideAccounts: false });
     expect(best.m.pendingLaunch('room-1', 'ana', 'new-seat')).toMatchObject({
       accountHint: 'claude3',
     });
@@ -318,7 +318,7 @@ describe('RoomSeatMover', () => {
     expect((await only.m.afterLimit(SEAT, 'entry-2', OPTS)).kind).toBe('none');
 
     const best = mover({ ranking: async () => ranking });
-    await best.m.byHand(SEAT, { by: 'Ikechi', hideAccounts: false });
+    await best.m.byHand(SEAT, { by: 'Dalton', hideAccounts: false });
     expect(best.m.pendingLaunch('room-1', 'ana', 'new-seat')).toMatchObject({
       accountHint: 'claude3',
     });
@@ -339,14 +339,14 @@ describe('RoomSeatMover', () => {
     ]);
     const move = await m.byHand(SEAT, {
       accountId: 'claude-so',
-      by: 'Ikechi',
+      by: 'Dalton',
       hideAccounts: false,
     });
-    expect(move).toMatchObject({ reason: { kind: 'by-hand', by: 'Ikechi', to: 'claude-so' } });
+    expect(move).toMatchObject({ reason: { kind: 'by-hand', by: 'Dalton', to: 'claude-so' } });
     expect(m.pendingLaunch('room-1', 'ana', 'new-seat')).toMatchObject({
       accountHint: 'claude-so',
     });
-    expect(activity).toEqual([expect.objectContaining({ trigger: 'person', by: 'Ikechi' })]);
+    expect(activity).toEqual([expect.objectContaining({ trigger: 'person', by: 'Dalton' })]);
   });
 
   it('offers every allowed account but the seat’s own, marking which can take work', async () => {

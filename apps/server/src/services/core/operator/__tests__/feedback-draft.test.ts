@@ -216,10 +216,10 @@ describe('the feedback_draft capability', () => {
   it('scrubs a token, a home path and an email out of what the agent wrote', async () => {
     const { payload } = await call({
       kind: 'bug',
-      title: 'Crash reported by ikechi@dorkian.example',
+      title: 'Crash reported by dalton@dorkian.example',
       body: [
         'I started it with ghp_abc123DEF456ghi789JKL012mno345 and it died.',
-        'The stack points at /Users/ikechi/Keep/dork-os/dorkos/apps/server/src/index.ts',
+        'The stack points at /Users/dalton/Keep/dork-os/dorkos/apps/server/src/index.ts',
         'It also happens against 10.0.0.1.',
       ].join('\n'),
     });
@@ -227,8 +227,8 @@ describe('the feedback_draft capability', () => {
     const decoded = `${title}\n${body}`;
 
     expect(decoded).not.toContain('ghp_abc123DEF456ghi789JKL012mno345');
-    expect(decoded).not.toContain('/Users/ikechi');
-    expect(decoded).not.toContain('ikechi@dorkian.example');
+    expect(decoded).not.toContain('/Users/dalton');
+    expect(decoded).not.toContain('dalton@dorkian.example');
     expect(decoded).not.toContain('10.0.0.1');
     // The prose around them survives, or the scrub would have eaten the report.
     expect(decoded).toContain('and it died.');
@@ -251,7 +251,7 @@ describe('the feedback_draft capability', () => {
     } as never);
     configManager.set('server', {
       ...configManager.get('server'),
-      boundary: '/Users/ikechi/private-clients',
+      boundary: '/Users/dalton/private-clients',
     });
 
     const { payload } = await call({});
@@ -261,7 +261,7 @@ describe('the feedback_draft capability', () => {
     expect(decoded).not.toContain('ngrok-secret-token-value');
     expect(decoded).not.toContain('sk-live-0123456789');
     expect(decoded).not.toContain('private-clients');
-    expect(decoded).not.toContain('/Users/ikechi');
+    expect(decoded).not.toContain('/Users/dalton');
     // …while the allowlisted on/off value from the same section is reported.
     expect(body).toContain('tunnel.enabled: true');
   });

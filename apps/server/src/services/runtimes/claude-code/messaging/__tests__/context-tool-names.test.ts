@@ -345,12 +345,12 @@ function roomContextFixture(kind: 'dm' | 'channel', addressedNow = true): RoomCo
     room: {
       id: '01M0ROOM0000000000000000BD',
       kind,
-      name: kind === 'dm' ? 'Ikechi' : '#build',
+      name: kind === 'dm' ? 'Dalton' : '#build',
       bridged: false,
     },
     thread: null,
     members: [
-      { handle: 'ikechi', displayName: 'You', isPerson: true, isSelf: false, origin: 'local' },
+      { handle: 'dalton', displayName: 'You', isPerson: true, isSelf: false, origin: 'local' },
       {
         handle: 'ana',
         displayName: 'Ana',
@@ -364,7 +364,7 @@ function roomContextFixture(kind: 'dm' | 'channel', addressedNow = true): RoomCo
     pending: [
       {
         id: '01M0DEPLOY000000000000000B',
-        authorHandle: 'ikechi',
+        authorHandle: 'dalton',
         authorDisplayName: 'You',
         authorIsPerson: true,
         authorOrigin: 'local',

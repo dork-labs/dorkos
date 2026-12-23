@@ -14,6 +14,8 @@ export const CONNECTOR_EVENT_MAX_RAW_BYTES = 256 * 1_024;
 export const CONNECTOR_EVENT_MAX_PAYLOAD_BYTES = 64 * 1_024;
 /** Bounded row count for opportunistic retention and delivery work. */
 export const CONNECTOR_EVENT_BATCH_LIMIT = 100;
+/** Most event types one mini app declares for one service (its manifest's own cap). */
+const MINI_APP_EVENT_TYPES_MAX = 16;
 
 /** Actual upstream detection mode; an absent provider field means unknown. */
 export const ConnectorEventDeliveryModeSchema = z.enum(['webhook', 'polling', 'unknown']);
@@ -275,6 +277,10 @@ export const ConnectionEventSubscriptionSchema = z
     lastDelivery: ConnectionEventLastDeliverySchema.nullable(),
     /** The one chat an agent-bound notification posts into; null until its first event. */
     chatSessionId: z.string().min(1).max(256).nullable(),
+    /** The mini app that receives it instead of an agent (one-wake §10.3); absent for an agent's. */
+    miniApp: z
+      .object({ id: z.string().min(1).max(256), name: z.string().min(1).max(512) })
+      .optional(),
   })
   .strict();
 /** Explicit owner receive intent. The server namespaces this idempotency key beneath the owner. */
@@ -284,6 +290,11 @@ export const CreateConnectionEventSubscriptionSchema = ConnectorReceiveScopeSche
   .extend({
     requestId: z.string().uuid(),
     manageExistingTrigger: z.boolean().default(false),
+    /**
+     * The mini app that receives it (one-wake §10.3), named beside the scope and
+     * never inside it. The server then makes it for the owner's DorkBot.
+     */
+    extensionId: z.string().min(1).max(256).optional(),
   })
   .strict();
 /** Write-only BYO signing setup; the response never returns signing or content keys. */
@@ -297,6 +308,26 @@ export const ConnectionEventSourceStatusSchema = z
     configured: z.boolean(),
     endpoint: z.string().url().nullable(),
     reason: z.string().max(512).nullable(),
+    /**
+     * The running mini apps that may receive this connection's events, each
+     * with the event types it declares (one-wake §10.3). Absent when none can.
+     */
+    miniApps: z
+      .array(
+        z
+          .object({
+            id: z.string().min(1).max(256),
+            name: z.string().min(1).max(512),
+            // A mini app's manifest declares at most 16 event types per service.
+            eventTypes: z.array(z.string().min(1).max(256)).min(1).max(MINI_APP_EVENT_TYPES_MAX),
+          })
+          .strict()
+      )
+      .max(CONNECTOR_EVENT_BATCH_LIMIT)
+      .optional()
+      .describe(
+        `Only running mini apps that declare this service's events and hold a read grant for this connection, sorted by name, then id. Each lists at most ${MINI_APP_EVENT_TYPES_MAX} event types. Absent when none qualify.`
+      ),
   })
   .strict();
 /** Public notification definition page type. */
@@ -335,6 +366,7 @@ export const ConnectorAgentEventSubscriptionQuerySchema = z
 export const ConnectorAgentEventSubscriptionSchema = ConnectionEventSubscriptionSchema.omit({
   lastDelivery: true,
   chatSessionId: true,
+  miniApp: true,
 })
   .extend({
     toolkit: z.string().min(1).max(128),

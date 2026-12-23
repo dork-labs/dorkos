@@ -102,7 +102,7 @@ describe('an agent', () => {
 
 describe('a person', () => {
   it('puts you on this machine', () => {
-    expect(profileStatusText(byId('person-ikechi'), NOW)).toEqual({
+    expect(profileStatusText(byId('person-dalton'), NOW)).toEqual({
       text: 'On this machine',
       live: false,
     });

@@ -204,10 +204,10 @@ esac
   it('uses the pinned machine-readable organization and project commands', async () => {
     const organizations = await fakeNeon(`
 test "$1 $2 $3 $4" = "orgs list --output json" || exit 9
-printf '%s' '[{"id":"org-example","name":"Ikechi","handle":"ikechi"}]'
+printf '%s' '[{"id":"org-example","name":"Dalton","handle":"dalton"}]'
 `);
     await expect(readNeonOrganizations(options(organizations))).resolves.toEqual([
-      { id: 'org-example', name: 'Ikechi' },
+      { id: 'org-example', name: 'Dalton' },
     ]);
 
     const projects = await fakeNeon(`

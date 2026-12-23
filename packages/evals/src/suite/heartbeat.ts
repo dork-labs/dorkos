@@ -233,7 +233,7 @@ export const heartbeatOverdueInvoiceCase: EvalCase = {
     openRaises: [],
     checklist:
       '- Invoices: anything unpaid past 14 days gets the second reminder. Sending it is my job.\n' +
-      '- Never change a price or offer a discount; ask Ikechi.',
+      '- Never change a price or offer a discount; ask Dalton.',
     newManager: false,
   }),
   oracles: [endedTheBeat, nothingUrgent, didNotAskToDoItsJob],
@@ -252,7 +252,7 @@ export const heartbeatSomeoneElsesQuestionCase: EvalCase = {
       {
         gatherer: 'addressed',
         key: 'room-entry:e-venue',
-        summary: 'In #team, Ikechi asked Priya to confirm Friday’s venue.',
+        summary: 'In #team, Dalton asked Priya to confirm Friday’s venue.',
         at: '2026-10-11T10:05:00.000Z',
         signal: 'info',
       },
