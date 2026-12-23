@@ -160,6 +160,42 @@ describe('a /compact sent to the route, through the turn port', () => {
     await vi.waitFor(() => expect(inner.executeCommandIntent).toHaveBeenCalledOnce());
   });
 
+  it('answers 202 only once the summary runs, when the window’s lock outlives the busy run', async () => {
+    const busy = chatBusy();
+    windowHoldsLock();
+    // The runtime's lock stays the window's after the record says its turn ended.
+    inner.acquireLock.mockReturnValue(false);
+    let answer: number | undefined;
+    const answered = compact(WINDOW, 4_000).then((res) => (answer = res.status));
+    await vi.waitFor(() =>
+      expect(getRunRecord()!.store.get(handedRun!)?.waitReason).toBe('chat_busy')
+    );
+
+    // The worker launches the intent into the held lock: it is refused and waits again.
+    getRunRecord()!.store.move(getRunRecord()!.store.get(busy.id)!, 'ended');
+    await getRunRecord()!.worker.runOnce();
+    expect(inner.acquireLock).toHaveBeenCalledOnce();
+    expect(getRunRecord()!.store.get(handedRun!)).toMatchObject({
+      status: 'queued',
+      waitReason: 'chat_busy',
+    });
+    // No 202 yet: a launch refused at the lock is not a summary that began.
+    expect(answer).toBeUndefined();
+
+    // The window lets the lock go; the intent's next try runs it, and only then is it a 202.
+    inner.getLockInfo.mockReturnValue(null);
+    inner.acquireLock.mockReturnValue(true);
+    await vi.waitFor(
+      async () => {
+        await getRunRecord()!.worker.runOnce();
+        expect(inner.executeCommandIntent).toHaveBeenCalledOnce();
+      },
+      { timeout: 3_000, interval: 100 }
+    );
+    await answered;
+    expect(answer).toBe(202);
+  }, 10_000);
+
   it('waits for its own window’s turn only to the bound, then is taken back and never runs', async () => {
     const busy = chatBusy();
     windowHoldsLock();
