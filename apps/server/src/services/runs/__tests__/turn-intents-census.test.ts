@@ -30,8 +30,6 @@ const TO_MOVE: Record<string, number> = {
   'routes/session-interrupt.ts': 1, // the Stop button → stop(runId, by)
   'routes/sessions.ts': 1, // a task stop → stop(runId, by, backgroundWorkId)
   'routes/session-answers.ts': 6, // every answer kind → answer(runId, interactionId, response)
-  'routes/session-message-accepted.ts': 1, // a signed-out chat's stop → stop(runId, by)
-  'services/mesh/pause/agent-pause.ts': 1, // a pause → stop(runId, by)
   'services/mesh/pause/hold-paused-turns.ts': 3, // the sendMessage/executeCommandIntent wrapper
   'services/core/runtime-seam/report-empty-turns.ts': 1, // the wrapper W9 unwraps
   'services/core/runtime-seam/wait-for-turn-tools.ts': 1, // a wrapper over the runtime
@@ -50,6 +48,8 @@ const TO_MOVE: Record<string, number> = {
  * runtime is meant to be asked. These stay.
  */
 const COMPUTER_SIDE: Record<string, number> = {
+  // The space face's fallback for a turn the port did not start (§3.6 item 3).
+  'services/runs/intents/stop-chat-turn.ts': 1,
   'services/session/turn-port/room-launch.ts': 1,
   'services/session/message-dispatcher/turn-deps.ts': 5,
   'services/session/runtime-turns/runtime-turn.ts': 1,
