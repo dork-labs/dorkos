@@ -57,12 +57,15 @@
 import type { ActivityService } from '../../record/activity/activity-service.js';
 import { activityActorForIdentity } from '../../record/activity/activity-actor.js';
 import { auditTrail, recordAudit, runAsAgent } from '../../record/audit/audit-trail.js';
-import {
-  CapabilityGateRefusal,
-  type CapabilityDefinition,
-  type CapabilityHandlerContext,
-  type CapabilityInvocationObserver,
+import type {
+  CapabilityDefinition,
+  CapabilityHandlerContext,
+  CapabilityInvocationObserver,
 } from '../capabilities/index.js';
+// The class straight from its file, not the barrel: the barrel's value graph
+// (the registry and every declaration) would otherwise join the computer side's
+// import closure through this file (scripts/computer-closure).
+import { CapabilityGateRefusal } from '../capabilities/tier-enforcement.js';
 
 /** Why DorkOS turned a request down itself, as the feed says it. */
 const REQUEST_REFUSED_BECAUSE: Record<string, string> = {

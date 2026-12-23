@@ -14,7 +14,6 @@ const M3_GROUPS = [
   'connector-resources',
   'connector-events',
   'connector-providers',
-  'connector-spending',
   'connector-access-changes',
   'connector-writes-back',
   'mini-app-access-page',
@@ -300,9 +299,6 @@ const NARROWING: Record<string, string[]> = {
   'cloud PUT /credits/default': ['!useCredits'],
   // Not narrowing: an agent's link, which the tool gate already carded and decided.
   'marketplace/dev-links POST /dev-links': ['!person'],
-  // Main's DOR-4204 routes: lowering the limit, or raising a price, answers at once.
-  'connector-spending PUT /limit': ['!raises'],
-  'connector-spending PUT /prices/:toolkit': ['!loosens'],
   // DOR-4794: turning writes back off only narrows, so it answers at once.
   'connector-writes-back PUT /connections/:connectionId/writes-back': ['!on'],
 };
@@ -559,7 +555,6 @@ describe('front-door write census', () => {
       'connector-writes-back': '/api/connectors',
       'mini-app-access-page': '/api/connectors',
       'connector-providers': '/api/connectors/providers',
-      'connector-spending': '/api/connectors/spending',
       'marketplace/package-actions': '/api/marketplace',
       'marketplace/updates': '/api/marketplace',
       'marketplace/dev-links': '/api/marketplace',
