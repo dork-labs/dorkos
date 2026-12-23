@@ -376,6 +376,13 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'runtimes.key_status',
       'runtimes.opencode_key_setup',
       'runtimes.doe_model_setup',
+      // The person's Claude sign-in list (DOR-4978) rides here too: the account owner only.
+      'runtimes.claude_signins',
+      'runtimes.add_never_use_organization',
+      'runtimes.remove_never_use_organization',
+      'runtimes.add_never_use_folder',
+      'runtimes.remove_never_use_folder',
+      'runtimes.confirm_signin',
       // An OpenRouter sign-in's status (DOR-4978) rides here too, with no words of its own. It is
       // not person-only: any caller at this computer without a program key may read it.
       'runtimes.openrouter_sign_in_status',

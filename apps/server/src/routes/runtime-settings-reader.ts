@@ -7,7 +7,12 @@
  *
  * @module routes/runtime-settings-reader
  */
-import type { RuntimeSettingsReader } from '../services/core/runtime-doors/runtime-read-capabilities.js';
+import {
+  setRuntimeSettingsReader,
+  type RuntimeSettingsReader,
+} from '../services/core/runtime-doors/runtime-read-capabilities.js';
+import { setSigninPort } from '../services/core/runtime-doors/signin-capabilities.js';
+import { accountSigninPort } from './account-signin.js';
 import { getAccountUsageStore } from '../services/core/usage/current-usage-store.js';
 import { configManager } from '../services/core/config-manager.js';
 import { findUnregisteredClaudeFolders } from '../services/runtimes/claude-code/accounts/found-claude-folders.js';
@@ -44,6 +49,15 @@ import { DEFAULT_CWD } from '../lib/resolve-root.js';
 import { logger } from '../lib/logger.js';
 import { CapabilityToolError } from '../services/core/capabilities/capability-definition.js';
 import { COMPUTER_READ_SENTENCES } from '../services/core/runtime-doors/runtime-read-refusals.js';
+
+/**
+ * Wire the runtime setup doors on the capability mount to the running server: the setup reads
+ * and the person's Claude sign-in list (`signin-capabilities.ts`).
+ */
+export function wireRuntimeSettingsDoors(): void {
+  setRuntimeSettingsReader(runtimeSettingsReader());
+  setSigninPort(accountSigninPort());
+}
 
 /**
  * The reader the running server serves the runtime setup reads from.
