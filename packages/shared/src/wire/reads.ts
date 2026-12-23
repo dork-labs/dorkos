@@ -43,6 +43,7 @@ import { AgentComputerWebFrameSchema } from '../session-relay-agent-computer.js'
 import { RuntimeTypeSchema } from './status.js';
 import { AgentsSyncRequestFrameSchema } from './agents.js';
 import { RulesRequestFrameSchema } from './rules-signed.js';
+import { TurnStartFrameSchema } from './turns.js';
 import type { AgentComputerFeature } from './features.js';
 
 /** Every read the home sends, by op, and the feature each is agreed under. */
@@ -198,14 +199,16 @@ export type ReadRequestFrame = z.infer<typeof ReadRequestFrameSchema>;
 /**
  * What a home sends an agent computer: every frame of
  * `AgentComputerWebFrameSchema`, plus the reads, the agents' facts
- * (`wire/agents.ts`, W11) and the rules copy (`wire/rules.ts`, W10). An agent computer that names one decodes with this;
- * the home sends each only once both named it.
+ * (`wire/agents.ts`, W11), the rules copy (`wire/rules.ts`, W10) and the whole
+ * `turn.start` (`wire/turns.ts`, W15). An agent computer that names one
+ * decodes with this; the home sends each only once both named it.
  */
 export const HomeToAgentComputerFrameSchema = z.union([
   AgentComputerWebFrameSchema,
   ReadRequestFrameSchema,
   AgentsSyncRequestFrameSchema,
   RulesRequestFrameSchema,
+  TurnStartFrameSchema,
 ]);
 
 /**
