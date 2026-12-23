@@ -22,7 +22,7 @@ let maxBatch = 8
 let gatePathEntries = #"""
 ^\.claude/hooks/
 ^\.claude/settings\.json$
-^apps/server/src/services/core/(auth|person-gate|turn-power|capabilities|agent-defaults|session-relay|approvals|permissions|operator|config|lan-access|remote|hub|hub-relay|cloud|safe-defaults|secret-file-scan|sign-in-landing|server-role|session-relay-doors|runtime-doors)/
+^apps/server/src/services/core/(auth|person-gate|turn-power|capabilities|capability-kit|agent-defaults|session-relay|approvals|permissions|operator|config|lan-access|remote|hub|hub-relay|cloud|safe-defaults|secret-file-scan|sign-in-landing|server-role|session-relay-doors|runtime-doors)/
 ^apps/server/src/services/core/mcp-tool-gate\.ts$
 ^apps/server/src/services/core/config-(manager|port)\.ts$
 ^apps/server/src/startup/compose/
@@ -54,7 +54,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/session/turn-context/index\.ts$
 ^apps/server/src/services/runs/(recovery/continue-after-restart|effects/start-payload)\.ts$
 ^packages/shared/src/turn-port\.ts$
-^packages/shared/src/(tools-port|computer-records)\.ts$
+^packages/shared/src/(tools-port|computer-records|computer-kit)\.ts$
 ^packages/shared/src/computer-records/
 ^apps/server/src/services/runs/records/
 ^apps/server/src/services/runs/wire-receipts/
@@ -78,7 +78,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/core/usage/account-eligibility\.ts$
 ^apps/server/src/services/runtimes/claude-code/credits-root\.ts$
 ^apps/server/src/services/runtimes/claude-code/claude-config-dir\.ts$
-^apps/server/src/services/runtimes/claude-code/accounts/account-login-metadata\.ts$
+^apps/server/src/services/runtimes/claude-code/accounts/(account-login-metadata|account-probe|account-probe-kit-tool)\.ts$
 ^apps/server/src/services/health/account-signin-policy\.ts$
 ^packages/shared/src/turn-account\.ts$
 ^apps/server/src/startup/turn-account-facts\.ts$

@@ -12,7 +12,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LocalBrowserCapabilities } from '@dorkos/shared/local-browser';
 import { agentBrowserNotice } from '../../../mesh/agent-browser-preset.js';
-import { createLocalBrowserDomain } from '../capabilities.js';
+import { createLocalBrowserDomain } from '../../../core/self-description/dorkos-registry.js';
 import { assertOpenable } from '../open-input.js';
 import type { LocalBrowserService } from '../service.js';
 

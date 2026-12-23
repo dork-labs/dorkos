@@ -12,7 +12,7 @@ import { composeRegistry } from '../../../core/capabilities/index.js';
 import { createServerPrincipal } from '../../../connectors/principal/server-principal.js';
 import { createCapabilityMcpClient } from '../../../runtimes/claude-code/mcp-tools/__tests__/capability-mcp-client.js';
 import { agentToolsTestServer } from '../../../runtimes/connector-mcp/__tests__/agent-tools-test-server.js';
-import { createLocalBrowserDomain } from '../capabilities.js';
+import { createLocalBrowserDomain } from '../../../core/self-description/dorkos-registry.js';
 import { BrowserHandover } from '../handover.js';
 import type { SignInWindow } from '../sign-in-window.js';
 import type { LocalBrowserService } from '../service.js';
