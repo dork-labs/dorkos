@@ -76,7 +76,10 @@ import {
   startHubAssignmentSync,
 } from '../../services/core/hub/hub-assignment-runner.js';
 import { liveHubSessionsEndDeps, noteConfigSecretWrites } from '../hub/hub-sessions-end.js';
-import { hubSigningPublicKey, signWithHubKey } from '../../services/core/hub/hub-signing-key.js';
+import {
+  hubSigningPublicKey,
+  signRelayTranscriptWithHubKey,
+} from '../../services/core/hub/hub-signing-key.js';
 import {
   setHubRelaySigner,
   setHubRelayWaker,
@@ -212,9 +215,10 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
     );
     noteConfigSecretWrites(dorkHome);
     // The relay signs each computer's handshake with the hub's own key, which
-    // signs relay transcripts only and only while the hub serves. Linking a
-    // computer also hands it the key's public half, to pin.
-    setHubRelaySigner(signWithHubKey, hubSigningPublicKey);
+    // signs only while the hub serves; the relay's signer signs relay
+    // transcripts only, never a rules copy. Linking a computer also hands it
+    // the key's public half, to pin.
+    setHubRelaySigner(signRelayTranscriptWithHubKey, hubSigningPublicKey);
     // A chat opened on a computer that is not connected asks Cloud to wake
     // it; a hub with no Cloud key wakes nobody.
     setHubRelayWaker(hubRelayWake());

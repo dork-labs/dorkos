@@ -89,18 +89,34 @@ describe('the hub signing key', () => {
     expect(verifies(publicKey, TRANSCRIPT, signature)).toBe(true);
   });
 
-  it('signs nothing that is not a relay transcript', () => {
+  it('signs under the exact label list only, a whole line each, never a prefix', () => {
     key.ensureHubSigningKey(home);
+    expect(key.HUB_KEY_SIGNS_ONLY).toEqual([
+      'dorkos-session-relay/v1\n',
+      'dorkos-agent-rules/v1\n',
+    ]);
+    expect(key.signWithHubKey(new TextEncoder().encode('dorkos-agent-rules/v1\n{}'))).toHaveLength(
+      64
+    );
     for (const text of [
       'hello',
       'dorkos-session-relay/v1',
       'dorkos-session-relay/v2\nwelcome',
+      'dorkos-session-relay/v10\nwelcome',
+      'dorkos-agent-rules/v1x\n{}',
+      'dorkos-agent-rules/v\n{}',
       'x\ndorkos-session-relay/v1\n',
     ]) {
-      expect(() => key.signWithHubKey(new TextEncoder().encode(text)), text).toThrow(
-        /relay transcripts only/
-      );
+      expect(() => key.signWithHubKey(new TextEncoder().encode(text)), text).toThrow(/label list/);
     }
+  });
+
+  it('gives the relay a signer that never signs a rules copy', () => {
+    key.ensureHubSigningKey(home);
+    expect(key.signRelayTranscriptWithHubKey(TRANSCRIPT)).toHaveLength(64);
+    expect(() =>
+      key.signRelayTranscriptWithHubKey(new TextEncoder().encode('dorkos-agent-rules/v1\n{}'))
+    ).toThrow(/relay transcripts only/);
   });
 
   it('is never there on a person`s own computer', () => {

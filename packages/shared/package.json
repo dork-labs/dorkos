@@ -633,6 +633,10 @@
       "types": "./src/wire/tools.ts",
       "default": "./dist/wire/tools.js"
     },
+    "./wire/rules": {
+      "types": "./src/wire/rules.ts",
+      "default": "./dist/wire/rules.js"
+    },
     "./session-relay-link": {
       "types": "./src/session-relay-link.ts",
       "default": "./dist/session-relay-link.js"
