@@ -127,6 +127,17 @@ describe('a /compact sent to the route, through the turn port', () => {
     );
   });
 
+  it('gets its run’s turn-usage row, as a message’s run does (O18)', async () => {
+    // A runtime the ledger knows; the double's own name is not one.
+    (inner as { type: string }).type = 'codex';
+    expect((await compact()).status).toBe(202);
+
+    await vi.waitFor(() => expect(getRunRecord()!.store.get(handedRun!)?.status).toBe('ended'));
+    await vi.waitFor(() =>
+      expect(getRunRecord()!.usage.get(handedRun!)).toMatchObject({ runId: handedRun })
+    );
+  });
+
   it('is refused at once on a busy chat, and never runs afterwards', async () => {
     chatBusy();
     const { status, body } = await compact();
