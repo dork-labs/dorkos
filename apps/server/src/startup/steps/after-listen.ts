@@ -79,11 +79,13 @@ import { liveHubSessionsEndDeps, noteConfigSecretWrites } from '../hub/hub-sessi
 import {
   hubSigningPublicKey,
   signRelayTranscriptWithHubKey,
+  signRulesCopyWithHubKey,
 } from '../../services/core/hub/hub-signing-key.js';
 import {
   setHubRelaySigner,
   setHubRelayWaker,
   setRemoteComputersExperiment,
+  setRulesCopySigner,
 } from '../../services/core/hub-relay/index.js';
 import { hubRelayWake } from '../../services/core/hub/hub-relay-wake.js';
 import { keepSessionRelayUp } from '../../services/core/session-relay/index.js';
@@ -228,6 +230,9 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
     // `space-computer-contract` W1); read once per connection. A Mac home
     // also ends its pipes' live connections when it is turned off (W6).
     setRemoteComputersExperiment(remoteComputersOn);
+    // A home signs its runs' rules copies with the same key, under the rules
+    // label only (W10); the signer refuses where this computer has no key.
+    setRulesCopySigner(signRulesCopyWithHubKey);
   }
   // A person's Mac is a home other computers attach to through its own pipes
   // (spec `space-computer-contract` §4.6, W6): its key, its pipes' listeners.

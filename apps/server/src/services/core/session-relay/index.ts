@@ -216,7 +216,7 @@ let rulesCopies: ComputerRules | null = null;
  * key and channel id. Made on first use, which is at boot: every copy left on
  * disk by an earlier boot is deleted first, unread (spec §5.6, §14).
  */
-export function computerRules(): ComputerRules {
+function computerRules(): ComputerRules {
   if (!rulesCopies) {
     const disk = new RulesDisk(() => resolveDorkHome());
     disk.clearAtBoot();

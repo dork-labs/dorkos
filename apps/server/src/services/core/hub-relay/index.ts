@@ -53,6 +53,7 @@ export {
   type RelayStreamFrame,
 } from './computer-connection.js';
 export { browserDevice, browserDeviceSetCookie, mintBrowserDeviceId } from './browser-device.js';
+export { setRulesCopySigner } from './rules-copy/rules-signer.js';
 export { closeAllComputerConnections, computerConnection } from './hub-relay-registry.js';
 export { homeComputers, type ComputerRecordPort } from './computer-status/home-computers.js';
 export {

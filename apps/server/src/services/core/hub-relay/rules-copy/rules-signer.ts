@@ -9,6 +9,9 @@
  * `services/runs/rules-version/`). Every copy, a renewal included, takes a new
  * version, so a computer never sees one twice.
  *
+ * The home key's rules-only signer is handed in by startup
+ * ({@link setRulesCopySigner}), so this domain never imports `core/hub`.
+ *
  * @module services/core/hub-relay/rules-copy/rules-signer
  */
 import {
@@ -17,13 +20,12 @@ import {
   type RulesCopy,
   type SignedRulesCopy,
 } from '@dorkos/shared/wire/rules';
-import { signRulesCopyWithHubKey } from '../../hub/hub-signing-key.js';
 
 /** What a copy is for, beyond its rules, version and life. */
 export type RulesCopyRun = Omit<RulesCopy, 'version' | 'lifeMs' | 'rules'>;
 
 /** Builds the rules a run's copy carries. Step 6's C16 builder, once it lands. */
-export interface RulesBuilderPort {
+interface RulesBuilderPort {
   /**
    * The rules for one run now, or `null` when there are none to give.
    *
@@ -33,7 +35,7 @@ export interface RulesBuilderPort {
 }
 
 /** Raises a run's rules version. `turn_runs.rules_version` on the home. */
-export interface RulesVersionPort {
+interface RulesVersionPort {
   /**
    * Raise the run's version and return it.
    *
@@ -47,8 +49,28 @@ export interface RulesVersionPort {
 export interface RulesSignerPorts {
   readonly builder: RulesBuilderPort;
   readonly versions: RulesVersionPort;
-  /** Signs a copy's bytes; the hub key's rules-only signer by default. */
+  /** Signs a copy's bytes; the signer startup handed in by default. */
   readonly sign?: (data: Uint8Array) => Buffer;
+}
+
+/** The home key's rules-only signer; none until startup wires it. */
+let homeSign: ((data: Uint8Array) => Buffer) | null = null;
+
+/**
+ * Wire the home key's rules-only signer (`signRulesCopyWithHubKey` in
+ * `services/core/hub`). Startup calls it once; until then, and in a test that
+ * wires nothing, signing a copy throws, so no copy goes out unsigned.
+ *
+ * @param sign - Signs a rules copy's bytes, and nothing else; `null` withdraws it.
+ */
+export function setRulesCopySigner(sign: ((data: Uint8Array) => Buffer) | null): void {
+  homeSign = sign;
+}
+
+/** The signer startup wired, or a throw when there is none. */
+function wiredSign(data: Uint8Array): Buffer {
+  if (!homeSign) throw new Error('No rules copy signer is wired.');
+  return homeSign(data);
 }
 
 /** Why a copy was not signed. Each is refused out loud; nothing is cut short. */
@@ -79,7 +101,7 @@ export function signRulesCopy(
   const copy: RulesCopy = { ...run, version, lifeMs, rules };
   const encoded = encodeRulesCopyBody(copy);
   if (!encoded.ok) return encoded;
-  const signature = (ports.sign ?? signRulesCopyWithHubKey)(encoded.bytes);
+  const signature = (ports.sign ?? wiredSign)(encoded.bytes);
   const signed: SignedRulesCopy = {
     runId: run.runId,
     copy: new TextDecoder().decode(encoded.bytes),

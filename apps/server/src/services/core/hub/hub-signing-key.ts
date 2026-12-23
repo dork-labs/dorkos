@@ -98,7 +98,7 @@ export function setHubKeyAudit(listener: ((event: HubKeyAuditEvent) => void) | n
  *
  * @param publicKey - The public half, base64url of the raw 32 bytes.
  */
-export function hubKeyFingerprint(publicKey: string): string {
+function hubKeyFingerprint(publicKey: string): string {
   return createHash('sha256')
     .update(Buffer.from(publicKey, 'base64url'))
     .digest('hex')
@@ -264,7 +264,7 @@ export function hubSigningPublicKey(): string {
  * @throws On a person's own computer that is not a Mac home, on a hub with no key yet, on a hub
  *   that does not serve anybody now, or for data under no listed label.
  */
-export function signWithHubKey(data: Uint8Array): Buffer {
+function signWithHubKey(data: Uint8Array): Buffer {
   const { privateKey } = requireKey();
   if (homeKeyLabelLine(data) === null) {
     throw new Error('The hub signing key signs only what its label list names.');
