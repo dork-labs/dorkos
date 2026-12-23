@@ -120,7 +120,7 @@ describe('roomLoudness', () => {
     // Level 0 is not "quiet" — it is "there is no scale here". Red if an empty
     // room starts sharing the all-silent sentence, which would describe agents
     // that are not there.
-    expect(roomLoudness([person('Dorian')], 'channel')).toEqual({
+    expect(roomLoudness([person('Ikechi')], 'channel')).toEqual({
       level: 0,
       sentence: 'There is nobody here to answer you',
       detail: null,
@@ -133,7 +133,7 @@ describe('roomLoudness', () => {
     // the filter goes: the room would report one more voice than it has, and
     // the extra one would be the reader.
     const withPerson = roomLoudness(
-      [person('Dorian', 'always'), agent('Mio', 'engaged')],
+      [person('Ikechi', 'always'), agent('Mio', 'engaged')],
       'channel'
     );
     const withoutPerson = roomLoudness([agent('Mio', 'engaged')], 'channel');
@@ -241,7 +241,7 @@ describe('a channel lead (DOR-2823)', () => {
 
 describe('previewLoudness', () => {
   const ROSTER = [
-    person('Dorian'),
+    person('Ikechi'),
     agent('Mio', 'engaged'),
     agent('Cody', 'engaged'),
     agent('Kai', 'mention-only'),
@@ -272,7 +272,7 @@ describe('previewLoudness', () => {
     for (const kind of KINDS) {
       for (const option of RESPONSE_RUNGS) {
         it(`agrees with roomLoudness when nothing moves — ${kind}, ${option.label}`, () => {
-          const roster = [person('Dorian'), agent('Mio', 'engaged'), agent('Kai', 'mention-only')];
+          const roster = [person('Ikechi'), agent('Mio', 'engaged'), agent('Kai', 'mention-only')];
           // Put Mio exactly where it already is, expressed as a rung. Nothing
           // about the room changes, so neither may the answer.
           const standing = rungOf(roster[1]!.responseMode, kind);
@@ -293,7 +293,7 @@ describe('previewLoudness', () => {
     // promised a quieter room than the write would produce, and then the write
     // produced that quieter room and the preview looked right. Red if the two
     // ever agree again: `engaged` lights three bars and `@only` two.
-    const roster = [person('Dorian'), agent('Kai', 'silent')];
+    const roster = [person('Ikechi'), agent('Kai', 'silent')];
 
     expect(previewLoudness(roster, 'dm', 'author-Kai', 'engaged')).not.toEqual(
       previewLoudness(roster, 'dm', 'author-Kai', 'mention')
@@ -310,7 +310,7 @@ describe('previewLoudness', () => {
   it('changes nothing when the author named is the person reading', () => {
     // People have no rung. Red if the human filter moves below the override,
     // which would let a preview hand the reader a loudness they cannot have.
-    expect(previewLoudness(ROSTER, 'channel', 'author-Dorian', 'everything')).toEqual(
+    expect(previewLoudness(ROSTER, 'channel', 'author-Ikechi', 'everything')).toEqual(
       roomLoudness(ROSTER, 'channel')
     );
   });

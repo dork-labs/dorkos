@@ -13,7 +13,7 @@
  * The head-time rule is the security gate's own (`labelNewerThanHead` in
  * `.github/scripts/security-label-at-head.mjs`), not a copy. It does not prove
  * who: "only Security adds `guard-rule-change`" is a team rule, NOT enforced,
- * because agents can label as Dorian (posture item 22). Once agents have their
+ * because agents can label as the owner (posture item 22). Once agents have their
  * own GitHub identities, this check should also require that Security added
  * it. And the gate runs from the PR's own tree, so a PR that edits this file
  * can edit this check; reading its diff is still the review.

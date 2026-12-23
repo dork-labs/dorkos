@@ -164,7 +164,7 @@ describe('ChannelComposer — the @ picker opens', () => {
     const { field } = renderComposer();
     // The `@` has a letter before it, so nothing triggers — which is why
     // writing an address in a room does not summon a picker.
-    type(field, 'write to dorian@dorkos.ai');
+    type(field, 'write to ikechi@example.com');
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   });
 });

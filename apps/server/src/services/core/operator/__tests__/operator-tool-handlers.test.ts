@@ -293,10 +293,10 @@ describe('config_patch', () => {
 
     await capability.invoke(
       { logger, operatorDeps: buildDeps() },
-      { patch: { profile: { displayName: 'Dorian' } } },
+      { patch: { profile: { displayName: 'Ikechi' } } },
       {
         identity: {
-          agentPath: '/Users/dorian/.dork/agents/dorkbot',
+          agentPath: '/Users/ikechi/.dork/agents/dorkbot',
           displayName: 'DorkBot',
           createdAt: '2026-09-01T00:00:00.000Z',
         },

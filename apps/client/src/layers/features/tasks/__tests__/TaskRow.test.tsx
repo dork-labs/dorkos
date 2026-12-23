@@ -46,7 +46,7 @@ const activeSchedule: Task = {
   sticky: false,
   status: 'active',
   approvedAt: '2026-08-01T08:00:00.000Z',
-  approvedBy: { kind: 'person', userId: null, name: 'Dorian' },
+  approvedBy: { kind: 'person', userId: null, name: 'Ikechi' },
   approvedVia: 'created',
   agentId: null,
   timezone: null,

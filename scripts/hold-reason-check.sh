@@ -63,7 +63,7 @@ set -euo pipefail
 SECURITY_WAIT_RE='\b(security|sec)\b.*\b(review\w*|sign(s|ed|ing|-?off)?|reads?|ok|okay|pass(es|ed)?|approv\w*|lens|verdict|marker|looks?)\b|\bwait(s|ing)?\s+(on|for)\s+(the\s+)?(security|sec)\b|security-(deep-)?reviewed'
 # A reason no gate can see, which keeps a hold legitimate even beside Security:
 # ordering behind another PR or ticket, a release or freeze, something outside.
-OTHER_REASON_RE='\b(after|before|until|once|behind|with)\s+(#|dor-)\d+|#\d+\s+(merges|lands|first)|\b(order|ordering|stacked|depends|dependency|release|freeze|external|upstream|vendor|customer|legal|dorian|decision|launch|migration|rollout|deploy)\b'
+OTHER_REASON_RE='\b(after|before|until|once|behind|with)\s+(#|dor-)\d+|#\d+\s+(merges|lands|first)|\b(order|ordering|stacked|depends|dependency|release|freeze|external|upstream|vendor|customer|legal|owner|founder|decision|launch|migration|rollout|deploy)\b'
 
 # Says why and returns 1 when a reason only waits on Security; 2 when jq fails.
 security_only() { # $1 the reason

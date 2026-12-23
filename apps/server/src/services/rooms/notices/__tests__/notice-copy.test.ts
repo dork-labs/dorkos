@@ -193,9 +193,9 @@ const NOTICES: Record<NoticeBuilder, () => RoomEntryBody[]> = {
   buildBridgeUndeliveredNotice: () => [copy.buildBridgeUndeliveredNotice('hello')],
   buildRoomArchivedNotice: () => [copy.buildRoomArchivedNotice('Ana', 'author-ana')],
   buildHandleChangedNotice: () => [
-    copy.buildHandleChangedNotice('Dorian', 'Ana', 'author-ana', 'ana', 'ana-pm'),
+    copy.buildHandleChangedNotice('Ikechi', 'Ana', 'author-ana', 'ana', 'ana-pm'),
     copy.buildHandleChangedNotice('the operator', 'Ana', 'author-ana', null, 'ana'),
-    copy.buildHandleChangedNotice('Dorian', 'Ana', 'author-ana', 'ana', null),
+    copy.buildHandleChangedNotice('Ikechi', 'Ana', 'author-ana', 'ana', null),
   ],
   buildHandoffNotice: () => [
     copy.buildHandoffNotice('Ana', 'author-ana', '#dorkos', null),
@@ -271,8 +271,8 @@ describe('buildAgentReseatedNotice', () => {
     expect(line({ kind: 'signed-out', from: 'Claude4', to: 'Claude3' }).text).toBe(
       'Claude4 is signed out, so dorkos-qa is continuing on Claude3.'
     );
-    expect(line({ kind: 'by-hand', by: 'Dorian', to: 'Claude3' }).text).toBe(
-      'Dorian moved dorkos-qa to Claude3.'
+    expect(line({ kind: 'by-hand', by: 'Ikechi', to: 'Claude3' }).text).toBe(
+      'Ikechi moved dorkos-qa to Claude3.'
     );
     expect(line({ kind: 'stranded' }).text).toBe(
       'dorkos-qa started a fresh chat here. Its earlier one had expired.'
@@ -284,7 +284,7 @@ describe('buildAgentReseatedNotice', () => {
     for (const reason of [
       { kind: 'limit', from: 'Claude4', to: 'Claude3' },
       { kind: 'signed-out', from: 'Claude4', to: 'Claude3' },
-      { kind: 'by-hand', by: 'Dorian', to: 'Claude3' },
+      { kind: 'by-hand', by: 'Ikechi', to: 'Claude3' },
     ] as const) {
       const { text } = line(reason, true);
       expect(text).toBe('dorkos-qa switched accounts to keep answering.');

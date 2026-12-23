@@ -403,7 +403,7 @@ function IdentityAvatar({
       <img
         src={imageUrl}
         // Decoration, like every other face this disc draws: the row's own
-        // text names the identity, and "photo of Dorian" spoken before each of
+        // text names the identity, and "photo of Ikechi" spoken before each of
         // their messages is noise. `alt=""` is what keeps it out of the
         // accessibility tree rather than announcing a filename.
         alt=""

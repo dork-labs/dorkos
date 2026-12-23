@@ -120,13 +120,13 @@ describe('the roster tells a picker what to insert', () => {
     const harness = createRoomHarness({ agents: lookup });
     const room = channelWith(harness, 'general', ['/agents/ana']);
 
-    harness.authors.setHandle(harness.human, 'dorian');
+    harness.authors.setHandle(harness.human, 'ikechi');
 
     const asked = harness.service.getRoom(room.id, harness.viewer)!;
-    expect(memberNamed(asked, 'You').handle).toBe('dorian');
+    expect(memberNamed(asked, 'You').handle).toBe('ikechi');
     const entry = harness.service.post(room.id, harness.viewer, {
       authorId: harness.human,
-      text: 'cc @dorian',
+      text: 'cc @ikechi',
     });
     expect(entry.mentions).toEqual([harness.human]);
   });
@@ -184,11 +184,11 @@ describe('what the picker inserts is what the server resolves', () => {
     // Usually an email address or a price, which is why this is not an error.
     const entry = harness.service.post(room.id, harness.viewer, {
       authorId: harness.human,
-      text: 'write to dorian@dorkos.ai or @nobody about the @99 charge',
+      text: 'write to ikechi@example.com or @nobody about the @99 charge',
     });
 
     expect(entry.mentions).toEqual([]);
-    expect(entry.body.text).toBe('write to dorian@dorkos.ai or @nobody about the @99 charge');
+    expect(entry.body.text).toBe('write to ikechi@example.com or @nobody about the @99 charge');
   });
 });
 
@@ -314,7 +314,7 @@ describe('resolution happens once, at write time', () => {
       displayName: 'You',
       imageUrl: '/api/profile/avatar/me?v=one',
     });
-    harness.authors.setHandle(person.id, 'dorian');
+    harness.authors.setHandle(person.id, 'ikechi');
 
     harness.authors.resolve({
       kind: 'human',
@@ -327,7 +327,7 @@ describe('resolution happens once, at write time', () => {
     // that only decorated the response cannot pass.
     const stored = harness.authors.getById(person.id)!;
     expect(stored.imageUrl).toBe('/api/profile/avatar/me?v=two');
-    expect(stored.handle).toBe('dorian');
+    expect(stored.handle).toBe('ikechi');
   });
 
   it('leaves the stored photo alone for a caller that does not know one, and clears it on null', () => {

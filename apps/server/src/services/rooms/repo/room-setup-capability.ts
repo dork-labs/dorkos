@@ -1,7 +1,7 @@
 /**
  * `set_up_room_files`: a member agent gives its room files of its own (DOR-3468).
  *
- * Dorian's call: an agent sets this up without asking. It sits in the Rooms
+ * The owner's call: an agent sets this up without asking. It sits in the Rooms
  * permission area like merging, so the agent's own level decides. It opens only
  * the setup: merging someone else's copy and repairing the shared copy stay
  * owner-only, and `rooms.repo.enabled` stays a person's switch. Who asked comes

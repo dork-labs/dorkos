@@ -243,7 +243,7 @@ describe('one seat per agent per room, and the hand-off', () => {
       },
       (request) => busy(request)
     );
-    const harness = createRoomHarness({ agents, runner, operatorName: () => 'Dorian' });
+    const harness = createRoomHarness({ agents, runner, operatorName: () => 'Ikechi' });
     durableHarness = harness;
     ({ service, store, human, db, viewer } = harness);
     ownedService = service;
@@ -325,7 +325,7 @@ describe('one seat per agent per room, and the hand-off', () => {
     }
   }, 30_000);
 
-  /** Bo's #team-product turn, asked by Dorian, hands `text` to #dorkos. */
+  /** Bo's #team-product turn, asked by Ikechi, hands `text` to #dorkos. */
   function productHandsOff(text: string, extra: Record<string, unknown> = {}): PostResult[] {
     const results: PostResult[] = [];
     scripts[product.id] = async (_request, sessionId) => {
@@ -607,7 +607,7 @@ describe('one seat per agent per room, and the hand-off', () => {
     const refusal = {
       payload: {
         code: 'ROOM_NOT_FOUND',
-        error: expect.stringMatching(/not in that room.*will not add you.*Ask Dorian/s),
+        error: expect.stringMatching(/not in that room.*will not add you.*Ask Ikechi/s),
       },
     };
     await expect(postAsBo('bo-chat', { roomId: elsewhere.id, text: 'hi' })).rejects.toMatchObject(
@@ -657,7 +657,7 @@ describe('one seat per agent per room, and the hand-off', () => {
     seatPostsDraft();
     const handed: PostResult[] = [];
     scripts[dm.id] = async (_request, sessionId) => {
-      handed.push(await postAsBo(sessionId, { roomId: dorkos.id, text: 'Dorian says hi' }));
+      handed.push(await postAsBo(sessionId, { roomId: dorkos.id, text: 'Ikechi says hi' }));
       return null;
     };
 
@@ -665,7 +665,7 @@ describe('one seat per agent per room, and the hand-off', () => {
     await settle();
 
     expect(handed).toEqual([expect.objectContaining({ handedOff: true })]);
-    expect(bosPosts(dorkos)).toEqual(['Dorian says hi']);
+    expect(bosPosts(dorkos)).toEqual(['Ikechi says hi']);
     expect(entries(dorkos).find((e) => e.authorId === bo)?.body.sharedFrom?.kind).toBe('direct');
     expect(entries(dm).some((entry) => entry.body.notice === 'handoff_shared')).toBe(true);
   });

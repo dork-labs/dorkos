@@ -191,7 +191,7 @@ describe('telemetry event registry', () => {
   // payload names a profile field, so a future event silently carrying the
   // profile is a red build, not a policy violation nobody noticed.
   describe('profile exclusion (user-profile-onboarding privacy invariant)', () => {
-    const PROFILE_PAYLOAD = { roles: ['hiring'], displayName: 'Dorian' };
+    const PROFILE_PAYLOAD = { roles: ['hiring'], displayName: 'Ikechi' };
 
     it('no event schema accepts a `profile` property (strict allowlist holds)', () => {
       for (const valid of [APP_STARTED, SESSION_CREATED]) {

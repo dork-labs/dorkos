@@ -184,7 +184,7 @@ function file(text: string): HeartbeatFileRead {
 const LOCAL_MESSAGE: Change = {
   gatherer: 'addressed',
   key: 'room-entry:e1',
-  summary: 'Dorian wrote to you directly (room r1).',
+  summary: 'Ikechi wrote to you directly (room r1).',
   at: '2026-10-12T13:55:00Z',
   signal: 'unanswered',
 };
@@ -230,7 +230,7 @@ beforeEach(() => {
     accounts: new AccountIds({
       db,
       installId: '1',
-      readOwnerAccount: () => ({ id: 'acct-owner', name: 'Dorian' }),
+      readOwnerAccount: () => ({ id: 'acct-owner', name: 'Ikechi' }),
     }),
   });
 });
@@ -262,7 +262,7 @@ describe('a beat with work', () => {
     const r = runner();
     runtime.withScenarios([
       endsWith(
-        { summary: 'Answered Dorian.', raises: [{ text: 'Acme paid.', rung: 'dm' }] },
+        { summary: 'Answered Ikechi.', raises: [{ text: 'Acme paid.', rung: 'dm' }] },
         () => currentSession
       ),
     ]);
@@ -274,7 +274,7 @@ describe('a beat with work', () => {
     expect(launches[0]).toContain('end_beat');
     expect(accepted).toEqual([{ raises: 1 }]);
     const [record] = rows('heartbeat.beat');
-    expect(record).toMatchObject({ summary: 'Answered Dorian.', outcome: 'ok' });
+    expect(record).toMatchObject({ summary: 'Answered Ikechi.', outcome: 'ok' });
     expect(JSON.parse(record!.links ?? '{}')).toEqual({ causedBy: 'entry-1' });
     expect(beats()).toMatchObject([{ outcome: 'worked', raises: 1 }]);
   });
@@ -354,7 +354,7 @@ describe('failures and refusals', () => {
     // dropped, or is launched again while its first launch still waits.
     changes = [LOCAL_MESSAGE];
     launchResults = ['waits'];
-    runtime.withScenarios([endsWith({ summary: 'Answered Dorian.' }, () => currentSession)]);
+    runtime.withScenarios([endsWith({ summary: 'Answered Ikechi.' }, () => currentSession)]);
     const r = runner();
     await r.start();
     const done = r.wake(juno.id, { wake: 'event:test' });
@@ -369,7 +369,7 @@ describe('failures and refusals', () => {
     freeSlot!();
     await settle();
     await done;
-    expect(beats()).toMatchObject([{ outcome: 'worked', summary: 'Answered Dorian.' }]);
+    expect(beats()).toMatchObject([{ outcome: 'worked', summary: 'Answered Ikechi.' }]);
     expect(rows('heartbeat.beat').every((row) => row.outcome === 'ok')).toBe(true);
     r.stop();
   });

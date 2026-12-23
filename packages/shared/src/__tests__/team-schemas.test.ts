@@ -19,15 +19,15 @@ import {
 const FULL_PERSON = {
   id: 'author-1',
   kind: 'human',
-  displayName: 'Dorian',
-  handle: 'dorian',
+  displayName: 'Ikechi',
+  handle: 'ikechi',
   emoji: '🧑',
   color: '#6366f1',
   imageUrl: '/api/team/avatars/author-1.png',
   isSelf: true,
   ownerId: null,
   origin: 'local',
-  person: { role: 'owner', email: 'dorian@dorkos.ai', lastSeenAt: '2026-08-16T10:00:00.000Z' },
+  person: { role: 'owner', email: 'ikechi@example.com', lastSeenAt: '2026-08-16T10:00:00.000Z' },
 };
 
 /** An agent row with every optional field present. */
@@ -48,7 +48,7 @@ const FULL_AGENT = {
     healthStatus: 'active',
     recentlyActive: true,
     namespace: 'dorkos',
-    projectPath: '/Users/dorian/agents/ana',
+    projectPath: '/Users/ikechi/agents/ana',
     activity: {
       working: { roomId: 'room-1', roomName: 'team', since: '2026-08-16T09:55:00.000Z' },
       lastActiveAt: '2026-08-16T09:55:00.000Z',
@@ -73,7 +73,7 @@ const MINIMAL_MEMBER = {
 describe('TeamMemberSchema', () => {
   it('parses a full person row, keeping the self-only email', () => {
     const parsed = TeamMemberSchema.parse(FULL_PERSON);
-    expect(parsed.person?.email).toBe('dorian@dorkos.ai');
+    expect(parsed.person?.email).toBe('ikechi@example.com');
     expect(parsed.person?.role).toBe('owner');
     expect(parsed.imageUrl).toBe('/api/team/avatars/author-1.png');
   });

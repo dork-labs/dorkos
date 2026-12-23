@@ -28,7 +28,7 @@ function config(): DoeConfig {
       loadSkill: async () => '',
     },
     pathPolicy: { readRoots: [], writeRoots: [] },
-    profile: { role: 'accountant', manager: 'Dorian', goals: ['Revenue', 'Operations'] },
+    profile: { role: 'accountant', manager: 'Ikechi', goals: ['Revenue', 'Operations'] },
   };
 }
 it('constructs inertly and persists complete messages before exposing completion; prompt uses host facts', async () => {

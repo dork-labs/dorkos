@@ -90,7 +90,7 @@ describe('a room turn stands at home with the room’s files granted', () => {
       getRoom: (roomId) => harness.store.getRoom(roomId),
       // The harness's `human` is the owner, and enabling a repo is operator-only.
       isOwnerAuthor: (authorId) => authorId === harness.human,
-      operatorGitName: () => 'Dorian',
+      operatorGitName: () => 'Ikechi',
       getAuthor: () => null,
       pinRoomMd: () => {},
       caps: () => ({ ...ROOM_REPO_CAP_DEFAULTS }),
@@ -449,7 +449,7 @@ describe('a room turn stands at home with the room’s files granted', () => {
         // `--no-edit` keeps the original author, so this only names the
         // committer, and it names the same operator that made the commit.
         '-c',
-        'user.name=Dorian',
+        'user.name=Ikechi',
         '-c',
         'user.email=operator@dorkos.local',
         'commit',

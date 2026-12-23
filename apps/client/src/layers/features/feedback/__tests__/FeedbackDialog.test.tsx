@@ -441,7 +441,7 @@ describe('FeedbackDialog', () => {
       routerState.location = {
         pathname: '/session',
         search: {
-          dir: '/Users/dorian/clients/acme',
+          dir: '/Users/ikechi/clients/acme',
           prompt: 'refactor my billing code',
           session: 'sess_abc123',
         },
@@ -456,7 +456,7 @@ describe('FeedbackDialog', () => {
 
       expect(submission.route).toBe('/session?session=sess_abc123');
       const wire = JSON.stringify(submission);
-      expect(wire).not.toContain('/Users/dorian');
+      expect(wire).not.toContain('/Users/ikechi');
       expect(wire).not.toContain('billing');
     });
 
@@ -701,7 +701,7 @@ describe('FeedbackDialog', () => {
     it('sends anonymous:true after toggling "Send anonymously", and back off with "Use my account"', async () => {
       const transport = createMockTransport();
       const sendFeedback = vi.mocked(transport.sendFeedback).mockResolvedValue({ ok: true });
-      renderDialog(transport, { currentUser: { email: 'dorian@example.com' } });
+      renderDialog(transport, { currentUser: { email: 'ikechi@example.com' } });
 
       fireEvent.change(screen.getByPlaceholderText(/what works, what does not/i), {
         target: { value: 'hi' },

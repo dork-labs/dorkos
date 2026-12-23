@@ -87,7 +87,7 @@ describe('RoomMomentSchema', () => {
   /** The canonical moment: an agent joined the team, read off that agent's own record. */
   const joined = {
     kind: 'joined_team',
-    source: { kind: 'agent', ref: '/Users/dorian/agents/tangerines', observedAt: WHEN },
+    source: { kind: 'agent', ref: '/Users/ikechi/agents/tangerines', observedAt: WHEN },
     mintedByAgentRef: null,
   };
 
@@ -106,7 +106,7 @@ describe('RoomMomentSchema', () => {
     const minted = {
       kind: 'agent_minted',
       source: { kind: 'session', ref: '01JZSESSION', observedAt: WHEN },
-      mintedByAgentRef: agentAuthorRef('/Users/dorian/agents/ana'),
+      mintedByAgentRef: agentAuthorRef('/Users/ikechi/agents/ana'),
     };
     expect(RoomMomentSchema.parse(minted).mintedByAgentRef).toBe(minted.mintedByAgentRef);
     expect(RoomMomentSchema.safeParse({ ...minted, mintedByAgentRef: null }).success).toBe(false);
@@ -128,9 +128,9 @@ describe('CreateRoomRequestSchema', () => {
 
 describe('agentAuthorRef', () => {
   it('is fixed width and reveals no path', () => {
-    const ref = agentAuthorRef('/Users/dorian/agents/ana');
+    const ref = agentAuthorRef('/Users/ikechi/agents/ana');
     expect(ref).toMatch(/^[0-9a-f]{16}$/);
-    expect(ref).not.toContain('dorian');
+    expect(ref).not.toContain('ikechi');
   });
 });
 

@@ -1,6 +1,6 @@
 /**
  * What a chat message carries from the chat that sent it. A message runs at its receiving agent's
- * own level (Dorian 2026-10-30, DOR-3440); only a teammate's chain in a shared space rides on.
+ * own level (the owner 2026-10-30, DOR-3440); only a teammate's chain in a shared space rides on.
  *
  * @module services/conversations/chat-messages/chat-message-ceiling
  */

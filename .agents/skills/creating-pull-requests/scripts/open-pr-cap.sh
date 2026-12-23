@@ -13,7 +13,7 @@
 #
 # Counts the set that gets armed and queued: open, non-draft PRs into main, so
 # the cap and the arming path never disagree about how many are open.
-# The cap is DORKOS_OPEN_PR_CAP (default 30, the rule since 2026-11-15, Dorian).
+# The cap is DORKOS_OPEN_PR_CAP (default 30, the rule since 2026-11-15, the owner).
 # A P0 or a CI fix may pass the cap with --p0 and a reason, printed so it is on
 # record.
 #

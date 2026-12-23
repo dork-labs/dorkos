@@ -40,22 +40,22 @@ describe('dorkbot-templates', () => {
 
   describe('dorkbotWelcomeText', () => {
     it('says each path’s welcome, with the name', () => {
-      expect(dorkbotWelcomeText('dorkos', 'Dorian')).toBe(
-        'Hi Dorian. Your agents run on DorkOS. Usage is in Settings.\n\n' +
+      expect(dorkbotWelcomeText('dorkos', 'Ikechi')).toBe(
+        'Hi Ikechi. Your agents run on DorkOS. Usage is in Settings.\n\n' +
           'Want a first tool? Pick one below, or tell me what you need.'
       );
-      expect(dorkbotWelcomeText('own', 'Dorian')).toBe(
-        'Hi Dorian. Your agents are ready.\n\n' +
+      expect(dorkbotWelcomeText('own', 'Ikechi')).toBe(
+        'Hi Ikechi. Your agents are ready.\n\n' +
           'Want a first tool? Pick one below, or tell me what you need.'
       );
-      expect(dorkbotWelcomeText('none', 'Dorian')).toBe(
-        'Hi Dorian. Agents need AI to reply. Connect DorkOS or your own.'
+      expect(dorkbotWelcomeText('none', 'Ikechi')).toBe(
+        'Hi Ikechi. Agents need AI to reply. Connect DorkOS or your own.'
       );
     });
 
     it('asks for an AI app sign-in on Own AI until one is ready', () => {
-      expect(dorkbotWelcomeText('own', 'Dorian', { aiReady: false })).toBe(
-        'Hi Dorian. Sign in to an AI app to start.'
+      expect(dorkbotWelcomeText('own', 'Ikechi', { aiReady: false })).toBe(
+        'Hi Ikechi. Sign in to an AI app to start.'
       );
     });
 

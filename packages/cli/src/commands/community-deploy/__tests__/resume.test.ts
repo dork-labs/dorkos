@@ -17,8 +17,8 @@ const plan = createLaunchPlan({
     machineSize: 'shared-cpu-1x',
   },
   neon: {
-    organizationId: 'org-dorian',
-    organizationName: 'Dorian',
+    organizationId: 'org-ikechi',
+    organizationName: 'Ikechi',
     projectName: 'dorkos-community-test',
     region: 'aws-us-east-2',
   },
@@ -39,7 +39,7 @@ describe('Community launch resume', () => {
       recoveryContext: {
         flyOrganization: 'dork-labs',
         appName: 'dorkos-community-test',
-        neonOrganization: 'org-dorian',
+        neonOrganization: 'org-ikechi',
       },
       completedSteps: ['planned'],
     });

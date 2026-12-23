@@ -88,7 +88,7 @@ function messageRow(id: string): ConversationRow {
     id,
     payload: { text: id },
     grouping: { position: 'only' },
-    author: { kind: 'human', id: 'author-me', displayName: 'Dorian' },
+    author: { kind: 'human', id: 'author-me', displayName: 'Ikechi' },
     at: '2026-08-18T10:00:00.000Z',
   };
 }

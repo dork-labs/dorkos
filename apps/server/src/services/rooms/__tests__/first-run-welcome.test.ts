@@ -55,7 +55,7 @@ beforeEach(() => {
   harness = createRoomHarness({ agents, runner: scriptedRunner(() => 'on it') });
   notifications = new NotificationService(new NotificationStore(harness.db));
   setNotificationService(notifications);
-  harness.authors.setHandle(harness.human, 'dorian');
+  harness.authors.setHandle(harness.human, 'ikechi');
   const { room } = harness.service.ensureSystemChannel(
     'team',
     { slug: 'team', topic: 'You and every agent you run.' },
@@ -78,7 +78,7 @@ beforeEach(() => {
     },
     rooms: harness.service,
     dorkbotPath: DORKBOT,
-    personName: () => 'Dorian',
+    personName: () => 'Ikechi',
   };
 });
 
@@ -96,7 +96,7 @@ describe('postFirstRunWelcome', () => {
     expect(result.roomId).toBe(team.id);
     expect(welcome.authorId).toBe(dorkbot);
     expect(welcome.body.text).toBe(
-      'Hi Dorian. Your agents run on DorkOS. Usage is in Settings.\n\n' +
+      'Hi Ikechi. Your agents run on DorkOS. Usage is in Settings.\n\n' +
         'Want a first tool? Pick one below, or tell me what you need.'
     );
     expect(welcome.mentions).toEqual([]);
@@ -123,12 +123,12 @@ describe('postFirstRunWelcome', () => {
   });
 
   it('raises no notification, even when its words name the person', async () => {
-    deps.personName = () => '@dorian';
+    deps.personName = () => '@ikechi';
     const dorkbot = harness.authors.resolveAgent(DORKBOT, 'DorkBot').id;
     // The control: DorkBot naming the person on the ordinary path notifies.
     harness.service.post(team.id, viewerOf(harness.service, dorkbot), {
       authorId: dorkbot,
-      text: 'Hi @dorian.',
+      text: 'Hi @ikechi.',
     });
     await flush();
     const before = notifications.list({ limit: 25, unread: false }).notifications.length;
@@ -179,7 +179,7 @@ describe('postFirstRunWelcome', () => {
     const entry = harness.service
       .listEntries(team.id, harness.viewer, { limit: 50 })
       .find((e) => e.id === entryId)!;
-    expect(entry.body.text).toBe('Hi Dorian. Sign in to an AI app to start.');
+    expect(entry.body.text).toBe('Hi Ikechi. Sign in to an AI app to start.');
   });
 
   it('will not post as an author who is not an agent seated in the room', () => {

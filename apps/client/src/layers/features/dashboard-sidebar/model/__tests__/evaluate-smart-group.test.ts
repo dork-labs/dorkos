@@ -44,7 +44,7 @@ describe('describeRules', () => {
   });
 
   it('describes a path prefix', () => {
-    expect(describeRules({ pathPrefix: '/Users/dorian/work' })).toBe('under /Users/dorian/work');
+    expect(describeRules({ pathPrefix: '/Users/ikechi/work' })).toBe('under /Users/ikechi/work');
   });
 
   it('joins every present field with the same separator, in form order', () => {

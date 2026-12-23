@@ -125,7 +125,7 @@ export function TeamShowcases() {
       >
         <ShowcaseLabel>The operator, an owned agent, and someone bridged in</ShowcaseLabel>
         <ShowcaseDemo>
-          <CardRow ids={['person-dorian', 'agent-warden', 'person-miguel']} />
+          <CardRow ids={['person-ikechi', 'agent-warden', 'person-miguel']} />
         </ShowcaseDemo>
 
         <ShowcaseLabel>A long name, no handle, and an agent nobody owns</ShowcaseLabel>
