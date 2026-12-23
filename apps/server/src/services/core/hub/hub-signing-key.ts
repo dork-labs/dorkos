@@ -29,11 +29,17 @@
  * person's own computer that has never minted such a code has no key, and
  * both readers throw there.
  *
+ * **Every making and first load is told** to the one listener startup sets
+ * ({@link setHubKeyAudit}, the audit trail), with the key's fingerprint
+ * ({@link hubKeyFingerprint}) and never the key, so the owner can see when a
+ * new key appeared or a copied one was picked up.
+ *
  * @module services/core/hub/hub-signing-key
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  createHash,
   createPrivateKey,
   createPublicKey,
   generateKeyPairSync,
@@ -48,6 +54,7 @@ import {
   homeKeyLabelLine,
 } from '@dorkos/shared/wire/rules';
 
+import { logger } from '../../../lib/logger.js';
 import { currentServerRole } from '../../../lib/server-role.js';
 import { hubServingState } from './hub-serving.js';
 
@@ -65,6 +72,47 @@ let loaded: { privateKey: KeyObject; publicKey: string } | null = null;
 
 /** Whether this computer loaded or made the key as a Mac home (step W6). */
 let macHome = false;
+
+/** What the listener hears: the key was made here, or read from its file for the first time in this process. */
+export interface HubKeyAuditEvent {
+  readonly event: 'made' | 'loaded';
+  /** {@link hubKeyFingerprint} of the key. */
+  readonly fingerprint: string;
+}
+
+let audit: ((event: HubKeyAuditEvent) => void) | null = null;
+
+/**
+ * Tell `listener` each time the key is made or first loaded. Startup sets the
+ * audit trail here, before anything loads the key; `null` withdraws it.
+ *
+ * @param listener - Told each event; a throw is logged, never passed on.
+ */
+export function setHubKeyAudit(listener: ((event: HubKeyAuditEvent) => void) | null): void {
+  audit = listener;
+}
+
+/**
+ * The key's fingerprint: the first 16 hex characters of the SHA-256 of its
+ * public half's raw 32 bytes. It names the key and says nothing of the private half.
+ *
+ * @param publicKey - The public half, base64url of the raw 32 bytes.
+ */
+export function hubKeyFingerprint(publicKey: string): string {
+  return createHash('sha256')
+    .update(Buffer.from(publicKey, 'base64url'))
+    .digest('hex')
+    .slice(0, 16);
+}
+
+/** Tell the listener; a throw is logged by name only. */
+function tell(event: HubKeyAuditEvent['event'], publicKey: string): void {
+  try {
+    audit?.({ event, fingerprint: hubKeyFingerprint(publicKey) });
+  } catch (error) {
+    logger.warn('[Hub] Could not record the signing key event', { error: (error as Error).name });
+  }
+}
 
 /** The public half of a private key: base64url of the raw 32 bytes. */
 function publicHalf(privateKey: KeyObject): string {
@@ -92,7 +140,9 @@ export function loadHubSigningKey(dorkHome: string): boolean {
   if (privateKey.asymmetricKeyType !== 'ed25519') {
     throw new Error('The hub signing key file does not hold an Ed25519 key.');
   }
+  const first = loaded === null;
   loaded = { privateKey, publicKey: publicHalf(privateKey) };
+  if (first) tell('loaded', loaded.publicKey);
   return true;
 }
 
@@ -139,6 +189,7 @@ export function ensureHubSigningKey(dorkHome: string, mayCreate = true): string 
   fs.rmSync(partial, { force: true });
   syncDirectory(dorkHome);
   loaded = { privateKey, publicKey: publicHalf(privateKey) };
+  tell('made', loaded.publicKey);
   return loaded.publicKey;
 }
 
@@ -260,4 +311,5 @@ export function signRulesCopyWithHubKey(data: Uint8Array): Buffer {
 export function resetHubSigningKeyForTests(): void {
   loaded = null;
   macHome = false;
+  audit = null;
 }

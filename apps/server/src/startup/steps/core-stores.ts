@@ -120,6 +120,7 @@ import {
 } from './work-graph.js';
 import { ActivityService } from '../../services/record/activity/activity-service.js';
 import { wireAuditTrail } from '../../services/record/audit/index.js';
+import { wireKeyAudit } from '../hub/key-audit.js';
 import { wireAgentPause } from '../../services/mesh/pause/index.js';
 import { agentPause } from '../../services/mesh/pause/agent-pause.js';
 import { isAgentLaunchCapFull } from '../../services/session/launch/launch-cap.js';
@@ -494,6 +495,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     installId: connectorInstallationId,
     readOwnerAccount,
   });
+  // The signing keys' rows (made, loaded), by fingerprint, before either key is read.
+  wireKeyAudit();
   // A run's background calls are counted from their audit records as they land (C11-3).
   auditLog.observe(countBackgroundCallsInto());
   // What the run rule reads for a call from a run's background work, at the call (C11-3).
