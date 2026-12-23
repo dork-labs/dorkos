@@ -5,7 +5,7 @@
  * person who wants to move an agent before it runs out, or to a particular
  * account.
  *
- * **A person, or the seat's own agent within Dorian's limits** (Security Must 5,
+ * **A person, or the seat's own agent within the owner's limits** (Security Must 5,
  * DOR-3145): an agent moves only its own seat, never from a marked turn, only
  * once its account is at 80% or more, and never onto the main account or one
  * kept out of automatic moves. The single check is `mayReseatByHand`, asked by

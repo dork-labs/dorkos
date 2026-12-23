@@ -12,7 +12,7 @@ name: pr-gates
 # decision is arm-door's code (scripts/arm-door.sh with qa-real-data.sh and
 # design-ok.sh), but QA's `qa-real-data` and the designer's `design-ok` are
 # printed as notes only: no local agent reviews an open PR, and QA and the
-# designer sweep each day's merges instead (Dorian, Nov 23). arm-door's
+# designer sweep each day's merges instead (the owner, Nov 23). arm-door's
 # verify-proof reason is dropped: the other required checks are the proof.
 # scripts/pr-gates-check.sh has the rest.
 #

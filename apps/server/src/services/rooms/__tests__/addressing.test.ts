@@ -115,7 +115,7 @@ describe('selectTriggerTargets', () => {
     isEngaged: false,
   };
   const human: AddressingMember = {
-    authorId: 'dorian',
+    authorId: 'ikechi',
     kind: 'human',
     responseMode: 'always',
     isEngaged: false,
@@ -141,7 +141,7 @@ describe('selectTriggerTargets', () => {
     const targets = selectTriggerTargets({
       roomKind: 'dm',
       authorKind: 'agent',
-      entry: { authorId: 'ana', mentions: ['dorian', 'system'] },
+      entry: { authorId: 'ana', mentions: ['ikechi', 'system'] },
       members: [ana, human, system],
     });
     expect(names(targets)).toEqual([]);
@@ -151,7 +151,7 @@ describe('selectTriggerTargets', () => {
     const targets = selectTriggerTargets({
       roomKind: 'channel',
       authorKind: 'human',
-      entry: { authorId: 'dorian', mentions: ['ana', 'bo', 'cy'] },
+      entry: { authorId: 'ikechi', mentions: ['ana', 'bo', 'cy'] },
       members: [
         ana,
         bo,
@@ -167,7 +167,7 @@ describe('selectTriggerTargets', () => {
     const targets = selectTriggerTargets({
       roomKind: 'channel',
       authorKind: 'human',
-      entry: { authorId: 'dorian', mentions: [] },
+      entry: { authorId: 'ikechi', mentions: [] },
       members: [ana, bo, human],
     });
     expect(names(targets)).toEqual(['ana']);
@@ -177,7 +177,7 @@ describe('selectTriggerTargets', () => {
     const targets = selectTriggerTargets({
       roomKind: 'dm',
       authorKind: 'human',
-      entry: { authorId: 'dorian', mentions: [] },
+      entry: { authorId: 'ikechi', mentions: [] },
       members: [
         bo,
         ana,
@@ -203,7 +203,7 @@ describe('selectTriggerTargets', () => {
     const targets = selectTriggerTargets({
       roomKind: 'channel',
       authorKind: 'human',
-      entry: { authorId: 'dorian', mentions: [] },
+      entry: { authorId: 'ikechi', mentions: [] },
       members: [inside, outside, human],
     });
     expect(names(targets)).toEqual(['ana']);
@@ -227,7 +227,7 @@ describe('selectTriggerTargets — why each member was picked', () => {
     isEngaged: true,
   };
   const person: AddressingMember = {
-    authorId: 'dorian',
+    authorId: 'ikechi',
     kind: 'human',
     responseMode: 'always',
     isEngaged: false,
@@ -243,7 +243,7 @@ describe('selectTriggerTargets — why each member was picked', () => {
     return selectTriggerTargets({
       roomKind,
       authorKind,
-      entry: { authorId: 'dorian', mentions },
+      entry: { authorId: 'ikechi', mentions },
       members: [member, person],
     })[0]?.reason;
   }
@@ -299,7 +299,7 @@ describe('selectTriggerTargets — why each member was picked', () => {
     const targets = selectTriggerTargets({
       roomKind: 'channel',
       authorKind: 'human',
-      entry: { authorId: 'dorian', mentions: ['ana'] },
+      entry: { authorId: 'ikechi', mentions: ['ana'] },
       members: [engaged, bo, cy, person],
     });
     expect(targets).toEqual([
@@ -343,7 +343,7 @@ describe('standDownFallbackSeat', () => {
   };
   const ace: AddressingMember = { ...nova, authorId: 'ace' };
   const human: AddressingMember = {
-    authorId: 'dorian',
+    authorId: 'ikechi',
     kind: 'human',
     responseMode: 'always',
     isEngaged: false,
@@ -353,7 +353,7 @@ describe('standDownFallbackSeat', () => {
   function stand(mentions: string[], selected: string[], members = [seat, nova, ace, human]) {
     return names(
       standDownFallbackSeat({
-        entry: { authorId: 'dorian', mentions },
+        entry: { authorId: 'ikechi', mentions },
         authorKind: 'human',
         seatAuthorId: 'dorkbot',
         members,
@@ -386,7 +386,7 @@ describe('standDownFallbackSeat', () => {
 
   it('relabels the standing seat `seat`, so the gate can tell it from any other always member', () => {
     const targets = standDownFallbackSeat({
-      entry: { authorId: 'dorian', mentions: [] },
+      entry: { authorId: 'ikechi', mentions: [] },
       authorKind: 'human',
       seatAuthorId: 'dorkbot',
       members: [seat, nova, human],
@@ -397,7 +397,7 @@ describe('standDownFallbackSeat', () => {
 
   it('leaves a MENTIONED seat labelled `mention` — it is answering as itself', () => {
     const targets = standDownFallbackSeat({
-      entry: { authorId: 'dorian', mentions: ['dorkbot'] },
+      entry: { authorId: 'ikechi', mentions: ['dorkbot'] },
       authorKind: 'human',
       seatAuthorId: 'dorkbot',
       members: [seat, nova, human],
@@ -433,7 +433,7 @@ describe('standDownFallbackSeat', () => {
 
   it('leaves a post that named only a PERSON alone', () => {
     // Naming a person is not delegating the question to an agent.
-    expect(stand(['dorian'], ['dorkbot'])).toEqual(['dorkbot']);
+    expect(stand(['ikechi'], ['dorkbot'])).toEqual(['dorkbot']);
   });
 
   it('never touches a member that is not the seat', () => {
@@ -494,7 +494,7 @@ describe('standDownFallbackSeat', () => {
 
     it("leaves a person's own always member answering when somebody else is named", () => {
       const targets = standDownFallbackSeat({
-        entry: { authorId: 'dorian', mentions: ['ace'] },
+        entry: { authorId: 'ikechi', mentions: ['ace'] },
         authorKind: 'human',
         seatAuthorId: 'dorkbot',
         members: [seat, novaAlways, ace, human],
@@ -513,7 +513,7 @@ describe('standDownFallbackSeat', () => {
 
     it('does nothing at all in a room with no seat', () => {
       const targets = standDownFallbackSeat({
-        entry: { authorId: 'dorian', mentions: ['ace'] },
+        entry: { authorId: 'ikechi', mentions: ['ace'] },
         authorKind: 'human',
         seatAuthorId: null,
         members: [seat, novaAlways, ace, human],
@@ -549,7 +549,7 @@ describe('pickLead — the channel lead (DOR-2823)', () => {
     isEngaged: false,
   };
   const members = [lead, other, kai];
-  const pick = (mentions: string[], authorId = 'dorian') =>
+  const pick = (mentions: string[], authorId = 'ikechi') =>
     pickLead({ entry: { authorId, mentions }, leadAuthorId: 'ana', members });
 
   it('takes a post that named nobody, whatever its own mode', () => {
@@ -567,7 +567,7 @@ describe('pickLead — the channel lead (DOR-2823)', () => {
   it('never answers its own post, or a room with no lead', () => {
     expect(pick([], 'ana')).toBeNull();
     expect(
-      pickLead({ entry: { authorId: 'dorian', mentions: [] }, leadAuthorId: null, members })
+      pickLead({ entry: { authorId: 'ikechi', mentions: [] }, leadAuthorId: null, members })
     ).toBeNull();
   });
 });

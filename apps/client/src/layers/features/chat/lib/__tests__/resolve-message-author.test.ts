@@ -94,8 +94,8 @@ describe('resolveMessageAuthor', () => {
   });
 
   it('uses the supplied human name when there is one', () => {
-    expect(resolveMessageAuthor(msg({ role: 'user' }), { humanName: 'Dorian' }).displayName).toBe(
-      'Dorian'
+    expect(resolveMessageAuthor(msg({ role: 'user' }), { humanName: 'Ikechi' }).displayName).toBe(
+      'Ikechi'
     );
   });
 
@@ -110,14 +110,14 @@ describe('resolveMessageAuthor', () => {
 
   it('keeps a slash-command message with the human who typed it', () => {
     expect(
-      resolveMessageAuthor(msg({ role: 'user', messageType: 'command' }), { humanName: 'Dorian' })
-    ).toEqual({ kind: 'human', id: 'human', displayName: 'Dorian', isSelf: true });
+      resolveMessageAuthor(msg({ role: 'user', messageType: 'command' }), { humanName: 'Ikechi' })
+    ).toEqual({ kind: 'human', id: 'human', displayName: 'Ikechi', isSelf: true });
   });
 
   it('resolves local command output to the system, not the human', () => {
     expect(
       resolveMessageAuthor(msg({ role: 'user', messageType: 'local_command_output' }), {
-        humanName: 'Dorian',
+        humanName: 'Ikechi',
       })
     ).toEqual({ kind: 'system', id: 'system', displayName: 'System' });
   });
@@ -176,7 +176,7 @@ describe('resolveMessageAuthor — a room post in a room-attached chat (DOR-2113
           author: { id: 'tg-1', kind: 'human', displayName: 'Sam', handle: null, you: false },
         },
       }),
-      { humanName: 'Dorian' }
+      { humanName: 'Ikechi' }
     );
     expect(author).toEqual({ kind: 'human', id: 'room-author:tg-1', displayName: 'Sam' });
   });

@@ -114,11 +114,11 @@ describe('the operator profile writes', () => {
     const { result } = renderHook(() => useSetAuthorHandle(), { wrapper });
 
     await act(async () => {
-      result.current.mutate({ authorId: 'person-1', handle: 'dorian' });
+      result.current.mutate({ authorId: 'person-1', handle: 'ikechi' });
     });
 
     await waitFor(() =>
-      expect(transport.setAuthorHandle).toHaveBeenCalledWith('person-1', 'dorian')
+      expect(transport.setAuthorHandle).toHaveBeenCalledWith('person-1', 'ikechi')
     );
     expect(invalidated).toContainEqual([...TEAM_ROSTER_KEY]);
     expect(invalidated).toContainEqual(roomKeys.details());

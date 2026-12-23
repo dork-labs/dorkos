@@ -42,7 +42,7 @@ export interface BumpDecision {
   bump: 'minor' | 'patch' | 'override';
   /** One plain sentence naming the fragment that decided it. */
   reason: string;
-  /** True when any fragment removes or breaks something (Dorian's decision 2). */
+  /** True when any fragment removes or breaks something (the owner's decision 2). */
   breaking: boolean;
   /** The version this release gets. */
   version: string;

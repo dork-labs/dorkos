@@ -106,7 +106,7 @@ beforeEach(() => {
     accounts: new AccountIds({
       db,
       installId: '1',
-      readOwnerAccount: () => ({ id: 'acct-owner', name: 'Dorian' }),
+      readOwnerAccount: () => ({ id: 'acct-owner', name: 'Ikechi' }),
     }),
   });
 });

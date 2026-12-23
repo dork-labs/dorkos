@@ -56,8 +56,8 @@ base() {
     labels: {nodes: [{name: "review:deep"}]},
     labelEvents: {nodes: []},
     events: {nodes: [
-      {__typename: "AutoMergeEnabledEvent", createdAt: "2026-11-24T09:00:00Z", actor: {login: "doriancollier"}},
-      {__typename: "AddedToMergeQueueEvent", createdAt: "2026-11-24T11:00:00Z", actor: {login: "doriancollier"}},
+      {__typename: "AutoMergeEnabledEvent", createdAt: "2026-11-24T09:00:00Z", actor: {login: "ikechiokafor"}},
+      {__typename: "AddedToMergeQueueEvent", createdAt: "2026-11-24T11:00:00Z", actor: {login: "ikechiokafor"}},
       {__typename: "RemovedFromMergeQueueEvent", createdAt: "2026-11-24T12:00:00Z", reason: "failed_checks", actor: {login: "github-merge-queue"}}]},
     removals: {nodes: [
       {createdAt: "2026-11-24T12:00:00Z", reason: "failed_checks",
@@ -80,7 +80,7 @@ verdict_of() { # jq filter applied to base(), then the verdict
 # Events helpers for the filters below.
 BOT='{login: "github-merge-queue"}'
 APP='{login: "dorkos-merge-tail"}'
-ME='{login: "doriancollier"}'
+ME='{login: "ikechiokafor"}'
 
 # --- verdict ------------------------------------------------------------------
 
@@ -529,9 +529,9 @@ check 'no REPO: a warning, exit 0' "yes 0" "$(has "$out" '::warning::') $rc"
 NOW=$(jq -n '"2026-12-07T12:00:00Z" | fromdateiso8601')
 export QUEUE_REENTRY_NOW=$NOW
 stuck_base() {
-  base | jq '.autoMergeRequest = {enabledAt: "2026-12-05T06:11:00Z", enabledBy: {login: "doriancollier"}}
+  base | jq '.autoMergeRequest = {enabledAt: "2026-12-05T06:11:00Z", enabledBy: {login: "ikechiokafor"}}
     | .isInMergeQueue = false | .mergeStateStatus = "CLEAN"
-    | .events.nodes = [{__typename: "AutoMergeEnabledEvent", createdAt: "2026-12-05T06:11:00Z", actor: {login: "doriancollier"}}]
+    | .events.nodes = [{__typename: "AutoMergeEnabledEvent", createdAt: "2026-12-05T06:11:00Z", actor: {login: "ikechiokafor"}}]
     | .commits.nodes[0].commit.checkSuites = {totalCount: 1, nodes: [
         {createdAt: "2026-12-05T06:12:00Z", workflowRun: {event: "pull_request", workflow: {databaseId: 102}}}]}
     | .commits.nodes[0].commit.statusCheckRollup.contexts.nodes |= map(
@@ -681,7 +681,7 @@ relist_all() {
 relist_all
 
 sweep --dry-run
-check 'stuck dry run: #21 would be queued, with who armed it' yes "$(has "$out" 'PR #21 -> ENQUEUE: auto-merge armed by doriancollier at 2026-12-05T06:11:00Z, head '"$HEAD"' (dry run: not queued)')"
+check 'stuck dry run: #21 would be queued, with who armed it' yes "$(has "$out" 'PR #21 -> ENQUEUE: auto-merge armed by ikechiokafor at 2026-12-05T06:11:00Z, head '"$HEAD"' (dry run: not queued)')"
 check 'stuck dry run: nothing queued' no "$(has "$log" ENQUEUE)"
 check 'stuck dry run: nothing posted' no "$(has "$log" POST)"
 
@@ -690,7 +690,7 @@ check 'stuck sweep: exit 0' 0 "$rc"
 check 'stuck sweep: #21 queued once, pinned to the head it judged' 1 "$(grep -cx "ENQUEUE PR_21 $HEAD" <<<"$log")"
 check 'stuck sweep: #24 (BLOCKED, all green) queued once' 1 "$(grep -cx "ENQUEUE PR_24 $HEAD" <<<"$log")"
 check 'stuck sweep: oldest arming first' "24 21" "$(grep '^ENQUEUE' <<<"$log" | sed -E 's/ENQUEUE PR_([0-9]+).*/\1/' | tr '\n' ' ' | sed 's/ $//')"
-check 'stuck sweep: logs who armed it before the call' yes "$(has "$out" 'PR #21 -> ENQUEUE: auto-merge armed by doriancollier at 2026-12-05T06:11:00Z')"
+check 'stuck sweep: logs who armed it before the call' yes "$(has "$out" 'PR #21 -> ENQUEUE: auto-merge armed by ikechiokafor at 2026-12-05T06:11:00Z')"
 check 'stuck sweep: #21 marker written' yes "$(has "$(cat "$fix/comments-21.txt")" "<!-- queue-reentry enqueue head=$HEAD -->")"
 check 'stuck sweep: #22 armed 20 minutes ago: not even read' no "$(has "$log" 'STUCK 22')"
 check 'stuck sweep: #23 read, a check still running: not queued' "yes no" "$(has "$log" 'STUCK 23') $(has "$log" 'PR_23')"
@@ -785,7 +785,7 @@ arm_of '(.commits.nodes[0].commit.statusCheckRollup.contexts.nodes[] | select(.n
 check 'arm: pr-gates red (Security has not signed): armed anyway, pr-gates holds it' ARM "$out"
 arm_of '.author = {__typename: "User", login: "dependabot"}'
 check 'arm: a user named dependabot is not the bot' 'SKIP not-dependabot' "$out"
-arm_of '.author = {__typename: "User", login: "doriancollier"}'
+arm_of '.author = {__typename: "User", login: "ikechiokafor"}'
 check 'arm: not Dependabot, auto-merge never on: not this path' 'SKIP not-dependabot' "$out"
 arm_of '.author = {__typename: "Bot", login: "renovate"}'
 check 'arm: another bot: not this path' 'SKIP not-dependabot' "$out"
@@ -867,7 +867,7 @@ arm_pr 43 '.isDraft = true'
 arm_pr 44 '.labels.nodes += [{name: "do-not-merge"}]'
 arm_pr 45 '.mergeable = "CONFLICTING"'
 arm_pr 46 ".events = {filteredCount: 2, nodes: [{__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-12-22T10:05:00Z\", actor: $APP}, {__typename: \"AutoMergeDisabledEvent\", createdAt: \"2026-12-22T10:20:00Z\", actor: $ME}]}"
-arm_pr 47 '.author = {__typename: "User", login: "doriancollier"}'
+arm_pr 47 '.author = {__typename: "User", login: "ikechiokafor"}'
 arm_pr 48 ".events = {filteredCount: 1, nodes: [{__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-12-22T10:05:00Z\", actor: $APP}]}"
 arm_pr 49 '.'
 relist_all

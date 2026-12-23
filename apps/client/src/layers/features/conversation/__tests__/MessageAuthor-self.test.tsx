@@ -40,9 +40,9 @@ function renderAuthor(author: MessageAuthor, isSelf?: boolean) {
 
 describe('Message.Author — the person reading', () => {
   it('adds a muted "(you)" after their name when the resolver says it is them', () => {
-    renderAuthor({ kind: 'human', id: 'human', displayName: 'Dorian', isSelf: true });
+    renderAuthor({ kind: 'human', id: 'human', displayName: 'Ikechi', isSelf: true });
     const mark = screen.getByText('(you)');
-    expect(screen.getByText('Dorian')).toBeInTheDocument();
+    expect(screen.getByText('Ikechi')).toBeInTheDocument();
     expect(mark).toHaveClass('text-msg-timestamp', 'text-xs', 'shrink-0');
     // The time never breaks either: the name is what gives way.
     expect(document.querySelector('[data-slot="message-author"] time')).toHaveClass(
@@ -50,11 +50,11 @@ describe('Message.Author — the person reading', () => {
       'whitespace-nowrap'
     );
     expect(mark).not.toHaveClass('truncate');
-    expect(document.getElementById('author-line')).toHaveTextContent('Dorian(you)');
+    expect(document.getElementById('author-line')).toHaveTextContent('Ikechi(you)');
   });
 
   it('takes the flag from the host, as a room passes it from its viewer id', () => {
-    renderAuthor({ kind: 'human', id: 'author-dorian', displayName: 'Dorian' }, true);
+    renderAuthor({ kind: 'human', id: 'author-ikechi', displayName: 'Ikechi' }, true);
     expect(screen.getByText('(you)')).toBeInTheDocument();
   });
 

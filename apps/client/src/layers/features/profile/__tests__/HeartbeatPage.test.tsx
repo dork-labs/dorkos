@@ -194,7 +194,7 @@ describe('HEARTBEAT.md', () => {
     await userEvent.type(editor, '\n- Ping me on red.');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
-      expect(transport.updateAgentByPath).toHaveBeenCalledWith('/Users/dorian/agents/warden', {
+      expect(transport.updateAgentByPath).toHaveBeenCalledWith('/Users/ikechi/agents/warden', {
         heartbeatContent: `${HEARTBEAT_FILE}\n- Ping me on red.`,
       })
     );

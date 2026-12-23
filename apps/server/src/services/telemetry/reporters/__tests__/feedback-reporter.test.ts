@@ -106,22 +106,22 @@ describe('sendFeedback — durable payload shape', () => {
     await sendFeedback(
       baseOptions({
         submission: { kind: 'bug', message: 'crash on save' },
-        identity: { userId: 'user_1', email: 'dorian@example.com', name: 'Dorian' },
+        identity: { userId: 'user_1', email: 'ikechi@example.com', name: 'Ikechi' },
         fetchImpl,
       })
     );
 
     const body = durableBody(fetchImpl);
-    expect(body.reporterEmail).toBe('dorian@example.com');
-    expect(body.reporterName).toBe('Dorian');
+    expect(body.reporterEmail).toBe('ikechi@example.com');
+    expect(body.reporterName).toBe('Ikechi');
     // The Better Auth user id itself never rides the wire payload.
     expect(JSON.stringify(body)).not.toContain('user_1');
     const metrics = bodyForUrl(fetchImpl, METRICS_ENDPOINT) as {
       events: Array<{ properties: Record<string, unknown> }>;
     };
     expect(metrics.events[0].properties).toMatchObject({
-      reporterEmail: 'dorian@example.com',
-      reporterName: 'Dorian',
+      reporterEmail: 'ikechi@example.com',
+      reporterName: 'Ikechi',
     });
     expect(JSON.stringify(metrics)).not.toContain('user_1');
   });

@@ -43,7 +43,7 @@ function member(author: Partial<AuthorRef> & Pick<AuthorRef, 'kind'>): RoomRoste
 }
 
 const AGENT = member({ kind: 'agent', agentRef: 'ref-ana' });
-const PERSON = member({ kind: 'human', id: 'me', displayName: 'Dorian' });
+const PERSON = member({ kind: 'human', id: 'me', displayName: 'Ikechi' });
 
 /** A seat that has answered here, with one other account that can take it. */
 const MOVABLE: ReseatOptions = {
@@ -190,7 +190,7 @@ describe('RoomMemberRow', () => {
       // an invented emoji beside a person's name claims a face nobody chose.
       renderRow({ member: PERSON, visual: null });
 
-      expect(within(disc()).getByText('D')).toBeInTheDocument();
+      expect(within(disc()).getByText('I')).toBeInTheDocument();
       expect(tint()).toContain(probeColor(hashToHslColor('me')));
     });
   });

@@ -136,7 +136,7 @@ function teamRoster(lastReadSeq = 100) {
         joinedAt: '2026-08-01T09:00:00.000Z',
         joinedSeq: 0,
         lastReadSeq,
-        author: { id: VIEWER_ID, kind: 'human' as const, displayName: 'Dorian', handle: null },
+        author: { id: VIEWER_ID, kind: 'human' as const, displayName: 'Ikechi', handle: null },
         origin: 'local' as const,
       },
     ],

@@ -10,7 +10,7 @@
  *   while the agent's switch is Off.
  *
  * A turn a stranger starts never follows this switch: it has its own row, "Turns a stranger
- * starts", which takes only `ask` until Dorian decides otherwise (§11, Q1).
+ * starts", which takes only `ask` until the owner decides otherwise (§11, Q1).
  *
  * Plain Zod, no OpenAPI names: `config-permissions.ts` builds the config section from this, and
  * nothing `config-schema.ts` reaches may register a schema.

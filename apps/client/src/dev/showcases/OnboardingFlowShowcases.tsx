@@ -307,7 +307,7 @@ function FirstRunChipsShowcase() {
       <ShowcaseDemo responsive>
         <WelcomePreview
           lines={[
-            'Hi Dorian. Your agents run on DorkOS. Usage is in Settings.',
+            'Hi Ikechi. Your agents run on DorkOS. Usage is in Settings.',
             'Want a first tool? Pick one below, or tell me what you need.',
           ]}
         />

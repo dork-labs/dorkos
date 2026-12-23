@@ -189,7 +189,7 @@ describe('exporting a room', () => {
 
   describe('resolving who said what', () => {
     it('names the author, the people they addressed, and everyone who reacted', async () => {
-      authors.setHandle(human, 'dorian');
+      authors.setHandle(human, 'ikechi');
       service.post(channelId, viewer, { authorId: human, text: 'ping @ana' });
       const answered = service.post(channelId, viewerOf(service, ana), {
         authorId: ana,
@@ -202,7 +202,7 @@ describe('exporting a room', () => {
 
       const { entries } = readExport(service.exportRoom(channelId, viewer));
 
-      expect(entries[0].author).toMatchObject({ id: human, kind: 'human', handle: 'dorian' });
+      expect(entries[0].author).toMatchObject({ id: human, kind: 'human', handle: 'ikechi' });
       expect(entries[0].mentions).toEqual([
         expect.objectContaining({ id: ana, displayName: 'Ana' }),
       ]);

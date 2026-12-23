@@ -128,7 +128,7 @@ function standingTaskApproval(
  * The receipt an approval of the row's CURRENT content writes. Approving the
  * same content again keeps the standing receipt unless the new one says more:
  * re-sending `active` on a live task is not a new approval, and must not turn
- * "Dorian, in the Inbox" into "someone, somewhere" (DOR-3641 review, nit 4).
+ * "Ikechi, in the Inbox" into "someone, somewhere" (DOR-3641 review, nit 4).
  * New content always takes the new receipt, since nobody approved it before.
  *
  * @param row - The row as it stands, with its standing grant and receipt.

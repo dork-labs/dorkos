@@ -3,7 +3,7 @@
  * (DOR-1022).
  *
  * `config.profile.displayName` is agent-writable on purpose — DorkBot saving
- * "call me Dorian" mid-conversation is how a person gets a name at all — and
+ * "call me Ikechi" mid-conversation is how a person gets a name at all — and
  * since DOR-979 that name is also what the roster and the account menu call
  * them. So a suggestion could quietly become the answer to "who are you" with
  * nothing anywhere saying it was proposed rather than chosen.

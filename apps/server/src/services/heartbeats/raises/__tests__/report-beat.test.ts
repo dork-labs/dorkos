@@ -133,7 +133,7 @@ function runner(gatherers: GathererRegistry = {}): BeatRunner {
       managerOf: () => manager,
       isAgent,
       presenceOf,
-      nameOf: (id) => (id === 'agent-ana' ? 'Ana' : 'Dorian'),
+      nameOf: (id) => (id === 'agent-ana' ? 'Ana' : 'Ikechi'),
     },
   });
 }
@@ -179,7 +179,7 @@ beforeEach(() => {
     accounts: new AccountIds({
       db,
       installId: '1',
-      readOwnerAccount: () => ({ id: 'acct-owner', name: 'Dorian' }),
+      readOwnerAccount: () => ({ id: 'acct-owner', name: 'Ikechi' }),
     }),
   });
 });
@@ -210,7 +210,7 @@ describe('delivering a report', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     await settle();
     expect(launches).toHaveLength(1);
-    expect(launches[0]).toContain('This is your report beat. Write one short report for Dorian.');
+    expect(launches[0]).toContain('This is your report beat. Write one short report for Ikechi.');
     expect(launches[0]).toContain('Sent Acme the second reminder.');
     expect(dms).toEqual([{ to: 'acct-owner', text: 'Finished: Acme reminder.' }]);
     expect(raises.queuedItems(juno.id)).toEqual([]);
@@ -324,7 +324,7 @@ describe('open raises in the beat prompt', () => {
         {
           gatherer: 'addressed',
           key: 'room-entry:e1',
-          summary: 'Dorian wrote to you directly (room r1).',
+          summary: 'Ikechi wrote to you directly (room r1).',
           at: '2026-10-12T11:55:00Z',
           signal: 'unanswered',
         },

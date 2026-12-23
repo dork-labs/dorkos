@@ -18,7 +18,7 @@ it('reads only IDs and a masked email from fake CLI metadata', () => {
       oauthAccount: {
         accountUuid: '11111111-1111-4111-8111-111111111111',
         organizationUuid: '22222222-2222-4222-8222-222222222222',
-        emailAddress: 'dorian@example.test',
+        emailAddress: 'ikechi@example.test',
       },
       ignoredToken: 'synthetic-not-a-credential',
     })
@@ -33,7 +33,7 @@ it('refuses unreadable or incomplete metadata and never follows a symlink', () =
   expect(readAccountLoginMetadata(root)).toBeNull();
   fs.writeFileSync(
     path.join(root, 'elsewhere.json'),
-    JSON.stringify({ oauthAccount: { emailAddress: 'dorian@example.test' } })
+    JSON.stringify({ oauthAccount: { emailAddress: 'ikechi@example.test' } })
   );
   fs.symlinkSync(path.join(root, 'elsewhere.json'), path.join(root, '.claude.json'));
   expect(readAccountLoginMetadata(root)).toBeNull();

@@ -374,7 +374,7 @@ describe('ConfigManager', () => {
     const explicit = {
       roles: ['hiring', 'business-ops'],
       tools: ['Gmail', 'Greenhouse'],
-      displayName: 'Dorian',
+      displayName: 'Ikechi',
       // A name this install DOES know the provenance of: DorkBot proposed it and
       // nobody has saved one since (DOR-1022). Carried through a reload like
       // every other leaf, because a hint that survived only until the next boot

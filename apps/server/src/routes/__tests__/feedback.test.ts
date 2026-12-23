@@ -221,8 +221,8 @@ describe('feedback route', () => {
       mockSend.mockResolvedValue({ ok: true });
       mockResolveIdentity.mockResolvedValue({
         userId: 'user_1',
-        email: 'dorian@example.com',
-        name: 'Dorian',
+        email: 'ikechi@example.com',
+        name: 'Ikechi',
       });
 
       const res = await request(
@@ -234,7 +234,7 @@ describe('feedback route', () => {
       expect(res.status).toBe(200);
       expect(mockResolveIdentity).toHaveBeenCalledWith('user_1');
       expect(mockSend.mock.calls[0][0]).toMatchObject({
-        identity: { userId: 'user_1', email: 'dorian@example.com', name: 'Dorian' },
+        identity: { userId: 'user_1', email: 'ikechi@example.com', name: 'Ikechi' },
       });
     });
 
@@ -257,8 +257,8 @@ describe('feedback route', () => {
       mockSend.mockResolvedValue({ ok: true });
       mockResolveIdentity.mockResolvedValue({
         userId: 'user_1',
-        email: 'dorian@example.com',
-        name: 'Dorian',
+        email: 'ikechi@example.com',
+        name: 'Ikechi',
       });
 
       const res = await request(
@@ -350,10 +350,10 @@ describe('feedback route', () => {
           sessionId: 'sess_123',
           includeTranscript: true,
           includeServerLogs: true,
-          transcriptExcerpt: 'CLIENT unscrubbed /Users/dorian/secret sk-deadbeef00000000',
+          transcriptExcerpt: 'CLIENT unscrubbed /Users/ikechi/secret sk-deadbeef00000000',
           diagnostics: {
             clientReport: { version: '0.47.0', platform: 'darwin-arm64', runtimes: [], flags: {} },
-            serverLogExcerpt: 'CLIENT log leak /Users/dorian/.env',
+            serverLogExcerpt: 'CLIENT log leak /Users/ikechi/.env',
           },
         });
 
@@ -382,7 +382,7 @@ describe('feedback route', () => {
           includeServerLogs: true,
           diagnostics: {
             clientReport: { version: '0.75.0', platform: 'darwin-arm64', runtimes: [], flags: {} },
-            serverLogExcerpt: 'CLIENT log leak /Users/dorian/.env',
+            serverLogExcerpt: 'CLIENT log leak /Users/ikechi/.env',
             shellLogExcerpt: '2026-09-14 15:25:25.123 info [renderer] Reloading the window.',
           },
         });
@@ -406,14 +406,14 @@ describe('feedback route', () => {
         message: 'it crashed',
         sessionId: 'sess_123',
         includeTranscript: true,
-        transcriptExcerpt: 'CLIENT unscrubbed /Users/dorian/secret',
+        transcriptExcerpt: 'CLIENT unscrubbed /Users/ikechi/secret',
       });
 
       const submitted = mockSend.mock.calls[0][0] as {
         submission: { transcriptExcerpt?: string };
       };
       expect(submitted.submission.transcriptExcerpt).toBe('user: it broke\nassistant: looking');
-      expect(submitted.submission.transcriptExcerpt).not.toContain('/Users/dorian');
+      expect(submitted.submission.transcriptExcerpt).not.toContain('/Users/ikechi');
     });
   });
 
