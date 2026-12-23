@@ -24124,6 +24124,7 @@ export interface operations {
                         /** Format: uri */
                         endpoint: string | null;
                         reason: string | null;
+                        /** @description Only running mini apps that declare this service's events and hold a read grant for this connection, sorted by name, then id. Each lists at most 16 event types. Absent when none qualify. */
                         miniApps?: {
                             id: string;
                             name: string;
@@ -24193,6 +24194,7 @@ export interface operations {
                         /** Format: uri */
                         endpoint: string | null;
                         reason: string | null;
+                        /** @description Only running mini apps that declare this service's events and hold a read grant for this connection, sorted by name, then id. Each lists at most 16 event types. Absent when none qualify. */
                         miniApps?: {
                             id: string;
                             name: string;

@@ -14,6 +14,8 @@ export const CONNECTOR_EVENT_MAX_RAW_BYTES = 256 * 1_024;
 export const CONNECTOR_EVENT_MAX_PAYLOAD_BYTES = 64 * 1_024;
 /** Bounded row count for opportunistic retention and delivery work. */
 export const CONNECTOR_EVENT_BATCH_LIMIT = 100;
+/** Most event types one mini app declares for one service (its manifest's own cap). */
+const MINI_APP_EVENT_TYPES_MAX = 16;
 
 /** Actual upstream detection mode; an absent provider field means unknown. */
 export const ConnectorEventDeliveryModeSchema = z.enum(['webhook', 'polling', 'unknown']);
@@ -316,12 +318,16 @@ export const ConnectionEventSourceStatusSchema = z
           .object({
             id: z.string().min(1).max(256),
             name: z.string().min(1).max(512),
-            eventTypes: z.array(z.string().min(1).max(256)).min(1).max(CONNECTOR_EVENT_BATCH_LIMIT),
+            // A mini app's manifest declares at most 16 event types per service.
+            eventTypes: z.array(z.string().min(1).max(256)).min(1).max(MINI_APP_EVENT_TYPES_MAX),
           })
           .strict()
       )
       .max(CONNECTOR_EVENT_BATCH_LIMIT)
-      .optional(),
+      .optional()
+      .describe(
+        `Only running mini apps that declare this service's events and hold a read grant for this connection, sorted by name, then id. Each lists at most ${MINI_APP_EVENT_TYPES_MAX} event types. Absent when none qualify.`
+      ),
   })
   .strict();
 /** Public notification definition page type. */
