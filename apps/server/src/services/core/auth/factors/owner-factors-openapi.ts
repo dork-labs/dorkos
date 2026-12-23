@@ -66,8 +66,16 @@ export const OwnerAuthenticatorBodySchema = z
   .object({ setupId: z.string().min(1), code: z.string() })
   .strict();
 
+/** The browser's response to the passkey check a `428` handed back, on the second call. */
+const PasskeyField = z.unknown().optional();
+
+/** A name for the new check, and the passkey check's response once one was asked for. */
 const LabelBody = {
-  content: { 'application/json': { schema: z.object({ label: z.string().optional() }) } },
+  content: {
+    'application/json': {
+      schema: z.object({ label: z.string().optional(), passkey: PasskeyField }),
+    },
+  },
 };
 
 /**
@@ -187,8 +195,15 @@ export function registerOwnerFactorsOpenApi(registry: OpenAPIRegistry): void {
     description:
       'After a passkey check when this computer has a passkey, then "Confirm it’s you": ' +
       'removes one passkey or authenticator app and raises a notice. Once one that works ' +
-      'from another device has existed, a password alone never signs in from one again.',
-    request: { params: z.object({ id: z.string() }) },
+      'from another device has existed, a password alone never signs in from one again. ' +
+      'The call after a `428` sends `{ passkey }`, the browser’s response to its check.',
+    request: {
+      params: z.object({ id: z.string() }),
+      body: {
+        required: false,
+        content: { 'application/json': { schema: z.object({ passkey: PasskeyField }) } },
+      },
+    },
     responses: {
       204: { description: 'Removed' },
       401: PASSKEY_REFUSED,

@@ -9,6 +9,7 @@
  * @module services/core/runtime-doors/runtime-read-refusals
  */
 import { PERSON_BAR_CROSS_SITE } from '@dorkos/shared/capabilities';
+import { runtimeDisplayName } from '@dorkos/shared/agent-runtime';
 import type { ProblemCode } from '@dorkos/shared/problem';
 
 /** Every sentence the runtime reads refuse with, as the hand routes said it. */
@@ -32,7 +33,29 @@ export const RUNTIME_READ_SENTENCES = {
   mcpConfigNoPath: 'Send the folder as `path`.',
   noRuntime: 'There is no runtime by that name.',
   mcpConfigFailed: "Couldn't read this folder's MCP servers.",
+  // A chat's own reads (`chat-detail-capabilities.ts`), as the hand route and the chain's error
+  // answer (`middleware/error-handler.ts`) said them.
+  chatAmbiguous: 'This chat ID matches multiple chats.',
+  chatHistoryUnavailable: 'Chat history is temporarily unavailable. Try again.',
+  chatOutsideBoundary: 'This chat is outside the allowed directory.',
+  limitHistoryFailed: 'Couldn’t read the limit history.',
+  runtimeGoneUnnamed: "This chat's program isn't running here. Start a new chat to use what is.",
 } as const;
+
+/**
+ * What a chat pinned to a program this server does not run is told: the chain's
+ * `runtime_not_available` answer (`middleware/error-handler.ts`) and the mount's,
+ * one sentence.
+ *
+ * @param runtime - The chat's runtime type, named the way a person sees it.
+ */
+export function runtimeNotAvailableSentence(runtime: string): string {
+  const program = runtimeDisplayName(runtime);
+  return `This chat runs on ${program}, which isn't running on this machine. Turn ${program} back on to pick it up, or start a new chat to use what's running now.`;
+}
+
+/** The runtimes DorkOS ships, whose `runtime_not_available` sentences the mount may send. */
+const SHIPPED_RUNTIMES = ['claude-code', 'codex', 'opencode', 'doe'] as const;
 
 /**
  * Every sentence this computer's own reads (`computer-read-capabilities.ts`)
@@ -109,4 +132,15 @@ export const RUNTIME_TOOL_REFUSALS: Readonly<Record<string, RuntimeToolRefusal>>
   MCP_CONFIG_NO_PATH: { code: 'invalid_request', detail: S.mcpConfigNoPath },
   MCP_CONFIG_NO_SUCH_RUNTIME: { code: 'invalid_request', detail: S.noRuntime },
   MCP_CONFIG_READ_FAILED: { code: 'internal_error', detail: S.mcpConfigFailed },
+  // A chat's own reads (`chat-detail-capabilities.ts`).
+  CHAT_ID_AMBIGUOUS: { code: 'conflict', detail: S.chatAmbiguous },
+  CHAT_HISTORY_UNAVAILABLE: { code: 'temporarily_unavailable', detail: S.chatHistoryUnavailable },
+  CHAT_OUTSIDE_BOUNDARY: { code: 'outside_boundary', detail: S.chatOutsideBoundary },
+  // A shipped runtime is named, as the chain named it; any other gets the unnamed sentence.
+  CHAT_RUNTIME_NOT_AVAILABLE: {
+    code: 'runtime_not_available',
+    detail: S.runtimeGoneUnnamed,
+    alsoSays: SHIPPED_RUNTIMES.map(runtimeNotAvailableSentence),
+  },
+  LIMIT_HISTORY_FAILED: { code: 'internal_error', detail: S.limitHistoryFailed },
 };

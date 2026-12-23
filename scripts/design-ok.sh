@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
 # The designer's sign-off gate, in one place (PM 2026-11-13 after #3682; DOR-4904). A pull
 # request that changes something a person sees needs @designer's `design-ok` label added after its
-# head, because the designer checks shots (light, dark, 390) at that exact head. Two callers use
-# this file, so the rule can't drift between them:
-#   - the local arm script, which reads it from main before every arm (its earlier local copy,
-#     design-gate.sh, holds the identical rule until that switch is promoted);
-#   - scripts/arm-door.sh, which takes such a head back out of the merge queue when it went in
-#     without the label.
+# head, because the designer checks shots (light, dark, 390) at that exact head. Its callers are
+# scripts/arm-door.sh (pr-gates' decision code, which prints the label as a note) and
+# scripts/daily-sweep.sh, so the rule can't drift between them.
 #
 # Usage:
 #   design-ok.sh needs <labels-file> <files-file> <title>

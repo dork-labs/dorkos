@@ -40,6 +40,8 @@ const NOT_THROUGH_TURBO: Record<string, string> = {
   DORKOS_API_KEY: 'a credential for a real install; the dorkos command never runs as a turbo task',
   DORKOS_AGENT_TOKEN:
     'a credential for a real install; the dorkos command never runs as a turbo task',
+  DORKOS_SESSION_ID:
+    "set by DorkOS in an agent's shell; the dorkos command never runs as a turbo task",
   DORKOS_API_URL: CLI_ONLY,
   DORKOS_DISTRIBUTION: 'set by whatever launches DorkOS (desktop, Docker image)',
   DORKOS_NO_NEWSLETTER_TIP: CLI_ONLY,

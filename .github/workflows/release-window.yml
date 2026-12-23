@@ -4,9 +4,9 @@ name: release-window
 # VERSION on main without being the proven back-merge (DOR-5102).
 #
 # Part of DOR-5098: every merge gate runs in the cloud, and PRs turn on
-# auto-merge when they open. These rules used to live only in the local arm
-# script (.temp/coord/arm.sh), so they held only while one laptop armed every
-# PR. scripts/release-window-check.sh has the rules and why:
+# auto-merge when they open. These rules used to live only in a script on one
+# laptop, so they held only while that laptop queued every PR.
+# scripts/release-window-check.sh has the rules and why:
 #   1. while the MERGE_FREEZE repository variable is set, only the PR it names
 #      may merge (it replaces .temp/coord/FREEZE). It is an emergency brake
 #      that no release step sets;

@@ -217,8 +217,7 @@ export interface FlowRunLinkReader {
    */
   flowRunsFor(cwd: string): Promise<Map<string, FlowRunLink[]>>;
   /**
-   * Set `trackerItems` (every run, newest first) and the deprecated
-   * `trackerItem` (the newest run in THIS chat) on every session a flow run
+   * Set `trackerItems` (every run, newest first) on every session a flow run
    * names, in place. A session no run names is left exactly as it was. Each
    * distinct cwd is resolved once.
    *
@@ -344,14 +343,6 @@ export function createFlowRunLink(overrides: Partial<FlowRunLinkDeps> = {}): Flo
         via: link.via,
         ownChatSessionId: link.ownChatSessionId,
       }));
-      // Deprecated, kept for older flow installs until spec §6.8's removal
-      // condition holds, with the meaning it always had: the newest run IN
-      // this chat. Work this chat started in chats of their own is only in
-      // `trackerItems`, so an older reader never mistakes it for this chat's.
-      const own = links.find((link) => link.via === 'this-chat');
-      if (own) {
-        session.trackerItem = { id: own.identifier, stage: own.stage, runStatus: own.status };
-      }
     }
   }
 
@@ -380,7 +371,7 @@ export function flowRunsFor(cwd: string): Promise<Map<string, FlowRunLink[]>> {
 }
 
 /**
- * Set `trackerItems` and the deprecated `trackerItem` on every session a flow
+ * Set `trackerItems` on every session a flow
  * run names, in place, through the server's shared caches. See
  * {@link FlowRunLinkReader.applyTrackerItems}.
  *

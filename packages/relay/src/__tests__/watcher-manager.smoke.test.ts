@@ -157,7 +157,7 @@ describe('WatcherManager', () => {
         // the sweep leans on, and a mocked listing would prove only that the
         // mock returns what it was told to.
         const store = new MaildirStore({ rootDir: tmpDir });
-        await store.ensureMaildir('hash-real');
+        await store.ensureMaildir('relay.agent.smoke');
         const claimSpy = vi.spyOn(store, 'claim');
         // A real logger, because the watcher's own error report is the only thing
         // that separates "the watch is broken" from "the kernel is out of watch
@@ -170,11 +170,10 @@ describe('WatcherManager', () => {
           circuitBreaker,
           smokeLogger
         );
-        const newDir = path.join(tmpDir, 'hash-real', 'new');
+        const newDir = path.join(tmpDir, 'relay.agent.smoke', 'new');
         const smokeEndpoint = {
           subject: 'relay.agent.smoke',
-          hash: 'hash-real',
-          maildirPath: path.join(tmpDir, 'hash-real'),
+          maildirPath: path.join(tmpDir, 'relay.agent.smoke'),
           registeredAt: '2026-02-24T00:00:00.000Z',
         };
 
@@ -198,7 +197,7 @@ describe('WatcherManager', () => {
             `a real watcher over ${newDir} delivered nothing`
           );
 
-          expect(claimSpy).toHaveBeenCalledWith('hash-real', 'msg-real');
+          expect(claimSpy).toHaveBeenCalledWith('relay.agent.smoke', 'msg-real');
           expect(handler).toHaveBeenCalledWith({ subject: 'test' });
           // Exactly once against a real listing, a real claim and a real watcher:
           // `ignoreInitial` keeps chokidar off the file, and the atomic rename
@@ -206,13 +205,13 @@ describe('WatcherManager', () => {
           expect(handler).toHaveBeenCalledTimes(1);
           expect(sqliteIndex.updateStatus).toHaveBeenCalledWith(
             'msg-real',
-            'hash-real',
+            'relay.agent.smoke',
             'delivered'
           );
           // Delivered means gone from the mailbox — claimed out of new/ and
           // completed out of cur/.
-          expect(await store.listNew('hash-real')).toEqual([]);
-          expect(await store.listCurrent('hash-real')).toEqual([]);
+          expect(await store.listNew('relay.agent.smoke')).toEqual([]);
+          expect(await store.listCurrent('relay.agent.smoke')).toEqual([]);
 
           // --- Half 2: the live `add` path, which the sweep did not exercise.
           //
@@ -341,9 +340,9 @@ describe('WatcherManager', () => {
           }
 
           if (liveId) {
-            expect(claimSpy).toHaveBeenCalledWith('hash-real', liveId);
+            expect(claimSpy).toHaveBeenCalledWith('relay.agent.smoke', liveId);
             expect(handler).toHaveBeenCalledWith({ subject: 'live' });
-            expect(await store.listNew('hash-real')).toEqual([]);
+            expect(await store.listNew('relay.agent.smoke')).toEqual([]);
             return;
           }
 

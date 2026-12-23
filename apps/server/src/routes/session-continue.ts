@@ -9,12 +9,10 @@
  * - `POST /api/sessions/:id/continue` `{ account?, runtime?, model? }` → `202 { sessionId? }`
  * - `POST /api/sessions/:id/wait` `{ autoResume? }` → `{ plan }`
  * - `DELETE /api/sessions/:id/continue` → `{ plan }`
- * - `GET  /api/sessions/:id/limit-history` → `{ entries }` (spec
- *   `claude-account-ui` §7.1): how past limits ended, for the transcript
  *
- * The history is a read of what already happened on screen, so it is not
- * people-only like the three decisions; like every session read, it is judged
- * against the directory boundary.
+ * How past limits ended, for the transcript (spec `claude-account-ui` §7.1), is
+ * `sessions.get_limit_history` on the capability mount
+ * (`services/core/runtime-doors/chat-detail-capabilities.ts`, DOR-4978).
  *
  * **A person is the gate.** Each route refuses a caller presenting an agent
  * identity, as the session canvas routes do: these decisions spend another
@@ -27,19 +25,14 @@
  */
 import type { Context } from 'hono';
 import type { MeshCore } from '@dorkos/mesh';
-import { CREDITS_ACCOUNT_ID, type LimitHistoryResponse } from '@dorkos/shared/account-usage';
+import { CREDITS_ACCOUNT_ID } from '@dorkos/shared/account-usage';
 import { ContinueSessionRequestSchema, WaitForResetRequestSchema } from '@dorkos/shared/schemas';
 import type { ApiEnv } from '../http/api-chain.js';
-import { problem, readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
-import { readQuery } from '../http/request-query.js';
+import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { networkTurnCeiling } from '../services/core/auth/sessions/network-turn-ceiling.js';
-import { boundaryRefusal, parseSessionId } from '../lib/route-utils.js';
+import { parseSessionId } from '../lib/route-utils.js';
 import { logger } from '../lib/logger.js';
-import {
-  AmbiguousSessionError,
-  SessionDiscoveryUnavailableError,
-} from '../services/session/resolution/session-lookup-error.js';
 import {
   ContinueError,
   cancelAutoContinue,
@@ -49,9 +42,6 @@ import {
 import { CarryOverError } from '../services/session/fleet/carry-over.js';
 import { CarriedAccountRefusal } from '../services/session/fleet/carry-over-launch.js';
 import { AccountNotAllowedError } from '../services/core/usage/account-eligibility.js';
-import { getSessionLimitStore } from '../services/session/fleet/session-limit-store.js';
-import { resolveSessionCwdOrDefault } from '../services/session/index.js';
-import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import type { RoomSessionPlacePort } from '../services/workspace/room-session-place.js';
 import { resolveCaller } from './room-caller.js';
 import { sendRoomError } from './room-error-response.js';
@@ -62,7 +52,6 @@ import {
   accountNotAllowedReply,
   invalidSessionId,
   ownerRefusalReply,
-  sessionNotFound,
 } from './session-route-replies.js';
 
 /** What continuing a session reads from the running server. */
@@ -189,45 +178,5 @@ export async function cancelContinueHandler(c: Context<ApiEnv>): Promise<Respons
     return c.json({ plan: await cancelAutoContinue(sessionId) });
   } catch (err) {
     return continueErrorReply(c, err, 'continue (cancel)');
-  }
-}
-
-/**
- * `GET /api/sessions/:id/limit-history` — how the session's recent usage
- * limits ended, at most 20, oldest first; 404 for a session this server does
- * not know, 403 for one whose directory is outside the boundary.
- *
- * @param c - The request context.
- */
-export async function limitHistoryHandler(c: Context<ApiEnv>): Promise<Response> {
-  const sessionId = parseSessionId(c.req.param('id'));
-  if (!sessionId) return invalidSessionId(c);
-  // The same boundary judgement as `GET /:id/events`: a directory the caller
-  // named first, else the one the session's runtime places it in.
-  const cwdParam = (readQuery(c).cwd as string) || undefined;
-  let cwd: string;
-  try {
-    const runtime = await runtimeRegistry.resolveForSession(sessionId);
-    cwd = await resolveSessionCwdOrDefault(runtime, sessionId, cwdParam);
-  } catch (err) {
-    if (err instanceof AmbiguousSessionError || err instanceof SessionDiscoveryUnavailableError)
-      return err instanceof AmbiguousSessionError
-        ? problem(c, 'conflict', { detail: err.message })
-        : problem(c, 'temporarily_unavailable', { detail: err.message });
-    throw err;
-  }
-  const outside = await boundaryRefusal(cwd, { allowDorkHome: true });
-  if (outside) return sendProblem(c, outside);
-  const store = getSessionLimitStore();
-  if (!store?.knowsSession(sessionId)) {
-    return sessionNotFound(c);
-  }
-  try {
-    return c.json({ entries: store.history(sessionId) } satisfies LimitHistoryResponse);
-  } catch (err) {
-    logger.error('[session-continue] limit-history failed', {
-      err: err instanceof Error ? err.message : String(err),
-    });
-    return problem(c, 'internal_error', { detail: 'Couldn’t read the limit history.' });
   }
 }

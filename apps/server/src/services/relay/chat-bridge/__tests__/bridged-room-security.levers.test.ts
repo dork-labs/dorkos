@@ -319,7 +319,7 @@ function makeMockRelayCore(): RelayCore {
     getMessage: vi.fn().mockReturnValue(null),
     getMessageDetail: vi.fn().mockReturnValue(null),
     listEndpoints: vi.fn().mockReturnValue([]),
-    registerEndpoint: vi.fn().mockResolvedValue({ subject: 's', hash: 'h', maildirPath: '/tmp/h' }),
+    registerEndpoint: vi.fn().mockResolvedValue({ subject: 's', maildirPath: '/tmp/h' }),
     unregisterEndpoint: vi.fn().mockResolvedValue(true),
     readInbox: vi.fn().mockReturnValue({ messages: [], nextCursor: undefined }),
     getDeadLetters: vi.fn().mockResolvedValue([]),

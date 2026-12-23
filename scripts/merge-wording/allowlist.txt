@@ -1,0 +1,63 @@
+# Paths scripts/check-merge-wording.sh does not read, one git glob per line.
+# Everything after `#` is the reason, and every entry needs one. A glob is
+# matched against the repo-relative path (`**` crosses folders). To exempt one
+# line instead of a whole file, end that line with a comment holding
+# `merge-wording-allow` and a reason.
+
+# --- History: these record what was true at the time and are never rewritten.
+ci/ledger/**                     # pipeline experiments, each describing the pipeline of its day
+decisions/**                     # ADRs are dated records; a superseded one keeps its words
+research/**                      # dated research notes
+specs/**                         # frozen specifications and task records
+plans/**                         # dated plans
+changelog/**                     # release fragments describe a release, compiled as written
+CHANGELOG.md                     # compiled release history; AGENTS.md forbids hand edits
+docs/changelog.mdx               # compiled from CHANGELOG.md
+docs/changelog-archive.mdx       # compiled from CHANGELOG.md
+blog/**                          # published release posts, one per version
+apps/site/content/blog/**        # published blog posts
+audits/**                        # dated audit charters and findings
+meta/archive/**                  # archived positioning and copy, kept as a record
+.temp/**                         # scratch, never live instructions
+
+# --- This check: it has to spell out what it bans.
+scripts/check-merge-wording.sh                  # the rules themselves
+scripts/test-check-merge-wording.sh             # seeds every retired phrase to prove it fails
+scripts/merge-wording/**                        # this list
+
+# --- Live code whose file names predate the retirement (DOR-5124). arm-door.sh
+# is still pr-gates' decision code (pr-gates-check.sh runs `arm-door.sh
+# verdict`), and should-arm-automerge.sh still decides what a repeat ejection
+# is for queue-repeat-guard and queue-reentry. Their own code and fixtures name
+# them and their verdicts on every other line. Elsewhere, a path to either
+# script is a fact the check lets through for as long as the file exists.
+scripts/arm-door.sh                             # the script itself
+scripts/test-arm-door.sh                        # its fixture suite
+scripts/should-arm-automerge.sh                 # the script itself
+scripts/should-arm-automerge-input.sh           # builds its payload
+scripts/test-should-arm-automerge.sh            # its fixture suite
+scripts/test-should-arm-automerge-input.sh      # its fixture suite
+scripts/pr-gates-check.sh                       # runs arm-door.sh's verdict and explains each of its reasons
+scripts/test-pr-gates-check.sh                  # pins those reasons, with security-reviewed label fixtures
+
+# --- Fixtures that seed retired wording to prove a gate refuses or reports it.
+scripts/test-hold-reason-check.sh               # a hold "waiting on Security" must be refused
+scripts/test-not-held-check.sh                  # prints a held PR's reason, whatever it says
+scripts/test-pr-create-guard.sh                 # the guard must let a --hold reason through untouched
+scripts/test-open-pr.sh                         # open-pr.sh must refuse Security-only holds and security-* labels
+
+# --- A file an edit would cost more than its one hit. Any change to the review's
+# own workflow waits for Security's signed review and gets no automated review.
+# Its one hit (around line 955) is a DOR-1665 incident story in the present
+# tense; reword it with the next change that has to touch this file.
+.github/workflows/claude-code-review.yml        # the review's own workflow; see above
+
+# --- An unrelated, live "waiver file": config-migration's own waiver list.
+scripts/config-migration/**                     # the config-migration gate's waiver file, not the retired PM waiver
+
+# --- Records that name retired machinery as data, not as instructions.
+ci/metrics.yaml                                 # tracked.* metric definitions name the arm-door.yml warnings and arm log they were counted from; retiring a metric is a steward change
+packages/ci-steward/src/slo.ts                  # names the retired wf.merge-tail.arm job as an example of a schedule-only gate in recorded data
+packages/ci-steward/src/__tests__/slo.test.ts   # the same example, in the fixture that pins it
+packages/ci-steward/src/__tests__/canary.test.ts # the same example, keyed by that job id
+scripts/__tests__/verify-proof.test.ts          # pins the verify-proof CLI call the retired arm.sh made (DOR-4728); a test to delete with its caller, not wording to reword
