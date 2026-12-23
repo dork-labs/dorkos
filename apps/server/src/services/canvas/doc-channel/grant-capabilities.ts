@@ -49,6 +49,9 @@ function actorOf(context: CapabilityHandlerContext): DocGrantActor {
 /**
  * Build implementations for the existing UI domain. The route's independent
  * approval is consumed by the service, never inferred from a registry permission.
+ *
+ * @param service - A grant service to use in place of the bag's.
+ * @internal Exported for tests, which pass their own `service`; production uses {@link docChannelDomain}.
  */
 export function createDocChannelGrantCapabilities(
   service?: DocChannelGrants

@@ -26,7 +26,7 @@ import type { WireRequestResult } from '../wire-requests.js';
 import { KIT_CALL_INTERRUPTED, kitCallOnReconnect } from './kit-resend.js';
 
 /** One live connection, as far as a kit call needs it. */
-export interface KitCallChannel {
+interface KitCallChannel {
   /** The computer the connection is from. */
   readonly computerId: string;
   /** The boot its first status named; `null` before one. */

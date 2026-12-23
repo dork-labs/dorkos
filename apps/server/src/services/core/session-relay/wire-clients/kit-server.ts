@@ -59,7 +59,7 @@ import {
 import type { KitRunner, KitRunnerOutcome } from '../../capability-kit/capability-kit.js';
 
 /** How long a finished call's outcome is kept for a repeat. */
-export const KIT_OUTCOME_KEEP_MS = 10 * 60_000;
+const KIT_OUTCOME_KEEP_MS = 10 * 60_000;
 
 /**
  * Names the kit tool a call's MCP name stands for (`compact_my_session` to
@@ -68,7 +68,7 @@ export const KIT_OUTCOME_KEEP_MS = 10 * 60_000;
 export type KitToolIdOf = (toolName: string) => string | undefined;
 
 /** Where this computer keeps one agent placed on it (W11): its folder and its name. */
-export interface KitPlacement {
+interface KitPlacement {
   /** The agent's own folder, under this computer's data folder. */
   readonly homePath: string;
   /** The agent's display name, when its synced copy names one. */

@@ -41,7 +41,7 @@ export interface KitHomeSteps {
  *
  * @param context - The handler context the registry built.
  */
-export function homeExtrasOf(context: CapabilityHandlerContext): KitHomeExtras {
+function homeExtrasOf(context: CapabilityHandlerContext): KitHomeExtras {
   return {
     ...(context.signal ? { signal: context.signal } : {}),
     ...(context.identity
@@ -57,7 +57,7 @@ export function homeExtrasOf(context: CapabilityHandlerContext): KitHomeExtras {
  * @param tool - The kit tool.
  * @param steps - The home's check and filter.
  */
-export function kitHomeCapability(
+function kitHomeCapability(
   tool: KitToolDefinition | KitHomeToolDefinition,
   steps: KitHomeSteps = {}
 ): CapabilityDefinition {

@@ -44,7 +44,7 @@ declare module '../capability-definition.js' {
  *
  * @param context - The handler context the registry built.
  */
-export function callerFactsOf(context: CapabilityHandlerContext): KitCallerFacts {
+function callerFactsOf(context: CapabilityHandlerContext): KitCallerFacts {
   const identity = context.identity && !context.identity.inactive ? context.identity : undefined;
   return {
     ...(identity ? { agentPath: identity.agentPath, agentName: identity.displayName } : {}),
@@ -110,7 +110,7 @@ function runnerOf(deps: CapabilityDeps, fallback?: KitRunner): KitRunner {
  * @param tool - The kit tool.
  * @param fallback - The runner to use when the bag has none (see {@link kitDomain}).
  */
-export function kitCapability(tool: KitToolDefinition, fallback?: KitRunner): CapabilityDefinition {
+function kitCapability(tool: KitToolDefinition, fallback?: KitRunner): CapabilityDefinition {
   const { run: _run, assertDeps: _assertDeps, ...listing } = tool;
   return {
     ...listing,

@@ -96,7 +96,7 @@ export function syncAgentOver(
 }
 
 /** The home gave the call up before its answer arrived. */
-export const KIT_CALL_GIVEN_UP: RelayError = {
+const KIT_CALL_GIVEN_UP: RelayError = {
   status: 499,
   code: 'internal',
   message: 'This call was given up.',

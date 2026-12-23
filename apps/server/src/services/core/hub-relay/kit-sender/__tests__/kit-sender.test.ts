@@ -13,9 +13,12 @@ import type { KitCallAnswer, KitCallRequest } from '@dorkos/shared/wire/kit';
 import { KitServer } from '../../../session-relay/wire-clients/kit-server.js';
 import { HubRelayRegistry } from '../../hub-relay-registry.js';
 import { RELAY_COMPUTER_OFFLINE } from '../../relay-call-errors.js';
-import { KIT_CALL_GIVEN_UP, kitCallOver, type WireRequestPort } from '../../wire-requests.js';
+import { kitCallOver, type WireRequestPort } from '../../wire-requests.js';
 import { KIT_CALL_INTERRUPTED } from '../kit-resend.js';
-import { sendKitCall, type KitCallChannel, type KitSenderDeps } from '../kit-sender.js';
+import { sendKitCall, type KitSenderDeps } from '../kit-sender.js';
+
+/** One live connection, as the sender reads it from its deps. */
+type KitCallChannel = NonNullable<ReturnType<KitSenderDeps['connection']>>;
 
 const COMPUTER = 'box-made-up';
 const BOOT_A = '01KJXYKJYW4N8QGQ5W4GB6YB0A';
@@ -176,7 +179,10 @@ describe('kitCallOver', () => {
     const abort = new AbortController();
     const outcome = kitCallOver(wire, CALL, abort.signal);
     abort.abort();
-    expect(await outcome).toEqual({ ok: false, error: KIT_CALL_GIVEN_UP });
+    expect(await outcome).toEqual({
+      ok: false,
+      error: { status: 499, code: 'internal', message: 'This call was given up.' },
+    });
     expect(sent).toEqual([
       { type: 'request', id: 'r1', request: CALL },
       { type: 'cancel', id: 'r1' },

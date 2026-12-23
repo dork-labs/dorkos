@@ -9,7 +9,7 @@ import { KitCallContextSchema, type KitCallContext } from '@dorkos/shared/comput
 import { defineKitHomeTool, type KitHomeExtras } from '../../capability-kit/capability-kit.js';
 import type { CapabilityDeps } from '../capability-definition.js';
 import type { CapabilityHandlerContext } from '../registry.js';
-import { kitHomeCapability } from '../kit/kit-home-capabilities.js';
+import { kitHomeDomain } from '../kit/kit-home-capabilities.js';
 
 describe('a home-only kit tool', () => {
   it('reads the signal and the named agent as home extras, never on the kit context', async () => {
@@ -30,7 +30,7 @@ describe('a home-only kit tool', () => {
       },
     });
     const signal = new AbortController().signal;
-    const capability = kitHomeCapability(tool);
+    const capability = kitHomeDomain('kithome', [tool]).capabilities[0]!;
     const deps = { logger: { debug() {}, info() {}, warn() {}, error() {} } } as CapabilityDeps;
     const context = {
       sessionId: 's-1',

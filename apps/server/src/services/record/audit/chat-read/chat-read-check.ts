@@ -19,7 +19,7 @@ import { readableSessionIds } from '../session-visibility.js';
  * @param context - Who is calling.
  * @param sessionIds - The chats to ask about.
  */
-export function chatsCallerReads(
+function chatsCallerReads(
   context: CapabilityHandlerContext,
   sessionIds: readonly string[]
 ): ReadonlySet<string> {

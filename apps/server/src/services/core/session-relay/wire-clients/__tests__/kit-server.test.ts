@@ -21,7 +21,10 @@ import {
 } from '@dorkos/shared/wire/kit';
 import { HubFeatureLink } from '../hub-features.js';
 import type { KitCallContext, KitRunner } from '../../../capability-kit/capability-kit.js';
-import { KIT_OUTCOME_KEEP_MS, KitServer, type KitPlacementOf } from '../kit-server.js';
+import { KitServer, type KitPlacementOf } from '../kit-server.js';
+
+/** The kit server's default keep for a finished or cancelled call: ten minutes. */
+const KIT_OUTCOME_KEEP_MS = 10 * 60_000;
 
 const CALL: KitCallRequest = {
   op: 'kit.call',

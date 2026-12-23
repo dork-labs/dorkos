@@ -54,7 +54,7 @@ import {
 import { KitServer } from '../../../services/core/session-relay/wire-clients/kit-server.js';
 import {
   sendKitCall,
-  type KitCallChannel,
+  type KitSenderDeps,
 } from '../../../services/core/hub-relay/kit-sender/kit-sender.js';
 import { RELAY_COMPUTER_OFFLINE } from '../../../services/core/hub-relay/relay-call-errors.js';
 import { AGENT_COMPUTER_MAX_TOOL_OUTPUT_BYTES } from '@dorkos/shared/session-relay-agent-computer';
@@ -64,6 +64,9 @@ import { coreAgentToolsDomain } from '../../../services/core/operator/agent-tool
 import { chatCountKitTool } from '../../../services/session/running-chats/chat-count-kit-tool.js';
 import { createCoreToolReach } from '../../agent-tool-reach/core-tool-reach.js';
 import { isKitTool } from '../../steps/capability-wiring/kit-wiring.js';
+
+/** One live connection, as the kit sender reads it from its deps. */
+type KitCallChannel = NonNullable<ReturnType<KitSenderDeps['connection']>>;
 
 const OWNER = 'acct_made_up_owner';
 const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';

@@ -167,7 +167,11 @@ const instructionsDomain = kitDomain(
   [agentInstructionsKitTool],
   instructionsRunner
 );
-/** The diff review: kit tools run on the home only, after its chat check (ruling 3a). */
+/**
+ * The diff review: kit tools run on the home only, after its chat check (ruling 3a).
+ *
+ * @internal Exported for tests, which compose it alone; production composes it here.
+ */
 export const diffDomain = kitHomeDomain('diff', diffKitTools, {
   check: chatReadCheck('DIFF_SESSION_NOT_FOUND'),
 });
@@ -187,10 +191,18 @@ export function createLocalBrowserDomain(service: LocalBrowserService): Capabili
   return kitHomeDomain('local_browser', createLocalBrowserKitTools(service));
 }
 
-/** The browser seat's tools: home-only kit tools, out of `kit.call` until W15. */
+/**
+ * The browser seat's tools: home-only kit tools, out of `kit.call` until W15.
+ *
+ * @internal Exported for tests, which compose it alone; production composes it here.
+ */
 export const uiDomain = kitHomeDomain('ui', browserSeatKitTools);
 
-/** The workspace reads and the pin: home-only kit tools; the home filters the list's chats. */
+/**
+ * The workspace reads and the pin: home-only kit tools; the home filters the list's chats.
+ *
+ * @internal Exported for tests, which compose it alone; production composes it here.
+ */
 export const workspacesDomain = kitHomeDomain('workspaces', workspaceKitTools, (id) =>
   id === 'workspaces.list'
     ? { filter: workspaceChatsFilter }

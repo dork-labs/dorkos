@@ -9,11 +9,9 @@
 export {
   defineKitTool,
   type KitDeps,
-  type KitRefusalWithPayload,
   type KitRunner,
   type KitRunnerOutcome,
   type KitToolDefinition,
-  type KitToolResult,
 } from './kit-tool.js';
 export { KitImageResult, KitToolError } from './kit-results.js';
 export {
@@ -22,4 +20,4 @@ export {
   type KitHomeToolDefinition,
 } from './kit-home-tool.js';
 export { createInProcessKitRunner } from './in-process-runner.js';
-export type { KitCallContext, KitCallerFacts, KitOutcome } from '@dorkos/shared/computer-kit';
+export type { KitCallContext } from '@dorkos/shared/computer-kit';

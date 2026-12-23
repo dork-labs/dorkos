@@ -110,7 +110,7 @@ export function defineKitTool<In extends z.ZodType, Out extends z.ZodType>(
  * JSON text, whole. Only the wire's edge (the kit server) cuts it to the
  * wire's bound and drops the payload.
  */
-export type KitRefusalWithPayload = Extract<KitOutcome, { ok: false }> & {
+type KitRefusalWithPayload = Extract<KitOutcome, { ok: false }> & {
   /** What the handler threw with `KitToolError`, untouched. */
   readonly payload: unknown;
 };

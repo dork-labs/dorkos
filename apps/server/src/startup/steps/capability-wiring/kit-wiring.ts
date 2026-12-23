@@ -26,7 +26,7 @@ import { chatInventoryOf } from './chat-inventory.js';
  * (the diff review, the workspace reads, the browser seat) are not here: they
  * never leave the home.
  */
-export const COMPUTER_KIT_TOOLS = [
+const COMPUTER_KIT_TOOLS = [
   compactionKitTool,
   agentInstructionsKitTool,
   chatCountKitTool,
