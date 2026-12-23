@@ -29,9 +29,10 @@ function declaresEvent(record: ExtensionRecord, service: string, eventType: stri
 }
 
 /**
- * Whether the mini app `extensionId` may receive `eventType` from `service`:
- * it is installed, declares that event type for that service, and its copy may
- * hold a grant by today's rule ({@link originOf}).
+ * Why the mini app `extensionId` may not receive `eventType` from `service`, or
+ * `null` when it may: it is installed (else `uninstalled`), declares that event
+ * type for that service (else `type_undeclared`), and its copy may hold a grant
+ * by today's rule, {@link originOf} (else `copy_changed`).
  *
  * @param records - The installed extension copies.
  * @param approvals - `config.extensions`, or its approval fields.
@@ -39,16 +40,17 @@ function declaresEvent(record: ExtensionRecord, service: string, eventType: stri
  * @param service - The connection's service id.
  * @param eventType - The event type of the subscription.
  */
-export function mayReceiveConnectionEvent(
+export function whyNotReceiveConnectionEvent(
   records: readonly ExtensionRecord[],
   approvals: ExtensionApprovals,
   extensionId: string,
   service: string,
   eventType: string
-): boolean {
+): 'uninstalled' | 'type_undeclared' | 'copy_changed' | null {
   const record = records.find((candidate) => candidate.id === extensionId);
-  if (!record || !declaresEvent(record, service, eventType)) return false;
-  return originOf(record, approvals).origin !== null;
+  if (!record) return 'uninstalled';
+  if (!declaresEvent(record, service, eventType)) return 'type_undeclared';
+  return originOf(record, approvals).origin === null ? 'copy_changed' : null;
 }
 
 /**

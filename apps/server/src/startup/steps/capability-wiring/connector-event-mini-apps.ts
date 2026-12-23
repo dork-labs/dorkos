@@ -12,8 +12,12 @@ import type { AppEventDelivery } from '../../../services/connectors/events/app-d
 import { configManager } from '../../../services/core/config-manager.js';
 import {
   holdsLiveReadGrant,
-  mayReceiveConnectionEvent,
+  whyNotReceiveConnectionEvent,
 } from '../../../services/extensions/connections/connection-event-receivers.js';
+import { createAppEventRoutesPort } from '../../../services/connectors/events/app-routes.js';
+import { setAppRouteAudit } from '../../../services/connectors/events/app-route-audit.js';
+import { setAppEventRoutes } from '../../../services/extensions/removal/app-event-routes-port.js';
+import { recordAudit } from '../../../services/record/audit/audit-trail.js';
 import { extensionConnectionEvents } from '../../../services/extensions/connections/extension-connection-events.js';
 import { DORKBOT_AGENT_NAME } from '../../../services/mesh/ensure-dorkbot.js';
 import type { ServerRefs } from '../../server-refs.js';
@@ -28,13 +32,13 @@ export function connectorEventMiniApps(refs: ServerRefs, dorkHome: string): Conn
   const dorkBotFolder = path.join(dorkHome, 'agents', DORKBOT_AGENT_NAME);
   return {
     mayReceive: (extensionId, service, eventType) =>
-      mayReceiveConnectionEvent(
+      whyNotReceiveConnectionEvent(
         refs.extensionManager?.listRecords() ?? [],
         configManager.get('extensions'),
         extensionId,
         service,
         eventType
-      ),
+      ) === null,
     nameOf: (extensionId) => refs.extensionManager?.get(extensionId)?.manifest.name,
     // Both: the registry's flag comes from the manifest, the folder is DorkOS's own.
     dorkBotId: () => {
@@ -62,14 +66,27 @@ export function connectorEventAppDelivery(
 ): AppEventDelivery {
   return {
     events: extensionConnectionEvents,
-    mayDeliver: (check) =>
-      mayReceiveConnectionEvent(
+    whyRefused: (check) =>
+      whyNotReceiveConnectionEvent(
         refs.extensionManager?.listRecords() ?? [],
         configManager.get('extensions'),
         check.extensionId,
         check.service,
         check.eventType
-      ) && holdsLiveReadGrant(db, check.extensionId, check.connectionId),
+      ) ?? (holdsLiveReadGrant(db, check.extensionId, check.connectionId) ? null : 'grant_removed'),
     stage,
   };
+}
+
+/**
+ * Hand the route table's two outside doors in, once at startup: removal ends a
+ * removed mini app's routed subscriptions through the port, and every route
+ * move is written to the audit trail (§10.3).
+ *
+ * @param db - The machine store.
+ * @param stage - Stage the hosted removal of one revoked managed generation.
+ */
+export function wireAppEventRoutes(db: Db, stage: AppEventDelivery['stage']): void {
+  setAppEventRoutes(createAppEventRoutesPort(db, stage));
+  setAppRouteAudit(recordAudit);
 }

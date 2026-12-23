@@ -17,6 +17,12 @@
 import { randomUUID } from 'node:crypto';
 import type { Db } from '@dorkos/db';
 import { ConnectorSubscriptionError } from './subscription-store.js';
+import {
+  auditRouteCreated,
+  auditRouteEnded,
+  routeFactsOf,
+  type AppRouteEndReason,
+} from './app-route-audit.js';
 
 /** One subscription a review selected, as {@link ConnectorEventAppRoutes.claim} reads it. */
 interface RoutedSelection {
@@ -108,6 +114,8 @@ export class ConnectorEventAppRoutes {
       if (current === extensionId) continue;
       if (current !== undefined) throw new ConnectorSubscriptionError('destination_unavailable');
       insert.run(item.selection.subscriptionId, extensionId, now);
+      const facts = routeFactsOf(this.db, item.selection.subscriptionId);
+      if (facts) auditRouteCreated(facts);
     }
   }
 
@@ -119,7 +127,7 @@ export class ConnectorEventAppRoutes {
    * @returns What was revoked, so the caller can tell the hosted side about managed ones.
    */
   endFor(extensionId: string, now: string): EndedAppSubscription[] {
-    return this.end('r.extension_id = ?', extensionId, now, 'event_app_removed');
+    return this.end('r.extension_id = ?', [extensionId], now, 'event_app_removed', 'uninstalled');
   }
 
   /**
@@ -127,34 +135,79 @@ export class ConnectorEventAppRoutes {
    * copy changed, its declaration dropped the event, or its read grant went):
    * revoked at a new generation, its waiting rows expired, the route row kept.
    *
+   * @param reason - Why, for the audit record.
    * @returns What was revoked: empty when it was already revoked.
    */
-  endSubscription(subscriptionId: string, now: string): EndedAppSubscription[] {
-    return this.end('r.subscription_id = ?', subscriptionId, now, 'event_app_lapsed');
+  endSubscription(
+    subscriptionId: string,
+    now: string,
+    reason: Exclude<AppRouteEndReason, 'approval_lapsed'>
+  ): EndedAppSubscription[] {
+    return this.end('r.subscription_id = ?', [subscriptionId], now, 'event_app_lapsed', reason);
+  }
+
+  /**
+   * End every subscription routed to `extensionId` on `connectionId`, because
+   * the person's approval that covered that account lapsed. Getting approval
+   * again restores nothing; the owner subscribes again.
+   *
+   * @returns What was revoked.
+   */
+  endForLapsedApproval(
+    extensionId: string,
+    connectionId: string,
+    now: string
+  ): EndedAppSubscription[] {
+    return this.end(
+      'r.extension_id = ? AND s.connection_id = ?',
+      [extensionId, connectionId],
+      now,
+      'event_app_lapsed',
+      'approval_lapsed'
+    );
   }
 
   private end(
-    where: 'r.extension_id = ?' | 'r.subscription_id = ?',
-    key: string,
+    where:
+      'r.extension_id = ?' | 'r.subscription_id = ?' | 'r.extension_id = ? AND s.connection_id = ?',
+    keys: string[],
     now: string,
-    failureCode: 'event_app_removed' | 'event_app_lapsed'
+    failureCode: 'event_app_removed' | 'event_app_lapsed',
+    reason: AppRouteEndReason
   ): EndedAppSubscription[] {
     return this.db.transaction(() => {
       const live = this.db.$client
         .prepare(
-          `SELECT s.id, p.mode FROM connector_event_app_routes r
+          `SELECT s.id, p.mode, s.connection_id, s.event_type, r.extension_id
+           FROM connector_event_app_routes r
            JOIN connector_event_subscriptions s ON s.id = r.subscription_id
            JOIN connections c ON c.id = s.connection_id
            JOIN connector_provider_instances p ON p.id = c.provider_instance_id
            WHERE ${where} AND s.revoked_at IS NULL`
         )
-        .all(key) as Array<{ id: string; mode: string }>;
+        .all(...keys) as Array<{
+        id: string;
+        mode: string;
+        connection_id: string;
+        event_type: string;
+        extension_id: string;
+      }>;
       const revoke = this.db.$client.prepare(
         `UPDATE connector_event_subscriptions SET enabled = 0, revoked_at = ?, updated_at = ?,
          scope_version = scope_version + 1 WHERE id = ? AND revoked_at IS NULL RETURNING scope_version`
       );
       const ended = live.flatMap((row) => {
         const done = revoke.get(now, now, row.id) as { scope_version: number } | undefined;
+        if (done)
+          auditRouteEnded(
+            {
+              subscriptionId: row.id,
+              connectionId: row.connection_id,
+              eventType: row.event_type,
+              extensionId: row.extension_id,
+            },
+            reason
+          );
         return done
           ? [
               {
@@ -166,10 +219,11 @@ export class ConnectorEventAppRoutes {
           : [];
       });
       const waiting = `FROM connector_event_inbox WHERE state IN ('received', 'leased')
-        AND subscription_id IN (SELECT r.subscription_id FROM connector_event_app_routes r WHERE ${where})`;
+        AND subscription_id IN (SELECT r.subscription_id FROM connector_event_app_routes r
+        JOIN connector_event_subscriptions s ON s.id = r.subscription_id WHERE ${where})`;
       const rows = this.db.$client
         .prepare(`SELECT id, subscription_id, provider_event_id ${waiting}`)
-        .all(key) as Array<{
+        .all(...keys) as Array<{
         id: string;
         subscription_id: string;
         provider_event_id: string;

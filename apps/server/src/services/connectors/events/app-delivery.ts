@@ -14,6 +14,13 @@ import type { ConnectorEventContent } from '@dorkos/shared/connector-event-schem
 import type { ConnectorEventInboxStore, LeasedConnectorEvent } from '../event-inbox-store.js';
 import type { ExtensionConnectionEvents } from '../../extensions/connections/extension-connection-events.js';
 import type { ActiveEventSubscription } from './subscription-store.js';
+import type { AppRouteEndReason } from './app-route-audit.js';
+
+/**
+ * Why a delivery check refused a routed event. An approval that lapsed is ended
+ * where it lapses; the check sees only what is left (the grant it took).
+ */
+export type DeliveryRefusal = Exclude<AppRouteEndReason, 'approval_lapsed'>;
 
 /** The copy and the event a delivery check reads. */
 interface AppEventCheck {
@@ -32,12 +39,13 @@ export interface AppEventDelivery {
   /** The registry of mini app handlers. */
   events: Pick<ExtensionConnectionEvents, 'deliver'>;
   /**
-   * Whether the mini app's copy as it is now may still receive this event: its
-   * origin may hold a grant, it still declares the event type for the service,
-   * and it still holds a live read grant for the connection. Synchronous, so it
-   * joins the worker's final authority check.
+   * Why the mini app's copy as it is now may no longer receive this event, or
+   * `null` when it may: it is installed, its origin may hold a grant, it still
+   * declares the event type for the service, and it still holds a live read
+   * grant for the connection. Synchronous, so it joins the worker's final
+   * authority check.
    */
-  mayDeliver(check: AppEventCheck): boolean;
+  whyRefused(check: AppEventCheck): DeliveryRefusal | null;
   /** Stage the hosted removal of one revoked managed generation, in the caller's transaction. */
   stage(subscriptionId: string, scopeVersion: number): void;
 }

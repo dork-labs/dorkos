@@ -1,205 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createTestDb } from '@dorkos/test-utils/db';
-import {
-  connections,
-  connectorEventInbox,
-  connectorEventSubscriptions,
-  connectorProviderInstances,
-  eq,
-} from '@dorkos/db';
-import type { ConnectorProvider } from '@dorkos/shared/connector-provider';
-import type { ConnectorEventDefinition } from '@dorkos/shared/connector-event-schemas';
-import type { ConnectorEventCapability } from '@dorkos/shared/connector-events';
-import { ConnectorEventPayloadProtector } from '@dork-labs/connector-providers';
-import { ConnectorSubscriptionStore } from '../subscription-store.js';
-import { ConnectorSubscriptionService } from '../subscription-service.js';
-import { ConnectorEventGrantService } from '../grant-service.js';
-import { ConnectorEventInboxStore } from '../../event-inbox-store.js';
-import { ConnectorEventDeliveryService } from '../delivery-service.js';
-import { ConnectorEventSessionSourceAdapter } from '../session-source-adapter.js';
+import { connectorEventSubscriptions, eq } from '@dorkos/db';
 import { ConnectorEventAppRoutes, createAppEventRoutesPort } from '../app-routes.js';
-import { createExtensionConnectionEvents } from '../../../extensions/connections/extension-connection-events.js';
-
-const BASE = '2026-09-07T12:00:00.000Z';
-const DORKBOT = 'agent-dorkbot';
-const APP = 'pr-lookout';
-const owner = { kind: 'local_install', installationId: 'owner' } as const;
-const definition: ConnectorEventDefinition = {
-  eventType: 'GITHUB_PULL_REQUEST_EVENT',
-  displayName: 'Pull request changed',
-  toolkit: 'github',
-  toolkitVersion: '20260901',
-  definitionHash: `sha256:${'b'.repeat(64)}`,
-  filterSchema: { type: 'object', additionalProperties: false },
-  payloadSchema: { type: 'object' },
-  deliveryMode: 'webhook',
-  expectedCadenceSeconds: null,
-};
-
-async function fixture(route = true) {
-  const db = createTestDb();
-  db.insert(connectorProviderInstances)
-    .values({
-      id: 'provider-one',
-      type: 'test',
-      mode: 'byo',
-      displayName: 'Test',
-      custody: 'self-host',
-      capabilityJson: '{}',
-      status: 'available',
-      ownerKind: owner.kind,
-      ownerId: owner.installationId,
-      executionConfigGeneration: 1,
-      createdAt: BASE,
-      updatedAt: BASE,
-    })
-    .run();
-  db.insert(connections)
-    .values({
-      id: 'account-one',
-      providerInstanceId: 'provider-one',
-      externalAccountRef: 'private-account',
-      toolkit: 'github',
-      label: 'work',
-      status: 'active',
-      createdAt: BASE,
-      updatedAt: BASE,
-    })
-    .run();
-  const subscriptions = new ConnectorSubscriptionStore(db);
-  const discovered = subscriptions.discover(
-    subscriptions.connection(owner, 'account-one'),
-    [definition],
-    BASE
-  )[0];
-  const capability = {
-    reconcileTrigger: async () => ({
-      status: 'found',
-      trigger: {
-        providerTriggerRef: 'trigger',
-        externalAccountRef: 'private-account',
-        enabled: true,
-      },
-    }),
-  } as unknown as ConnectorEventCapability;
-  const policy = { authorize: () => true };
-  const service = new ConnectorSubscriptionService(
-    subscriptions,
-    { resolveProviderInstance: () => ({ events: capability }) as ConnectorProvider },
-    policy,
-    () => BASE
-  );
-  const managed = { ready: () => true, reconcile: async () => true, stage: vi.fn() };
-  const grants = new ConnectorEventGrantService(
-    subscriptions,
-    service,
-    policy,
-    managed,
-    () => BASE
-  );
-  const scope = {
-    connectionId: 'account-one' as never,
-    definitionId: discovered.id,
-    agentId: DORKBOT,
-    destination: { kind: 'agent' as const, id: DORKBOT },
-    filter: {},
-  };
-  const approval = await grants.approve(
-    owner,
-    { reviewId: 'owner-review', scopes: [scope], ...(route && { extensionId: APP }) },
-    new AbortController().signal
-  );
-  expect(approval.state).toBe('ready');
-  const subscriptionId = approval.selections[0]!.subscriptionId;
-  const protector = new ConnectorEventPayloadProtector({
-    activeKeyId: 'key',
-    keys: new Map([['key', new Uint8Array(32).fill(6)]]),
-  });
-  const protection = { resolve: async () => protector };
-  const inbox = new ConnectorEventInboxStore({ db, bootEpoch: 'boot-one' });
-  const enqueue = (eventId: string) => {
-    const at = {
-      providerInstanceId: 'provider-one',
-      subscriptionId,
-      providerEventId: eventId,
-      expiresAt: '2026-09-14T12:00:00.000Z',
-    };
-    return inbox.enqueue({
-      ...at,
-      providerInstanceId: 'provider-one' as never,
-      subscriptionVersion: approval.selections[0]!.scopeVersion,
-      payloadSchemaVersion: 2,
-      payloadProtection: 'encrypted',
-      normalizedPayload: protector.protect(
-        {
-          version: 2,
-          title: 'PR 12 changed',
-          text: 'Checks passed',
-          fields: { 'pull_request.number': 12 },
-        },
-        at
-      ),
-      receivedAt: BASE,
-    }).id;
-  };
-  const sessions = new ConnectorEventSessionSourceAdapter(
-    subscriptions,
-    protection,
-    managed,
-    { resolve: async () => undefined, bind: async () => {}, current: () => false },
-    'boot-one',
-    () => BASE
-  );
-  const prepareTarget = vi.spyOn(sessions, 'prepareTarget');
-  const apps = createExtensionConnectionEvents();
-  const mayDeliver = vi.fn(() => true);
-  let now = BASE;
-  const worker = new ConnectorEventDeliveryService({
-    subscriptions,
-    inbox,
-    protection,
-    managed,
-    sessions,
-    acceptance: {} as never,
-    rooms: {
-      postServiceNotification: () => {
-        throw new Error('Unexpected room');
-      },
-    },
-    channels: {
-      deliver: async () => {
-        throw new Error('Unexpected channel');
-      },
-    },
-    authorize: () => true,
-    apps: { events: apps, mayDeliver, stage: managed.stage },
-    now: () => now,
-  });
-  const state = (id: string) =>
-    db.select().from(connectorEventInbox).where(eq(connectorEventInbox.id, id)).get()!;
-  const later = (ms: number) => {
-    now = new Date(Date.parse(BASE) + ms).toISOString();
-  };
-  return {
-    db,
-    grants,
-    scope,
-    subscriptionId,
-    inbox,
-    sessions,
-    prepareTarget,
-    apps,
-    worker,
-    enqueue,
-    state,
-    later,
-    managed,
-    mayDeliver,
-    subscriptions,
-  };
-}
-
-const signal = () => new AbortController().signal;
+import { APP, BASE, fixture, owner, signal } from './app-routes.fixture.js';
 
 describe('a mini app receives its routed events (§10.3)', () => {
   it('hands the event only to the mini app, with the inbox id as eventId, and marks it delivered', async () => {
@@ -343,10 +145,10 @@ describe('a mini app receives its routed events (§10.3)', () => {
     const f = await fixture();
     const handler = vi.fn();
     f.apps.register(APP, handler);
-    f.mayDeliver.mockReturnValue(false);
+    f.whyRefused.mockReturnValue('copy_changed');
     const id = f.enqueue('event-one');
     await f.worker.recover(signal());
-    expect(f.mayDeliver).toHaveBeenCalledWith({
+    expect(f.whyRefused).toHaveBeenCalledWith({
       extensionId: APP,
       connectionId: 'account-one',
       service: 'github',
@@ -361,7 +163,7 @@ describe('a mini app receives its routed events (§10.3)', () => {
   it('drops a delivery whose copy changed while the handler ran', async () => {
     const f = await fixture();
     f.apps.register(APP, () => {
-      f.mayDeliver.mockReturnValue(false);
+      f.whyRefused.mockReturnValue('copy_changed');
     });
     const id = f.enqueue('event-one');
     await f.worker.recover(signal());

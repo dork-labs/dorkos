@@ -13,7 +13,12 @@ import type { ManagedEventConsentAuthority } from './grant-port.js';
 import type { ConnectorEventSessionSourceAdapter } from './session-source-adapter.js';
 import type { ExtensionConnectionEvents } from '../../extensions/connections/extension-connection-events.js';
 import { ConnectorEventAppRoutes } from './app-routes.js';
-import { AppEventNotDeliveredError, deliverToApp, type AppEventDelivery } from './app-delivery.js';
+import {
+  AppEventNotDeliveredError,
+  deliverToApp,
+  type AppEventDelivery,
+  type DeliveryRefusal,
+} from './app-delivery.js';
 
 /** No mini app receives: a routed event is kept for a later delivery. */
 const NO_APPS: Pick<ExtensionConnectionEvents, 'deliver'> = { deliver: async () => 'no_handler' };
@@ -210,10 +215,11 @@ export class ConnectorEventDeliveryService {
     };
     // The copy as it is now, not just its id (§10.3): checked here and again
     // after the handler resolves, inside the same final authority check.
-    const copyMay = () => !apps || apps.mayDeliver(check);
+    const refusal = () => apps?.whyRefused(check) ?? null;
     const authorize = () =>
-      !signal.aborted && stableStringify(this.current(row)) === expected && copyMay();
-    if (!copyMay()) return this.lapse(row.subscriptionId);
+      !signal.aborted && stableStringify(this.current(row)) === expected && refusal() === null;
+    const refused = refusal();
+    if (refused) return this.lapse(row.subscriptionId, refused);
     if (!authorize()) {
       this.options.inbox.fail(row.id, row.leaseOwner, this.now(), 'event_authority_changed');
       return;
@@ -232,10 +238,10 @@ export class ConnectorEventDeliveryService {
   }
 
   /** A mini app that may no longer receive loses the subscription: revoked locally and on the hosted side. */
-  private lapse(subscriptionId: string): void {
+  private lapse(subscriptionId: string, reason: DeliveryRefusal): void {
     const db = this.options.subscriptions.db;
     db.transaction(() => {
-      for (const ended of this.appRoutes.endSubscription(subscriptionId, this.now()))
+      for (const ended of this.appRoutes.endSubscription(subscriptionId, this.now(), reason))
         if (ended.managed) this.options.apps?.stage(ended.subscriptionId, ended.scopeVersion);
     });
   }
