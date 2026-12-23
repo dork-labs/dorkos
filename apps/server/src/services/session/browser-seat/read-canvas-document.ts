@@ -25,6 +25,9 @@ import {
  */
 const INNER = 'canvas.read_session_document';
 
+/** The tool an unnamed read is marked as: the one the agent called. */
+const OUTER_TOOL = 'ui.read_canvas_document';
+
 /**
  * Where an answer's words came from, under the registry's read-mark symbol
  * (`core/capabilities/dorkos-tool-reads.ts`, fewer-asks §6). The inner read
@@ -112,7 +115,10 @@ export async function readSessionCanvasDocument(
       error: 'There is nothing on your canvas with that id. Call get_ui_state to see what is open.',
     });
   }
-  return marked(await answerFor(read, context.cwd), read.readMark);
+  // A read that names no source is not clean: it marks as a DorkOS tool's read does.
+  const source =
+    read.readMark === undefined ? { kind: 'dorkos-tool', tool: OUTER_TOOL } : read.readMark;
+  return marked(await answerFor(read, context.cwd), source);
 }
 
 /**
