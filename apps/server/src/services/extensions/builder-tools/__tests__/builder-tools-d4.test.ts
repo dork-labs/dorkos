@@ -42,10 +42,8 @@ import type { AgentIdentity } from '../../../core/agent-identity/index.js';
 import { noteRoomTurnWords } from '../../../core/turn-power/outside-words.js';
 import { createBuilderToolReach } from '../../../../startup/agent-tool-reach/builder-tool-reach.js';
 import { EXTENSION_API_REFERENCE } from '../extension-api-reference.js';
-import {
-  EXTENSION_BUILDER_TOOL_NAMES,
-  extensionBuilderToolsDomain,
-} from '../builder-tool-capabilities.js';
+import { EXTENSION_BUILDER_TOOL_NAMES } from '../../../core/tool-names/tool-names.js';
+import { extensionBuilderToolsDomain } from '../builder-tool-capabilities.js';
 
 /** The hand table's rows, as they stood before C9b (the hand table, gone since C9b), and the presets. */
 const HAND_ROWS = {
