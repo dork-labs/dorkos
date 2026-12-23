@@ -31,6 +31,7 @@ function remoteWith(placedOn: string | null, here = false): RemoteStartDeps {
     bindings: { bind: () => true },
     bindRuntime: () => undefined,
     runtimeTypeOf: () => 'claude-code',
+    homeOnComputer: () => '/computer/agents/agent-1',
     stateOf: () => ({ present: false, agreed: [], bootId: null, outboxFull: false }),
     faceFor: () => {
       throw new Error('not reached');

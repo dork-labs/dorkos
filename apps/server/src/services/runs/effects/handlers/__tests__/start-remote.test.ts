@@ -94,10 +94,12 @@ function requestFor(runId: string, sessionId: string): TurnStartRequest {
 /** A face that answers each start in turn, or throws. */
 function faceAnswering(...answers: (RemoteStartOutcome | Error)[]) {
   const sent: string[] = [];
+  const requests: TurnStartRequest[] = [];
   const released: string[] = [];
   const face = {
     async start(start: { request: TurnStartRequest }) {
       sent.push(start.request.runId);
+      requests.push(start.request);
       const next = answers.shift();
       if (!next) throw new Error('No answer was set up');
       if (next instanceof Error) throw next;
@@ -105,7 +107,7 @@ function faceAnswering(...answers: (RemoteStartOutcome | Error)[]) {
     },
     release: (runId: string) => released.push(runId),
   } as unknown as RemoteComputerFace;
-  return { face, sent, released };
+  return { face, sent, released, requests };
 }
 
 /** The handler's deps with a computer that is in `state` and answers with `face`. */
@@ -130,6 +132,7 @@ function depsWith(
         if (!runtimes.has(sessionId)) runtimes.set(sessionId, runtime);
       },
       runtimeTypeOf: () => 'claude-code',
+      homeOnComputer: () => '/computer/agents/agent-1',
       stateOf: () => state,
       faceFor: () => face,
       startOf: (_run: unknown, request: TurnStartRequest) => ({
@@ -176,7 +179,7 @@ describe('remoteHandTo', () => {
       const { face, sent } = faceAnswering();
       const request = queuedRun();
       const answer = await remoteHandTo(depsWith(face, state).deps, EFFECT, CTX, request);
-      expect(answer).toMatchObject({ kind: 'wait' });
+      expect(answer).toMatchObject({ kind: 'wait', outcome: { waiting: wait } }); // so its release wakes it
       expect(record.store.get(request.runId)).toMatchObject({ status: 'queued', waitReason: wait });
       expect(sent).toEqual([]);
     }
@@ -296,5 +299,29 @@ describe('the store and face picked by binding, then placement (W15)', () => {
     await remoteHandTo(deps, EFFECT, CTX, request);
     expect(record.store.get(request.runId)?.waitReason).toBe('computer_not_ready');
     expect(bindings.get(request.sessionId)).toBeUndefined();
+  });
+});
+
+describe('paths on the computer (O7)', () => {
+  it('sends the computer’s own home as the cwd, and never a folder of the home', async () => {
+    const { face, requests } = faceAnswering(accepted);
+    const request = {
+      ...queuedRun(),
+      cwd: '/Users/someone/agents/agent-1',
+      additionalDirectories: [{ path: '/Users/someone/shared', access: 'read' as const }],
+    };
+    await remoteHandTo(depsWith(face).deps, EFFECT, CTX, request);
+    expect(requests[0]?.cwd).toBe('/computer/agents/agent-1');
+    expect(requests[0]).not.toHaveProperty('additionalDirectories');
+  });
+
+  it('waits not ready until the computer has answered where the agent lives there', async () => {
+    const { face, sent } = faceAnswering(accepted);
+    const { deps } = depsWith(face);
+    deps.remote!.homeOnComputer = () => null;
+    const request = queuedRun();
+    await remoteHandTo(deps, EFFECT, CTX, request);
+    expect(record.store.get(request.runId)?.waitReason).toBe('computer_not_ready');
+    expect(sent).toEqual([]);
   });
 });

@@ -40,7 +40,8 @@ import type { RemoteQueueSources } from '../../remote-runs/remote-queue-rows.js'
 import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
 import { hostIdOfRef } from '@dorkos/shared/space-computers';
 import type { TurnEffect } from '../effect-store.js';
-import { retryDelayMs, type EffectAnswer, type EffectContext } from '../worker.js';
+import { failuresOf, retryDelayMs, type EffectAnswer, type EffectContext } from '../worker.js';
+import type { WaitReason } from '@dorkos/shared/turn-port';
 import type { StartTurnDeps } from './start-turn.js';
 
 /** What the handler needs to send a run to another computer. */
@@ -54,6 +55,11 @@ export interface RemoteStartDeps extends RemoteQueueSources {
   bindRuntime(sessionId: string, forwardingRuntime: string): void;
   /** The runtime that would run the agent on that computer (its `agents.sync` answer), or `null`. */
   runtimeTypeOf(computerId: string, agentId: string): string | null;
+  /**
+   * The agent's home on that computer, as its `agents.sync` answer named it
+   * (`homePath`), or `null` before it answered. A remote start's `cwd`.
+   */
+  homeOnComputer(computerId: string, agentId: string): string | null;
   /** The computer as the home knows it now. */
   stateOf(computerId: string): RemoteComputerState;
   /** The computer's face. */
@@ -82,13 +88,15 @@ export async function remoteHandTo(
 ): Promise<EffectAnswer | null> {
   const remote = deps.remote;
   if (!remote) return null;
-  const retry = (): EffectAnswer => ({
+  // A wait names its reason on the effect, so its release wakes it at once (§6.4).
+  const retry = (waiting: WaitReason): EffectAnswer => ({
     kind: 'wait',
     retryAt: ctx.now() + retryDelayMs(effect.attempts),
+    outcome: { waiting, failures: failuresOf(effect) },
   });
-  const waitFor = (reason: Parameters<StartTurnDeps['starts']['waiting']>[1]): EffectAnswer => {
+  const waitFor = (reason: WaitReason): EffectAnswer => {
     deps.starts.waiting(request.runId, reason);
-    return retry();
+    return retry(reason);
   };
   const target = remoteTargetOf(remote, request.sessionId, request.agentId);
   if (target.kind === 'here') return null;
@@ -104,10 +112,15 @@ export async function remoteHandTo(
     (request.agentId === undefined
       ? null
       : remote.runtimeTypeOf(placement.computerId, request.agentId));
-  // No runtime there would run the agent: the computer is not ready for it.
-  if (runtimeType === null || (!binding && request.agentId === undefined)) {
-    return waitFor('computer_not_ready');
-  }
+  // Paths are the computer's own, from its sync answer; the home never maps one (§5.2, O7).
+  const cwd =
+    request.agentId === undefined
+      ? null
+      : remote.homeOnComputer(placement.computerId, request.agentId);
+  // No runtime or home there for the agent yet: the computer is not ready for it.
+  if (runtimeType === null || cwd === null) return waitFor('computer_not_ready');
+  const { additionalDirectories: _homeFolders, ...rest } = request;
+  const sent: TurnStartRequest = { ...rest, cwd };
   const run = deps.runs.transaction(() => {
     const now = deps.runs.get(request.runId);
     if (now?.status !== 'queued') return null;
@@ -137,7 +150,7 @@ export async function remoteHandTo(
 
   try {
     const face = remote.faceFor(placement.computerId);
-    const start = remote.startOf(run, request, placement.computerId);
+    const start = remote.startOf(run, sent, placement.computerId);
     let step = remoteHandOverStep(await sendOnce(face, start), false);
     if (step.kind === 'resend') step = remoteHandOverStep(await sendOnce(face, start), true);
     return applyStep(deps, remote, face, run, step, retry);
@@ -166,7 +179,7 @@ function applyStep(
   face: RemoteComputerFace,
   run: TurnRun,
   step: RemoteHandOverStep,
-  retry: () => EffectAnswer
+  retry: (waiting: WaitReason) => EffectAnswer
 ): EffectAnswer {
   if (step.kind === 'await' || step.kind === 'resend') return { kind: 'await' };
   remote.leases.drop(run.id);
@@ -180,5 +193,5 @@ function applyStep(
     if (now?.status !== 'starting') return;
     deps.runs.move(now, 'queued', { ownerEpoch: null, leaseUntil: null, waitReason: step.wait });
   });
-  return retry();
+  return retry(step.wait);
 }

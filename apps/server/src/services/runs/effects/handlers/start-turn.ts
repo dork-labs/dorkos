@@ -155,8 +155,7 @@ async function handOver(
     return { kind: 'wait', retryAt: ctx.now() + retryDelayMs(effect.attempts) };
   // A remote chat's row: nothing pumps it, so this handler hands its oldest over (W15).
   const remoteRow = remoteRowTurn(deps.remote, run);
-  if (remoteRow === 'behind')
-    return { kind: 'wait', retryAt: ctx.now() + retryDelayMs(effect.attempts) };
+  if (remoteRow === 'behind') return waitFor(deps, run, effect, ctx, { wait: 'chat_busy' });
   if (run.queueMessageId !== null && remoteRow !== 'next') {
     // Its words are a queue row: the queue starts it (the pump, adoption, a
     // re-arm), so this effect's work is done rather than awaited forever.

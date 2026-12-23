@@ -85,6 +85,8 @@ import { endLostContact } from '../services/runs/remote-runs/lost-contact.js';
 import { RemoteChatQueue } from '../services/runs/remote-runs/remote-chat-queue.js';
 import { ChatComputerBindings } from '../services/runs/remote-runs/chat-bindings.js';
 import { setRemoteQueueSeat } from '../services/session/remote-queue/remote-queue-seat.js';
+import { RemoteWaitWaker } from '../services/runs/remote-runs/remote-waits.js';
+import type { RemoteComputerState } from '../services/runs/remote-runs/remote-admission.js';
 
 /** How often the home looks for remote runs it lost contact with (well under a lease). */
 const LOST_CONTACT_PASS_MS = 30_000;
@@ -317,6 +319,23 @@ function seatRemoteQueue(db: Db): void {
   });
 }
 
+/**
+ * A computer as the home knows it now: present, the features its live
+ * connection agreed, its boot and whether its outbox is full (W15). The remote
+ * hand-over reads the same.
+ *
+ * @param computerId - The computer's channel id.
+ */
+function remoteComputerStateOf(computerId: string): RemoteComputerState {
+  const report = homeComputers.reports.latest(computerId);
+  return {
+    present: homeComputers.present(computerId),
+    agreed: computerConnection(computerId)?.agreedFeatures ?? [],
+    bootId: report?.bootId ?? null,
+    outboxFull: report?.runs.outboxFull ?? false,
+  };
+}
+
 /** End every remote run whose lease on the home ran out with no contact (W15, `lost-contact.ts`). */
 function endRemoteRunsOutOfContact(): void {
   const record = getRunRecord();
@@ -380,9 +399,12 @@ export async function startSpaceComputers(input: {
   installLaunchFacts(launch);
   const sync = new AgentSync({ ...ports, launch });
   installAgentSync(sync);
+  // A computer that can take runs again wakes the runs that wait on it (§6.4).
+  const waker = new RemoteWaitWaker(() => getRunRecord()?.effects.wakeAllStarts());
   homeComputers.onReport((computerId) => {
     sync.reportApplied(computerId);
     reconcileRemoteRuns(ports.hostOf(computerId), computerId);
+    waker.noteState(computerId, remoteComputerStateOf(computerId));
   });
   setInterval(endRemoteRunsOutOfContact, LOST_CONTACT_PASS_MS).unref();
   seatRemoteQueue(input.db);
