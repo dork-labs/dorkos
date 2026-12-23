@@ -73,6 +73,7 @@ import { programNamesOf } from '../auth/programs/program-store.js';
 import { workGraphDomain } from '../../work-graph/work-graph-capabilities.js';
 import { heartbeatDomain } from '../../heartbeats/heartbeat-capabilities.js';
 import { runsDomain } from '../../runs/run-capabilities.js';
+import { wakesDomain } from '../../runs/wakes/wake-capabilities.js';
 import { runtimeMoveDomain } from '../runtime-doors/runtime-move-capabilities.js';
 import { spaceComputersDomain } from '../../space-computers/space-computer-capabilities.js';
 import { taskViewDomain } from '../../tasks/view/task-view-capabilities.js';
@@ -82,6 +83,7 @@ import { relaySettingsAgentToolsDomain } from '../../relay/agent-tools/relay-set
 import { relayTraceAgentToolsDomain } from '../../relay/agent-tools/trace-capabilities.js';
 import { relaySetupReadDomain } from '../../relay/setup-reads/relay-setup-read-capabilities.js';
 import { claimFeedDomain } from '../../relay/claim-feed/claim-feed-capabilities.js';
+import { RELAY_BUS_DOMAINS } from '../../relay/bus-doors/relay-bus-capabilities.js';
 import { meshAgentToolsDomain } from '../../mesh/agent-tools/mesh-agent-capabilities.js';
 import { extensionBuilderToolsDomain } from '../../extensions/builder-tools/builder-tool-capabilities.js';
 import { relayMessageAgentToolsDomain } from '../../relay/agent-tools/relay-message-capabilities.js';
@@ -146,7 +148,7 @@ import { mcpConfigDomain } from '../runtime-doors/mcp-config-capability.js';
 import { shapeListDomain } from '../../shapes/shape-list-capability.js';
 import { sessionRelayDomain } from '../session-relay-doors/session-relay-capabilities.js';
 import { createLanAccessReadDomain } from '../lan-access/lan-access-capabilities.js';
-import { createRemoteAccessReadDomain } from '../remote/reads/remote-access-report-capability.js';
+import { createRemoteAccessDomain } from '../remote/reads/remote-access-report-capability.js';
 
 /**
  * The chat family with a person's "Stop all background work" beside
@@ -301,6 +303,9 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.relaySetupReadDeps) domains.push(relaySetupReadDomain);
   // The claim feed on `/api/relay/unclaimed-chats`, where its hand routes were (DOR-4978).
   if (deps.claimFeedDeps) domains.push(claimFeedDomain);
+  // Relay's message and connection doors, on every server: while Relay or its chat-connection
+  // manager is off, each path's precheck answers the `/api` 404 first (DOR-4978).
+  domains.push(...RELAY_BUS_DOMAINS);
   if (deps.roomDeps) domains.push(roomsDomain);
   if (deps.sessionCompactionDeps) domains.push(sessionDomain);
   if (deps.chatMessageDeps) domains.push(chatDomainWithStops);
@@ -349,7 +354,7 @@ export function composeDorkOsCapabilityRegistry(
   // Unconditional too: a chat's runs are read from the run record every server
   // keeps, and before startup wires it the read says DorkOS is still starting.
   // A person continues a started chat on another runtime (ADR 261130-135004).
-  domains.push(runsDomain, runtimeMoveDomain);
+  domains.push(runsDomain, wakesDomain, runtimeMoveDomain);
   // Unconditional too: the computer record's doors say DorkOS is still starting until boot
   // installs the store (spec `space-computer-contract` §8, W5).
   domains.push(spaceComputersDomain);
@@ -393,7 +398,7 @@ export function composeDorkOsCapabilityRegistry(
   // Where network access stands, on every server as the hand route was (DOR-4978).
   domains.push(createLanAccessReadDomain(readLanAccessStatus));
   // Where remote access stands, on every server as the hand route was (DOR-4978).
-  domains.push(createRemoteAccessReadDomain(readRemoteAccessReport));
+  domains.push(createRemoteAccessDomain(readRemoteAccessReport));
   // A person stops a chat or a task, reads its queue, a window's reads and report (starting until
   // the session routes wire them), where a chat out of usage could continue, the DorkOS account's
   // reads and doors, and DorkBot's welcome, on every server as the hand routes were (DOR-4978).
@@ -511,6 +516,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     sessionRelayDomain,
     relaySetupReadDomain,
     claimFeedDomain,
+    ...RELAY_BUS_DOMAINS,
     roomsDomain,
     sessionDomain,
     chatDomainWithStops,
@@ -542,6 +548,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     permissionViewsDomain,
     heartbeatDomain,
     runsDomain,
+    wakesDomain,
     runtimeMoveDomain,
     spaceComputersDomain,
     taskViewDomain,
@@ -551,7 +558,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     projectsDomain,
     teamDomain,
     createLanAccessReadDomain(readLanAccessStatus),
-    createRemoteAccessReadDomain(readRemoteAccessReport),
+    createRemoteAccessDomain(readRemoteAccessReport),
     turnControlDomain,
     chatWindowDomain,
     continueOptionsDomain,

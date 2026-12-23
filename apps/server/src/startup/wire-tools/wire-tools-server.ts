@@ -33,7 +33,9 @@
  *
  * Every refusal is an `ok: false` answer, never a frame refusal, so none counts
  * toward closing the connection (security K4). A list that is not bound to a
- * run of this computer answers no tools.
+ * run of this computer answers no tools. A call bound to no run of this computer is recorded
+ * with the computer named and the run rule's reason (G10, G15), for the owner only, at most
+ * ten rows a minute per computer and one row counting the rest (`refusal-limit.ts`).
  *
  * Live turn facts: only `unattended: true` is read, and only to make a call
  * stricter (it never waits); `mode` and `holdsConnection` are carried and never
@@ -92,11 +94,14 @@ import {
   type ServerToolsPort,
   type WireCaller,
 } from '../../services/tools-port/index.js';
+import { auditTrail, recordAudit } from '../../services/record/audit/audit-trail.js';
 import { logger } from '../../lib/logger.js';
 import { backgroundCalls } from '../agent-tool-reach/background-call-reads.js';
 import { registryToolSource } from '../agent-tool-reach/registry-tool-source.js';
+import { relayOwnerActor } from '../../services/core/session-relay/live-deps.js';
 import { endHeldCall } from './held-call-ending.js';
 import { runInToolCallScope } from '../../services/record/audit/index.js';
+import { createRefusalLimiter } from './refusal-limit.js';
 
 /** What the server reads, live, at each call. */
 export interface WireToolsWiring {
@@ -111,6 +116,8 @@ export interface WireToolsWiring {
     ApprovalService,
     'awaitDecision' | 'getPending' | 'claimVerdictDelivery' | 'releaseVerdictDelivery'
   >;
+  /** The clock, in milliseconds; the wall clock by default. */
+  readonly now?: () => number;
 }
 
 /** The computer a call came on, as the channel proved it. */
@@ -145,6 +152,42 @@ function toolsVersionOf(tools: readonly ToolsPortTool[]): string {
 }
 
 /**
+ * One audit row for a call the run rule bound to no run of this computer (G10, G15): named
+ * with the computer, as every row a wire call writes is, and as DorkOS, since nothing about
+ * the agent the call names was read; only the owner reads it, as the home's other relay rows
+ * from a computer. The reason is the run rule's own words; the computer hears only
+ * `not_your_run`. Without a call, it is the row for the refusals a window did not record.
+ */
+function recordRefusedBinding(hostId: string, call: WireToolsCall | undefined, why: string): void {
+  const system = auditTrail()?.accounts.system();
+  const tool = call?.op === 'tools.call' ? call.tool : undefined;
+  const sessionId = call ? { sessionId: call.sessionId } : {};
+  recordAudit({
+    ...(system ? { actor: system } : {}),
+    source: { surface: 'relay', via: 'computer', hostId, ...sessionId },
+    action: 'hub.relay.tools.refused',
+    operation: 'execute',
+    outcome: 'refused',
+    target: tool ? { type: 'tool', id: tool } : null,
+    error: 'not_your_run',
+    reason: why,
+    summary: !call
+      ? why
+      : tool
+        ? `Refused ${tool} from another computer: ${why}`
+        : `Refused a tools list from another computer: ${why}`,
+    visibility: 'participants',
+    participants: [relayOwnerActor().accountId],
+  });
+}
+
+/** The reason on the row for refusals past the limit. */
+function suppressedReason(count: number): string {
+  const calls = count === 1 ? '1 more refused call' : `${count} more refused calls`;
+  return `${calls} from this computer in one minute ${count === 1 ? 'was' : 'were'} not recorded one by one`;
+}
+
+/**
  * Build the server the channel hands tools calls to.
  *
  * @param wiring - The machine store, and the registry and Mesh, read live.
@@ -153,6 +196,8 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
   const computers = wireComputerReads(wiring.db);
   const receipts = createToolCallReceipts(wiring.db);
   const ports = new WeakMap<CapabilityRegistry, ServerToolsPort>();
+  const now = wiring.now ?? Date.now;
+  const refusals = createRefusalLimiter(now);
   const reads: RunReads = {
     runOfBinding: () => undefined,
     liveRunOf: (chatId) => getRunRecord()?.store.liveRunOf(chatId),
@@ -338,11 +383,18 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
     const registry = wiring.registry();
     const proof = proofOf(computer);
     if (!registry || !proof) return refused;
-    // Bound first: nothing about the agent is read, and nothing is written, for a call that is
-    // not this computer's boot's run of an agent placed here.
+    // Bound first: nothing about the agent is read, and only the refusal's own row is written
+    // (at most ten a minute per computer), for a call that is not this computer's boot's run of
+    // an agent placed here.
     const named = { proof, agentId: call.agentId, sessionId: call.sessionId };
-    const bound = await runOfWireCall(reads, contextOf(call), named, Date.now());
-    if ('refused' in bound) return refused;
+    const bound = await runOfWireCall(reads, contextOf(call), named, now());
+    if ('refused' in bound) {
+      const take = refusals.take(computer.hostId);
+      for (const passed of take.summaries)
+        recordRefusedBinding(passed.hostId, undefined, suppressedReason(passed.suppressed));
+      if (take.record) recordRefusedBinding(computer.hostId, call, bound.refused);
+      return refused;
+    }
     const run: BoundRun = {
       id: bound.run.id,
       sessionId: bound.run.sessionId,

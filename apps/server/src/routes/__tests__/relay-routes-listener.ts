@@ -1,9 +1,9 @@
 /**
  * The Relay routes on the real `/api` chain, for a test that hands them its
  * own fakes: mounted at `/api/relay` with the signed webhook's raw-bytes body
- * rule, as `http/hono-api.ts` mounts them, and, with a chat-connection manager,
- * the setup reads, connection removal and the chat route writes the capability
- * mount serves beside them (DOR-4978).
+ * rule, as `http/hono-api.ts` mounts them, with Relay's message and connection
+ * doors, and, with a chat-connection manager, the setup reads, connection removal
+ * and the chat route writes the capability mount serves beside them (DOR-4978).
  */
 import type { RequestListener } from 'node:http';
 import {
@@ -21,6 +21,10 @@ import {
 } from '../../startup/steps/capability-wiring/route-door-deps.js';
 import { chatRouteAgentCard } from '../relay-binding-agent-card.js';
 import { relayMessageAgentToolsDomain } from '../../services/relay/agent-tools/relay-message-capabilities.js';
+import { RELAY_BUS_DOMAINS } from '../../services/relay/bus-doors/relay-bus-capabilities.js';
+import { relayBusDepsFrom } from '../../services/relay/bus-doors/relay-bus-deps.js';
+import { relayLabelSources } from '../../startup/steps/capability-wiring/relay-label-sources.js';
+import { noopLogger } from '@dorkos/shared/logger';
 
 /**
  * A Node request listener serving the Relay routes behind the `/api` chain.
@@ -35,8 +39,11 @@ export function relayRoutesListener(
   options: Pick<HonoGroupListenerOptions, 'before'> = {}
 ): RequestListener {
   const { adapterManager, activity } = deps;
+  // Relay's message and connection doors, as boot composes them from the same deps (DOR-4978).
+  const busDeps = { logger: noopLogger, ...relayBusDepsFrom(deps, relayLabelSources()) };
   return honoGroupListener(
     [
+      ...RELAY_BUS_DOMAINS.map((domain) => capabilityGroup(domain, busDeps)),
       ...(adapterManager
         ? [
             capabilityGroup(

@@ -19,7 +19,7 @@ import { childEnvironment } from '../shared/runtime-environment-config.js';
 import { setAccountProbeBinaryResolver } from './accounts/account-probe.js';
 import path from 'path';
 import { renameSession as sdkRenameSession, query } from '@anthropic-ai/claude-agent-sdk';
-import type { McpServerConfig, Query } from '@anthropic-ai/claude-agent-sdk';
+import type { Query } from '@anthropic-ai/claude-agent-sdk';
 import type { McpServerEntry } from '@dorkos/shared/transport';
 import type {
   StreamEvent,
@@ -85,7 +85,7 @@ import {
   resolveLaunchAccountRoot,
   accountIdForRoot,
 } from './claude-config-dir.js';
-import { isCreditsClaudeRoot } from './credits-root.js';
+import { coldSdkTurn } from './sessions/slot-wait/cold-turn-slots.js';
 import {
   endSessionsWhere,
   stopCreditsSessions,
@@ -111,7 +111,6 @@ import type { SessionAttachmentStore } from '../../session/attachments/index.js'
 import { SessionPumpRegistry } from './sessions/session-pump-registry.js';
 import { CommandRegistryService } from './tooling/command-registry.js';
 import { commandsKeyFor, commandsWithHome, knownCommands } from './tooling/home-skills-folder.js';
-import { executeSdkQuery } from './messaging/message-sender.js';
 import type { McpServerFactory, MessageSenderOpts } from './messaging/message-sender-shared.js';
 import { PersistentDispatch } from './sessions/persistent-dispatch.js';
 import { BackgroundWorkLedger } from './messaging/background-work-ledger.js';
@@ -124,7 +123,7 @@ import type { LaunchAccountResolution } from '../../core/usage/account-eligibili
 import { accountUnlessHeld, checkClaudeLaunchAccount } from './launch-account-check.js';
 import { getOrCreateProjector, streamGenerationOf } from '../../session/index.js';
 import { peekLiveProjector } from './live-projector.js';
-import type { SessionCapacity } from '@dorkos/shared/running-chats';
+import type { ProcessCapacity } from '@dorkos/shared/running-chats';
 import { reportClaudeMcpAuthFailures } from './tooling/mcp-auth-report.js';
 import type { McpAuthEvidencePort } from '../../mesh/mcp-revocation.js';
 
@@ -507,7 +506,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
   }
 
   /** @inheritdoc */
-  getSessionCapacity: () => SessionCapacity = this.sessionStore.getCapacity.bind(this.sessionStore);
+  getProcessCapacity: () => ProcessCapacity = this.sessionStore.getCapacity.bind(this.sessionStore);
 
   /** @inheritdoc */
   async forkSession(
@@ -702,7 +701,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
             opts: senderOpts,
             ...(opts !== undefined ? { messageOpts: opts } : {}),
           })
-        : executeSdkQuery(sessionId, content, session, senderOpts, opts);
+        : coldSdkTurn(this.pumps, sessionId, content, session, senderOpts, opts);
 
       for await (const raw of stream) {
         observedEvent = true;

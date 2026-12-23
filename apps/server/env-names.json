@@ -789,6 +789,12 @@
       "description": "What this server is: a person's own computer, a DorkOS in the cloud, or an agent computer."
     },
     {
+      "name": "DORKOS_SESSION_ID",
+      "secret": false,
+      "required": false,
+      "description": "Set by DorkOS in an agent's shell: the chat its turn runs in. Settings changes made there are the agent's."
+    },
+    {
       "name": "DORKOS_SKIP_INSTANCE_LOCK",
       "secret": false,
       "required": false,

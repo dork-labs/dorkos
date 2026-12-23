@@ -25,7 +25,10 @@ let gatePathEntries = #"""
 ^apps/server/src/services/core/(auth|person-gate|turn-power|capabilities|agent-defaults|session-relay|approvals|permissions|operator|config|lan-access|remote|hub|hub-relay|cloud|safe-defaults|secret-file-scan|sign-in-landing|server-role|session-relay-doors|runtime-doors)/
 ^apps/server/src/services/core/mcp-tool-gate\.ts$
 ^apps/server/src/services/core/(protected-paths|untrusted-text)/
-^apps/server/src/services/core/runtime-seam/(session-location-store|person-draft-settings)\.ts$
+^apps/server/src/services/core/runtime-seam/(session-location-store|person-draft-settings|session-birth-write|bind-session-write|recovery-birth-source|fresh-dm-birth)\.ts$
+^apps/server/src/services/runtimes/claude-code/messaging/launch/required-launch\.ts$
+^packages/shared/src/turn-start-(hooks|carries)\.ts$
+^apps/server/src/__tests__/setup/space-sources\.ts$
 ^apps/server/src/services/runtimes/claude-code/(folder-secrets|folder-settings|secret-files|shell-guard)/
 ^apps/server/src/services/runtimes/claude-code/audit-tool-hooks\.ts$
 ^apps/server/src/services/runtimes/(codex/policy|shared/policy|shared/tools)/
@@ -156,6 +159,7 @@ let gatePathEntries = #"""
 ^apps/server/src/startup/relay-adapters\.ts$
 ^apps/server/src/services/runtimes/(claude-code/(tool-gate/|turn-permission\.ts$|messaging/(interactive-handlers|launch-resolver|permission-mode-guard|turn-context/tasks-tools-context)\.ts$|mcp-tools/(index|session-turn-facts|tool-exposure|helper-calls)\.ts$)|shared/(permission-tool-filter|approval-verdict-block)\.ts$|opencode/messaging/approvals\.ts$|doe/approvals\.ts$)
 ^apps/server/src/services/(spaces|identity|computers|memory|marketplace|marketplace-mcp|terminal|core-extensions|mcp-apps)/
+^apps/server/src/core-extensions/
 ^apps/server/src/services/space-computers/
 ^apps/server/src/services/tools-port/
 ^apps/server/src/services/runtimes/connector-mcp/

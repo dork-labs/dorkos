@@ -882,6 +882,16 @@ for (const [match, miss] of [
     'apps/server/src/services/conversations/chat-messages/chat-message-service.ts',
     'apps/server/src/services/session/chat-messages/chat-message-service.ts',
   ],
+  // The mini apps that ship with DorkOS and run as core, with no approval card; PR Watcher
+  // and Linear Loop hold a person's connection (DOR-5172).
+  [
+    'apps/server/src/core-extensions/pr-watcher/server.ts',
+    'apps/server/src/core-extension/pr-watcher/server.ts',
+  ],
+  [
+    'apps/server/src/core-extensions/linear-issues/server.ts',
+    'apps/client/src/core-extensions/linear-issues/server.ts',
+  ],
 ]) {
   test(`${match} is on the main list only`, () => {
     assert.ok(existsSync(resolve(root, match)), `${match} no longer exists`);

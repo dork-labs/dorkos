@@ -12,11 +12,9 @@
  * | Presents `X-DorkOS-Agent`, resolved           | that agent                     | agent-token  | `http` (`mcp` on `/mcp`) |
  * | Presents `X-DorkOS-Agent`, not resolved       | `unidentified`                 | agent-token  | same    |
  * | A per-user API key                            | that program (`program`)       | api-key      | same    |
- * | The seeded legacy MCP key                     | `external`, "Legacy MCP key"   | api-key      | same    |
  * | A browser session cookie                      | that account                   | cookie       | `app`   |
  * | The per-install local token on `/mcp`         | `external`, "Local MCP token"  | mcp-local    | `mcp`   |
  * | `MCP_API_KEY` on `/mcp` or A2A                | `external`, "MCP override key" | none         | `mcp`   |
- * | The legacy key still in the config            | `external`, "Legacy MCP key"   | none         | `mcp`   |
  * | Nothing (login off)                           | the owner                      | none         | `app`   |
  *
  * **On an agent computer no request is ever the owner or a person** (DOR-2940):
@@ -121,10 +119,8 @@ function resolveRequestActor(
     if (!keyId) return { actor: trail.accounts.unidentified('Unidentified caller') };
     return {
       // A key is the program it names, never its owner (spec `send-to-an-agent`
-      // §8.4); the seeded legacy MCP key is a peer.
-      actor: user.legacyMcpKey
-        ? trail.accounts.peer('legacy-key')
-        : trail.accounts.program(user.userId, keyId),
+      // §8.4).
+      actor: trail.accounts.program(user.userId, keyId),
       credential: credentialRef('api-key', keyId),
     };
   }

@@ -53,6 +53,8 @@ export function conformanceRestDeps(): Pick<
   | 'auditDeps'
   | 'agentPauseDeps'
   | 'relaySetupReadDeps'
+  | 'relayBusDeps'
+  | 'relayConnectionDoorDeps'
   | 'programClaimDeps'
   | 'shapeListDeps'
 > {
@@ -75,6 +77,21 @@ export function conformanceRestDeps(): Pick<
         getMeshCore: () => undefined,
         getBridgeLifecycle: () => undefined,
       },
+    },
+    // Relay's message and connection doors (DOR-4978): an empty bus, no traces kept.
+    relayBusDeps: {
+      relayCore: {
+        listMessages: () => ({ messages: [] }),
+        getMessageDetail: () => null,
+        listEndpoints: () => [],
+        registerEndpoint: async (subject: string) =>
+          ({ subject, hash: subject, maildirPath: '/nonexistent', registeredAt: '' }) as never,
+        getDeadLetters: async () => [],
+        getMetrics: () => ({ totalMessages: 0, byStatus: {}, bySubject: [] }),
+      },
+    },
+    relayConnectionDoorDeps: {
+      adapterManager: { reload: async () => undefined, disable: async () => undefined },
     },
     // `/api/program-claims` (DOR-5463): no call here is a program, so the program bar refuses each.
     programClaimDeps: { service: {} as never },
@@ -313,6 +330,13 @@ export function conformanceSampleInputs(
     // A room and a delivery nothing knows: each diagnostic read answers empty (DOR-4978).
     'debug.room_bindings': { roomId: 'conformance-room' },
     'debug.relay_trace': { traceId: 'conformance-trace' },
+    // Relay's message and connection doors (DOR-4978): nothing has these ids, no traces kept.
+    'relay.get_message': { messageId: 'conformance-message' },
+    'relay.get_message_trace': { messageId: 'conformance-message' },
+    'relay.add_mailbox': { subject: 'conformance.mailbox' },
+    'relay.turn_off_connection': { id: 'conformance-connection' },
+    'relay.list_connection_events': { id: 'conformance-connection' },
+    'relay.list_connection_chats': { id: 'conformance-connection' },
     // One agent's reads and a persona move on `/api/agents/*` (DOR-4978). The person-only
     // ones refuse the anonymous call before they run; the permission reads answer that
     // DorkOS is still starting (no reader set).
@@ -465,6 +489,8 @@ export function conformanceSampleInputs(
     // A chat id is required, so `{}` would be a ZodError. With no run record
     // wired here, the handler answers its own `NOT_READY` refusal.
     'runs.chat_runs': { id: '00000000-0000-4000-8000-0000000c0a55' },
+    // A watch id is required. With no run record wired here, it answers its own `NOT_READY`.
+    'wakes.cancel': { registrationId: '01JZZZZZZZZZZZZZZZZZZZZZZZ' },
     // A computer's id is required. With no records installed here, each answers its own
     // `NOT_READY`; the rename refuses the caller first (W5).
     'space-computers.get': { hostId: '01JZZZZZZZZZZZZZZZZZZZZZZZ' },

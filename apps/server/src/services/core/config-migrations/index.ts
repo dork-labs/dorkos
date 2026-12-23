@@ -80,6 +80,7 @@ import {
   seedTelemetryChannelNotice,
 } from './v0-90-onward.js';
 import {
+  dropLegacyMcpKey,
   seedOutsideText,
   seedTelemetryDestinations,
   seedTrustedSources,
@@ -1274,4 +1275,8 @@ export const CONFIG_MIGRATIONS = {
   // has, so conf's merge never adds them. A value already there is kept. See
   // `seedOutsideText`.
   '0.160.0': seedOutsideText,
+  // Opens 0.161.0. Removes the stored `mcp.apiKey`, the shared MCP key from
+  // before sign-in, which nothing reads any more (DOR-5614). See
+  // `dropLegacyMcpKey`.
+  '0.161.0': dropLegacyMcpKey,
 } as const;

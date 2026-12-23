@@ -45,7 +45,7 @@ import { initAgentIdentityService } from './services/core/agent-identity/index.j
 import { wireProcessTokenPort } from './startup/steps/work-graph.js';
 import { composeDorkOsCapabilityRegistry } from './services/core/self-description/dorkos-registry.js';
 import { runtimeRegistry } from './services/core/runtime-registry.js';
-import { setContinuationHoldDb } from './services/core/turn-power/continuation-hold.js';
+import { setChatTurnRecordDb } from './services/core/turn-power/chat-row/chat-turn-record.js';
 import { setOutsideWordsDb } from './services/core/turn-power/outside-words.js';
 import {
   createChatRiseFacts,
@@ -155,7 +155,7 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
   // stream reads who may hear about a session from the space side, as in `start()`.
   wireChatRekey(db);
   wireSessionListSpaceView();
-  setContinuationHoldDb(db);
+  setChatTurnRecordDb(db);
   // Whether each chat's latest turn read outside words, so a restart cannot clear it (DOR-4148).
   setOutsideWordsDb(db);
   // Whether each chat may follow its agent's level up at a turn's start (DOR-3175).
