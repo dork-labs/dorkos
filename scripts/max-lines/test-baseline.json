@@ -102,7 +102,7 @@
     "apps/server/src/routes/__tests__/approvals.test.ts": 718,
     "apps/server/src/routes/__tests__/browser-viewers-session.test.ts": 756,
     "apps/server/src/routes/__tests__/canvas-doc-route-controls.test.ts": 736,
-    "apps/server/src/routes/__tests__/capability-http.test.ts": 688,
+    "apps/server/src/routes/__tests__/capability-http.test.ts": 687,
     "apps/server/src/routes/__tests__/cloud-communities.test.ts": 968,
     "apps/server/src/routes/__tests__/cloud-owner-bar.test.ts": 569,
     "apps/server/src/routes/__tests__/community-connections.test.ts": 1091,

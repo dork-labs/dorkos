@@ -138,13 +138,7 @@ import {
   UpdateRoomRequestSchema,
 } from '@dorkos/shared/room-schemas';
 import { ROOM_EXPORT_CONTENT_TYPE, RoomExportLineSchema } from '@dorkos/shared/room-export-schemas';
-import {
-  RoomBranchStatusSchema as SharedRoomBranchStatusSchema,
-  RoomMainStatusSchema as SharedRoomMainStatusSchema,
-  RoomMergeResultSchema as SharedRoomMergeResultSchema,
-  RoomRepoStatusSchema as SharedRoomRepoStatusSchema,
-  RoomStrayChangeSchema as SharedRoomStrayChangeSchema,
-} from '@dorkos/shared/room-repo';
+import { RoomMergeResultSchema as SharedRoomMergeResultSchema } from '@dorkos/shared/room-repo';
 import {
   RoomCanvasDiffReviewSchema,
   RoomCanvasDiffWriteRequestSchema,
@@ -3981,94 +3975,19 @@ registry.registerPath({
 });
 
 /**
- * One agent's branch, and what the room's files hold, as
- * `GET /api/rooms/{id}/repo/status` reports them.
+ * What a completed merge answers.
  *
- * **Derived from `@dorkos/shared/room-repo` rather than restated here**, which
- * is the same thing this file does for the room-files responses above. The
- * hand-rolled copies these replace had already drifted: `authorId` has been in
- * the response since DOR-1598 and was documented nowhere, so a client author
- * reading the spec could not join a branch row to a member. A duplicate schema
- * cannot be kept honest by anything, and this one was not.
- *
- * **Rebuilt from `.shape` rather than annotated in place**, and that is not
- * style. `.openapi()` is a method this package teaches `zod`, and the shared
- * schemas reach the server through `packages/shared/dist` — which vitest loads
- * as an external module with its own `zod` instance, so the prototype this file
- * patched is not the one those objects have. Calling `.openapi()` on an
- * imported schema threw `not a function` under the test runner while passing
- * under the export script, which is the worst version of an order dependency.
- * Re-wrapping the SHAPE keeps the anti-drift property whole — a field added in
- * shared still flows through — while the annotated object is one this module
- * made.
- *
- * `branches` is re-wrapped around the NAMED branch schema so the generated
- * document keeps its `$ref` rather than inlining the row nine times.
- */
-const RoomBranchStatusSchema = z
-  .object(SharedRoomBranchStatusSchema.shape)
-  .openapi('RoomBranchStatus');
-
-/**
- * One uncommitted change in a room's own copy, and the warning it belongs to —
- * derived from the shared schemas exactly as the branch row above is, and for
- * the reasons its doc gives.
- *
- * `strays` is re-wrapped around the NAMED change schema so the document keeps
- * its `$ref` instead of inlining the row.
- */
-const RoomStrayChangeSchema = z
-  .object(SharedRoomStrayChangeSchema.shape)
-  .openapi('RoomStrayChange');
-
-/** What the room's own copy looks like on disk — the dirty-main warning. */
-const RoomMainStatusSchema = z
-  .object({
-    ...SharedRoomMainStatusSchema.shape,
-    strays: z.array(RoomStrayChangeSchema),
-  })
-  .openapi('RoomMainStatus');
-
-/**
- * What a completed merge answers — derived from the shared schema exactly as
- * the rows above are, and for the reasons their doc gives.
+ * **Derived from `@dorkos/shared/room-repo` rather than restated here**, so a
+ * field added in shared flows through. **Rebuilt from `.shape` rather than
+ * annotated in place**: `.openapi()` is a method this package teaches `zod`,
+ * and the shared schemas reach the server through `packages/shared/dist`,
+ * which vitest loads with its own `zod` instance, so calling `.openapi()` on
+ * an imported schema throws there. Re-wrapping the shape keeps the anti-drift
+ * property whole while the annotated object is one this module made.
  */
 const RoomMergeResultSchema = z
   .object(SharedRoomMergeResultSchema.shape)
   .openapi('RoomMergeResult');
-
-/** What `GET /api/rooms/{id}/repo/status` answers. */
-const RoomRepoStatusSchema = z
-  .object({
-    ...SharedRoomRepoStatusSchema.shape,
-    branches: z.array(RoomBranchStatusSchema),
-    // Re-wrapped for the same reason `branches` is: the shared shape carries
-    // the dirty-main warning, and naming it here keeps a `$ref` in the document
-    // rather than a second inline copy of the same object.
-    main: RoomMainStatusSchema,
-  })
-  .openapi('RoomRepoStatus');
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/rooms/{id}/repo/status',
-  tags: ['Rooms'],
-  summary: 'What a room’s files hold, and who has work that is not merged',
-  description:
-    'Where the room’s own copy is, and for every agent in the room, how far its working copy has run ahead of the room and how far behind, whether it has changes nobody committed, and whether any of that adds up to work the room has not got. Membership-gated exactly like reading the room’s history: a caller who is not on the roster gets the same 404 an unknown room gets, because a room id is not a capability — and seeing a room is not being in it, so the install’s owner is not exempt. It reports working-copy SLUGS and display names, never the directory an agent lives in. It reads only, and it does not queue behind a merge, so the answer may be one merge out of date — which is what a status always is.',
-  request: { params: RoomIdParams },
-  responses: {
-    200: {
-      description: 'The main tip, one row per agent branch, and the size against the caps',
-      content: { 'application/json': { schema: RoomRepoStatusSchema } },
-    },
-    401: roomAgentUnverified,
-    404: roomNotFound,
-    409: problemResponse(
-      'The room has no files (`conflict`), or room files are switched off on this install (`room_repos_disabled`)'
-    ),
-  },
-});
 
 registry.registerPath({
   method: 'post',

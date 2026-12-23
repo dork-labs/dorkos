@@ -235,7 +235,7 @@ export function createRoomMethods(baseUrl: string) {
 
     /** Where the room's files stand, and who is holding work it has not got. */
     async readRoomRepoStatus(id: string): Promise<RoomRepoStatus> {
-      return (await api.call('rooms.getRepoStatus', { path: { id } })) as RoomRepoStatus;
+      return (await api.call('rooms.repo_status', { path: { id } })) as RoomRepoStatus;
     },
 
     /**

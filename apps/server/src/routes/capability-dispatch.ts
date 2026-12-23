@@ -27,6 +27,7 @@
  * | The input failed the capability's schema | `400` problem, `invalid_request` |
  * | The capability refused (`CapabilityToolError`) | problem, {@link toolRefusalProblem} |
  * | The caller's room author refused when the handler read it (`context.roomAuthor`) | the room routes' own problem, whatever the handler did next |
+ * | The room routes' caller refused (`http.roomCaller`), or its handler threw what no row above answers | the room routes' own problem |
  * | Unknown id | `404` problem, `unknown_capability` |
  * | A stopped extension's tool, or the server still starting | `503` problem, `temporarily_unavailable` |
  * | Anything else | `500` problem, `internal_error` |
@@ -110,6 +111,8 @@ import {
 } from './capability-person-bars.js';
 import { callerOfRequest } from './capability-caller.js';
 import { roomAuthorPassFor, roomAuthorRefusal } from './room-author-pass.js';
+import { roomCallerFor } from './room-caller-pass.js';
+import { roomErrorResponse } from './room-route.js';
 import { callerBindingPassFor } from '../services/core/capabilities/context/caller-binding.js';
 import { sessionAccountFacts } from '../services/core/member-checks/member-directory.js';
 
@@ -408,6 +411,9 @@ async function invokeAs(
       : undefined;
   // A verified agent's binding, beside the caller (amendment 16): only on its own REST path.
   const bindingPass = call.rest === true ? callerBindingPassFor(facts, callerPass) : undefined;
+  // The room routes' own caller (`http.roomCaller`): their resolver, before the handler.
+  const room = roomCallerFor(capability?.surfaces.http, facts);
+  if (room && 'refusal' in room) return roomErrorResponse(c, room.refusal, id);
   const active =
     confirmed === undefined && FOLLOWS_CLIENT.has(id) ? requestAbortSignal(c) : undefined;
   try {
@@ -418,6 +424,7 @@ async function invokeAs(
       ...sessionAccountFacts(user),
       ...(callerPass ? { callerPass } : {}),
       ...(authorPass ? { roomAuthorPass: authorPass } : {}),
+      ...(room ? { roomCallerPass: room.pass } : {}),
       ...(bindingPass ? { callerBindingPass: bindingPass } : {}),
       ...(approvalToken ? { approvalToken } : {}),
       ...(person ? { person } : {}),
@@ -471,6 +478,8 @@ async function invokeAs(
         named ? problemBody(named.code, named) : toolRefusalProblem(err.payload)
       );
     }
+    // A room refusal, or any other fault, answers as the room routes answer it (`roomRoute`).
+    if (room) return roomErrorResponse(c, err, id, room.viewer);
     logger.error('[capabilities] invoke failed', { id, err });
     return problem(c, 'internal_error', { detail: CAPABILITY_FAILED });
   } finally {

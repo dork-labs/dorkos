@@ -13,6 +13,7 @@ import { assertStepUpHold } from './step-up-hold.js';
 import { assertGateActionId } from './gate-action.js';
 import { assertRequires } from './requires.js';
 import { assertExperiment } from './experiment-gate.js';
+import { assertRoomCaller } from './room-caller.js';
 
 /**
  * The only capabilities that may declare `cancelWindow`, the 60-second hold
@@ -168,7 +169,8 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> 
  * @throws When it declares `cancelWindow`, a `network` mode or `confirmFirst`
  *   without being listed for it, a caller bar it may not ({@link assertCallerBar}), a confirm-first bar other than its listed one, `person-held` or `confirmFirst` on a
  *   capability any agent may call, or `handler-rules` with an MCP surface or the account-owner hold;
- *   or an `http.stepUp` hold it may not declare ({@link assertStepUpHold}).
+ *   or an `http.stepUp` hold it may not declare ({@link assertStepUpHold}), or the room routes'
+ *   caller where it may not ({@link assertRoomCaller}).
  */
 export function assertNarrowDeclarations(
   capability: Pick<
@@ -181,10 +183,12 @@ export function assertNarrowDeclarations(
     | 'surfaces'
     | 'gateActionId'
     | 'requires'
+    | 'roomAuthorAccess'
   >
 ): void {
   const { id } = capability;
   assertCallerBar(capability);
+  assertRoomCaller(capability);
   assertStepUpHold(capability);
   assertGateActionId(capability);
   assertRequires(capability);

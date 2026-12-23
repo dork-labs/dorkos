@@ -84,10 +84,16 @@ export const reseatCapabilities = [
         method: 'get',
         path: '/api/rooms/{id}/members/{authorId}/reseat-options',
         params: { id: 'roomId', authorId: 'agentId' },
+        roomCaller: true,
       },
     },
     invoke: (deps, input, context) => {
       const rooms = requireRoomDeps(deps);
+      // The HTTP doors: the room routes' caller and their refusals, and no turn to read a mark
+      // from, as the hand route asked (the mount answers what it throws).
+      if (context.roomCaller) {
+        return rooms.reseatOptions(input.roomId, input.agentId, context.roomCaller.viewer());
+      }
       let viewer: RoomViewer | undefined;
       return answeringAsync(
         () => {
