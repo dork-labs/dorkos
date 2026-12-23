@@ -187,7 +187,10 @@ check 'an in-flight refusal reads nothing' 0 "$(cut_with 'TAG 0.142.0' IN_VERSIO
 go inputs-pin CUT 0.141.0 "$P"
 check 'p the gate refuses: refused' 1 "$rc"
 contains 'and gives the gate'"'"'s reason' 'release-gate.sh does not ship the commit p names: the gate refuses 0123456789ab: not green in the merge queue' "$out"
-check 'the gate was asked about p itself' "gate facts 0.141.0 $P" "$(grep '^gate facts' "$LOG")"
+check 'the gate was asked about p itself, with the version the cut makes (the next minor), never 0.141.0' \
+  "gate facts 0.142.0 $P" "$(grep '^gate facts' "$LOG")"
+IN_VERSION=0.150.0 go inputs-pin CUT 0.141.0 "$P"
+check "with the dispatch's version, the gate is asked with that version" "gate facts 0.150.0 $P" "$(grep '^gate facts' "$LOG")"
 SHIP=$P go inputs-pin CUT 0.141.0 "$P"
 check 'p the gate ships: P <p>' "0 P $P" "$rc $out"
 SHIP=$P go inputs-pin "RESUME 0.142.0 $Q" 0.141.0 "$P"
