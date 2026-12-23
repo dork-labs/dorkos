@@ -96,6 +96,15 @@ describe('serverCapabilities.connections', () => {
     expect(parsed.serverCapabilities?.connections?.[0]?.events).toEqual(withEvents.events);
   });
 
+  // Purpose: event types exist only inside one declared service; listed anywhere else they grant nothing.
+  it('keeps event types only under a declared service', () => {
+    const parsed = ExtensionManifestSchema.parse(
+      manifestWith({ runtime: 'subprocess', connections: [LINEAR], events: ['push'] })
+    );
+    expect(parsed.serverCapabilities).not.toHaveProperty('events');
+    expect(parsed.serverCapabilities?.connections?.[0]).not.toHaveProperty('events');
+  });
+
   it('refuses an event type listed twice, an empty or too-long list, and bad slugs', () => {
     expect(
       messagesOf(
