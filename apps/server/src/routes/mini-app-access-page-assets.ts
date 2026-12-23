@@ -23,6 +23,12 @@ const COINS_ICON =
 /** The "Spends money" pill beside one paid read: muted, never warning-toned. */
 const PAID_MARKER = `<span class="paid-marker">${COINS_ICON}Spends money</span>`;
 
+/**
+ * The line for a copy a person approved by its exact files, an agent-built
+ * one say: this yes covers this build only (spec `one-wake-and-watchers` §10.5).
+ */
+const PER_BUILD_LINE = 'Approve this version. A rebuilt version asks again.';
+
 /** Escape text for an HTML text node or a quoted attribute. */
 function escapeHtml(value: string): string {
   return value
@@ -114,6 +120,7 @@ export function decidePage(request: MiniAppAccessRequest, token: string): string
     `<h1 tabindex="-1">Let ${name} read ${app}?</h1>
 ${origin ? `<p class="quiet" data-testid="mini-app-origin">${origin}</p>` : ''}
 <p>It could only read. It never sees your password or sign-in.</p>
+${request.perBuild ? `<p class="quiet" data-testid="mini-app-per-build">${PER_BUILD_LINE}</p>` : ''}
 ${paid ? `<p class="paid" data-testid="mini-app-spends-money">${COINS_ICON}<span>Spends money. Its reads run only under your monthly limit, set in Connections.</span></p>` : ''}
 <section aria-labelledby="reads">
 <h2 id="reads">What it could read</h2>

@@ -87,6 +87,24 @@ function liveFilesDigestOf(record: ExtensionRecord): string | undefined {
 }
 
 /**
+ * Whether a person approved other files of this copy than the ones it runs
+ * now (spec `one-wake-and-watchers` §10.5): an agent rebuilt it, say. Words
+ * only: {@link originOf} alone decides what the copy may hold.
+ *
+ * @param record - The extension copy.
+ * @param approvals - `config.extensions`, or its approval fields.
+ */
+function changedSincePersonApproval(
+  record: ExtensionRecord,
+  approvals: ExtensionApprovals
+): boolean {
+  if (record.devLink || record.origin === 'core') return false;
+  const approved = approvals.approvedSources?.[record.id]?.personApprovedDigest;
+  const live = liveFilesDigestOf(record);
+  return approved !== undefined && live !== undefined && approved !== live;
+}
+
+/**
  * The real path of a copy's folder, case and links resolved, or `undefined`
  * when it can't be read.
  *
@@ -124,6 +142,8 @@ export function installOf(
     ...(source ? { originSource: source } : {}),
     liveFilesDigest: liveFilesDigestOf(record),
     version: record.manifest.version,
+    name: record.manifest.name,
+    ...(changedSincePersonApproval(record, approvals) ? { changedSincePersonApproval: true } : {}),
     declarations: record.manifest.serverCapabilities?.connections ?? [],
     isolated,
   };
@@ -251,6 +271,7 @@ export function extensionConnectionsFor(
         origin: null,
         liveFilesDigest: undefined,
         version: record.manifest.version,
+        name: record.manifest.name,
         declarations: [],
         isolated: () => false,
       };
