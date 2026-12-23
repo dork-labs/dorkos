@@ -12,10 +12,12 @@
 import type { Db } from '@dorkos/db';
 import type { ChatWakes } from '@dorkos/shared/wake-schemas';
 import { logger } from '../../../lib/logger.js';
+import type { AppOn } from './beat-items.js';
 import {
   WakeStore,
   type BeatOfChat,
   type DeadlineAnswer,
+  type KeptBeatItem,
   type WakeFireAnswer,
   type WakeFireInput,
   type WakeStoreOptions,
@@ -36,6 +38,28 @@ export interface AnnouncingWakeStoreOptions extends WakeStoreOptions {
   view: (chatKey: string) => ChatWakes;
   /** Puts them on the chat's stream. */
   emit: WakesEmitter;
+  /**
+   * The mini apps, when the server wired them: a beat is never shown the kept
+   * fires of an app that is off or gone, which are dropped instead (Security, O13).
+   */
+  appOf?: (extensionId: string) => { on: boolean } | undefined;
+}
+
+/** The reads a wake store takes from the server's wiring. */
+type WakeStoreReads = Pick<AnnouncingWakeStoreOptions, 'appNameOf' | 'appOf' | 'audit'>;
+
+/**
+ * The reads the server wired, of those a wake store takes: a mini app's name,
+ * whether it is on, and the audit trail. One left unwired stays out.
+ *
+ * @param deps - The run record's handler reads, when it has them.
+ */
+export function wakeStoreReads(deps: WakeStoreReads | undefined): WakeStoreReads {
+  return {
+    ...(deps?.appNameOf ? { appNameOf: deps.appNameOf } : {}),
+    ...(deps?.appOf ? { appOf: deps.appOf } : {}),
+    ...(deps?.audit ? { audit: deps.audit } : {}),
+  };
 }
 
 /** A {@link WakeStore} that announces each chat it changed. */
@@ -43,6 +67,7 @@ export class AnnouncingWakeStore extends WakeStore {
   private readonly due = new Set<string>();
   private readonly view: AnnouncingWakeStoreOptions['view'];
   private readonly emit: WakesEmitter;
+  private readonly appOn: AppOn | undefined;
 
   /**
    * Open the store over the machine store, announcing through `opts.emit`.
@@ -54,6 +79,8 @@ export class AnnouncingWakeStore extends WakeStore {
     super(db, opts);
     this.view = opts.view;
     this.emit = opts.emit;
+    const { appOf } = opts;
+    this.appOn = appOf && ((extensionId) => appOf(extensionId)?.on === true);
   }
 
   /**
@@ -144,6 +171,21 @@ export class AnnouncingWakeStore extends WakeStore {
     // A kept fire leaves the chat's waiting set; a kept one dropped later was never in it.
     if (answer.kept) this.changed(this.chatOfFire(fireId));
     return answer;
+  }
+
+  override keptForBeat(
+    chatKeys: readonly string[],
+    limit: number,
+    appOn: AppOn | undefined = this.appOn
+  ): KeptBeatItem[] {
+    // A kept fire dropped here was never in its chat's waiting set: nothing to announce.
+    return super.keptForBeat(chatKeys, limit, appOn);
+  }
+
+  override refuseFireForBeat(fireId: string, registrationId: string): boolean {
+    const ended = super.refuseFireForBeat(fireId, registrationId);
+    this.changed(this.get(registrationId)?.sessionId);
+    return ended;
   }
 
   override readKeptFire(fireId: string, runId: string): boolean {

@@ -22,6 +22,7 @@ import {
   wakeRegistrations,
   type Db,
 } from '@dorkos/db';
+import type { WakeEndCause } from './wake-types.js';
 
 /** The most kept fires one agent's beat chats may hold; older ones past it are dropped. */
 const KEPT_FOR_BEAT_LIMIT = 20;
@@ -38,11 +39,19 @@ export interface BeatOfChat {
 export interface KeptBeatItem {
   id: string;
   registrationId: string;
+  /** The mini app that holds the fire's watch. */
+  extensionId: string;
   /** The words as the agent reads them, already fenced. */
   content: string;
   fenceNonce: string;
   firedAt: string;
 }
+
+/** Whether a mini app is on; a throw means it could not be read. */
+export type AppOn = (extensionId: string) => boolean;
+
+/** The ends that drop a watch's kept fires with it: a person's Stop, or its app's (Security, O13). */
+const ENDS_THAT_DROP_KEPT: ReadonlySet<WakeEndCause> = new Set(['person', 'app', 'app_removed']);
 
 /** The one audit line for kept fires dropped past the bound. No message words. */
 export interface BeatItemsDroppedLine {
@@ -51,6 +60,16 @@ export interface BeatItemsDroppedLine {
   operation: 'remove';
   outcome: 'ok';
   target: { type: 'agent'; id: string; name: string };
+  summary: string;
+}
+
+/** The audit line for a beat's fire DorkOS could not confirm was the beat's own agent's. No message words. */
+export interface BeatItemRefusedLine {
+  source: { surface: 'system' };
+  action: 'wake.beat_item_refused';
+  operation: 'remove';
+  outcome: 'ok';
+  target: { type: 'wake_registration'; id: string; name: string };
   summary: string;
 }
 
@@ -100,18 +119,27 @@ export function keepFireForBeat(
 
 /**
  * The kept fires of every registration these chats hold, oldest first: what
- * a beat's next tick reads.
+ * a beat's next tick reads. With `appOn`, a fire whose mini app is off or
+ * gone is dropped here, never shown (Security, O13); one whose app can't be
+ * read is left kept and not shown. Inside the caller's transaction.
  *
  * @param db - The machine store.
  * @param chatKeys - The agent's beat chats, by canonical key.
  * @param limit - At most this many.
+ * @param appOn - Whether a mini app is on, when the server wired the mini apps.
  */
-export function keptForBeat(db: Db, chatKeys: readonly string[], limit: number): KeptBeatItem[] {
+export function keptForBeat(
+  db: Db,
+  chatKeys: readonly string[],
+  limit: number,
+  appOn?: AppOn
+): KeptBeatItem[] {
   if (chatKeys.length === 0 || limit <= 0) return [];
-  return db
+  const kept = db
     .select({
       id: wakeFires.id,
       registrationId: wakeFires.registrationId,
+      extensionId: wakeRegistrations.extensionId,
       content: wakeFires.content,
       fenceNonce: wakeFires.fenceNonce,
       firedAt: wakeFires.firedAt,
@@ -122,6 +150,91 @@ export function keptForBeat(db: Db, chatKeys: readonly string[], limit: number):
     .orderBy(asc(wakeFires.id))
     .limit(limit)
     .all();
+  if (!appOn) return kept;
+  const off: string[] = [];
+  const shown = kept.filter((item) => {
+    const on = appIsOn(appOn, item.extensionId);
+    if (on === false) off.push(item.id);
+    return on === true;
+  });
+  if (off.length > 0) {
+    db.update(wakeFires)
+      .set({ outcome: 'dropped' })
+      .where(and(inArray(wakeFires.id, off), eq(wakeFires.outcome, 'kept')))
+      .run();
+  }
+  return shown;
+}
+
+/** Whether a mini app is on, or `undefined` when that can't be read. */
+function appIsOn(appOn: AppOn, extensionId: string): boolean | undefined {
+  try {
+    return appOn(extensionId);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A registration just ended: by a person's Stop, or by its mini app (`app`,
+ * `app_removed`), drop the fires it had kept for a beat. Its ended notice,
+ * written after, is not kept yet, so it still reaches the beat. Inside the
+ * caller's transaction.
+ *
+ * @param db - The machine store.
+ * @param registrationId - The registration.
+ * @param by - What ended it.
+ * @returns How many kept fires were dropped.
+ */
+export function dropKeptOfEndedWatch(db: Db, registrationId: string, by: WakeEndCause): number {
+  if (!ENDS_THAT_DROP_KEPT.has(by)) return 0;
+  return db
+    .update(wakeFires)
+    .set({ outcome: 'dropped' })
+    .where(and(eq(wakeFires.registrationId, registrationId), eq(wakeFires.outcome, 'kept')))
+    .run().changes;
+}
+
+/**
+ * A fire for a beat's chat that DorkOS could not confirm, from the beat
+ * records, was for a watch the beat's own agent asked for (Security, O13): no
+ * asker, another agent, or the beat records could not be read. The fire is
+ * dropped, its watch ended `chat_gone` as a room's chat's is, and one audit
+ * line with no message words says so. Inside the caller's transaction.
+ *
+ * @param db - The machine store.
+ * @param fireId - The fire.
+ * @param registrationId - Its registration.
+ * @param endedAt - When, as ISO 8601.
+ * @param audit - Where the line goes.
+ * @returns Whether the watch ended now.
+ */
+export function refuseFireForBeat(
+  db: Db,
+  fireId: string,
+  registrationId: string,
+  endedAt: string,
+  audit?: (line: BeatItemRefusedLine) => void
+): boolean {
+  db.update(wakeFires)
+    .set({ outcome: 'dropped' })
+    .where(and(eq(wakeFires.id, fireId), isNull(wakeFires.runId), isNull(wakeFires.outcome)))
+    .run();
+  const ended =
+    db
+      .update(wakeRegistrations)
+      .set({ state: 'ended', endedBy: 'chat_gone', endedAt })
+      .where(and(eq(wakeRegistrations.id, registrationId), eq(wakeRegistrations.state, 'active')))
+      .run().changes > 0;
+  audit?.({
+    source: { surface: 'system' },
+    action: 'wake.beat_item_refused',
+    operation: 'remove',
+    outcome: 'ok',
+    target: { type: 'wake_registration', id: registrationId, name: registrationId },
+    summary: `An update for a beat’s chat was dropped${ended ? ' and its watch ended' : ''}: DorkOS could not confirm the beat’s agent asked for it.`,
+  });
+  return ended;
 }
 
 /**

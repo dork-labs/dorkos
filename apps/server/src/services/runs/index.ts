@@ -52,7 +52,7 @@ import { startTurnHandler, type StartTurnDeps } from './effects/handlers/start-t
 import { wakeChatHandler } from './effects/handlers/wake-chat.js';
 import { saveWake, WAKE_SOURCE, wakeWords } from './effects/wakes.js';
 import type { WakeStore } from './wakes/wake-store.js';
-import { AnnouncingWakeStore } from './wakes/wake-announcer.js';
+import { AnnouncingWakeStore, wakeStoreReads } from './wakes/wake-announcer.js';
 import { chatWakesOf, wakeAppsByNonce, wakeViewDeps, type WakeView } from './wakes/wake-view.js';
 import { WAKE_FIRE_SOURCE } from './wakes/wake-fire.js';
 import { wakeFireWords, watchWakeRuns } from './wakes/wake-delivery.js';
@@ -362,8 +362,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     now,
     effects,
     chatLock: (chatKey, fn) => withDispatchMutex(chatKeyOf(chatKey), fn),
-    ...(handlerDeps?.appNameOf ? { appNameOf: handlerDeps.appNameOf } : {}),
-    ...(handlerDeps?.audit ? { audit: handlerDeps.audit } : {}),
+    ...wakeStoreReads(handlerDeps),
     view: (chatKey) => chatWakesOf(db, chatKey, viewDeps),
     emit: emitWakesUpdate,
   });

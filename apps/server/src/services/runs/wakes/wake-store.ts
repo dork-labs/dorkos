@@ -38,9 +38,13 @@ import {
 } from '@dorkos/db';
 import { logger } from '../../../lib/logger.js';
 import {
+  dropKeptOfEndedWatch,
   keepFireForBeat,
   keptForBeat,
   readKeptFire,
+  refuseFireForBeat,
+  type AppOn,
+  type BeatItemRefusedLine,
   type BeatItemsDroppedLine,
   type BeatOfChat,
   type KeptBeatItem,
@@ -109,7 +113,7 @@ export interface WakeStoreOptions {
  *
  * @internal Exported for testing.
  */
-export type WakeAuditLine = WatchEndedAuditLine | BeatItemsDroppedLine;
+export type WakeAuditLine = WatchEndedAuditLine | BeatItemsDroppedLine | BeatItemRefusedLine;
 
 /** The audit line for a watch that ended `chat_gone`. */
 interface WatchEndedAuditLine {
@@ -346,6 +350,8 @@ export class WakeStore {
       .set({ state: to, endedBy: by, endedAt })
       .where(and(eq(wakeRegistrations.id, current.id), eq(wakeRegistrations.state, 'active')))
       .run();
+    // A person's Stop, or its app's, takes the fires it kept for a beat; its ended notice still goes.
+    dropKeptOfEndedWatch(this.db, current.id, by);
     if (line !== undefined && this.effects) {
       const appName = this.appNameFor(current.extensionId);
       writeEndedNotice(
@@ -554,12 +560,29 @@ export class WakeStore {
 
   /**
    * The kept fires these beat chats' watches hold, oldest first (§10.4 gap 4).
+   * With `appOn`, those of a mini app that is off or gone are dropped, not shown.
    *
    * @param chatKeys - An agent's beat chats.
    * @param limit - At most this many.
+   * @param appOn - Whether a mini app is on.
    */
-  keptForBeat(chatKeys: readonly string[], limit: number): KeptBeatItem[] {
-    return keptForBeat(this.db, chatKeys, limit);
+  keptForBeat(chatKeys: readonly string[], limit: number, appOn?: AppOn): KeptBeatItem[] {
+    return this.transaction(() => keptForBeat(this.db, chatKeys, limit, appOn));
+  }
+
+  /**
+   * Drop a fire for a beat's chat that DorkOS could not confirm was the beat's
+   * own agent's watch, end that watch `chat_gone`, and record it (Security, O13).
+   *
+   * @param fireId - The fire.
+   * @param registrationId - Its registration.
+   * @returns Whether the watch ended now.
+   */
+  refuseFireForBeat(fireId: string, registrationId: string): boolean {
+    const endedAt = new Date(this.now()).toISOString();
+    return this.transaction(() =>
+      refuseFireForBeat(this.db, fireId, registrationId, endedAt, this.audit)
+    );
   }
 
   /**

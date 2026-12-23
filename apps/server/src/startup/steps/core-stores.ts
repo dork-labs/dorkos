@@ -296,7 +296,9 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       appNameOf: (extensionId) => refs.extensionManager?.get(extensionId)?.manifest.name,
       // The line in a chat says when a watch's app is off (one-wake §8.4).
       appOf: (extensionId) => {
-        const record = refs.extensionManager?.get(extensionId);
+        // Before mini apps load nothing is known: say so, so a beat keeps their watch items.
+        if (!refs.extensionManager) throw new Error('Mini apps are not loaded yet.');
+        const record = refs.extensionManager.get(extensionId);
         return record && { name: record.manifest.name, on: record.status !== 'disabled' };
       },
       audit: (line) => void recordAudit(line),
