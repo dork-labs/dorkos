@@ -49,6 +49,7 @@
 #      the one pause before a second read of the heads that seem to miss a gate),
 #      RETRY_SEC (default 5, the pause before retrying a failed call once),
 #      BUDGET_SEC (default 100: past it the tick stops with exit 2),
+#      SINCE (the last tick that read GitHub; failed ticks' windows are covered),
 #      NOW (epoch seconds, for fixtures), GH (the gh binary, for fixtures),
 #      MERGEABLE_WAIT (default 3, seconds between re-reads of a PR whose
 #      mergeability GitHub has not worked out yet).
@@ -77,12 +78,22 @@ GATES='["pr-gates","not-held","release-window"]'
 
 [[ "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "gate-start-alarm: bad repository '$REPO'" >&2; exit 2; }
 ago() { jq -nr --argjson now "$NOW" --argjson m "$1" '$now - $m * 60 | todate'; }
-fail_since=$(ago $((WINDOW_MIN + 5)))
-stuck_from=$(ago $((2 * WINDOW_MIN)))
+# SINCE is the UTC time of the last tick that read GitHub, from the wrapper's state.
+# When the ticks after it failed (a timeout, a TLS error, the budget), nothing judged
+# their windows, so every window's start moves back to cover them, up to a day (Dec 23,
+# DorkOS Code). Unset, malformed or recent, it changes nothing.
+missed=0
+if [[ "${SINCE:-}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]; then
+  missed=$(jq -nr --argjson now "$NOW" --arg s "$SINCE" --argjson w "$WINDOW_MIN" \
+    '(($now - ($s | fromdate)) / 60 | floor) - $w | if . < 0 then 0 elif . > 1380 then 1380 else . end') || missed=0
+  [[ "$missed" =~ ^[0-9]{1,4}$ ]] || missed=0
+fi
+fail_since=$(ago $((WINDOW_MIN + 5 + missed)))
+stuck_from=$(ago $((2 * WINDOW_MIN + missed)))
 stuck_to=$(ago "$WINDOW_MIN")
-push_from=$(ago $((WINDOW_MIN + GRACE_MIN)))
+push_from=$(ago $((WINDOW_MIN + GRACE_MIN + missed)))
 push_to=$(ago "$GRACE_MIN")
-prev_from=$(ago $((2 * WINDOW_MIN + GRACE_MIN)))
+prev_from=$(ago $((2 * WINDOW_MIN + GRACE_MIN + missed)))
 cant() { echo "gate-start-alarm: could not $1" >&2; exit 2; }
 
 # One retry of a failed call, after RETRY_SEC (Dec 22: two ticks were lost to a TLS

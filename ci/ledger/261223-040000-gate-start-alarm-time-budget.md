@@ -27,11 +27,16 @@ Now:
 - Every GitHub call is retried once after `RETRY_SEC` (5 s). Output is printed only on success.
 - A PR not updated since the start of the last tick's window is not read, since it has no push in
   either window.
+- `SINCE` (the last tick that read GitHub, kept by the wrapper) moves every window's start back
+  over the ticks that failed since, up to a day. Without it, a tick that failed left its window
+  unjudged for good, a gap in the stateless design that predates this change (DorkOS Code, Dec 23).
+  The `updated_at` skip uses the same widened start, so it never drops a PR the tick judges.
 
-Pinned in `scripts/test-gate-start-alarm.sh` (56 pass): two suspect heads share one 30 s wait and both
+Pinned in `scripts/test-gate-start-alarm.sh` (60 pass): two suspect heads share one 30 s wait and both
 are named; a heal waits for nothing; a clean tick waits for nothing; a wait that would pass the budget
 exits 2 with no `never ran`; budget 0 exits 2 naming where it stopped; a call that fails once is
-retried; one that fails twice exits 2; the `updated_at` skip holds both ways. Live run on Dec 23 with
+retried; one that fails twice exits 2; the `updated_at` skip holds both ways; a head pushed in a
+failed tick's window is named by the next tick given `SINCE`, and not twice when the tick before was good. Live run on Dec 23 with
 14 open PRs: 46 s, exit 3.
 
 Evaluate Dec 30: no tick that week ends with no output, and the ticks' exit-2 lines are TLS-style
