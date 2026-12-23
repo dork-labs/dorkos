@@ -1,11 +1,15 @@
 /**
- * W9 (DOR-5296): a command intent is not a new origin. A `/compact` the turn
- * port starts runs under exactly the lock identity, ceiling and marks a typed
- * message of the same start would: the computer face derives them with one
- * rule for both (`turnTrustOf`), and the space side saves the same tier. The
- * words turn is caught at the launch path; the intent reaches the real
- * dispatcher and the runtime double, whose lock and intent calls say what it
- * ran under.
+ * W9 (DOR-5296): a command intent is not a new origin. Given the same start, a
+ * `/compact` runs under exactly the lock identity, ceiling and marks a typed
+ * message would: the computer face derives them with one rule for both
+ * (`turnTrustOf`), and the space side saves the same tier. The words turn is
+ * caught at the launch path; the intent reaches the real dispatcher and the
+ * runtime double, whose lock and intent calls say what it ran under.
+ *
+ * This proves the computer face only: each pair below shares one start built
+ * here. That the two routes build the same start for the same caller is
+ * `routes/__tests__/session-command-intent-launch.test.ts`, which compares the
+ * starts the real `/messages` and `/command-intents` routes hand over.
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Db } from '@dorkos/db';
@@ -79,6 +83,7 @@ function shapeOf(clientId: string, runId: string): string {
   return clientId.replace(runId, '<run>');
 }
 
+/** Each origin, with a ceiling or marks its start may carry, so the face is seen handing them on. */
 const ORIGINS: [string, TurnOrigin, Partial<StartTurnInput>][] = [
   ['a person at the app', { kind: 'interactive' }, {}],
   ['an agent calling the API', { kind: 'agent-launch' }, { permissionCeiling: 'runtime-default' }],

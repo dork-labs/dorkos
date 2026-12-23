@@ -32,8 +32,8 @@ import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
-import { isPersonTurn } from '../lib/caller-authority.js';
 import { parseSessionId } from '../lib/route-utils.js';
+import { httpLaunchOf } from './session-launcher.js';
 import { httpTurnOrigin } from '../services/session/origin/turn-origin.js';
 import { invalidSessionId, sessionLocked, sessionNotFound } from './session-route-replies.js';
 import { STILL_STARTING, type SessionTurns } from './session-chat-box.js';
@@ -147,13 +147,21 @@ async function commandIntent(
   });
 
   if (turns) {
+    // Who asked decides the trust it runs under, exactly as for a typed message
+    // (`session-chat-box.ts`): the origin, and the ceiling and marks its caller
+    // carries (the network hold, an agent's marks, the Direct chat bound).
+    const launch = httpLaunchOf(honoRequestFacts(c), sessionId);
     const start: StartTurnInput = {
       sessionId,
       cwd,
       commandIntent: { id: intent, ...(instructions !== undefined ? { instructions } : {}) },
-      // Who asked decides the trust it runs under, as for a typed message.
-      origin: httpTurnOrigin(!isPersonTurn(honoRequestFacts(c))),
+      origin: httpTurnOrigin(launch.launcher.kind !== 'person'),
       tier: 'owner',
+      launcher: launch.launcher,
+      ...(launch.permissionCeiling !== undefined
+        ? { permissionCeiling: launch.permissionCeiling }
+        : {}),
+      ...(launch.carriedMarks ? { carriedMarks: launch.carriedMarks } : {}),
     };
     return (
       (await handOverIntent(c, turns, start, runtime, c.req.header('x-client-id') || undefined)) ??
