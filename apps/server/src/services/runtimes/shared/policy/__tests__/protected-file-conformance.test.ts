@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { PROTECTED_PATHS } from '../../../../core/protected-paths/protected-paths.js';
+import {
+  PERSON_ONLY_DATA_PATHS,
+  PROTECTED_PATHS,
+} from '../../../../core/protected-paths/protected-paths.js';
 import {
   isProtectedPath,
   searchTouchesProtectedPath,
@@ -148,6 +151,28 @@ describe.each(adapters)('%s native file protection', (adapter) => {
     const target = path.join(roots.data, file);
     expect(await refused(adapter, target, 'write')).toBe(true);
     expect(await refused(adapter, target, 'write', true)).toBe(true);
+  });
+
+  // The default data folder's copy of each data entry refused at every level, for a launch whose
+  // data folder is somewhere else: derived from the data list, so a missing copy fails here.
+  it.each(PERSON_ONLY_DATA_PATHS.filter((entry) => !entry.belowFull))(
+    'refuses a write of ~/.dork/$path below Full and at Full',
+    async (entry) => {
+      const target = path.join(roots.home, '.dork', entry.path.replaceAll('*', 'sample'));
+      expect(await refused(adapter, target, 'write')).toBe(true);
+      expect(await refused(adapter, target, 'write', true)).toBe(true);
+    }
+  );
+
+  // The same copies, named as their writers name them.
+  it.each([
+    '.dork/permissions/person-set-agent-permissions.json',
+    '.dork/dorkos.db-wal',
+    '.dork/config.json.bak',
+    '.dork/relay/agent-sessions.json',
+    '.dork/relay/.agent-sessions.json.4242.made-up-uuid.tmp',
+  ])('refuses a write of ~/%s at Full', async (file) => {
+    expect(await refused(adapter, path.join(roots.home, file), 'write', true)).toBe(true);
   });
 
   // DOR-3613: an agent that reads the person's DorkOS sign-in, or the agent

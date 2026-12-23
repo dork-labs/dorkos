@@ -236,4 +236,10 @@ describe('Claude Code protected-path adapter', () => {
       expect(HOME_PERSON_ONLY_FULL_RULES).toContain(`${tool}(~/.gnupg/**)`);
     }
   });
+
+  it('refuses a Full launch’s writes to the default data folder’s person-only files', () => {
+    for (const glob of ['permissions/**', 'dork*.db*', 'relay/.agent-sessions.json.*.tmp'])
+      for (const tool of ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
+        expect(HOME_PERSON_ONLY_FULL_RULES).toContain(`${tool}(~/.dork/${glob})`);
+  });
 });

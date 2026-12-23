@@ -121,9 +121,10 @@ export const PERSON_ONLY_DATA_PATHS: readonly ProtectedPath[] = [
  * What in the home folder only a person may change: the desktop app's own data
  * folders ({@link DESKTOP_APP_DATA_FOLDERS}), whose cookie store and page storage
  * an agent could plant a sign-in in or wipe (DOR-4136), and the default data
- * folder's copies of this change's {@link PERSON_ONLY_DATA_PATHS} browser entries,
- * whatever data folder a launch uses. The sign-in stores are refused below Full
- * only; the agent browser's guard config at every level.
+ * folder's copies of the {@link PERSON_ONLY_DATA_PATHS} entries, whatever data
+ * folder a launch uses. Each copy is refused at the level its entry is: the
+ * sign-in stores below Full only, the rest at every level. `.dork/plugins` has no
+ * copy here: {@link PROJECT_PLUGIN_PATHS} refuses it at any depth.
  *
  * `.local/bin/dorkos` is the Terminal command the desktop app installs (DOR-3105).
  * The person runs it as themselves, outside DorkOS, so an agent that could
@@ -155,6 +156,32 @@ export const HOME_PERSON_ONLY_PATHS: readonly ProtectedPath[] = [
     ['.dork/browser-profiles/.binding-key', 'file'],
     ['.local/bin/dorkos', 'file'],
     ['.gnupg', 'folder'],
+  ]),
+  ...group('home', 'write', [
+    ['.dork/permissions', 'folder'],
+    ['.dork/session-relay', 'folder'],
+    ['.dork/agent-computer/synced', 'folder'],
+    ['.dork/hub-signing-key.pem*', 'file'],
+    ['.dork/step-up/page-stamp.key*', 'file'],
+    ['.dork/relay/adapters.json*', 'file'],
+    ['.dork/relay/.adapters.json.*.tmp', 'file'],
+    ['.dork/mcp/global-servers.json*', 'file'],
+    ['.dork/mcp/.global-servers.json.*.tmp', 'file'],
+    ['.dork/better-auth-secret*', 'file'],
+    ['.dork/hub-relay', 'folder'],
+    ['.dork/extension-snapshots', 'folder'],
+    ['.dork/cache/extensions', 'folder'],
+    ['.dork/extension-data/path-trust-seen.json*', 'file'],
+    ['.dork/cache/shell-guard', 'folder'],
+    ['.dork/marketplace', 'folder'],
+    ['.dork/config.json*', 'file'],
+    ['.dork/config-*.json.bak', 'file'],
+    ['.dork/marketplaces.json*', 'file'],
+    ['.dork/dork*.db*', 'file'],
+    ['.dork/relay/bindings.json*', 'file'],
+    ['.dork/relay/.bindings.json.*.tmp', 'file'],
+    ['.dork/relay/agent-sessions.json*', 'file'],
+    ['.dork/relay/.agent-sessions.json.*.tmp', 'file'],
   ]),
   ...belowFull(
     group('home', 'write', [

@@ -131,7 +131,7 @@ const ALL_WRITE_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'] as const;
 /**
  * Write-deny rules for {@link HOME_PERSON_ONLY_PATHS} in the home spelling Claude
  * Code expands itself: the desktop app's data folders and the default data
- * folder's browser sign-ins (DOR-4136). A deny rule holds over any allow rule a
+ * folder's person-only files (DOR-4136). A deny rule holds over any allow rule a
  * person saved, so no "Always allow" opens them. These are a launch's below Full;
  * {@link HOME_PERSON_ONLY_FULL_RULES} are a Full launch's.
  *
