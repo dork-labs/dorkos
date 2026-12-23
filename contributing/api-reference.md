@@ -225,7 +225,7 @@ Relay (`/api/relay/*`: messages, mailboxes, chat connections, chat routes, deliv
   - `temporarily_unavailable` (503): `RELAY_RECEIPT_RESPONSE_UNAVAILABLE` (still with `messageId` and `statusUrl`), `RELAY_RECEIPT_STORAGE_UNAVAILABLE` and the other receipt codes, `EVENTS_UNAVAILABLE`, `service_unavailable`, `agent_requests_unavailable`, `authority_sync_failed`, `managed_sync_unavailable`, `catalog_incomplete`, a chat route store that isn't ready, and a failed connected-apps start (`migration_failed`).
   - `upstream_unavailable` (502): `actions_unavailable`. `internal_error` (500): any other failure, which used to echo the error's message; a non-refusal failure to turn a connection off is now 500 (was 400).
   - `unsupported_media_type` (415), `request_too_large` (413) and `malformed_request` (400): the signed event receiver's `UNSUPPORTED_EVENT_ENCODING`, `EVENT_TOO_LARGE` and `INVALID_EVENT_REQUEST`.
-- **The webhook receiver** (`POST /api/relay/webhooks/:id`) answers every refusal before a verified signature with the one flat `401 invalid_signature`: an unknown or stopped connection, one aimed at an address DorkOS keeps, a request with no content type (it was 400) and a bad signature all look the same. After the signature checks out, a body that isn't JSON is `400 malformed_request` (it was the flat 401), a connection that isn't running or a refused delivery is `503 temporarily_unavailable`, and a failed delivery is `500 internal_error`.
+- **The webhook receiver** (`POST /api/relay/webhooks/:id`) is gone: a webhook only sends now, so that path answers `404 not_found` like any unknown `/api` path (spec `one-wake-and-watchers` §10.6).
 - **Kept as they were:** the `401` `AUTH_REQUIRED` body a delivery-status read or send gets before it is signed in (the same one the login gate sends), the `428` "Confirm it's you" body, and the capability gate's answers on `POST /api/connectors/executions` (moved with the capability doors).
 
 ### Names that changed: your network (DOR-5598)
@@ -1333,7 +1333,7 @@ Create a new adapter instance. Persists to `~/.dork/relay/adapters.json` and sta
   "type": "webhook",
   "id": "github-webhook",
   "config": {
-    "inbound": { "subject": "relay.webhook.github", "secret": "min-16-char-secret" },
+    "subject": "relay.webhook.github",
     "outbound": { "url": "https://example.com/hook", "secret": "min-16-char-secret" }
   },
   "enabled": true

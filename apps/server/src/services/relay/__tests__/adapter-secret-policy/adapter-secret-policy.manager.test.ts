@@ -78,7 +78,7 @@ describe('through AdapterManager', () => {
     await manager.updateConfig(
       'wh',
       {
-        inbound: { subject: 'relay.webhook.wh', secret: 'new-inbound-secret-16' },
+        subject: 'relay.webhook.wh',
         outbound: { url: URL_B, secret: 'new-outbound-secret-16', headers: { 'X-Key': '***' } },
       },
       'person'
@@ -136,7 +136,7 @@ describe("Security's five, against a real adapters.json", () => {
     );
     await expect(
       manager.updateConfig('wh', { outbound: { url: URL_B, secret: '***' } }, 'person')
-    ).rejects.toThrow(/entered again: Inbound Secret, Outbound Secret/);
+    ).rejects.toThrow(/entered again: Outbound Secret\./);
     const saved = JSON.parse(await readFile(file, 'utf8')).adapters.find(
       (a: { id: string }) => a.id === 'wh'
     );
@@ -171,17 +171,13 @@ describe('S1: stored names cannot collide, through AdapterManager', () => {
   it('finishes a move cut short: points at the current entry, never overwrites it', async () => {
     await store.put(legacySecretKeyFor('wh', 'outbound.secret'), 'old-outbound');
     await store.put(secretKeyFor('wh', 'outbound.secret'), 'current-outbound');
-    await store.put(secretKeyFor('wh', 'inbound.secret'), 'current-inbound');
     await boot([
       {
         id: 'wh',
         type: 'webhook',
         enabled: false,
         config: {
-          inbound: {
-            subject: 'relay.webhook.wh',
-            secret: `file:${secretKeyFor('wh', 'inbound.secret')}`,
-          },
+          subject: 'relay.webhook.wh',
           outbound: { url: URL_A, secret: `file:${legacySecretKeyFor('wh', 'outbound.secret')}` },
         },
       },
@@ -196,17 +192,13 @@ describe('S1: stored names cannot collide, through AdapterManager', () => {
 
   it('migrates an existing connection from its old names on load', async () => {
     await store.put(legacySecretKeyFor('wh', 'outbound.secret'), 'old-outbound');
-    await store.put(legacySecretKeyFor('wh', 'inbound.secret'), 'old-inbound');
     await boot([
       {
         id: 'wh',
         type: 'webhook',
         enabled: false,
         config: {
-          inbound: {
-            subject: 'relay.webhook.wh',
-            secret: `file:${legacySecretKeyFor('wh', 'inbound.secret')}`,
-          },
+          subject: 'relay.webhook.wh',
           outbound: { url: URL_A, secret: `file:${legacySecretKeyFor('wh', 'outbound.secret')}` },
         },
       },
