@@ -45,7 +45,8 @@
  * `kit.call` (W13), so a computer that did not agree it is listed none of
  * them (`kit-tools.ts`). A call to one is gated here as any other, and once
  * the gate allows it, its kit call goes back to that computer as `kit.call`
- * (`kit-forwarding.ts`); it never runs on the home.
+ * (`kit-forwarding.ts`); it never runs on the home, and a computer that did
+ * not agree `kit.call` is refused `needs_update` before the gate.
  *
  * @module startup/wire-tools/wire-tools-server
  */
@@ -103,7 +104,7 @@ import { backgroundCalls } from '../agent-tool-reach/background-call-reads.js';
 import { registryToolSource } from '../agent-tool-reach/registry-tool-source.js';
 import { relayOwnerActor } from '../../services/core/session-relay/live-deps.js';
 import { endHeldCall } from './held-call-ending.js';
-import { withoutKitTools, type IsKitTool } from './kit-tools.js';
+import { KIT_CALL_NEEDS_UPDATE, withoutKitTools, type IsKitTool } from './kit-tools.js';
 import { forwardingKitRunner, type SendKitCall } from './kit-forwarding.js';
 import { withKitRunnerFor } from '../../services/core/capabilities/kit/kit-runner-scope.js';
 import { createRefusalLimiter } from './refusal-limit.js';
@@ -372,8 +373,11 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
   ): Promise<ToolsPortOutcome> {
     const run = () => port.call(contextOf(call), caller, call.tool, call.input, signal);
     const send = wiring.sendKitCall;
+    const isKit = wiring.isKitTool?.(call.tool) ?? false;
+    // A kit tool runs only on the computer: without `kit.call`, never on the home.
+    if (isKit && !(send && agreed.includes('kit.call'))) return KIT_CALL_NEEDS_UPDATE;
     const outcome =
-      send && wiring.isKitTool?.(call.tool) && agreed.includes('kit.call')
+      send && isKit
         ? await withKitRunnerFor(
             call.tool,
             forwardingKitRunner(send, { ...call, hostId: caller.proof.hostId }),

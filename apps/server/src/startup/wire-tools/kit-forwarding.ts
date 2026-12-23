@@ -7,6 +7,11 @@
  * drops (`hub-relay/kit-sender/kit-sender.ts`). The tool never runs on the
  * home.
  *
+ * No home path crosses (Security S8): the home's in-process caller facts name
+ * the agent's folder and the chat's folder on the home, and neither is sent.
+ * The wire facts say only whether the home vouches for the agent as live; the
+ * computer reads the agent's folder from its own placement.
+ *
  * @module startup/wire-tools/kit-forwarding
  */
 import { ulid } from 'ulidx';
@@ -52,7 +57,8 @@ export function forwardingKitRunner(send: SendKitCall, call: ForwardedCall): Kit
         ...(call.runId !== undefined ? { runId: call.runId } : {}),
         tool: call.tool,
         input: input as KitCallRequest['input'],
-        callerFacts: context.callerFacts,
+        // Only whether the agent is live: never a folder of the home's (S8).
+        callerFacts: { agentLive: context.callerFacts.agentPath !== undefined },
       };
       const result = await send(call.hostId, request, signal);
       if (result.ok) return result.body;

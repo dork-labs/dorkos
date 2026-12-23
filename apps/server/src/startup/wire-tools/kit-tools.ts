@@ -9,10 +9,21 @@
  * `startup/steps/capability-wiring/kit-wiring.ts`); a home-only kit tool runs
  * on the home and is listed as any other. A `tools.call` that names a kit tool
  * is gated on the home and then sent to the computer as `kit.call`
- * (`kit-forwarding.ts`).
+ * (`kit-forwarding.ts`). A computer that did not agree `kit.call` and calls a
+ * kit tool by name anyway is refused `needs_update`: the tool never runs on
+ * the home.
  *
  * @module startup/wire-tools/kit-tools
  */
+
+import type { ToolsPortOutcome } from '@dorkos/shared/tools-port';
+
+/** A kit tool called by a computer that did not agree `kit.call`: nothing runs. */
+export const KIT_CALL_NEEDS_UPDATE = {
+  ok: false,
+  code: 'needs_update',
+  message: 'That tool needs a newer DorkOS on this computer.',
+} as const satisfies ToolsPortOutcome;
 
 /** Names a computer-side kit tool, by its MCP name; with none, no tool is a kit tool. */
 export type IsKitTool = (name: string) => boolean;

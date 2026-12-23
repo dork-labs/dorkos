@@ -4,9 +4,8 @@
  *
  * The tools of the computer tools kit are listed and gated on the home and run
  * on the computer. Once the home's gate allows a call, the home sends
- * `kit.call` with the call's agent, chat, run, tool, input and caller facts
- * (C15's `KitCallerFactsSchema`, `computer-kit.ts`: the facts the home vouches
- * for, the same ones a Mac's in-process kit call carries).
+ * `kit.call` with the call's agent, chat, run, tool, input and the wire's own
+ * caller facts ({@link KitWireCallerFactsSchema}).
  * The computer answers with a `tools.call` answer ({@link KitCallAnswerSchema}),
  * images included. The home gives a call up with `cancel { id }`.
  *
@@ -26,7 +25,6 @@
  */
 import { z } from 'zod';
 import { jsonByteLength } from '../bounded-json.js';
-import { KitCallerFactsSchema } from '../computer-kit.js';
 import { AGENT_ID_PATTERN } from '../dork-ref.js';
 import {
   RelayAgentIdSchema,
@@ -42,7 +40,28 @@ import {
   boundedJsonValue,
 } from '../session-relay-agent-computer.js';
 
-/** One `kit.call`: the `tools.call` shape, plus its `callId`, `runId?` and caller facts. */
+/**
+ * What the home vouches for about a `kit.call`'s caller, over the wire
+ * (Security S8). No home path crosses: not the agent's folder, not the chat's
+ * folder, nothing of the home's disk. The caller is the request's `agentId`
+ * and the one chat it may see is the request's `sessionId`; the computer
+ * resolves the agent's folder from its own placement (`agents.sync`) and
+ * refuses an agent not placed on it, running nothing.
+ *
+ * - `agentLive`: whether the home vouches for the agent's identity as live. A
+ *   revoked or expired one is `false`, and the computer then hands the tool no
+ *   agent folder, so a handler that acts as the agent refuses, as on a Mac.
+ *
+ * A Mac's own in-process calls keep `KitCallerFactsSchema` (`computer-kit.ts`).
+ */
+export const KitWireCallerFactsSchema = z.strictObject({
+  agentLive: z.boolean(),
+});
+
+/** See {@link KitWireCallerFactsSchema}. */
+export type KitWireCallerFacts = z.infer<typeof KitWireCallerFactsSchema>;
+
+/** One `kit.call`: the `tools.call` shape, plus its `callId`, `runId?` and the wire's caller facts. */
 export const KitCallRequestSchema = z
   .strictObject({
     op: z.literal('kit.call'),
@@ -52,7 +71,7 @@ export const KitCallRequestSchema = z
     runId: z.string().regex(AGENT_ID_PATTERN).optional(),
     tool: ToolNameSchema,
     input: boundedJsonValue(AGENT_COMPUTER_MAX_TOOL_INPUT_BYTES),
-    callerFacts: KitCallerFactsSchema,
+    callerFacts: KitWireCallerFactsSchema,
   })
   .refine((body) => jsonByteLength(body) <= AGENT_COMPUTER_MAX_BODY_BYTES, {
     message: 'Too large to send in one frame',

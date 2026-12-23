@@ -5,7 +5,9 @@
  * W13), read through the connection's own frame reader: a call dropped after
  * it was sent and sent again on a new connection joins the run or gets the
  * stored outcome, and the kit tool runs once (D10). `cancel` aborts the run,
- * and a computer that did not agree `kit.call` refuses it.
+ * and a computer that did not agree `kit.call` refuses it. The agent's folder
+ * comes from this computer's own placement, and an unplaced agent runs nothing
+ * (Security S8).
  */
 import { describe, expect, it } from 'vitest';
 import { SESSION_RELAY_FEATURES } from '@dorkos/shared/session-relay';
@@ -17,8 +19,8 @@ import {
   type KitCallRequest,
 } from '@dorkos/shared/wire/kit';
 import { HubFeatureLink } from '../hub-features.js';
-import type { KitRunner } from '../../../capability-kit/capability-kit.js';
-import { KIT_OUTCOME_KEEP_MS, KitServer } from '../kit-server.js';
+import type { KitCallContext, KitRunner } from '../../../capability-kit/capability-kit.js';
+import { KIT_OUTCOME_KEEP_MS, KitServer, type KitPlacementOf } from '../kit-server.js';
 
 const CALL: KitCallRequest = {
   op: 'kit.call',
@@ -28,7 +30,7 @@ const CALL: KitCallRequest = {
   runId: '01KJXYKJYW4N8QGQ5W4GB6YR01',
   tool: 'get_session_count',
   input: {},
-  callerFacts: { agentName: 'Atlas' },
+  callerFacts: { agentLive: true },
 };
 
 const ANSWER: KitCallAnswer = { ok: true, output: { count: 3 } };
@@ -60,6 +62,11 @@ function connect(kit: KitServer | null, home = ['kit.call', 'call.cancel']) {
   return { link, sent, call };
 }
 
+/** This computer placed the call's agent in its own folder. */
+const PLACED_HOME = '/data/made-up/agent-computer/agents/01KJXYKJYW4N8QGQ5W4GB6YA01/home';
+const placed: KitPlacementOf = (agentId) =>
+  agentId === CALL.agentId ? { homePath: PLACED_HOME, name: 'Atlas' } : undefined;
+
 /** The kit tool each call's name stands for. */
 const toolIdOf = (name: string) => (name === 'get_session_count' ? 'operator.count' : undefined);
 
@@ -68,12 +75,13 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 describe('kit.call on the computer', () => {
   it('joins a repeat sent on a new connection while the call runs, and runs the tool once', async () => {
     const gate = gatedRunner();
-    const kit = new KitServer(gate.runner, toolIdOf);
+    const kit = new KitServer(gate.runner, toolIdOf, placed);
     const first = connect(kit);
     expect(first.call('r1')).toEqual({ kind: 'handled' });
     // The connection drops after the call was sent; the home sends it again.
     const second = connect(kit);
     expect(second.call('r1')).toEqual({ kind: 'handled' });
+    await settle();
     gate.finishers[0]!(ANSWER);
     await settle();
     expect(gate.runs()).toBe(1);
@@ -83,8 +91,9 @@ describe('kit.call on the computer', () => {
   it('answers a repeat after the call finished with the stored outcome, kept 10 minutes', async () => {
     const gate = gatedRunner();
     let now = 1_000;
-    const kit = new KitServer(gate.runner, toolIdOf, { now: () => now });
+    const kit = new KitServer(gate.runner, toolIdOf, placed, { now: () => now });
     connect(kit).call('r1');
+    await settle();
     gate.finishers[0]!(ANSWER);
     await settle();
     now += KIT_OUTCOME_KEEP_MS - 1;
@@ -96,13 +105,15 @@ describe('kit.call on the computer', () => {
     // Past the 10 minutes the outcome is no longer kept.
     now += 1;
     connect(kit).call('r8');
+    await settle();
     expect(gate.runs()).toBe(2);
   });
 
-  it('aborts the run when the home gives the call up', () => {
+  it('aborts the run when the home gives the call up', async () => {
     const gate = gatedRunner();
-    const { link, call } = connect(new KitServer(gate.runner, toolIdOf));
+    const { link, call } = connect(new KitServer(gate.runner, toolIdOf, placed));
     call('r1');
+    await settle();
     expect(link.read(JSON.stringify({ type: 'cancel', id: 'r1' }))).toEqual({ kind: 'handled' });
     expect(gate.signals[0]!.aborted).toBe(true);
   });
@@ -123,7 +134,7 @@ describe('kit.call on the computer', () => {
       [huge, KIT_ANSWER_TOO_LARGE],
     ] as const) {
       const { sent: frames, call } = connect(
-        new KitServer({ runs: () => true, call: async () => answer }, toolIdOf)
+        new KitServer({ runs: () => true, call: async () => answer }, toolIdOf, placed)
       );
       call('r1');
       await settle();
@@ -137,7 +148,7 @@ describe('kit.call on the computer', () => {
   it('refuses a kit.call that was not agreed, or with no kit here, and keeps the connection', () => {
     const gate = gatedRunner();
     for (const { kit, home } of [
-      { kit: new KitServer(gate.runner, toolIdOf), home: ['call.cancel'] },
+      { kit: new KitServer(gate.runner, toolIdOf, placed), home: ['call.cancel'] },
       { kit: null, home: ['kit.call', 'call.cancel'] },
     ]) {
       expect(connect(kit, home).call('r1')).toMatchObject({
@@ -145,6 +156,36 @@ describe('kit.call on the computer', () => {
         frame: { type: 'error', id: 'r1', error: { code: 'needs_update', feature: 'kit.call' } },
       });
     }
+    expect(gate.runs()).toBe(0);
+  });
+
+  it('hands the tool this computer’s own folder for the agent, and none when the home says it is not live', async () => {
+    const seen: KitCallContext[] = [];
+    const kit = new KitServer(
+      { runs: () => true, call: async (_id, _input, context) => (seen.push(context), ANSWER) },
+      toolIdOf,
+      placed
+    );
+    await kit.outcomeOf(CALL);
+    await kit.outcomeOf({
+      ...CALL,
+      callId: '01KJXYKJYW4N8QGQ5W4GB6YC02',
+      callerFacts: { agentLive: false },
+    });
+    expect(seen.map((context) => context.callerFacts)).toEqual([
+      { agentPath: PLACED_HOME, agentName: 'Atlas' },
+      {},
+    ]);
+  });
+
+  it('refuses a call for an agent not placed on this computer, and runs nothing (S8)', async () => {
+    const gate = gatedRunner();
+    const kit = new KitServer(gate.runner, toolIdOf, placed);
+    const stranger = { ...CALL, agentId: '01KJXYKJYW4N8QGQ5W4GB6YA02' };
+    await expect(kit.outcomeOf(stranger)).resolves.toMatchObject({
+      ok: false,
+      code: 'agent_not_placed',
+    });
     expect(gate.runs()).toBe(0);
   });
 });

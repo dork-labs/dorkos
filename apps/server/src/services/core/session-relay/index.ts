@@ -297,7 +297,12 @@ let kitServer: KitServer | null = null;
 
 /** This computer's kit server for the home's `kit.call`s (W13), made on first use. */
 function sessionRelayKitServer(): KitServer {
-  kitServer ??= new KitServer(liveKitRunner, (name) => wiring?.kit?.toolIdOf(name));
+  kitServer ??= new KitServer(
+    liveKitRunner,
+    (name) => wiring?.kit?.toolIdOf(name),
+    // The agent's folder is this computer's own placement, never the home's (S8).
+    (agentId) => agentSyncServer().placementOf(agentId)
+  );
   return kitServer;
 }
 

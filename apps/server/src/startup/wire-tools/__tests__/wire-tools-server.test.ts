@@ -274,9 +274,12 @@ describe('a tools call from an agent computer', () => {
         return new KitImageResult({ mimeType: 'image/png', data: 'iVBORw0KGgo=' }, { taken: true });
       },
     });
-    // The computer's side: its own kit runner behind its kit server.
-    const kit = new KitServer(createInProcessKitRunner([snap], { logger: noopLogger }), (name) =>
-      name === 'snap_take' ? 'snap.take' : undefined
+    // The computer's side: its own kit runner behind its kit server, and its own placement.
+    const placedHome = '/data/made-up/agent-computer/agents/prober/home';
+    const kit = new KitServer(
+      createInProcessKitRunner([snap], { logger: noopLogger }),
+      (name) => (name === 'snap_take' ? 'snap.take' : undefined),
+      (agentId) => (agentId === AGENT ? { homePath: placedHome, name: 'Prober' } : undefined)
     );
     // The home's in-process runner, which a forwarded call must never reach.
     const home: KitRunner = {
@@ -332,16 +335,24 @@ describe('a tools call from an agent computer', () => {
       images: [{ mimeType: 'image/png', data: 'iVBORw0KGgo=' }],
     });
     expect(JSON.stringify(answer).length).toBeLessThanOrEqual(AGENT_COMPUTER_MAX_TOOL_OUTPUT_BYTES);
-    // Sent twice with one callId, run once, on the computer only, with the home's facts.
+    // Sent twice with one callId, run once, on the computer only. No home path crossed (S8).
     expect(sent).toHaveLength(2);
     expect(sent[1]!.callId).toBe(sent[0]!.callId);
-    expect(sent[0]).toMatchObject({
-      tool: 'snap_take',
-      agentId: AGENT,
-      sessionId: CHAT,
-      runId,
-      callerFacts: { agentPath: AGENT_PATH, agentName: 'Prober' },
+    expect(sent[0]).toMatchObject({ tool: 'snap_take', agentId: AGENT, sessionId: CHAT, runId });
+    expect(sent.map((request) => request.callerFacts)).toEqual([
+      { agentLive: true },
+      { agentLive: true },
+    ]);
+    expect(JSON.stringify(sent)).not.toContain(AGENT_PATH);
+    expect(computerRuns).toBe(1);
+    expect(ran).toEqual([]);
+    // A computer that did not agree kit.call, naming the kit tool anyway: refused, run nowhere.
+    const older = await wire.serve(toolCall('snap_take', 'x'), new AbortController().signal, {
+      ...computer(),
+      agreed: ['tools.call.images'],
     });
+    expect(older).toMatchObject({ ok: false, code: 'needs_update' });
+    expect(sent).toHaveLength(2);
     expect(computerRuns).toBe(1);
     expect(ran).toEqual([]);
   });

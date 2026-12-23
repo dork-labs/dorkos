@@ -4,7 +4,12 @@
  * computer, and is keyed by a ULID `callId`, never a connection's request id.
  */
 import { describe, expect, it } from 'vitest';
-import { KitCallAnswerSchema, KitCallRequestFrameSchema, KitCallRequestSchema } from '../kit.js';
+import {
+  KitCallAnswerSchema,
+  KitCallRequestFrameSchema,
+  KitCallRequestSchema,
+  KitWireCallerFactsSchema,
+} from '../kit.js';
 import { HomeToAgentComputerFrameSchema } from '../reads.js';
 
 const CALL = {
@@ -15,7 +20,7 @@ const CALL = {
   runId: '01KJXYKJYW4N8QGQ5W4GB6YR01',
   tool: 'diff_view',
   input: { path: 'src/index.ts' },
-  callerFacts: { agentName: 'Atlas' },
+  callerFacts: { agentLive: true },
 };
 
 describe('KitCallRequestSchema', () => {
@@ -29,6 +34,23 @@ describe('KitCallRequestSchema', () => {
   it('refuses a call keyed by a request id, or carrying a field it does not name', () => {
     expect(KitCallRequestSchema.safeParse({ ...CALL, callId: 'r1' }).success).toBe(false);
     expect(KitCallRequestSchema.safeParse({ ...CALL, bearer: 'x' }).success).toBe(false);
+  });
+
+  it('carries no home path: a frame naming the agent folder or the chat folder is refused (S8)', () => {
+    expect(Object.keys(KitWireCallerFactsSchema.shape)).toEqual(['agentLive']);
+    const keys = Object.keys(KitCallRequestSchema.shape);
+    expect(keys).toContain('callerFacts');
+    expect(keys.filter((key) => /path|cwd|folder|home/i.test(key))).toEqual([]);
+    for (const facts of [
+      { agentLive: true, agentPath: '/Users/made-up/agents/atlas' },
+      { agentLive: true, cwd: '/Users/made-up/projects/atlas' },
+      { agentLive: true, agentName: 'Atlas' },
+    ]) {
+      const frame = { type: 'request', id: 'r1', request: { ...CALL, callerFacts: facts } };
+      expect(KitCallRequestFrameSchema.safeParse(frame).success).toBe(false);
+      expect(HomeToAgentComputerFrameSchema.safeParse(frame).success).toBe(false);
+    }
+    expect(KitCallRequestSchema.safeParse({ ...CALL, agentPath: '/a' }).success).toBe(false);
   });
 
   it('answers with the tools.call outcome, images included', () => {

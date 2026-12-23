@@ -24,6 +24,12 @@
  * The tool runs through the computer tools kit's {@link KitRunner} (C15), the
  * same port a Mac's in-process kit call uses, with the same plain context.
  *
+ * **The agent's folder is this computer's own (Security S8).** No home path
+ * crosses: the call names its agent by id, and the folder the tool is handed
+ * is the one this computer chose for that agent when the home placed it here
+ * (W11's `agents.sync`). A call for an agent not placed here is refused
+ * `agent_not_placed` and runs nothing.
+ *
  * @module services/core/session-relay/wire-clients/kit-server
  */
 import type { KitCallContext } from '@dorkos/shared/computer-kit';
@@ -45,6 +51,19 @@ export const KIT_OUTCOME_KEEP_MS = 10 * 60_000;
  * `sessions.compact_my_session`), or `undefined` when it names none here.
  */
 export type KitToolIdOf = (toolName: string) => string | undefined;
+
+/** Where this computer keeps one agent placed on it (W11): its folder and its name. */
+export interface KitPlacement {
+  /** The agent's own folder, under this computer's data folder. */
+  readonly homePath: string;
+  /** The agent's display name, when its synced copy names one. */
+  readonly name?: string;
+}
+
+/** This computer's own placement of one agent, or `undefined` when it is not placed here. */
+export type KitPlacementOf = (
+  agentId: string
+) => KitPlacement | undefined | Promise<KitPlacement | undefined>;
 
 /** What {@link KitServer} may be given beyond its runner. */
 export interface KitServerOptions {
@@ -83,13 +102,28 @@ const KIT_TOOL_NOT_FOUND: KitCallAnswer = {
   message: 'No such kit tool here.',
 };
 
-/** The plain context the kit runner gets for one call. */
-function contextOf(call: KitCallRequest): KitCallContext {
+/** A call for an agent this computer does not hold: nothing runs. */
+const KIT_AGENT_NOT_PLACED: KitCallAnswer = {
+  ok: false,
+  code: 'agent_not_placed',
+  message: 'That agent is not on this computer.',
+};
+
+/**
+ * The plain context the kit runner gets for one call. The agent's folder is
+ * this computer's placement, and only while the home vouches the agent live.
+ */
+function contextOf(call: KitCallRequest, placement: KitPlacement): KitCallContext {
   return {
     agentId: call.agentId,
     sessionId: call.sessionId,
     ...(call.runId !== undefined ? { runId: call.runId } : {}),
-    callerFacts: call.callerFacts,
+    callerFacts: call.callerFacts.agentLive
+      ? {
+          agentPath: placement.homePath,
+          ...(placement.name !== undefined ? { agentName: placement.name } : {}),
+        }
+      : {},
   };
 }
 
@@ -102,11 +136,13 @@ export class KitServer {
    *
    * @param runner - Runs each kit tool: this computer's kit runner.
    * @param toolIdOf - The kit tool a call's MCP name stands for.
+   * @param placementOf - This computer's own placement of an agent (W11).
    * @param options - See {@link KitServerOptions}.
    */
   constructor(
     private readonly runner: KitRunner,
     private readonly toolIdOf: KitToolIdOf,
+    private readonly placementOf: KitPlacementOf,
     private readonly options: KitServerOptions = {}
   ) {}
 
@@ -149,11 +185,14 @@ export class KitServer {
     const known = this.ledger.get(call.callId);
     if (known) return known.outcome;
     const abort = new AbortController();
-    const toolId = this.toolIdOf(call.tool);
-    const run =
-      toolId === undefined || !this.runner.runs(toolId)
-        ? Promise.resolve(KIT_TOOL_NOT_FOUND)
-        : this.runner.call(toolId, call.input, contextOf(call), abort.signal);
+    const run = Promise.resolve()
+      .then(() => this.placementOf(call.agentId))
+      .then((placement) => {
+        if (placement === undefined) return KIT_AGENT_NOT_PLACED;
+        const toolId = this.toolIdOf(call.tool);
+        if (toolId === undefined || !this.runner.runs(toolId)) return KIT_TOOL_NOT_FOUND;
+        return this.runner.call(toolId, call.input, contextOf(call, placement), abort.signal);
+      });
     const outcome = run.then(
       (answer) => KitCallAnswerSchema.safeParse(answer).data ?? KIT_ANSWER_TOO_LARGE,
       () => KIT_FAILED

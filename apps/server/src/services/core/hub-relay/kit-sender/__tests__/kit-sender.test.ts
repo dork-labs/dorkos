@@ -28,7 +28,7 @@ const CALL: KitCallRequest = {
   sessionId: '5f0c1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b',
   tool: 'get_session_count',
   input: {},
-  callerFacts: {},
+  callerFacts: { agentLive: true },
 };
 
 const ANSWER: KitCallAnswer = { ok: true, output: { count: 2 } };
@@ -45,7 +45,8 @@ function computerKit() {
         return new Promise((resolve) => (finish = resolve));
       },
     },
-    (name) => name
+    (name) => name,
+    () => ({ homePath: '/data/made-up/agents/home' })
   );
   return { kit, runs: () => runs, finish: (answer: KitCallAnswer) => finish(answer) };
 }
