@@ -13,6 +13,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Only /system:release compiles fragments into a version section below.
 -->
 
+## [0.159.0] - 2026-12-22
+
+### Added
+
+- The audit log now says why a turn was marked as having read words DorkOS can't vouch for: which app, web page, command, folder or message it read, or how the turn started. One line per reason per turn, never the words themselves. Nothing about when DorkOS asks changes.
+- The audit log now says what it cost when a turn read words DorkOS can't vouch for: each action DorkOS refused, and each card it asked you, with your answer. Each line points to the reads that caused it. Nothing about when DorkOS asks changes.
+- DorkOS can keep a list of sources you trust, such as one connected account or one host. When an agent you made reads from one, it doesn't count as outside text, so the agent asks you less. The list starts empty, only you can change it, and each change has an Undo.
+
+### Changed
+
+- When one agent sends a message to another and everything it read came from one connected app, the second agent can now write back to that app without an approval card, if you turned on "Let agents write back without asking" for it. Anything else either agent read still asks first.
+- Agents ask you less often. Reading DorkOS's own lists, such as the actions an agent may take in a connected app, no longer counts as reading outside text. Nor does reading a scheduled run whose chat never read anything from outside, or a canvas document the agent wrote itself before it read anything from outside.
+- When an agent's other chat hands it a post for a room where everyone is on your team, the post goes up within two minutes even if that chat read something from outside your team. Rooms with a guest or a Telegram or Slack connection still wait for the agent's own room chat.
+- When an agent reads another chat, or a list of chat titles, it no longer counts as outside text just for that. It counts only if that chat read something from outside your team. So an agent that reads its teammates' chats asks you less.
+- When an agent tries to change or remove one of its memory notes right after reading words DorkOS can't vouch for, the change is no longer thrown away. It waits, and the agent's next turn that read nothing like that can save it or drop it. A saved change still says it came from that turn.
+- The audit log now shows, for every turn, how many of the agent's memory notes came from a turn that read words DorkOS can't vouch for, and how many memory edits were waiting. It records numbers only, never the notes themselves.
+
+### Fixed
+
+- An agent set to Full through your preset or the default can now edit its own skills and settings, as an agent set to Full by hand already could. You can also keep that level for one agent by picking it on its permissions page.
+- Agents still ask first after reading a scheduled run whose chat is older than DorkOS's record of its turns, and after reading a connected app's action list whose version text reads like a sentence.
+
 ## [0.158.1] - 2026-12-21
 
 ### Fixed
@@ -219,39 +241,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In a chat that read words from someone other than you, an OpenCode agent can no longer change a folder you linked for development, or your mini apps folder, with its file editing tools or its shell. Each block shows in Activity.
 - In a chat that read words from someone other than you, a Codex agent can no longer change a folder you linked for development, or your mini apps folder, with its file edits or its shell. File edits DorkOS declines there show in Activity.
 
-## [0.153.0] - 2026-12-12
+Older releases (v0.1.0 – v0.153.0) are archived in [changelog/archive/CHANGELOG-v0.1.0-to-v0.153.0.md](changelog/archive/CHANGELOG-v0.1.0-to-v0.153.0.md).
 
-### Added
-
-- See the pages you published, in one list. Each shows its address, who can open it, its version and when it last changed. Open one, take it down, or update it from the same files while only you can open it. It's an experiment, off by default: turn on **Published pages** in Settings → Advanced → Experiments. (DOR-5302)
-- Coming soon: share a published page with a password, from the Published pages list. **Share** turns a password on and shows it once to copy. **New password** replaces it. **Stop sharing** makes the page yours alone again. Agents can share too, but never see a password, and an agent whose chat read words from outside your team asks you first. It's part of the Published pages experiment, off by default, and works only once DorkOS Publish turns sharing on, which it hasn't yet. (DOR-5302)
-
-### Changed
-
-- DorkOS's diagnostic reads (who is working, recent refusals, live chats, a room's conversations, one delivery's steps and the document metrics) now go through the same door as DorkOS's other reads. The addresses, the answers and who may read them stay the same.
-- The document metrics still answer only the owner, in the DorkOS app. When they refuse someone, the answer now says why, like other owner-only pages: an agent or a program gets `person_only`, a page from another site gets `origin_not_allowed`, and another signed-in person still gets `owner_only`. Before, every refusal said `owner_only`.
-- In the API document, these seven reads have new operation names: `debug.listDispatches` is now `debug.dispatches`, `debug.listRefusals` is `debug.refusals`, `debug.listPhantomCancellations` is `debug.phantom_cancellations`, `debug.getProjectors` is `debug.projectors`, `debug.getRoomsBindings` is `debug.room_bindings`, `debug.getRelayTraces` is `debug.relay_trace` and `debug.getDocChannels` is `debug.doc_channel_metrics`. A generated client needs regenerating.
-- Read agent turns in any OpenTelemetry tool with the current standard names. Runtime spans now carry `gen_ai.provider.name`, `gen_ai.operation.name`, `gen_ai.conversation.id`, and prompt cache counts. Thinking tokens moved to `gen_ai.usage.reasoning.output_tokens`. `gen_ai.system` still works for now and will be removed in a later release.
-- Reading where you left off in a thread, and listing the rooms a team member is in, now go through the same door as DorkOS's other reads. The addresses, the answers and who may read them stay the same.
-- In the API document, these two reads have new operation names: `readCursors.get` is now `read-cursors.get`, and `team.getRooms` is now `team.member_rooms`. A generated client needs regenerating.
-- Compacting a chat no longer sends a "finished" notification. (DOR-5152)
-- Reading which MCP servers an agent folder has, and copying a file or folder in the file browser, now go through the same door as DorkOS's other reads and file changes. Nothing changes for you: the addresses, the answers and who may use them are the same.
-- In the API document, two operations have new names: `mcpConfig.get` is now `mcp.config`, and `files.createCopies` is now `files.copy`. A generated client needs regenerating.
-- Reading one agent, its health, the agents it may reach, and the list of agent folders now go through the same door as DorkOS's other reads. Nothing changes for you: the addresses, the answers and who may read them are the same.
-- In the API document, these four reads have new operation names: `mesh.getAgents` is now `mesh.get_agent`, `mesh.getAgentsHealth` is now `mesh.agent_health`, `mesh.getAgentsAccess` is now `mesh.list_reachable_agents`, and `mesh.getAgentsPaths` is now `mesh.list_agent_paths`. A generated client needs regenerating.
-- On Claude Code, a helper an agent starts can keep using DorkOS tools for up to four hours after the agent's reply ends. Its DorkOS tools stop working sooner when you stop or pause the agent, lower its level, remove it from the room, archive the room, or move the chat. A helper also loses them as soon as the agent starts its next reply in that chat.
-- Adding and removing an agent template now go through the same door as DorkOS's other actions. The addresses, the answers and who may use them are the same. A template id longer than 64 characters is shortened, ending in "…", when an error message repeats it.
-- When a connected app sends your agent an event, the agent now sees its details too, such as a pull request's title and state, not just the event's headline.
-
-### Fixed
-
-- See the right totals for OpenCode turns in your own traces. A turn with several replies used to show only the last reply's cost and no output count. Your traces now match the turn usage DorkOS keeps.
-- If you turned on sharing AI usage counts with DorkOS, OpenCode turns now send their output count and the whole turn's cost, not just the last reply's. Nothing new is shared.
-- Linking from the command line (`dorkos cloud login`) now follows the same account-link choice as linking in the app. Before, the command line left usage unlinked unless you had turned linking on by hand.
-
-Older releases (v0.1.0 – v0.152.0) are archived in [changelog/archive/CHANGELOG-v0.1.0-to-v0.152.0.md](changelog/archive/CHANGELOG-v0.1.0-to-v0.152.0.md).
-
-[Unreleased]: https://github.com/dork-labs/dorkos/compare/v0.158.1...HEAD
+[Unreleased]: https://github.com/dork-labs/dorkos/compare/v0.159.0...HEAD
+[0.159.0]: https://github.com/dork-labs/dorkos/compare/v0.158.1...v0.159.0
 [0.158.1]: https://github.com/dork-labs/dorkos/compare/v0.158.0...v0.158.1
 [0.158.0]: https://github.com/dork-labs/dorkos/compare/v0.157.0...v0.158.0
 [0.157.0]: https://github.com/dork-labs/dorkos/compare/v0.156.0...v0.157.0
@@ -261,5 +254,4 @@ Older releases (v0.1.0 – v0.152.0) are archived in [changelog/archive/CHANGELO
 [0.153.3]: https://github.com/dork-labs/dorkos/compare/v0.153.2...v0.153.3
 [0.153.2]: https://github.com/dork-labs/dorkos/compare/v0.153.1...v0.153.2
 [0.153.1]: https://github.com/dork-labs/dorkos/compare/v0.153.0...v0.153.1
-[0.153.0]: https://github.com/dork-labs/dorkos/compare/v0.152.0...v0.153.0
 [0.140.0]: https://github.com/dork-labs/dorkos/compare/v0.139.0...v0.140.0
