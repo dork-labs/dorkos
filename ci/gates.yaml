@@ -397,6 +397,12 @@ gates:
   - id: wf.daily-release.qa-ask
     source: .github/workflows/daily-release.yml
     purpose: Never gates a merge. When the daily tag waits for QA's GO and nothing else, or the release dispatches release-qa.yml for it (DOR-5740), finds or opens the release-ok issue that asks QA for its GO on that version and P, with the run's own token (issues write only, no secret) and links it from the run summary; skips on a rehearsal and while DAILY_RELEASE_LIVE is off (DOR-5689).
+  - id: wf.daily-release.postpub-due
+    source: .github/workflows/daily-release.yml
+    purpose: Never gates a merge. On every live wake, after advance, asks scripts/release/release-postpub.sh wake whether release-postpub.yml is owed a dispatch (the latest release is due a check, Homebrew was dispatched since it was published, no publish run is going, and no release-postpub run started since the last publish run finished), because the publish runs this workflow dispatches with GITHUB_TOKEN start no workflow_run. A read that fails is a warning, never a red run. Contents, issues and actions read only, no secret.
+  - id: wf.daily-release.postpub-wake
+    source: .github/workflows/daily-release.yml
+    purpose: Never gates a merge. When postpub-due says wake, dispatches release-postpub.yml on main with the workflow token, one literal line with no checkout and no script. Actions write only, no secret.
   - id: wf.daily-release.rehearse
     source: .github/workflows/daily-release.yml
     purpose: Never gates a merge. On a dispatch with rehearse=true only, replays SURFACES, HOMEBREW and BACKMERGE for the newest version on npm, print only, with read-only permissions and no secret, and fails on any refusal the live step would give (DOR-5574).
