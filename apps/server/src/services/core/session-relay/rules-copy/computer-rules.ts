@@ -11,12 +11,17 @@
  *   pending set of at most {@link RULES_PENDING_MAX} runs, ending with the
  *   copy's life. {@link ComputerRules.bind} (the start) takes it from there.
  * - **An ended run** ({@link ComputerRules.end}) takes no copy again.
+ * - **Background work** ({@link ComputerRules.decides}): a copy in the
+ *   `background` phase decides only calls attributed to one of the items it
+ *   names; any other call gets the strictest answer, a refusal. Its
+ *   `deadlineMs` is never read here: the home stops renewing it at the
+ *   deadline, and the copy ends with its life.
  * - **The disk** gets each accepted copy and loses it on a drop, an end or
  *   its expiry seen here. It is never read (`rules-disk.ts`).
  *
  * @module services/core/session-relay/rules-copy/computer-rules
  */
-import type { RelayComputerFrame } from '@dorkos/shared/session-relay';
+import type { RelayComputerFrame, RelayError } from '@dorkos/shared/session-relay';
 import type { RulesRequestFrame, SignedRulesCopy } from '@dorkos/shared/wire/rules';
 import { logger } from '../../../../lib/logger.js';
 import type { RulesDisk } from './rules-disk.js';
@@ -37,9 +42,18 @@ const ENDED_REMEMBERED = 1_024;
 /** The feature this computer names in its `hello` for the rules copy. */
 const RULES_FEATURES = ['rules.copy'] as const;
 
-/** One copy held: its version, its exact text, and when it ends here. */
+/** The answer to a copy that arrives before this computer has a pin: no home key to check it by. */
+const NOT_LINKED: RelayError = {
+  status: 409,
+  code: 'not_linked',
+  message: 'This computer is not linked to a home yet.',
+};
+
+/** One copy held: its version, its exact text, when it ends here, and its background items. */
 interface Held extends HeldVersion {
   readonly endsAt: number;
+  /** The items a `background` copy decides calls for; `null` for a turn copy. */
+  readonly backgroundWorkIds: readonly string[] | null;
 }
 
 /** What the copies read. */
@@ -102,8 +116,7 @@ export class ComputerRules {
       });
       return;
     }
-    const error =
-      put.refusal === 'no_pin' ? RULES_COPY_REFUSALS.signature : RULES_COPY_REFUSALS[put.refusal];
+    const error = put.refusal === 'no_pin' ? NOT_LINKED : RULES_COPY_REFUSALS[put.refusal];
     emit({ type: 'error', id: frame.id, ok: false, error });
   }
 
@@ -133,6 +146,7 @@ export class ComputerRules {
       version: copy.version,
       text: signed.copy,
       endsAt: arrivedAt + copy.lifeMs,
+      backgroundWorkIds: copy.phase === 'background' ? (copy.backgroundWorkIds ?? []) : null,
     };
     if (this.bound.has(copy.runId)) this.bound.set(copy.runId, held);
     else this.pending.set(copy.runId, held);
@@ -160,15 +174,17 @@ export class ComputerRules {
   }
 
   /**
-   * End a run's copy (`rules.drop`). The run's version stays, so no lower one
-   * is taken after it.
+   * End a run's copy (`rules.drop`). A bound run's version stays as its floor,
+   * so neither a lower one nor the same one is taken after it.
    *
    * @param runId - The run.
    */
   drop(runId: string): void {
     const held = this.bound.get(runId);
-    // A bound run keeps its version as the floor, with no copy to use.
-    if (held) this.bound.set(runId, { ...held, endsAt: Number.NEGATIVE_INFINITY });
+    // A bound run keeps its version as the floor, with no copy to use and no
+    // text, so even the dropped copy's own bytes sent again are refused: only
+    // a higher version brings a copy back.
+    if (held) this.bound.set(runId, { ...held, text: '', endsAt: Number.NEGATIVE_INFINITY });
     this.pending.delete(runId);
     void this.deps.disk.remove(runId);
   }
@@ -209,6 +225,22 @@ export class ComputerRules {
   hasValidCopy(runId: string): boolean {
     const held = this.bound.get(runId) ?? this.pending.get(runId);
     return held !== undefined && held !== null && this.now() < held.endsAt;
+  }
+
+  /**
+   * Whether the run's copy decides a native call now: a valid copy, and in the
+   * `background` phase only a call attributed to one of the items it names.
+   * Anything else gets the strictest answer, which with nobody to ask is a
+   * refusal (spec §5.6, background item 2).
+   *
+   * @param runId - The run.
+   * @param backgroundWorkId - The item the runtime attributes the call to, if any.
+   */
+  decides(runId: string, backgroundWorkId?: string): boolean {
+    if (!this.hasValidCopy(runId)) return false;
+    const held = (this.bound.get(runId) ?? this.pending.get(runId))!;
+    if (held.backgroundWorkIds === null) return true;
+    return backgroundWorkId !== undefined && held.backgroundWorkIds.includes(backgroundWorkId);
   }
 
   private now(): number {

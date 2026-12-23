@@ -18,6 +18,7 @@ import {
   type RulesCopy,
 } from '@dorkos/shared/wire/rules';
 import { COMPUTER_STATUS_MAX_RENEWALS } from '@dorkos/shared/wire/status';
+import { SESSIONS } from '../../../../../config/constants.js';
 import { RULES } from '../../../session-relay/rules-copy/__tests__/rules-fixture.js';
 import { HomeRules, type RulesChannel, type UnacknowledgedPut } from '../home-rules.js';
 import type { RulesCopyRun, RulesSignerPorts } from '../rules-signer.js';
@@ -183,5 +184,61 @@ describe('renewals', () => {
     expect(next.slice(0, 2).map((r) => r.runId)).toEqual([runId(25), runId(26)]);
     expect(next).toHaveLength(COMPUTER_STATUS_MAX_RENEWALS);
     expect(home.renewalsFor('cmp-other')).toEqual([]);
+  });
+});
+
+describe('the turn’s end with background work', () => {
+  const CEILING = SESSIONS.BACKGROUND_WORK_PARK_CEILING_MS;
+  const acking = () =>
+    channel((request) => {
+      const put = request as { op: string; runId: string; copy?: string };
+      return put.op === 'rules.drop'
+        ? { runId: put.runId }
+        : { runId: put.runId, version: copyOf(put.copy!).version };
+    });
+
+  it('signs a background copy naming the items, and drops the copy with none', async () => {
+    const now = 10_000;
+    const home = new HomeRules(ports(), () => now);
+    const ack = acking();
+    await home.endTurn(ack.end, run(1), { backgroundWorkIds: ['task-1'], endedAt: now });
+    const put = ack.sent[0].frame.request as { op: string; copy: string };
+    expect(put.op).toBe('rules.put');
+    expect(copyOf(put.copy)).toMatchObject({
+      phase: 'background',
+      backgroundWorkIds: ['task-1'],
+      deadlineMs: CEILING,
+      lifeMs: 300_000,
+    });
+    await home.endTurn(ack.end, run(2), { backgroundWorkIds: [], endedAt: now });
+    expect(ack.sent[1].frame.request.op).toBe('rules.drop');
+  });
+
+  it('renews it while the deadline holds, never past it, and then stops', async () => {
+    let now = 0;
+    const home = new HomeRules(ports(), () => now);
+    await home.endTurn(acking().end, run(1), { backgroundWorkIds: ['task-1'], endedAt: 0 });
+    // A status every 4 minutes keeps it renewed, each at the full 5-minute life.
+    for (now = 240_000; now <= CEILING - 300_000; now += 240_000) {
+      expect(home.renewalsFor(COMPUTER).map((r) => copyOf(r.copy).lifeMs)).toEqual([300_000]);
+    }
+    now = CEILING - 300_000;
+    expect(home.renewalsFor(COMPUTER)).toHaveLength(1);
+    now = CEILING - 60_000;
+    const late = home.renewalsFor(COMPUTER).map((r) => copyOf(r.copy));
+    expect(late).toEqual([
+      expect.objectContaining({ phase: 'background', deadlineMs: 60_000, lifeMs: 60_000 }),
+    ]);
+    // Past the deadline the home signs nothing more, so the copy ends with its life.
+    now = CEILING + 1;
+    expect(home.renewalsFor(COMPUTER)).toEqual([]);
+    expect(home.views.live(runId(1))).toBeNull();
+  });
+
+  it('drops a copy whose turn ended past the deadline already', async () => {
+    const home = new HomeRules(ports(), () => CEILING + 1);
+    const ack = acking();
+    await home.endTurn(ack.end, run(1), { backgroundWorkIds: ['task-1'], endedAt: 0 });
+    expect(ack.sent.map((s) => s.frame.request.op)).toEqual(['rules.drop']);
   });
 });

@@ -14,6 +14,15 @@
  *   the next status. Each takes a higher version and a fresh life counted
  *   from the status's arrival. The status handler asks only while the
  *   computer is present (until W18's runner lease bounds it instead).
+ * - **The turn's end** ({@link HomeRules.endTurn}): with registered background
+ *   work still running, the copy is signed again in the `background` phase,
+ *   naming those items and the time left until the deadline; with none, it is
+ *   dropped. A background copy is renewed only while the deadline after the
+ *   turn's end has not passed (`backgroundDeadlinePassed`, the one predicate
+ *   the tools port's helper calls use too), and never for longer than the time
+ *   left. The comparison is the home's alone, on its steady clock: the
+ *   computer never reads `deadlineMs` for a decision, and its copy simply ends
+ *   with its life once the home stops renewing it.
  * - **Unacknowledged** ({@link HomeRules.onUnacknowledged}): a put refused,
  *   timed out or answered wrongly is told to each listener. W16 wires the
  *   5-second `turn.stop` to it.
@@ -23,6 +32,7 @@
 import type { RelayError } from '@dorkos/shared/session-relay';
 import type { AgentComputerFeature } from '@dorkos/shared/wire/features';
 import {
+  RULES_COPY_MAX_LIFE_MS,
   encodeRulesFrame,
   parseRulesAnswer,
   type RulesDrop,
@@ -31,6 +41,10 @@ import {
 } from '@dorkos/shared/wire/rules';
 import { COMPUTER_STATUS_MAX_RENEWALS } from '@dorkos/shared/wire/status';
 import { logger } from '../../../../lib/logger.js';
+import {
+  backgroundDeadlinePassed,
+  backgroundTimeLeftMs,
+} from '../../../../config/background-deadline.js';
 import type { HubComputerConnection } from '../computer-connection.js';
 import { CopyViews } from './copy-views.js';
 import {
@@ -54,6 +68,14 @@ export interface UnacknowledgedPut {
   readonly error: RelayError;
 }
 
+/** The background work a run's turn ended with. */
+export interface TurnEndWork {
+  /** The registered items still running; none means the copy is dropped. */
+  readonly backgroundWorkIds: readonly string[];
+  /** When the turn ended, on the home's steady clock; now by default. */
+  readonly endedAt?: number;
+}
+
 /** What a put or a drop came to. */
 export type RulesSendResult =
   | { ok: true; version?: number }
@@ -65,6 +87,8 @@ export class HomeRules {
   /** The home's view of every copy it has out. */
   readonly views: CopyViews;
   private readonly listeners = new Set<(put: UnacknowledgedPut) => void>();
+  /** When each background copy's turn ended, on the steady clock, by run. */
+  private readonly turnEnds = new Map<string, number>();
 
   /**
    * Build the home's rules over its ports.
@@ -74,7 +98,7 @@ export class HomeRules {
    */
   constructor(
     private readonly ports: RulesSignerPorts,
-    steady: () => number = () => performance.now()
+    private readonly steady: () => number = () => performance.now()
   ) {
     this.views = new CopyViews(steady);
   }
@@ -84,9 +108,14 @@ export class HomeRules {
    *
    * @param channel - The computer's live connection.
    * @param run - What the copy is for.
+   * @param lifeMs - The copy's life; 5 minutes by default.
    */
-  async putRules(channel: RulesChannel, run: RulesCopyRun): Promise<RulesSendResult> {
-    const signed = signRulesCopy(run, this.ports);
+  async putRules(
+    channel: RulesChannel,
+    run: RulesCopyRun,
+    lifeMs: number = RULES_COPY_MAX_LIFE_MS
+  ): Promise<RulesSendResult> {
+    const signed = signRulesCopy(run, this.ports, lifeMs);
     if (!signed.ok) return signed;
     const { copy } = signed.value;
     const request: RulesPut = { op: 'rules.put', ...signed.value.signed };
@@ -114,6 +143,7 @@ export class HomeRules {
    */
   async dropRules(channel: RulesChannel, runId: string): Promise<RulesSendResult> {
     this.views.drop(runId);
+    this.turnEnds.delete(runId);
     const request: RulesDrop = { op: 'rules.drop', runId };
     const answer = await channel.sendControl(
       RULES_FEATURES,
@@ -121,6 +151,36 @@ export class HomeRules {
       (body) => parseRulesAnswer(request, body)
     );
     return answer.ok ? { ok: true } : answer;
+  }
+
+  /**
+   * The run's turn ended. With background work still registered, its copy is
+   * signed again in the `background` phase (spec §5.6, item 1); with none, or
+   * with the deadline already past, it is dropped.
+   *
+   * @param channel - The computer's live connection.
+   * @param run - What the turn's copy was for.
+   * @param work - The registered items, and when the turn ended.
+   */
+  async endTurn(
+    channel: RulesChannel,
+    run: RulesCopyRun,
+    work: TurnEndWork
+  ): Promise<RulesSendResult> {
+    const endedAt = work.endedAt ?? this.steady();
+    const now = this.steady();
+    if (work.backgroundWorkIds.length === 0 || backgroundDeadlinePassed(endedAt, now)) {
+      return this.dropRules(channel, run.runId);
+    }
+    this.turnEnds.set(run.runId, endedAt);
+    const { phase: _phase, backgroundWorkIds: _ids, deadlineMs: _left, ...base } = run;
+    const background: RulesCopyRun = {
+      ...base,
+      phase: 'background',
+      backgroundWorkIds: [...work.backgroundWorkIds],
+      deadlineMs: backgroundTimeLeftMs(endedAt, now),
+    };
+    return this.putRules(channel, background, backgroundLife(endedAt, now));
   }
 
   /**
@@ -134,7 +194,9 @@ export class HomeRules {
     const renewals: SignedRulesCopy[] = [];
     for (const view of this.views.onComputer(computerId)) {
       if (renewals.length === COMPUTER_STATUS_MAX_RENEWALS) break;
-      const signed = signRulesCopy(view.run, this.ports);
+      const renewal = this.renewalOf(view.run);
+      if (renewal === null) continue;
+      const signed = signRulesCopy(renewal.run, this.ports, renewal.lifeMs);
       if (!signed.ok) {
         logger.warn('[HubRelay] A rules copy could not be renewed', {
           runId: view.run.runId,
@@ -159,6 +221,28 @@ export class HomeRules {
     return () => this.listeners.delete(listener);
   }
 
+  /**
+   * What a renewal signs: a turn copy as it was; a background copy with the
+   * time left now, for no longer than that, or nothing once the deadline has
+   * passed (its view is forgotten, so its copy ends with its life).
+   */
+  private renewalOf(run: RulesCopyRun): { run: RulesCopyRun; lifeMs: number } | null {
+    const endedAt = this.turnEnds.get(run.runId);
+    if (run.phase !== 'background' || endedAt === undefined) {
+      return { run, lifeMs: RULES_COPY_MAX_LIFE_MS };
+    }
+    const now = this.steady();
+    if (backgroundDeadlinePassed(endedAt, now)) {
+      this.views.drop(run.runId);
+      this.turnEnds.delete(run.runId);
+      return null;
+    }
+    return {
+      run: { ...run, deadlineMs: backgroundTimeLeftMs(endedAt, now) },
+      lifeMs: backgroundLife(endedAt, now),
+    };
+  }
+
   /** Tell each listener; a listener's throw is logged. */
   private unacknowledged(put: UnacknowledgedPut): void {
     for (const listener of this.listeners) {
@@ -171,4 +255,9 @@ export class HomeRules {
       }
     }
   }
+}
+
+/** A background copy's life: 5 minutes, or the time left until the deadline when less. */
+function backgroundLife(endedAt: number, now: number): number {
+  return Math.max(1, Math.min(RULES_COPY_MAX_LIFE_MS, backgroundTimeLeftMs(endedAt, now)));
 }

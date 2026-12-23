@@ -54,9 +54,9 @@
  */
 import type { ToolsPortContext } from '@dorkos/shared/tools-port';
 import { mergeTeammateOrigins } from '@dorkos/shared/permission-semantics';
-import { SESSIONS } from '../../config/constants.js';
 import type { RunRuleView } from '../runs/run-types.js';
 import type { FrozenTurnLevel } from '../runs/turn-levels/run-turn-levels.js';
+import { backgroundDeadlinePassed } from '../../config/background-deadline.js';
 import type { BackgroundCalls, InProcessCaller, RunReads, ToolsPortCaller } from './types.js';
 
 /** A call from an ended run's background work, decided at the level and marks the run ended at. */
@@ -271,7 +271,7 @@ function endedRunRefusal(
   now: number
 ): string | undefined {
   if (!ENDED_STATUSES.has(run.status) || run.endedAt === null) return 'a run that is not live';
-  if (now > Date.parse(run.endedAt) + SESSIONS.BACKGROUND_WORK_PARK_CEILING_MS) {
+  if (backgroundDeadlinePassed(Date.parse(run.endedAt), now)) {
     return 'past the deadline after its run ended';
   }
   const { stopRequests = [], afterEndStops = [] } = run.endingDetail;

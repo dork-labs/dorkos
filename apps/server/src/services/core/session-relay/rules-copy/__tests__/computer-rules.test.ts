@@ -121,6 +121,72 @@ describe('ComputerRules', () => {
     expect(store.put(signed(home.privateKey, copyOf({ version: 4 }))).ok).toBe(true);
   });
 
+  it('takes a byte-identical resend at the same version once, its life counted again', () => {
+    const store = rules();
+    store.bind(RUN);
+    const copy = signed(home.privateKey, copyOf({ version: 2, lifeMs: 1_000 }));
+    store.put(copy);
+    now += 900;
+    expect(store.put(copy)).toEqual({ ok: true, version: 2 });
+    now += 900;
+    expect(store.hasValidCopy(RUN)).toBe(true);
+    const other = signed(home.privateKey, copyOf({ version: 2, lifeMs: 2_000 }));
+    expect(store.put(other)).toEqual({ ok: false, refusal: 'version' });
+    // After a drop, not even the same bytes bring the copy back.
+    store.drop(RUN);
+    expect(store.put(copy)).toEqual({ ok: false, refusal: 'version' });
+    expect(store.hasValidCopy(RUN)).toBe(false);
+  });
+
+  it('decides a background call only for an item its copy names', () => {
+    const store = rules();
+    store.bind(RUN);
+    const background = copyOf({
+      phase: 'background',
+      backgroundWorkIds: ['task-1', 'task-2'],
+      deadlineMs: 14_400_000,
+      lifeMs: 1_000,
+    });
+    expect(store.put(signed(home.privateKey, background)).ok).toBe(true);
+    // Valid during background work, for its own items.
+    expect(store.decides(RUN, 'task-1')).toBe(true);
+    expect(store.decides(RUN, 'task-2')).toBe(true);
+    // Refused for an item the copy does not name, and for a call it cannot attribute.
+    expect(store.decides(RUN, 'task-9')).toBe(false);
+    expect(store.decides(RUN)).toBe(false);
+    // It ends with its life, whatever deadlineMs says: the home stops renewing it.
+    now += 1_000;
+    expect(store.decides(RUN, 'task-1')).toBe(false);
+  });
+
+  it('answers not_linked before it has a pin, and keeps nothing', () => {
+    const store = new ComputerRules({
+      pin: () => null,
+      agents: { holds: () => true },
+      disk,
+      steady: () => now,
+    });
+    const out: RelayComputerFrame[] = [];
+    const put = { op: 'rules.put' as const, ...signed(home.privateKey, copyOf()) };
+    store.handle({ type: 'request', id: 'r1', request: put }, (f) => out.push(f));
+    expect(out).toEqual([
+      expect.objectContaining({
+        type: 'error',
+        error: expect.objectContaining({ code: 'not_linked' }),
+      }),
+    ]);
+    expect(store.hasValidCopy(RUN)).toBe(false);
+  });
+
+  it('decides every call of a turn copy while it is valid', () => {
+    const store = rules();
+    store.bind(RUN);
+    store.put(signed(home.privateKey, copyOf()));
+    expect(store.decides(RUN)).toBe(true);
+    expect(store.decides(RUN, 'task-1')).toBe(true);
+    expect(store.decides(OTHER_RUN)).toBe(false);
+  });
+
   it('answers a put with the version it holds, and a refusal as an error', () => {
     const store = rules();
     const out: RelayComputerFrame[] = [];
