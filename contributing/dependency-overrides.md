@@ -128,6 +128,16 @@ The root `package.json` declares `turbo` exactly, `"2.10.13"`, with no caret. A 
 
 **Drop condition:** add `"agentGuidance": false` to the root `turbo.json`. Editing `turbo.json` is a CI pipeline change, so it needs its ledger entry in `ci/ledger/`. Then move `turbo` to the current 2.x, check that a turbo run leaves `AGENTS.md` unchanged (`git status --short AGENTS.md` prints nothing), and remove the version-scoped ignore in `.github/dependabot.yml`. Tracked in DOR-2645.
 
+### `grammy` — held exact at 1.46.0 (DOR-5770)
+
+`packages/relay` declares `grammy` exactly, `"1.46.0"`. A caret would re-resolve to 1.48 on the next fresh install.
+
+**What breaks.** From 1.47.0 (via `@grammyjs/types`), the bot's own `User.username` is optional. Two call sites in `packages/relay/src/adapters/telegram/` assume it is a string: `inbound.ts` (`addressesBot` builds `@${me.username.toLowerCase()}`) and `telegram-adapter.ts` (`getMe()` returns `username: string`). Both fail `tsc` with TS18048 and TS2322, which took down every build job of the routine bump in #6131.
+
+**Why not 1.47.** It has the same type change; 1.47.0 and 1.48.0 shipped the same day.
+
+**Drop condition:** decide what a bot with no username means for both call sites (a bot account always has one in practice, so narrow with a clear error rather than an empty handle), move `grammy` to the current 1.x with a caret, and remove the version-scoped ignore in `.github/dependabot.yml`. Re-test: `pnpm --filter @dorkos/relay build` and `pnpm vitest run packages/relay/src/adapters/telegram`.
+
 ## Before you add one
 
 1. **Bump the direct dependency first.** An override is what you reach for when no reachable direct bump clears the finding.

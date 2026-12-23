@@ -137,6 +137,8 @@ updates:
         versions: ['1.2.1'] # DOR-2641 (seen in #2364): v1.0 JSON-RPC calls return -32601 method not found
       - dependency-name: 'turbo'
         versions: ['2.11.x'] # DOR-2645 (seen in #2429): 2.11 writes a turborepo-agent-rules block into AGENTS.md
+      - dependency-name: 'grammy'
+        versions: ['1.47.x', '1.48.x'] # DOR-5770 (seen in #6131): User.username is optional, two relay call sites stop compiling
     # The queue merges it; nobody needs a review ping for a patch bump that
     # 13,000 tests are about to vet anyway.
     open-pull-requests-limit: 5
