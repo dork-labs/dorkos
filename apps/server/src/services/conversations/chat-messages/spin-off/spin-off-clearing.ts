@@ -263,6 +263,21 @@ export function spendStartClean(
 }
 
 /**
+ * The bound a launch hands its first turn: what its launcher's turn carries, less the carried mark
+ * when a person's yes cleared it. Only the carried mark clears: a bound ceiling rides on.
+ *
+ * @param marked - The bound the launch carries (`outsiderStartCeiling`).
+ * @param cleared - Whether a person's yes was spent on the launch.
+ */
+export function launchBoundOf(
+  marked: { permissionCeiling?: TurnPermissionCeiling; carriedMarks?: { outsider: true } },
+  cleared: boolean
+): { permissionCeiling?: TurnPermissionCeiling; carriedMarks?: { outsider: true } } {
+  if (!cleared) return marked;
+  return marked.permissionCeiling ? { permissionCeiling: marked.permissionCeiling } : {};
+}
+
+/**
  * The note a launch's start row reads, for a launch a card was raised for: whether it starts
  * cleared, and, once, the card's audit row linking the start's own row. A launch that never
  * starts writes that row with no link ({@link SpinOffCardNote.onStartRow} with none).

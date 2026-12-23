@@ -64,7 +64,12 @@ import { rememberedChatTitle } from '../../../session/origin/started-by-origin-o
 import { type SessionStartArgs, type SessionStartResult } from './input.js';
 import { jsonContent, type AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
 import { startCarriesWords } from './facts.js';
-import { askToStartClean, spendStartClean, spinOffCardNote } from './spin-off-clearing.js';
+import {
+  askToStartClean,
+  launchBoundOf,
+  spendStartClean,
+  spinOffCardNote,
+} from './spin-off-clearing.js';
 import type { SpinOffCardNote } from '../../../core/turn-power/mark-record/start-kind.js';
 import {
   checkedStart,
@@ -324,13 +329,7 @@ function createSessionStartHandler(
       cleared = outcome === 'cleared';
       if (carriesWords && !cleared) services.noteRoomTurnWords(sessionId, true);
       if (cleared && parentChatId) services.noteClearedSpinOff(sessionId, parentChatId);
-      // Only the carried mark clears: a bound ceiling it also carries still rides on.
-      const carried =
-        cleared && markedCeiling.permissionCeiling
-          ? { permissionCeiling: markedCeiling.permissionCeiling }
-          : cleared
-            ? {}
-            : markedCeiling;
+      const carried = launchBoundOf(markedCeiling, cleared);
       if (caller.assertCurrent) await caller.assertCurrent();
       // Its record names the start a spin-off when only its launcher's mark marks it, and a
       // cleared one when a person's yes cleared it.
