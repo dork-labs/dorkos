@@ -15,7 +15,11 @@
  */
 import { z } from 'zod';
 
-/** A label for the person who answered, printed verbatim on the receipt. */
+/**
+ * A label for the person who answered, printed verbatim on the receipt.
+ * Display text only, never identity: no decision and no audit actor reads it,
+ * so a forged one changes nothing but the words on the receipt (W9).
+ */
 const answeredBy = z.string().optional();
 
 /** A yes or no to one tool call. */
