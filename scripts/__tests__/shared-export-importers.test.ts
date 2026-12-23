@@ -58,6 +58,12 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     "A shared home between the space side and the computer side of the computer wall (T10a, DOR-5221): the room's place rule (rooms/repo) and a room turn's launch (session/turn-port) ask the same question of a chat's folder. Both sides live in the server today.",
   'session-activity':
     "A shared home between the space side and the computer side of the computer wall (T10a, DOR-5221): the computer side's projector derives a chat's activity, and a room turn's reply reads it the same way. Both sides live in the server today.",
+  'wire/kit':
+    "A contract, so it stays in shared for good: the home's kit.call to a linked agent computer and its answer (spec space-computer-contract §5.4, W13). The home and the computer both live in the server today; the contract is what lets them run on two machines.",
+  'computer-kit':
+    "A contract, so it stays in shared for good: the computer tools kit's caller facts and outcome (spec computer-side-starts-alone §5.9, C15), shared by the space side's adapter and the computer side's runner. Both live in the server today; the contract is what lets them part.",
+  'bounded-json':
+    'The wire schemas build their bounded JSON values from it (wire/kit, W13), so the server imports it by name too; the client and e2e still need it to name the types other exports return (see TYPE_ONLY_KEYS).',
   'turn-hand-over':
     "A contract, so it stays in shared for good: the turn port's hand-over answer (a receipt, a wait or a refusal) between the space side and the computer side (DOR-5214). Both live in the server today; the contract is what lets them part.",
   'turn-chat-box':
