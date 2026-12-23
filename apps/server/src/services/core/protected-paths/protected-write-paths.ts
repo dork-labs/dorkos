@@ -1,8 +1,8 @@
 /**
  * The protected-write lists: what in the data folder, the home folder, each
  * project and each agent home only a person may change. Part of the one list
- * every runtime reads (`protected-paths.ts`, which re-exports these and says how
- * an entry is shaped); the tests pin each list.
+ * every runtime reads (`protected-paths.ts`, which re-exports these); an entry's
+ * shape is in `protected-path-entry.ts`. The tests pin each list.
  *
  * @module services/core/protected-paths/protected-write-paths
  */
@@ -142,7 +142,7 @@ const HOME_COPY_ELSEWHERE = new Set([
  * rewrite it could run anything as the person the next time they type `dorkos`.
  * Refused at every level, Full too.
  *
- * `.gnupg` never changes (DOR-4388). {@link HOME_SECRET_PATHS} already refuses
+ * `.gnupg` never changes (DOR-4388). `HOME_SECRET_PATHS` (in `protected-paths.ts`) already refuses
  * reading the whole folder, but a read refusal keeps only the read tools off it
  * (Claude Code's `Read`, `Grep` and `Glob`), never a write tool. Refused at
  * every level, Full too.

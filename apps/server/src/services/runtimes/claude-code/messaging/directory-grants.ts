@@ -142,8 +142,8 @@ export const HOME_PERSON_ONLY_RULES: readonly string[] = HOME_PERSON_ONLY_PATHS.
 );
 
 /**
- * The {@link HOME_PERSON_ONLY_RULES} a Full launch keeps: the agent browser's guard
- * config, never the sign-in stores a Full agent may write (DOR-4136, left to DOR-4102).
+ * The {@link HOME_PERSON_ONLY_RULES} a Full launch keeps: every person-only file but the
+ * sign-in stores a Full agent may write (DOR-4136, left to DOR-4102).
  *
  * @internal Exported for testing.
  */
