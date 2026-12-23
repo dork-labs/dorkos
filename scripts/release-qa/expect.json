@@ -1,5 +1,9 @@
 {
   "//": "What a release may legitimately change in an upgraded home (DOR-5740). The release-qa upgrade rows fail on any table that shrinks or any existing config key whose value changes, unless it is named here with the reason. Add an entry in the pull request that makes the change, and remove it once that change has shipped. A dropped table or a removed config key goes here only as a last resort: the migration declares it instead (a DROP TABLE in its own SQL, or apps/server/src/services/core/config-migrations/removals.json).",
-  "shrinks": {},
-  "config": {}
+  "shrinks": {
+    "credential_marks": "DOR-5614 (#6051, 0.161.0): migration 20261223032416_dor5614_drop_legacy_mcp_key drops the legacy MCP key table. Remove once 0.161.0 has shipped."
+  },
+  "config": {
+    "mcp.apiKey": "DOR-5614 (#6051, 0.161.0): config migration 0.161.0 deletes the legacy MCP key. Remove once 0.161.0 has shipped."
+  }
 }
