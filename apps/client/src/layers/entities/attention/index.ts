@@ -45,6 +45,7 @@ export {
   BROWSER_HANDOFF_WAITING,
   OWNER_MADE_WAITING,
   describeWaitingQueue,
+  ownerMadeMovedWaiting,
 } from './model/describe-waiting-queue';
 // The id vocabulary a blockage is named in (see `signal-ids.ts`'s module doc).
 // Exported so a consumer that mints a signal id by hand — `MobileNowAttention`
