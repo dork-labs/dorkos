@@ -31,6 +31,7 @@ export { AgentSendError } from './agent-messaging.js';
 export type { ToolsApi, ExtensionToolHandler, ExtensionToolCall } from './extension-tools.js';
 export type {
   ExtensionConnectionErrorCode,
+  ExtensionConnectionEvent,
   ExtensionConnectionReadResult,
   ExtensionConnectionStatus,
   ExtensionConnectionsApi,

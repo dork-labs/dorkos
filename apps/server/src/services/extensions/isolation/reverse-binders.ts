@@ -1,7 +1,7 @@
 /**
  * How the host carries each `reverse` member of the ctx protocol table
- * (DOR-2686, spec §5 and §8): the account advisor, the inbox action handler
- * and agent tool handlers. Each binder registers a host-side stand-in on the
+ * (DOR-2686, spec §5 and §8): the account advisor, the inbox action handler,
+ * agent tool handlers and a connected app's event handler. Each binder registers a host-side stand-in on the
  * extension's REAL ctx that calls the child's function through
  * {@link CtxDispatcher.rcall}.
  *
@@ -15,6 +15,7 @@ import type {
   AccountAdvisor,
   DataProviderContext,
   DecisionActionEvent,
+  ExtensionConnectionEvent,
 } from '@dorkos/extension-api/server';
 import { ADVISOR_METHODS, type AdvisorMethodName } from './ctx-protocol.js';
 import type { CtxDispatcher } from './ctx-dispatcher.js';
@@ -77,6 +78,15 @@ export const REVERSE_BINDERS: Readonly<Record<string, ReverseBinder>> = Object.f
           Parameters<DataProviderContext['inbox']['onAction']>[0]
         >
     ),
+  // A connected app's event (one-wake §10.3). The dispatcher's gate refused a
+  // ctx without `connections`; this check only keeps the binder total. The
+  // real handler resolves once the child's did, so delivery is acknowledged.
+  'connections.onEvent': (dispatcher, ctx, exposeId, boundMs) => {
+    if (!ctx.connections) return refusal("This extension can't receive apps' events.");
+    return ctx.connections.onEvent(async (event: ExtensionConnectionEvent) => {
+      await dispatcher.rcall(exposeId, 'onEvent', [event], boundMs);
+    });
+  },
   // A tool (spec §8): bound through the REAL ctx.tools.handle, so the host's
   // own copy of the manifest decides (undeclared, refused, twice, after
   // register() finished all throw the in-process words), and only a tool the

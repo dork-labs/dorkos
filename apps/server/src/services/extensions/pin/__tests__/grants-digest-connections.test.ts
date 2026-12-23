@@ -57,4 +57,29 @@ describe('grantsDigestOf and connections', () => {
     expect(one).not.toBe(grantsDigestOf(base));
     expect(two).not.toBe(one);
   });
+
+  // Purpose: one-wake §10.3 — a declaration with no events hashes as before; adding one asks.
+  it('changes when an event type is added, and only then', () => {
+    const declare = (extra: object): Manifest =>
+      ({
+        ...base,
+        serverCapabilities: {
+          ...base.serverCapabilities,
+          connections: [
+            {
+              service: 'linear',
+              access: 'read',
+              operations: ['LINEAR_LIST_LINEAR_PROJECTS'],
+              ...extra,
+            },
+          ],
+        },
+      }) as unknown as Manifest;
+    const none = grantsDigestOf(declare({}));
+    expect(none).toBe(grantsDigestOf(withConnections(['LINEAR_LIST_LINEAR_PROJECTS'])));
+    const one = grantsDigestOf(declare({ events: ['issue.created'] }));
+    const two = grantsDigestOf(declare({ events: ['issue.created', 'issue.updated'] }));
+    expect(one).not.toBe(none);
+    expect(two).not.toBe(one);
+  });
 });
