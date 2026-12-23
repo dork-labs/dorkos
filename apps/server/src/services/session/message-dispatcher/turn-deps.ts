@@ -227,10 +227,14 @@ export function withRunTurn(
       }
       const run = runId;
       const runtime = deps.type;
-      const letGo = holdRunStopper(run, () => {
-        meter.noteStop();
-        return deps.interruptQuery(sid);
-      });
+      const letGo = holdRunStopper(
+        run,
+        () => {
+          meter.noteStop();
+          return deps.interruptQuery(sid);
+        },
+        () => sid
+      );
       return (async function* () {
         // While the turn runs, its chat's in-process tool calls name this run (C11-2b).
         let notLive: (() => void) | undefined;

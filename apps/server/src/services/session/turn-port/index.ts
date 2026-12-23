@@ -55,6 +55,7 @@ export { privateSourceRowId } from '../message-dispatcher/private-source-row.js'
 // A chat's lock: every outbox write for one chat is made inside it (step 5 §5), a watcher's fire too.
 export { withDispatchMutex } from '../message-dispatcher/state.js';
 export { runTurnWaitsOnPerson, watchRunEvents, watchRunSessionEvents } from './run-events.js';
+export { answerAtRuntime, type AnswerRuntime } from './intents/answer-run-turn.js';
 export { isAgentLaunchCapFull } from '../launch/launch-cap.js';
 export type { LaunchReservation } from './computer-face.js';
 export {

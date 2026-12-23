@@ -100,6 +100,7 @@ import { chatMessageLaunchOf, type TodoLaunchReader } from './chat-message-launc
 import { protectedRuntimeMoved, protectedTurnOf } from './protected-start.js';
 import { markLaunchDead } from './protected-line.js';
 import { stopRunTurn } from './run-events.js';
+import { answerRunTurnWith, type AnswerRuntime } from './intents/answer-run-turn.js';
 import { stopChatBackground } from './stop-background-work.js';
 import { launchReadsOf, watcherWakeRefusal, type LaunchRegistry } from './launch-reads.js';
 import type { ComputerTurnPort, HandOverResult } from './computer-face.js';
@@ -166,7 +167,7 @@ export interface ComputerTurnPortDeps {
   /** The runtime a chat runs on; without it "Stop all background work" is `unsupported`. */
   runtimeOf?: (
     sessionId: string
-  ) => Promise<Pick<AgentRuntime, 'stopBackgroundWork' | 'holdsBackgroundWork'>>;
+  ) => Promise<Pick<AgentRuntime, 'stopBackgroundWork' | 'holdsBackgroundWork'> & AnswerRuntime>;
 }
 
 /** The launch path's refusals, as the port names them. */
@@ -439,10 +440,9 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       return true;
     },
     removeQueued: (sessionId, runId) => cancelQueuedMessage(sessionId, runId) !== undefined,
-    async stop(runId) {
-      // Only this run's own turn: the queue and any other run are left alone (§3.6).
-      return stopRunTurn(runId);
-    },
+    // Only this run's own turn: the queue and any other run are left alone (§3.6).
+    stop: async (runId) => stopRunTurn(runId),
+    answer: answerRunTurnWith(deps.runtimeOf),
     stopBackgroundWork: (sessionId) => stopChatBackground(deps.runtimeOf, sessionId),
     async holdsBackgroundWork(sessionId) {
       try {

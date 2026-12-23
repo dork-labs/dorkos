@@ -152,7 +152,11 @@ export async function launchRoomTurn(
   // id the runtime last named the chat: a stop is never re-derived from the
   // manifest, which a first turn's edit can change under it.
   let stopId = sessionId;
-  const letGoStop = holdRunStopper(request.runId, () => runtime.interruptQuery(stopId));
+  const letGoStop = holdRunStopper(
+    request.runId,
+    () => runtime.interruptQuery(stopId),
+    () => stopId
+  );
   // The owner row is on record before the room reads the turn as over, as it
   // was when the room wrote it itself (a failed turn's recovery reads it).
   let ownerWritten: Promise<void> = Promise.resolve();

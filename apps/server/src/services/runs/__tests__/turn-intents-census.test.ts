@@ -28,15 +28,13 @@ const SKIPPED = /(^|\/)(__tests__|services\/runtimes)\/|\.(test|spec)\.ts$/u;
  */
 const TO_MOVE: Record<string, number> = {
   'routes/sessions.ts': 1, // a task stop → stop(runId, by, backgroundWorkId)
-  'routes/session-answers.ts': 6, // every answer kind → answer(runId, interactionId, response)
   'services/mesh/pause/hold-paused-turns.ts': 3, // the sendMessage/executeCommandIntent wrapper
   'services/core/runtime-seam/report-empty-turns.ts': 1, // the wrapper W9 unwraps
   'services/core/runtime-seam/wait-for-turn-tools.ts': 1, // a wrapper over the runtime
-  // A linked Mac's approval → answer; and the web Stop's runtime fallback before start-up wires the port.
-  'services/core/session-relay/live-deps.ts': 2,
+  // The web Stop's runtime fallback before start-up wires the port.
+  'services/core/session-relay/live-deps.ts': 1,
   // A chat message's stop, before start-up wires the port's stop in.
   'services/conversations/chat-messages/sending/recorded-stop.ts': 1,
-  'services/core/session-relay/relay-approvals.ts': 1, // its caller, through deps
   'services/relay/relay-turns/port-runtime.ts': 1, // a relay turn's approval → answer
   'services/session/trigger-command-intent.ts': 2, // compaction → commandIntent on start
   // Calls the TurnControl seam (whose body is `routes/sessions.ts`), not a runtime.
@@ -50,6 +48,8 @@ const TO_MOVE: Record<string, number> = {
 const COMPUTER_SIDE: Record<string, number> = {
   // The space face's fallback for a turn the port did not start (§3.6 item 3).
   'services/runs/intents/stop-chat-turn.ts': 1,
+  // The computer face's answer, and the space face's fallback for a turn the port did not start.
+  'services/session/turn-port/intents/answer-run-turn.ts': 3,
   'services/session/turn-port/room-launch.ts': 1,
   'services/session/message-dispatcher/turn-deps.ts': 5,
   'services/session/runtime-turns/runtime-turn.ts': 1,

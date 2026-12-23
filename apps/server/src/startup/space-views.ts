@@ -37,6 +37,7 @@ import { remoteAccessOn } from '../middleware/remote-access-switch.js';
 import { getRunRecord, handOverTurn, setQuietTurn, turnPort } from '../services/runs/index.js';
 import { setRecordPorts } from '../services/runs/records/index.js';
 import { stopChatTurn } from '../services/runs/intents/stop-chat-turn.js';
+import { answerChatTurn } from '../services/runs/intents/answer-chat-turn.js';
 import {
   createRunTurnLevels,
   type RunTurnLevels,
@@ -168,6 +169,8 @@ export function wireSessionRelayStep(
     // A Stop from the web is written on the run, as the Stop button's is (DOR-5015), a
     // run still starting included: change the two together or not at all.
     stopTurn: (sessionId, runtime) => stopChatTurn(sessionId, { via: 'stop' }, runtime),
+    // A linked Mac's approval, once its passkey checked out (W9).
+    answerTurn: answerChatTurn,
     remoteAccessOn,
     deliverSessionStream,
     ownerAudience: operatorAudience,

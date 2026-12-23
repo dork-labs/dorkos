@@ -141,7 +141,7 @@ export function harness(
     approvalPin: () => null,
     pendingApproval: () => null,
     approvableCard: () => true,
-    approveTool: vi.fn(async () => true),
+    answerTool: vi.fn(async () => true),
     bumpSignCount: vi.fn(async () => true),
     ...opts.deps,
   };

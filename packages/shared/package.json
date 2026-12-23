@@ -677,6 +677,10 @@
       "types": "./src/turn-hand-over.ts",
       "default": "./dist/turn-hand-over.js"
     },
+    "./turn-answer": {
+      "types": "./src/turn-answer.ts",
+      "default": "./dist/turn-answer.js"
+    },
     "./agent-execution-defaults": {
       "types": "./src/agent-execution-defaults.ts",
       "default": "./dist/agent-execution-defaults.js"
