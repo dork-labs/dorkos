@@ -24,7 +24,7 @@ import type {
 } from '@dorkos/shared/agent-runtime';
 
 /** What the seam hands the builder about one send. */
-export interface TurnRulesRequest {
+interface TurnRulesRequest {
   /** This computer's own id. */
   computerId: string;
   /** The run the object binds to. */

@@ -35,7 +35,7 @@ export function setTurnRulesReader(reader: TurnRulesReader | null): void {
 }
 
 /** The old reader: the mode within the bounds a person or the agent's level set. */
-export type ChosenModeReader = (
+type ChosenModeReader = (
   declared: DeclaredModes,
   mode: string | undefined,
   ceiling: TurnPermissionCeiling | undefined

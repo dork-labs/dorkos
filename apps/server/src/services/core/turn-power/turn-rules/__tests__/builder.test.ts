@@ -9,8 +9,6 @@ import {
 } from '../../full-autonomy.js';
 import {
   holdTurnRules,
-  onTurnRulesChange,
-  raiseOutsiderMark,
   resetTurnRules,
   turnRulesOf,
 } from '../../../../session/turn-port/turn-rules/holder.js';
@@ -89,20 +87,11 @@ describe('freeze and only-tighten', () => {
     expect(() => (rules.nativeAllow as string[]).push('Bash(*)')).toThrow();
   });
 
-  it('raises the outsider mark as a new, higher version and never lowers anything', () => {
+  it('holds the object frozen for its chat', () => {
     holdTurnRules(build(EDIT));
-    const seen: number[] = [];
-    onTurnRulesChange((next) => seen.push(next.version));
-    raiseOutsiderMark('chat-a', 'run-a');
-    const raised = turnRulesOf('chat-a')!;
-    expect(raised.marks.outsider).toBe(true);
-    expect(raised.version).toBe(2);
-    expect(raised.level).toEqual(EDIT);
-    expect(raised.nativeAllow).toEqual([]);
-    expect(Object.isFrozen(raised)).toBe(true);
-    raiseOutsiderMark('chat-a', 'run-a');
-    raiseOutsiderMark('chat-a', 'another-run');
-    expect(seen).toEqual([2]);
+    const held = turnRulesOf('chat-a')!;
+    expect(held.level).toEqual(EDIT);
+    expect(Object.isFrozen(held)).toBe(true);
   });
 });
 

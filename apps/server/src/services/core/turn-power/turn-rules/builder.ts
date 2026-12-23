@@ -18,7 +18,7 @@ import { choseFullAutonomy, ownLevelBounds } from '../full-autonomy.js';
 import { NO_MARKS, marksOfCeiling, teammateOrigins } from '../turn-marks.js';
 
 /** How long a Mac's rules object is good for before the run renews it. */
-export const TURN_RULES_LEASE_MS = 5 * 60_000;
+const TURN_RULES_LEASE_MS = 5 * 60_000;
 
 /** What the builder reads about one turn. */
 export interface TurnRulesInput {
