@@ -120,6 +120,15 @@ describe('a restart', () => {
     expect(recordOnlyReadInTurn(chat)).toBe(true);
   });
 
+  it('notes Record only when an Off read finds a saved row it cannot read', () => {
+    const chat = fresh();
+    restart();
+    db.$client.exec('ALTER TABLE session_switch_reads RENAME TO session_switch_reads_gone');
+    noteSwitchRead(chat, WREN, 'off');
+    expect(recordOnlyReadInTurn(chat)).toBe(true);
+    db.$client.exec('ALTER TABLE session_switch_reads_gone RENAME TO session_switch_reads');
+  });
+
   it('forgets it once the read record ends, and stays clean after a restart', async () => {
     stop = 'off';
     const chat = fresh();

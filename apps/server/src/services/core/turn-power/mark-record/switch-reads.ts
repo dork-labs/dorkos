@@ -70,15 +70,17 @@ function warn(message: string, sessionId: string, err: unknown): void {
  *
  * @param sessionId - The chat, by its first id.
  * @param agentPath - The agent's home, from its verified identity.
- * @param stop - The stop that let it through.
+ * @param letThrough - The stop that let it through.
  */
 export function noteSwitchRead(
   sessionId: string,
   agentPath: string | undefined,
-  stop: LettingStop
+  letThrough: LettingStop
 ): void {
-  // The saved row too, so an Off read after a restart can't overwrite a Record only one.
+  // The saved row too, so an Off read after a restart can't overwrite a Record only one. A row
+  // that can't be read may be Record only, so the stricter stop is noted.
   const saved = entryOf(sessionId);
+  const stop: LettingStop = saved === 'unreadable' ? 'record-only' : letThrough;
   const had = typeof saved === 'object' ? saved : undefined;
   if (had && (had.stop === 'record-only' || had.stop === stop)) return;
   const entry: SwitchRead = { stop, agent: had?.agent ?? agentKey(agentPath) };

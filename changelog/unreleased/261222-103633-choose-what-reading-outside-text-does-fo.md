@@ -8,6 +8,7 @@ covers:
   - 'feat(permissions): a trust-setting approval flags a schedule only when it was waiting (fewer asks 3, part B)'
   - 'feat(permissions): a trust-setting approval never flags a schedule (fewer asks 3, part B)'
   - 'fix(tasks): a schedule an agent makes or edits over HTTP counts a read the switch let through (fewer asks 3)'
+  - "fix(turn-power): an Off read that can't read the saved row notes Record only (fewer asks 3)"
 ---
 
 ### Added
