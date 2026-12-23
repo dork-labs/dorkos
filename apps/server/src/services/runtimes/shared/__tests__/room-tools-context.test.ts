@@ -67,7 +67,7 @@ describe('the room tools block', () => {
 
   it('says a post carries no hold to its readers, and a direct message carries it (DOR-3440)', () => {
     // The PM's S3 ruling on #3280: a room post marks nothing for the other agents who read it,
-    // since each runs at its own level (Dorian, Oct 30); a chat_send starts one agent's turn, so
+    // since each runs at its own level (the owner, Oct 30); a chat_send starts one agent's turn, so
     // the hold travels with it. Security checks the code against this wording. It names no chat
     // tool: this block reaches sessions the chat tools are gated away from.
     expect(block).toContain('Every agent that reads your post runs at its own level');

@@ -1,0 +1,24 @@
+2026-12-22T06:31:19.2790547Z ##[group]Run set +e
+2026-12-22T06:31:19.2790854Z [36;1mset +e[0m
+2026-12-22T06:31:19.2791157Z [36;1mpnpm --filter @dorkos/e2e run e2e --shard=6/6[0m
+2026-12-22T06:31:19.2791516Z [36;1mcode=$?[0m
+2026-12-22T06:31:19.2838590Z ##[endgroup]
+2026-12-22T06:32:25.7394491Z [API server (production)] [warn] [CommandRegistry] Could not read commands directory: ENOENT: no such file or directory, scandir '/home/runner/work/dorkos/dorkos/.claude/commands'
+2026-12-22T06:32:25.7789983Z [API server (production)] [info] [Config] Patched by PATCH /api/config: profile.timezone
+2026-12-22T06:32:28.9599087Z [API server] … more output held back; its last 40 lines print if the run fails
+2026-12-22T06:32:29.0446044Z [API server (test-mode)] [debug] { method: 'GET', path: '/api/extensions', status: 200, ms: 26 } request
+2026-12-22T06:32:29.0558341Z [API server (test-mode)] … more output held back; its last 40 lines print if the run fails
+2026-12-22T06:32:38.1217128Z balanced shard 6/6: 27 of 155 spec units, ~14.1 min of tests (shards: 14.1 / 14.1 / 14.1 / 14.1 / 14.1 / 14.1 min); 4 unit(s) estimated without their own timing
+2026-12-22T06:32:38.1241464Z webServer legs, every webServer leg answered; tests begin at +78s: API server first +17s, last +72s, 189 line(s); Vite Client first +21s, last +22s, 39 line(s); API server (test-mode) first +38s, last +72s, 167 line(s); Vite Client (test-mode) first +41s, last +42s, 39 line(s); API server (production) first +57s, last +65s, 128 line(s)
+2026-12-22T06:46:20.4537803Z 
+2026-12-22T06:46:20.4578133Z ##[error]  1) [chromium-mock] › tests/conversation/ask-parks.ts:90:5 › a prompt nobody answered in time › says the agent is waiting, draws no countdown, and still takes an answer 
+    Test timeout of 30000ms exceeded.
+2026-12-22T06:46:20.4590798Z ##[error]  1) [chromium-mock] › tests/conversation/ask-parks.ts:90:5 › a prompt nobody answered in time › says the agent is waiting, draws no countdown, and still takes an answer 
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+    Test timeout of 30000ms exceeded.
+2026-12-22T06:46:20.4599547Z ##[error]  1) [chromium-mock] › tests/conversation/ask-parks.ts:90:5 › a prompt nobody answered in time › says the agent is waiting, draws no countdown, and still takes an answer 
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+    Error: page.waitForSelector: Test timeout of 30000ms exceeded.
+2026-12-22T06:54:11.8538860Z ##[error]Process completed with exit code 1.

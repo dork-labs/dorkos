@@ -608,7 +608,7 @@ export class CtxDispatcher {
     const { id, path, methods, name } = message;
     const kind = this.expect(id, path, 'reverse');
     const isTool = path === 'tools.handle';
-    if (!kind || !this.roomFor(id, !isTool)) return;
+    if (!kind || !this.roomFor(id, !isTool) || !this.gateOpen(id, path, kind.gate)) return;
     if (isTool && this.toolsClosed) {
       const closed = toolHandleProblem(
         this.options.extensionId,
@@ -648,7 +648,7 @@ export class CtxDispatcher {
       this.toolExposes.add(id);
       return;
     }
-    // Both reverse members replace: a second advisor or action handler takes
+    // The other reverse members replace: a second advisor or handler takes
     // the first one's place on the real ctx. Forget the replaced entries, so
     // re-registering cannot use up the child's registration limit. Their
     // unregister functions are safe to call now: each removes only its own

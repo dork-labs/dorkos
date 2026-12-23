@@ -125,6 +125,37 @@ describe('proxy ctx connections (DOR-3547)', () => {
       }),
     ]);
   });
+
+  // Purpose: one-wake §10.3 — onEvent is exposed, answers only once the handler
+  // resolved (the host acknowledges delivery on it), and a second handler replaces the first.
+  it('exposes onEvent, answers after the handler resolves, and replaces', async () => {
+    const t = setup({ connections: true });
+    const first = vi.fn();
+    t.ctx.connections!.onEvent(first);
+    let finish: () => void = () => {};
+    const second = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    t.ctx.connections!.onEvent(second);
+    const exposes = t.sent.filter((m) => m.type === 'expose');
+    expect(exposes.map((m) => (m as { path: string }).path)).toEqual([
+      'connections.onEvent',
+      'connections.onEvent',
+    ]);
+    const [old, current] = exposes.map((m) => (m as { id: number }).id);
+    const event = { eventId: 'row-1', service: 'github', eventType: 'push' };
+    t.receive({ type: 'rcall', id: 7, handler: current!, method: 'onEvent', args: [event] });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(second).toHaveBeenCalledWith(event);
+    expect(t.sent.some((m) => m.type === 'rret')).toBe(false);
+    finish();
+    await vi.waitFor(() =>
+      expect(t.sent).toContainEqual(expect.objectContaining({ type: 'rret', id: 7, ok: true }))
+    );
+    t.receive({ type: 'rcall', id: 8, handler: old!, method: 'onEvent', args: [event] });
+    await vi.waitFor(() =>
+      expect(t.sent).toContainEqual(expect.objectContaining({ type: 'rret', id: 8, ok: false }))
+    );
+    expect(first).not.toHaveBeenCalled();
+  });
 });
 
 describe('proxy ctx members', () => {

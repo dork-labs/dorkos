@@ -77,7 +77,7 @@ import { removeFixtureTree, silenceGitAutoMaintenance } from './fixture-git.js';
 import { ROOM_MD_FILENAME } from '../room-md.js';
 
 const ROOM_ID = '01ROOMAAAAAAAAAAAAAAAAAAAA';
-const OPERATOR = { name: 'Dorian', email: 'operator@dorkos.local' };
+const OPERATOR = { name: 'Dalton', email: 'operator@dorkos.local' };
 
 describe('RoomConventions', () => {
   let scratch: string;

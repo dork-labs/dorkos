@@ -113,7 +113,7 @@ const DataProxySchema = z.object({
   pathRewrite: z.record(z.string(), z.string()).optional(),
 });
 
-/** The refusal for `runtime: "worker"`, which is reserved (DOR-2686, Decision for Dorian 1). */
+/** The refusal for `runtime: "worker"`, which is reserved (DOR-2686, Decision for the owner 1). */
 export const WORKER_RUNTIME_REFUSAL = 'Use "subprocess": a worker can\'t be given its own limits.';
 
 /** The refusal for `allow` or `limits` on an extension that runs inside DorkOS. */

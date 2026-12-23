@@ -18,7 +18,7 @@
  *
  * Area `messages` ("Message other agents, and message you"), tier `act`,
  * Allowed in every preset, as the relay tools they replace were. Agents can
- * do what people can (Dorian 2026-10-08): stopping another chat is the same
+ * do what people can (the owner 2026-10-08): stopping another chat is the same
  * act as pressing its Stop button, recorded in the audit trail.
  *
  * @module services/conversations/chat-messages/chat-capabilities

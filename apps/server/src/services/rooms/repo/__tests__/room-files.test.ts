@@ -74,7 +74,7 @@ describe('RoomFilesService', () => {
   }
 
   /** Commit everything in the room's repo under `who`. */
-  async function commit(message: string, who = 'Dorian'): Promise<string> {
+  async function commit(message: string, who = 'Dalton'): Promise<string> {
     await git(['add', '--all']);
     await git([
       '-c',
@@ -207,7 +207,7 @@ describe('RoomFilesService', () => {
     it('names each entry, its kind, its size and who last touched it', async () => {
       await put('ROOM.md', 'hello\n');
       await put('docs/one.md', 'one\n');
-      const first = await commit('Start this room’s files', 'Dorian');
+      const first = await commit('Start this room’s files', 'Dalton');
       await put('docs/two.md', 'two\n');
       const second = await commit('Add the second note', 'Ana');
 
@@ -221,7 +221,7 @@ describe('RoomFilesService', () => {
       expect(root.entries.find((e) => e.name === 'ROOM.md')).toMatchObject({
         path: 'ROOM.md',
         size: 6,
-        lastCommit: { sha: first, author: 'Dorian', subject: 'Start this room’s files' },
+        lastCommit: { sha: first, author: 'Dalton', subject: 'Start this room’s files' },
       });
       // The DIRECTORY's provenance is the newest commit touching anything in it.
       expect(root.entries.find((e) => e.name === 'docs')?.lastCommit).toMatchObject({
@@ -458,7 +458,7 @@ describe('RoomFilesService', () => {
     it('attributes a file to the newest commit that touched it, not the first', async () => {
       await put('a.md', 'one\n');
       await put('b.md', 'one\n');
-      await commit('first', 'Dorian');
+      await commit('first', 'Dalton');
       await put('a.md', 'two\n');
       const second = await commit('second', 'Ana');
 
@@ -497,7 +497,7 @@ describe('RoomFilesService', () => {
     it('parses a listing whose filenames hold characters a parser might key on', async () => {
       await put('plain.md', 'plain\n');
       await put('odd\nname.md', 'odd\n');
-      const sha = await commit('odd names', 'Dorian');
+      const sha = await commit('odd names', 'Dalton');
 
       const listed = await service.list(ROOM_ID);
 
@@ -505,7 +505,7 @@ describe('RoomFilesService', () => {
       // The odd name must not have eaten its neighbour's provenance.
       expect(listed.entries.find((e) => e.name === 'plain.md')?.lastCommit).toMatchObject({
         sha,
-        author: 'Dorian',
+        author: 'Dalton',
         subject: 'odd names',
       });
     });
@@ -518,7 +518,7 @@ describe('RoomFilesService', () => {
       // "\\nplain.md" as "plain.md" — handing the victim's row the forger's
       // commit. Proven before the fix: plain.md was attributed to Attacker.
       await put('plain.md', 'victim\n');
-      const honest = await commit('victim commit', 'Dorian');
+      const honest = await commit('victim commit', 'Dalton');
       await put('\nplain.md', 'forged\n');
       await commit('forger commit', 'Attacker');
 
@@ -526,7 +526,7 @@ describe('RoomFilesService', () => {
 
       expect(listed.entries.find((e) => e.name === 'plain.md')?.lastCommit).toMatchObject({
         sha: honest,
-        author: 'Dorian',
+        author: 'Dalton',
         subject: 'victim commit',
       });
       // And the forger's own file keeps its own name and its own commit.
@@ -542,7 +542,7 @@ describe('RoomFilesService', () => {
       // before the fix: reading "notes " returned SECRET-INNOCENT.
       await put('notes', 'SECRET-INNOCENT\n');
       await put('notes ', 'DECOY\n');
-      await commit('both', 'Dorian');
+      await commit('both', 'Dalton');
 
       const refusal = await service.read(ROOM_ID, 'notes ').catch((err: unknown) => err);
 
@@ -602,7 +602,7 @@ describe('RoomFilesService', () => {
         'docs/nested one.md': 'nested\n',
       };
       for (const [name, body] of Object.entries(files)) await put(name, body);
-      await commit('every awkward name', 'Dorian');
+      await commit('every awkward name', 'Dalton');
 
       const root = await service.list(ROOM_ID);
       const seen: string[] = [];
@@ -639,7 +639,7 @@ describe('RoomFilesService', () => {
       for (const name of ['banana.md', 'Beta.md', 'apple.md', 'Zeta.md', 'zz/keep.md']) {
         await put(name, 'x\n');
       }
-      await commit('mixed case', 'Dorian');
+      await commit('mixed case', 'Dalton');
 
       const listed = await service.list(ROOM_ID);
 
@@ -728,7 +728,7 @@ describe('RoomFilesService', () => {
 
     it('stops walking at the commit limit, and says it does not know rather than guessing', async () => {
       await put('old.md', 'old\n');
-      await commit('the commit that made old.md', 'Dorian');
+      await commit('the commit that made old.md', 'Dalton');
       await put('new.md', 'new\n');
       const newest = await commit('the newest commit', 'Ana');
 

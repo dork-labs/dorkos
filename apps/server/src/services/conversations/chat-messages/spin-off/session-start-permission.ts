@@ -442,7 +442,7 @@ function grantMode(
 
 /**
  * A ceiling held to the new chat's runtime default as well, for a start whose
- * turn is marked (DOR-3107, Dorian 2026-10-19 15:07, Security 15:10): the chat
+ * turn is marked (DOR-3107, the owner 2026-10-19 15:07, Security 15:10): the chat
  * it opens is born capped, as one a marked turn's chat message opens is, since
  * its first turn's ceiling alone would leave every later turn at the caller's
  * level. The stricter of the two: a caller already at or below the default

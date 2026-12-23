@@ -22,6 +22,13 @@
           "GITHUB_LIST_REVIEWS_FOR_A_PULL_REQUEST",
           "GITHUB_LIST_ISSUE_COMMENTS"
         ],
+        "events": [
+          "GITHUB_PULL_REQUEST_EVENT",
+          "GITHUB_PULL_REQUEST_STATE_CHANGED_TRIGGER",
+          "GITHUB_PULL_REQUEST_REVIEW_SUBMITTED_TRIGGER",
+          "GITHUB_ISSUE_COMMENT_CREATED_TRIGGER",
+          "GITHUB_CHECK_SUITE_STATUS_CHANGED_TRIGGER"
+        ],
         "why": "Reads the pull requests, checks, reviews and comments you ask it to watch."
       }
     ]
@@ -30,7 +37,7 @@
     {
       "name": "watch_pull_request",
       "title": "Watch a pull request",
-      "description": "Wake this chat when a GitHub pull request changes: merged, closed, checks failed or passed, a review, or a comment. Call it, then end your turn; the chat wakes with what changed.",
+      "description": "Wake this chat when a GitHub pull request changes: merged, closed, checks failed or passed, a review, or a comment. Call it, then end your turn; the chat wakes with what changed. It checks every few minutes; to wake sooner, ask the person to subscribe PR Watcher to GitHub events in Settings.",
       "tier": "act",
       "registersWatches": true,
       "approvalDisplayFields": ["pr", "events"],

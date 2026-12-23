@@ -72,7 +72,7 @@ const EVERY_CALL: RelayCall[] = [
     agentId: AGENT,
     sessionId: SESSION,
     tool: 'memory_write',
-    input: { action: 'add', text: 'Dorian prefers short reports.' },
+    input: { action: 'add', text: 'Dalton prefers short reports.' },
   },
   { op: 'computer.status' },
   {

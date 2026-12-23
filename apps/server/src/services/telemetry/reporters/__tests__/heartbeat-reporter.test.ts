@@ -241,7 +241,7 @@ describe('heartbeat-reporter', () => {
       const SENTINELS = [
         'SENTINEL-ROLE-hiring',
         'SENTINEL-TOOL-greenhouse',
-        'SENTINEL-NAME-dorian',
+        'SENTINEL-NAME-dalton',
       ];
       const config = UserConfigSchema.parse({
         version: 1,

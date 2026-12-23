@@ -40,7 +40,7 @@ function member(
   } as RoomRosterEntry;
 }
 
-const ME = member('author-me', 'human', 'Dorian');
+const ME = member('author-me', 'human', 'Dalton');
 const ANA = member('author-ana', 'human', 'Ana');
 const SCOUT = member('author-scout', 'agent', 'Scout');
 const KAI = member('author-kai', 'agent', 'Kai');

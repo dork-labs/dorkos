@@ -120,11 +120,11 @@ export type MarketplaceRoutes = Hono<ApiEnv>;
  * `/updates`, `/held-back`, `/dev-links`) are capabilities the mount serves
  * (`services/marketplace/doors/marketplace-read-capabilities.ts`, DOR-4978), and
  * so are clearing and pruning the cache, raising a held-back package's card
- * again and checking a package's files (`marketplace-door-capabilities.ts`).
+ * again, checking a package's files and checking a source now
+ * (`marketplace-door-capabilities.ts`).
  *
  * - `POST /sources` — add a new source and fetch its listing once (operator-only; agents are refused)
  * - `DELETE /sources?name=` — remove a source (operator-only; agents are refused)
- * - `POST /sources/refreshes` — force refetch of a source's marketplace.json (`{ name }`)
  * - `GET /packages/:name` — fetch and validate a single package
  * - `POST /packages/:name/previews` — build a permission preview without installing
  * - `POST /packages/:name/install` — install a package

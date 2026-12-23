@@ -8,6 +8,7 @@ import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
 import type { ExtensionManifest, ExtensionRecord } from '@dorkos/extension-api';
+import { ApproveExtensionRequestSchema } from '@dorkos/shared/extension-approval-schemas';
 
 const state = vi.hoisted(() => ({ extensions: {} as Record<string, unknown> }));
 vi.mock('../../../core/config-manager.js', () => ({
@@ -17,6 +18,7 @@ vi.mock('../../../core/config-manager.js', () => ({
 import { listPendingExtensionApprovals } from '../../extension-approval-queue.js';
 import { PROGRAM_INSIDE_EXTENSION, PROGRAM_NOT_FOUND } from '../resolve-program.js';
 import { setCalledAppAccessLookup } from '../permission-coverage.js';
+import { isExpectedCopy } from '../../pin/extension-expected-copy.js';
 
 /** One entry of `capabilities.http.apps`: an app id, or one whose pages it opens. */
 type AppEntry = string | { id: string; navigate: boolean };
@@ -195,6 +197,50 @@ describe('PendingExtensionApproval.permissions and .added', () => {
       { name: 'helper', found: false, refusedReason: PROGRAM_INSIDE_EXTENSION },
       { name: 'gone', found: false },
     ]);
+  });
+
+  // Purpose: a mini app that declares connection events shows them on its
+  // card, and a yes that echoes the card lands, where it used to be refused as
+  // stale (DOR-5311). An echo without them showed less, so it is stale.
+  it('shows declared connection events, and a yes echoing them is not stale', async () => {
+    const watcher = await record(
+      'watcher',
+      {
+        serverEntry: './server.ts',
+        runtime: 'subprocess',
+        allow: { net: [] },
+        connections: [
+          {
+            service: 'github',
+            access: 'read',
+            operations: ['GITHUB_GET_A_PULL_REQUEST'],
+            events: ['push', 'pull_request.opened'],
+          },
+        ],
+      },
+      {
+        isolation: {
+          runtime: 'subprocess',
+          net: [],
+          run: [],
+          resolvedRun: [],
+          agents: false,
+          memoryMb: 256,
+        },
+      }
+    );
+    state.extensions = { approvedToRun: [], approvedSources: {} };
+    const [pending] = await list([watcher]);
+    const card = pending!.permissions!;
+    expect(card.connectionEvents).toEqual({ github: ['pull_request.opened', 'push'] });
+    const { permissions: echo } = ApproveExtensionRequestSchema.parse({
+      version: '1.0.0',
+      permissions: { ...card, run: card.run.map((program) => program.name) },
+    });
+    expect(echo?.connectionEvents).toEqual(card.connectionEvents);
+    expect(isExpectedCopy(watcher, { version: '1.0.0', permissions: echo })).toBe(true);
+    const { connectionEvents: _dropped, ...withoutEvents } = echo!;
+    expect(isExpectedCopy(watcher, { version: '1.0.0', permissions: withoutEvents })).toBe(false);
   });
 
   describe('an update whose files changed since the yes (DOR-4504)', () => {

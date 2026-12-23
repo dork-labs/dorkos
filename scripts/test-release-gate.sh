@@ -269,6 +269,50 @@ d '.security.releaseOk = {issue: 7, comment: "comment 70", version: "0.151.0", p
 check 'a RELEASE-OK naming another version does not stand in' \
   "REFUSE Security has not reviewed #42 at the merged head (no passing security-verdict and no verified signed review); a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
 
+# --- 4. an exact auto-revert needs no sign-off of its own (decide) ---
+# #42 (P) reverts W (#41), a merge in the range; rv <revert> [<more jq>].
+rv() {
+  d '.security.merges += [{sha: "ffffffffffffffffffffffffffffffffffffffff", pr: 41, head: "3434343434343434343434343434343434343434",
+      backmerge: false, gates: "pass", verdict: "pass", review: "none", reviewWhy: "", conditions: false, checked: null,
+      checkedWhy: "", revert: null}]
+    | .security.merges[0] |= (.verdict = "none" | .revert = '"$1"') | '"${2:-.}"
+}
+W12=${W:0:12}
+exact="{exact: true, of: \"$W\", ofPr: 41, ancestor: true, beforeBase: false}"
+rv "$exact"
+check 'an exact revert of a reviewed merge in the range ships with no sign-off' SHIP "$out"
+check '... and says so on stderr' "release-gate: #42 is an exact revert of $W (#41), proven by main's scripts/ci/exact-revert-check.sh, so it needed no Security sign-off of its own (DOR-5122)" \
+  "$("$SCRIPT" decide "$tmp/f.json" 2>&1 >/dev/null | grep -F 'exact revert')"
+rv '{exact: false, why: "its tree differs"}'
+check 'not an exact revert: refused as unreviewed' \
+  "REFUSE Security has not reviewed #42 at the merged head (no passing security-verdict and no verified signed review); a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+rv "$exact" '.security.merges[1].verdict = "none"'
+check 'a revert of a merge Security did not review is no free pass' \
+  "REFUSE Security has not reviewed #42, #41 at the merged head (no passing security-verdict and no verified signed review); #42 is an exact revert of $W12 (#41), which is neither a merge Security reviewed in this range nor in the previous release; a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+rv "$exact" '.security.merges[1] |= (.verdict = "none" | .revert = {exact: true, of: $q, ofPr: 9, ancestor: true, beforeBase: true})'
+check 'a revert of a revert (no review of its own) is no free pass' \
+  "REFUSE Security has not reviewed #42 at the merged head (no passing security-verdict and no verified signed review); #42 is an exact revert of $W12 (#41), which is neither a merge Security reviewed in this range nor in the previous release; a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+rv "{exact: true, of: \"$W\", ofPr: 40, ancestor: true, beforeBase: false}"
+check 'S in the range under another PR number does not count' \
+  "REFUSE Security has not reviewed #42 at the merged head (no passing security-verdict and no verified signed review); #42 is an exact revert of $W12 (#40), which is neither a merge Security reviewed in this range nor in the previous release; a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+rv "{exact: true, of: \"$W\", ofPr: 41, ancestor: false, beforeBase: false}"
+check 'S not in P history refuses' \
+  "REFUSE Security has not reviewed #42 at the merged head (no passing security-verdict and no verified signed review); #42 is an exact revert of $W12 (#41), which is not in P history; a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+rv '{exact: true, of: $q, ofPr: 30, ancestor: true, beforeBase: true}'
+check 'a revert of a commit in the previous release ships' SHIP "$out"
+rv '{exact: true, of: $q, ofPr: 30, ancestor: false, beforeBase: true}'
+check '... only when it is in P history too' \
+  "REFUSE Security has not reviewed #42 at the merged head (no passing security-verdict and no verified signed review); #42 is an exact revert of ${Q:0:12} (#30), which is not in P history; a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+rv '{exact: true, of: "abc", ofPr: 30, ancestor: true, beforeBase: true}'
+check 'a malformed reverted sha refuses' \
+  "REFUSE Security has not reviewed #42 at the merged head (no passing security-verdict and no verified signed review); #42 is an exact revert of abc (#30), which is neither a merge Security reviewed in this range nor in the previous release; a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+rv "$exact" '.security.merges[0].gates = "none"'
+check 'an exact revert still needs pr-gates at its head' \
+  "REFUSE no passing pr-gates at the merged head of #42, so it may have merged outside the merge queue; a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+rv "$exact" '.security.merges[0] |= (.conditions = true | .checked = "none")'
+check '... and a CHECKED marker when conditions were posted' \
+  "REFUSE the Security conditions on #42 have no verified CHECKED marker for the merge on main; a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+
 # --- 5. QA's GO for exactly this version and P (decide) ---
 nogo="REFUSE no QA GO for v0.150.0 at P $P; QA must post it for this exact version and full P on a release-ok issue, with its provenance line"
 d
@@ -399,6 +443,9 @@ for ((i = 0; i < ${#args[@]}; i++)); do [ "${args[$i]}" = --jq ] && filter=${arg
 path="$*"
 sha_after() { local r=${path#*/"$1"/}; echo "${r%%[/?]*}"; }
 case "$*" in
+  # An exact revert's S against P or the previous release: anc-<S>-<target>.
+  *"/compare/"*"?per_page=1 "*) r=${path#*/compare/} && r=${r%%\?*} && f=anc-${r%%...*}-${r##*...} ;;
+  *"/contents/scripts/ci/exact-revert-check.sh"*) f=exact-revert ;;
   *"/commits/main"*) f=main ;;
   *"/compare/$R..."*) f=compare-sec ;;
   *"/compare/$P...$T"*) f=compare-rel ;;
@@ -1053,6 +1100,112 @@ comments_on 5 "$(marker dorkos-security-release-ok "$(ok_text 0.150.0 "$P")")"
 gates >"$fx/prgates-$HP"
 sec
 check 'a RELEASE-OK stands in for a merge outside the queue (b1)' SHIP "$out"
+
+# --- 4. an exact auto-revert, through facts ---
+# P's PR #42 is the merge-tail app's auto-revert of W (#41), with no sign-off.
+# Main's exact-revert-check.sh, as the contents API serves it, is a stub here
+# that logs its arguments and answers REVERT_OUT with exit REVERT_RC.
+cat >"$tmp/erc-stub" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$REVERT_LOG"
+[ -z "${REVERT_OUT:-}" ] || printf '%s\n' "$REVERT_OUT"
+exit "${REVERT_RC:-1}"
+EOF
+erc_serve() { jq -nc --arg c "$(base64 <"$tmp/erc-stub" | tr -d '\n')" '{content: ($c | .[0:60] + "\n" + .[60:])}' >"$fx/exact-revert"; }
+anc() { jq -nc --arg s "$3" '{status: $s}' >"$fx/anc-$1-$2"; }
+# rsec <exit> <line>: facts and decide, with the stub answering <line>, exit <exit>.
+rsec() {
+  : >"$tmp/revert.log"
+  REVERT_RC=$1 REVERT_OUT=$2 REVERT_LOG=$tmp/revert.log "$SCRIPT" facts 0.150.0 "$P" >"$tmp/facts.json" 2>/dev/null
+  out=$("$SCRIPT" decide "$tmp/facts.json" 2>/dev/null)
+}
+revert_reset() {
+  sec_reset
+  merged 42 "$P" "$HP" 'dorkos-merge-tail[bot]' Bot "auto-revert/${W:0:12}" >"$fx/pulls"
+  echo '[]' >"$fx/statuses-$HP"
+  erc_serve
+  anc "$W" "$P" ahead
+  anc "$W" "$R" diverged
+}
+W12=${W:0:12}
+ok_line="exact-revert $W pr=41 head=$HP merge=$P"
+revert_reset
+: >"$GH_LOG"
+rsec 0 "$ok_line"
+check 'an exact auto-revert of a reviewed merge in the range ships, through facts' SHIP "$out"
+check "it runs main's exact-revert-check.sh, read at the head it compared" yes \
+  "$(grep -qF "contents/scripts/ci/exact-revert-check.sh?ref=$H" "$GH_LOG" && echo yes || echo no)"
+check '... once, asking about the PR, its merged head and its squash on main' "42 $HP $P" "$(cat "$tmp/revert.log")"
+check 'the facts record what it reverts' "{\"exact\":true,\"of\":\"$W\",\"ofPr\":41,\"ancestor\":true,\"beforeBase\":false}" \
+  "$(jq -c '.security.merges[0].revert' "$tmp/facts.json")"
+check 'it asks GitHub whether S is in P history and in the previous release' yes \
+  "$(grep -qF "compare/$W...$P?per_page=1" "$GH_LOG" && grep -qF "compare/$W...$R?per_page=1" "$GH_LOG" && echo yes || echo no)"
+check 'facts makes no write call, with a revert too' no "$(grep -qE -- '--method|-X |-f |--field|--input' "$GH_LOG" && echo yes || echo no)"
+rsec 1 "not-exact-revert: ${P:0:10} is not exactly the revert of ${W:0:10} on ${V:0:10} (its tree differs)"
+check 'the check says not exact: refused as unreviewed' "REFUSE Security has not reviewed #42 $unreviewed" "$out"
+check '... and the facts keep its reason' "${P:0:10} is not exactly the revert of ${W:0:10} on ${V:0:10} (its tree differs)" \
+  "$(jq -r '.security.merges[0].revert.why' "$tmp/facts.json")"
+rsec 2 ''
+check 'the check could not decide: refused, naming the PR' 'REFUSE unreadable: Security: #42 exact-revert check' "$out"
+rsec 0 "exact-revert $W pr=41 head=$HW merge=$P"
+check 'a line naming another head: refused, naming the PR' 'REFUSE unreadable: Security: #42 exact-revert check' "$out"
+rsec 0 "exact-revert $W pr=41 head=$HP merge=$W"
+check 'a line naming another squash: refused' 'REFUSE unreadable: Security: #42 exact-revert check' "$out"
+rsec 0 "exact-revert $W pr=41 head=$HP"
+check "pr-gates' line, with no merge commit checked: refused" 'REFUSE unreadable: Security: #42 exact-revert check' "$out"
+rsec 0 "$ok_line
+exact-revert $W pr=41 head=$HP merge=$P"
+check 'two lines: refused' 'REFUSE unreadable: Security: #42 exact-revert check' "$out"
+rm "$fx/exact-revert"
+rsec 0 "$ok_line"
+check "main's check unreadable: refused, naming the PR" 'REFUSE unreadable: Security: #42 exact-revert check' "$out"
+check '... and nothing else is run in its place' '' "$(cat "$tmp/revert.log")"
+erc_serve
+rm "$fx/anc-$W-$R"
+rsec 0 "$ok_line"
+check 'whether S is in the previous release, unreadable: refused' 'REFUSE unreadable: Security: #42 exact-revert check' "$out"
+anc "$W" "$R" diverged
+anc "$W" "$P" behind
+rsec 0 "$ok_line"
+check 'S not in P history: refused' \
+  "REFUSE Security has not reviewed #42 at the merged head (no passing security-verdict and no verified signed review); #42 is an exact revert of $W12 (#41), which is not in P history; a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+anc "$W" "$P" ahead
+echo '[]' >"$fx/statuses-$HW"
+rsec 0 "$ok_line"
+check 'a revert of a merge with no review of its own: refused, naming both' \
+  "REFUSE Security has not reviewed #42, #41 at the merged head (no passing security-verdict and no verified signed review); #42 is an exact revert of $W12 (#41), which is neither a merge Security reviewed in this range nor in the previous release; a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+st security-verdict success | jq -s . >"$fx/statuses-$HW"
+# S (v0.148.0's commit) is in the previous release's history.
+anc "$S" "$P" ahead
+anc "$S" "$R" ahead
+rsec 0 "exact-revert $S pr=30 head=$HP merge=$P"
+check 'a revert of a commit in the previous release ships' SHIP "$out"
+anc "$S" "$R" diverged
+rsec 0 "exact-revert $S pr=30 head=$HP merge=$P"
+check 'a revert of a commit neither in the range nor in the previous release: refused' \
+  "REFUSE Security has not reviewed #42 at the merged head (no passing security-verdict and no verified signed review); #42 is an exact revert of ${S:0:12} (#30), which is neither a merge Security reviewed in this range nor in the previous release; a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+# Revert-looking PRs that are not the app's auto-revert are never asked.
+merged 42 "$P" "$HP" someone User "auto-revert/${W:0:12}" >"$fx/pulls"
+rsec 0 "$ok_line"
+check 'a person'"'"'s auto-revert branch: refused as unreviewed' "REFUSE Security has not reviewed #42 $unreviewed" "$out"
+check '... and the check is not asked' '' "$(cat "$tmp/revert.log")"
+merged 42 "$P" "$HP" 'dorkos-merge-tail[bot]' User "auto-revert/${W:0:12}" >"$fx/pulls"
+rsec 0 "$ok_line"
+check 'a user named like the app: refused, not asked' "REFUSE Security has not reviewed #42 $unreviewed " "$out $(cat "$tmp/revert.log")"
+merged 42 "$P" "$HP" 'dorkos-merge-tail[bot]' Bot "revert-${W:0:12}" >"$fx/pulls"
+rsec 0 "$ok_line"
+check 'the app from another branch: refused, not asked' "REFUSE Security has not reviewed #42 $unreviewed " "$out $(cat "$tmp/revert.log")"
+jq -c '.[1].head.repo.full_name = "someone/fork"' "$fx/pulls" >"$fx/pulls.x" && mv "$fx/pulls.x" "$fx/pulls"
+revert_reset
+jq -c '.[1].head.repo.full_name = "someone/fork"' "$fx/pulls" >"$fx/pulls.x" && mv "$fx/pulls.x" "$fx/pulls"
+rsec 0 "$ok_line"
+check 'an auto-revert branch from a fork: refused, not asked' "REFUSE Security has not reviewed #42 $unreviewed " "$out $(cat "$tmp/revert.log")"
+revert_reset
+st security-verdict success | jq -s . >"$fx/statuses-$HP"
+rsec 0 "$ok_line"
+check 'an auto-revert with a verdict of its own: the check is not asked' "SHIP " "$out $(cat "$tmp/revert.log")"
+merged 42 "$P" "$HP" >"$fx/pulls"
+rm -f "$fx/exact-revert" "$fx"/anc-*
 
 # --- the back-merge, no PR, and reads that fail ---
 sec_reset
