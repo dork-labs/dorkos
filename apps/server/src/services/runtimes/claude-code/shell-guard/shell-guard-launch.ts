@@ -65,8 +65,8 @@ export function launchShellRoots(
 
 /**
  * {@link launchShellRoots}, plus the folders this turn may not write while it is held (DOR-5023):
- * held and the folders are read at each call, through the session's current id, so a mark that
- * lands mid-turn counts from the next command.
+ * held and the folders are read at each call, under the launch id and the session's runtime id,
+ * so a mark that lands mid-turn under either counts from the next command.
  *
  * @param session - The session's ceilings and its runtime id once known.
  * @param launch - What this launch knows.
@@ -81,7 +81,8 @@ export async function heldLaunchShellRoots(
   const roots = launchShellRoots(launch);
   const heldFolders = await heldShellFolders({
     session,
-    sessionId: session.sdkSessionId || launch.audit.sessionId,
+    // The launch id; `heldShellFolders` reads the session's runtime id beside it.
+    sessionId: launch.audit.sessionId,
     agentHome: launch.agentHome,
     registry: launch.registry,
     dorkHome: roots.dorkHome,
