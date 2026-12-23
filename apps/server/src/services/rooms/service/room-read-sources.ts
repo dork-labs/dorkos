@@ -24,7 +24,7 @@ import type { RoomEntry } from '@dorkos/shared/room-schemas';
 import { env } from '../../../env.js';
 import { readOwnerAccount } from '../../core/auth/index.js';
 import { authorOrigin, type AuthorRegistry } from '../author-registry.js';
-import { entrySourcesOf } from '../limits/chain-origin.js';
+import { entrySourcesOf, storedEntrySourcesOf } from '../limits/chain-origin.js';
 import {
   answersOutsideWords,
   postCarriesWriterWords,
@@ -99,9 +99,12 @@ function postSources(
     return sources.length > 0 ? sources : [UNKNOWN];
   }
   if (holds(roomId, [entry])) return [ROOM];
+  if (record?.kind !== 'agent') return [];
   // A clean post whose row names sources anyway (one an edit widened, or only trusted reads)
-  // passes them on; one whose row names none, or none that read back, passes on nothing.
-  return record?.kind === 'agent' ? (entrySourcesOf(entry.id, roomId) ?? []) : [];
+  // passes them on, and one whose row names none passes on nothing. A stored value that does not
+  // read back was never written by this server: unknown.
+  const stored = storedEntrySourcesOf(entry.id, roomId);
+  return stored === undefined ? [UNKNOWN] : (stored ?? []);
 }
 
 /**

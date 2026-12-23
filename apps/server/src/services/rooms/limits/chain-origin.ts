@@ -100,9 +100,25 @@ export function entrySourcesOf(
   entryId: string,
   roomId: string
 ): readonly ReadMarkSource[] | undefined {
-  if (!postSourcesStore) return postSources.get(entryId);
+  return storedEntrySourcesOf(entryId, roomId) ?? undefined;
+}
+
+/**
+ * As {@link entrySourcesOf}, telling apart a post that stores no sources (`null`: no calling
+ * chat, a stand-in, a row from before the column) from one whose stored value does not read back,
+ * or could not be read at all (`undefined`), which only something other than this server wrote.
+ *
+ * @param entryId - The post's id.
+ * @param roomId - The post's room.
+ */
+export function storedEntrySourcesOf(
+  entryId: string,
+  roomId: string
+): readonly ReadMarkSource[] | null | undefined {
+  if (!postSourcesStore) return postSources.get(entryId) ?? null;
   try {
-    return parseWriterSources(postSourcesStore.read(roomId, entryId));
+    const stored = postSourcesStore.read(roomId, entryId);
+    return stored === null ? null : parseWriterSources(stored);
   } catch {
     return undefined;
   }
