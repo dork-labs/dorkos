@@ -8,7 +8,7 @@ describe('production messaging shutdown wiring', () => {
     const start = source.indexOf('async function shutdownServices(');
     const end = source.indexOf('// Graceful shutdown', start);
     const body = source.slice(start, end);
-    const stop = body.indexOf('stopAgentMessageServices();');
+    const stop = body.indexOf('space.stopAgentMessages(computer.stopRuns);');
     expect(stop).toBeGreaterThan(0);
     expect(body.indexOf('await shutdownRuntimes(')).toBeGreaterThan(stop);
     expect(body.indexOf('refs.releaseInstanceLock?.();')).toBeGreaterThan(stop);
@@ -22,7 +22,7 @@ describe('production messaging shutdown wiring', () => {
   });
   it('also stops messaging after a startup failure closes admission', () => {
     const body = source.slice(source.indexOf('start().catch(async'));
-    expect(body.indexOf('stopAgentMessageServices();')).toBeGreaterThan(
+    expect(body.indexOf('space.stopAgentMessages(computer.stopRuns);')).toBeGreaterThan(
       body.indexOf('mainRequestAdmission.close();')
     );
   });

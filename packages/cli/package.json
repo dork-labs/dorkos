@@ -3,7 +3,7 @@
   "version": "0.159.0",
   "description": "You, multiplied. Build and run your business with an agent team. Your agents join your team chat, take on real work, and build the tools your company runs on.",
   "license": "MIT",
-  "author": "Dorian Collier",
+  "author": "144 Studio, LLC",
   "repository": {
     "type": "git",
     "url": "https://github.com/dork-labs/dorkos.git",
@@ -101,6 +101,6 @@
     "conf": "^15.1.0",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   }
 }

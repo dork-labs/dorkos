@@ -142,10 +142,10 @@ describe('buildTranscriptExcerpt', () => {
   it('scrubs home paths and secret-shaped tokens out of message content', () => {
     const out =
       buildTranscriptExcerpt([
-        msg('user', 'it failed at /Users/dorian/project/src/index.ts'),
+        msg('user', 'it failed at /Users/dalton/project/src/index.ts'),
         msg('assistant', 'your key sk-abcdef0123456789 looks wrong'),
       ]) ?? '';
-    expect(out).not.toContain('/Users/dorian');
+    expect(out).not.toContain('/Users/dalton');
     expect(out).toContain('~');
     expect(out).not.toContain('sk-abcdef0123456789');
     expect(out).toContain('[redacted]');
@@ -159,13 +159,13 @@ describe('buildTranscriptExcerpt', () => {
             toolCallId: 't1',
             toolName: 'Bash',
             input: 'export TOKEN=ghp_0123456789abcdef0123',
-            result: 'wrote /home/dorian/.env',
+            result: 'wrote /home/dalton/.env',
             status: 'complete',
           },
         ]),
       ]) ?? '';
     expect(out).not.toContain('ghp_0123456789abcdef0123');
     expect(out).toContain('[redacted]');
-    expect(out).not.toContain('/home/dorian');
+    expect(out).not.toContain('/home/dalton');
   });
 });

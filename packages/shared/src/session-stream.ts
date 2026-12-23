@@ -778,7 +778,7 @@ export const SessionEventSchema = z
       /**
        * A label for the person who answered, when the caller that took the
        * answer knew one. The fleet-wide receipt every OTHER window draws is
-       * built from this — "Already answered by Dorian at 2:01" rather than
+       * built from this — "Already answered by Dalton at 2:01" rather than
        * "Already answered at 2:01".
        *
        * Set only by the caller that actually took the answer, never inferred:

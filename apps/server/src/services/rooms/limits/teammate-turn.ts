@@ -3,7 +3,7 @@
  *
  * Somebody in a space the owner shares with other people mentions the owner's agent, sends it a
  * direct message, or posts in a channel it answers in. The turn runs on the owner's computer, at the
- * agent's set level, like any other (Dorian 2026-10-30, DOR-3440). What sets it apart is a record:
+ * agent's set level, like any other (the owner 2026-10-30, DOR-3440). What sets it apart is a record:
  * it counts against the space's monthly limit (`core/turn-power/teammate-mark.ts`).
  *
  * Who is a teammate is `space-teammates.ts`.

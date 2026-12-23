@@ -1,0 +1,24 @@
+2026-12-09T15:49:33.6173655Z ##[group]Run set +e
+2026-12-09T15:49:33.6173959Z [36;1mset +e[0m
+2026-12-09T15:49:33.6174269Z [36;1mpnpm --filter @dorkos/e2e run e2e --shard=2/6[0m
+2026-12-09T15:49:33.6174629Z [36;1mcode=$?[0m
+2026-12-09T15:49:33.6222146Z ##[endgroup]
+2026-12-09T15:50:40.3458322Z [API server (test-mode)] [debug] { method: 'GET', path: '/api/extensions', status: 200, ms: 13 } request
+2026-12-09T15:50:40.3511643Z [API server (test-mode)] [debug] { method: 'GET', path: '/api/extensions', status: 200, ms: 4 } request
+2026-12-09T15:50:40.3934521Z [API server (test-mode)] … more output held back; its last 40 lines print if the run fails
+2026-12-09T15:50:40.4644792Z [API server] [debug] { method: 'GET', path: '/api/extensions', status: 200, ms: 49 } request
+2026-12-09T15:50:40.4768293Z [API server] … more output held back; its last 40 lines print if the run fails
+2026-12-09T15:50:49.1623187Z balanced shard 2/6: 25 of 154 spec units, ~14.1 min of tests (shards: 14.1 / 14.1 / 14.1 / 14.1 / 14.1 / 14.1 min); 2 unit(s) estimated without their own timing
+2026-12-09T15:50:49.1645609Z webServer legs, every webServer leg answered; tests begin at +74s: API server first +16s, last +69s, 176 line(s); Vite Client first +19s, last +20s, 39 line(s); API server (test-mode) first +35s, last +69s, 205 line(s); Vite Client (test-mode) first +38s, last +39s, 39 line(s); API server (production) first +53s, last +62s, 126 line(s)
+2026-12-09T16:00:38.9025460Z 
+2026-12-09T16:00:38.9085034Z ##[error]  1) [chromium] › tests/workbench/served-document-isolation.spec.ts:177:1 › direct HTML navigation cannot read/write the app, cookies, storage or opener @smoke 
+    "beforeAll" hook timeout of 30000ms exceeded.
+
+      76 | }
+      77 |
+    > 78 | test.beforeAll(async () => {
+         |      ^
+      79 |   previousEnvironment = environmentKeys.map((key) => process.env[key]);
+      80 |   attempts = [];
+      81 |   writes = 0;
+2026-12-09T16:12:54.4974799Z ##[error]Process completed with exit code 1.

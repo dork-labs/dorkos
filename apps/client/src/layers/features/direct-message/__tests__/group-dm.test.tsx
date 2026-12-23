@@ -38,16 +38,16 @@ const FLEET = [
 
 describe('isGroupDm', () => {
   it('is a DM that is not one person with one agent', () => {
-    expect(isGroupDm(room([person('h1', 'Dorian'), agent('a1', 'qa', '/agents/qa')]))).toBe(false);
+    expect(isGroupDm(room([person('h1', 'Dalton'), agent('a1', 'qa', '/agents/qa')]))).toBe(false);
     expect(
       isGroupDm(
-        room([person('h1', 'Dorian'), person('h2', 'Maya'), agent('a1', 'qa', '/agents/qa')])
+        room([person('h1', 'Dalton'), person('h2', 'Maya'), agent('a1', 'qa', '/agents/qa')])
       )
     ).toBe(true);
   });
 
   it('is never a channel or a bridged chat', () => {
-    const three = [person('h1', 'Dorian'), person('h2', 'Maya'), agent('a1', 'qa', '/agents/qa')];
+    const three = [person('h1', 'Dalton'), person('h2', 'Maya'), agent('a1', 'qa', '/agents/qa')];
     expect(isGroupDm(room(three, { kind: 'channel' }))).toBe(false);
     expect(isGroupDm(room(three, { bridge: {} as RoomSummary['bridge'] }))).toBe(false);
   });
@@ -57,7 +57,7 @@ describe('groupDmMembers', () => {
   it('lists the agents the fleet knows, in roster order, by their directory', () => {
     const members = groupDmMembers(
       room([
-        person('h1', 'Dorian'),
+        person('h1', 'Dalton'),
         agent('a2', 'designer', '/agents/designer', { emoji: '🎨' }),
         agent('a1', 'qa', '/agents/qa'),
         agent('a3', 'ghost', '/agents/gone'),

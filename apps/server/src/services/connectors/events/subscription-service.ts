@@ -13,6 +13,7 @@ import type { ConnectorProviderInstanceId } from '@dorkos/shared/connector-schem
 import type { ConnectorOwnerAuthority } from '../../core/connections-lease/index.js';
 import type { ConnectorRegistry } from '../registry.js';
 import { ConnectorSubscriptionError, ConnectorSubscriptionStore } from './subscription-store.js';
+import { auditRouteRemoved, routeFactsOf } from './app-route-audit.js';
 
 /** Existing owner, agent and destination policies resolved before consent or dispatch. */
 export interface ConnectorEventDestinationPolicy {
@@ -205,7 +206,12 @@ export class ConnectorSubscriptionService {
     const row = this.store.db.$client
       .prepare('SELECT binding_id FROM connector_event_subscriptions WHERE id = ?')
       .get(subscriptionId) as { binding_id: string | null } | undefined;
-    this.store.remove(owner, subscriptionId, this.now());
+    // The owner's delete of a routed subscription is audited with it (§10.3).
+    const routed = routeFactsOf(this.store.db, subscriptionId);
+    this.store.db.transaction(() => {
+      this.store.remove(owner, subscriptionId, this.now());
+      if (routed) auditRouteRemoved(routed);
+    });
     try {
       await this.cleanupRemoved(row?.binding_id ?? null, signal);
     } catch {

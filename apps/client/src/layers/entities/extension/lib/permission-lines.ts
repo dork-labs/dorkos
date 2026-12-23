@@ -16,6 +16,11 @@ import {
   type ExtensionApprovalPermissions,
 } from '@dorkos/shared/extension-approval-schemas';
 import { contributionWords } from '@dorkos/extension-api';
+import {
+  connectionEventLines,
+  eventsAddedSince,
+  type ConnectionEvents,
+} from './connection-event-lines';
 
 /** One program an extension may start, as far as this surface knows it. */
 export interface ExtensionPermissionProgram {
@@ -61,6 +66,8 @@ export interface ExtensionPermissionView {
   wakes?: boolean;
   /** Its tools that may register watches, echoed with a yes. */
   watchTools?: readonly string[];
+  /** The connected apps' event types it accepts, by service, echoed with a yes. */
+  connectionEvents?: ConnectionEvents;
 }
 
 /** One other app an extension calls, as the server named it. */
@@ -126,6 +133,8 @@ export interface ExtensionPermissionSet {
   wakes?: boolean;
   /** The tools that may register watches. */
   watchTools?: string[];
+  /** The connected apps' event types it accepts, by service (§10.3). */
+  connectionEvents?: Record<string, string[]>;
 }
 
 export { runsAnyProgram };
@@ -170,7 +179,13 @@ export function extensionPermissionLines(
 ): ExtensionPermissionLine[] {
   const writes = screenWritesLine(permissions.writes);
   const apps = calledAppsLine(permissions.apps, added?.apps);
-  return [...reachLines(permissions, added), ...(writes ? [writes] : []), ...(apps ? [apps] : [])];
+  const events = connectionEventLines(permissions.connectionEvents, added?.connectionEvents);
+  return [
+    ...reachLines(permissions, added),
+    ...events,
+    ...(writes ? [writes] : []),
+    ...(apps ? [apps] : []),
+  ];
 }
 
 /** The card's words for one write, from `BRIDGE_WRITES`. */
@@ -437,7 +452,9 @@ export function permissionsAddedSince(
     (name) => !(seen.watchTools ?? []).includes(name)
   );
   const wakes = now.wakes === true && seen.wakes !== true;
+  const connectionEvents = eventsAddedSince(seen.connectionEvents, now.connectionEvents);
   const extra = {
+    ...(connectionEvents ? { connectionEvents } : {}),
     ...(apps.length > 0 ? { apps } : {}),
     ...(slots.length > 0 ? { slots } : {}),
     ...(wakes ? { wakes } : {}),

@@ -38,6 +38,7 @@ import { CLOUD_READ_TOOL_REFUSALS } from '../services/core/cloud/cloud-read-refu
 import { CONNECTION_ACCESS_TOOL_REFUSALS } from '../services/connectors/owner-access/owner-access-capabilities.js';
 import { NOTIFICATION_DOOR_TOOL_REFUSALS } from '../services/notifications/doors/notification-door-refusals.js';
 import { PORT_CHECK_TOOL_REFUSALS } from '../services/core/runtime-doors/port-check-capability.js';
+import { FEEDBACK_HISTORY_TOOL_REFUSALS } from '../services/telemetry/reporters/feedback-history-capability.js';
 import { PERSON_DOOR_TOOL_REFUSALS } from '../services/identity/doors/person-door-refusals.js';
 import { DEFAULT_AGENT_TOOL_REFUSALS } from '../services/core/config/default-agent/default-agent-capability.js';
 import { RELAY_SETUP_TOOL_REFUSALS } from '../services/relay/setup-reads/relay-setup-words.js';
@@ -380,6 +381,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   ...NOTIFICATION_DOOR_TOOL_REFUSALS,
   // The port check kept its own too (DOR-4978).
   ...PORT_CHECK_TOOL_REFUSALS,
+  // This install's feedback reports kept the hand route's code and sentence (DOR-4978).
+  ...FEEDBACK_HISTORY_TOOL_REFUSALS,
   ...PERSON_DOOR_TOOL_REFUSALS,
   // The chat-connection setup reads kept the hand routes' codes and sentences (DOR-4978).
   ...RELAY_SETUP_TOOL_REFUSALS,

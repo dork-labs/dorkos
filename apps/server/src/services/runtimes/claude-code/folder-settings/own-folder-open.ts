@@ -9,7 +9,7 @@
  * - the agent's Files & commands level is Full: its own (`readAgentExecutionDefaults`,
  *   read through the permission gate, which never lets an agent's own file rise
  *   past what a person set), or with none of its own the one it inherits from
- *   its runtime or the global default a preset sets (Dorian, DOR-5746; #3319
+ *   its runtime or the global default a preset sets (the owner, DOR-5746; #3319
  *   counted only its own). An inherited level counts only when `agentInheritsLevel`
  *   confirms it: an unscreened arrival, or a file that can't be read, never
  *   opens on one. A mode a

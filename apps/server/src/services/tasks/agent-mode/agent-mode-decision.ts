@@ -14,7 +14,7 @@
  *   calling turn's real level, and the lowest level for a caller DorkOS cannot
  *   name) and the task's agent's level, and Don't ask for a turn that read
  *   outside words (the message names the highest that fits). Within it an
- *   agent may set any mode, Bypass included for a Bypass agent (Dorian's rule,
+ *   agent may set any mode, Bypass included for a Bypass agent (the owner's rule,
  *   Nov 2). An approval of a task the caller made or last changed, or one a
  *   chat in its chain did, or one whose chain cannot be read; of a task with no
  *   record of its editor, or one a person declined; an approval sent with other
@@ -436,7 +436,7 @@ async function resolveActions(
         actionId,
         tier: 'act',
         // An approval arms work: only its own setting allows it. A mode change
-        // follows the Tasks area like the rest of the tools (Dorian, Nov 2).
+        // follows the Tasks area like the rest of the tools (the owner, Nov 2).
         ...(actionId === TASK_APPROVE_ACTION ? { consent: 'standing-grant' as const } : {}),
         config,
         ...(agent ? { agent } : {}),
@@ -508,7 +508,7 @@ export async function decideAgentModeCall(
   const modeLevel = declared ? levelOfMode(declared, mode) : undefined;
   if (!declared || !descriptor || !modeLevel) return refuse('unknown_mode', UNKNOWN_MODE_MESSAGE);
 
-  // THE CEILING, one rule (Dorian, Nov 2: an agent may set a schedule's mode
+  // THE CEILING, one rule (the owner, Nov 2: an agent may set a schedule's mode
   // up to its own level, Bypass included): at most the lower of the caller's
   // real level and the task's agent's level; and a turn that read outside
   // words lands Don't ask at most.
@@ -535,7 +535,7 @@ export async function decideAgentModeCall(
     asks.push('linked-worktree');
   }
   // Arming at a mode looser than Don't ask is a person's call (first ruling,
-  // unchanged for approvals: Dorian's rule covers setting modes, not arming).
+  // unchanged for approvals: the owner's rule covers setting modes, not arming).
   if (approves && modeNeedsAPerson(declared, mode)) asks.push('looser-than-dont-ask');
   // A person held the task to a mode (Undo, a decline, lowering it): an agent's
   // raise above it is theirs to approve until they raise it themselves (M2).

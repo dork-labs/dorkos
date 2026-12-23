@@ -9,7 +9,7 @@ name: not-held
 # red, GitHub neither merges nor enqueues the PR, and on a merge-queue entry it
 # takes the held PR back out. Taking the label off re-runs it and the PR goes on.
 #
-# It lands advisory. Dorian adds `not-held` to the ruleset's required checks
+# It lands advisory. The owner adds `not-held` to the ruleset's required checks
 # (ci/required-checks.json) once it has reported on PRs and queue entries.
 #
 # The decision is scripts/not-held-check.sh (fixtures:

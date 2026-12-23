@@ -471,7 +471,7 @@ describe('tasks_* and an agent’s mode or approval', () => {
 
     it('keeps a Bypass agent’s own live task running when it sets Bypass from its own chat: no card, a notice (PM a)', async () => {
       const id = await ownTask();
-      // Agent-proposed and live, and no person ever approved it: Dorian's own example.
+      // Agent-proposed and live, and no person ever approved it: the owner's own example.
       expect(store.approvals.personApprovedCurrent(id)).toBe(false);
       const vouchedContent = store.approvals.agentEditsOf(id)?.attestation?.contentHash ?? null;
       const set = await call(toolsOfA().tasks_update!, { id, permissionMode: 'bypassPermissions' });

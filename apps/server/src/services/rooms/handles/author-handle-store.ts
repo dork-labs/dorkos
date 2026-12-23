@@ -86,7 +86,7 @@ export class AuthorHandleStore {
    * `INVALID_HANDLE` for a spelling the grammar rejects, `HANDLE_TAKEN` for a
    * handle live on another author, `HANDLE_RESERVED` for one tombstoned outside
    * the claimant's lineage, `HANDLE_LOOKALIKE` for one that reads as either
-   * (`d0rian` beside `dorian`, DOR-3156). Separate codes, because they are
+   * (`0rion` beside `orion`, DOR-3156). Separate codes, because they are
    * different things a person does about it — fix the spelling, pick another,
    * or ask whoever had it. Collapsing them would make the message do work the
    * code should.

@@ -1,0 +1,4 @@
+{
+  "//": "The config keys each migration in index.ts deletes, by its version key. QA's release-qa config row fails on any key an upgrade removes unless the migration that removes it is listed here and its version is in the upgrade's range (scripts/release-qa/rows/rowlib.py). A migration that deletes a key adds its entry in the same pull request; never edit a shipped entry. config-migration-removals.test.ts runs each one and checks the key really goes.",
+  "0.161.0": { "migration": "dropLegacyMcpKey", "removes": ["mcp.apiKey"] }
+}

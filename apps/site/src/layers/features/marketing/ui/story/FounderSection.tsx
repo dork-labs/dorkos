@@ -7,7 +7,7 @@ interface FounderSectionProps {
   slideId?: string;
 }
 
-/** Who Dorian is — professional credibility + the personal reason he cares about saving time. */
+/** Who the founder is — professional credibility + the personal reason they care about saving time. */
 export function FounderSection({ slideId = 'founder' }: FounderSectionProps) {
   return (
     <section

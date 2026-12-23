@@ -25,7 +25,7 @@ describe('backfillProfileDefaults migration', () => {
     const existing = {
       roles: ['hiring'],
       tools: [],
-      displayName: 'Dorian',
+      displayName: 'Dalton',
       rolePromptDismissedAt: null,
     };
     const store = createMockStore({ profile: existing });
@@ -38,11 +38,11 @@ describe('seedIdentityPromptDismissedDefault migration (DOR-677)', () => {
   it('reserves the leaf on a `profile` block that predates it', () => {
     // conf's pre-migration merge is shallow, so a stored `profile` never gains
     // a new member on its own. Drop the body and this reads `undefined`.
-    const store = createMockStore({ profile: { roles: ['Engineer'], displayName: 'Dorian' } });
+    const store = createMockStore({ profile: { roles: ['Engineer'], displayName: 'Dalton' } });
     seedIdentityPromptDismissedDefault(store);
     expect(store.data.profile).toEqual({
       roles: ['Engineer'],
-      displayName: 'Dorian',
+      displayName: 'Dalton',
       identityPromptDismissedAt: null,
     });
   });
@@ -51,9 +51,9 @@ describe('seedIdentityPromptDismissedDefault migration (DOR-677)', () => {
     // Every surface that asks also checks what is missing, so a person who
     // already has a name and a handle is never shown the question; recording a
     // dismissal here would claim an answer the person never gave.
-    const store = createMockStore({ profile: { displayName: 'Dorian' } });
+    const store = createMockStore({ profile: { displayName: 'Dalton' } });
     seedIdentityPromptDismissedDefault(store);
-    expect(store.data.profile).toEqual({ displayName: 'Dorian', identityPromptDismissedAt: null });
+    expect(store.data.profile).toEqual({ displayName: 'Dalton', identityPromptDismissedAt: null });
   });
 
   it('never overwrites a dismissal already on file (idempotent)', () => {
@@ -90,7 +90,7 @@ describe('seedIdentityPromptDismissedDefault migration (DOR-677)', () => {
         profile: {
           roles: ['Engineer'],
           tools: [],
-          displayName: 'Dorian',
+          displayName: 'Dalton',
           displayNameSource: null,
           rolePromptDismissedAt: '2026-08-01T00:00:00.000Z',
         },
@@ -100,7 +100,7 @@ describe('seedIdentityPromptDismissedDefault migration (DOR-677)', () => {
     );
     expect(onDisk.profile).toHaveProperty('identityPromptDismissedAt', null);
     // The upgrade adds one leaf; everything the person had set is untouched.
-    expect(onDisk.profile.displayName).toBe('Dorian');
+    expect(onDisk.profile.displayName).toBe('Dalton');
     expect(onDisk.profile.rolePromptDismissedAt).toBe('2026-08-01T00:00:00.000Z');
     expect(() => UserConfigSchema.parse(onDisk)).not.toThrow();
   });
@@ -110,11 +110,11 @@ describe('seedWorkingHoursDefaults migration (DOR-2788)', () => {
   it('reserves the three hours leaves on a `profile` block that predates them', () => {
     // conf's pre-migration merge is shallow, so a stored `profile` never gains a
     // member on its own. Drop the body and these read `undefined`.
-    const store = createMockStore({ profile: { roles: ['Engineer'], displayName: 'Dorian' } });
+    const store = createMockStore({ profile: { roles: ['Engineer'], displayName: 'Dalton' } });
     seedWorkingHoursDefaults(store);
     expect(store.data.profile).toEqual({
       roles: ['Engineer'],
-      displayName: 'Dorian',
+      displayName: 'Dalton',
       timezone: null,
       workingHours: null,
       away: null,
@@ -154,7 +154,7 @@ describe('seedWorkingHoursDefaults migration (DOR-2788)', () => {
         profile: {
           roles: ['Engineer'],
           tools: [],
-          displayName: 'Dorian',
+          displayName: 'Dalton',
           displayNameSource: null,
           rolePromptDismissedAt: null,
           identityPromptDismissedAt: '2026-09-01T00:00:00.000Z',
@@ -167,7 +167,7 @@ describe('seedWorkingHoursDefaults migration (DOR-2788)', () => {
     expect(onDisk.profile).toHaveProperty('workingHours', null);
     expect(onDisk.profile).toHaveProperty('away', null);
     // Everything the person had set is untouched.
-    expect(onDisk.profile.displayName).toBe('Dorian');
+    expect(onDisk.profile.displayName).toBe('Dalton');
     expect(onDisk.profile.identityPromptDismissedAt).toBe('2026-09-01T00:00:00.000Z');
     expect(() => UserConfigSchema.parse(onDisk)).not.toThrow();
   });
@@ -246,11 +246,11 @@ describe('seedDisplayNameSourceDefault migration (DOR-1022)', () => {
     // What this catches: conf merges top-level defaults SHALLOWLY, so an
     // upgrading install with a stored `profile` block never inherits the new
     // leaf on its own. Drop the body and it reads `undefined`.
-    const store = createMockStore({ profile: { roles: ['Engineer'], displayName: 'Dorian' } });
+    const store = createMockStore({ profile: { roles: ['Engineer'], displayName: 'Dalton' } });
     seedDisplayNameSourceDefault(store);
     expect(store.data.profile).toEqual({
       roles: ['Engineer'],
-      displayName: 'Dorian',
+      displayName: 'Dalton',
       displayNameSource: null,
     });
   });
@@ -260,9 +260,9 @@ describe('seedDisplayNameSourceDefault migration (DOR-1022)', () => {
     // could have come from the person or from DorkBot, and this install has no
     // record either way. `null` is read as "no record" and draws no hint, so an
     // upgrade is silent rather than labelling a long-standing name a suggestion.
-    const store = createMockStore({ profile: { displayName: 'Dorian' } });
+    const store = createMockStore({ profile: { displayName: 'Dalton' } });
     seedDisplayNameSourceDefault(store);
-    expect(store.data.profile).toEqual({ displayName: 'Dorian', displayNameSource: null });
+    expect(store.data.profile).toEqual({ displayName: 'Dalton', displayNameSource: null });
   });
 
   it('never overwrites a source already on file (idempotent)', () => {
@@ -271,13 +271,13 @@ describe('seedDisplayNameSourceDefault migration (DOR-1022)', () => {
     // hint this whole field exists to draw.
     const store = createMockStore({
       profile: {
-        displayName: 'Dorian',
+        displayName: 'Dalton',
         displayNameSource: { kind: 'agent', agentName: 'DorkBot' },
       },
     });
     seedDisplayNameSourceDefault(store);
     expect(store.data.profile).toEqual({
-      displayName: 'Dorian',
+      displayName: 'Dalton',
       displayNameSource: { kind: 'agent', agentName: 'DorkBot' },
     });
   });
@@ -290,7 +290,7 @@ describe('seedDisplayNameSourceDefault migration (DOR-1022)', () => {
     // Asserted by IDENTITY rather than by value: the body spreads into a fresh
     // object, so a `toEqual` here passes whether it wrote or not and would prove
     // nothing about the `in` guard. Swap `in` for `== null` and this goes red.
-    const profile = { displayName: 'Dorian', displayNameSource: null };
+    const profile = { displayName: 'Dalton', displayNameSource: null };
     const store = createMockStore({ profile });
     seedDisplayNameSourceDefault(store);
     expect(store.data.profile).toBe(profile);
@@ -318,7 +318,7 @@ describe('seedDisplayNameSourceDefault migration (DOR-1022)', () => {
         profile: {
           roles: ['Engineer'],
           tools: [],
-          displayName: 'Dorian',
+          displayName: 'Dalton',
           rolePromptDismissedAt: null,
         },
       },
@@ -327,7 +327,7 @@ describe('seedDisplayNameSourceDefault migration (DOR-1022)', () => {
     );
     expect(onDisk.profile).toHaveProperty('displayNameSource', null);
     // The upgrade adds one leaf; it changes nothing the person had set.
-    expect(onDisk.profile.displayName).toBe('Dorian');
+    expect(onDisk.profile.displayName).toBe('Dalton');
     expect(onDisk.profile.roles).toEqual(['Engineer']);
     expect(() => UserConfigSchema.parse(onDisk)).not.toThrow();
   });

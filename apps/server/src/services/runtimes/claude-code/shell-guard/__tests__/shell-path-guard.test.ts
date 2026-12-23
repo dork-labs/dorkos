@@ -780,7 +780,7 @@ describe('shell writes to a browser sign-in store', () => {
   });
 
   // The PM and Security's ruling: a Full agent may save a sign-in, as a person
-  // can. The full-level refusal is DOR-4102's, for Dorian.
+  // can. The full-level refusal is DOR-4102's, for the owner.
   it.each([
     ['cp onto the saved session', () => `cp /tmp/x ${roots.dorkHome}/browser/storage-state.json`],
     ['a redirect into it', () => `echo '{}' > $DORK_HOME/browser/storage-state.json`],

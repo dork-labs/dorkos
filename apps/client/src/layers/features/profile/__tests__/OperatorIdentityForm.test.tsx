@@ -123,8 +123,8 @@ describe('OperatorIdentityForm', () => {
   it('re-saves an agent-suggested name confirmed unchanged, so it becomes the person’s (DOR-1022)', async () => {
     self = {
       ...self,
-      displayName: 'Dorian',
-      handle: 'dorian',
+      displayName: 'Dalton',
+      handle: 'dalton',
       person: { role: null, lastSeenAt: null, nameSuggestedBy: 'DorkBot' },
     };
     const onSaved = await renderForm();
@@ -134,7 +134,7 @@ describe('OperatorIdentityForm', () => {
     fireEvent.click(screen.getByTestId('confirm-identity'));
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
-    expect(mockTransport.updateProfile).toHaveBeenCalledWith('Dorian');
+    expect(mockTransport.updateProfile).toHaveBeenCalledWith('Dalton');
     // The handle was already right; nothing to re-send there.
     expect(mockTransport.setAuthorHandle).not.toHaveBeenCalled();
   });

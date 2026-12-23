@@ -261,7 +261,7 @@ describe('owned handoff shutdown', () => {
     await reached(() => entered.length === 1, 'actual model turn');
     const queued = await handOff('queued draft');
     setRoomService(service);
-    stopAgentMessageServices();
+    stopAgentMessageServices(() => {});
     expect((await statusOf(queued)).status).toBe('pending');
     expect((await statusOf(active)).status).toBe('pending');
     expect(service.activeTurn(room.id, bo)).toBeDefined();

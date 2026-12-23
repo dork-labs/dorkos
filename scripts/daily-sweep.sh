@@ -5,7 +5,7 @@
 #   scripts/daily-sweep.sh collect <since-iso> <out-dir>
 #   scripts/daily-sweep.sh render <out-dir> <since-label> [previous-body-file]
 #
-# DOR-5120, under DOR-5098 (Dorian, Nov 23: no local agent reviews an open PR;
+# DOR-5120, under DOR-5098 (the owner, Nov 23: no local agent reviews an open PR;
 # QA and the designer review everything merged since the last release, once a
 # day). The rules are the ones that used to gate each PR, unchanged:
 # scripts/design-ok.sh (something a person sees) and scripts/qa-real-data.sh

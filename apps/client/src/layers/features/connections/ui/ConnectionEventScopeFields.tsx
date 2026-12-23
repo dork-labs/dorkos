@@ -24,15 +24,18 @@ import {
   initialEventFilterValues,
   readEventFilterFields,
 } from '../lib/event-filter-fields';
+import { ConnectionEventMiniAppField, miniAppsFor } from './ConnectionEventMiniAppField';
 
 type ConnectionEventDefinition = ConnectionEventDefinitionPage['definitions'][number];
 type DestinationKind = ConnectorEventDestination['kind'];
+/** Where it goes: an agent's own destination, or a mini app (`destinationId` is its id). */
+type DestinationChoice = DestinationKind | 'miniApp';
 
 /** Controlled values for one exact notification receive scope. */
 export interface ConnectionEventScopeDraft {
   definitionId: string;
   agentId: string;
-  destinationKind: DestinationKind;
+  destinationKind: DestinationChoice;
   destinationId: string;
   filterValues: Record<string, string | boolean>;
 }
@@ -62,30 +65,40 @@ export function connectionEventCadenceLabel(
   return `Checks about every ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
 }
 
-/** Resolve controlled owner choices to one complete exact scope, or null while incomplete. */
+/**
+ * Resolve controlled owner choices to one complete exact scope, or null while
+ * incomplete. A mini app's scope names `receiverAgentId` as its agent and
+ * carries the mini app as `extensionId`; the server makes it for DorkBot.
+ */
 export function buildConnectionEventScope({
   connectionId,
   definitions,
   draft,
+  receiverAgentId,
 }: {
   connectionId: string;
   definitions: ConnectionEventDefinition[];
   draft: ConnectionEventScopeDraft;
-}): ConnectorReceiveScope | null {
+  receiverAgentId?: string;
+}): (ConnectorReceiveScope & { extensionId?: string }) | null {
   const definition = definitions.find((item) => item.id === draft.definitionId);
-  if (!definition || !draft.agentId) return null;
+  const kind = draft.destinationKind;
+  const agentId = kind === 'miniApp' ? receiverAgentId : draft.agentId;
+  if (!definition || !agentId) return null;
   const fields = readEventFilterFields(definition.filterSchema);
   if (!fields) return null;
   const filter = buildEventFilter(fields, draft.filterValues);
   if (!filter) return null;
-  const destinationId = draft.destinationKind === 'agent' ? draft.agentId : draft.destinationId;
+  const destinationId = kind === 'agent' ? agentId : draft.destinationId;
   if (!destinationId) return null;
   return {
     connectionId: connectionId as ConnectorReceiveScope['connectionId'],
     definitionId: definition.id,
     filter,
-    agentId: draft.agentId,
-    destination: { kind: draft.destinationKind, id: destinationId },
+    agentId,
+    ...(kind === 'miniApp'
+      ? { destination: { kind: 'agent' as const, id: agentId }, extensionId: destinationId }
+      : { destination: { kind, id: destinationId } }),
   };
 }
 
@@ -103,6 +116,7 @@ export function ConnectionEventScopeFields({
   agents,
   fixedAgent,
   sourceStatus,
+  miniApps,
 }: {
   idPrefix: string;
   definitions: ConnectionEventDefinition[];
@@ -111,9 +125,12 @@ export function ConnectionEventScopeFields({
   agents?: EventAgentChoice[];
   fixedAgent?: EventAgentChoice;
   sourceStatus?: ConnectionEventSourceStatus;
+  /** The mini apps that may receive this connection's events; offered per event type. */
+  miniApps?: ConnectionEventSourceStatus['miniApps'];
 }) {
   const agentId = fixedAgent?.id ?? draft.agentId;
   const selectedDefinition = definitions.find((item) => item.id === draft.definitionId);
+  const miniAppChoices = miniAppsFor(miniApps, selectedDefinition?.eventType);
   const fields = selectedDefinition ? readEventFilterFields(selectedDefinition.filterSchema) : [];
   const rooms = useMemberRooms(agentId || null, { enabled: draft.destinationKind === 'room' });
   const bindings = useBindings();
@@ -151,9 +168,15 @@ export function ConnectionEventScopeFields({
     if (definitionId === draft.definitionId) return;
     const definition = definitions.find((item) => item.id === definitionId);
     const nextFields = definition ? readEventFilterFields(definition.filterSchema) : [];
+    // A mini app that doesn't take the new activity is no longer a choice.
+    const keepsMiniApp = miniAppsFor(miniApps, definition?.eventType).some(
+      (app) => app.id === draft.destinationId
+    );
     update({
       definitionId,
       filterValues: initialEventFilterValues(nextFields ?? []),
+      ...(draft.destinationKind === 'miniApp' &&
+        !keepsMiniApp && { destinationKind: 'agent' as const, destinationId: '' }),
     });
   };
   const eventId = `${idPrefix}-event`;
@@ -187,7 +210,14 @@ export function ConnectionEventScopeFields({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
-          {fixedAgent ? (
+          {draft.destinationKind === 'miniApp' ? (
+            <ConnectionEventMiniAppField
+              id={`${idPrefix}-mini-app`}
+              choices={miniAppChoices}
+              value={draft.destinationId}
+              onChange={(destinationId) => update({ destinationId })}
+            />
+          ) : fixedAgent ? (
             <div>
               <p className="text-sm font-medium">Agent</p>
               <p id={agentInputId} className="bg-muted/40 mt-1 rounded-md px-3 py-2 text-sm">
@@ -219,7 +249,7 @@ export function ConnectionEventScopeFields({
           <Label htmlFor={destinationKindId}>Send to</Label>
           <Select
             value={draft.destinationKind}
-            onValueChange={(destinationKind: DestinationKind) =>
+            onValueChange={(destinationKind: DestinationChoice) =>
               update({ destinationKind, destinationId: '' })
             }
           >
@@ -230,6 +260,7 @@ export function ConnectionEventScopeFields({
               <SelectItem value="agent">Agent</SelectItem>
               <SelectItem value="room">Room</SelectItem>
               <SelectItem value="channel">Messaging channel</SelectItem>
+              {miniAppChoices.length > 0 && <SelectItem value="miniApp">Mini app</SelectItem>}
             </SelectContent>
           </Select>
         </div>

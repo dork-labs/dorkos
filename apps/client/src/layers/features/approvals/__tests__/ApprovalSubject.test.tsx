@@ -37,6 +37,24 @@ function renderSubject(subject: Parameters<typeof ApprovalSubject>[0]['subject']
 }
 
 describe('ApprovalSubject', () => {
+  // A watch (spec `one-wake-and-watchers` §8.1): the name is the watch's label, as the person
+  // reads it on the chat's line, in plain text; the id is the quiet second line, as designed.
+  it('names a watch by its label in plain text, with its id as the quiet second line', () => {
+    renderSubject({
+      kind: 'wake',
+      label: '<b>PR #123</b> in acme/site',
+      id: '01WAKEDEMO0000000000000000',
+    });
+    const card = document.querySelector('[data-slot="approval-subject"]')!;
+    expect(card).toHaveTextContent('Watch');
+    expect(screen.getByText('<b>PR #123</b> in acme/site')).toBeInTheDocument();
+    // Plain text: markup in a label is shown, never rendered.
+    expect(card.querySelector('b')).toBeNull();
+    expect(document.querySelector('[data-slot="approval-subject-id"]')).toHaveTextContent(
+      '01WAKEDEMO0000000000000000'
+    );
+  });
+
   // Security S2 on #3575: the face is what tells two same-named agents apart, so it must be the
   // asking agent's own.
   it('draws the asking agent’s own avatar, never a same-named agent’s', async () => {
