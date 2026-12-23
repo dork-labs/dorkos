@@ -10,6 +10,9 @@
  * @module shared/mark-source
  */
 
+/** Why a source is unknown, when DorkOS can say. */
+type UnknownSourceReason = 'pre-upgrade-beat-record';
+
 /**
  * The kinds of folder whose files hold outside text (`outside-file-places.ts`). `own-folder-in-temp`
  * is the agent's own working folder when it sits under a temp folder, which reads as temp does.
@@ -77,8 +80,11 @@ export type ReadMarkSource =
    * that names none; in memory, a DorkOS read of the chat passes it on as itself.
    */
   | { readonly kind: 'room'; readonly tool?: string; readonly roomId?: string }
-  /** A read nobody could name. */
-  | { readonly kind: 'unknown'; readonly tool?: string };
+  /**
+   * A read nobody could name. `pre-upgrade-beat-record`: a heartbeat read what an earlier beat
+   * raised, from before DorkOS kept whether a beat's turn was marked.
+   */
+  | { readonly kind: 'unknown'; readonly tool?: string; readonly reason?: UnknownSourceReason };
 
 /**
  * What the chat messages behind a launching message carried (spec `fewer-asks` §8.2): no hold

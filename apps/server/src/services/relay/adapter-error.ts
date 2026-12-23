@@ -48,7 +48,7 @@ export class AdapterError extends Error {
    * @param adapterId - The id the refusal is about, when there is one, so a
    *   caller can name it in its own words (e.g. a `DUPLICATE_ID` refusal).
    * @param fields - For `INVALID_CONFIG`, the config field KEYS that were
-   *   refused (`token`, `inbound.subject`), so a form can mark them. Keys only,
+   *   refused (`token`, `subject`), so a form can mark them. Keys only,
    *   never a value: this travels to the caller, the message does not.
    */
   constructor(

@@ -126,12 +126,12 @@ const telegramShapedManifest: AdapterManifest = {
 const steplessManifest: AdapterManifest = {
   type: 'webhook',
   displayName: 'Webhook',
-  description: 'Inbound and outbound webhooks.',
+  description: 'Send messages over signed web requests.',
   category: 'automation',
   builtin: true,
   multiInstance: true,
   configFields: [
-    { key: 'inbound.subject', label: 'Inbound Subject', type: 'text', required: true },
+    { key: 'subject', label: 'Address', type: 'text', required: true },
     { key: 'outbound.url', label: 'Outbound URL', type: 'url', required: false },
   ],
 };
@@ -276,7 +276,7 @@ describe('AdapterSetupWizard — fields no setup step names', () => {
     expect(screen.queryByRole('heading', { name: 'Advanced' })).not.toBeInTheDocument();
     // Required labels carry a real asterisk node since DOR-651, so the lookup
     // anchors a regex that tolerates it.
-    expect(screen.getByLabelText(/^Inbound Subject\*?$/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Address\*?$/)).toBeInTheDocument();
     expect(screen.getByLabelText(/^Outbound URL\*?$/)).toBeInTheDocument();
   });
 

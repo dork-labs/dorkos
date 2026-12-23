@@ -106,6 +106,11 @@ function sha256(value: unknown): string {
 const NOT_GRANTED =
   'A person hasn’t let this extension read that app yet, or took it back. They can allow it in the DorkOS app.';
 
+/** A copy whose files changed since a person's yes, by name only (spec `one-wake-and-watchers` §10.5). */
+function changedCopy(install: LiveExtensionInstall): string {
+  return `${install.name ?? 'This mini app'} changed. Approve it again in Settings to keep watching.`;
+}
+
 /** The host-side reader behind `ctx.connections`. */
 export class ExtensionConnectionReader {
   /**
@@ -297,6 +302,9 @@ export class ExtensionConnectionReader {
       );
     }
     if (install.origin === null || install.liveFilesDigest === undefined) {
+      if (install.changedSincePersonApproval) {
+        return refuse('EXTENSION_CONNECTION_NOT_ALLOWED', changedCopy(install));
+      }
       return refuse(
         'EXTENSION_CONNECTION_NOT_ALLOWED',
         "This copy of the extension can't read apps: DorkOS can't vouch that its code won't change without a person."
@@ -318,10 +326,7 @@ export class ExtensionConnectionReader {
     const approval = this.approvals.liveApproval(install, declaration.service);
     if (!approval) return refuse('EXTENSION_CONNECTION_NOT_GRANTED', NOT_GRANTED);
     if (approval.approvedFilesDigest !== install.liveFilesDigest) {
-      return refuse(
-        'EXTENSION_CONNECTION_NOT_GRANTED',
-        'This extension’s code changed since a person let it read that app, so it waits for them to look again.'
-      );
+      return refuse('EXTENSION_CONNECTION_NOT_GRANTED', changedCopy(install));
     }
     const row = this.db
       .select({

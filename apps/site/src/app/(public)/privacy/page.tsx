@@ -26,7 +26,7 @@ export default function PrivacyPolicyPage() {
       <article className="space-y-8">
         <header className="space-y-2">
           <h1 className="text-charcoal font-mono text-3xl font-bold">Privacy Policy</h1>
-          <p className="text-warm-gray text-lg">Last updated: December 18, 2026</p>
+          <p className="text-warm-gray text-lg">Last updated: December 23, 2026</p>
           <p className="text-warm-gray leading-relaxed">
             DorkOS is made by {company.legalName}. When this page says “we,” that is who we mean.
           </p>
@@ -237,6 +237,15 @@ export default function PrivacyPolicyPage() {
             records, security records, and temporary delivery records. It does not erase messages
             already delivered or records held by Composio, your connected service, or your AI
             service. Use those services’ controls for their records.
+          </p>
+          <p className="text-warm-gray leading-relaxed">
+            To delete the anonymous usage data an install sent, press{' '}
+            <strong>Forget this install</strong> in Settings › Privacy &amp; data. It gives the
+            install a new random id and asks us to delete what the old one sent. It sends only the
+            old id, and only when you press it. It never deletes feedback you sent, and it does not
+            cover crash reports. Deleting can take several days or more. It is not available yet for
+            a computer that is or was linked to a DorkOS account; deleting the account removes that
+            data.
           </p>
         </section>
 
