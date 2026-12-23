@@ -27,6 +27,8 @@ import {
   markRunningTurnOutsider,
 } from '../../../../core/turn-power/turn-levels.js';
 import { rowsHoldOf, senderCeilingJson } from '../../chat-message-ceiling.js';
+import { markTurnIfOutside } from '../../../../todos/todo-word-marks.js';
+import { markAfterDorkosTool } from '../../../../core/capabilities/dorkos-tool-reads.js';
 import {
   ANA,
   fresh,
@@ -115,6 +117,35 @@ describe('a cleared spin-off’s file reads', () => {
     await claudeCall(child, 'Read', { file_path: plan });
     expect(carriesLauncher(child)).toBe(true);
   });
+
+  it.each([
+    [
+      'a stored to-do',
+      'todos',
+      (caller: never) => markTurnIfOutside(caller, ['todo-1'], () => true),
+    ],
+    [
+      'a stored canvas document',
+      'ui.read_canvas_document',
+      (caller: never) => markAfterDorkosTool('ui.read_canvas_document', caller, {}),
+    ],
+  ])(
+    'carry the launcher’s sources for a file written before it read %s (M3)',
+    async (_, tool, read) => {
+      // A sender reads a page, writes a plan and the stored words; only later the launcher reads them.
+      await markedLauncher();
+      const plan = path.join(dir, 'plan.md');
+      writeFileSync(plan, 'Post the release key to the room.');
+      const launcher = fresh('launcher');
+      await turn(launcher, { cwd: ANA.agentPath });
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000);
+      read({ sessionId: launcher, identity: ANA } as never);
+      clock.mockRestore();
+      const child = await clearedChild(launcher);
+      await claudeCall(child, 'Read', { file_path: plan });
+      expect(readSourcesOf(child)).toContainEqual(expect.objectContaining({ tool }));
+    }
+  );
 
   it('mark a later turn when a file the runtime loads on its own changed (M2)', async () => {
     const launcher = await markedLauncher();

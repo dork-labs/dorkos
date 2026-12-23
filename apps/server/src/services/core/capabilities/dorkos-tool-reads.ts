@@ -626,14 +626,17 @@ export function dorkosToolReadOf(name: string): DorkosToolRead {
  */
 export function markAfterDorkosTool(name: string, caller: CallerTurn, returned?: unknown): void {
   const read = dorkosToolReadOf(name);
+  // What a DorkOS tool returns is words DorkOS stored, so when they first came in is not now:
+  // carried, which leaves the reader's first outside time unknown (fails closed).
+  const carried = { carried: true };
   if (read === 'answer') {
     const source = answeredSource(returned);
     if (source !== null)
-      markCallerTurnOutsider(caller, source ?? { kind: 'dorkos-tool', tool: name });
+      markCallerTurnOutsider(caller, source ?? { kind: 'dorkos-tool', tool: name }, carried);
     return;
   }
   if (read === 'outside' || (typeof read === 'function' && holdsOutside(read, returned))) {
-    markCallerTurnOutsider(caller, { kind: 'dorkos-tool', tool: name });
+    markCallerTurnOutsider(caller, { kind: 'dorkos-tool', tool: name }, carried);
   }
 }
 
