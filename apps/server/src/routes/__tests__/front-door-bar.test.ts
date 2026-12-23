@@ -270,6 +270,19 @@ const REFUSED: readonly Row[] = [
     'operator_only',
     NOT_OWNER,
   ],
+  // A carried-over program key (DOR-5313's posture): login off, an owner present, the key
+  // verified as the owner's, from this computer. Refused before anything runs: a key is
+  // not the owner's signed-in session.
+  [
+    'a carried-over program key',
+    false,
+    true,
+    KEY,
+    { headers: { Authorization: 'Bearer made-up' } },
+    403,
+    'person_only',
+    COOKIE,
+  ],
   // A member's own session at this computer: the front-door bar.
   ['a member’s session', true, true, MEMBER, {}, 403, 'operator_only', NOT_OWNER],
   // The owner signed in over plain network: the connection bar.
