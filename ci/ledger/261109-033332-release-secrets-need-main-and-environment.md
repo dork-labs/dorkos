@@ -5,7 +5,7 @@ kind: hygiene
 status: proposed
 actor: agent
 gates: []
-prs: []
+prs: [5946]
 ratchet-release: []
 field-changes: []
 ---
