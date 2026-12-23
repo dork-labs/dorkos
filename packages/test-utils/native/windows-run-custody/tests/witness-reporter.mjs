@@ -26,18 +26,22 @@ export function witnessObservation(context, observation) {
 export default async function* witnessReporter(events) {
   for await (const { type, data } of events) {
     if (type === 'test:pass' || type === 'test:fail') {
-      yield JSON.stringify({
-        type,
-        name: data.name,
-        skipped: Boolean(data.skip || data.todo),
-        durationMs: data.details?.duration_ms,
-        error: data.details?.error?.message,
-      }) + '\n';
+      yield (
+        JSON.stringify({
+          type,
+          name: data.name,
+          skipped: Boolean(data.skip || data.todo),
+          durationMs: data.details?.duration_ms,
+          error: data.details?.error?.message,
+        }) + '\n'
+      );
     } else if (type === 'test:diagnostic' && data.message.startsWith(observationPrefix)) {
-      yield JSON.stringify({
-        type: 'observation',
-        payload: JSON.parse(data.message.slice(observationPrefix.length)),
-      }) + '\n';
+      yield (
+        JSON.stringify({
+          type: 'observation',
+          payload: JSON.parse(data.message.slice(observationPrefix.length)),
+        }) + '\n'
+      );
     } else if (type === 'test:stdout' || type === 'test:stderr' || type === 'test:diagnostic') {
       yield JSON.stringify({ type, message: data.message }) + '\n';
     }
