@@ -5,8 +5,9 @@
  * (`outside-text-tools.ts`).
  *
  * Kept small on purpose. A read inside the agent's own folder or the turn's working folder does not
- * mark when that folder sits below one of these (a throwaway project under the temp folder stays
- * clean), but a Downloads folder inside a working folder of the whole home still marks. Room
+ * mark when that folder sits below one of these (a project kept under Downloads stays clean), but a
+ * Downloads folder inside a working folder of the whole home still marks. A temp folder is the
+ * exception: anyone can make files there, so an own folder under one reads as temp does. Room
  * attachments copied into an agent's tree (`PROJECTED_ATTACHMENTS_ROOT`) always mark: they are a
  * room's files wherever they land, and a search marks when such a folder is on disk below its root:
  * in the root, in the tree whose `.dork` the root is, or in an own folder. A search by `rg`,
@@ -40,6 +41,8 @@ import {
 import { linksReach, newLinkWalk } from './outside-file-links.js';
 import { pathExists } from '../../claude-code/shell-guard/shell-command.js';
 import { readScript } from './shell-script-files.js';
+import { newWalkBudget, wildcardLinksLeadOut } from './wildcard-links.js';
+import { physicalPaths } from './dot-dot-paths.js';
 
 /** Where a call runs: the turn's working folder and the agent's own folder, when known. */
 export interface CallPlace {
@@ -49,6 +52,11 @@ export interface CallPlace {
   agentHome?: string;
   /** Whether the call runs in Claude Code, whose own temp folder for the project stays unmarked. */
   claudeCode?: boolean;
+  /**
+   * Treat an own folder under a temp folder as the agent's own, as everywhere else. Never for a
+   * decision: only to name why a read marked (`outside-text-source.ts`).
+   */
+  ownInTempIsOwn?: boolean;
 }
 
 /** The tests one call's paths are put to. */
@@ -248,6 +256,10 @@ export function outsideFileTests(
   made: (folder: string) => boolean = () => false
 ): OutsideFileTests {
   const folders = outsideFileFolders();
+  const temp = new Set(
+    place.ownInTempIsOwn ? [] : [os.tmpdir(), ...UNIX_TEMP_FOLDERS].flatMap(spellings)
+  );
+  const walkBudget = newWalkBudget();
   const ownFolders = [place.cwd, place.agentHome].filter(
     (folder): folder is string => !!folder && path.isAbsolute(folder)
   );
@@ -286,12 +298,26 @@ export function outsideFileTests(
 
   /** The path as written and, when it exists, as the filesystem resolves it; `null` past the cap. */
   const forms = (target: string): string[] | null => {
-    const named = expandTilde(target);
+    // `~` by text, so a `..` after it is still there to be taken on disk.
+    const named = /^~(?=$|[\\/])/.test(target)
+      ? `${expandTilde('~')}${target.slice(1)}`
+      : expandTilde(target);
     if (!path.isAbsolute(named) && !place.cwd) return [];
     // A bare word (a command's argument, a word of prose) is read as written: only something
     // spelled as a path is looked up on disk.
     const onDisk = /[\\/]/.test(target) || target.startsWith('.');
-    return spellingsOf(path.resolve(place.cwd ?? path.sep, named), onDisk);
+    const spelled = spellingsOf(path.resolve(place.cwd ?? path.sep, named), onDisk);
+    // A `..` after a named folder is taken on disk too, through any link before it.
+    const climbed = onDisk ? physicalPaths(place.cwd ?? path.sep, named) : [];
+    if (spelled === null || climbed === null) return null;
+    const out = [...spelled];
+    for (const one of climbed) {
+      // A link after the last `..` leads on too.
+      const resolvedToo = spellingsOf(one, true);
+      if (resolvedToo === null) return null;
+      out.push(...resolvedToo);
+    }
+    return out;
   };
 
   /** Whether one absolute spelling of a path lies in a folder of outside files. */
@@ -301,8 +327,9 @@ export function outsideFileTests(
     return folders.some(
       (folder) =>
         isInside(absolute, folder) &&
-        // The agent's own tree counts as its own only when it sits below this folder.
-        !own.some((mine) => isBelow(mine, folder) && isInside(absolute, mine))
+        // The agent's own tree counts as its own only when it sits below this folder, and never
+        // below a temp folder, where anyone can make files.
+        (temp.has(folder) || !own.some((mine) => isBelow(mine, folder) && isInside(absolute, mine)))
     );
   };
 
@@ -401,6 +428,23 @@ export function outsideFileTests(
     const rest = parts.slice(fixed);
     const bases = spellingsOf(base, true);
     if (bases === null) return true;
+    // In, or on the way into, the agent's own folder, the shell opens the pattern through any link.
+    const ownReached = bases.some((spelled) =>
+      own.some(
+        (mine) =>
+          isInside(spelled, mine) ||
+          (isBelow(mine, spelled) &&
+            (rest.some((part) => part.includes('[')) ||
+              patternReachesFolder(rest, path.relative(spelled, mine).split(path.sep), true)))
+      )
+    );
+    const tests = {
+      leadsOut: spelledInside,
+      stays: (real: string) => own.some((mine) => isInside(real, mine)),
+      enters: (real: string) => own.some((mine) => isInside(real, mine) || isInside(mine, real)),
+      budget: walkBudget,
+    };
+    if (ownReached && wildcardLinksLeadOut(base, rest, tests)) return true;
     return bases.some((spelled) =>
       (asRoot ? foldersBelow(spelled) : folders.map((folder) => ({ folder }))).some((entry) => {
         if (!isBelow(entry.folder, spelled)) return false;

@@ -42,6 +42,7 @@ import type { TurnPermissionBound } from '@dorkos/shared/agent-runtime';
 import { primaryOf, queueKeyOf } from '../../session/resolution/session-key-registry.js';
 import { logger } from '../../../lib/logger.js';
 import { env } from '../../../env.js';
+import { mergedHolds } from './chat-row/merged-holds.js';
 
 let db: Db | undefined;
 
@@ -342,29 +343,6 @@ export function carryBridgedSender(fromId: string, toId: string): void {
 }
 
 /**
- * What a merged chat row keeps of the holds (DOR-4593): held if either row was, and a stranger's
- * if either was, or if either is not known. Only two vouched rows stay vouched.
- *
- * @param a - One row's holds.
- * @param b - The other row's holds.
- */
-export function mergedHolds(
-  a: { lastTurnHeld: boolean | null; bridgedSender: 'vouched' | 'stranger' | null },
-  b: { lastTurnHeld: boolean | null; bridgedSender: 'vouched' | 'stranger' | null }
-): { lastTurnHeld: boolean | null; bridgedSender: 'vouched' | 'stranger' | null } {
-  const held = a.lastTurnHeld === true || b.lastTurnHeld === true;
-  return {
-    lastTurnHeld: held ? true : (a.lastTurnHeld ?? b.lastTurnHeld),
-    bridgedSender:
-      a.bridgedSender === 'vouched' && b.bridgedSender === 'vouched'
-        ? 'vouched'
-        : a.bridgedSender === 'stranger' || b.bridgedSender === 'stranger'
-          ? 'stranger'
-          : null,
-  };
-}
-
-/**
  * Record whether a chat's latest turn was held. Never throws: a failed write
  * leaves the last answer.
  *
@@ -373,42 +351,53 @@ export function mergedHolds(
  */
 export function noteTurnHold(sessionId: string, held: boolean): void {
   const key = primaryOf(sessionId);
-  if (!db) return;
-  if (written.get(key) === held) return;
+  if (!db || written.get(key) === held) return;
+  if (!writeChatRow(sessionId, { lastTurnHeld: held }, 'the turn hold')) return;
+  written.delete(key);
+  written.set(key, held);
+  if (written.size > WRITTEN_MAX) written.delete(written.keys().next().value as string);
+}
+
+/**
+ * Write what a turn leaves on its chat's row, under every id the chat answers to (DOR-4515): after
+ * a rename its row moves to the newer id, and after a restart nothing links the two, so a column
+ * kept only under the first id is lost. An outstanding allocation under any id refuses the whole
+ * write. Never throws.
+ *
+ * @param sessionId - The chat, by any id it answers to.
+ * @param set - The columns to write.
+ * @param what - What the columns hold, for the log line a failed write leaves.
+ * @returns Whether it was written.
+ */
+export function writeChatRow(
+  sessionId: string,
+  set: Pick<typeof sessionMetadata.$inferInsert, 'lastTurnHeld' | 'lastTurnTeammates'>,
+  what: string
+): boolean {
+  const handle = db;
+  if (!handle) return false;
   try {
-    // Under every id the chat answers to (DOR-4515): after a rename its row moves to the newer id,
-    // and after a restart nothing links the two, so a hold kept only under the first id is lost.
-    // An outstanding allocation under any id refuses the whole hold.
-    db.transaction(
+    handle.transaction(
       (tx) => {
         for (const id of chatKeys(sessionId)) {
           withinSessionBirthWrite(tx, id, undefined, (writer) =>
             writer
               .insert(sessionMetadata)
-              .values({
-                sessionId: id,
-                runtime: null,
-                createdAt: new Date().toISOString(),
-                lastTurnHeld: held,
-              })
-              .onConflictDoUpdate({
-                target: sessionMetadata.sessionId,
-                set: { lastTurnHeld: held },
-              })
+              .values({ sessionId: id, runtime: null, createdAt: new Date().toISOString(), ...set })
+              .onConflictDoUpdate({ target: sessionMetadata.sessionId, set })
               .run()
           );
         }
       },
       { behavior: 'immediate' }
     );
-    written.delete(key);
-    written.set(key, held);
-    if (written.size > WRITTEN_MAX) written.delete(written.keys().next().value as string);
+    return true;
   } catch (err) {
-    logger.warn('[continuation-hold] could not record the turn hold', {
-      sessionId: key,
+    logger.warn(`[continuation-hold] could not record ${what}`, {
+      sessionId: primaryOf(sessionId),
       err: err instanceof Error ? err.message : String(err),
     });
+    return false;
   }
 }
 

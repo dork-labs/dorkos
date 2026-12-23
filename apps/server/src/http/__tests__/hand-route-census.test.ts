@@ -48,8 +48,9 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 393 -> 392: DorkBot's first-run welcome moved onto the capability mount (DOR-4978).
 // 392 -> 390: the docs index and lookup moved onto the capability mount (DOR-4978).
 // 390 -> 388: a chat's sent-messages and limit-history reads moved onto the capability mount (DOR-4978).
-// 388 -> 387: a package source's "Check now" moved onto the capability mount (DOR-4978).
-const PENDING_CEILING = 387;
+// 388 -> 359: 29 routes the mount can never serve, allowlisted for good (DOR-4978).
+// 359 -> 358: a package source's "Check now" moved onto the capability mount (DOR-4978).
+const PENDING_CEILING = 358;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

@@ -1,5 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AnswerOwnerMadePromptBody, SetOwnerMadeBody } from '@dorkos/shared/permissions';
+import type {
+  AnswerOwnerMadeMovedBody,
+  AnswerOwnerMadePromptBody,
+  SetOwnerMadeBody,
+} from '@dorkos/shared/permissions';
 import { useTransport } from '@/layers/shared/model';
 import { permissionKeys } from './permission-keys';
 
@@ -52,6 +56,24 @@ export function useAnswerOwnerMadePrompt() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: AnswerOwnerMadePromptBody) => transport.answerOwnerMadePrompt(body),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: permissionKeys.all });
+    },
+  });
+}
+
+/**
+ * Answer the Inbox notice for marked agents that moved: mark some again, leave
+ * the rest. Not optimistic, for the reason {@link useSetOwnerMade} is not.
+ * Refreshes the list, so the notice goes, and the history.
+ *
+ * @returns The TanStack mutation.
+ */
+export function useAnswerOwnerMadeMoved() {
+  const transport = useTransport();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: AnswerOwnerMadeMovedBody) => transport.answerOwnerMadeMoved(body),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: permissionKeys.all });
     },

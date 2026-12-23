@@ -361,10 +361,10 @@ export interface GuardedConfigWrite {
    */
   writer: DisplayNameWriter;
   /**
-   * Set by the `config_patch` tool only: the agent's turn making this write.
-   * Its presence makes the door an agent's, so a raise of how many agent chats
-   * run at once is refused here and sent to its own action, whatever
-   * `authority` would allow (`agent-chats/max-agent-chats.ts`).
+   * Set by `config_patch`, and empty by `dorkos config set` in an agent's shell:
+   * the agent's turn. Its presence makes the door an agent's, so a raise of how
+   * many agent chats run at once is refused and sent to its own action, whatever
+   * `authority` would allow (`agent-chats/max-agent-chats.ts`, DOR-5752).
    */
   agentTurn?: MaxAgentChatsTurn;
   /**
