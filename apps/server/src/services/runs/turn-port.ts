@@ -88,29 +88,11 @@ import {
   writeStopRequest,
 } from './run-stops.js';
 import { RUN_ENDS, runTurnEvents, stopRun, type RunTurnReading } from './run-turn-stream.js';
+import { remoteStartRefusal, TurnStartRefusedError } from './refusals/start-refusal.js';
+import type { RemoteTargetSources } from './remote-runs/remote-target.js';
 
 export { RUN_ENDS };
-
-/** Why the space face refused a start before saving anything. */
-type SpaceRefusalReason =
-  'content_too_long' | 'invalid_input' | 'invalid_agent_path' | 'agent_paused';
-
-/** A start refused at `start()`: nothing was saved. */
-export class TurnStartRefusedError extends Error {
-  /**
-   * Refuse a start.
-   *
-   * @param reason - Which check refused it.
-   * @param message - The plain sentence a caller shows.
-   */
-  constructor(
-    readonly reason: SpaceRefusalReason,
-    message: string
-  ) {
-    super(message);
-    this.name = 'TurnStartRefusedError';
-  }
-}
+export { TurnStartRefusedError };
 
 /** Reads a run's words back from the store its caller keeps them in. */
 export interface WordSource {
@@ -290,6 +272,8 @@ export type BuiltTurn =
 /** What {@link SpaceTurnPort} needs. */
 export interface SpaceTurnPortDeps {
   runs: RunStore;
+  /** Where runs of agents on another computer go (W15); none, every start is this Mac's. */
+  remote?: RemoteTargetSources;
   /** The run record's clock, epoch ms; the account preview reads it. Absent reads `Date.now`. */
   now?: () => number;
   effects: EffectStore;
@@ -472,6 +456,9 @@ export class SpaceTurnPort {
       // Today's words and today's rule: nothing is queued, nothing kept for later.
       throw new TurnStartRefusedError('agent_paused', `${paused.name} is paused.`);
     }
+    // A start for another computer that cannot cross: too large, or the agent's browser (W15).
+    const remoteRefusal = remoteStartRefusal(this.deps.remote, start);
+    if (remoteRefusal) throw remoteRefusal;
     const { runs, effects, computer } = this.deps;
     const [run, again] = runs.transaction((): [TurnRun, boolean] => {
       // One key, one run (§6.4): a source asking again is answered, never doubled.
