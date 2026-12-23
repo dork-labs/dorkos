@@ -6,7 +6,7 @@ status: proposed
 actor: agent
 gates:
   - wf.queue-reentry.sweep
-prs: []
+prs: [6068]
 hypothesis:
   metric: tracked.dependabot-unarmed
   baseline: 2
@@ -38,3 +38,10 @@ same-repository Dependabot pull request has auto-merge on within one sweep of op
 skip reason in the sweep log), and merges within an hour of Security's sign. Revert if the sweep
 arms a fork's pull request, a draft, a held one, one a person turned auto-merge off on, or one
 that is not Dependabot's; or if its arm calls are refused more often than they work.
+
+**2026-12-23, first live sweeps.** #6068 merged at 04:49Z, and every sweep after it skipped #6033
+and #6061 as `history-unknown`. GitHub's `totalCount` on `timelineItems(itemTypes: ...)` counts
+every timeline item whatever types were asked for (17 on #6061, which had none of the four), so
+the completeness check could never pass for a pull request with no queue or auto-merge event. The
+fix reads `filteredCount` instead. A dry run of the fixed sweep against the live repository armed
+both.

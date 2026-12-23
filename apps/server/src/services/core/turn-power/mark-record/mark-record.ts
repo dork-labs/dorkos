@@ -31,11 +31,13 @@ import { resetSpinOffLaunches, START_WORDS, startKindOf, takeSpinOffLaunch } fro
 
 /**
  * What a mark did: `gates` holds what the turn does next; `trusted` is a read from a source the
- * owner trusts (spec `fewer-asks` §7.2), which did not mark the turn; `write-back-carried` is a
- * write back to the one connection a turn and every hold it carried read, which the owner let
- * through unasked (`should-ask.ts`), so no card stood. Later phases add `record-only` and `off`.
+ * owner trusts (spec `fewer-asks` §7.2), which did not mark the turn; `own-room-reply` is a
+ * marked turn's post into the one room whose own words were all it took (§8.2.1), let through
+ * without a card; `write-back-carried` is a write back to the one connection a turn and every hold
+ * it carried read, which the owner let through unasked (`should-ask.ts`), so no card stood. Later
+ * phases add `record-only` and `off`.
  */
-export type MarkEffect = 'gates' | 'trusted' | 'write-back-carried';
+export type MarkEffect = 'gates' | 'trusted' | 'own-room-reply' | 'write-back-carried';
 
 /**
  * The trusted source a `trusted` row names: its id and kind, and the place it matched by name (a
@@ -269,6 +271,9 @@ function summaryOf(fields: MarkSourceFields, effect: MarkEffect = 'gates'): stri
     }
   })();
   if (effect === 'trusted') return `A turn ${what}, a source you trust, so it stays unmarked.`;
+  if (effect === 'own-room-reply') {
+    return "A turn's reply into the room whose own words were all it read was let through without asking.";
+  }
   if (effect === 'write-back-carried') {
     const app = fields.toolkit
       ? `a ${fields.toolkit[0]!.toUpperCase()}${fields.toolkit.slice(1)}`

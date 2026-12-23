@@ -27,7 +27,8 @@
  * Withdrawing runs the first three bars and never the fourth: like every
  * narrowing, it must work with login, the exposure prerequisites or Cloud
  * down. The unlink step withdraws through the coordinator directly, never
- * through this route.
+ * through this route. Withdrawing is `remote-access.withdraw` on the capability mount, behind
+ * the `front-door` caller bar, which runs the same bars (`lib/http/front-door-bar.ts`).
  *
  * Closing (`POST /closures`) runs no bar, like `DELETE /api/tunnel`: it only
  * narrows exposure, changes no consent, and gating it once stranded an open
@@ -43,24 +44,17 @@ import { z } from 'zod';
 import type { RemoteAccessReport } from '@dorkos/shared/types';
 
 import type { ApiEnv } from '../http/api-chain.js';
-import { frontDoorProblem, runFrontDoorWrite } from './front-door-step-up.js';
-import { problem, readJsonBody, validationProblem, type ProblemStatus } from '@dorkos/http-kit';
+import { runFrontDoorWrite } from './front-door-step-up.js';
+import { problem, readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
 import type { ProblemCode } from '@dorkos/shared/problem';
 import { honoRequestFacts } from '../http/request-facts.js';
-import {
-  refuseFrontDoorChange,
-  requireOperatorCookieUnderLogin,
-  readCallerAuthority,
-} from '../lib/caller-authority.js';
-import { logger } from '../lib/logger.js';
+import { refuseRemoteAccessChange } from '../lib/http/front-door-bar.js';
 import {
   EXPOSURE_REQUIRES_LOGIN_MESSAGE,
   canExpose,
 } from '../services/core/auth/exposure-guard.js';
-import { trustedCaller } from '../services/core/capabilities/index.js';
 import { configManager } from '../services/core/config-manager.js';
 import { logConfigWrite } from '../services/core/operator/config-write.js';
-import { OPERATOR_ONLY_CONFIG_ERROR } from '../services/core/operator/config-write-policy.js';
 import {
   MANAGED_REMOTE_ALREADY_SET_UP,
   MANAGED_REMOTE_NOT_SET_UP,
@@ -72,7 +66,6 @@ import {
   type ManagedRemoteCoordinator,
 } from '../services/core/remote/managed-remote-coordinator.js';
 import { tunnelManager } from '../services/core/tunnel-manager.js';
-import { isAtThisComputer, isOnEncryptedConnection } from '../services/core/auth/gate-policy.js';
 
 /**
  * The problem code for each way the managed remote coordinator refuses. Its
@@ -89,10 +82,7 @@ const ModeRequestSchema = z.object({ mode: z.enum(['off', 'byo', 'managed']) });
 
 /** What the routes need, injectable for tests. */
 export interface RemoteAccessRouteDeps {
-  coordinator: Pick<
-    ManagedRemoteCoordinator,
-    'report' | 'startEnrolment' | 'selectMode' | 'close' | 'withdraw'
-  >;
+  coordinator: Pick<ManagedRemoteCoordinator, 'report' | 'startEnrolment' | 'selectMode' | 'close'>;
   /** The exposure guard: a real login and an owner account. */
   canExpose: () => boolean;
   /** Stop the person's own tunnel and remember it is off, as `DELETE /api/tunnel` does. */
@@ -109,31 +99,14 @@ async function stopOwnTunnel(): Promise<void> {
 }
 
 /**
- * The cookie, trusted-caller and local-caller bars, in that order: the
- * refusal to answer with, or `undefined` when the caller may go on.
+ * The cookie, trusted-caller, connection and front-door bars, in that order: the refusal to
+ * answer with, or `undefined` when the caller may go on. The same function the `front-door`
+ * caller bar runs for `remote access` (`lib/http/front-door-bar.ts`), so the actions here and on
+ * the capability mount answer every caller alike.
  */
 function refusePersonBars(c: Context<ApiEnv>): Response | undefined {
-  const caller = honoRequestFacts(c);
-  const cookieRefusal = requireOperatorCookieUnderLogin(caller, 'remote access');
-  if (cookieRefusal) {
-    return problem(c, 'person_only', {
-      detail: `${cookieRefusal.error}.`,
-      status: cookieRefusal.status as ProblemStatus,
-    });
-  }
-  if (!trustedCaller(readCallerAuthority(caller))) {
-    logger.warn('[RemoteAccess] Refused a remote access action from an agent');
-    return problem(c, 'person_only', { detail: `${OPERATOR_ONLY_CONFIG_ERROR}.` });
-  }
-  if (!isAtThisComputer(caller) && !isOnEncryptedConnection(caller)) {
-    return problem(c, 'operator_only', {
-      detail: 'Remote access can only be changed on the computer DorkOS runs on.',
-    });
-  }
-  // The front-door bar: the install's owner, using the app, never a key.
-  const frontDoor = refuseFrontDoorChange(caller, 'remote access');
-  if (frontDoor) return frontDoorProblem(c, frontDoor);
-  return undefined;
+  const refused = refuseRemoteAccessChange(honoRequestFacts(c));
+  return refused ? sendProblem(c, refused) : undefined;
 }
 
 /**
@@ -215,18 +188,8 @@ export function createRemoteAccessRoutes(
     return answer(c);
   });
 
-  /**
-   * POST /api/remote-access/withdraw — a person withdraws managed access here,
-   * and Cloud is asked to forget it. The person bars, never the login bar:
-   * withdrawal works with login or Cloud down. Answers once the local
-   * withdrawal is done; Cloud's answer arrives as a `tunnel_status` event.
-   */
-  router.post('/withdraw', (c) => {
-    const refusal = refusePersonBars(c);
-    if (refusal) return refusal;
-    void deps.coordinator.withdraw();
-    return answer(c);
-  });
+  // POST /api/remote-access/withdraw is `remote-access.withdraw` on the capability mount, behind
+  // the `front-door` caller bar (DOR-4978).
 
   return router;
 }

@@ -78,6 +78,7 @@ export { noteCarryJoinedTurn, noteWordsWithoutSource } from './turn-start-marks.
 export { noteRoomTurnWords } from './outside-words.js';
 export { turnSerialOf } from './turn-serials.js';
 export { chainOriginOf, noteRoomChainOrigin } from './turn-start-marks.js';
+export { noteRoomOwnWords } from './mark-record/own-room-words.js';
 import { aliasChosenTurn, noteChosenTurn, ownLevelBounds } from './full-autonomy.js';
 import {
   ceilingHoldsForOutsider,
@@ -392,13 +393,17 @@ export function markRunningTurn(sessionId: string, read: TurnMarks): void {
  * @param sessionId - The conversation, from the verified caller.
  * @param agentPath - The calling agent's home, from its verified identity.
  * @param source - Where the text came from, kept in memory with the read record (DOR-4794).
+ * @param options - `mayTrust: false` when `agentPath` is not a verified home: the read then
+ *   marks, whatever the trusted list says, and the path only names whose running marks to add to.
  */
 export function markRunningTurnOutsider(
   sessionId: string,
   agentPath?: string,
-  source?: ReadMarkSource
+  source?: ReadMarkSource,
+  options?: { mayTrust?: boolean }
 ): void {
-  const trusted = source ? trustedSourceFor(source, { agentPath }) : undefined;
+  const trusted =
+    source && options?.mayTrust !== false ? trustedSourceFor(source, { agentPath }) : undefined;
   if (source && trusted) {
     recordTurnMarked(primaryOf(sessionId), agentPath, source, 'trusted', trusted);
     noteTrustedRead(primaryOf(sessionId), source);

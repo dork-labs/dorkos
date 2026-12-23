@@ -597,7 +597,7 @@ const MAX_REMEMBERED_PLACES = 10_000;
  *
  * @param runtime - The runtime to wrap.
  * @param recordedAgentOf - The agent recorded for a session at launch, for a turn the runtime
- *   starts on a session no sent turn here named a place for.
+ *   starts where no agent is named: no agent the turn was for, and a folder outside every home.
  * @returns A proxy over the runtime that watches its tool events.
  */
 export function recordToolUse(
@@ -629,9 +629,21 @@ export function recordToolUse(
     }
   };
   /**
-   * A turn the runtime started, watched where it stands. With no place remembered (an id no sent
-   * turn used, or one forgotten), the agent recorded for the session names it, so a mark it gets
-   * reaches callers that can name only the agent.
+   * Whether a folder is an agent's home by itself. A folder refused an owner, or one whose owner
+   * cannot be looked up, is not.
+   */
+  const namesAnAgent = (cwd: string | undefined): boolean => {
+    try {
+      return homeOf(resolveAgentHome(cwd)) !== undefined;
+    } catch {
+      return false;
+    }
+  };
+  /**
+   * A turn the runtime started, watched where it stands. When that place names no agent (no agent
+   * the turn was for, and a folder that is in no agent's home, is refused one, or cannot be looked
+   * up), the agent recorded for the session names it, so a mark it gets reaches callers that can
+   * name only the agent. A known agent the turn was for is never replaced.
    */
   async function* ownTurn(
     target: AgentRuntime,
@@ -639,8 +651,9 @@ export function recordToolUse(
     events: AsyncIterable<StreamEvent>
   ): AsyncGenerator<StreamEvent> {
     let place = placeOf(target, sessionId);
-    // A folder that is already an agent's home names the agent itself.
-    if (!places.has(sessionId) && recordedAgentOf && !homeOf(resolveAgentHome(place.cwd))) {
+    // Only a place that names no agent reads the recorded one: a known agent the turn was for, or a
+    // folder that is already an agent's home, names the agent itself.
+    if (!place.forAgent && recordedAgentOf && !namesAnAgent(place.cwd)) {
       try {
         const forAgent = await recordedAgentOf(sessionId);
         if (forAgent) place = { ...place, forAgent };
