@@ -1032,9 +1032,9 @@ describe('folder grants on the launch (spec `agent-home-desk` §4.2)', () => {
       ...personOnlyFileRules(resolveDorkHome()),
       // And every agent home's self-grant files, on every launch (DOR-3068 S1).
       ...agentHomesSelfGrantRules(resolveDorkHome(), 'launch'),
-      // Project plugins and runtime settings are protected in every checkout.
+      // Project plugins and runtime settings are protected in every checkout, from MultiEdit too.
       ...['.dork/plugins/**', ...configs].flatMap((file) =>
-        writers.map((tool) => `${tool}(//**/${file})`)
+        ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'].map((tool) => `${tool}(//**/${file})`)
       ),
       // And the browser sign-in stores in the home folder, on every launch (DOR-4136).
       ...HOME_PERSON_ONLY_RULES,
