@@ -140,9 +140,7 @@ function harness(opts: HarnessOptions = {}) {
     resolveRuntime: vi.fn(),
     clearQueuedMessages: vi.fn(),
     stopTurn: vi.fn(),
-    recordAudit: (input) => {
-      audits.push(input);
-    },
+    recordAudit: (input) => void audits.push(input),
     owner: () => ({ accountId: 'acct-owner', kind: 'person', name: 'Dalton' }),
     approvalKeys: opts.keys ?? (() => readApprovalKeys(home)),
     approvalPin: () => PIN,
