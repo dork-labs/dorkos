@@ -108,7 +108,6 @@
     "GET /api/extensions/:id/rooms/:roomId/unread",
     "GET /api/extensions/:id/secrets",
     "GET /api/extensions/:id/settings",
-    "GET /api/feedback/mine",
     "GET /api/local-browser/capabilities",
     "GET /api/local-browser/handoff/state",
     "GET /api/local-browser/profiles",

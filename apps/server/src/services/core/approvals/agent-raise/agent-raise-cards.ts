@@ -31,9 +31,9 @@ import { logger } from '../../../../lib/logger.js';
 import { hashApprovalInput } from '../approval-input-hash.js';
 import { recordAudit } from '../../../record/audit/audit-trail.js';
 import type { AgentIdentity } from '../../agent-identity/agent-identity-service.js';
-import { marksOf } from '../../turn-power/turn-levels.js';
 import { marksHold, recordMarkRefused } from '../../turn-power/turn-marks.js';
 import { chatReadOutsideWords } from '../../turn-power/chat-outside-words.js';
+import { keptMarksOf } from '../../turn-power/outsider-turn.js';
 
 /** Every agent-raise card's capability id starts with this. */
 const AGENT_RAISE_PREFIX = 'agent-raise.';
@@ -150,7 +150,8 @@ export function isAgentRaiseCard(capabilityId: string | undefined): boolean {
 
 /** Whether the agent's turn read words from outside the team. */
 function turnMarked(agentPath: string, sessionId?: string): boolean {
-  return marksHold(marksOf(sessionId, agentPath)) || chatReadOutsideWords(sessionId, agentPath);
+  // A raise of an agent's own settings is config: a gate the Outside text switch never lifts (D9).
+  return marksHold(keptMarksOf(sessionId, agentPath)) || chatReadOutsideWords(sessionId, agentPath);
 }
 
 /** The card's box: each change, from → to, and nothing else. */

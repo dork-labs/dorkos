@@ -1,7 +1,7 @@
 name: daily-release
 
 # One release a day with no approval click (DOR-5123, design
-# docs/design-daily-release.md in ci-steward's folder; Dorian, Nov 23: release
+# docs/design-daily-release.md in ci-steward's folder; the owner, Nov 23: release
 # fast, fix forward). A state machine: every run reads GitHub's state with
 # scripts/daily-release.sh and takes at most one step, so it resumes after any
 # failure:
@@ -70,7 +70,7 @@ name: daily-release
 # read-only permissions. `hold`, `cut` and `advance` skip on a rehearsal: each
 # checks `!inputs.rehearse`, and the plan step sets live=false.
 #
-# Writes use the dorkos-merge-tail app token (Dorian, Nov 24: reuse it), so the
+# Writes use the dorkos-merge-tail app token (the owner, Nov 24: reuse it), so the
 # release PR's checks and the tag's workflows run; each step mints its own, with
 # only what that step writes. Dispatches use one more app token, actions: write
 # only (DOR-5739): a run GITHUB_TOKEN dispatched starts no workflow_run, so its

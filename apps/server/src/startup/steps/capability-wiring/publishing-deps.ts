@@ -25,7 +25,7 @@ import { configManager } from '../../../services/core/config-manager.js';
 import { EncryptedFileCredentialStore } from '../../../services/core/credential-provider.js';
 import {
   recordMarkRefused,
-  turnReadOutsideWords,
+  keptGateHolds,
 } from '../../../services/core/turn-power/outsider-turn.js';
 import { recordAudit, runAsAgent } from '../../../services/record/audit/audit-trail.js';
 import { createCloudPublishKeySource } from '../../../services/publishing/cloud-publish-key.js';
@@ -95,8 +95,9 @@ export function publishingDepsFor(
     sharingOn: () => configManager.getDot('publishedPages.enabled') === true,
     agentFolderOf: (agentId) => meshCore()?.agentRegistry.get(agentId)?.projectPath,
     agentIdOf: (folder) => meshCore()?.getByPath(folder)?.id,
+    // A page outsiders read is an outside send: a gate the Outside text switch never lifts (D9).
     turnReadOutsideWords: (context) =>
-      turnReadOutsideWords(context.sessionId, context.identity?.agentPath),
+      keptGateHolds(context.sessionId, context.identity?.agentPath),
     recordMarkRefused: (context, action) =>
       recordMarkRefused(
         { sessionId: context.sessionId, agentPath: context.identity?.agentPath },

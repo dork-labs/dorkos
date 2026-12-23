@@ -19,7 +19,7 @@ function member(over: Partial<TeamMember> & Pick<TeamMember, 'id' | 'kind'>): Te
   } as TeamMember;
 }
 
-const OPERATOR = member({ id: 'person-1', kind: 'human', displayName: 'Dorian', handle: 'dorian' });
+const OPERATOR = member({ id: 'person-1', kind: 'human', displayName: 'Ikechi', handle: 'ikechi' });
 const SCOUT = member({ id: 'a1', kind: 'agent', displayName: 'Scout', ownerId: 'person-1' });
 const NIGHTLY = member({ id: 'a2', kind: 'agent', displayName: 'Nightly', ownerId: 'person-2' });
 const DORKBOT = member({ id: 'a3', kind: 'agent', displayName: 'DorkBot', ownerId: null });

@@ -389,7 +389,8 @@ const REAL_EDGES: BootEdges = {
  *
  * {@link freePort} releases its port before the server takes it, so another
  * socket in this worker (an outgoing request's own port, say) can take it in
- * between. A boot that loses that race is tried again on a new port; any
+ * between, or another worker's server can answer on it first. A boot that
+ * loses that race is tried again on a new port; any
  * other failure is thrown as it is. The build wait and every attempt share one
  * deadline ({@link BOOT_BUDGET_MS}), so the boot always gives up inside
  * {@link BOOT_HOOK_TIMEOUT_MS}.
@@ -430,7 +431,11 @@ export async function bootWithEdges(
     try {
       return await bootOnce(edges, extra, entrypoint, options.tsx ?? false, deadline);
     } catch (error) {
-      const lostPort = error instanceof Error && /Port \d+ is already in use/.test(error.message);
+      // Either our server saw the port taken, or another worker's server
+      // answered on it before ours could say so. Both are the same lost race.
+      const lostPort =
+        error instanceof Error &&
+        /Port \d+ is already in use|^Another server answered/.test(error.message);
       if (!lostPort || attempt >= BOOT_ATTEMPTS) throw error;
     }
   }

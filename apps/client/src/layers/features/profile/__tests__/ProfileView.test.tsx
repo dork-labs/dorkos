@@ -51,7 +51,7 @@ const PRIYA: TeamMember = {
   person: { role: 'Staff architect', lastSeenAt: null },
 };
 
-const SELF = byId('person-dorian');
+const SELF = byId('person-ikechi');
 const BRIDGED = byId('person-miguel');
 const MANAGED = byId('agent-warden');
 const OTHERS_AGENT: TeamMember = { ...byId('agent-cartographer'), ownerId: PRIYA.id };
@@ -311,7 +311,7 @@ describe('who it belongs to', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /Managed by/ }));
 
-    expect(onPush).toHaveBeenCalledWith({ kind: 'profile', memberId: 'person-dorian' });
+    expect(onPush).toHaveBeenCalledWith({ kind: 'profile', memberId: 'person-ikechi' });
   });
 
   it('says "You" rather than your own handle on an agent of yours', async () => {
@@ -655,12 +655,12 @@ describe('pushing a page', () => {
     // The portrait is gone; the strip carries the same identity in one line.
     expect(document.querySelector('[data-slot="profile-header"]')).toBeNull();
     const strip = document.querySelector('[data-slot="profile-strip"]')!;
-    expect(within(strip as HTMLElement).getByText('Dorian')).toBeInTheDocument();
+    expect(within(strip as HTMLElement).getByText('Ikechi')).toBeInTheDocument();
     // A long name truncates with its full text on hover, rather than pushing
     // the status under the sheet's close button on a phone.
     const name = strip.querySelector('[data-slot="profile-strip-name"]')!;
     expect(name).toHaveClass('truncate');
-    expect(name).toHaveAttribute('title', 'Dorian');
+    expect(name).toHaveAttribute('title', 'Ikechi');
   });
 
   it('puts focus on the page’s title, not on its back link', async () => {

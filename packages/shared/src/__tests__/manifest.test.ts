@@ -308,7 +308,7 @@ describe('round-trip with new fields', () => {
           enabled: true,
           connection: { transport: 'stdio', command: '' },
           addedAt: '2026-08-03T00:00:00.000Z',
-          addedBy: 'dorian',
+          addedBy: 'ikechi',
         },
       ],
     } as unknown as AgentManifest;

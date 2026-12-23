@@ -141,7 +141,7 @@ beforeEach(async () => {
   // A stored profile, so `<user_profile>` is one of the blocks under test rather
   // than absent by accident.
   vi.mocked(configManager.getAll).mockReturnValue({
-    profile: { roles: ['hiring'], tools: [], displayName: 'Dorian', rolePromptDismissedAt: null },
+    profile: { roles: ['hiring'], tools: [], displayName: 'Ikechi', rolePromptDismissedAt: null },
   } as unknown as ReturnType<typeof configManager.getAll>);
 });
 
@@ -185,7 +185,7 @@ describe('what an agent is told, and nothing else', () => {
     expect(append.text).toContain('I am Researcher.');
     expect(append.text).toContain('Never push to main');
     expect(append.text).toContain('the operator ships on Fridays');
-    expect(append.text).toContain('Name: Dorian');
+    expect(append.text).toContain('Name: Ikechi');
   });
 
   // Red when: the Phase 2 lookup clause (D6) starts carrying CONTENT rather than

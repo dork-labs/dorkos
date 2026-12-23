@@ -349,9 +349,9 @@ describe('applyGuardedConfigWrite', () => {
     it('stamps the agent that set a name, in the SAME write as the name', () => {
       // One write, both leaves: read back off the manager, a new name is never
       // seen carrying the previous writer's stamp.
-      expect(agentWrites('Dorian').ok).toBe(true);
+      expect(agentWrites('Ikechi').ok).toBe(true);
       expect(storedName()).toEqual({
-        displayName: 'Dorian',
+        displayName: 'Ikechi',
         source: { kind: 'agent', agentName: 'DorkBot' },
       });
     });
@@ -360,8 +360,8 @@ describe('applyGuardedConfigWrite', () => {
       // Neither `PATCH /api/config` nor `dorkos config set` can say who is
       // behind it, so neither may claim the person. `null` is "no record": no
       // note is drawn and nobody is credited.
-      expect(configDoorWrites('Dorian').ok).toBe(true);
-      expect(storedName()).toEqual({ displayName: 'Dorian', source: null });
+      expect(configDoorWrites('Ikechi').ok).toBe(true);
+      expect(storedName()).toEqual({ displayName: 'Ikechi', source: null });
     });
 
     it('cannot launder an agent’s stamp back through the unattributed door', () => {
@@ -370,33 +370,33 @@ describe('applyGuardedConfigWrite', () => {
       // `PATCH /api/config` — which with login off admits any local caller —
       // hoping to be read as the person. The write moves nothing, so it says
       // nothing, and the agent's stamp is exactly where it was.
-      expect(agentWrites('Dorian').ok).toBe(true);
-      expect(configDoorWrites('Dorian').ok).toBe(true);
+      expect(agentWrites('Ikechi').ok).toBe(true);
+      expect(configDoorWrites('Ikechi').ok).toBe(true);
       expect(storedName()).toEqual({
-        displayName: 'Dorian',
+        displayName: 'Ikechi',
         source: { kind: 'agent', agentName: 'DorkBot' },
       });
     });
 
     it('does not re-stamp when an agent re-sends a name already stored', () => {
-      expect(agentWrites('Dorian').ok).toBe(true);
-      expect(agentWrites('Dorian', 'Impostor').ok).toBe(true);
+      expect(agentWrites('Ikechi').ok).toBe(true);
+      expect(agentWrites('Ikechi', 'Impostor').ok).toBe(true);
       expect(storedName().source).toEqual({ kind: 'agent', agentName: 'DorkBot' });
     });
 
     it('records an agent it could not identify rather than nothing', () => {
-      expect(agentWrites('Dorian', null).ok).toBe(true);
+      expect(agentWrites('Ikechi', null).ok).toBe(true);
       expect(storedName().source).toEqual({ kind: 'agent', agentName: null });
     });
 
     it('clears the record when the name itself is cleared', () => {
-      expect(agentWrites('Dorian').ok).toBe(true);
+      expect(agentWrites('Ikechi').ok).toBe(true);
       expect(agentWrites(null).ok).toBe(true);
       expect(storedName()).toEqual({ displayName: null, source: null });
     });
 
     it('leaves the record alone for a patch that never names the display name', () => {
-      expect(agentWrites('Dorian').ok).toBe(true);
+      expect(agentWrites('Ikechi').ok).toBe(true);
       const result = applyGuardedConfigWrite({
         patch: { profile: { roles: ['Engineer'] } },
         authority: OPERATOR_TOOL_AUTHORITY,
@@ -413,10 +413,10 @@ describe('applyGuardedConfigWrite', () => {
       // `profile.displayNameSource` is `operator-only`, so the patch is refused
       // WHOLE — the name it was smuggled in beside is not written either.
       const { OPERATOR_ONLY_CONFIG_CODE } = await import('../config-write-policy.js');
-      expect(agentWrites('Dorian').ok).toBe(true);
+      expect(agentWrites('Ikechi').ok).toBe(true);
 
       const result = applyGuardedConfigWrite({
-        patch: { profile: { displayName: 'Dorian C', displayNameSource: { kind: 'operator' } } },
+        patch: { profile: { displayName: 'Ikechi C', displayNameSource: { kind: 'operator' } } },
         authority: OPERATOR_TOOL_AUTHORITY,
         source: 'the config_patch tool',
         writer: { kind: 'agent', agentName: 'DorkBot' },
@@ -429,7 +429,7 @@ describe('applyGuardedConfigWrite', () => {
       expect(result.refusal.code).toBe(OPERATOR_ONLY_CONFIG_CODE);
       expect(result.refusal.paths).toContain('profile.displayNameSource.kind');
       expect(storedName()).toEqual({
-        displayName: 'Dorian',
+        displayName: 'Ikechi',
         source: { kind: 'agent', agentName: 'DorkBot' },
       });
     });

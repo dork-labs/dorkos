@@ -171,7 +171,7 @@ for case_ in 'from another repository|31 open release-backmerge/v0.142.0 2' \
   'with a longer head ref|31 open release-backmerge/v0.142.0-x' \
   'with a prefixed head ref|31 open xrelease-backmerge/v0.142.0' \
   'into another base|31 open release-backmerge/v0.142.0 1 dorkos-merge-tail[bot] Bot release/v0.142.0' \
-  'opened by a person|31 open release-backmerge/v0.142.0 1 dorian User' \
+  'opened by a person|31 open release-backmerge/v0.142.0 1 ikechi User' \
   'opened by another bot|31 open release-backmerge/v0.142.0 1 dependabot[bot] Bot' \
   'by a user named like the app|31 open release-backmerge/v0.142.0 1 dorkos-merge-tail[bot] User'; do
   fx
@@ -183,7 +183,7 @@ done
 fx
 { pr 29 closed; pr 30 closed; pr 31 open; } | prs
 check 'facts: two closed back-merge PRs are counted' '["open",31,"CONFLICTING",2]' "$(facts >/dev/null; bm)"
-{ pr 27 closed release-backmerge/v0.142.0 2; pr 28 closed release-backmerge/v0.142.0 1 dorian User; pr 29 closed release-backmerge/v0.141.0; pr 31 open; } | prs
+{ pr 27 closed release-backmerge/v0.142.0 2; pr 28 closed release-backmerge/v0.142.0 1 ikechi User; pr 29 closed release-backmerge/v0.141.0; pr 31 open; } | prs
 check 'facts: closed PRs from elsewhere, by a person or for another version do not count' 0 "$(facts >/dev/null; jq .inflight.backmergeClosed "$tmp/facts.json")"
 fx
 view CONFLICTING release-backmerge/v0.141.0
@@ -250,7 +250,7 @@ check 'cap: the issue already open: no second one, still fails' "1 $LIST
 $VIEW
 [wf] api repos/made-up/repo/issues?state=open&per_page=100" "$rc $(calls)"
 fx
-{ pr 26 closed release-backmerge/v0.142.0 2; pr 27 closed release-backmerge/v0.142.0 1 dorian User; pr 28 closed release-backmerge/v0.141.0
+{ pr 26 closed release-backmerge/v0.142.0 2; pr 27 closed release-backmerge/v0.142.0 1 ikechi User; pr 28 closed release-backmerge/v0.141.0
   pr 29 closed release-backmerge/v0.142.0 1 dorkos-merge-tail[bot] User; pr 30 closed release-backmerge/v0.142.0 1 dorkos-merge-tail[bot] Bot release/v0.142.0
   pr 31 open; } | prs
 step
@@ -260,7 +260,7 @@ check 'cap: closed PRs from a fork, by a person, for another version or base do 
 # Never acted on: nothing closed, nothing deleted.
 for case_ in 'an open PR for another version|31 open release-backmerge/v0.141.0' \
   'an open PR from another repository|31 open release-backmerge/v0.142.0 2' \
-  'an open PR a person opened|31 open release-backmerge/v0.142.0 1 dorian User' \
+  'an open PR a person opened|31 open release-backmerge/v0.142.0 1 ikechi User' \
   'an open PR another bot opened|31 open release-backmerge/v0.142.0 1 dependabot[bot] Bot'; do
   fx
   # shellcheck disable=SC2086 # the row's fields, split on purpose

@@ -11,11 +11,11 @@ function configWithSecrets(): ServerConfig {
     dismissedUpgradeVersions: [],
     port: 4242,
     uptime: 100,
-    workingDirectory: '/Users/dorian/private-project',
+    workingDirectory: '/Users/ikechi/private-project',
     nodeVersion: 'v22.10.0',
     platform: 'darwin-arm64',
     runtimes: ['claude-code', 'codex'],
-    claudeCliPath: '/Users/dorian/.local/bin/claude',
+    claudeCliPath: '/Users/ikechi/.local/bin/claude',
     tunnel: {
       enabled: true,
       connected: true,
@@ -54,7 +54,7 @@ describe('buildClientReport', () => {
     const report = buildClientReport('bug', configWithSecrets(), '/team');
     const serialized = JSON.stringify(report);
 
-    expect(serialized).not.toContain('/Users/dorian');
+    expect(serialized).not.toContain('/Users/ikechi');
     expect(serialized).not.toContain('ngrok.app');
     expect(serialized).not.toContain('private-project');
     // Safe flags survive.

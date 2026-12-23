@@ -107,8 +107,8 @@ order_ranks_cap() {
 # The kept map has three columns: ticket, sort key, what --list shows. Work in
 # flight (flow order's `inFlight`, In Progress or In Review) sorts ahead of
 # every queued issue, in its own order: those are the PRs whose checks the line
-# exists to run. Queued issues follow by their place. Held, needs-triage,
-# Dorian's list and anything flow does not list are `unranked`.
+# exists to run. Queued issues follow by their place. Held, needs-triage and
+# anything flow does not list are `unranked`.
 order_ranks_refresh() {
   local cap out rc why='' me
   cap=$(order_ranks_cap)
@@ -142,7 +142,7 @@ order_ranks_refresh() {
       $seen{$i}++;
       printf "%s\t%d\trank %d\n", $i, $_->{place} + $n, $_->{place};
     }
-    for my $list (qw(held needsTriage dorian)) {
+    for my $list (qw(held needsTriage)) {
       next unless ref $d->{$list} eq "ARRAY";
       for (@{ $d->{$list} }) { my $i = $id->($_); print "$i\tunranked\tunranked\n" if defined $i && !$seen{$i}++ }
     }' <"$out" >"$out.map" 2>/dev/null; then

@@ -131,6 +131,7 @@
   "extensions.rescan tier=act area=- audience=- mcp=-",
   "extensions.restart tier=act area=- audience=person mcp=-",
   "extensions.test_extension tier=act area=packages audience=- mcp=in-session,external",
+  "feedback.list_mine tier=observe area=- audience=- mcp=-",
   "files.copy tier=act area=- audience=- mcp=-",
   "files.create tier=act area=- audience=person mcp=-",
   "files.delete tier=act area=- audience=person mcp=-",

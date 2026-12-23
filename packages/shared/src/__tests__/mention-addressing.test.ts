@@ -22,7 +22,7 @@ describe('cc addressing', () => {
 
   it('asks the agents a post assigns work to after answering a person', () => {
     const text =
-      '@dorian yes, that is the plan.\n@designer take the overhaul. @cloud check the API.';
+      '@ikechi yes, that is the plan.\n@designer take the overhaul. @cloud check the API.';
     expect(ccIn(text)).toEqual([]);
   });
 

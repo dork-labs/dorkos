@@ -110,4 +110,12 @@ export const RETENTION: ReadonlyArray<readonly [what: string, howLong: string]> 
     'Technical logs',
     '7 days, in the log search of Fly.io, which runs our server. We do not copy them anywhere else',
   ],
+  [
+    'Usage statistics, in PostHog',
+    'Until you delete your account, or until PostHog’s own retention period ends, if sooner. The scrambled codes for an organization or a space, with only their kind, plan, ranges and the month they were made, stay, and lead to no one',
+  ],
+  [
+    'Error reports, in PostHog',
+    'As long as PostHog keeps our usage statistics. A report names no account, so deleting your account does not delete it',
+  ],
 ];

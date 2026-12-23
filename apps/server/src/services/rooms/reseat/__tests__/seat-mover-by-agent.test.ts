@@ -1,5 +1,5 @@
 /**
- * An agent moving its own seat (DOR-3145): Dorian's limits, each pinned in both
+ * An agent moving its own seat (DOR-3145): The owner's limits, each pinned in both
  * directions, and the accounts it is offered.
  */
 import { describe, expect, it } from 'vitest';
@@ -7,7 +7,7 @@ import { SIGNED_OUT_REASON, type RankedAccount } from '../../../core/usage/accou
 import type { SeatMoverDeps } from '../seat-mover.js';
 import { mover, row, SEAT } from './seat-mover.fixture.js';
 
-// DOR-3145: Dorian's limits on an agent moving its own seat. Each is pinned in both directions.
+// DOR-3145: The owner's limits on an agent moving its own seat. Each is pinned in both directions.
 describe('an agent moving its own seat (byHand, byAgent)', () => {
   const AGENT = { by: 'Ana', hideAccounts: false, byAgent: true as const };
 
@@ -26,7 +26,7 @@ describe('an agent moving its own seat (byHand, byAgent)', () => {
     });
   }
 
-  // Red when: the 80% check is removed. Dorian's first limit.
+  // Red when: the 80% check is removed. The owner's first limit.
   it('is refused below 80% of its account, and allowed at 80%', async () => {
     expect(await at(79).m.byHand(SEAT, AGENT)).toEqual({ refused: 'not-low-enough' });
     const ok = at(80);
@@ -64,12 +64,12 @@ describe('an agent moving its own seat (byHand, byAgent)', () => {
   });
 
   it('never applies the 80% limit to a person', async () => {
-    expect(await at(10).m.byHand(SEAT, { by: 'Dorian', hideAccounts: false })).toMatchObject({
-      reason: { kind: 'by-hand', by: 'Dorian' },
+    expect(await at(10).m.byHand(SEAT, { by: 'Ikechi', hideAccounts: false })).toMatchObject({
+      reason: { kind: 'by-hand', by: 'Ikechi' },
     });
   });
 
-  // Red when: the main-account filter is removed. Dorian's third limit, whatever the id.
+  // Red when: the main-account filter is removed. The owner's third limit, whatever the id.
   it('never moves onto the main account, named or as the best pick', async () => {
     const main = { ...row('claude', { fiveHour: 0 }), isDefault: true as const };
     const implicit = row('default', { fiveHour: 0 });
@@ -92,7 +92,7 @@ describe('an agent moving its own seat (byHand, byAgent)', () => {
     const moved = { reason: { kind: 'by-hand', to: 'claude' } };
     const allowed = at(90, ranking, { mainForAgents: () => true });
     expect(await allowed.m.byHand(SEAT, AGENT)).toMatchObject(moved);
-    const person = { by: 'Dorian', hideAccounts: false, accountId: 'claude' };
+    const person = { by: 'Ikechi', hideAccounts: false, accountId: 'claude' };
     expect(await at(90, ranking).m.byHand(SEAT, person)).toMatchObject(moved);
   });
 
@@ -102,7 +102,7 @@ describe('an agent moving its own seat (byHand, byAgent)', () => {
     expect(await at(90, ranking).m.byHand(SEAT, { ...AGENT, accountId: 'claude-ab1' })).toBeNull();
     expect(
       await at(90, ranking).m.byHand(SEAT, {
-        by: 'Dorian',
+        by: 'Ikechi',
         hideAccounts: false,
         accountId: 'claude-ab1',
       })

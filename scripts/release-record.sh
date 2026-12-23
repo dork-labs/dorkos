@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # release-record.sh: leaves one public record of an npm release and notifies
-# Dorian (DOR-5574, Security R4). Release Publish's `record` job runs main's
-# copy of it once `publish` has succeeded, with GH_TOKEN (issues: write) and
-# REPO (owner/name):
+# the owner (DOR-5574, Security R4). Release Publish's `record` job runs main's
+# copy of it once `publish` has succeeded, with GH_TOKEN (issues: write),
+# REPO (owner/name) and OWNER_GITHUB_LOGIN (the repo variable of that name):
 #
 #   bash scripts/release-record.sh <X.Y.Z> <P, 40 hex> <run id>
 #
 # It opens one issue titled "Released vX.Y.Z", labelled release-record, assigns
-# it to doriancollier so GitHub notifies him, and closes it. The body holds the
+# it to OWNER_GITHUB_LOGIN so GitHub notifies them, and closes it. The body holds the
 # version, the release point P, the run id with its link, the rollback command,
 # and who started the cut with which dispatch inputs (Security Q7), nothing
 # else; the issue is public. Every argument is checked for its exact format
@@ -30,7 +30,8 @@
 #
 # Re-runs open nothing new: an issue with this title and label (open or closed)
 # is the record; an open one is closed. Assigning is best effort: when it does
-# not take, the record is still opened and closed, with a warning. The label is
+# not take, or OWNER_GITHUB_LOGIN is empty, the record is still opened and
+# closed, with a warning. The label is
 # created when it is missing. GH=<path> swaps the gh binary (the fixtures).
 #
 # GH_TOKEN needs issues: write and actions: read (the cut record).
@@ -40,7 +41,7 @@ set -euo pipefail
 
 GH=${GH:-gh}
 LABEL=release-record
-ASSIGNEE=doriancollier
+ASSIGNEE=${OWNER_GITHUB_LOGIN:-}
 
 refuse() {
   echo "::error::release-record: $1" >&2
@@ -158,9 +159,13 @@ number=$("$GH" api --method POST "repos/$REPO/issues" -f title="$title" -f body=
   -f "labels[]=$LABEL" --jq .number) || fail "could not open the issue \"$title\"."
 [[ "$number" =~ ^[1-9][0-9]*$ ]] || fail "opening \"$title\" gave no issue number."
 
-assigned=$("$GH" api --method POST "repos/$REPO/issues/$number/assignees" -f "assignees[]=$ASSIGNEE" \
-  --jq "[.assignees[].login] | index(\"$ASSIGNEE\") != null" 2>/dev/null) || assigned=false
-[ "$assigned" = true ] || echo "::warning::release-record: #$number was not assigned to $ASSIGNEE." >&2
+if [[ "$ASSIGNEE" =~ ^[A-Za-z0-9-]{1,39}$ ]]; then
+  assigned=$("$GH" api --method POST "repos/$REPO/issues/$number/assignees" -f "assignees[]=$ASSIGNEE" \
+    --jq "[.assignees[].login] | index(\"$ASSIGNEE\") != null" 2>/dev/null) || assigned=false
+  [ "$assigned" = true ] || echo "::warning::release-record: #$number was not assigned to $ASSIGNEE." >&2
+else
+  echo "::warning::release-record: #$number was not assigned: OWNER_GITHUB_LOGIN is not a GitHub login." >&2
+fi
 
 close "$number"
 echo "Recorded v$version: #$number."

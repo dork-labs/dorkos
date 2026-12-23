@@ -6,7 +6,7 @@ name: ci-after-merge-alert
 # a person: a comment on the merged PR, and one issue per failure group
 # (workflow + job), labelled after-merge-failure, assigned to the author. When
 # the workflow is green on main again, its groups close. The red-main alarm
-# (ci-main-red-alarm.yml) keeps one issue per red workflow, assigned to Dorian.
+# (ci-main-red-alarm.yml) keeps one issue per red workflow, assigned to the owner.
 # scripts/after-merge-alert.sh has the rules.
 #
 # Add a workflow to `workflows:` below when DOR-5125 moves a check after merge.

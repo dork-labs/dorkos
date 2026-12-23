@@ -71,7 +71,7 @@ const GROUP = {
   bridge: null,
   working: 1,
   participants: [
-    { id: 'h1', kind: 'human', displayName: 'Dorian', handle: null },
+    { id: 'h1', kind: 'human', displayName: 'Ikechi', handle: null },
     { id: 'h2', kind: 'human', displayName: 'Maya', handle: null },
     {
       id: 'a1',

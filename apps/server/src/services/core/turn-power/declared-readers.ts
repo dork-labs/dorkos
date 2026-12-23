@@ -35,6 +35,9 @@ import { readManifest } from '@dorkos/shared/manifest';
 import { dropOldNames, namesAgent } from '@dorkos/shared/agent-id-fold';
 import { logger } from '../../../lib/logger.js';
 
+// The scheduler's one door into turn-power for a run's start (fewer asks §7.1).
+export { noteFlaggedStart } from './turn-start-marks.js';
+
 /**
  * What the record keeps: an agent by its id or its folder, and a task by its id or by its agent
  * and name ({@link taskNameKey}).

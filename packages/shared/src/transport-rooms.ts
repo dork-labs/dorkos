@@ -585,7 +585,7 @@ export interface RoomTransport {
    * it, so a caller that collapses them into one message is throwing away the
    * answer: `HANDLE_TAKEN` (somebody else has it), `HANDLE_RESERVED` (a handle
    * they released, or a broadcast word like `everyone`), `HANDLE_LOOKALIKE`
-   * (it reads as somebody else's, like `d0rian` beside `dorian`; the message
+   * (it reads as somebody else's, like `0rion` beside `orion`; the message
    * names whose) and `INVALID_HANDLE` (the spelling itself is not
    * addressable). Each arrives as the `code` on the thrown error.
    *
