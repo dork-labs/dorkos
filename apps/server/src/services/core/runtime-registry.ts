@@ -12,7 +12,8 @@ export type { SessionBinding } from './runtime-seam/session-bindings.js';
 import { peekProjector } from '../session/session-state-projector.js';
 import { onRequiredSessionRekey } from '../session/turn-identity/durable-rekey.js';
 import { RequiredSessionIdentityError } from '../../lib/replay/required-session-identity-error.js';
-import { RequiredRoomLaunchStore } from '../rooms/reseat/required-launch-store.js';
+import { openRequiredLaunches, requireOpen } from '@dorkos/shared/turn-start-hooks';
+import type { RequiredLaunchAuthority } from '@dorkos/shared/turn-start-hooks';
 import {
   assertNoOutstandingRekeyBirth,
   rekeySessionMetadata,
@@ -158,7 +159,7 @@ export class RuntimeRegistry {
   private defaultType: string = 'claude-code';
   private readonly computerAgent = new ComputerAgentBinding(this.runtimes, () => this.getDefault());
   private db: Db | undefined;
-  private recoveryLaunchStore: RequiredRoomLaunchStore | undefined;
+  private recoveryLaunchStore: RequiredLaunchAuthority | undefined;
   private stopRequiredRekey?: () => void;
   private notificationChatRekey?: NotificationChatRekey;
 
@@ -175,17 +176,14 @@ export class RuntimeRegistry {
   }
 
   /**
-   * Inject the consolidated Drizzle DB handle used for `session_metadata` lookups.
-   *
-   * The registry is a module-level singleton instantiated before the DB exists
-   * at server boot, so the composition root (`apps/server/src/index.ts`) calls
-   * this once after `createDb()` — before any route or service uses a
-   * session-scoped method. Session-scoped methods throw if called before this.
+   * Inject the consolidated Drizzle DB handle used for `session_metadata` lookups, and open the
+   * rooms side's required launches over it. The composition root (`apps/server/src/index.ts`)
+   * calls this once after `createDb()`; session-scoped methods throw if called before this.
    */
   setDb(db: Db): void {
     if (this.db !== db) this.notificationChatRekey = undefined;
     this.db = db;
-    this.recoveryLaunchStore = new RequiredRoomLaunchStore(db);
+    this.recoveryLaunchStore = openRequiredLaunches(db);
     if (this === runtimeRegistry) {
       this.stopRequiredRekey?.();
       this.stopRequiredRekey = onRequiredSessionRekey((from, to, projectorOwner) => {
@@ -205,9 +203,8 @@ export class RuntimeRegistry {
   }
 
   /** Server-owned recovery launch authority; unavailable storage never means unconstrained. */
-  requiredLaunches(): RequiredRoomLaunchStore {
-    if (!this.recoveryLaunchStore) throw new Error('Recovery launch storage is unavailable.');
-    return this.recoveryLaunchStore;
+  requiredLaunches(): RequiredLaunchAuthority {
+    return requireOpen(this.recoveryLaunchStore);
   }
 
   /**
