@@ -91,7 +91,7 @@ export { RUN_LEASE_MS } from './run-store.js';
 export { createRunFactsSink } from './run-facts-sink.js';
 export { setQuietTurn } from './effects/turn-notices.js';
 export { ExtensionStartIntents } from './extension-start/intents.js';
-export { stopChatTurn, type ChatStopAsk, type ChatTurnFallback } from './intents/stop-chat-turn.js';
+export { stopChatTurn } from './intents/stop-chat-turn.js';
 export type { ScheduleCapSource } from './schedule-cap.js';
 export type { RoomSlotHolder, RoomSlotSeat } from './room-admission.js';
 export type { RoomHold, RoomTrigger } from './room-hold.js';
