@@ -98,3 +98,18 @@ export function resolveMaxWarmSessions(
   }
   return auto;
 }
+
+/**
+ * Where the ceiling in force came from: the person's setting, or this
+ * computer's memory. What Control Center says beside the number (DOR-5754).
+ *
+ * @param config - Where the setting is read from; the live config by default
+ */
+export function warmCeilingSource(config: ConfigReader = configReader()): 'setting' | 'memory' {
+  try {
+    const pinned = positiveInt(config.get('runtimes')?.claudeCode?.maxWarmProcesses);
+    return pinned === undefined ? 'memory' : 'setting';
+  } catch {
+    return 'memory';
+  }
+}

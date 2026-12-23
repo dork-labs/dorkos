@@ -32,7 +32,7 @@ describe('session eviction gives the session process back', () => {
   });
 
   it('reclaims an idle record at capacity and releases its pump and projector', () => {
-    for (let n = 0; n < SESSIONS.MAX_SESSIONS; n++)
+    for (let n = 0, soft = runtime.getProcessCapacity().recordAlarmAt; n < soft; n++)
       runtime.ensureSession(`capacity-${n}`, { permissionMode: 'default' });
     getOrCreateProjector('capacity-0');
     runtime.ensureSession('capacity-new', { permissionMode: 'default' });
@@ -41,38 +41,35 @@ describe('session eviction gives the session process back', () => {
     // `sweep`: DorkOS's own clean-up, kept apart from a person's pause (DOR-2705).
     expect(evict).toHaveBeenCalledWith('capacity-0', 'sweep');
     expect(peekProjector('capacity-0')).toBeUndefined();
-    expect(runtime.getSessionCapacity()).toMatchObject({
-      runtime: 'claude-code',
-      records: 50,
-      live: 0,
-      available: 50,
-    });
+    const capacity = runtime.getProcessCapacity();
+    expect(capacity).toMatchObject({ runtime: 'claude-code', busyRecords: 0 });
+    expect(capacity.records).toBe(capacity.recordAlarmAt);
   });
 
   it('reports capacity through every registered runtime decorator', () => {
     const registry = new RuntimeRegistry();
     registry.register(runtime);
     runtime.ensureSession('registered-capacity', { permissionMode: 'default' });
-    expect(registry.get('claude-code').getSessionCapacity?.()).toMatchObject({
+    expect(registry.get('claude-code').getProcessCapacity?.()).toMatchObject({
       runtime: 'claude-code',
       records: 1,
-      live: 0,
-      available: 50,
+      busyRecords: 0,
+      setting: 'runtimes.claudeCode.maxWarmProcesses',
     });
   });
 
   it('protects an opening turn before it has an SDK query', () => {
-    for (let n = 0; n < SESSIONS.MAX_SESSIONS; n++)
+    for (let n = 0, soft = runtime.getProcessCapacity().recordAlarmAt; n < soft; n++)
       runtime.ensureSession(`capacity-${n}`, { permissionMode: 'default' });
     getOrCreateProjector('capacity-0').ingest({ type: 'turn_start' });
     runtime.ensureSession('capacity-new', { permissionMode: 'default' });
     expect(runtime.hasSession('capacity-0')).toBe(true);
     expect(runtime.hasSession('capacity-1')).toBe(false);
-    expect(runtime.getSessionCapacity()).toMatchObject({ records: 50, live: 1, available: 49 });
+    expect(runtime.getProcessCapacity()).toMatchObject({ busyRecords: 1 });
   });
 
   it('protects a sign-in card still waiting after its turn ended', () => {
-    for (let n = 0; n < SESSIONS.MAX_SESSIONS; n++)
+    for (let n = 0, soft = runtime.getProcessCapacity().recordAlarmAt; n < soft; n++)
       runtime.ensureSession(`capacity-${n}`, { permissionMode: 'default' });
     const projector = getOrCreateProjector('capacity-0');
     projector.ingest({ type: 'turn_start' });

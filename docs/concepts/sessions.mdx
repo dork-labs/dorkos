@@ -209,17 +209,22 @@ ignored if you've already started typing, so a link can never overwrite your own
 
 ## When many chats are open
 
-Old chats do not stop you starting a new one. Claude Code keeps up to 50 chat records in
-memory. When those fill up, DorkOS gives back the least recently used idle record. Your
-chat history and saved settings stay on disk; sending another message resumes the chat.
+A busy computer makes new chats wait instead of turning them away. Two limits decide how much
+runs at once:
 
-Capacity reclamation leaves open turns, waiting approvals and background work alone. If all
-50 are busy, the new chat says: “All 50 chats are busy. Wait for one to finish, then try again.”
-You do not need to restart DorkOS.
+- **Agent chats at once** caps the chats agents start on their own. Change it in the Control
+  Center. When it is full, new agent chats wait in line and start as others finish.
+- **Claude programs running** caps how many Claude Code programs stay open. It is sized to your
+  computer's memory unless you set `runtimes.claudeCode.maxWarmProcesses`. When it is full, a
+  chat waits for a program to free up, and says it is waiting. If none frees up within 45
+  minutes, the chat says so and you can send the message again.
 
-Agents can call `running_chats` to see which chats are working or waiting. Its `capacity`
-field also reports the limit, live records and available starts, with the same message
-when every record is busy. Idle records count as available starts because DorkOS can reclaim them.
+The Control Center shows both, with how full each one is. Old chats you are not using are
+cleared from memory as needed. Your history and settings stay on disk, so sending another
+message picks the chat up where it left off. You do not need to restart DorkOS.
+
+Agents can call `running_chats` to see which chats are working or waiting. Its `agentChats`
+and `capacity` fields report both limits, how full they are and the setting that changes each.
 
 ## Next Steps
 

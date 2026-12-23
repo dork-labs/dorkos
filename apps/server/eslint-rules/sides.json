@@ -236,7 +236,6 @@
       "connectorRuntimeBindings",
       "connectorUsageAttempts",
       "connectorUsageTerminalReceipts",
-      "credentialMarks",
       "extensionAgentChats",
       "extensionAgentSends",
       "extensionConnectionApprovals",

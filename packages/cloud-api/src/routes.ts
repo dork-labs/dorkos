@@ -6,7 +6,9 @@ import { communityEnc, enc } from './route-segments.js';
  * The paths are here so a caller never hand-builds one and so the conformance
  * fixtures can name a route without repeating a string. Nothing here is a URL:
  * the origin is a runtime value the caller supplies, and no host appears
- * anywhere in this package.
+ * anywhere in this package. Which of them the app calls, which only its older
+ * client reaches, and which are planned is `V1_ROUTE_FAMILIES`
+ * (`route-families.ts`); a route added here joins a family there.
  */
 
 /** The `/v1` paths that take no path parameter. */

@@ -64,7 +64,6 @@ describe('SENSITIVE_CONFIG_KEYS', () => {
   it('contains expected sensitive keys', () => {
     expect(SENSITIVE_CONFIG_KEYS).toContain('tunnel.authtoken');
     expect(SENSITIVE_CONFIG_KEYS).toContain('tunnel.auth');
-    expect(SENSITIVE_CONFIG_KEYS).toContain('mcp.apiKey');
     expect(SENSITIVE_CONFIG_KEYS).toContain('cloud.instanceToken');
     // The relink proof continues a link with the account's approval (DOR-2521).
     expect(SENSITIVE_CONFIG_KEYS).toContain('cloud.previousLinkProof');

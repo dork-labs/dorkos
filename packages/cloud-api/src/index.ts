@@ -22,6 +22,7 @@
 export * from './primitives.js';
 export * from './problem.js';
 export * from './routes.js';
+export * from './route-families.js';
 export * from './session.js';
 export * from './instances.js';
 export * from './instance-analytics-forget.js';
