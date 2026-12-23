@@ -56,6 +56,8 @@ import type { StartTurns } from './effects/start-turns.js';
 import type { RunStore, TurnRun } from './run-store.js';
 import { chatRunsOf } from './run-view.js';
 import type { SpaceTurnPort } from './turn-port.js';
+import type { RemoteStartDeps } from './effects/handlers/start-remote.js';
+import { leaveToRemote } from './remote-runs/remote-elsewhere.js';
 
 /**
  * How long a run handed over now keeps the worker away from its `start_turn`:
@@ -77,6 +79,8 @@ export interface HandOverNowDeps {
   /** Every slot a run takes when admission lets it go (the scheduler's, the web's). */
   slots: RunSlots;
   now: () => number;
+  /** Where runs of agents on another computer go (W15); none, every run stays here. */
+  remote?: RemoteStartDeps;
 }
 
 /**
@@ -214,6 +218,10 @@ async function letGoNow(
     return waiting('account_out');
   }
   goOnAccount(deps, run, verdict);
+  // A run that belongs to another computer is never handed to this Mac's face (W15).
+  const elsewhere = leaveToRemote(deps.remote, deps.starts, run);
+  if (elsewhere.kind === 'waits') return waiting(elsewhere.wait);
+  if (elsewhere.kind === 'sent_on') return waiting();
   const computer = deps.computer();
   if (!computer) return waiting();
   // Nothing awaits between admission's answer and the slots' claim.

@@ -53,6 +53,7 @@ import {
   requestOf,
   type StartTurnDeps,
 } from './start-turn.js';
+import { remoteHandTo } from './start-remote.js';
 
 /**
  * Let a built run go: admission, the slot, the build, the hand-over.
@@ -131,8 +132,6 @@ export async function handOverBuilt(
   const handing = account.run;
   let result: HandOverResult;
   try {
-    const computer = deps.computer();
-    if (!computer) throw new Error('The computer face is not wired yet');
     const { docEvents } = built.input;
     const request = {
       ...requestOf(
@@ -147,6 +146,15 @@ export async function handOverBuilt(
       ),
       ...(docEvents ? { docEvents } : {}),
     };
+    // A run that belongs to another computer goes there, never to this Mac's face (W15).
+    const sent = await remoteHandTo(deps, effect, ctx, request);
+    if (sent) {
+      if (sent.kind !== 'await') letGo();
+      deps.port.handed(run, sent.kind === 'await' ? { answer: { accepted: true } } : undefined);
+      return sent;
+    }
+    const computer = deps.computer();
+    if (!computer) throw new Error('The computer face is not wired yet');
     const handOver = (): Promise<HandOverResult> =>
       computer.handOver
         ? computer.handOver(request)
