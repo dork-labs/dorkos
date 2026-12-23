@@ -17,8 +17,9 @@
  *
  * The outer handler has already asked whether the files the command names may
  * go on this room's canvas, against the folders `rooms.read_canvas_folders`
- * named (DOR-3519). The folders and the turn are inputs it read off the turn
- * the runner recorded; who writes, and where it may, are not.
+ * named (DOR-3519). Who writes, the turn, and the folders it is placed in are
+ * never inputs: the identity is the caller's, and the turn and folders are the
+ * server's record of the chat's room turn (`seat-room-turn.ts`).
  *
  * @module services/rooms/seat/room-canvas-write-capability
  */
@@ -37,6 +38,7 @@ import {
   seatRoomMembership,
   seatRooms,
 } from './seat-room-caller.js';
+import { seatRoomTurnOf } from './seat-room-turn.js';
 
 /** The internal capability's id. */
 const APPLY_ROOM_CANVAS_COMMAND = 'rooms.apply_canvas_command';
@@ -62,23 +64,49 @@ export type RoomCanvasWrite =
     }
   | { readonly kind: 'refused'; readonly reason: string };
 
+// Only the room and the command: the turn, its folder and its copy of the room's files are the
+// server's record (`seat-room-turn.ts`), so a field naming any of them is dropped here.
 const InputSchema = z.object({
   roomId: z.string().min(1),
   command: UiCommandSchema,
-  /** The folder the turn was placed in, which the outer handler read off its turn facts. */
-  cwd: z.string().min(1).optional(),
-  /** The agent's copy of the turn's room's files, when it has one, for the document's label. */
-  worktree: z.string().min(1).optional(),
-  /** A room turn's own write: the turn the runner recorded. Absent for a targeted write. */
-  turn: z
-    .object({
-      turnId: z.string().min(1),
-      aheadOfMain: z.number().int().nullable().optional(),
-    })
-    .optional(),
 });
 
 type Input = z.infer<typeof InputSchema>;
+
+/** Where the write is placed, from the server's record and the caller's own folder. */
+interface Placed {
+  /** The room turn this is its own write of, or none for a targeted write. */
+  readonly turn?: { readonly turnId: string; readonly aheadOfMain?: number | null };
+  /** The folder the turn was placed in, else the caller's own. */
+  readonly cwd?: string;
+  /** The agent's copy of the turn's room's files, for the document's label. */
+  readonly worktree?: string;
+}
+
+/**
+ * The write's turn and folders: a chat's own room turn when the room it names
+ * is that turn's room, else a targeted write. Read off the server's record of
+ * the turn and the caller's verified folder, never off the input.
+ *
+ * @param roomId - The room the write names.
+ * @param context - The inner call's context.
+ */
+function placedOf(roomId: string, context: CapabilityHandlerContext): Placed {
+  const recorded = context.sessionId !== undefined ? seatRoomTurnOf(context.sessionId) : undefined;
+  const cwd = recorded?.cwd ?? context.cwd;
+  return {
+    ...(recorded?.roomId === roomId
+      ? {
+          turn: {
+            turnId: recorded.turnId,
+            ...(recorded.aheadOfMain !== undefined ? { aheadOfMain: recorded.aheadOfMain } : {}),
+          },
+        }
+      : {}),
+    ...(cwd !== undefined ? { cwd } : {}),
+    ...(recorded?.worktree !== undefined ? { worktree: recorded.worktree } : {}),
+  };
+}
 
 /**
  * Write the command through the room's one canvas writer: a room turn's own
@@ -86,6 +114,7 @@ type Input = z.infer<typeof InputSchema>;
  *
  * @param rooms - The rooms service.
  * @param input - The parsed input.
+ * @param where - The turn and folders, from the server's record.
  * @param authorId - The caller's author, from its identity.
  * @param command - The command, its media pointing at the room's copy.
  * @param sessionId - The calling chat, for a targeted write's ledger.
@@ -93,6 +122,7 @@ type Input = z.infer<typeof InputSchema>;
 function writeToRoom(
   rooms: RoomService,
   input: Input,
+  where: Placed,
   authorId: string,
   command: UiCommand,
   sessionId: string
@@ -100,10 +130,11 @@ function writeToRoom(
   const placed = {
     // The turn's own directory, and its copy of the room's files, so a document naming a file
     // inside that copy is labelled as the copy (spec `agent-home-desk` §5.6).
-    ...(input.cwd !== undefined ? { cwd: input.cwd } : {}),
-    ...(input.worktree !== undefined ? { worktree: input.worktree } : {}),
+    ...(where.cwd !== undefined ? { cwd: where.cwd } : {}),
+    ...(where.worktree !== undefined ? { worktree: where.worktree } : {}),
   };
-  if (input.turn === undefined) {
+  const turn = where.turn;
+  if (turn === undefined) {
     try {
       return rooms.canvas.applyTargeted({
         sessionId,
@@ -121,10 +152,10 @@ function writeToRoom(
     return rooms.canvas.apply({
       roomId: input.roomId,
       authorId,
-      turnId: input.turn.turnId,
+      turnId: turn.turnId,
       command,
       ...placed,
-      ...(input.turn.aheadOfMain !== undefined ? { aheadOfMain: input.turn.aheadOfMain } : {}),
+      ...(turn.aheadOfMain !== undefined ? { aheadOfMain: turn.aheadOfMain } : {}),
     });
   } catch (err) {
     return {
@@ -146,12 +177,13 @@ async function applyRoomCanvasCommand(
   input: Input,
   context: CapabilityHandlerContext
 ): Promise<RoomCanvasWrite> {
-  // A targeted write from a chat with no agent behind it: nobody to write as.
-  if (input.turn === undefined && context.identity === undefined) {
-    return { kind: 'refused', reason: NEEDS_AN_AGENT };
-  }
   const sessionId = context.sessionId;
   if (sessionId === undefined) return { kind: 'refused', reason: UNREACHABLE };
+  const where = placedOf(input.roomId, context);
+  // A targeted write from a chat with no agent behind it: nobody to write as.
+  if (where.turn === undefined && context.identity === undefined) {
+    return { kind: 'refused', reason: NEEDS_AN_AGENT };
+  }
   const rooms = seatRooms();
   const { authorId, archived } = seatRoomMembership(rooms, input.roomId, context, 'write');
 
@@ -162,7 +194,7 @@ async function applyRoomCanvasCommand(
         roomId: input.roomId,
         authorId,
         command: input.command,
-        cwd: input.cwd,
+        cwd: where.cwd,
       });
     } catch (err) {
       return {
@@ -175,7 +207,7 @@ async function applyRoomCanvasCommand(
     }
   }
 
-  const applied = writeToRoom(rooms, input, authorId, command, sessionId);
+  const applied = writeToRoom(rooms, input, where, authorId, command, sessionId);
   if (!applied.applied) return { kind: 'refused', reason: applied.reason };
   return {
     kind: 'applied',

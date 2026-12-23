@@ -4,7 +4,7 @@
  * caller's own identity, never an input, and a room the caller is not in is
  * refused before any folder is read, any file copied or any writer called.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setRoomRepoService, setRoomService } from '../../index.js';
 import {
   agentLookupFor,
@@ -14,6 +14,7 @@ import {
 } from '../../__tests__/room-test-harness.js';
 import { applyRoomCanvasCommandCapability as capability } from '../room-canvas-write-capability.js';
 import { readRoomCanvasFoldersCapability as folders } from '../room-canvas-folders-capability.js';
+import { setSeatRoomTurnReader } from '../seat-room-turn.js';
 
 const ANA = '/agents/ana';
 const BO = '/agents/bo';
@@ -37,9 +38,13 @@ function inner(
   return of.invoke({} as never, of.input.parse(input) as never, {
     sessionId: 'chat-demo',
     subCallOf: 'call-demo',
+    cwd: identity?.agentPath ?? '/projects/scratch',
     ...(identity ? { identity } : {}),
   });
 }
+
+/** The server's record of the chat's room turn, as the trigger writes it. */
+let recorded: { roomId: string; turnId: string; cwd?: string } | undefined;
 const write = (input: unknown, identity?: ReturnType<typeof identityOf>) =>
   inner(capability, input, identity);
 
@@ -50,6 +55,8 @@ describe('rooms.apply_canvas_command', () => {
   const repoPathFor = vi.fn((roomId: string) => `/made-up/rooms/${roomId}/repo`);
 
   beforeEach(() => {
+    recorded = undefined;
+    setSeatRoomTurnReader((sessionId) => (sessionId === 'chat-demo' ? recorded : undefined));
     harness = createRoomHarness({ agents, runner: scriptedRunner(() => null) });
     setRoomService(harness.service);
     repoPathFor.mockClear();
@@ -64,13 +71,16 @@ describe('rooms.apply_canvas_command', () => {
     ).id;
   });
 
+  afterEach(() => setSeatRoomTurnReader(undefined));
+
   it.each([
-    ['a room turn', { turn: { turnId: 'turn-1' } }],
-    ['a targeted write', {}],
-  ])('writes %s as the calling identity, whatever author the input names', async (_n, extra) => {
+    ['a room turn', true],
+    ['a targeted write', false],
+  ])('writes %s as the calling identity, whatever author the input names', async (_n, turn) => {
+    if (turn) recorded = { roomId: shared, turnId: 'turn-1' };
     const bo = harness.authors.resolveAgent(BO, 'Bo').id;
     const answer = await write(
-      { roomId: shared, command: OPEN, authorId: bo, ...extra },
+      { roomId: shared, command: OPEN, authorId: bo },
       identityOf(ANA, 'Ana')
     );
     expect(answer).toMatchObject({ kind: 'applied' });
@@ -79,13 +89,14 @@ describe('rooms.apply_canvas_command', () => {
   });
 
   it.each([
-    ['a room turn', { turn: { turnId: 'turn-1' } }],
-    ['a targeted write', {}],
-  ])('refuses %s to a room the caller is not in, and touches nothing', async (_n, extra) => {
+    ['a room turn', true],
+    ['a targeted write', false],
+  ])('refuses %s to a room the caller is not in, and touches nothing', async (_n, turn) => {
+    if (turn) recorded = { roomId: bosOwn, turnId: 'turn-1' };
     const apply = vi.spyOn(harness.service.canvas, 'apply');
     const targeted = vi.spyOn(harness.service.canvas, 'applyTargeted');
     await expect(
-      write({ roomId: bosOwn, command: OPEN, ...extra }, identityOf(ANA, 'Ana'))
+      write({ roomId: bosOwn, command: OPEN }, identityOf(ANA, 'Ana'))
     ).rejects.toMatchObject({ payload: { code: 'ROOM_NOT_FOUND' } });
     // Not its writer: membership is asked first.
     expect(apply).not.toHaveBeenCalled();
@@ -94,14 +105,37 @@ describe('rooms.apply_canvas_command', () => {
   });
 
   it('refuses a caller with no identity: a room turn as no member, a targeted write by name', async () => {
-    await expect(
-      write({ roomId: shared, command: OPEN, turn: { turnId: 'turn-1' } })
-    ).rejects.toMatchObject({ payload: { code: 'ROOM_NOT_FOUND' } });
+    recorded = { roomId: shared, turnId: 'turn-1' };
+    await expect(write({ roomId: shared, command: OPEN })).rejects.toMatchObject({
+      payload: { code: 'ROOM_NOT_FOUND' },
+    });
+    recorded = undefined;
     expect(await write({ roomId: shared, command: OPEN })).toMatchObject({
       kind: 'refused',
       reason: expect.stringContaining('This session is not an agent'),
     });
     expect(harness.service.canvas.list(shared)).toEqual([]);
+  });
+
+  it('ignores a turn, folder or copy the input names, and writes on the recorded turn', async () => {
+    recorded = { roomId: shared, turnId: 'turn-recorded', cwd: '/agents/ana/rooms/backend' };
+    const apply = vi.spyOn(harness.service.canvas, 'apply');
+    const targeted = vi.spyOn(harness.service.canvas, 'applyTargeted');
+    const forged = { cwd: '/etc', worktree: '/etc/copy', turn: { turnId: 'turn-forged' } };
+    await write({ roomId: shared, command: OPEN, ...forged }, identityOf(ANA, 'Ana'));
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(apply.mock.calls[0]![0]).toMatchObject({
+      turnId: 'turn-recorded',
+      cwd: '/agents/ana/rooms/backend',
+    });
+    expect(apply.mock.calls[0]![0]).not.toHaveProperty('worktree');
+    // With no recorded turn, a forged turn does not make a targeted write a turn's own.
+    recorded = undefined;
+    await write({ roomId: shared, command: OPEN, ...forged }, identityOf(ANA, 'Ana'));
+    expect(targeted).toHaveBeenCalledTimes(1);
+    for (const [call] of apply.mock.calls) expect(call.turnId).not.toBe('turn-forged');
+    expect(targeted.mock.calls[0]![0]).toMatchObject({ cwd: ANA });
+    expect(targeted.mock.calls[0]![0]).not.toHaveProperty('worktree');
   });
 
   it('names a room’s shared folder to a member, and reads no path for anybody else', async () => {

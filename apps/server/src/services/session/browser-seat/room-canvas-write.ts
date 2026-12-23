@@ -42,12 +42,10 @@ export interface RoomWriteInput {
   readonly roomId: string;
   /** The validated command. */
   readonly command: UiCommand;
-  /** The folder the turn was placed in. */
-  readonly cwd?: string;
-  /** The agent's copy of the turn's room's files. */
+  /** The agent's copy of the turn's room's files, a folder the placement check takes. */
   readonly worktree?: string;
-  /** A room turn's own write: its turn. Absent for a targeted write. */
-  readonly turn?: { readonly turnId: string; readonly aheadOfMain?: number | null };
+  /** Whether this is a room turn's own write, rather than a targeted one. */
+  readonly ownTurn: boolean;
 }
 
 /**
@@ -127,7 +125,7 @@ export async function writeToRoomCanvas(
 
   const read = await subCall('rooms.read_canvas_folders', {
     roomId,
-    ...(input.turn === undefined ? { targeted: true } : {}),
+    ...(input.ownTurn ? {} : { targeted: true }),
   });
   if (!read.ok) return refusedOf(read.message);
   const folders = parsed(read.output);
@@ -136,7 +134,7 @@ export async function writeToRoomCanvas(
   const outside = await checkPlacement([
     // The agent's copy of THIS room's files counts only on its own turn: a targeted write to
     // another room never carries this room's copy along.
-    ...(input.turn !== undefined && input.worktree !== undefined ? [input.worktree] : []),
+    ...(input.ownTurn && input.worktree !== undefined ? [input.worktree] : []),
     ...(typeof folders.repo === 'string' ? [folders.repo] : []),
   ]);
   if (outside !== null && 'command' in outside) command = outside.command;
@@ -144,13 +142,8 @@ export async function writeToRoomCanvas(
     return { kind: 'outside', code: outside.code, message: outside.message };
   }
 
-  const outcome = await subCall('rooms.apply_canvas_command', {
-    roomId,
-    command,
-    ...(input.cwd !== undefined ? { cwd: input.cwd } : {}),
-    ...(input.worktree !== undefined ? { worktree: input.worktree } : {}),
-    ...(input.turn !== undefined ? { turn: input.turn } : {}),
-  });
+  // The room reads the turn and its folders off the server's record; only the room and command go.
+  const outcome = await subCall('rooms.apply_canvas_command', { roomId, command });
   if (!outcome.ok) return refusedOf(outcome.message);
   const write = parsed(outcome.output);
   if (write === undefined) return { kind: 'refused', reason: UNREACHABLE };

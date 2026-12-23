@@ -18,6 +18,8 @@ import { wirePersonGate } from '../person-gate.js';
 import { wireComputerOwner } from '../steps/computer-owner.js';
 import { wireMemberDirectory } from '../member-directory.js';
 import { foldAgentIdsOnBoot } from '../steps/boot-upgrades/fold-agent-ids.js';
+import { setSeatRoomTurnReader } from '../../services/rooms/seat/seat-room-turn.js';
+import { uiTurnFacts } from '../../services/session/index.js';
 import type { ServerRefs } from '../server-refs.js';
 import type { ComputerRulesInputs } from './computer-rules.js';
 
@@ -28,13 +30,15 @@ import type { ComputerRulesInputs } from './computer-rules.js';
  * agent facts it reads (§5.3). Its checks about a person (the socket gate, the
  * network level, sign-out closing what a sign-in held open) are the front
  * door's, handed in before anything is served (§7.5), and so is who owns this
- * computer (spec `member-checks` §9.1).
+ * computer (spec `member-checks` §9.1). The rooms' browser-seat write reads
+ * which room turn a chat is in from the trigger's own record (§5.11).
  */
 export function wireSpacePorts(): void {
   wireComputerAsks();
   wireAgentFacts();
   wirePersonGate();
   wireComputerOwner();
+  setSeatRoomTurnReader((sessionId) => uiTurnFacts.read(sessionId).roomTurn);
 }
 
 /**

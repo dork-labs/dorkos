@@ -3,13 +3,19 @@
  * handlers directly: it runs the internal canvas and rooms capabilities in process, as an
  * inner call (`subCallOf` set), and hands its answer back as the port does,
  * as plain JSON (spec `computer-side-starts-alone` §5.11). The caller's
- * identity, when the test names one, rides the inner context as the port's does.
+ * identity and folder, when the test names them, ride the inner context as the
+ * port's do, and the rooms read a chat's room turn off the trigger's record.
  */
 import type { ToolsPortOutcome } from '@dorkos/shared/tools-port';
 import { CapabilityToolError } from '../../../core/capabilities/capability-definition.js';
 import type { AgentIdentity } from '../../../core/agent-identity/agent-identity-service.js';
 import { canvasSeatDomain } from '../../../canvas/seat/session-document-capability.js';
 import { roomsSeatDomain } from '../../../rooms/seat/room-canvas-state-capability.js';
+import { setSeatRoomTurnReader } from '../../../rooms/seat/seat-room-turn.js';
+import { uiTurnFacts } from '../ui-turn-facts.js';
+
+// The room write reads a chat's room turn off the trigger's record, as startup wires it.
+setSeatRoomTurnReader((sessionId) => uiTurnFacts.read(sessionId).roomTurn);
 
 const INNER = [...canvasSeatDomain.capabilities, ...roomsSeatDomain.capabilities];
 
@@ -18,9 +24,9 @@ const INNER = [...canvasSeatDomain.capabilities, ...roomsSeatDomain.capabilities
  *
  * @param context - The caller facts the test passes.
  */
-export function withInnerReads<T extends { sessionId?: string; identity?: AgentIdentity }>(
-  context: T
-): T & { subCall: (tool: string, input: unknown) => Promise<ToolsPortOutcome> } {
+export function withInnerReads<
+  T extends { sessionId?: string; identity?: AgentIdentity; cwd?: string },
+>(context: T): T & { subCall: (tool: string, input: unknown) => Promise<ToolsPortOutcome> } {
   return {
     ...context,
     subCall: async (tool, input) => {
@@ -30,6 +36,7 @@ export function withInnerReads<T extends { sessionId?: string; identity?: AgentI
         const output = await capability.invoke({} as never, capability.input.parse(input), {
           ...(context.sessionId !== undefined ? { sessionId: context.sessionId } : {}),
           ...(context.identity !== undefined ? { identity: context.identity } : {}),
+          ...(context.cwd !== undefined ? { cwd: context.cwd } : {}),
           subCallOf: 'call-under-test',
         });
         return { ok: true, output: JSON.parse(JSON.stringify(output)) };

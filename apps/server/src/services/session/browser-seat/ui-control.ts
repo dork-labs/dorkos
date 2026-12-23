@@ -446,16 +446,8 @@ async function toRoom(
     {
       roomId,
       command,
-      ...(cwd !== undefined ? { cwd } : {}),
       ...(roomTurn?.worktree !== undefined ? { worktree: roomTurn.worktree } : {}),
-      ...(kind === 'turn' && roomTurn !== undefined
-        ? {
-            turn: {
-              turnId: roomTurn.turnId,
-              ...(roomTurn.aheadOfMain !== undefined ? { aheadOfMain: roomTurn.aheadOfMain } : {}),
-            },
-          }
-        : {}),
+      ownTurn: kind === 'turn',
     },
     placement
   );
