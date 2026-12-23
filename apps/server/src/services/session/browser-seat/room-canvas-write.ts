@@ -91,19 +91,13 @@ const ROOM_REFUSALS = new Set(['ROOM_NOT_FOUND', 'NEEDS_AN_AGENT']);
  * none, each in the room's own sentence; anything else (a port refusal, a
  * fault) as a room that could not be reached.
  *
- * @param message - The inner call's refusal text.
+ * @param refusal - The inner call's refusal: the code the port read off it, and its text.
  */
-function refusedOf(message: string): RoomWriteOutcome {
-  const payload = parsed(message);
-  return {
-    kind: 'refused',
-    reason:
-      typeof payload?.code === 'string' &&
-      ROOM_REFUSALS.has(payload.code) &&
-      typeof payload.reason === 'string'
-        ? payload.reason
-        : UNREACHABLE,
-  };
+function refusedOf(refusal: { readonly code: string; readonly message: string }): RoomWriteOutcome {
+  if (!ROOM_REFUSALS.has(refusal.code)) return { kind: 'refused', reason: UNREACHABLE };
+  // The room's own sentence is the payload's `reason`; the code was read once, by the port.
+  const reason = parsed(refusal.message)?.reason;
+  return { kind: 'refused', reason: typeof reason === 'string' ? reason : UNREACHABLE };
 }
 
 /**
@@ -127,7 +121,7 @@ export async function writeToRoomCanvas(
     roomId,
     ...(input.ownTurn ? {} : { targeted: true }),
   });
-  if (!read.ok) return refusedOf(read.message);
+  if (!read.ok) return refusedOf(read);
   const folders = parsed(read.output);
   if (folders === undefined) return { kind: 'refused', reason: UNREACHABLE };
   if (!('repo' in folders)) return { kind: 'answer', answer: folders };
@@ -144,7 +138,7 @@ export async function writeToRoomCanvas(
 
   // The room reads the turn and its folders off the server's record; only the room and command go.
   const outcome = await subCall('rooms.apply_canvas_command', { roomId, command });
-  if (!outcome.ok) return refusedOf(outcome.message);
+  if (!outcome.ok) return refusedOf(outcome);
   const write = parsed(outcome.output);
   if (write === undefined) return { kind: 'refused', reason: UNREACHABLE };
   if (write.kind === 'refused' && typeof write.reason === 'string') {

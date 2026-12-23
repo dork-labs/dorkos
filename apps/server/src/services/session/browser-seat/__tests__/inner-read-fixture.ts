@@ -41,9 +41,15 @@ export function withInnerReads<
         });
         return { ok: true, output: JSON.parse(JSON.stringify(output)) };
       } catch (error) {
-        // A refusal reaches the outer handler as the port hands it on: its payload, as text.
+        // A refusal reaches the outer handler as the port hands it on: the payload's own code, and
+        // the payload as text.
         if (!(error instanceof CapabilityToolError)) throw error;
-        return { ok: false, code: 'tool_error', message: JSON.stringify(error.payload) };
+        const code = (error.payload as { code?: unknown }).code;
+        return {
+          ok: false,
+          code: typeof code === 'string' ? code : 'tool_error',
+          message: JSON.stringify(error.payload),
+        };
       }
     },
   };
