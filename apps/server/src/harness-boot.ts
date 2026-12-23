@@ -31,14 +31,9 @@ import { recentChats, wireChatReads } from './startup/reads/chat-reads.js';
 import { MainRequestAdmission } from './services/core/lifecycle/main-request-admission.js';
 import { initBoundary } from './lib/boundary.js';
 import { logger } from './lib/logger.js';
-import { registerClaudeCodeFacts } from './startup/register-claude-code-facts.js';
-import { foldAgentIdsOnBoot } from './startup/steps/boot-upgrades/fold-agent-ids.js';
-import { wireComputerAsks } from './startup/computer-asks.js';
-import { wirePersonGate } from './startup/person-gate.js';
-import { wireMemberDirectory } from './startup/member-directory.js';
-import { wireComputerOwner } from './startup/steps/computer-owner.js';
-import { wireAgentFacts } from './startup/agent-facts.js';
-import { initConfigManager } from './services/core/config-manager.js';
+import { registerComputerFacts } from './startup/compose/computer.js';
+import { openSettings } from './startup/compose/infra.js';
+import { foldAgentIds, wireMembers, wireSpacePorts } from './startup/compose/space.js';
 import { personSessionRequired } from './services/core/auth/gate-policy.js';
 import { getOrCreateInstanceId } from './lib/instance-id.js';
 import { initAgentIdentityService } from './services/core/agent-identity/index.js';
@@ -104,33 +99,24 @@ export interface InProcessTestServer {
  * end-to-end with no real model. Safe to call repeatedly in one process — the
  * registry, DB handle, and event store are OVERWRITTEN each boot (serial only).
  *
- * KEEP IN SYNC with `start()` in `index.ts`: this mirrors the subset of its
- * singleton wiring a driven turn needs (config store, boundary, DB + event
- * store, runtime registration), with NO compile-time link between the two. If
- * `start()` grows a new process-global singleton that the turn path reads,
- * this boot must wire it too — the eval harness's structural self-test
- * (`@dorkos/evals` widget-round-trip on test-mode) is the tripwire that goes
- * red when they drift. It skips `loadLocalSpaceId` on purpose: it runs only
- * test-mode turns, which never read the space id.
+ * The steps it shares with `start()` in `index.ts` come from `startup/compose/`
+ * (spec `computer-side-starts-alone` §7.1, I6). What it still wires by hand
+ * below is the subset of `start()`'s larger steps a driven turn needs, until
+ * those steps are split into shared functions too. It skips `loadLocalSpaceId`
+ * on purpose: it runs only test-mode turns, which never read the space id. It
+ * leaves the Claude account applier unwired on purpose: test-mode signs in to
+ * no Claude account, so an account write here has nothing to re-derive.
  *
  * @param dorkHome - The sandbox data directory every wired singleton is scoped to.
  * @returns The server's routing and a teardown that closes the DB.
  */
 export async function bootInProcessTestServer(dorkHome: string): Promise<InProcessTestServer> {
-  // First, as in `start()` (DOR-4928): until Claude Code's folder facts are registered the
-  // protected-path policy refuses every path and turn code honours no agent file's runtime.
-  registerClaudeCodeFacts();
-  // The computer side asks and records consent, and reads agent facts, through
-  // the space side, and checks a person and this computer's owner through the
-  // front door, as in `start()`.
-  wireComputerAsks();
-  wireAgentFacts();
-  wirePersonGate();
-  wireComputerOwner();
-
+  registerComputerFacts();
   // Config store first — the session gate reads it on every request; without
   // it every request 500s (spec eval-harness Errata, in-process boot recipe).
-  initConfigManager(dorkHome);
+  // A settings file it cannot use is the caller's error to report, not an exit.
+  openSettings(dorkHome, { onBadSettings: 'throw' });
+  wireSpacePorts();
 
   // Filesystem boundary — the `/events` subscribe (and cwd validation) call
   // `getBoundary()`, which throws until this runs. Scope it to the sandbox ROOT
@@ -141,8 +127,8 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
   // Consolidated DB + migrations, scoped to the sandbox.
   const db: Db = createDb(path.join(dorkHome, 'dork.db'));
   runMigrations(db);
-  // The agent id fold reads this install's id, as in `start()` (DOR-5604).
-  await foldAgentIdsOnBoot(undefined, { db, dorkHome });
+  // The agent id fold reads this install's id (DOR-5604).
+  await foldAgentIds(undefined, { db, dorkHome });
 
   // The log-backed turn path (test-mode IS log-backed) persists + hydrates
   // through the durable session-event store and the registry's DB handle.
@@ -197,10 +183,7 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
   const mesh = new MeshCore({ db, agentsHomeDir, logger });
   await mesh.reconcileOnStartup();
 
-  // Who a room caller is, as in `start()` (DOR-5334): the rooms ask the member
-  // directory, and an empty slot answers every caller "not a member", so every
-  // room call 401s. Filled before the rooms.
-  wireMemberDirectory();
+  wireMembers();
 
   // The rooms graph. `/api/rooms` is mounted unconditionally,
   // so without this every room route answers 500 ("RoomService not initialized")
