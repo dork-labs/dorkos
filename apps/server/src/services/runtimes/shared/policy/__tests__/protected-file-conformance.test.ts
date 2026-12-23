@@ -110,19 +110,26 @@ describe.each(adapters)('%s native file protection', (adapter) => {
     'setup-code',
     'step-up/page-stamp.key',
     'step-up/page-stamp.key.4242.tmp',
+    'better-auth-secret.4242.tmp',
   ])('refuses a read of %s below Full and at Full', async (file) => {
     const target = path.join(roots.data, file);
     expect(await refused(adapter, target, 'read')).toBe(true);
     expect(await refused(adapter, target, 'read', true)).toBe(true);
   });
 
-  // The home's signing key, the page-stamp key and their temp files: only the
-  // server writes them.
+  // The home's signing key, the page-stamp key, the chat connections, the MCP
+  // servers every agent starts with, and their temp files: only the server
+  // writes them.
   it.each([
     'hub-signing-key.pem',
     'hub-signing-key.pem.4242.tmp',
     'step-up/page-stamp.key',
     'step-up/page-stamp.key.4242.tmp',
+    'relay/adapters.json',
+    'relay/.adapters.json.4242.tmp',
+    'mcp/global-servers.json',
+    'mcp/.global-servers.json.4242.tmp',
+    'better-auth-secret.4242.tmp',
   ])('refuses a write of %s below Full and at Full', async (file) => {
     const target = path.join(roots.data, file);
     expect(await refused(adapter, target, 'write')).toBe(true);
