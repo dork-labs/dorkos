@@ -368,8 +368,9 @@ export default function CloudPrivacyPage() {
               our code it happened, with addresses, keys, codes and other identifiers taken out. It
               also holds the page or API path, without anything after the “?”, and a request number
               you can quote to us. It holds no IP address of yours, no account id, name or email,
-              and it isn’t linked to your usage statistics. PostHog deletes error reports after 90
-              days.
+              and it isn’t linked to your usage statistics. PostHog keeps error reports with our
+              usage statistics; because a report names no account, deleting your account does not
+              remove it (see How long we keep it).
             </P>
           </Sub>
 

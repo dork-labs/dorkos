@@ -114,5 +114,8 @@ export const RETENTION: ReadonlyArray<readonly [what: string, howLong: string]> 
     'Usage statistics, in PostHog',
     'Until you delete your account, when we ask PostHog to delete them. The scrambled codes for an organization or a space, with only their kind, plan, ranges and the month they were made, stay, and lead to no one',
   ],
-  ['Error reports, in PostHog', '90 days'],
+  [
+    'Error reports, in PostHog',
+    'As long as PostHog keeps our usage statistics. A report names no account, so deleting your account does not delete it',
+  ],
 ];
