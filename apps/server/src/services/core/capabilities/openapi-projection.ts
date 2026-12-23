@@ -36,6 +36,7 @@ import { PROBLEM_CONTENT_TYPE, ProblemSchema } from '@dorkos/shared/problem';
 import { capabilityInputObject, splitPathParams } from './input-projection.js';
 import { describeHttpError } from './declarations/refusal-sentences.js';
 import { experimentOffDescription } from './declarations/experiment-gate.js';
+import { httpReadsBody } from './declarations/http-reads-body.js';
 
 import type { CapabilityRegistry } from './registry.js';
 
@@ -70,7 +71,8 @@ function domainTag(domain: string): string {
 
 /**
  * Build the projected request: path parameters, then the remaining input fields
- * from the query string and, for a write, the JSON body (see {@link HttpSurface}).
+ * from the query string and, for a write or a body-reading `delete`, the JSON body (see
+ * {@link HttpSurface}).
  *
  * @param http - The capability's HTTP surface.
  * @param params - The path parameters, or `null` when the path has none.
@@ -83,7 +85,7 @@ function projectRequest(
   rest: z.ZodObject<z.ZodRawShape>
 ): RouteConfig['request'] {
   const request: NonNullable<RouteConfig['request']> = params ? { params } : {};
-  const isWrite = http.method === 'post' || http.method === 'put' || http.method === 'patch';
+  const isWrite = httpReadsBody(http);
   const fields = Object.keys(rest.shape);
   const queryFields = http.query
     ? fields.filter((key) => http.query!.includes(key))

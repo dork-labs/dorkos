@@ -240,7 +240,8 @@ export type HttpPrecheck =
  *
  * The request is the capability's input, gathered from three places: the
  * path's `{name}` segments (see {@link HttpSurface.params}), the query string
- * (see {@link HttpSurface.query}) and, for `post`/`put`/`patch`, the JSON body.
+ * (see {@link HttpSurface.query}) and, for `post`/`put`/`patch` (and a `delete` that declares
+ * {@link HttpSurface.deleteBody}), the JSON body.
  */
 export interface HttpSurface {
   /** HTTP method for the route. */
@@ -278,6 +279,12 @@ export interface HttpSurface {
    * value win quietly (`400 invalid_request`). Opt-in: other surfaces keep the path-wins rule.
    */
   bodyMustMatchPath?: true;
+  /**
+   * A `delete` that reads a JSON body, as a write does: its input comes from the body (and the
+   * path), its query fields default to none, and the document describes the body. Without it a
+   * `delete` ignores any body it is sent. Meaningless on any other method.
+   */
+  deleteBody?: true;
   /**
    * Only a person may call it (`person`): the dispatcher refuses an agent
    * caller with `403 person_only` before the handler runs, on this path and on
