@@ -10,8 +10,8 @@ import { BUILDING_DORKOS_APPS_FILES } from './building-dorkos-apps.files.js';
  */
 export const APP_BUILDER_PACK_PIN = {
   name: 'app-builder-pack',
-  version: '1.1.8',
-  manifestSha256: '20b63d0927ce762758eec5c5a842d935adea681bb7f2ea08217ffa2c8b78a2fb',
+  version: '1.1.9',
+  manifestSha256: '2b29dcc066e2e3b1ebef95b2ef9dc33885baa0453bf32fd73e4738656036c281',
 } as const;
 
 const { 'SKILL.md': skillFile, ...supportingFiles } = BUILDING_DORKOS_APPS_FILES;

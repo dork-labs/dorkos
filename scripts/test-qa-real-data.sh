@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Fixture suite for scripts/qa-real-data.sh, QA's real-data gate, shared by the local arm script
-# and scripts/arm-door.sh (DOR-4904). Both ways it can be wrong are pinned: a config or migration
+# Fixture suite for scripts/qa-real-data.sh, QA's real-data rule, shared by scripts/arm-door.sh
+# and scripts/daily-sweep.sh (DOR-4904). Both ways it can be wrong are pinned: a config or migration
 # change that slips past QA, and an ordinary change held for a check it doesn't need.
 #
 #   bash scripts/test-qa-real-data.sh
@@ -93,7 +93,7 @@ bash "$qa_sh" needs "$t/missing" "$t/f" "$t/d" >/dev/null; rc=$?
 bash "$qa_sh" needs "$t/l" "$t/f" >/dev/null 2>&1; rc=$?
 [ "$rc" = 2 ] && ok || bad "missing argument exits 2 (exit $rc)"
 
-# fresh: strictly newer than the head, as the arm script has always required.
+# fresh: strictly newer than the head, as the rule has always required.
 fr() { # name expect-exit head-time label-time
   out=$(bash "$qa_sh" fresh "$3" "$4"); rc=$?
   [ "$rc" = "$2" ] && ok || bad "$1 (exit $rc, want $2): $out"

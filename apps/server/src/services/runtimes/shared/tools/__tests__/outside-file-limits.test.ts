@@ -5,18 +5,16 @@
  *
  * @vitest-environment node
  */
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_ENTRIES, MAX_FOLDERS } from '../outside-file-links.js';
 import { commandReadsOutsideText } from '../shell-outside-text.js';
-import { madeUpHome } from './made-up-home.js';
+import { madeUpHome, madeUpProject } from './made-up-home.js';
 
-const TEMP = os.tmpdir();
 const made: string[] = [];
 const project = (name: string): string => {
-  const dir = mkdtempSync(path.join(TEMP, `made-up-${name}-`));
+  const dir = madeUpProject(`made-up-${name}-`);
   made.push(dir);
   return dir;
 };

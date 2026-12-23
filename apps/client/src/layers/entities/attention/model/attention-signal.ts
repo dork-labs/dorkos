@@ -44,6 +44,9 @@
  *
  * `owner-made-question` (spec `fewer-asks` §7.3) is the one-time "Which of
  * these agents did you make?" question. Counted by the Inbox only.
+ *
+ * `owner-made-moved` is the notice that marked agents moved, so their marks
+ * stopped counting: one item however many moved. Counted by the Inbox only.
  */
 export type AttentionSignalKind =
   | 'permission-prompt'
@@ -56,7 +59,8 @@ export type AttentionSignalKind =
   | 'browser-handoff'
   | 'schedule-failure'
   | 'security-update'
-  | 'owner-made-question';
+  | 'owner-made-question'
+  | 'owner-made-moved';
 
 /**
  * A security fix on offer for an installed package (DOR-3069) is counted by the
@@ -80,6 +84,7 @@ export type HeadsUpSignalKind = Exclude<
   | 'schedule-failure'
   | 'security-update'
   | 'owner-made-question'
+  | 'owner-made-moved'
 >;
 
 /**

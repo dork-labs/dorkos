@@ -9,8 +9,22 @@
  * @module services/session/running-chats/background-work
  */
 import path from 'node:path';
+import type { AgentChatsCapacity } from '@dorkos/shared/running-chats';
 import type { SessionStatus } from '@dorkos/shared/session-stream';
+import { agentLaunchMaxLive, agentLaunchSlotsInUse } from '../launch/launch-cap.js';
 import { listProjectorStatuses } from '../session-state-projector.js';
+
+/**
+ * "Agent chats at once" as this computer has it now (DOR-5754): the slots
+ * taken and the setting's size, for the running-chats read.
+ */
+export function agentChatsCapacity(): AgentChatsCapacity {
+  return {
+    used: agentLaunchSlotsInUse(),
+    size: agentLaunchMaxLive(),
+    setting: 'runtimes.maxAgentChats',
+  };
+}
 
 /** A live chat as the sources report it. */
 export interface LiveProjector {

@@ -43,14 +43,16 @@ describe('marked-turn copy (DOR-3858)', () => {
         'actions each allows does not mark a turn, and neither does a scheduled run whose chat ' +
         'never read anything from outside, a canvas document you wrote in a clean turn, a file ' +
         'in your own working folder, or, in Claude Code, the output file of a background task ' +
-        'you ran. ' +
+        'you ran. A working folder inside a temp folder reads as temp does, and links inside ' +
+        'your own folder are judged by where they lead. ' +
         'Reading another chat, or a list of chat titles, marks a turn only by what that chat ' +
         "read, judged the same way, so a chat of your team's own words marks nothing and one " +
         'DorkOS has no record of marks. Reading a room where everyone is your team marks a turn ' +
         'by what the chats behind its posts read, and by any post from a mini app or someone ' +
         'outside the team; an archived room, or one with anyone else in it, marks as before. ' +
         'In a marked turn, a post into a room with anyone outside your team in it asks a ' +
-        'person first, or is refused when nobody can answer. ' +
+        'person first, or is refused when nobody can answer, unless every outside word your chat ' +
+        'took was posted in that same room and you attach only your own files. ' +
         'Start new work in a fresh chat: it carries no earlier marks.'
     );
   });

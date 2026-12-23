@@ -92,7 +92,6 @@ export async function relayMessagingWitness(home: string, agentId: string, canIn
       listEndpoints: () => [
         {
           subject: WITNESS_RELAY_MESSAGE.endpoint,
-          hash: 'fixture-endpoint-hash',
           maildirPath: '/fixture/endpoint',
           registeredAt: stamp,
           owner: { id: agentId },

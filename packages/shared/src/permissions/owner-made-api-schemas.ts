@@ -48,6 +48,13 @@ export const OwnerMadeAgentSchema = z
     mark: OwnerMadeMarkStateSchema,
     /** It was marked, then moved to another folder, so the mark no longer counts. */
     moved: z.boolean(),
+    /**
+     * Whether to say so in the Inbox: `moved`, and the person hasn't left it as it is since
+     * it moved to this folder. A later move asks again.
+     */
+    movedNotice: z.boolean(),
+    /** The folder the registry has it in now. */
+    folder: z.string(),
     /** How many agents it made: unmarking it stops them counting too. */
     madeAgents: z.number().int().min(0),
     /** False for DorkBot, which always counts once marked. */
@@ -110,3 +117,26 @@ export const AnswerOwnerMadePromptBodySchema = z
 
 /** `POST /api/permissions/owner-made/answer`. */
 export type AnswerOwnerMadePromptBody = z.infer<typeof AnswerOwnerMadePromptBodySchema>;
+
+/** `POST /api/permissions/owner-made/moved`: the person's answer to "these moved, mark again?". */
+export const AnswerOwnerMadeMovedBodySchema = z
+  .object({
+    /** Moved agents to mark again, in the folder each is in now. */
+    marked: z.array(z.string().min(1)).max(500).default([]),
+    /** Moved agents to leave as they are: the notice stops until the agent moves again. */
+    left: z.array(z.string().min(1)).max(500).default([]),
+  })
+  .strict()
+  .openapi('AnswerOwnerMadeMovedBody');
+
+/** `POST /api/permissions/owner-made/moved`. */
+export type AnswerOwnerMadeMovedBody = z.infer<typeof AnswerOwnerMadeMovedBodySchema>;
+
+/** What answering the moved notice changed, and the history line to Undo it by. */
+export const OwnerMadeMovedResponseSchema = OwnerMadeWriteResponseSchema.extend({
+  /** The `permission.changed` event the marks were recorded as; `null` when nothing was marked. */
+  eventId: z.string().nullable(),
+}).openapi('OwnerMadeMovedResponse');
+
+/** `POST /api/permissions/owner-made/moved`. */
+export type OwnerMadeMovedResponse = z.infer<typeof OwnerMadeMovedResponseSchema>;

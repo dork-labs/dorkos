@@ -164,6 +164,118 @@ describe('dev-linked folder refusal', () => {
     expect(reasonOf(await answer(hook, 'Write', path.join(later, 'index.ts')))).toBeDefined();
   });
 
+  it('refuses a held turn’s write whichever id the turn is known by', async () => {
+    // Marked under the launch id after the runtime id is known.
+    const hook = createDevLinkHook(
+      { sdkSessionId: 'dev-link-ids-sdk' },
+      { sessionId: 'dev-link-ids-launch', cwd: home, agentHome: home, devLinkFolders: folders }
+    );
+    expect(await answer(hook, 'Write', path.join(work, 'index.ts'))).toEqual({});
+    await ran('dev-link-ids-launch', { permissionCeiling: CARRIED_OUTSIDER_LEVEL });
+    expect(reasonOf(await answer(hook, 'Write', path.join(work, 'index.ts')))).toBeDefined();
+
+    // And marked under the runtime id, which arrived after launch.
+    const session: { sdkSessionId?: string } = {};
+    const later = createDevLinkHook(session, {
+      sessionId: 'dev-link-ids-launch-2',
+      cwd: home,
+      agentHome: home,
+      devLinkFolders: folders,
+    });
+    session.sdkSessionId = 'dev-link-ids-sdk-2';
+    expect(await answer(later, 'Write', path.join(work, 'index.ts'))).toEqual({});
+    await ran('dev-link-ids-sdk-2', { permissionCeiling: CARRIED_OUTSIDER_LEVEL });
+    expect(reasonOf(await answer(later, 'Write', path.join(work, 'index.ts')))).toBeDefined();
+  });
+
+  it('refuses a write into a linked folder when the turn’s hold cannot be read', async () => {
+    const unreadable = Object.defineProperty({}, 'turnPermissionCeiling', {
+      get() {
+        throw new Error('unreadable');
+      },
+    });
+    const recorded: Array<string | undefined> = [];
+    const hook = createDevLinkHook(
+      unreadable as never,
+      { sessionId: 'dev-link-unreadable', cwd: home, agentHome: home, devLinkFolders: folders },
+      (call) => recorded.push(call.heldBy)
+    );
+    expect(reasonOf(await answer(hook, 'Write', path.join(work, 'index.ts')))).toContain(
+      'linked for development'
+    );
+    expect(recorded).toEqual([undefined]);
+    // A file outside every linked folder is still left alone.
+    expect(await answer(hook, 'Write', path.join(home, 'notes.md'))).toEqual({});
+  });
+
+  it.runIf(process.platform === 'darwin')(
+    'refuses a write spelled with other letter case on a case-blind disk',
+    async () => {
+      const hook = createDevLinkHook(CEILING as never, {
+        sessionId: 'dev-link-case',
+        cwd: home,
+        agentHome: home,
+        devLinkFolders: folders,
+      });
+      const recased = path.join(work, 'index.ts').replace(/^\/(\w)/, (_m, c: string) => {
+        return `/${c === c.toUpperCase() ? c.toLowerCase() : c.toUpperCase()}`;
+      });
+      expect(recased).not.toBe(path.join(work, 'index.ts'));
+      expect(reasonOf(await answer(hook, 'Write', recased))).toBeDefined();
+    }
+  );
+
+  it('lets a later unheld turn write a folder linked after a held launch', async () => {
+    // A held launch with no links names no folder in its deny rules, so the process may carry
+    // the next, unheld turn; only a turn held now is refused a folder linked since.
+    await recordLinks([]);
+    const session: { turnPermissionCeiling?: unknown } = { ...CEILING };
+    const reads: Array<Promise<string[]>> = [];
+    const hook = createDevLinkHook(session as never, {
+      sessionId: 'dev-link-next-turn',
+      cwd: home,
+      agentHome: home,
+      devLinkFolders: () => {
+        const read = folders();
+        reads.push(read);
+        return read;
+      },
+    });
+    await Promise.all(reads);
+    await recordLinks([[slot, work]]);
+    expect(reasonOf(await answer(hook, 'Write', path.join(work, 'index.ts')))).toBeDefined();
+    delete session.turnPermissionCeiling;
+    expect(await answer(hook, 'Write', path.join(work, 'index.ts'))).toEqual({});
+  });
+
+  it('keeps refusing every linked folder when a held launch could not read its links', async () => {
+    const session: { turnPermissionCeiling?: unknown } = { ...CEILING };
+    let calls = 0;
+    const hook = createDevLinkHook(session as never, {
+      sessionId: 'dev-link-launch-unread',
+      cwd: home,
+      agentHome: home,
+      devLinkFolders: () => {
+        calls += 1;
+        return calls === 1 ? Promise.reject(new Error('unreadable')) : Promise.resolve([work]);
+      },
+    });
+    delete session.turnPermissionCeiling;
+    expect(reasonOf(await answer(hook, 'Write', path.join(work, 'index.ts')))).toBeDefined();
+  });
+
+  it('keeps refusing a folder linked at a held launch for the life of the launch', async () => {
+    const session: { turnPermissionCeiling?: unknown } = { ...CEILING };
+    const hook = createDevLinkHook(session as never, {
+      sessionId: 'dev-link-launch-folder',
+      cwd: home,
+      agentHome: home,
+      devLinkFolders: folders,
+    });
+    delete session.turnPermissionCeiling;
+    expect(reasonOf(await answer(hook, 'Write', path.join(work, 'index.ts')))).toBeDefined();
+  });
+
   it('refuses a write through another link to the folder, and a path under ~', async () => {
     const alias = path.join(root, 'alias');
     await fs.symlink(work, alias);

@@ -82,6 +82,7 @@ export function useTeamBoard(): TeamBoard {
         maxAgentChats,
         loadAverage: capacity?.loadAverage ?? null,
         freeDiskBytes: capacity?.freeDiskBytes ?? null,
+        warmProcesses: capacity?.warmProcesses ?? null,
       }),
       atCap: maxAgentChats !== null && chats.length >= maxAgentChats,
       rows: buildTeamRows(agents, chats),

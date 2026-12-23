@@ -224,8 +224,11 @@ export const PermissionChangeKeySchema = z.discriminatedUnion('kind', [
    * `before` and `after` are `'marked'`, `'unmarked'` or `null` (no mark, so
    * the creation record decides). Recorded under the agent; only the
    * person-only owner-made routes write it, and its Undo sets the mark back.
+   * `'moved'` is a mark whose agent has left the folder it was tied to, so it
+   * no longer counts; `fromFolder` names that folder, so an Undo puts the mark
+   * back there and it stops counting again.
    */
-  z.object({ kind: z.literal('owner-made') }),
+  z.object({ kind: z.literal('owner-made'), fromFolder: z.string().optional() }),
   /**
    * One trusted source (spec `fewer-asks` §7.2): `before` and `after` are `'trusted'` (on the
    * list) or `null` (not on it). The entry is kept whole, so the Undo of a removal puts the same
@@ -435,10 +438,12 @@ export function autoMoveWord(value: string | null): string {
 /**
  * An `owner-made` change's value as the permission history says it.
  *
- * @param value - `'marked'`, `'unmarked'`, or `null` for no mark.
+ * @param value - `'marked'`, `'unmarked'`, `'moved'` (a mark that stopped counting when its
+ *   agent moved), or `null` for no mark.
  */
 export function ownerMadeWord(value: string | null): string {
   if (value === 'marked') return 'marked as made by you';
+  if (value === 'moved') return 'moved, so your mark stopped counting';
   if (value === 'unmarked') return 'marked as not made by you';
   return 'mark cleared';
 }

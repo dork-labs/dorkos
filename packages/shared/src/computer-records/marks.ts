@@ -40,7 +40,7 @@ const ReadSourceSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('file-place'),
     tool: NameSchema,
-    place: z.enum(['temp', 'downloads', 'room-attachments']).optional(),
+    place: z.enum(['temp', 'own-folder-in-temp', 'downloads', 'room-attachments']).optional(),
   }),
   z.strictObject({
     kind: z.enum(['room', 'chat', 'tool', 'dorkos-tool', 'memory']),

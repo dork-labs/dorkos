@@ -218,7 +218,7 @@ function check(cwd: string, ref: string, escape: boolean, level: ProofLevel): nu
     const dir = proofDir(cwd);
     // The clean-tree rule lives at record time (runVerification). Checking judges only the
     // recorded proof against the commit's own tree, so it works from a checkout with
-    // unrelated edits, such as the main checkout the arm script runs from.
+    // unrelated edits, such as a shared main checkout.
     if (escape) {
       mkdirSync(dir, { recursive: true });
       appendFileSync(

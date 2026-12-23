@@ -312,8 +312,8 @@ name: test
 # commit (decision DOR-4636), and changes reach one only by pull request. Such
 # a pull request is the last gate before npm and the desktop app, and there is
 # no merge queue behind it to run the full suite, so it runs what the queue
-# runs: every suite on six shards (not the queue's ten: the arm script's CI
-# proof counts at most six on a pull request), the binary and community jobs, the retry
+# runs: every suite on six shards (not the queue's ten: the retired local
+# arming's CI proof counted at most six on a pull request), the binary and community jobs, the retry
 # budget, the quarantine lane and the union proof. Nothing is scoped: no shard
 # plan, no no-code skip, no two-shard matrix.
 #

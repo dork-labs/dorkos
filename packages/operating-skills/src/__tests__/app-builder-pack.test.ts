@@ -19,7 +19,7 @@ import { BUILDING_DORKOS_APPS_FILES } from '../skills/building-dorkos-apps.files
  */
 
 /** The pinned tree's `MANIFEST.sha256`, hashed: the exact value Security reviews. */
-const REVIEWED_MANIFEST_SHA256 = '20b63d0927ce762758eec5c5a842d935adea681bb7f2ea08217ffa2c8b78a2fb';
+const REVIEWED_MANIFEST_SHA256 = '2b29dcc066e2e3b1ebef95b2ef9dc33885baa0453bf32fd73e4738656036c281';
 
 const PACK_DIR = fileURLToPath(new URL('../skills/app-builder-pack/', import.meta.url));
 const SKILL_DIR = path.join(PACK_DIR, 'skills', 'building-dorkos-apps');
@@ -79,7 +79,7 @@ describe('the vendored App Builder Pack is the reviewed tree', () => {
     );
     expect(manifest.name).toBe('app-builder-pack');
     expect(APP_BUILDER_PACK_PIN.version).toBe(manifest.version);
-    expect(APP_BUILDER_PACK_PIN.version).toBe('1.1.8');
+    expect(APP_BUILDER_PACK_PIN.version).toBe('1.1.9');
   });
 });
 

@@ -147,7 +147,7 @@ export function createSessionMethods(
     },
 
     async getChatActivity(sessionId: string): Promise<ChatActivityResponse> {
-      return (await api.call('sessions.getChatMessages', {
+      return (await api.call('sessions.get_chat_activity', {
         path: { sessionId },
       })) as ChatActivityResponse;
     },

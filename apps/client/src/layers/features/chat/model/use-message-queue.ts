@@ -27,7 +27,11 @@
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type { QueuedMessage } from '@dorkos/shared/schemas';
-import { useSessionQueueOutcomes, useSessionStreamStore } from '@/layers/entities/session';
+import {
+  useChatWakes,
+  useSessionQueueOutcomes,
+  useSessionStreamStore,
+} from '@/layers/entities/session';
 import { useTransport } from '@/layers/shared/model';
 import { describeWaitingOn, queueDowngradeNotice, type QueueWaiting } from '../lib/queue-chips';
 import { queueSenderOf, type QueueSender } from '../lib/queue-sender';
@@ -69,6 +73,12 @@ export interface QueueItem {
    * why it waits, and what Switch now would stop.
    */
   waiting?: QueueWaiting;
+  /**
+   * The mini app's name, when this row is a watcher's wake waiting for the
+   * running turn (spec `one-wake-and-watchers` §8.4). Its words are the app's,
+   * so the row shows a label for them and is never editable; it can be removed.
+   */
+  wakeFrom?: string;
 }
 
 interface UseMessageQueueOptions {
@@ -157,6 +167,16 @@ export function useMessageQueue({
 }: UseMessageQueueOptions): UseMessageQueueReturn {
   const transport = useTransport();
   const outcomes = useSessionQueueOutcomes(sessionId ?? '');
+  const { waiting: wakes } = useChatWakes(sessionId ?? '');
+  const wakeRows = useMemo(
+    () =>
+      new Map(
+        wakes.flatMap((wake) =>
+          wake.queueMessageId === null ? [] : [[wake.queueMessageId, wake.appName] as const]
+        )
+      ),
+    [wakes]
+  );
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const queue = useMemo(
@@ -174,8 +194,9 @@ export function useMessageQueue({
           : {}),
         notice: queueDowngradeNotice(outcomes[message.id]),
         ...(message.waitingOn ? { waiting: describeWaitingOn(message.waitingOn) } : {}),
+        ...(wakeRows.has(message.id) ? { wakeFrom: wakeRows.get(message.id) } : {}),
       })),
-    [waiting, outcomes, transport.clientId]
+    [waiting, outcomes, transport.clientId, wakeRows]
   );
 
   // Position is derived, never stored: the queue mutates under the cursor and
@@ -295,8 +316,8 @@ export function useMessageQueue({
   const startEditing = useCallback(
     (id: string): string | null => {
       const item = queue.find((queued) => queued.id === id);
-      // Another chat's message is moved or removed, never reworded (DOR-3060).
-      if (!item || item.fromChat) return null;
+      // Another chat's message, or an app's wake, is moved or removed, never reworded (DOR-3060).
+      if (!item || item.fromChat || item.wakeFrom !== undefined) return null;
       setEditingId(id);
       return item.content;
     },

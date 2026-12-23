@@ -781,32 +781,6 @@ export const SessionSchema = z
       })
       .optional(),
     /**
-     * The work item a flow run serves, read from flow's `flow-state.json`
-     * (shared contract §1.3): the newest run in THIS chat (a `this-chat` item of
-     * {@link SessionSchema.shape.trackerItems}); work the chat started in chats of
-     * their own never appears here.
-     * `id` is the item identifier; `stage` and `runStatus` are the run's own.
-     * ABSENT when no run names this session.
-     *
-     * @deprecated since 0.135, remove in 0.160; remove earlier in the first minor release
-     *   at least 60 days after a flow release reads only `trackerItems`, once the
-     *   extension seam contract records removal (spec `flow-multiproject` §6.8).
-     * Read `trackerItems` for every item, including work this chat started in
-     * chats of their own; kept for older flow installs.
-     */
-    trackerItem: z
-      .object({
-        id: z.string(),
-        stage: z.string().optional(),
-        runStatus: z.string().optional(),
-      })
-      .optional()
-      .openapi({
-        deprecated: true,
-        description:
-          'Deprecated: the newest run in this chat (the newest `this-chat` item of `trackerItems`), kept for older flow installs. Read `trackerItems`.',
-      }),
-    /**
      * Every tracker item this chat is working on, newest first (spec
      * `flow-multiproject` §6.8): runs flow records for this chat
      * (`via: 'this-chat'`), and runs this chat started that work in chats of
@@ -5052,11 +5026,19 @@ export const ServerConfigSchema = z
         maxAgentChats: z.number().int(),
         loadAverage: z.number().nullable(),
         freeDiskBytes: z.number().nullable(),
+        warmProcesses: z
+          .object({
+            used: z.number().int(),
+            size: z.number().int(),
+            sizedBy: z.enum(['setting', 'memory']),
+          })
+          .nullable()
+          .optional(),
       })
       .optional()
       .openapi({
         description:
-          'How much room this computer has right now, for the Team view: the cap on chats agents may run at once, the one-minute load average (null where the system reports none) and the free bytes on the DorkOS data disk (null when it cannot be read). Absent from an older server',
+          'How much room this computer has right now, for the Team view: the cap on chats agents may run at once, the one-minute load average (null where the system reports none), the free bytes on the DorkOS data disk (null when it cannot be read) and the Claude programs running against their ceiling, with whether a person set it or it is sized to memory (null when no runtime keeps them). Absent from an older server',
       }),
     agentsUseMainSignIn: z.boolean().optional().openapi({
       description:
@@ -5511,7 +5493,7 @@ export const ServerConfigSchema = z
         }),
         linkAnalyticsToAccount: z.boolean().optional().openapi({
           description:
-            'The stored answer on joining this install to its DorkOS account: true, false (an explicit no), or absent (nothing stored; a no while the per-build default is off). A stored true joins nothing while `usage` is off or a DO_NOT_TRACK / DORKOS_TELEMETRY_DISABLED kill switch is set. A config write takes only `false`; the owner turns it on with `PUT /api/telemetry-account-link`',
+            'The stored answer on joining this install to its DorkOS account: true, false (an explicit no), or absent (nothing stored; a no while the per-build default is off). A stored true joins nothing while `usage` is off or a DO_NOT_TRACK / DORKOS_TELEMETRY_DISABLED kill switch is set',
         }),
         aiMetadata: z.boolean().optional().openapi({
           description:

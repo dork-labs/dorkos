@@ -307,14 +307,19 @@ export const SESSIONS = {
    * would trade a real resource ceiling for a case nobody has reported.
    */
   INTERACTION_PARK_CEILING_MS: 4 * 60 * 60 * 1000,
-  /** Session-record cache size. At capacity, reclaim LRU idle records; refuse only if all are live. */
-  MAX_SESSIONS: 50,
+  /**
+   * Session records kept per warm process before idle ones are cleared, least
+   * recently used first (DOR-5754). The same line is the leak alarm: busy
+   * records past it are logged and shown in the running-chats read, and the
+   * chat still starts. A record is bookkeeping, so it is never a refusal.
+   */
+  RECORDS_PER_WARM_PROCESS: 4,
   /**
    * How long a WARM session's subprocess may sit with no turn open before it is
    * given back (spec `persistent-session-runtime` §4.3).
    *
    * This is **not** session eviction. `TIMEOUT_MS` retires the session RECORD
-   * after 30 minutes (or sooner for an idle record at the cap); this closes a PROCESS
+   * after 30 minutes (or sooner for an idle record past the soft size); this closes a PROCESS
    * after 5 minutes and the person cannot tell — the record, the transcript and
    * the conversation are untouched, and the next message resumes. Eviction
    * implies a reap; a reap never implies eviction.
@@ -328,15 +333,15 @@ export const SESSIONS = {
    * The fewest sessions that may hold a subprocess at once when the ceiling is
    * sized automatically (spec §4.4; DOR-3012).
    *
-   * The ceiling counts PROCESSES; `MAX_SESSIONS` (50) counts session RECORDS,
-   * and the two are deliberately different numbers. It is set by
+   * The ceiling counts PROCESSES; session RECORDS follow it at
+   * {@link SESSIONS.RECORDS_PER_WARM_PROCESS} per process. It is set by
    * `runtimes.claudeCode.maxWarmProcesses`, and left unset it is sized to the
    * machine: one process per {@link SESSIONS.WARM_SESSION_RAM_GB} of memory,
    * never fewer than this and never more than
    * {@link SESSIONS.MAX_WARM_SESSIONS_AUTO}. Twelve was the fixed ceiling until
    * DOR-3012, and a machine with 48 GB filled it with 5.5 GB in use.
    *
-   * Like the session-record cap, it reclaims idle entries first. Warmth is a
+   * Like session records, it reclaims idle entries first. Warmth is a
    * cache, so a launch past it reclaims the least recently used warm process,
    * and when nothing is reclaimable — every process mid-turn or parked on a
    * person — it waits for one to come free ({@link SESSIONS.WARM_SLOT_WAIT_MS}).

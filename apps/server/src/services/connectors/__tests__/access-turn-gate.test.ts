@@ -93,17 +93,28 @@ describe('what the narrowing tools say about their limits', () => {
       import.meta.url
     );
     // Releases consume the fragment; keep checking the caveat in the shipped text.
+    const fragmentExists = existsSync(fragmentUrl);
     const releaseNotes = readFileSync(
-      existsSync(fragmentUrl)
-        ? fragmentUrl
-        : new URL('../../../../../../CHANGELOG.md', import.meta.url),
+      fragmentExists ? fragmentUrl : new URL('../../../../../../CHANGELOG.md', import.meta.url),
       'utf8'
     );
+    // Once released, only the lines that carry this caveat are held to the wording rule. The
+    // rest of CHANGELOG.md is other releases' notes, which may say "after reading" truthfully.
+    const archiveDir = new URL('../../../../../../changelog/archive/', import.meta.url);
+    const shipped = [
+      releaseNotes,
+      ...readdirSync(archiveDir)
+        .filter((name) => name.endsWith('.md'))
+        .map((name) => readFileSync(new URL(name, archiveDir), 'utf8')),
+    ].join('\n');
+    const caveatLines = shipped
+      .split('\n')
+      .filter((line) => /these limits don['’]t cover (?:that case|those cases)/.test(line));
     const texts = [
       ...ACCESS_CHANGE_CAPABILITIES.map((capability) => capability.description),
       ...Object.values(NARROWING_MESSAGES),
       ...Object.values(APPROVAL_MESSAGES),
-      releaseNotes,
+      ...(fragmentExists ? [releaseNotes] : caveatLines),
     ];
     for (const text of texts) {
       for (const pattern of BANNED) expect(text).not.toMatch(pattern);
@@ -117,14 +128,7 @@ describe('what the narrowing tools say about their limits', () => {
       expect(tool?.description).toContain('these limits don’t cover that case');
     }
     // Once the section holding the caveat ages out of CHANGELOG.md, it lives in the archive.
-    const archiveDir = new URL('../../../../../../changelog/archive/', import.meta.url);
-    const shipped = [
-      releaseNotes,
-      ...readdirSync(archiveDir)
-        .filter((name) => name.endsWith('.md'))
-        .map((name) => readFileSync(new URL(name, archiveDir), 'utf8')),
-    ].join('\n');
-    expect(shipped).toMatch(/these limits don['’]t cover (?:that case|those cases)/);
+    expect(caveatLines.length).toBeGreaterThan(0);
   });
 });
 

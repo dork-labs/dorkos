@@ -4,13 +4,15 @@
  * `/api/pages`, for the Published pages screen.
  *
  * Reading a page, its versions and who opened it, updating from the page's own
- * source, taking down, and sharing: a password on, a new one, the link on, and
- * off. A new password comes back to a person once.
+ * source, taking down, and sharing: a password on, a new one, the link on, an
+ * address or domain on the list, and off. A new password comes back to a person once.
  *
  * @module shared/transport-pages
  */
 import type {
   PageDetail,
+  PageListAddInput,
+  PageListAddOutput,
   PageListPage,
   PageOpensPage,
   PagePreview,
@@ -78,6 +80,13 @@ export interface PagesTransport {
    * @param pageId - The page.
    */
   sharePageLink(pageId: string): Promise<PageShareOutput>;
+
+  /**
+   * Let one email address, or anyone at one domain, open a page.
+   *
+   * @param input - The page, and the address or domain to add.
+   */
+  addToPageList(input: PageListAddInput): Promise<PageListAddOutput>;
 
   /**
    * Give a shared page a new password; the old one stops working.

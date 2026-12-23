@@ -101,15 +101,27 @@ export {
   useSessionSnapshotCursor,
   useSessionTriggerPending,
   useSessionInProgressTurn,
+  DEFAULT_SESSION_STREAM_STATE,
+} from './model/stream/session-stream-store';
+export {
   useSessionQueue,
   useChatActivityVersion,
   useSessionQueueOutcomes,
-  DEFAULT_SESSION_STREAM_STATE,
-} from './model/stream/session-stream-store';
+} from './model/stream/use-session-queue';
 export type { SessionStreamState } from './model/stream/session-stream-store';
 export { useSessionWorkLeft, workLeftLineId } from './model/stream/use-session-work-left';
 export { useSessionRuntimeTurn } from './model/stream/use-session-runtime-turn';
 export { useSessionRunNotice, useSessionRestoredDrafts } from './model/stream/use-chat-runs';
+export { useChatWakes } from './model/stream/use-chat-wakes';
+export {
+  STOP_WAITING,
+  endedWatchLine,
+  queuedWakeLine,
+  waitingWakesLine,
+  wakeFromLine,
+  watchingLine,
+  watchRowDetail,
+} from './lib/wake-copy';
 export type { SessionWorkLeft } from './model/stream/use-session-work-left';
 export {
   useHistoryWindowStore,

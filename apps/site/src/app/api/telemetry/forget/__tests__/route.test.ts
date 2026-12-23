@@ -68,8 +68,11 @@ function fakePostHog() {
     if (url.includes('?distinct_id=')) {
       const id = new URL(url).searchParams.get('distinct_id');
       if (id === MERGED_ID) return Response.json({ results: [{ distinct_ids: [id, SINGLE_ID] }] });
-      if (id === SINGLE_ID || (id && created.has(id))) {
-        return Response.json({ results: [{ distinct_ids: [id] }] });
+      if (id === SINGLE_ID)
+        return Response.json({ results: [{ distinct_ids: [id], properties: {} }] });
+      if (id && created.has(id)) {
+        const properties = { dorkos_forget_requested: true };
+        return Response.json({ results: [{ distinct_ids: [id], properties }] });
       }
       return Response.json({ results: [] });
     }

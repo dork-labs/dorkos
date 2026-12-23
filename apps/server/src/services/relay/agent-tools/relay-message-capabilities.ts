@@ -21,8 +21,8 @@
  * - **The local token.** `relay_list_endpoints` and `binding_list` need the
  *   local token on the login-off `/mcp` server (`GUARDED_READ_ONLY_TOOL_NAMES`).
  * - **Who calls them where.** `relay_notify_user` is in-session only, including
- *   the native runtime listener for Codex, OpenCode and Doe. That listener shows
- *   both messaging tools and holds the chat route tools until C12h.
+ *   the native runtime listener for Codex, OpenCode and Doe, which shows both
+ *   messaging tools and the chat route tools.
  *   `binding_list_sessions` is in-session only. The other four are also on
  *   external `/mcp`.
  * - **Where they run.** The relay tools only while Relay runs, the chat route

@@ -262,6 +262,33 @@ export const PageShareOutputSchema = z.object({
 /** A share change's answer. */
 export type PageShareOutput = z.infer<typeof PageShareOutputSchema>;
 
+/** `page.list_add`: one email address or one domain to put on a page's list. */
+export const PageListAddInputSchema = z
+  .object({
+    pageId: PageIdSchema,
+    add: PublishListEntrySchema,
+  })
+  .strict();
+
+/** `page.list_add`'s input. */
+export type PageListAddInput = z.infer<typeof PageListAddInputSchema>;
+
+/**
+ * `page.list_add`'s answer: the page after the add, the entry added, and for a
+ * domain a notice. Never the rest of the list: only a person reads it, on `page.get`.
+ */
+export const PageListAddOutputSchema = z.object({
+  page: PageRowSchema,
+  added: PublishListEntrySchema,
+  notice: z
+    .literal('anyone_at_domain')
+    .optional()
+    .describe('For a domain: anyone who can receive mail there can now open the page.'),
+});
+
+/** `page.list_add`'s answer. */
+export type PageListAddOutput = z.infer<typeof PageListAddOutputSchema>;
+
 /** `page.opens`: who opened one page, a page of the log at a time. */
 export const PageOpensInputSchema = PageQuerySchema.extend({ pageId: PageIdSchema }).strict();
 

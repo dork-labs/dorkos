@@ -18,12 +18,13 @@ import { extendZodWithOpenApiOnce } from './zod-openapi.js';
 extendZodWithOpenApiOnce();
 
 /**
- * Whether this build offers "Forget this install". Off until dorkos.ai holds the
- * key that deletes data, and the delete is proven to remove data for an install
- * that is not linked to an account. While off, the row is not shown and a forget
- * is refused as `unavailable`.
+ * Whether this build offers "Forget this install". On for installs that are not
+ * linked to an account; a linked one is refused as `linked` (its data goes with
+ * the account). When dorkos.ai cannot delete yet (no key there), it answers
+ * `unavailable` and nothing changes. Set it `false` to hide the row; a forget
+ * is then refused as `unavailable`.
  */
-export const FORGET_INSTALL_AVAILABLE = false;
+export const FORGET_INSTALL_AVAILABLE = true;
 
 /** The dorkos.ai path a forget goes to. */
 export const TELEMETRY_FORGET_PATH = '/api/telemetry/forget';

@@ -63,8 +63,19 @@ const AGENT_CHATS_WAIT_EVENT: StreamEvent = {
 /**
  * Runs the agent-chat limit holds right now. Admission's `machine_full` covers
  * three limits; only this one has a control, so the stream asks here which.
+ * A run's note goes when the run ends, wherever it ends (`StartTurns.onRunMoved`).
  */
 const heldByAgentChats = new Set<string>();
+
+/**
+ * Whether the agent-chat limit is noted as holding a run.
+ *
+ * @param runId - The run.
+ * @internal Exported for testing.
+ */
+export function agentChatCapHolds(runId: string): boolean {
+  return heldByAgentChats.has(runId);
+}
 
 /**
  * Note whether the agent-chat limit is what holds a run: admission says so at
@@ -121,7 +132,6 @@ export async function* runTurnEvents(
       push(heldByAgentChats.has(run.id) ? AGENT_CHATS_WAIT_EVENT : SLOT_WAIT_EVENT);
     }
     if (RUN_ENDS.has(run.status)) {
-      heldByAgentChats.delete(run.id);
       over = run;
       wake?.();
     }

@@ -1,0 +1,64 @@
+{
+  "id": "pr-watcher",
+  "name": "PR Watcher",
+  "version": "1.0.0",
+  "description": "Wakes the chat that asked when a pull request changes",
+  "author": "DorkOS",
+  "minHostVersion": "0.1.0",
+  "defaultEnabled": false,
+  "canDisable": true,
+  "clientApiVersion": 2,
+  "serverCapabilities": {
+    "serverEntry": "./server.ts",
+    "runtime": "subprocess",
+    "allow": { "wakes": true },
+    "connections": [
+      {
+        "service": "github",
+        "access": "read",
+        "operations": [
+          "GITHUB_GET_A_PULL_REQUEST",
+          "GITHUB_LIST_CHECK_RUNS_FOR_A_REF",
+          "GITHUB_LIST_REVIEWS_FOR_A_PULL_REQUEST",
+          "GITHUB_LIST_ISSUE_COMMENTS"
+        ],
+        "why": "Reads the pull requests, checks, reviews and comments you ask it to watch."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "name": "watch_pull_request",
+      "title": "Watch a pull request",
+      "description": "Wake this chat when a GitHub pull request changes: merged, closed, checks failed or passed, a review, or a comment. Call it, then end your turn; the chat wakes with what changed.",
+      "tier": "act",
+      "registersWatches": true,
+      "approvalDisplayFields": ["pr", "events"],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pr": {
+            "type": "string",
+            "description": "The pull request, as owner/repo#123 or its GitHub URL."
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["merged", "closed", "checks_failed", "checks_passed", "review", "comment"]
+            },
+            "description": "What to wake for. Default: merged, closed, checks_failed, review."
+          },
+          "hours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 720,
+            "description": "How long to watch, in hours. Default 168 (seven days)."
+          }
+        },
+        "required": ["pr"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

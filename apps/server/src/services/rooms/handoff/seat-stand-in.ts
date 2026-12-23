@@ -20,7 +20,8 @@
  * the room when it is free and posts it or says why not (the 0.126.4 rule: a second chat of one
  * agent must not bring back a plan the room has moved past). Three drafts never get a stand-in, and
  * the receipt says so at once: one whose chat read words from outside the team (scenario E), in a
- * room where anyone is outside the team (spec `fewer-asks` §8.1); one whose chat's reads DorkOS
+ * room where anyone is outside the team (spec `fewer-asks` §8.1), unless every outside word it took
+ * was that room's own (§8.2.1); one whose chat's reads DorkOS
  * could not confirm; and one whose chat never read the room. A marked draft in a team-only room
  * stays with the room chat if somebody outside the team joins before its stand-in is due.
  *
@@ -35,6 +36,7 @@ import {
   recordMarkRefused,
   type TurnMarks,
 } from '../../core/turn-power/turn-marks.js';
+import { ownRoomReplyAllowed, withOwnRoomReply } from '../limits/own-room-reply.js';
 import { agentPause } from '../../mesh/pause/agent-pause.js';
 import { chatSeenThroughSeq } from '../messages/room-freshness.js';
 import type { RoomPosting } from '../messages/room-posting.js';
@@ -170,6 +172,17 @@ function teamOnlyNow(core: RoomCore, roomId: string): boolean {
   }
 }
 
+/**
+ * Whether a marked draft may still be posted for its busy room chat in a room with people outside
+ * the team: by the same-room reply rule the seat's own post gets (spec `fewer-asks` §8.2.1), judged
+ * on the drafting chat, now: at acceptance, and again when the stand-in is due, whose post then
+ * carries the yes to its `own-room-reply` row ({@link postForBusySeat}).
+ */
+function ownRoomDraft(handoff: RoomHandoff): boolean {
+  const { callerSessionId, agentPath } = handoff.admission;
+  return ownRoomReplyAllowed(callerSessionId, agentPath, handoff.roomId);
+}
+
 /** Record that a marked draft went to the room chat alone, never posted for it (spec §5.3). */
 function recordStandInRefused(handoff: RoomHandoff): void {
   const turn = {
@@ -197,7 +210,7 @@ export function standInFor(
   // Conservative evidence marks a chat as outside-marked because nothing was recorded; say that.
   if (handoff.admission.wordEvidence !== 'recorded') return { refused: 'unconfirmed' };
   const marked = marksOfCarry(handoff.carried).outsider === true;
-  if (marked && !roomIsTeamOnly(core, handoff.roomId)) {
+  if (marked && !roomIsTeamOnly(core, handoff.roomId) && !ownRoomDraft(handoff)) {
     recordStandInRefused(handoff);
     return { refused: 'outside-words' };
   }
@@ -282,8 +295,10 @@ export function postForBusySeat(
     // A pause holds every turn of the agent's, and this post speaks for one (M2).
     if (paused(handoff)) return { posted: false, reason: 'it is paused.' };
     if (!owner.targetCurrent()) return { posted: false, reason: GONE };
-    // Somebody outside the team joined since acceptance: the room chat alone may post it now.
-    if (scope.marked && !roomIsTeamOnly(core, handoff.roomId)) {
+    // Somebody outside the team joined since acceptance: the room chat alone may post it now,
+    // unless the same-room reply rule lets it through, which its post's record then says.
+    const ownRoom = scope.marked === true && !roomIsTeamOnly(core, handoff.roomId);
+    if (ownRoom && !ownRoomDraft(handoff)) {
       recordStandInRefused(handoff);
       return { kept: true, outsideMember: true };
     }
@@ -308,22 +323,28 @@ export function postForBusySeat(
       roomAuthorFactsById(core.authors, handoff.authorId),
       roomWorkSpace()
     );
-    const entry = port.post(
-      handoff.roomId,
-      viewer,
-      {
-        authorId: handoff.authorId,
-        text: rendered.text,
-        ...(rendered.replyTo !== undefined ? { replyTo: rendered.replyTo } : {}),
-        sharedFrom: rendered.sharedFrom,
-        vouching: [handoff.admission.callerSessionId, handoff.ownedSeatSessionId],
-        carriedMarks: marksOfCarry(handoff.carried),
-        dispatchId,
-      },
-      (entryId, tx, seq) => {
-        if (!owner.targetCurrent()) throw new Error('Handoff no longer owns this post.');
-        outbox.postedBinder(handoff.id, dispatchId, entryId, owner.postedNotice)(tx, seq);
-      }
+    const { callerSessionId, agentPath } = handoff.admission;
+    const verdict = ownRoom
+      ? { sessionId: callerSessionId, agentPath, roomId: handoff.roomId }
+      : undefined;
+    const entry = withOwnRoomReply(verdict, () =>
+      port.post(
+        handoff.roomId,
+        viewer,
+        {
+          authorId: handoff.authorId,
+          text: rendered.text,
+          ...(rendered.replyTo !== undefined ? { replyTo: rendered.replyTo } : {}),
+          sharedFrom: rendered.sharedFrom,
+          vouching: [handoff.admission.callerSessionId, handoff.ownedSeatSessionId],
+          carriedMarks: marksOfCarry(handoff.carried),
+          dispatchId,
+        },
+        (entryId, tx, seq) => {
+          if (!owner.targetCurrent()) throw new Error('Handoff no longer owns this post.');
+          outbox.postedBinder(handoff.id, dispatchId, entryId, owner.postedNotice)(tx, seq);
+        }
+      )
     );
     postedFor.set(entry.id, handoff.admission.callerSessionId);
     if (postedFor.size > POSTED_FOR_MAX) postedFor.delete(postedFor.keys().next().value!);

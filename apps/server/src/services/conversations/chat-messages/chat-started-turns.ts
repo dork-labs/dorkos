@@ -17,6 +17,7 @@
  * @module services/conversations/chat-messages/chat-started-turns
  */
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
+import { onTurnStartersIdle } from '../../session/origin/active-turn-starter.js';
 
 /** How long a chat-started turn is remembered after it settles. */
 export const CHAT_TURN_LINGER_MS = 10_000;
@@ -40,9 +41,12 @@ export function steeredTurnSendersOf(sessionId: string): readonly string[] {
 }
 
 /** Forget steering when the send begins or ends. */
-export function clearTurnSteering(sessionId: string): void {
+function clearTurnSteering(sessionId: string): void {
   steered.delete(primaryOf(sessionId));
 }
+
+// The computer says when a chat has no send in flight; steering lives here, so it listens (C19).
+onTurnStartersIdle(clearTurnSteering);
 
 /**
  * The chats whose messages started the chat's running turn, or none when

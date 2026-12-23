@@ -25,7 +25,7 @@ import { useAppStore, useAgentBirthRecord } from '@/layers/shared/model';
 import type { ChatMessage } from '@/layers/shared/model';
 import { Feed } from '@/layers/shared/ui';
 import { useCurrentAgent } from '@/layers/entities/agent';
-import { useSessionRuntime } from '@/layers/entities/session';
+import { useChatWakes, useSessionRuntime } from '@/layers/entities/session';
 import { WIDGET_FENCE_MARKER } from '@/layers/features/gen-ui';
 import { TodoCard } from '@/layers/features/todos';
 import {
@@ -51,6 +51,7 @@ import {
   type MessageAuthorContext,
   ChatStopLine,
   interleaveStopNotices,
+  interleaveWakeEndings,
   useChatActivity,
   useEarlierMessages,
 } from '@/layers/features/chat';
@@ -59,6 +60,7 @@ import { SessionMessage } from './SessionMessage';
 import { withDirectNotes, type DirectChatLog } from '../model/use-direct-chat-notes';
 import type { DirectMessageSurface } from '../model/use-session-surface';
 import { LoadEarlierRow } from './LoadEarlierRow';
+import { WakeEndedLine } from './WakeEndedLine';
 import { liveReplyId, turnStartsByReply } from '../lib/work-turns';
 import { useLoadingTooLong, useTranscriptHold } from '../model/use-transcript-hold';
 import { cn, useRenderSlot, useStableCallback } from '@/layers/shared/lib';
@@ -247,14 +249,16 @@ export function SessionTranscript({
     () => withDirectNotes(transcript, directLog, transcriptWhole),
     [transcript, directLog, transcriptWhole]
   );
+  // Where a watch ended, a quiet line too (one-wake §8.4).
+  const { ended: endedWatches } = useChatWakes(sessionId);
   const messages = useMemo(
-    () => interleaveStopNotices(direct.messages, stops),
-    [direct.messages, stops]
+    () => interleaveWakeEndings(interleaveStopNotices(direct.messages, stops), endedWatches),
+    [direct.messages, stops, endedWatches]
   );
-  // Each row's position among the messages, or -1 for a stop line or a note.
+  // Each row's position among the messages, or -1 for a stop line, a watch's line or a note.
   const transcriptIndex = useMemo(() => {
     let next = 0;
-    return messages.map((m) => (m._chatStop || m._directNote ? -1 : next++));
+    return messages.map((m) => (m._chatStop || m._wakeEnded || m._directNote ? -1 : next++));
   }, [messages]);
   // How long the transcript was when this mount first had one — the line between
   // history and what arrived since, which decides which rows animate. Latched in
@@ -279,6 +283,7 @@ export function SessionTranscript({
               m.messageType === undefined &&
               !m._stagedContext &&
               !m._chatStop &&
+              !m._wakeEnded &&
               !m._directNote
           )
         : -1,
@@ -522,6 +527,15 @@ export function SessionTranscript({
         return (
           <div className="px-4 py-1">
             <ChatStopLine notice={message._chatStop} />
+          </div>
+        );
+      }
+
+      // A watch ended here: a quiet system line (one-wake §8.4).
+      if (message._wakeEnded) {
+        return (
+          <div className="px-4 py-1">
+            <WakeEndedLine watch={message._wakeEnded} />
           </div>
         );
       }

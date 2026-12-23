@@ -23,6 +23,11 @@ import type { PluginReloadScheduler } from './messaging/plugin-reload-policy.js'
 import type { SessionStore } from './sessions/session-store.js';
 import type { SessionRecordPolicy } from './sessions/records/capacity.js';
 import type { SessionPumpRegistry } from './sessions/session-pump-registry.js';
+import {
+  resolveMaxWarmSessions,
+  warmCeilingSource,
+} from './sessions/slot-wait/warm-ceiling-size.js';
+import { coldTurnsRunning } from './sessions/slot-wait/cold-turn-slots.js';
 import type { PersistentDispatch } from './sessions/persistent-dispatch.js';
 
 /** What ending a session needs from `ClaudeCodeRuntime`. */
@@ -33,7 +38,10 @@ export interface SessionEndingPort {
     'sessionIdsWhere' | 'findSession' | 'checkSessionHealth'
   >;
   /** The warm processes. */
-  readonly pumps: Pick<SessionPumpRegistry, 'warmth' | 'evict' | 'peek'>;
+  readonly pumps: Pick<
+    SessionPumpRegistry,
+    'warmth' | 'evict' | 'peek' | 'liveCount' | 'isWaitingForSlot'
+  >;
   /** The persistent-dispatch wiring, forgotten with the process. */
   readonly persistent: Pick<
     PersistentDispatch,
@@ -72,7 +80,7 @@ export function stopHeldWork(
   return stopEveryTask(ids, (taskId) => port.stopTask(sessionId, taskId));
 }
 
-/** The three live-turn witnesses shared with capacity admission. */
+/** The three live-turn witnesses shared with session-record upkeep. */
 export function sessionTurnIsOpen(port: SessionEndingPort, id: string): boolean {
   return (
     port.sessionStore.findSession(id)?.activeQuery !== undefined ||
@@ -81,7 +89,7 @@ export function sessionTurnIsOpen(port: SessionEndingPort, id: string): boolean 
   );
 }
 
-/** Lazy wiring: the store is constructed before the rest of the runtime's fields. */
+/** Lazy wiring: the store is constructed before the rest of the runtime's fields. Records follow the warm ceiling. */
 export function sessionCapacityPolicy(readPort: () => SessionEndingPort): SessionRecordPolicy {
   return {
     isHoldingWork: (id) => {
@@ -93,7 +101,8 @@ export function sessionCapacityPolicy(readPort: () => SessionEndingPort): Sessio
         projector?.peekInProgressTurn() != null ||
         projector?.hasPendingInteractions() === true ||
         projector?.hasOpenSigninCards() === true ||
-        port.pumps.peek(id)?.isHoldingWork() === true
+        port.pumps.peek(id)?.isHoldingWork() === true ||
+        port.pumps.isWaitingForSlot(id)
       );
     },
     onEvict: (ids) => {
@@ -101,6 +110,9 @@ export function sessionCapacityPolicy(readPort: () => SessionEndingPort): Sessio
       port.lockManager.cleanup(ids);
       releaseEvictedSessions(port, ids);
     },
+    warmCeiling: () => resolveMaxWarmSessions(),
+    warmCeilingSource: () => warmCeilingSource(),
+    liveProcesses: () => readPort().pumps.liveCount() + coldTurnsRunning(),
   };
 }
 
@@ -211,9 +223,15 @@ export function sweepEvictedSessions(port: SessionEndingPort): void {
   // (spec `warm-process-lifecycle` D1). The pump answers, because the pump is
   // what holds the level frame; a session with no warm process holds nothing
   // and evicts exactly as it did before.
+  //
+  // A turn waiting in line for a warm slot is not idle either. The wait runs up
+  // to 45 minutes and this sweep fires at 30, so it dropped the record under the
+  // wait, the turn was refused, and its first message was lost (DOR-4724). The
+  // wait is bounded by its own deadline, so this cannot make a record immortal.
   const evictedIds = port.sessionStore.checkSessionHealth(
     port.lockManager,
-    (sessionId) => port.pumps.peek(sessionId)?.isHoldingWork() === true
+    (sessionId) =>
+      port.pumps.peek(sessionId)?.isHoldingWork() === true || port.pumps.isWaitingForSlot(sessionId)
   );
   releaseEvictedSessions(port, evictedIds);
 }

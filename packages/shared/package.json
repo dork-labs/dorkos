@@ -641,6 +641,10 @@
       "types": "./src/run-schemas.ts",
       "default": "./dist/run-schemas.js"
     },
+    "./wake-schemas": {
+      "types": "./src/wake-schemas.ts",
+      "default": "./dist/wake-schemas.js"
+    },
     "./turn-port": {
       "types": "./src/turn-port.ts",
       "default": "./dist/turn-port.js"
@@ -664,6 +668,10 @@
     "./turn-start-carries": {
       "types": "./src/turn-start-carries.ts",
       "default": "./dist/turn-start-carries.js"
+    },
+    "./turn-start-hooks": {
+      "types": "./src/turn-start-hooks.ts",
+      "default": "./dist/turn-start-hooks.js"
     },
     "./turn-hand-over": {
       "types": "./src/turn-hand-over.ts",

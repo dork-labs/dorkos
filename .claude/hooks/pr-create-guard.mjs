@@ -10,18 +10,27 @@
  * PRs were opened with a raw `gh pr create`, following the
  * creating-pull-requests skill plus coordinator briefs, and the two drifted:
  * on 2026-11-20 a brief told agents to open security-path PRs with `hold`,
- * while the arm script refuses `hold` and never lifts it, and 19 PRs sat for
+ * while the local arming of the time refused `hold` and never lifted it, and 19 PRs sat for
  * 9 hours. scripts/open-pr.sh now holds every rule for opening a PR (the cap,
  * the computed labels, the provenance line, a hold only with a reason), pinned
  * by scripts/test-open-pr.sh. This guard is what makes it the only road.
  *
- * WHAT IT BLOCKS
- *   - `gh pr create` and its alias `gh pr new`, with `-R`/`--repo` anywhere gh
- *     accepts it.
- *   - `gh api` that POSTs to `.../pulls` (the REST create endpoint): an
- *     explicit `-X POST`/`--method POST`, or no method at all with a field or
+ * WHAT IT BLOCKS (dork-labs/dorkos only: open-pr.sh is this repo's road, and
+ * other repos keep their own rules, e.g. the marketplace opens with
+ * `gh pr create`)
+ *   - `gh pr create` and its alias `gh pr new` that target dork-labs/dorkos:
+ *     `-R`/`--repo` naming it (anywhere gh accepts it, in any case, as
+ *     `owner/name`, `host/owner/name` or a URL), or `GH_REPO` naming it, or
+ *     neither while the segment's folder has any git remote that points at it
+ *     (`gh repo set-default` may pick any remote). Unknown fails closed: an
+ *     unreadable `-R`, a `GH_REPO` it cannot read, a folder it cannot resolve
+ *     (`cd $X`) or one git cannot list remotes for all count as dorkos.
+ *   - `gh api` that POSTs to `.../pulls` (the REST create endpoint) of
+ *     dork-labs/dorkos, or of `{owner}/{repo}` resolved as above: an explicit
+ *     `-X POST`/`--method POST`, or no method at all with a field or
  *     `--input`, which gh sends as a POST.
- *   - `gh api graphql` whose query names the `createPullRequest` mutation.
+ *   - `gh api graphql` whose query names the `createPullRequest` mutation, for
+ *     any repo: its target is an opaque node id this hook cannot read.
  *   - Each of those behind a runner (`timeout`, `env`, `xargs`, ...), inside
  *     `sh -c`/`eval`, in a substitution, or in text piped into a shell, read
  *     the same way merge-guard.mjs reads them.
@@ -65,6 +74,7 @@
  * Fixtures: scripts/test-pr-create-guard.sh.
  */
 
+import { execFileSync } from 'child_process';
 import path from 'path';
 import {
   splitSegments,
@@ -124,6 +134,113 @@ const API_FIELD_OPTIONS = new Set(['-f', '--raw-field', '-F', '--field']);
 
 /** The REST create endpoint: `[/]repos/<o>/<r>/pulls`, optional query string. */
 const REST_CREATE_ENDPOINT = /(?:^|\/)pulls\/?(?:\?.*)?$/;
+
+/** The owner and name a REST create endpoint names: `[/]repos/<o>/<r>/pulls`. */
+const REST_ENDPOINT_REPO = /^\/?repos\/([^/]+)\/([^/]+)\/pulls\/?(?:\?.*)?$/;
+
+/** The one repository this guard holds to scripts/open-pr.sh. */
+const GUARDED_REPO = 'dork-labs/dorkos';
+
+/**
+ * The `owner/name` a repo argument or remote URL names, lower-cased, or null
+ * when it cannot be read: `owner/name`, `host/owner/name`, `https://host/owner/name`,
+ * `git@host:owner/name` and `ssh://git@host/owner/name`, each with or without `.git`.
+ *
+ * @param {string} value - What gh or git was given.
+ * @returns {string | null} The slug, or null.
+ */
+function repoSlug(value) {
+  const text = String(value ?? '')
+    .trim()
+    .replace(/\.git\/?$/i, '')
+    .replace(/\/+$/, '');
+  if (text === '' || /[\s$`{}]/.test(text)) return null;
+  const scp = /^[^@/:]+@[^:/]+:(.+)$/.exec(text);
+  const rest = scp ? scp[1] : text.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]+\//i, '');
+  const parts = rest.split('/').filter(Boolean);
+  if (parts.length < 2 || parts.length > 3) return null;
+  const [owner, name] = parts.slice(-2);
+  return `${owner}/${name}`.toLowerCase();
+}
+
+/**
+ * Whether a repo value names the guarded repository. Unreadable counts as yes.
+ *
+ * @param {string} value - A `-R`, `GH_REPO` or endpoint value.
+ * @returns {boolean} True when it is, or may be, dork-labs/dorkos.
+ */
+function namesGuardedRepo(value) {
+  const slug = repoSlug(value);
+  return slug === null || slug === GUARDED_REPO;
+}
+
+/**
+ * Whether a folder's git remotes may point at the guarded repository: any
+ * remote that does, a folder git cannot read, or no remote at all. Unknown
+ * (null) counts as yes.
+ *
+ * @param {string | null} cwd - The folder the command runs in.
+ * @returns {boolean} True to treat the command as aimed at dork-labs/dorkos.
+ */
+function folderTargetsGuardedRepo(cwd) {
+  if (!cwd) return true;
+  let out;
+  try {
+    out = execFileSync('git', ['-C', cwd, 'remote', '-v'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 3000,
+    });
+  } catch {
+    return true;
+  }
+  const urls = out
+    .split('\n')
+    .map((line) => line.split(/\s+/)[1])
+    .filter(Boolean);
+  if (urls.length === 0) return true;
+  return urls.some((url) => namesGuardedRepo(url));
+}
+
+/**
+ * The repository a gh command with no `-R` aims at: `GH_REPO` when the line
+ * sets it (every value it sets must be readable and not dorkos), else the
+ * folder's remotes. A line that mentions `GH_REPO` any other way fails closed.
+ *
+ * @param {string} line - The whole command line (for `GH_REPO`).
+ * @param {string | null} cwd - The folder the segment runs in.
+ * @returns {boolean} True to treat it as aimed at dork-labs/dorkos.
+ */
+function defaultTargetIsGuarded(line, cwd) {
+  if (/\bGH_REPO\b/.test(line)) {
+    const values = [...line.matchAll(/(?:^|[\s;&|(])GH_REPO=(\S+)/g)].map((m) =>
+      m[1].replace(/^['"]|['"]$/g, '')
+    );
+    const mentions = (line.match(/\bGH_REPO\b/g) ?? []).length;
+    if (values.length === 0 || values.length !== mentions) return true;
+    return values.some((value) => namesGuardedRepo(value));
+  }
+  return folderTargetsGuardedRepo(cwd);
+}
+
+/**
+ * The `-R`/`--repo` value among gh's arguments, `undefined` when none is given.
+ *
+ * @param {string[]} args - Arguments after `gh`.
+ * @returns {string | undefined} The value ('' when the flag has none).
+ */
+function repoFlag(args) {
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index];
+    if (arg === '-R' || arg === '--repo') return args[index + 1] ?? '';
+    if (arg.startsWith('--repo=')) return arg.slice('--repo='.length);
+    if (/^-R./.test(arg)) return arg.slice(2);
+  }
+  return undefined;
+}
+
+/** The whole command line being judged, for `GH_REPO` (set once per payload). */
+let currentLine = '';
 
 /** The GraphQL mutation that opens a pull request. */
 const GRAPHQL_CREATE_MUTATION = /\bcreatePullRequest\b/;
@@ -193,9 +310,10 @@ function skipFlags(tokens) {
  * Decide whether a `gh api ...` invocation opens a pull request.
  *
  * @param {string[]} args - Arguments after `api`.
+ * @param {string | null} repoCwd - The folder the segment runs in (null: unknown).
  * @returns {string | null} A refusal message, or null to allow.
  */
-function checkApi(args) {
+function checkApi(args, repoCwd) {
   let method = null;
   let sendsBody = false;
   const positionals = [];
@@ -254,7 +372,15 @@ function checkApi(args) {
 
   if (!REST_CREATE_ENDPOINT.test(endpoint)) return null;
   const effective = method ? method.toUpperCase() : sendsBody ? 'POST' : 'GET';
-  return effective === 'POST' ? PR_CREATE_MESSAGE : null;
+  if (effective !== 'POST') return null;
+  // A literal owner/name decides; `{owner}/{repo}` (or anything unreadable) is
+  // whatever gh resolves it to, read the same way as a `gh pr create` with no -R.
+  const named = REST_ENDPOINT_REPO.exec(endpoint);
+  const literal = named !== null && !/[{}$`]/.test(`${named[1]}/${named[2]}`);
+  const guarded = literal
+    ? namesGuardedRepo(`${named[1]}/${named[2]}`)
+    : defaultTargetIsGuarded(currentLine, repoCwd);
+  return guarded ? PR_CREATE_MESSAGE : null;
 }
 
 /**
@@ -262,18 +388,20 @@ function checkApi(args) {
  *
  * @param {string[]} tokens - Tokens of one command, prefixes stripped.
  * @param {number} depth - Current unwrapping depth.
+ * @param {string} [cwd] - The folder the line starts in (for path reads).
+ * @param {string | null} [repoCwd] - The folder this command runs in (null: unknown).
  * @returns {string | null} A refusal message, or null to allow.
  */
-function inspectTokens(tokens, depth, cwd = process.cwd()) {
+function inspectTokens(tokens, depth, cwd = process.cwd(), repoCwd = cwd) {
   if (tokens.length === 0) return null;
   const name = basename(tokens[0]);
 
   if (RUNNERS.has(name) || /^-|=/.test(tokens[0])) {
     for (let k = 1; k < tokens.length; k++) {
-      const refusal = inspectTokens(tokens.slice(k), depth, cwd);
+      const refusal = inspectTokens(tokens.slice(k), depth, cwd, repoCwd);
       if (refusal) return refusal;
       if (depth < 2 && /\s/.test(tokens[k])) {
-        const nested = inspectCommand(tokens[k], depth + 1, true, cwd);
+        const nested = inspectCommand(tokens[k], depth + 1, true, cwd, repoCwd);
         if (nested) return nested;
       }
     }
@@ -285,9 +413,12 @@ function inspectTokens(tokens, depth, cwd = process.cwd()) {
   const [command, ...afterCommand] = skipFlags(tokens.slice(1));
   const [subcommand] = skipFlags(afterCommand);
   if (command === 'pr' && (subcommand === 'create' || subcommand === 'new')) {
-    return PR_CREATE_MESSAGE;
+    const repo = repoFlag(tokens.slice(1));
+    const guarded =
+      repo === undefined ? defaultTargetIsGuarded(currentLine, repoCwd) : namesGuardedRepo(repo);
+    return guarded ? PR_CREATE_MESSAGE : null;
   }
-  if (command === 'api') return checkApi(afterCommand);
+  if (command === 'api') return checkApi(afterCommand, repoCwd);
   return null;
 }
 
@@ -296,16 +427,20 @@ function inspectTokens(tokens, depth, cwd = process.cwd()) {
  *
  * @param {string} segment - A single command segment.
  * @param {number} depth - Current unwrapping depth.
+ * @param {string} [cwd] - The folder the line starts in (for path reads).
+ * @param {string | null} [repoCwd] - The folder this segment runs in (null: unknown).
  * @returns {string | null} A refusal message, or null to allow.
  */
-function inspectSegment(segment, depth, cwd = process.cwd()) {
+function inspectSegment(segment, depth, cwd = process.cwd(), repoCwd = cwd) {
   const tokens = stripCommandPrefixes(tokenize(segment));
   if (tokens.length === 0) return null;
 
   const wrapped = readWrappedCommand(segment);
-  if (wrapped !== null) return depth < 2 ? inspectCommand(wrapped, depth + 1, true, cwd) : null;
+  if (wrapped !== null) {
+    return depth < 2 ? inspectCommand(wrapped, depth + 1, true, cwd, repoCwd) : null;
+  }
 
-  return inspectTokens(tokens, depth, cwd);
+  return inspectTokens(tokens, depth, cwd, repoCwd);
 }
 
 /**
@@ -412,22 +547,27 @@ function commandSegments(command, strict, cwd = process.cwd()) {
  * @param {string} command - Raw command line from the Bash tool.
  * @param {number} [depth] - Current unwrapping depth.
  * @param {boolean} [strict] - True when this text is run by a shell.
+ * @param {string} [cwd] - The folder the line starts in (for path reads).
+ * @param {string | null} [repoCwd] - The folder the text runs in, which picks the
+ *   repo a `gh` with no `-R` targets (null: unknown, which counts as dorkos).
  * @returns {string | null} The first refusal message found, or null to allow.
  */
-function inspectCommand(command, depth = 0, strict = false, cwd = process.cwd()) {
+function inspectCommand(command, depth = 0, strict = false, cwd = process.cwd(), repoCwd = cwd) {
   if (!command) return null;
 
   const segments = commandSegments(command, strict, cwd);
-  for (const segment of segments) {
-    const refusal = inspectSegment(segment, depth, cwd);
+  const repoCwds = segmentCwds(segments, repoCwd);
+  for (const [index, segment] of segments.entries()) {
+    const refusal = inspectSegment(segment, depth, cwd, repoCwds[index]);
     if (refusal) return refusal;
   }
 
+  // Text a shell runs starts where the line started; a `cd` inside it is read there.
   if (depth < 2 && lineFeedsAShell(segments, cwd)) {
     for (const segment of segments) {
       for (const token of tokenize(segment)) {
         if (!/\s/.test(token)) continue;
-        const refusal = inspectCommand(token, depth + 1, true, cwd);
+        const refusal = inspectCommand(token, depth + 1, true, cwd, repoCwd);
         if (refusal) return refusal;
       }
     }
@@ -435,7 +575,7 @@ function inspectCommand(command, depth = 0, strict = false, cwd = process.cwd())
 
   if (depth < 2) {
     for (const body of extractSubstitutions(command)) {
-      const refusal = inspectCommand(body, depth + 1, strict, cwd);
+      const refusal = inspectCommand(body, depth + 1, strict, cwd, repoCwd);
       if (refusal) return refusal;
     }
   }
@@ -468,6 +608,7 @@ async function main() {
     const payload = JSON.parse(input);
     if (payload.tool_name !== 'Bash') process.exit(0);
 
+    currentLine = String(payload.tool_input?.command ?? '');
     const refusal = inspectCommand(
       payload.tool_input?.command,
       0,

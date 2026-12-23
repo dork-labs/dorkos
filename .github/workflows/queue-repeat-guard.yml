@@ -4,21 +4,22 @@ name: queue-repeat-guard
 # queued on a head that has already failed the same required check twice in the
 # queue, take it straight back out and tell the author once.
 #
-# merge-tail.yml already refuses to re-arm such a pull request, but it only
-# governs its own arming. Agents arm with `gh pr merge --auto`, which on a green
+# merge-tail.yml (retired, DOR-5124) refused to queue such a pull request
+# again, but only when it did the queueing. `gh pr merge --auto` on a green
 # pull request enqueues at once, so the rule bound nobody else: over
 # 2026-10-16..10-30, 7 of 85 failed-checks ejections were a third or later try
 # of an unchanged head, and each of those builds also took down every build
 # stacked behind it. Every queue entry runs changelog-fragment-check, whoever
 # queued it, so its finished run is the door (see WHY `workflow_run` below).
 # The decision is scripts/queue-repeat-guard.sh (fixtures:
-# scripts/test-queue-repeat-guard.sh), which reads the same jq rule merge-tail's
-# gate does. Ledger: ci/ledger/261030-221104-queue-repeat-guard.md.
+# scripts/test-queue-repeat-guard.sh), which reads its jq rule from
+# `scripts/should-arm-automerge.sh --repeat-failure`. Ledger:
+# ci/ledger/261030-221104-queue-repeat-guard.md.
 #
 # Not a required check, and it stays GREEN whatever happens: it used to run on
 # the merge-group commit, where a red run would be listed among that build's
-# failed checks and merge-tail's gate counts every failed check, required or
-# not. It now runs on main's commit, but a red run there would read as main
+# failed checks and the merge-tail gate of the time counted every failed check,
+# required or not. It now runs on main's commit, but a red run there would read as main
 # being broken, so the rule holds. So every
 # failure here is a `::warning::`, never an exit code. It acts only on proof:
 # unreadable answers or unknown history keep the entry in the queue.
@@ -29,7 +30,7 @@ name: queue-repeat-guard
 # One way past it, the `requeue-ok` label, for failures that were `main`'s:
 # it counts when it was added after the last failed try (the script says why).
 #
-# WHOSE KEY: the `dorkos-merge-tail` GitHub App, as in merge-tail.yml. Its
+# WHOSE KEY: the `dorkos-merge-tail` GitHub App, as in queue-reentry.yml. Its
 # pull-requests and contents write cover dequeueing, commenting and removing a
 # spent `requeue-ok` label; it has no Administration permission. The key lives
 # only in the `automation` environment, which deploys only `main` (DOR-4030).
@@ -81,12 +82,12 @@ jobs:
       - name: Mint the merge-tail app token
         id: app-token
         continue-on-error: true
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.MERGE_TAIL_APP_CLIENT_ID }}
           private-key: ${{ secrets.MERGE_TAIL_APP_PRIVATE_KEY }}
           # Scoped down to what this job uses, all of them grants the app
-          # already holds (merge-tail.yml's token comment lists them): checks
+          # already holds (queue-reentry.yml mints the same set): checks
           # to read the failed runs, pull requests to comment and unlabel,
           # contents for the dequeue. Not actions, which the app may lack:
           # naming a permission it does not hold fails the mint.
@@ -122,8 +123,8 @@ jobs:
             > "$work/meta.json" 2>/dev/null || warn "PR #$pr: could not read the pull request"
           # The repeat rule reads no checks; the builder only needs a list.
           echo '[]' > "$work/checks.json"
-          # merge-tail's query (see read_graphql there), plus the node id to
-          # dequeue and the label history. Wider windows than merge-tail's: each
+          # The retired merge-tail.yml's query (its read_graphql), plus the node
+          # id to dequeue and the label history. Wider windows than it had: each
           # dequeue here is itself a removal, so an agent that keeps re-queueing
           # would push the two failures out of a last-10 window and be let in;
           # and a merge-group commit already carries ~17 check suites.
@@ -184,7 +185,8 @@ jobs:
               || echo "::warning::queue-repeat-guard: PR #$pr: could not remove the spent requeue-ok label"
           fi
 
-          # Once per head, shared with merge-tail's marker.
+          # Once per head. The marker keeps the retired merge-tail.yml's name,
+          # so a note it left still counts.
           marker="<!-- merge-tail:repeat-queue-failure head=$head_sha -->"
           gh api --paginate "repos/$REPO/issues/$pr/comments?per_page=100" --jq '.[].body' \
             > "$work/comments.txt" 2>/dev/null || warn "PR #$pr: could not read comments; not telling the author"

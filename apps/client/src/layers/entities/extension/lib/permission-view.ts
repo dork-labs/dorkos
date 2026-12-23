@@ -89,18 +89,20 @@ function recordWrites(
 /**
  * The view for an installed extension's card. `isolation: undefined` is a
  * server that never sends it, so the card adds nothing; `null` is an
- * extension that runs inside DorkOS.
+ * extension that runs inside DorkOS. The apps it calls come as the server
+ * names them, so the yes echoes what the server compares.
  *
  * @param record - The extension record.
  */
 export function permissionViewFromRecord(
   record: Pick<
     ExtensionRecordPublic,
-    'isolation' | 'bundleReady' | 'hasServerEntry' | 'hasDataProxy' | 'manifest'
+    'isolation' | 'bundleReady' | 'hasServerEntry' | 'hasDataProxy' | 'manifest' | 'calledApps'
   >
 ): ExtensionPermissionView | null {
   if (record.isolation === undefined) return null;
   const slots = declaredContributions(record.manifest);
+  const apps = record.calledApps?.length ? { apps: record.calledApps } : {};
   if (record.isolation === null) {
     return {
       slots,
@@ -110,11 +112,13 @@ export function permissionViewFromRecord(
       agents: false,
       hasServer: record.hasServerEntry || record.hasDataProxy,
       ...recordWrites(record),
+      ...apps,
       ...wakeGrantsOf(record.manifest),
     };
   }
   return {
     ...recordWrites(record),
+    ...apps,
     slots,
     runtime: 'subprocess',
     net: record.isolation.net,

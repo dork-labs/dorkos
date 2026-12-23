@@ -1,19 +1,21 @@
 {
   "waits-to-move-count": 0,
   "no-operation": {},
-  "document-wrong": {
-    "community-methods.ts#setCommunityWakeAgentsFrom": "communityConnections.updateWakeAgentsFrom: the API document leaves out its body",
-    "community-methods.ts#startCommunityConnection": "communityConnections.create: the API document leaves out its body",
-    "device-methods.ts#removeOwnerFactor": "ownerFactors.delete: the API document gives this delete no body, and it sends one",
-    "device-methods.ts#startAddingAuthenticator": "ownerFactors.start_authenticator_setup: the API document leaves out its `passkey` field",
-    "device-methods.ts#startAddingPasskey": "ownerFactors.createPasskeysOptions: the API document leaves out its `passkey` field",
-    "mcp-methods.ts#getAgentBrowserPreset": "capabilities.invoke: the document types its body and answer for no capability in particular (`mcp.browser_preset`)",
-    "mcp-methods.ts#pollMcpSignin": "capabilities.invoke: the document types its body and answer for no capability in particular (`mcp.poll_signin`)",
-    "mcp-methods.ts#startMcpSignin": "capabilities.invoke: the document types its body and answer for no capability in particular (`mcp.signin`)",
-    "room-methods.ts#openRoomCanvasDocument": "rooms.createCanvas: the API document can't describe a widget's definition",
-    "room-methods.ts#updateRoomCanvasDocument": "rooms.updateCanvas: the API document can't describe a widget's definition",
-    "session-canvas-methods.ts#openSessionCanvasDocument": "sessions.createCanvas: the API document can't describe a widget's definition",
-    "session-canvas-methods.ts#updateSessionCanvasDocument": "sessions.updateCanvas: the API document can't describe a widget's definition"
+  "document-wrong": {},
+  "untyped-capability": {
+    "mcp-methods.ts#getAgentBrowserPreset": "capabilities.invoke is typed for no capability in particular, so a generated call can't carry the input and answer of `mcp.browser_preset`",
+    "mcp-methods.ts#pollMcpSignin": "capabilities.invoke is typed for no capability in particular, so a generated call can't carry the input and answer of `mcp.poll_signin`",
+    "mcp-methods.ts#startMcpSignin": "capabilities.invoke is typed for no capability in particular, so a generated call can't carry the input and answer of `mcp.signin`"
+  },
+  "widget-definition": {
+    "room-methods.ts#openRoomCanvasDocument": "rooms.createCanvas: the API document cannot describe a widget's definition",
+    "room-methods.ts#updateRoomCanvasDocument": "rooms.updateCanvas: the API document cannot describe a widget's definition",
+    "session-canvas-methods.ts#openSessionCanvasDocument": "sessions.createCanvas: the API document cannot describe a widget's definition",
+    "session-canvas-methods.ts#updateSessionCanvasDocument": "sessions.updateCanvas: the API document cannot describe a widget's definition"
+  },
+  "waits-for-community-space": {
+    "community-methods.ts#setCommunityWakeAgentsFrom": "communityConnections.updateWakeAgentsFrom: the API document leaves out its body, and it waits for the Community Space to open: architecture work leaves the space server's code and the community wire alone until then",
+    "community-methods.ts#startCommunityConnection": "communityConnections.create: the API document leaves out its body, and it waits for the Community Space to open: architecture work leaves the space server's code and the community wire alone until then"
   },
   "multipart-or-stream": {
     "browser-viewer-controls.ts#uploadBrowserViewerFiles": "uploads files as a multipart body",

@@ -128,7 +128,7 @@ export function createRelayListEndpointsHandler(deps: AgentToolDeps) {
 
 /** `relay_list_endpoints`' description, which the model reads. */
 export const LIST_ENDPOINTS_DESCRIPTION =
-  'List all registered message endpoints. Each endpoint includes subject, hash, maildirPath, ' +
+  'List all registered message endpoints. Each endpoint includes subject, maildirPath, ' +
   "registeredAt, type ('dispatch'|'query'|'persistent'|'agent'|'unknown'), and expiresAt " +
   '(ISO timestamp for dispatch endpoints indicating 30-min TTL expiry; null for others).';
 

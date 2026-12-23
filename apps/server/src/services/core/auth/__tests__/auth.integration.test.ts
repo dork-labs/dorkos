@@ -326,18 +326,18 @@ describe('Better Auth — local identity core (integration)', () => {
     });
 
     it('accepts a key that predates the fix, so no migration or backfill is owed', async () => {
-      // The shape `seedLegacyMcpApiKey` inserts and the shape every key created
-      // before this change already has on disk: the schema's rate-limit defaults,
-      // which say "10 per 24h". The plugin option is checked before those columns
-      // are read, so the row is exempt without being rewritten.
-      const plaintext = 'dork_mcp_legacy_key_from_before_the_fix';
+      // The shape every key created before this change already has on disk: the
+      // schema's rate-limit defaults, which say "10 per 24h". The plugin option is
+      // checked before those columns are read, so the row is exempt without being
+      // rewritten.
+      const plaintext = 'dork_key_from_before_the_fix';
       const now = new Date();
       keyDb
         .insert(apikey)
         .values({
-          id: 'legacy-key-row',
+          id: 'old-key-row',
           referenceId: ownerId,
-          name: 'Legacy MCP key',
+          name: 'cli-key',
           key: await defaultKeyHasher(plaintext),
           enabled: true,
           createdAt: now,
@@ -345,7 +345,7 @@ describe('Better Auth — local identity core (integration)', () => {
         })
         .run();
 
-      const stored = keyDb.select().from(apikey).where(eq(apikey.id, 'legacy-key-row')).get();
+      const stored = keyDb.select().from(apikey).where(eq(apikey.id, 'old-key-row')).get();
       expect(stored?.rateLimitEnabled).toBe(true);
       expect(stored?.rateLimitMax).toBe(10);
 

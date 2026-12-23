@@ -106,6 +106,20 @@ describe('a lane gone quiet', () => {
     expect(afterRestart).toEqual([]);
   });
 
+  it('is no nudge for a lane older than a restart that nobody has seen run since', async () => {
+    // Purpose: fails if the beat after a restart nudges about every lane from the last 3 days.
+    const restart = NOW - HOUR;
+    const old = await openWorkChanges(ctx(), [], reader({ lanes: [LANE], watchingSince: restart }));
+    const young = { ...LANE, startedAt: iso(restart + 60 * 1000) };
+    const newer = await openWorkChanges(
+      ctx(),
+      [],
+      reader({ lanes: [young], watchingSince: restart })
+    );
+    expect(old).toEqual([]);
+    expect(newer).toHaveLength(1);
+  });
+
   it('wakes at most twice for one stall, then only shows', async () => {
     const quietSince = NOW - 3 * HOUR;
     const lane = reader({ lanes: [LANE], lastActive: { [LANE.sessionId]: quietSince } });
