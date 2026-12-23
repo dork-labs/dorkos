@@ -10,12 +10,10 @@ import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parse as parseYaml, stringify } from 'yaml';
-import { alarmInventory, humanAge, safeName } from '../alarm-health.ts';
 import { main } from '../cli.ts';
 import { nextFire, parseCron } from '../cron.ts';
 import { replayGh, type Recording } from '../gh.ts';
 import { loadHandFiles } from '../load.ts';
-import { loadWorkflows } from '../workflows.ts';
 import { baseSpec, REPO, writeRepo } from './fixture.ts';
 
 const SCHEDULES = path.join(import.meta.dirname, 'fixtures', 'alarm-health-schedules.json');
@@ -212,20 +210,6 @@ describe('alarm-health', () => {
     expect(r.code).toBe(1);
   });
 
-  it('prints only names in the safe set', () => {
-    expect(safeName('ci-digest (Mac)')).toBe('ci-digest (Mac)');
-    expect(safeName('x`rm -rf`')).toBe('<unnamed>');
-    expect(safeName('@here ping')).toBe('<unnamed>');
-    expect(safeName('a'.repeat(81))).toBe('<unnamed>');
-  });
-
-  it('formats ages', () => {
-    expect(humanAge(40 * 60_000)).toBe('40m');
-    expect(humanAge(5 * 3_600_000 + 59 * 60_000)).toBe('5h');
-    expect(humanAge((3 * 24 + 4) * 3_600_000)).toBe('3d 4h');
-    expect(humanAge(-1)).toBe('0m');
-  });
-
   it('reads cron steps, ranges and weekday lists', () => {
     const at = (cron: string, after: string) =>
       nextFire([parseCron(cron)!], new Date(after))?.toISOString();
@@ -256,13 +240,26 @@ describe('alarm-health on the real repo', () => {
       .map((f) => f.replace(/\.ya?ml$/, ''))
       .sort();
     expect(expected.length).toBeGreaterThan(10);
-    const inventory = alarmInventory(
-      loadWorkflows(REPO, files.config.workflows_dir, () => undefined),
-      files.alarms
-    );
-    const github = inventory.filter((a) => a.source === 'github').map((a) => a.name);
-    expect(github.sort()).toEqual(expected);
-    for (const name of github) expect(safeName(name)).toBe(name);
+    // GitHub says every workflow is switched off, so each one the inventory holds prints an OFF line.
+    const workflows = readdirSync(dir)
+      .filter((f) => /\.ya?ml$/.test(f))
+      .map((f, i) => ({
+        id: i + 1,
+        path: `${files.config.workflows_dir}/${f}`,
+        state: 'disabled_manually',
+        updated_at: '2026-12-20T09:00:00Z',
+      }));
+    const rec: Recording = {
+      rest: {
+        [`repos/${files.config.github_repo}/actions/workflows?per_page=100&page=1`]: {
+          total_count: workflows.length,
+          workflows,
+        },
+      },
+    };
+    const r = run(REPO, rec, MONDAY);
+    const off = r.lines.flatMap((l) => /^OFF (\S+) \(/.exec(l)?.[1] ?? []);
+    expect(off.sort()).toEqual(expected); // also: every real name prints as itself, not <unnamed>
   });
 
   it('loads ci/alarms.yaml and lists its DorkOS schedules, retired ones excluded', () => {

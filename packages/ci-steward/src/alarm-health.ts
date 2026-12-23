@@ -14,10 +14,15 @@
  * cannot read counts every alarm in it as unknown, which is a finding too: it
  * never prints an all-clear it cannot back.
  */
-import type { Gh } from './gh.ts';
+import { readFileSync } from 'node:fs';
+import type { Io } from './cli.ts';
+import type { Deps } from './commands.ts';
+import { formatFindings } from './finding.ts';
+import { createGh, type Gh } from './gh.ts';
 import { nextFire, parseCron, type Cron } from './cron.ts';
-import { ALARM_NAME_RE, type Alarms, type ScheduleRow } from './schemas.ts';
-import type { WorkflowModel } from './workflows.ts';
+import { loadHandFiles } from './load.ts';
+import { ALARM_NAME_RE, SchedulesExportSchema, type Alarms, type ScheduleRow } from './schemas.ts';
+import { loadWorkflows, type WorkflowModel } from './workflows.ts';
 
 const HOUR = 3_600_000;
 /**
@@ -29,7 +34,7 @@ const HOUR = 3_600_000;
 const SLACK_MS = { github: 12 * HOUR, dorkos: 6 * HOUR } as const;
 
 /** One alarm the inventory found. */
-export interface AlarmEntry {
+interface AlarmEntry {
   name: string;
   owner: string;
   source: 'github' | 'dorkos';
@@ -40,11 +45,11 @@ export interface AlarmEntry {
 }
 
 /** What the DorkOS half has to go on. */
-export type SchedulesInput =
+type SchedulesInput =
   { kind: 'none' } | { kind: 'unreadable' } | { kind: 'ok'; schedules: readonly ScheduleRow[] };
 
 /** The command's result. */
-export interface AlarmHealthResult {
+interface AlarmHealthResult {
   lines: string[];
   off: number;
   pending: number;
@@ -54,12 +59,12 @@ export interface AlarmHealthResult {
 }
 
 /** A name or owner safe to print in the digest; anything else is `<unnamed>`. */
-export function safeName(s: string | undefined): string {
+function safeName(s: string | undefined): string {
   return s !== undefined && ALARM_NAME_RE.test(s) ? s : '<unnamed>';
 }
 
 /** `3d 4h`, `5h`, `40m`. */
-export function humanAge(ms: number): string {
+function humanAge(ms: number): string {
   const minutes = Math.max(0, Math.floor(ms / 60_000));
   const d = Math.floor(minutes / 1440);
   const h = Math.floor((minutes % 1440) / 60);
@@ -74,7 +79,7 @@ export function humanAge(ms: number): string {
  * @param workflows - The loaded workflows.
  * @param alarms - `ci/alarms.yaml`, when the config names one.
  */
-export function alarmInventory(
+function alarmInventory(
   workflows: readonly WorkflowModel[],
   alarms: Alarms | undefined
 ): AlarmEntry[] {
@@ -173,7 +178,7 @@ function listWorkflows(gh: Gh, repo: string): GhWorkflow[] {
  * @param opts - The workflows, `ci/alarms.yaml`, the repo, a GitHub client
  *   factory, the DorkOS export and the clock.
  */
-export function alarmHealth(opts: {
+function alarmHealth(opts: {
   workflows: readonly WorkflowModel[];
   alarms: Alarms | undefined;
   repo: string;
@@ -309,4 +314,51 @@ export function alarmHealth(opts: {
       `alarm-health: ${result.off} off, ${result.pending} pending, ${result.stale} stale, ${result.unknown} unknown of ${result.total} alarms`,
     ],
   };
+}
+
+function readSchedules(file: string | undefined, io: Io): SchedulesInput {
+  if (file === undefined) return { kind: 'none' };
+  try {
+    const parsed = SchedulesExportSchema.safeParse(JSON.parse(readFileSync(file, 'utf8')));
+    if (parsed.success) return { kind: 'ok', schedules: parsed.data.schedules };
+    io.err(`alarm-health: ${file} is not a tasks_list export\n`);
+  } catch (e) {
+    io.err(`alarm-health: ${file}: ${e instanceof Error ? e.message : String(e)}\n`);
+  }
+  return { kind: 'unreadable' };
+}
+
+/**
+ * The `alarm-health` command: exit 0 when every alarm is healthy, 1 when any
+ * is off, pending, stale or unknown, the way `cli.ts` reports findings.
+ *
+ * @param root - Repo root.
+ * @param io - Where the report goes.
+ * @param now - The clock.
+ * @param schedules - The `--schedules` export file, if given.
+ * @param deps - GitHub access (tests inject a fake).
+ */
+export function alarmHealthMain(
+  root: string,
+  io: Io,
+  now: Date,
+  schedules: string | undefined,
+  deps: Deps
+): number {
+  const { files, findings } = loadHandFiles(root);
+  if (!files || findings.length) {
+    io.err(formatFindings('alarm-health', findings));
+    return 1;
+  }
+  const r = alarmHealth({
+    workflows: loadWorkflows(root, files.config.workflows_dir, () => undefined),
+    alarms: files.alarms,
+    repo: files.config.github_repo,
+    gh: () => (deps.gh ?? ((budget) => createGh({ budget })))(files.config.collect.api_budget),
+    schedules: readSchedules(schedules, io),
+    now,
+    warn: io.err,
+  });
+  io.out(r.lines.join('\n') + '\n');
+  return r.off + r.pending + r.stale + r.unknown > 0 ? 1 : 0;
 }

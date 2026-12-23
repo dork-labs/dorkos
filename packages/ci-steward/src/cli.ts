@@ -15,17 +15,10 @@
  * Exit codes: 0 clean, 1 findings, 2 bad usage or an internal error.
  */
 import { execFileSync } from 'node:child_process';
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { alarmHealth, type SchedulesInput } from './alarm-health.ts';
+import { alarmHealthMain } from './alarm-health.ts';
 import { runCensus, discoverGates } from './census.ts';
 import { createGh } from './gh.ts';
 import { checkLiveWorkflows } from './required-workflows.ts';
@@ -53,7 +46,6 @@ import { quarantine } from './cli-quarantine.ts';
 import { knownFailuresMain } from './known-failures-cli.ts';
 import { tokenGit } from './data-branch.ts';
 import { CONFIG_PATH, loadHandFiles } from './load.ts';
-import { SchedulesExportSchema } from './schemas.ts';
 import { isDay } from './time.ts';
 import { loadWorkflows } from './workflows.ts';
 
@@ -194,40 +186,6 @@ function gitShow(root: string, rev: string, rel: string): string | null {
   } catch {
     return null;
   }
-}
-
-function readSchedules(file: string | undefined, io: Io): SchedulesInput {
-  if (file === undefined) return { kind: 'none' };
-  try {
-    const parsed = SchedulesExportSchema.safeParse(JSON.parse(readFileSync(file, 'utf8')));
-    if (parsed.success) return { kind: 'ok', schedules: parsed.data.schedules };
-    io.err(`alarm-health: ${file} is not a tasks_list export\n`);
-  } catch (e) {
-    io.err(`alarm-health: ${file}: ${e instanceof Error ? e.message : String(e)}\n`);
-  }
-  return { kind: 'unreadable' };
-}
-
-function alarmHealthCmd(
-  root: string,
-  io: Io,
-  now: Date,
-  schedules: string | undefined,
-  deps: Deps
-): number {
-  const { files, findings } = loadHandFiles(root);
-  if (!files || findings.length) return report(io, 'alarm-health', findings);
-  const r = alarmHealth({
-    workflows: loadWorkflows(root, files.config.workflows_dir, () => undefined),
-    alarms: files.alarms,
-    repo: files.config.github_repo,
-    gh: () => (deps.gh ?? ((budget) => createGh({ budget })))(files.config.collect.api_budget),
-    schedules: readSchedules(schedules, io),
-    now,
-    warn: io.err,
-  });
-  io.out(r.lines.join('\n') + '\n');
-  return r.off + r.pending + r.stale + r.unknown > 0 ? 1 : 0;
 }
 
 function report(io: Io, tool: string, findings: Finding[]): number {
@@ -523,7 +481,7 @@ export function main(
     case 'ledger-new':
       return ledgerNew(root, io, now, values);
     case 'alarm-health':
-      return alarmHealthCmd(root, io, now, values.schedules, deps);
+      return alarmHealthMain(root, io, now, values.schedules, deps);
     case 'collect':
     case 'verdicts':
     case 'triage':
