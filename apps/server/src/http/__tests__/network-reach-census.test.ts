@@ -48,7 +48,7 @@ type Reach = 'list' | 'refused' | 'observe' | 'handler-rules';
 interface Row {
   readonly reach: Reach;
   readonly rules?: readonly (NetworkHandlerRule | 'none')[];
-  readonly bar?: 'person' | 'account-decision';
+  readonly bar?: 'person' | 'account-decision' | 'account-owner';
   readonly movesWith?: string;
   readonly reason: string;
 }
@@ -57,8 +57,8 @@ const rows = Object.entries(baseline.routes as Record<string, Row>);
 /** The `handler-rules` rows whose hand route ran only the owner bar, pinned by key (DOR-4978). */
 const OWNER_BAR_ROWS: ReadonlySet<string> = new Set([
   'POST /api/onboarding/welcome',
-  // The DorkOS account's owner writes that take no hold: each row says it runs "behind its
-  // owner bar, as the hand route ran it", `refuseUnlessAccountOwner` (`routes/cloud-owner-bar.ts`).
+  // The DorkOS account's owner writes that take no hold: their rows name the `account-owner` bar,
+  // `refuseUnlessAccountOwner`, as the hand routes ran it (`routes/cloud-owner-bar.ts`; Security).
   'DELETE /api/cloud/link-flows/current',
   'POST /api/cloud/account-link/checks',
   'DELETE /api/cloud/seats/:seatId/assignment',
@@ -66,6 +66,17 @@ const OWNER_BAR_ROWS: ReadonlySet<string> = new Set([
   'POST /api/cloud/credits/notices/dismiss',
   'POST /api/cloud/communities/moves/:moveId/cancel',
 ]);
+
+/**
+ * Whether a mounted route's shape (`routeKey`, parameter names erased) is one of
+ * {@link OWNER_BAR_ROWS}: a parameterised row matches its own route whatever the parameter is
+ * called, and never a sibling route of another shape.
+ *
+ * @param shape - The route's shape, as {@link routeKey} gives it.
+ */
+function isOwnerBarShape(shape: string): boolean {
+  return [...OWNER_BAR_ROWS].some((key) => routeKey(...splitEntry(key)) === shape);
+}
 const pending = new Set(pendingFile.routes);
 /**
  * The rows held by hand: until a ruled ticket lands, or for good (DOR-4978: cookies, the
@@ -244,7 +255,7 @@ describe('a moved route keeps its network reach', () => {
       expect(capability.confirmFirst?.bar, 'front-door hold').not.toBe('front-door');
     }
     // Security t2d term 4: a bar keeps its route's reach only where the row says so. The row's
-    // `bar` names only the two bars Security signed it with; the welcome's row says in its reason
+    // `bar` names only the bars Security signed it with; the welcome's row says in its reason
     // that it keeps the owner bar, which is now the declared `account-owner` bar (DOR-4978).
     const bar = capability.surfaces.http?.callerBar;
     const ownerBarRow = OWNER_BAR_ROWS.has(entry) && bar === 'account-owner';
@@ -333,8 +344,7 @@ describe('network modes', () => {
       .filter((capability) => {
         const row = capability.surfaces.http ? rowOf.get(shapeOf(capability)) : undefined;
         const bar = capability.surfaces.http?.callerBar;
-        const ownerBarShapes = [...OWNER_BAR_ROWS].map((key) => routeKey(...splitEntry(key)));
-        const ownerBarRow = ownerBarShapes.includes(shapeOf(capability)) && bar === 'account-owner';
+        const ownerBarRow = isOwnerBarShape(shapeOf(capability)) && bar === 'account-owner';
         return row?.reach !== 'handler-rules' || (bar !== row.bar && !ownerBarRow);
       });
     expect(strays.map((capability) => capability.id)).toEqual([]);
@@ -345,6 +355,29 @@ describe('network modes', () => {
 function splitEntry(entry: string): [string, string] {
   return entry.split(' ') as [string, string];
 }
+
+describe('the owner-bar rows match by shape', () => {
+  it('matches a parameterised row to its own route, and never a sibling of another shape', () => {
+    const own = routeKey('DELETE', honoPath('/api/cloud/seats/{seatId}/assignment'));
+    expect(isOwnerBarShape(own)).toBe(true);
+    // The same route with its parameter named otherwise is still that route.
+    expect(isOwnerBarShape(routeKey('DELETE', '/api/cloud/seats/:id/assignment'))).toBe(true);
+    // Siblings under the same parameter, by another method or another path, are not.
+    expect(isOwnerBarShape(routeKey('POST', '/api/cloud/seats/:seatId/assign'))).toBe(false);
+    expect(isOwnerBarShape(routeKey('DELETE', '/api/cloud/seats/:seatId'))).toBe(false);
+    expect(isOwnerBarShape(routeKey('POST', '/api/cloud/seats/:seatId/assignment'))).toBe(false);
+    expect(isOwnerBarShape(routeKey('GET', '/api/cloud/communities/moves/:moveId'))).toBe(false);
+  });
+
+  it('matches no baseline row beyond the ones it names', () => {
+    const extra = rows
+      .map(([entry]) => entry)
+      .filter(
+        (entry) => !OWNER_BAR_ROWS.has(entry) && isOwnerBarShape(routeKey(...splitEntry(entry)))
+      );
+    expect(extra).toEqual([]);
+  });
+});
 
 describe('a proof resolves to a runnable test', () => {
   const title = 'refuses a raise from the network on the REST path';

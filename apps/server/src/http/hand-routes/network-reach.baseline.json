@@ -71,7 +71,7 @@
     "POST /api/cloud/account-link/checks": {
       "reach": "handler-rules",
       "rules": ["none"],
-      "bar": "account-decision",
+      "bar": "account-owner",
       "reason": "The account, behind its owner bar, as the hand route ran it."
     },
     "POST /api/cloud/account/deletion": {
@@ -105,25 +105,25 @@
     "POST /api/cloud/communities/moves/:moveId/cancel": {
       "reach": "handler-rules",
       "rules": ["none"],
-      "bar": "account-decision",
+      "bar": "account-owner",
       "reason": "The account, behind its owner bar, as the hand route ran it."
     },
     "POST /api/cloud/credits/notices/dismiss": {
       "reach": "handler-rules",
       "rules": ["none"],
-      "bar": "account-decision",
+      "bar": "account-owner",
       "reason": "The account, behind its owner bar, as the hand route ran it."
     },
     "POST /api/cloud/credits/undo-filled": {
       "reach": "handler-rules",
       "rules": ["none"],
-      "bar": "account-decision",
+      "bar": "account-owner",
       "reason": "The account, behind its owner bar, as the hand route ran it."
     },
     "DELETE /api/cloud/link-flows/current": {
       "reach": "handler-rules",
       "rules": ["none"],
-      "bar": "account-decision",
+      "bar": "account-owner",
       "reason": "The account, behind its owner bar, as the hand route ran it."
     },
     "POST /api/cloud/seats/:seatId/assign": {
@@ -133,7 +133,7 @@
     "DELETE /api/cloud/seats/:seatId/assignment": {
       "reach": "handler-rules",
       "rules": ["none"],
-      "bar": "account-decision",
+      "bar": "account-owner",
       "reason": "The account, behind its owner bar, as the hand route ran it."
     },
     "PUT /api/config/agents/defaultAgent": {
