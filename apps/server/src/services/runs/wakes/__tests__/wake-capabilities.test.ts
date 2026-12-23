@@ -162,6 +162,28 @@ describe('wakes.cancel', () => {
   });
 });
 
+describe('the wakes.cancel card', () => {
+  /** The name the Ask card would show for this call. */
+  function cardFor(registrationId: string, context: CapabilityInvocationContext) {
+    const capability = wakesDomain.capabilities.find((cap) => cap.id === 'wakes.cancel')!;
+    const deps: CapabilityDeps = { logger: noopLogger, wakeReads: () => reads };
+    return capability.describeApprovalSubject!(deps, { registrationId }, context);
+  }
+
+  it('names the watch by its label, with its id, for the chat that owns it and for a person', async () => {
+    const mine = watch(MINE);
+    const named = { label: 'PR #123 in acme/site', id: mine.id };
+    expect(await cardFor(mine.id, agentIn(MINE))).toEqual(named);
+    expect(await cardFor(mine.id, {})).toEqual(named);
+  });
+
+  it('names nothing for an agent asking about another chat’s watch, or one that does not exist', async () => {
+    const other = watch(OTHER);
+    expect(await cardFor(other.id, agentIn(MINE))).toBeUndefined();
+    expect(await cardFor('no-such', agentIn(MINE))).toBeUndefined();
+  });
+});
+
 describe('the chat view and the announcer', () => {
   it('announces each changed chat once per tick, after the write', async () => {
     const mine = watch(MINE);

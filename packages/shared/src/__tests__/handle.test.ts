@@ -31,7 +31,7 @@ const LEGAL = [
   '144x.co',
   '144mono',
   'next_starter',
-  'doriancollier.com',
+  'ikechiokafor.com',
   'a'.repeat(HANDLE_MAX_LENGTH),
 ];
 
@@ -111,7 +111,7 @@ describe('deriveHandle', () => {
     ['LifeOS', 'lifeos'],
     ['144mono', '144mono'],
     ['144x.co', '144x.co'],
-    ['doriancollier.com', 'doriancollier.com'],
+    ['ikechiokafor.com', 'ikechiokafor.com'],
     ['next_starter', 'next_starter'],
     ['temp-assetops-aced-iframe', 'temp-assetops-aced-iframe'],
   ])('preserves the address %s already answers to', (name, expected) => {
@@ -160,7 +160,7 @@ describe('deriveHandle', () => {
       'LifeOS',
       '144mono',
       '144x.co',
-      'doriancollier.com',
+      'ikechiokafor.com',
       'next_starter',
       'Art Blocks Analytics',
       'Bella Codebase',
@@ -184,8 +184,8 @@ describe('deriveQualifiedHandle', () => {
 
   it('can never produce a bare name, which is the whole point', () => {
     // The squat this closes: one message from somebody calling themselves
-    // `Dorian` used to be enough to hold `@dorian` forever.
-    for (const name of ['Dorian', 'ana', 'dorkos', 'everyone']) {
+    // `Ikechi` used to be enough to hold `@ikechi` forever.
+    for (const name of ['Ikechi', 'ana', 'dorkos', 'everyone']) {
       const derived = deriveQualifiedHandle(name, 'telegram', none)!;
       expect(derived).not.toBe(name.toLowerCase());
       expect(derived.endsWith('.telegram')).toBe(true);

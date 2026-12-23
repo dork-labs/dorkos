@@ -27,8 +27,8 @@ export const meta = {
   ],
 };
 
-const CHARTER = '/Users/doriancollier/Keep/dork-os/dorkos/plans/ui-ux-audit-202609/00-charter.md';
-const RAW_DIR = '/Users/doriancollier/Keep/dork-os/dorkos/plans/ui-ux-audit-202609/raw';
+const CHARTER = '/path/to/dorkos/plans/ui-ux-audit-202609/00-charter.md';
+const RAW_DIR = '/path/to/dorkos/plans/ui-ux-audit-202609/raw';
 
 const FINDINGS_SCHEMA = {
   type: 'object',
@@ -147,7 +147,7 @@ const LENSES = [
 phase('Audit');
 const auditorPrompt = (l) => `You are one auditor in a twelve-lens UI/UX audit of the DorkOS client.
 
-Repo root: /Users/doriancollier/Keep/dork-os/dorkos. Work read-only on the main checkout — you must NOT modify any source file.
+Repo root: /path/to/dorkos. Work read-only on the main checkout — you must NOT modify any source file.
 
 First read your charter: ${CHARTER} (the whole file, including the ground-truth doc list — read those docs too). Your lens is "${l.title}".
 
@@ -182,7 +182,7 @@ log(`${done.length}/12 auditors reported; synthesizing`);
 
 phase('Synthesize');
 const synthesis = await agent(
-  `You are the synthesizer for a twelve-lens UI/UX audit of the DorkOS client (repo /Users/doriancollier/Keep/dork-os/dorkos).
+  `You are the synthesizer for a twelve-lens UI/UX audit of the DorkOS client (repo /path/to/dorkos).
 
 Read the charter at ${CHARTER}, then read EVERY raw findings file in ${RAW_DIR}/ (up to 12 markdown files).
 
@@ -190,7 +190,7 @@ Your job:
 1. Dedup: the same underlying issue reported by multiple lenses becomes ONE finding (keep the best evidence, note the lenses that saw it).
 2. Sanity-check: drop findings that violate charter rules (no file:line citation, relitigates an ADR, anti-Calm-Tech recommendation). Spot-verify at least 15 findings by opening the cited files; drop any whose citation does not hold.
 3. Group the surviving findings into coherent WORK BATCHES — each batch is one future PR-sized chunk (or one spec for L items): same slice/theme, 3-15 findings each. Name each batch, give it a priority (from its worst finding), and list its finding titles with files.
-4. Write the master report to /Users/doriancollier/Keep/dork-os/dorkos/plans/ui-ux-audit-202609/01-findings.md with: executive summary (10 sentences max, plain language), stats table (findings by lens x severity), then the batches in priority order, each finding with severity/effort/files/evidence/recommendation. This report must stand alone — a reader who never sees the raw files gets everything.
+4. Write the master report to /path/to/dorkos/plans/ui-ux-audit-202609/01-findings.md with: executive summary (10 sentences max, plain language), stats table (findings by lens x severity), then the batches in priority order, each finding with severity/effort/files/evidence/recommendation. This report must stand alone — a reader who never sees the raw files gets everything.
 
 Do NOT modify any source file. Return: total findings before/after dedup, number of batches, and the batch list (name, priority, finding count, effort mix, one-line scope).`,
   {

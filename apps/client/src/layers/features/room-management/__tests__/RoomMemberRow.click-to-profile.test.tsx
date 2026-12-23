@@ -94,7 +94,7 @@ const READER: RoomRosterEntry = {
   joinedAt: '2026-07-26T10:00:00.000Z',
   joinedSeq: 0,
   lastReadSeq: 0,
-  author: { id: READER_AUTHOR_ID, kind: 'human', displayName: 'Dorian', handle: 'dorian' },
+  author: { id: READER_AUTHOR_ID, kind: 'human', displayName: 'Ikechi', handle: 'ikechi' },
   origin: 'local',
 };
 

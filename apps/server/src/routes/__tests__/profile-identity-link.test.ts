@@ -32,7 +32,7 @@ const PHONE = {
   platformType: 'telegram',
   instanceId: 'tg-main',
   platformUserId: '900900',
-  displayName: 'Dorian',
+  displayName: 'Ikechi',
 } as const;
 
 describe('the operator claiming a platform identity', () => {
@@ -74,7 +74,9 @@ describe('the operator claiming a platform identity', () => {
 
   beforeEach(() => {
     db = createTestDb();
-    db.insert(user).values({ id: OWNER_USER_ID, name: 'Dorian', email: 'dorian@dorkos.ai' }).run();
+    db.insert(user)
+      .values({ id: OWNER_USER_ID, name: 'Ikechi', email: 'ikechi@example.com' })
+      .run();
     registry = new AuthorRegistry(db);
     ownerAuthor = registry.bindOwner(OWNER_USER_ID);
     phoneAuthor = registry.resolveExternal(PHONE);

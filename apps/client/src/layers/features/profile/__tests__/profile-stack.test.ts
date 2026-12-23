@@ -37,11 +37,11 @@ describe('reading a page id off a link', () => {
 });
 
 describe('pushing and popping', () => {
-  const root = profileStack('person-dorian');
+  const root = profileStack('person-ikechi');
 
   it('starts on a profile with nothing on top of it', () => {
     expect(currentPage(root)).toBeNull();
-    expect(stackMemberId(root)).toBe('person-dorian');
+    expect(stackMemberId(root)).toBe('person-ikechi');
   });
 
   it('shows the page that was pushed', () => {

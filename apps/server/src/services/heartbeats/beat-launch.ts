@@ -15,13 +15,16 @@
  * **Where the words wait.** With the beat, in this process: a restart before
  * the turn starts cancels its run (`start_lost`), and the next boot fails the
  * open beat as interrupted (`beat-runner.ts`), which moved nothing it gathered.
+ * A beat whose prompt carries a kept watch fire has its prompt built again by
+ * the port once its slot is taken (`contentAtStart`, a word source that
+ * builds), so a watch stopped while it waited never reaches the turn (O13).
  *
  * @module services/heartbeats/beat-launch
  */
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
-import type { RunStatus } from '@dorkos/shared/turn-port';
+import type { RunStatus, StartTurnInput } from '@dorkos/shared/turn-port';
 import { runAgentForDisplay } from '@dorkos/shared/run-schemas';
-import type { SpaceTurnPort, TurnRun } from '../runs/index.js';
+import type { SpaceTurnPort, TurnRun, WordSource } from '../runs/index.js';
 import { runtimeRegistry } from '../core/runtime-registry.js';
 import { resolveSessionCwd } from '../workspace/resolve-session-cwd.js';
 
@@ -47,6 +50,12 @@ export interface BeatLaunchRequest {
   runtime: string;
   /** The beat prompt. */
   content: string;
+  /**
+   * The beat prompt built again once the turn's launch slot is taken, when
+   * what it carries can go stale while it waits (a watch a person stopped,
+   * O13). Absent, {@link content} is what the turn reads.
+   */
+  contentAtStart?: () => string;
   /**
    * The account a NEW beat chat starts on, when its own is out of usage
    * (`beat-accounts.ts`). Honoured only by the send that creates the chat.
@@ -121,6 +130,41 @@ function settledAs(run: TurnRun): [outcome: 'ok' | 'failed', refusal?: string] {
   return run.ending === 'completed' || run.ending === 'stopped' ? ['ok'] : ['failed'];
 }
 
+/** The source kind of a beat run whose prompt is built when its slot is taken. */
+const BEAT_PROMPT_SOURCE = 'beat-prompt';
+
+/** Such runs' starts and prompt builders, by run id, in this process only, as a beat's words are. */
+const builtAtStart = new Map<string, { input: StartTurnInput; content: () => string }>();
+
+/**
+ * The word source of a beat whose prompt is built at hand-over: `start_turn`
+ * calls `build` after admission's `go`, with the slot taken (T10b), so the
+ * prompt reads the run record as the turn starts. A restart leaves nothing
+ * here, and the run is cancelled `start_lost`, as any beat's would be.
+ */
+const beatPromptSource: WordSource = {
+  read: (id) => builtAtStart.get(id)?.input.content,
+  build: async (id, run) => {
+    const held = builtAtStart.get(id);
+    if (!held) return { kind: 'nothing', why: 'start_lost' };
+    return {
+      kind: 'turn',
+      input: { ...held.input, sessionId: run.sessionId, content: held.content() },
+    };
+  },
+  forget: (id) => builtAtStart.delete(id),
+};
+
+/** The space faces the beat prompt source is registered on. */
+const registeredOn = new WeakSet<SpaceTurnPort>();
+
+/** Register the beat prompt source on a space face, once. */
+function registerBeatPromptSource(door: SpaceTurnPort): void {
+  if (registeredOn.has(door)) return;
+  registeredOn.add(door);
+  door.registerSource(BEAT_PROMPT_SOURCE, beatPromptSource);
+}
+
 /**
  * Start a beat's turn through the space face and follow its run: resolve when
  * the turn begins or never will, and settle when it ends.
@@ -130,29 +174,41 @@ function launchOnPort(
   request: BeatLaunchRequest
 ): Promise<BeatLaunchResult> {
   if (!door) return Promise.resolve({ status: 'refused', message: 'DorkOS is still starting.' });
+  const input: StartTurnInput = {
+    sessionId: request.sessionId,
+    agentId: request.agentId,
+    content: request.content,
+    origin: { kind: 'heartbeat' },
+    ...(request.startKey ? { startKey: request.startKey } : {}),
+    tier: 'owner',
+    runtime: request.runtime,
+    unattended: true,
+    ...(request.account !== undefined ? { accountHint: request.account } : {}),
+    ...(request.permissionCeiling !== undefined
+      ? { permissionCeiling: request.permissionCeiling }
+      : {}),
+    ...(request.carriedMarks?.outsider === true
+      ? { carriedMarks: { outsider: true as const } }
+      : {}),
+  };
+  const atStart = request.contentAtStart;
+  if (atStart) {
+    registerBeatPromptSource(door);
+    builtAtStart.set(request.messageId, { input, content: atStart });
+  }
   let runId: string;
   try {
+    // The origin is named at the call, where the call-site census reads it.
     ({ runId } = door.start(
       {
-        sessionId: request.sessionId,
-        agentId: request.agentId,
-        content: request.content,
+        ...input,
         origin: { kind: 'heartbeat' },
-        ...(request.startKey ? { startKey: request.startKey } : {}),
-        tier: 'owner',
-        runtime: request.runtime,
-        unattended: true,
-        ...(request.account !== undefined ? { accountHint: request.account } : {}),
-        ...(request.permissionCeiling !== undefined
-          ? { permissionCeiling: request.permissionCeiling }
-          : {}),
-        ...(request.carriedMarks?.outsider === true
-          ? { carriedMarks: { outsider: true as const } }
-          : {}),
+        ...(atStart ? { sourceRef: `${BEAT_PROMPT_SOURCE}:${request.messageId}` } : {}),
       },
       { runId: request.messageId }
     ));
   } catch (err) {
+    builtAtStart.delete(request.messageId);
     // Refused at the door, before anything was saved (`TurnStartRefusedError`).
     if (err instanceof Error && err.name === 'TurnStartRefusedError') {
       return Promise.resolve({ status: 'refused', message: err.message });
@@ -173,6 +229,7 @@ function launchOnPort(
       }
       if (!OVER.has(run.status)) return;
       over = true;
+      builtAtStart.delete(runId);
       unwatch();
       request.signal?.removeEventListener('abort', takeBack);
       if (!begun) resolve({ status: 'refused', message: notStartedLine(run) });
@@ -193,6 +250,9 @@ function launchOnPort(
  * @param port - The turn port's space face, read per launch; `undefined` before startup wired it.
  */
 export function createBeatTurnLauncher(port: () => SpaceTurnPort | undefined): BeatTurnLauncher {
+  // Registered now when it can be, so a run a restart left waiting is cancelled at once.
+  const now = port();
+  if (now) registerBeatPromptSource(now);
   return {
     launch: (request) => launchOnPort(port(), request),
     // Both read the run record (spec `turns-survive-restarts` §3.4.1).

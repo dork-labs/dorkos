@@ -45,7 +45,7 @@ import { readActivityActor } from '../services/record/activity/activity-actor.js
 import type { SyncFromDiskResult } from '@dorkos/mesh';
 import { trustedCaller } from '../services/core/capabilities/index.js';
 import { clearsTheAgentBar, readCallerAuthority } from '../lib/caller-authority.js';
-import { turnReadOutsideWords } from '../services/core/operator/outside-words/outside-words-turn.js';
+import { turnIsClean } from '../services/core/operator/outside-words/outside-words-turn.js';
 import { pinPersonCreatedAgent } from '../services/runtimes/claude-code/folder-settings/folder-config-consent.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
@@ -356,7 +356,7 @@ export function createAgentsRoutes(deps: AgentsRouterDeps = {}): Hono<ApiEnv> {
         !byPerson &&
         agent !== undefined &&
         agent.inactive === undefined &&
-        !turnReadOutsideWords({ agentPath: agent.agentPath });
+        turnIsClean({ agentPath: agent.agentPath });
       const result = await createAgentWorkspace(options, meshCore, {
         ...(templateGate ? { templateGate } : {}),
         ...(byPerson ? { madeByPerson: true as const } : {}),

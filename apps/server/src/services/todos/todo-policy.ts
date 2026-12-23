@@ -3,7 +3,7 @@
  * Must 6). Enforced from the stored row, on the server, never from what a caller sends.
  *
  * "The person" always means a PROVEN person (`personProof`). On an install with no owner account,
- * the person at this computer is proven with no sign-in (`ownerlessPersonHere`, Dorian 2026-12-15).
+ * the person at this computer is proven with no sign-in (`ownerlessPersonHere`, the owner 2026-12-15).
  * Any other request that only passed this computer's open gate may make a to-do, at the stranger
  * bound. With no owner account it may do one more thing: finish, reopen, note or reorder a to-do
  * assigned to the person, which never starts an agent turn (Security, #3460). With an owner

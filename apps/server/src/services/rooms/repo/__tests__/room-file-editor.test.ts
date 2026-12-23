@@ -161,7 +161,7 @@ describe('RoomFileEditor', () => {
       .run();
 
     caps = { ...ROOM_REPO_CAP_DEFAULTS };
-    operatorName = 'Dorian';
+    operatorName = 'Ikechi';
     queueWaitMs = 5000;
     writeRefusal = null;
     mutex = new RoomRepoMutex();
@@ -180,7 +180,7 @@ describe('RoomFileEditor', () => {
     });
     await put('ROOM.md', '# Release train\n');
     await put('docs/plan.md', '# Plan\n');
-    await commit('Start this room’s files', 'Dorian');
+    await commit('Start this room’s files', 'Ikechi');
 
     const files = new RoomFilesService({
       store,
@@ -228,12 +228,12 @@ describe('RoomFileEditor', () => {
       // One commit, not two, and authored as the person — the whole of "the
       // server commits as the user".
       expect(await git(['log', '--format=%an <%ae>%n%s', '-n', '1'])).toBe(
-        'Dorian <operator@dorkos.local>\nEdit ROOM.md'
+        'Ikechi <operator@dorkos.local>\nEdit ROOM.md'
       );
       expect(await git(['rev-list', '--count', `${before}..HEAD`])).toBe('1');
       // Nothing left behind: a dirty tree stops every merge in the room.
       expect(await git(['status', '--porcelain=v1'])).toBe('');
-      expect(result.lastCommit).toMatchObject({ author: 'Dorian', subject: 'Edit ROOM.md' });
+      expect(result.lastCommit).toMatchObject({ author: 'Ikechi', subject: 'Edit ROOM.md' });
     });
 
     it('creates a file the room did not have, in a folder it does', async () => {

@@ -95,6 +95,27 @@ export function markedTurnCardArea(
 }
 
 /**
+ * Whether a marked turn's call of an action with an area of its own asks a person: a held action
+ * always, below Full; one held by its arguments (`registerMarkedHoldByInput`), such as a merge
+ * into a room with a guest in it, below Full and, when it reaches outside the team, at Full too,
+ * as an action with no area does.
+ *
+ * @param actionId - The action's id.
+ * @param call - The call's arguments and caller, for a hold registered by input.
+ * @param turn - Whether the turn is marked below Full, and whether it is marked at Full with a
+ *   call that is not known to stay inside the team.
+ */
+export function markedTurnAsksInArea(
+  actionId: string,
+  call: Parameters<typeof markedHoldByInput>[1],
+  turn: { strangerTurn: boolean; outwardAtFull: boolean }
+): boolean {
+  if (turn.strangerTurn && HELD_IN_A_MARKED_TURN.has(actionId)) return true;
+  if (!turn.strangerTurn && !turn.outwardAtFull) return false;
+  return markedHoldByInput(actionId, call) !== undefined;
+}
+
+/**
  * The chat and agent a turn-bound runtime principal names, as the spread the permission resolver
  * takes, so a call that arrives with the principal alone (the connector loopback) is read as the
  * turn it belongs to. Empty for any other caller.

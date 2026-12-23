@@ -77,7 +77,7 @@ describe('the beat prompt', () => {
   const change: Change = {
     gatherer: 'addressed',
     key: 'room-entry:e1',
-    summary: 'Dorian wrote to you directly (room r1).',
+    summary: 'Ikechi wrote to you directly (room r1).',
     at: '2026-10-12T13:55:00Z',
     signal: 'unanswered',
   };
@@ -96,7 +96,7 @@ describe('the beat prompt', () => {
   it('opens as a heartbeat, carries the changes with their keys, and ends with end_beat', () => {
     const text = prompt();
     expect(text.startsWith('This is a heartbeat, not a message from a person.')).toBe(true);
-    expect(text).toContain('Dorian wrote to you directly (room r1). [room-entry:e1]');
+    expect(text).toContain('Ikechi wrote to you directly (room r1). [room-entry:e1]');
     expect(text).toContain(URGENT_DEFINITION);
     expect(text.trimEnd().split('\n').at(-1)).toMatch(/end_beat/);
   });
@@ -152,7 +152,7 @@ describe('whether a room post reaches a person', () => {
     const at = '2026-10-01T00:00:00Z';
     db.insert(rooms)
       .values([
-        { id: 'r-dm', kind: 'dm', title: 'Dorian', createdAt: at, lastActivityAt: at },
+        { id: 'r-dm', kind: 'dm', title: 'Ikechi', createdAt: at, lastActivityAt: at },
         { id: 'r-eng', kind: 'channel', title: 'eng', createdAt: at, lastActivityAt: at },
       ] as never)
       .run();
@@ -162,8 +162,8 @@ describe('whether a room post reaches a person', () => {
           id: 'h1',
           kind: 'human',
           naturalKey: 'owner:1',
-          displayName: 'Dorian',
-          handle: 'dorian',
+          displayName: 'Ikechi',
+          handle: 'ikechi',
           createdAt: at,
         },
         {
@@ -179,7 +179,7 @@ describe('whether a room post reaches a person', () => {
     expect(roomReachesPerson(db, 'r-dm', 'Build is green.')).toBe(true);
     expect(roomReachesPerson(db, 'r-eng', 'Build is green.')).toBe(false);
     expect(roomReachesPerson(db, 'r-eng', '@otto the build is green.')).toBe(false);
-    expect(roomReachesPerson(db, 'r-eng', 'Build is green, @dorian.')).toBe(true);
+    expect(roomReachesPerson(db, 'r-eng', 'Build is green, @ikechi.')).toBe(true);
   });
 });
 

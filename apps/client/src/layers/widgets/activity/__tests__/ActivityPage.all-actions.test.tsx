@@ -59,13 +59,13 @@ const AUDIT_EVENT = {
   id: 'aud-7',
   at: new Date().toISOString(),
   spaceId: null,
-  actor: { accountId: 'person-1', kind: 'person', name: 'Dorian' },
+  actor: { accountId: 'person-1', kind: 'person', name: 'Ikechi' },
   source: { surface: 'app', sessionId: 'sess-1' },
   action: 'config.changed',
   operation: 'modify',
   target: null,
   outcome: 'ok',
-  summary: 'Dorian changed the default model',
+  summary: 'Ikechi changed the default model',
   visibility: 'space',
   prevHash: '0'.repeat(64),
   hash: '1'.repeat(64),
@@ -127,7 +127,7 @@ describe('ActivityPage — All actions', () => {
 
     await userEvent.click(screen.getByRole('radio', { name: 'All actions' }));
 
-    expect(await screen.findByText('Dorian changed the default model')).toBeInTheDocument();
+    expect(await screen.findByText('Ikechi changed the default model')).toBeInTheDocument();
     expect(screen.queryByText('Scout finished a run')).not.toBeInTheDocument();
     expect(transport.listAuditEvents).toHaveBeenCalledWith(expect.objectContaining({ limit: 50 }));
     expect((router.state.location.search as { view?: string }).view).toBe('all');
@@ -140,7 +140,7 @@ describe('ActivityPage — All actions', () => {
   it('lands on All actions from a link, without fetching the feed', async () => {
     const { transport } = renderPage('/activity?view=all');
 
-    expect(await screen.findByText('Dorian changed the default model')).toBeInTheDocument();
+    expect(await screen.findByText('Ikechi changed the default model')).toBeInTheDocument();
     await waitFor(() => expect(transport.listAuditEvents).toHaveBeenCalled());
     expect(transport.listActivityEvents).not.toHaveBeenCalled();
   });

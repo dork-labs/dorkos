@@ -70,7 +70,7 @@ const ROSTER_ROOMS = [
  * A room the caller in these tests is NOT in, the operator's private DM. It is
  * never in a roster handed to a non-member, as in production.
  */
-const UNSEEN_DM = { roomId: '01JPRIVATEDM', name: 'Dorian and Scout', slug: null };
+const UNSEEN_DM = { roomId: '01JPRIVATEDM', name: 'Ikechi and Scout', slug: null };
 
 /** Tool deps carrying just the two rosters a reference is checked against. */
 function deps(over: Partial<AgentToolDeps> = {}): AgentToolDeps {
@@ -388,10 +388,10 @@ describe('the sidebar-section capabilities', () => {
       const { add, remove } = asNonMember();
 
       const hidden = await call(
-        add({ group: 'Work', items: [{ kind: 'room', name: 'Dorian and Scout' }] })
+        add({ group: 'Work', items: [{ kind: 'room', name: 'Ikechi and Scout' }] })
       );
       const absent = await call(
-        add({ group: 'Work', items: [{ kind: 'room', name: 'Dorian and Scout' }] })
+        add({ group: 'Work', items: [{ kind: 'room', name: 'Ikechi and Scout' }] })
       );
       // Same words for a room that exists-but-is-hidden and one nobody has.
       const invented = await call(
@@ -427,7 +427,7 @@ describe('the sidebar-section capabilities', () => {
       );
 
       const { isError } = await call(
-        widened({ group: 'Work', items: [{ kind: 'room', name: 'Dorian and Scout' }] })
+        widened({ group: 'Work', items: [{ kind: 'room', name: 'Ikechi and Scout' }] })
       );
 
       expect(isError).toBe(false);

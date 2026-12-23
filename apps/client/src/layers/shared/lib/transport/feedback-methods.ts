@@ -47,7 +47,7 @@ export function createFeedbackMethods(baseUrl: string) {
      * directly, so there is no honest-`{ ok }` degrade to construct here.
      */
     async listMyFeedback(): Promise<FeedbackListItem[]> {
-      return (await api.call('feedback.getMine', {})) as FeedbackListItem[];
+      return (await api.call('feedback.list_mine', {})) as FeedbackListItem[];
     },
 
     /**

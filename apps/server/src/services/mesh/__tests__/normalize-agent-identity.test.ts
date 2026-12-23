@@ -33,7 +33,7 @@ describe('resolveAgentIdentity', () => {
     // them registered fine before this module existed and must still, because
     // `mintHandle` derives an agent's `@handle` from `name` FIRST: changing one
     // moves an address somebody already types.
-    it.each(['144mono', '144x.co', 'doriancollier.com', 'next_starter', '日本語', 'проект', '___'])(
+    it.each(['144mono', '144x.co', 'ikechiokafor.com', 'next_starter', '日本語', 'проект', '___'])(
       'leaves %s exactly as it came',
       (name) => {
         expect(ok(resolveAgentIdentity({ name }))).toEqual({ name });

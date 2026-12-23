@@ -41,7 +41,7 @@ import { MOCK_TEAM_ROSTER } from '@/dev/mock-samples';
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 
 const ROOM_ID = 'room-general';
-const OWNER = MOCK_TEAM_ROSTER.find((m) => m.id === 'person-dorian')!;
+const OWNER = MOCK_TEAM_ROSTER.find((m) => m.id === 'person-ikechi')!;
 const WARDEN = MOCK_TEAM_ROSTER.find((m) => m.id === 'agent-warden')!;
 const WARDEN_PATH = WARDEN.agent!.projectPath!;
 const ROSTER: TeamMember[] = [OWNER, WARDEN];
@@ -69,7 +69,7 @@ const ROOM = {
       },
     },
   ],
-  viewerAuthorId: 'author-dorian',
+  viewerAuthorId: 'author-ikechi',
   reactionFrequents: [],
 } as unknown as RoomWithRoster;
 

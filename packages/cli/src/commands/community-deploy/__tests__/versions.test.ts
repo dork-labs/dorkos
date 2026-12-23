@@ -36,10 +36,10 @@ describe('Community provider preflight guidance', () => {
     expect(() =>
       classifyCommunityProviderPreflightFailure('neon', refused, {
         env: { NEON_API_KEY: 'napi_secret_value' },
-        organization: 'org-dorian',
+        organization: 'org-ikechi',
       })
     ).toThrowError(
-      "The Neon key in NEON_API_KEY can't read organization org-dorian. Setup needs a key or sign-in that can create projects in it."
+      "The Neon key in NEON_API_KEY can't read organization org-ikechi. Setup needs a key or sign-in that can create projects in it."
     );
     expect(() =>
       classifyCommunityProviderPreflightFailure('fly', refused, {
@@ -52,7 +52,7 @@ describe('Community provider preflight guidance', () => {
     expect(() =>
       classifyCommunityProviderPreflightFailure('neon', new ProviderCommandError('EXIT'), {
         env: { NEON_API_KEY: 'napi_secret_value' },
-        organization: 'org-dorian',
+        organization: 'org-ikechi',
       })
     ).toThrowError(new CommunityProviderPreflightError('neon', 'PROVIDER_UNAVAILABLE'));
     // A refusal flag only ever rides an exit: a timeout is never a refusal.

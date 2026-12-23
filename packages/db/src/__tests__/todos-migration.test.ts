@@ -126,7 +126,7 @@ const NEW_ROW = {
   state: 'open',
   created_at: '2026-11-02T09:00:00.000Z',
   assigned_by_kind: 'person',
-  assigned_by: 'dorian',
+  assigned_by: 'ikechi',
   authority: 'person',
   authority_marks: '{}',
   chain_depth: 0,
@@ -294,10 +294,10 @@ describe('To-dos rebuild of commitments (DOR-3088)', () => {
 
     it('lets exactly one of an agent and a person own a row', () => {
       migrateThrough(TODOS_IDX);
-      expect(() => insertNew({ id: 'both', owner_account: 'dorian' })).toThrow(/CHECK/);
+      expect(() => insertNew({ id: 'both', owner_account: 'ikechi' })).toThrow(/CHECK/);
       expect(() => insertNew({ id: 'neither', agent_id: null })).toThrow(/CHECK/);
       expect(() =>
-        insertNew({ id: 'person', agent_id: null, owner_account: 'dorian' })
+        insertNew({ id: 'person', agent_id: null, owner_account: 'ikechi' })
       ).not.toThrow();
     });
 
@@ -324,7 +324,7 @@ describe('To-dos rebuild of commitments (DOR-3088)', () => {
         db.$client.prepare(`UPDATE commitments SET ${set} WHERE id = '01A'`).run();
       expect(() => update(`state = 'kept'`)).not.toThrow();
       expect(() => update(`assigned_by = 'agent-pm'`)).toThrow(/CHECK/);
-      expect(() => update(`agent_id = NULL, owner_account = 'dorian'`)).toThrow(/CHECK/);
+      expect(() => update(`agent_id = NULL, owner_account = 'ikechi'`)).toThrow(/CHECK/);
       expect(() => update(`authority = 'person'`)).not.toThrow();
     });
 
@@ -480,7 +480,7 @@ describe('To-dos rebuild of commitments (DOR-3088)', () => {
 
     it('refuses, changing nothing, while a person owns a to-do', () => {
       migrateThrough(TODOS_IDX);
-      insertNew({ id: 'mine', agent_id: null, owner_account: 'dorian' });
+      insertNew({ id: 'mine', agent_id: null, owner_account: 'ikechi' });
       const before = readBackOld();
 
       expect(runDown).toThrow(/CHECK/);

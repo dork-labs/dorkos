@@ -47,6 +47,7 @@ import {
   type GathererRegistry,
   type GatherResult,
 } from './gatherers/index.js';
+import { readWatchItems, stillCarried } from './gatherers/watch-items.js';
 import { recordBeat } from './record.js';
 import { standingKey, triageByRules } from './triage-rules.js';
 import { readStoredKeys } from './renamed-keys.js';
@@ -118,6 +119,10 @@ export interface BeatCycleDeps {
   triage?: BeatTriagePort;
   /** Which account a beat turn runs on (`beat-accounts.ts`); absent, it runs where its chat is. */
   accounts?: BeatAccounts;
+  /** Marks a kept watch fire read by a beat's run (`watch-items.ts`); absent, none is read. */
+  readKeptFire?(fireId: string, runId: string): boolean;
+  /** Which watch fires are still kept as the beat's turn starts; absent, none is looked at again. */
+  stillKept?(fireIds: readonly string[]): ReadonlySet<string>;
 }
 
 /** What this beat opened, for the runner to close if anything throws. */
@@ -349,7 +354,7 @@ export async function runTurn(
       : today;
   // A ULID: the turn port names the beat's run by it, and the dispatcher starts its turn under it.
   const messageId = ulid();
-  const content = buildBeatPrompt({
+  const prompt = {
     agentName: agent.name,
     kind: ctx.kind,
     changes: ctx.changes,
@@ -358,7 +363,14 @@ export async function runTurn(
     checklist: ctx.plan.checklist,
     newManager: state?.newManager === 1,
     ...(ctx.report ? { report: ctx.report.material } : {}),
-  });
+  };
+  const content = buildBeatPrompt(prompt);
+  // Built again once its slot is taken, without a watch item a person stopped meanwhile (O13).
+  // With nothing else left, the beat still runs on what remains.
+  let quoted: readonly Change[] = ctx.changes;
+  const recheck = deps.stillKept && stillCarried(ctx.changes, deps.stillKept);
+  const contentAtStart =
+    recheck && (() => buildBeatPrompt({ ...prompt, changes: (quoted = recheck()) }));
   // Checked again just before the turn starts: a person may have started typing.
   if (!chat.isNew && deps.launcher.isBusy(chat.sessionId)) return busy(deps, ctx);
   const beatTurn = { agentId: agent.id, beatId: ctx.beatId, messageId, kind: ctx.kind };
@@ -393,6 +405,7 @@ export async function runTurn(
     agentId: agent.id,
     runtime: agent.runtime,
     content,
+    ...(contentAtStart ? { contentAtStart } : {}),
     ...(track.signal ? { signal: track.signal } : {}),
     ...(outlook.kind === 'move' ? { account: outlook.to.id } : {}),
     ...(carried !== undefined ? { permissionCeiling: carried } : {}),
@@ -400,6 +413,8 @@ export async function runTurn(
     onSettled: (outcome, refusal) => settle(outcome, refusal),
   });
   if (launched.status !== 'started') return refused(deps, ctx, track, launched.message);
+  // The beat's run (named by its message id) read the watch fires its prompt carried: once.
+  if (deps.readKeptFire) readWatchItems(quoted, messageId, deps.readKeptFire);
   // A person's own turn in the beat chat while the beat waited made the chat
   // theirs for that turn (`noteTurnStarted`); the beat's turn is its own again.
   if (liveBeatTurn(chat.sessionId)?.beatId !== ctx.beatId) {

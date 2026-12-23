@@ -114,8 +114,8 @@ describe('deriveSessionTitle', () => {
 
   it('leaves an email-shaped mid-message @ alone even opted in (not a leading mention)', () => {
     expect(
-      deriveSessionTitle('email me at dorian@dorkos.ai please', { stripLeadingMention: true })
-    ).toBe('Email me at dorian@dorkos.ai please');
+      deriveSessionTitle('email me at ikechi@example.com please', { stripLeadingMention: true })
+    ).toBe('Email me at ikechi@example.com please');
   });
 
   it('treats a bare @ with no handle as real content, not a mention, even opted in', () => {

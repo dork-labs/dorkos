@@ -13,7 +13,7 @@
  *
  * - Accounts land later and need the same column. One id with a kind and a
  *   natural key holds humans, agents and the system; a path holds only agents.
- * - A room is a shared surface. A raw path would put `/Users/dorian/…` in front
+ * - A room is a shared surface. A raw path would put `/Users/ikechi/…` in front
  *   of every member of every room, which is a privacy defect we would have to
  *   undo under migration.
  *
@@ -197,7 +197,7 @@ export interface AuthorRecord {
 
 /**
  * Drop the natural key, leaving what a room member may see. A room is a shared
- * surface, and `/Users/dorian/…` is not something to hand every member of it —
+ * surface, and `/Users/ikechi/…` is not something to hand every member of it —
  * an agent reads its own rooms' rosters, so this is the boundary that stops one
  * agent learning where another one lives.
  *

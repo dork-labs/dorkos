@@ -51,12 +51,13 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 388 -> 359: 29 routes the mount can never serve, allowlisted for good (DOR-4978).
 // 359 -> 345: Relay's message reads, mailboxes, dead-letter reads and four connection doors moved onto the capability mount (DOR-4978).
 // 345 -> 344: withdrawing remote access moved onto the mount, behind the front-door bar (DOR-4978).
-// 344 -> 339: agents' requests, the access preview, Undo and an app's actions moved onto the mount (DOR-4978).
-// 339 -> 338: Settings → Backups' list moved onto the capability mount, behind its own bar (DOR-4978).
-// 338 -> 336: the spend limit and an app's price moved onto the capability mount (DOR-4978).
-// 336 -> 330: the Claude sign-in list moved onto the capability mount (DOR-4978).
-// 330 -> 328: a chat and the latest chats across agents moved onto the capability mount (DOR-4978).
-const PENDING_CEILING = 328;
+// 344 -> 343: this install's feedback reports moved onto the capability mount (DOR-4978).
+// 343 -> 342: a package source's "Check now" moved onto the capability mount (DOR-4978).
+// 342 -> 337: agents' requests, the access preview, Undo and an app's actions moved onto the mount (DOR-4978).
+// 337 -> 334: Settings → Backups' list, the spend limit and an app's price moved onto the mount (DOR-4978).
+// 334 -> 328: the Claude sign-in list moved onto the capability mount (DOR-4978).
+// 328 -> 326: a chat and the latest chats across agents moved onto the capability mount (DOR-4978).
+const PENDING_CEILING = 326;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

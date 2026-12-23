@@ -71,9 +71,9 @@ describe('TeamPage — the roster', () => {
   it('draws every identity, the operator first', async () => {
     renderPage({ members: MOCK_TEAM_ROSTER });
 
-    expect(await screen.findByText('Dorian')).toBeInTheDocument();
+    expect(await screen.findByText('Ikechi')).toBeInTheDocument();
     expect(cardNames()).toEqual([
-      'Dorian',
+      'Ikechi',
       'Miguel Ferreira-Santos',
       'Warden',
       'Scout',
@@ -89,7 +89,7 @@ describe('TeamPage — the roster', () => {
     expect(you).toHaveLength(1);
     // The chip lives on the operator's card and nowhere else — "you" is a flag
     // on one row, not a branch the page takes.
-    expect(you[0]!.closest('[data-member-id]')).toHaveAttribute('data-member-id', 'person-dorian');
+    expect(you[0]!.closest('[data-member-id]')).toHaveAttribute('data-member-id', 'person-ikechi');
   });
 });
 
@@ -97,21 +97,21 @@ describe('TeamPage — the filter chips', () => {
   it('narrows to people — both of them', async () => {
     const user = userEvent.setup();
     renderPage({ members: MOCK_TEAM_ROSTER });
-    await screen.findByText('Dorian');
+    await screen.findByText('Ikechi');
 
     await user.click(chip('People'));
 
-    expect(cardNames()).toEqual(['Dorian', 'Miguel Ferreira-Santos']);
+    expect(cardNames()).toEqual(['Ikechi', 'Miguel Ferreira-Santos']);
   });
 
   it('offers a chip per person, because there is more than one', async () => {
     renderPage({ members: MOCK_TEAM_ROSTER });
-    await screen.findByText('Dorian');
+    await screen.findByText('Ikechi');
 
     // The chip row shows both people, in their own group — the kind chips
     // answer a different question and must not be labelled as one set.
     const people = within(screen.getByRole('group', { name: 'Filter by person' }));
-    expect(people.getByRole('button', { name: /Dorian/ })).toHaveTextContent('@dorian');
+    expect(people.getByRole('button', { name: /Ikechi/ })).toHaveTextContent('@ikechi');
     expect(people.getByRole('button', { name: /Miguel/ })).toHaveTextContent('@miguel.telegram');
   });
 });
@@ -127,7 +127,7 @@ describe('TeamPage — claiming an account on another platform (DOR-1778)', () =
     const user = userEvent.setup();
     const setIdentityLinkedToMe = vi.fn().mockResolvedValue(undefined);
     renderPage({ members: MOCK_TEAM_ROSTER }, { setIdentityLinkedToMe });
-    await screen.findByText('Dorian');
+    await screen.findByText('Ikechi');
 
     await user.click(claimControl('Miguel Ferreira-Santos'));
 
@@ -142,7 +142,7 @@ describe('TeamPage — claiming an account on another platform (DOR-1778)', () =
       .fn()
       .mockRejectedValue(Object.assign(new Error('nope'), { code: 'operator_only' }));
     renderPage({ members: MOCK_TEAM_ROSTER }, { setIdentityLinkedToMe });
-    await screen.findByText('Dorian');
+    await screen.findByText('Ikechi');
 
     await user.click(claimControl('Miguel Ferreira-Santos'));
 
@@ -159,7 +159,7 @@ describe('TeamPage — the owner filter', () => {
   it('narrows to a person and their agents when their attribution is clicked', async () => {
     const user = userEvent.setup();
     renderPage({ members: MOCK_TEAM_ROSTER });
-    await screen.findByText('Dorian');
+    await screen.findByText('Ikechi');
 
     // The attribution under the OTHER person's agent, so a page that quietly filtered to the
     // operator would fail here.
@@ -191,7 +191,7 @@ describe('TeamPage — grouping by manager', () => {
   it('clusters each person’s agents under them, and what nobody owns last', async () => {
     const user = userEvent.setup();
     renderPage({ members: MOCK_TEAM_ROSTER });
-    await screen.findByText('Dorian');
+    await screen.findByText('Ikechi');
 
     await user.click(chip('Group by owner'));
 
@@ -201,8 +201,8 @@ describe('TeamPage — grouping by manager', () => {
       .getAllByRole('heading', { level: 2 })
       .filter((heading) => heading.textContent !== 'To-dos');
     expect(headings).toHaveLength(3);
-    expect(within(headings[0]!).getByText('Dorian')).toBeInTheDocument();
-    expect(within(headings[0]!).getByText('@dorian')).toBeInTheDocument();
+    expect(within(headings[0]!).getByText('Ikechi')).toBeInTheDocument();
+    expect(within(headings[0]!).getByText('@ikechi')).toBeInTheDocument();
     expect(within(headings[1]!).getByText('Miguel Ferreira-Santos')).toBeInTheDocument();
     expect(within(headings[1]!).getByText('@miguel.telegram')).toBeInTheDocument();
     expect(headings[2]!).toHaveTextContent('No owner');
@@ -221,7 +221,7 @@ describe('TeamPage — search', () => {
   it('matches display names and handles as you type', async () => {
     const user = userEvent.setup();
     renderPage({ members: MOCK_TEAM_ROSTER });
-    await screen.findByText('Dorian');
+    await screen.findByText('Ikechi');
 
     await user.type(screen.getByRole('searchbox', { name: 'Search the team' }), 'miguel');
 
@@ -234,10 +234,10 @@ describe('TeamPage — the empty and degraded states', () => {
     const peopleOnly = MOCK_TEAM_ROSTER.filter((member) => member.kind === 'human');
     renderPage({ members: peopleOnly });
 
-    expect(await screen.findByText('Dorian')).toBeInTheDocument();
+    expect(await screen.findByText('Ikechi')).toBeInTheDocument();
     // The invitation sits BELOW the cards rather than replacing them.
     expect(screen.getByText('Bring in existing projects')).toBeInTheDocument();
-    expect(cardNames()).toEqual(['Dorian', 'Miguel Ferreira-Santos']);
+    expect(cardNames()).toEqual(['Ikechi', 'Miguel Ferreira-Santos']);
   });
 
   it('names the source that failed, and still shows who it could read', async () => {
@@ -250,7 +250,7 @@ describe('TeamPage — the empty and degraded states', () => {
     expect(
       await screen.findByText('Couldn’t read all your agents. Showing the rest.')
     ).toBeInTheDocument();
-    expect(cardNames()).toEqual(['Dorian', 'Miguel Ferreira-Santos']);
+    expect(cardNames()).toEqual(['Ikechi', 'Miguel Ferreira-Santos']);
   });
 });
 

@@ -26,6 +26,10 @@ const pairs = [
     'apps/server/src/services/core/runtime-seam/bind-session-writex.ts',
   ],
   [
+    'apps/server/src/services/core/runtime-seam/attach-turn-rules.ts',
+    'apps/server/src/services/core/runtime-seam/attach-turn-rulesx.ts',
+  ],
+  [
     'apps/server/src/services/runtimes/claude-code/messaging/launch/required-launch.ts',
     'apps/server/src/services/runtimes/claude-code/messaging/launch/required-launchx.ts',
   ],
@@ -132,6 +136,7 @@ const pairs = [
     'packages/shared/src/extension-approval-schemasx.ts',
   ],
   ['packages/shared/src/cloud-origin.ts', 'packages/shared/src/cloud-originx.ts'],
+  ['packages/shared/src/turn-rules.ts', 'packages/shared/src/turn-rulesx.ts'],
   ['apps/desktop/src/preload/index.ts', 'apps/desktopx/src/preload/index.ts'],
   ['apps/server/src/services/core/approvals/x.ts', 'apps/server/src/services/core/approvalsx/x.ts'],
   [

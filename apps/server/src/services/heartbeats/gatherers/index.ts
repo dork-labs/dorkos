@@ -19,6 +19,7 @@ export { createTodosGatherer, type TodoReader } from './todo-promises.js';
 export { createSchedulesGatherer, type OwnRun, type OwnRunReader } from './schedules.js';
 export { createHealthGatherer } from './health.js';
 export { createWorkspaceGatherer, runCommand, type RunCommand } from './workspace.js';
+export { createWatchItemsGatherer, type WatchItemsPort } from './watch-items.js';
 
 /** How long one gatherer may take. */
 export const GATHER_TIMEOUT_MS = 2000;

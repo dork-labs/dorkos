@@ -20,7 +20,7 @@ import type {
   ToolCallEscalation,
   ToolCallEscalatorCall,
 } from '../../core/capabilities/tool-call-escalation.js';
-import { recordMarkRefused, turnReadOutsideWords } from '../../core/turn-power/outsider-turn.js';
+import { recordMarkRefused, keptGateHolds } from '../../core/turn-power/outsider-turn.js';
 import { liveRunOriginSources, withRunOrigin } from './agent-mode-run-origin.js';
 import type { TaskStore } from '../task-store.js';
 import {
@@ -70,7 +70,7 @@ export function gateCallerOf(context: ToolCallContext): AgentModeCaller {
     // the external server holds it everywhere else (DOR-3036). The outside-words
     // note counts as the mark does (DOR-4587): a hop from a chat that read them.
     marked:
-      turnReadOutsideWords(context.sessionId, identity?.agentPath) ||
+      keptGateHolds(context.sessionId, identity?.agentPath) ||
       (context.origin !== 'session' && identity === undefined),
   };
 }
