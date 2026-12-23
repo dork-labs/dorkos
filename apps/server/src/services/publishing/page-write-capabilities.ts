@@ -45,6 +45,7 @@ import {
   type PageAuditFacts,
 } from './page-access.js';
 import { copyPageSource } from './page-copy.js';
+import { forgetOwnPageOrigins } from './page-owner-view.js';
 import { pageDoor, pageTool, pageVerb, recordedPage } from './page-read-capabilities.js';
 import { pageRowOf } from './page-view.js';
 import { PublishServiceRefusal, type PublishClient } from './publish-client.js';
@@ -159,6 +160,8 @@ export const pagePublishCapability = defineCapability({
       },
       'pages:publish'
     );
+    // A new link may be the first on its origin: the canvas asks Publish again.
+    forgetOwnPageOrigins();
     const title = copy.preview.title;
     const page = pageRowOf(done.page);
     const provenance = provenanceOf(publishing, context);
@@ -322,6 +325,7 @@ export const pageTakeDownCapability = defineCapability({
       );
       return detail;
     });
+    forgetOwnPageOrigins();
     // A take-down can't be undone yet, so its row says whose page it was and whether the
     // turn had read outside words (Security's PS5 ruling; a restore window comes later).
     const actor = provenanceOf(publishing, context);

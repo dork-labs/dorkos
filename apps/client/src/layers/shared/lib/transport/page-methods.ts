@@ -2,7 +2,7 @@
  * Published pages Transport method factory (DOR-5302).
  *
  * The app's side of `/api/pages` and `/api/page-previews`, through the
- * generated API client.
+ * generated API client, and the owner's own view of a page for the canvas.
  *
  * @module shared/lib/transport/page-methods
  */
@@ -17,7 +17,11 @@ import type {
   PageUpdateInput,
   PageUpdateOutput,
 } from '@dorkos/shared/publishing-schemas';
+import type { Transport } from '@dorkos/shared/transport';
 import { createTransportApiClient } from './api-client';
+
+/** Where the owner's own copy of a page is served (`PagesTransport.createPageView`). */
+type PageViewAddress = Awaited<ReturnType<Transport['createPageView']>>;
 
 /** A new version copies the page's files again and sends them, so it may outlast the usual timeout. */
 const COPY_TIMEOUT_MS = 5 * 60_000;
@@ -86,6 +90,19 @@ export function createPageMethods(baseUrl: string) {
     async unsharePage(pageId: string): Promise<PageShareOutput> {
       const answer = await api.call('page.unshare', { path: { pageId }, body: {} });
       return answer as PageShareOutput;
+    },
+
+    async createPageView(pageId: string): Promise<PageViewAddress> {
+      // A fresh copy of the page's whole source, so it gets the copy's timeout.
+      const answer = (await copyApi.call('page.view_token', {
+        path: { pageId },
+      })) as PageViewAddress;
+      // The server answers a path. Made absolute on the server's origin, because the
+      // desktop app's window and its server sit on two origins.
+      const server = new URL(baseUrl, globalThis.location?.href);
+      const url = new URL(answer.url, server);
+      if (url.origin !== server.origin) throw new Error('The page view is not on this server.');
+      return { url: url.href, matchesPublished: answer.matchesPublished };
     },
   };
 }

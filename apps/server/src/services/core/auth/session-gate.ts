@@ -28,6 +28,12 @@
  *   block the credential-less frame. Dev-server previews need no exemption at
  *   all: they no longer ride this server's routes, they answer on a listener of
  *   their own (DOR-1260).
+ * - **`/api/page-views/*`** — a fresh copy of one of the owner's own published
+ *   pages, for the canvas's frame (`routes/page-owner-view.ts`). The same shape
+ *   as the serve route: a 30-minute signed token in the path, minted by the
+ *   gated, owner-only `POST /api/pages/{pageId}/view-token`, is the capability,
+ *   because the sandboxed frame carries no cookie. Only the trailing-slash
+ *   prefix is exempt, so `/api/page-viewsx` stays gated.
  * - **`/api/extensions/media/<ticket>`, and only that exact shape** — a video an
  *   app's frame plays (`routes/extension-media.ts`, DOR-4321). The frame is an
  *   opaque origin and its `<video>` carries no cookie, so the 256-bit ticket in

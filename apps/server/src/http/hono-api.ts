@@ -141,6 +141,7 @@ import type { GlobalMcpStore } from '../services/mesh/global-mcp/global-mcp-stor
 import type { GlobalMcpToolLedger } from '../services/mesh/global-mcp/global-mcp-tools.js';
 import eventsRoutes from '../routes/events.js';
 import uploadRoutes from '../routes/uploads.js';
+import pageOwnerViewRoutes from '../routes/page-owner-view.js';
 import workbenchServeRoutes from '../routes/workbench-serve.js';
 import workspaceRoutes from '../routes/workspaces.js';
 import { isAgentComputer } from '../services/core/server-role/role-checks.js';
@@ -402,12 +403,11 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   app.route('/api/files', createFileRoutes());
   app.route('/api/diff', diffRoutes);
   app.route('/api/workbench', workbenchServeRoutes);
+  app.route('/api/page-views', pageOwnerViewRoutes);
   app.route('/api/uploads', uploadRoutes);
-  // Always mounted; the account rules inside it record their changes in the
-  // activity feed when it was handed over.
+  // Always mounted; its account rules record changes in the activity feed when handed one.
   app.route('/api/runtimes', createRuntimesRoutes({ activity: deps.activity }));
-  // The person's own tunnel, managed remote access and the DorkOS account:
-  // the Owner-only front-door settings, behind the same chain as every route.
+  // Owner-only front doors (tunnel, remote access, DorkOS account), behind the same chain.
   app.route('/api/tunnel', tunnelRoutes);
   app.route('/api/remote-access', createRemoteAccessRoutes());
   app.route('/api/lan-access', createLanAccessRoutes());

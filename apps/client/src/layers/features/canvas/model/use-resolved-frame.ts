@@ -32,6 +32,7 @@ import {
 } from '../lib/browser-url';
 import { probeDirect } from '../lib/probe-direct';
 import { checkRoomPage } from '../lib/room-page-check';
+import { requestOwnPageView } from '../lib/own-page-view';
 
 /**
  * Why there is no frame, in enough detail to say something useful about it.
@@ -44,6 +45,8 @@ export type ResolveError =
   | { kind: 'failed' }
   | { kind: 'file-gone' }
   | { kind: 'unreachable' }
+  | { kind: 'private-page' }
+  | { kind: 'page-gone' }
   | { kind: 'no-upstream' }
   | { kind: 'tunnel' }
   | { kind: 'no-port' }
@@ -63,6 +66,8 @@ export interface ResolvedFrame {
   previewOrigin: string | null;
   /** Host-resolved source family; page messages cannot enable it. */
   bridgeEligibility: 'served-document' | 'preview-listener' | null;
+  /** Set when the frame shows a local copy of a published page that differs from what is published. */
+  copyDiffers?: boolean;
 }
 
 /** What {@link useResolvedFrame} is asked to resolve. */
@@ -287,6 +292,23 @@ export function useResolvedFrame({
           sandbox: ROOM_PAGE_SANDBOX,
           previewOrigin: null,
           bridgeEligibility: null,
+        });
+        return;
+      }
+      if (target.mode === 'own-page') {
+        // Only the install's owner is given a copy; anyone else is told the
+        // page is private and never receives it.
+        const view = await requestOwnPageView(transport, target.pageId);
+        if (cancelled) return;
+        if (view.state === 'private') return setResolveError({ kind: 'private-page' });
+        if (view.state === 'gone') return setResolveError({ kind: 'page-gone' });
+        if (view.state === 'unreachable') return setResolveError({ kind: 'unreachable' });
+        publishResolved({
+          src: view.url,
+          sandbox: WORKBENCH_SANDBOX_ISOLATED,
+          previewOrigin: null,
+          bridgeEligibility: null,
+          copyDiffers: !view.matchesPublished,
         });
         return;
       }

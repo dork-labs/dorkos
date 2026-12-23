@@ -115,7 +115,10 @@ export type AccountDecisionOwnerOnly = (typeof ACCOUNT_DECISION_OWNER_ONLY)[numb
  * The whole sentences an `account-owner` bar may refuse with (`HttpSurface.accountOwnerCopy`), one
  * or two per area. Only these are ever sent, so a new one is an edit here.
  */
-export const ACCOUNT_OWNER_SENTENCES = ['Only the owner can set up DorkOS.'] as const;
+export const ACCOUNT_OWNER_SENTENCES = [
+  'Only the owner can set up DorkOS.',
+  'This page is private. Open it in your browser.',
+] as const;
 
 /** One of {@link ACCOUNT_OWNER_SENTENCES}. */
 export type AccountOwnerSentence = (typeof ACCOUNT_OWNER_SENTENCES)[number];

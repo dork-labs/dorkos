@@ -64,8 +64,10 @@ export {
   readCanvasFileText,
   type CanvasFileText,
   type OutsideFolderRefusal,
+  type OwnPageRewrite,
   type CanvasFolders,
 } from './canvas-file-access.js';
+export { setOwnPageResolver, type OwnPageResolver } from './own-page-resolver.js';
 export {
   CANVAS_EDIT_HEARTBEAT_MS,
   CANVAS_EDIT_TTL_MS,
