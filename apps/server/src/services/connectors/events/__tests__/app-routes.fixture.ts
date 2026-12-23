@@ -27,6 +27,7 @@ import {
 type Approval = Awaited<ReturnType<ConnectorEventGrantService['approve']>>;
 type Scope = Parameters<ConnectorEventGrantService['approve']>[1]['scopes'][number];
 type AnyFn = (...args: never[]) => unknown;
+type Stage = (subscriptionId: string, scopeVersion: number) => void;
 
 /** What {@link fixture} hands a test. */
 export interface RoutesFixture {
@@ -42,7 +43,7 @@ export interface RoutesFixture {
   enqueue: (eventId: string, to?: Approval['selections'][number]) => string;
   state: (id: string) => typeof connectorEventInbox.$inferSelect;
   later: (ms: number) => void;
-  managed: { ready: () => boolean; reconcile: () => Promise<boolean>; stage: Mock<AnyFn> };
+  managed: { ready: () => boolean; reconcile: () => Promise<boolean>; stage: Mock<Stage> };
   whyRefused: Mock<() => DeliveryRefusal | 'not_ready' | null>;
   subscriptions: ConnectorSubscriptionStore;
   service: ConnectorSubscriptionService;
@@ -118,7 +119,7 @@ export async function fixture(route = true): Promise<RoutesFixture> {
     policy,
     () => BASE
   );
-  const stage: Mock<AnyFn> = vi.fn();
+  const stage: Mock<Stage> = vi.fn();
   const managed = { ready: () => true, reconcile: async () => true, stage };
   const grants = new ConnectorEventGrantService(
     subscriptions,
