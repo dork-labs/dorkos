@@ -1,7 +1,8 @@
 /**
  * The home requests an agent computer serves from its own stores, beside the
  * reads (spec `space-computer-contract` §5.5 and §5.6): an agent's facts
- * (`agents.sync`, W11) and the rules copy (`rules.put`, `rules.drop`, W10).
+ * (`agents.sync`, W11), the rules copy (`rules.put`, `rules.drop`, W10) and
+ * the whole start of a turn (`turn.start` under `turn.start.run`, W15).
  * Each is handed over only once both sides agreed its feature; otherwise the
  * home is answered with the feature it needs, and the connection stays.
  *
@@ -16,6 +17,7 @@ import {
 } from '@dorkos/shared/wire/agents';
 import { wireFeatureRefusal, type AgentComputerFeature } from '@dorkos/shared/wire/features';
 import { RulesRequestFrameSchema, type RulesRequestFrame } from '@dorkos/shared/wire/rules';
+import { TurnStartFrameSchema, type TurnStartFrame } from '@dorkos/shared/wire/turns';
 import {
   ComputerStatusAnswerSchema,
   statusAnswerFieldOutsideAgreed,
@@ -30,7 +32,9 @@ export type ServedRequest =
    */
   | { kind: 'agents'; frame: AgentsSyncRequestFrame; launch: boolean }
   /** A rules copy, or its end, for the computer's copies (W10). */
-  | { kind: 'rules'; frame: RulesRequestFrame };
+  | { kind: 'rules'; frame: RulesRequestFrame }
+  /** A turn's whole start, after its rules copy (W15). */
+  | { kind: 'turn'; frame: TurnStartFrame };
 
 /** What {@link servedRequest} comes to: a request to serve, or an error to answer. */
 export type ServedRead = ServedRequest | { kind: 'refuse'; id: string; error: RelayError };
@@ -43,6 +47,7 @@ export type ServedRead = ServedRequest | { kind: 'refuse'; id: string; error: Re
  *   `agents.sync.facts` too. A put without facts is refused: the computer
  *   keeps only what the allow list names.
  * - `rules.put`, `rules.drop`: once `rules.copy` is agreed.
+ * - `turn.start`: only in its whole form, once `turn.start.run` is agreed.
  *
  * @param agreed - The features both sides agreed.
  * @param frame - The request frame, decoded by the home-to-computer schema.
@@ -61,6 +66,11 @@ export function servedRequest(
     if (!agreed.includes('rules.copy')) return refuse('rules.copy');
     const rules = RulesRequestFrameSchema.safeParse(frame);
     return rules.success ? { kind: 'rules', frame: rules.data } : refuse('rules.copy');
+  }
+  if (op === 'turn.start') {
+    if (!agreed.includes('turn.start.run')) return refuse('turn.start.run');
+    const start = TurnStartFrameSchema.safeParse(frame);
+    return start.success ? { kind: 'turn', frame: start.data } : refuse('turn.start.run');
   }
   if (op !== 'agents.sync') return null;
   if (!agreed.includes('agents.sync')) return refuse('agents.sync');

@@ -223,7 +223,7 @@ export class RelayDialer {
     // All its server serves (§4.1), and what it reports itself with (W7): the home uses only the overlap.
     const reads = this.deps.reads?.features() ?? [];
     const agents = this.deps.agents?.features() ?? [];
-    const rules = this.deps.rules?.features() ?? [];
+    const rules = [this.deps.rules, this.deps.turns].flatMap((store) => store?.features() ?? []);
     const served = this.deps.server.features();
     const features = helloFeatures(served, pin.role, this.deps.report, reads, agents, rules);
     // `wss:`, or `ws:` only for a pipe its signed link allows (§4.7); else never dialled.
@@ -365,7 +365,7 @@ export class RelayDialer {
       this.deps.reads?.handle(read.frame, emit, () => drained(socket, open));
       return;
     }
-    if (read.kind === 'agents' || read.kind === 'rules') {
+    if (read.kind === 'agents' || read.kind === 'rules' || read.kind === 'turn') {
       serveFromStore(read, this.deps, (out) => this.emit(socket, out));
       return;
     }

@@ -153,7 +153,7 @@ class InProcessConnection {
       if (read.kind === 'agents' && this.copies) {
         this.copies.handle(read.frame, (out) => this.toHome(JSON.stringify(out)), read.launch);
       }
-      if (read.kind === 'rules' && this.rules) {
+      if ((read.kind === 'rules' || read.kind === 'turn') && this.rules) {
         this.rules.handle(read.frame as never, (out) => this.toHome(JSON.stringify(out)));
       }
       if (read.kind !== 'read' || !this.reads) return;

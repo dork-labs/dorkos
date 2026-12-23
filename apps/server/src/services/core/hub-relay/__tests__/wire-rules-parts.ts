@@ -4,7 +4,8 @@
  * its `HomeComputers`' steady clock, renewed in that home's status answers,
  * with an in-memory version source standing in for the run's row; and a
  * computer's real `ComputerRules`, pinned to the suite's home key, on the
- * case's clock.
+ * case's clock, behind the fake computer that takes turn starts (W15,
+ * `wire-turns-parts.ts`).
  *
  * A forged copy is signed here, with the home's key or a stranger's, and sent
  * as is, past both the home's signer and its frame check, so the computer's
@@ -29,6 +30,7 @@ import { AGENT, RULES } from '../../session-relay/rules-copy/__tests__/rules-fix
 import type { HomeComputers } from '../computer-status/home-computers.js';
 import { HomeRules, type RulesChannel } from '../rules-copy/home-rules.js';
 import type { RulesCopyRun } from '../rules-copy/rules-signer.js';
+import { FakeTurnComputer, sendTurnStart } from './wire-turns-parts.js';
 
 const SESSION = '0b4b1a2c-3d4e-4f50-8a6b-7c8d9e0f1a2b';
 
@@ -91,16 +93,19 @@ export function rulesParts(keys: WireRulesKeys, homeOf: (state: WireHomeState) =
         ),
       drop: (channel, runId) => rules.dropRules(channel as RulesChannel, runId),
       send: (channel, forge) => sendForged(channel, forge, keys),
+      start: (channel, runId) => sendTurnStart(channel, runId),
     };
   };
   const rulesComputer = (now: (() => number) | undefined): WireRulesComputer =>
-    new ComputerRules({
-      pin: () => ({ hubKey: keys.pinned, computerId: keys.computerId }),
-      agents: { holds: (agentId) => agentId === AGENT },
-      // Edge: the disk is never read, so the suite keeps nothing there.
-      disk: { write: async () => undefined, remove: async () => undefined },
-      ...(now ? { steady: now } : {}),
-    });
+    new FakeTurnComputer(
+      new ComputerRules({
+        pin: () => ({ hubKey: keys.pinned, computerId: keys.computerId }),
+        agents: { holds: (agentId) => agentId === AGENT },
+        // Edge: the disk is never read, so the suite keeps nothing there.
+        disk: { write: async () => undefined, remove: async () => undefined },
+        ...(now ? { steady: now } : {}),
+      })
+    );
   return { rulesHome, rulesComputer };
 }
 

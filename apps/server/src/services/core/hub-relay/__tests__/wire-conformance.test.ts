@@ -55,7 +55,6 @@ import { ReadSlots } from '../forwarding-runtime/read-slots.js';
 import type { ReadChannel } from '../forwarding-runtime/read-channel.js';
 import { COPIES_ROOT, agentsComputer, agentsHome } from './wire-agents-parts.js';
 import { rulesParts } from './wire-rules-parts.js';
-import type { ComputerRules } from '../../session-relay/rules-copy/computer-rules.js';
 
 const ORIGIN = 'https://home.example.test';
 const LATER = '2099-01-01T00:00:00.000Z';
@@ -293,7 +292,7 @@ const parts: WireParts = {
         server,
         ...(reads ? { reads: reads as unknown as AgentComputerReadServer } : {}),
         ...(agents ? { agents } : {}),
-        ...(rules ? { rules: rules as ComputerRules } : {}),
+        ...(rules ? { rules, turns: rules } : {}),
         connect,
         now,
         report: () => (report ? reportOf(report) : null),

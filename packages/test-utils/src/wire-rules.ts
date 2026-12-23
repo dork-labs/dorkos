@@ -1,14 +1,16 @@
 /**
  * The rules copy in the wire suite (spec `space-computer-contract` §5.6, step
- * W10): the home's rules copies and the computer's, as the server builds
- * them, and the pieces both runners share to join them: the home's control
- * lane in process, and the view a case drives and reads.
+ * W10), and the turn start it comes before (§5.2, step W15): the home's rules
+ * copies and the computer's, as the server builds them, and the pieces both
+ * runners share to join them: the home's control lane in process, and the
+ * view a case drives and reads.
  *
  * @module test-utils/wire-rules
  */
 import type { RelayComputerFrame, RelayError } from '@dorkos/shared/session-relay';
 import type { AgentComputerFeature } from '@dorkos/shared/wire/features';
 import type { RulesRequestFrame, SignedRulesCopy } from '@dorkos/shared/wire/rules';
+import type { TurnStartFrame, TurnStartRun } from '@dorkos/shared/wire/turns';
 
 /** A control request's outcome over the channel. */
 export type WireControlAnswer = { ok: true; body: unknown } | { ok: false; error: RelayError };
@@ -26,6 +28,12 @@ export interface WireRulesChannel {
 /** How one put, drop or forged send came out. */
 export type WireRulesResult =
   { ok: true; version?: number } | { ok: false; reason: string } | { ok: false; error: RelayError };
+
+/** A `turn.start` the home sent (W15): the start itself, and the computer's answer. */
+interface WireTurnStart {
+  readonly sent: TurnStartRun;
+  readonly answer: WireControlAnswer;
+}
 
 /** A put through the home's own signer. */
 export interface WireRulesPut {
@@ -57,12 +65,22 @@ export interface WireRulesHome {
   drop(channel: WireRulesChannel, runId: string): Promise<WireRulesResult>;
   /** Send a forged copy as is. */
   send(channel: WireRulesChannel, forge: WireRulesForge): Promise<WireRulesResult>;
+  /** Send a run's whole `turn.start` (W15), as the home builds it. */
+  start(channel: WireRulesChannel, runId: string): Promise<WireTurnStart>;
 }
 
-/** A computer process's rules copies, as the server builds them on a case's clock. */
+/**
+ * A computer process's rules copies, as the server builds them on a case's
+ * clock, and the turn starts it takes after them (W15).
+ */
 export interface WireRulesComputer {
   features(): readonly string[];
-  handle(frame: RulesRequestFrame, emit: (frame: RelayComputerFrame) => void): void;
+  handle(
+    frame: RulesRequestFrame | TurnStartFrame,
+    emit: (frame: RelayComputerFrame) => void
+  ): void;
+  /** Every start it accepted, as it got them. */
+  started(): readonly TurnStartRun[];
   renew(renewals: readonly SignedRulesCopy[]): void;
   /** The run was told to start. */
   bind(runId: string): void;
@@ -82,6 +100,10 @@ export interface WireRulesView {
   holds(runId: string): boolean;
   /** The computer is told the run started. */
   bind(runId: string): void;
+  /** The home sends a run's whole `turn.start` on the live connection (W15). */
+  start(runId: string): Promise<WireTurnStart>;
+  /** Every start the current computer process accepted, as it got them. */
+  started(): readonly TurnStartRun[];
 }
 
 /** The connection ended before or while a request was open. */
@@ -192,5 +214,7 @@ export function rulesView(
     send: (forge) => home.send(live(), forge),
     holds: (runId) => copies().hasValidCopy(runId),
     bind: (runId) => copies().bind(runId),
+    start: (runId) => home.start(live(), runId),
+    started: () => copies().started(),
   };
 }

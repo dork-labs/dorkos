@@ -3,7 +3,8 @@
  * put acknowledged with its version, renewed by a status answer, ended by a
  * drop, ended by its own life on the computer's clock; and refused, with
  * nothing kept, when another key signed it, when it names another computer,
- * and when it is over the 12 KiB cap, at the home and at the computer.
+ * and when it is over the 12 KiB cap, at the home and at the computer. The
+ * turn start that follows a copy (W15, `turns.ts`) runs with them.
  *
  * @module test-utils/wire-cases/rules
  */
@@ -12,6 +13,7 @@ import { SESSION_RELAY_FEATURES } from '@dorkos/shared/session-relay';
 import type { RelayCall } from '@dorkos/shared/session-relay-agent-computer';
 import { WIRE_BOOT } from '../wire-fakes.js';
 import { wireBootKey, type WireCase, type WireEnds, type WireStart } from '../wire-conformance.js';
+import { TURN_CASES } from './turns.js';
 
 const RUN = '01KJXYKJYW4N8QGQ5W4GB6YR01';
 
@@ -195,4 +197,5 @@ export const RULES_CASES: readonly WireCase[] = [
       expect(rules.holds(RUN)).toBe(false);
     },
   },
+  ...TURN_CASES,
 ];

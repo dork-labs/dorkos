@@ -4,13 +4,16 @@
  * How an agent computer reads its home's rules copy (spec
  * `space-computer-contract` §5.6, W10): `rules.put` and `rules.drop` reach
  * its copies only with `rules.copy` agreed, and a status answer's renewals
- * likewise; an answer carrying renewals without it is refused.
+ * likewise; an answer carrying renewals without it is refused. The whole
+ * `turn.start` that follows a copy (W15) reaches its taker only with
+ * `turn.start.run` agreed.
  */
 import { describe, expect, it } from 'vitest';
 import { SESSION_RELAY_FEATURES } from '@dorkos/shared/session-relay';
 import type { SignedRulesCopy } from '@dorkos/shared/wire/rules';
 import { HubFeatureLink, helloFeatures } from '../hub-features.js';
 import { computerReport } from '../computer-report.js';
+import { turnStartOf } from '../../../hub-relay/__tests__/wire-turns-parts.js';
 
 const RUN = '01KJXYKJYW4N8QGQ5W4GB6YR01';
 const SIGNED = { runId: RUN, copy: 'dorkos-agent-rules/v1\n{}', signature: 'A'.repeat(86) };
@@ -22,7 +25,7 @@ const request = (body: unknown) => JSON.stringify({ type: 'request', id: 'r1', r
 /** A link whose home agreed `home`, as its first sealed frame said. */
 function linkAgreeing(home: readonly string[], options = {}): HubFeatureLink {
   const link = new HubFeatureLink(
-    [...SESSION_RELAY_FEATURES, ...STATUS, 'rules.copy'],
+    [...SESSION_RELAY_FEATURES, ...STATUS, 'rules.copy', 'turn.start', 'turn.start.run'],
     'agent-computer',
     options
   );
@@ -56,6 +59,18 @@ describe('HubFeatureLink and the rules copy', () => {
         ok: false,
         error: expect.objectContaining({ code: 'needs_update', feature: 'rules.copy' }),
       },
+    });
+  });
+
+  it('hands a whole turn.start on only under turn.start.run, and refuses it by name otherwise', () => {
+    const start = turnStartOf(RUN);
+    expect(linkAgreeing(['turn.start', 'turn.start.run']).read(request(start))).toEqual({
+      kind: 'turn',
+      frame: { type: 'request', id: 'r1', request: start },
+    });
+    expect(linkAgreeing(['turn.start']).read(request(start))).toMatchObject({
+      kind: 'reply',
+      frame: { error: { code: 'needs_update', feature: 'turn.start.run' } },
     });
   });
 
