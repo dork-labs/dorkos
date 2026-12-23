@@ -8,7 +8,7 @@ import {
   type DbTransaction,
   type TodoTurnRow,
 } from '@dorkos/db';
-import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
+import { serverRolePolicy } from '../compose/role-policy.js';
 import {
   assertFreshSessionBirthKey,
   SessionBirthWriteError,
@@ -36,7 +36,7 @@ function reserveChat(tx: DbTransaction, turn: TodoTurnRow) {
 
 /** Connect the local to-do ledger and computer allocation only on the computer that owns both. */
 export function localTodoStarts(db: Db) {
-  if (!isPersonalComputer()) return;
+  if (!serverRolePolicy().isPersonalComputer) return;
   const todoLaunch: TodoLaunchReader = (request, agentPath) => {
     const { sessionId, runtime, agentId } = request;
     if (

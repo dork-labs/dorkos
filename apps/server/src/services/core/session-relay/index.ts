@@ -23,7 +23,7 @@ import { eventFanOut, type BroadcastAudience } from '../event-fan-out.js';
 import { ownerOnlyAudience } from '../../../lib/caller-principal.js';
 import { SERVER_VERSION } from '../../../lib/version.js';
 import { personGate } from '../person-gate/person-gate.js';
-import { configManager } from '../config-manager.js';
+import { configReader, type ConfigReader } from '../config-port.js';
 import {
   computerSigningKey,
   readRelayPin,
@@ -82,7 +82,7 @@ function remoteAccessOn(): boolean {
  * the next dial and the next viewer report closes an open connection.
  */
 export function sessionRelayEnabled(): boolean {
-  return configManager.get('sessionRelay')?.enabled === true;
+  return configReader().get('sessionRelay')?.enabled === true;
 }
 
 /**
@@ -324,7 +324,7 @@ let stopWatching: (() => void) | null = null;
  * @param dorkHome - The data folder; the live one by default.
  */
 export function watchSessionRelaySwitch(
-  onChange: typeof configManager.onChange = (listener) => configManager.onChange(listener),
+  onChange: ConfigReader['onChange'] = (listener) => configReader().onChange(listener),
   dorkHome?: string
 ): void {
   stopWatching?.();

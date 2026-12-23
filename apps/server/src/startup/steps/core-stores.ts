@@ -133,7 +133,7 @@ import { setCallerOwnerReader } from '../../routes/capability-caller.js';
 import { startSpaceComputers } from '../space-computers.js';
 import { startForwardingRuntimes } from '../reads/forwarding-runtimes.js';
 import { localExtensionSource } from '../computers/extension-starts.js';
-import { currentServerRole } from '../../lib/server-role.js';
+import { serverRolePolicy } from '../compose/role-policy.js';
 import { wireRecordPorts } from '../records/record-ports.js';
 import { wireTurnUsage } from './capability-wiring/turn-usage-wiring.js';
 import { RoomTurnAnswers } from '../../services/rooms/turn-answers/turn-answers.js';
@@ -173,8 +173,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       dir: path.join(dorkHome, 'cache', 'connectors', 'catalog'),
     }),
   });
-  await startSpaceComputers({ db, dorkHome, role: currentServerRole() });
-  startForwardingRuntimes({ dorkHome, role: currentServerRole() });
+  await startSpaceComputers({ db, dorkHome, role: serverRolePolicy().role });
+  startForwardingRuntimes({ dorkHome, role: serverRolePolicy().role });
   const connectorAuthorityCleanup = new ConnectorAuthorityCleanupService({ db });
   const connectorBootEpoch = randomUUID();
   const sessionConnectorAttachmentStore = new SessionConnectorAttachmentStore(db);

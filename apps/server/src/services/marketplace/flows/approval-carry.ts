@@ -11,9 +11,11 @@
  * - **What the person keeps.** At the same moment, every file and link in the
  *   plugin folder is hashed, while the folder still hashes to the approved
  *   pin before and after.
- * - **Only an approved update plans.** `installer/update.ts` plans only for a
- *   request held to that content hash, and the plan is an
- *   {@link ApprovalCarry} instance, so no request body can stand in for one.
+ * - **Only an update a person approved on its card plans.** `installer/update.ts`
+ *   plans only for a request held to that content hash, carrying a
+ *   {@link PersonCardYes}, for exactly the folder the update check found
+ *   (DOR-5660); the plan is an {@link ApprovalCarry} instance, so no request
+ *   body can stand in for one.
  * - **Nothing unseen landed.** After the move, the folder must hash to the
  *   digest the installer took of the staged copy, and every file in it must be
  *   byte-identical (with the same execute bit) to a file the package shipped
@@ -31,6 +33,7 @@
  *
  * @module services/marketplace/flows/approval-carry
  */
+import type { AuditActor } from '@dorkos/shared/audit-schemas';
 import type { ExtensionApprovedSource } from '@dorkos/shared/config-schema';
 import { packageContentEntries } from '../lib/content-hash.js';
 import { coveredTreeOf, installFolderDigest } from '../lib/install-digest.js';
@@ -50,6 +53,41 @@ export interface PlannedApproval {
    * the person allowed (DOR-4984). Display only.
    */
   approvedVersion?: string;
+}
+
+/**
+ * A person's yes on an update's own card (DOR-5660): who said it, and the
+ * version they were updating from. Only server code that saw that yes builds
+ * one, and only a real instance plans a carry, so neither a caller that
+ * skipped the card nor a request body can stand in for it.
+ */
+export class PersonCardYes {
+  /**
+   * Hold one yes.
+   *
+   * @param approvedBy - The person who said yes.
+   * @param fromVersion - The version installed when they said it.
+   */
+  constructor(
+    readonly approvedBy: AuditActor,
+    readonly fromVersion?: string
+  ) {}
+}
+
+/** The update a carry belongs to, for its audit line (DOR-5660). */
+export interface CarryContext {
+  /** The package updated. */
+  packageName: string;
+  /** Its display name, when its manifest has one. */
+  packageDisplayName?: string;
+  /** The version it replaced, when known. */
+  fromVersion?: string;
+  /** The version it installed. */
+  toVersion: string;
+  /** The content hash the person approved on the card. */
+  contentHash: string;
+  /** The person who said yes on the card. */
+  approvedBy: AuditActor;
 }
 
 /** What {@link UpdateApprovalsPort.land} did. */
@@ -91,7 +129,8 @@ export interface UpdateApprovalsPort {
     planned: ReadonlyMap<string, PlannedApproval>,
     installRoot: string,
     landedDigest: string,
-    step: () => Promise<boolean>
+    step: () => Promise<boolean>,
+    context: CarryContext
   ): Promise<LandedCarry>;
 }
 
@@ -113,12 +152,14 @@ export class ApprovalCarry {
    * @param kept - Every file and link the old folder held, outside what npm
    *   generates, by root-relative path.
    * @param shipped - Every file of the approved package, by root-relative path.
+   * @param context - The update and who approved it, for the audit line.
    */
   constructor(
     readonly installRoot: string,
     readonly planned: ReadonlyMap<string, PlannedApproval>,
     readonly kept: ReadonlyMap<string, string>,
-    readonly shipped: ReadonlyMap<string, string>
+    readonly shipped: ReadonlyMap<string, string>,
+    readonly context: CarryContext
   ) {}
 }
 
@@ -195,13 +236,15 @@ async function mustAskAgain(
  * @param ids - The extension ids the new version carries.
  * @param port - The extension side.
  * @param approved - The staged package and the content hash the person approved.
+ * @param context - The update and who approved it on its card.
  * @returns The plan, or undefined when nothing may be carried.
  */
 export async function planApprovalCarry(
   installRoot: string,
   ids: readonly string[],
   port: UpdateApprovalsPort,
-  approved: ApprovedPackage
+  approved: ApprovedPackage,
+  context: CarryContext
 ): Promise<ApprovalCarry | undefined> {
   if (ids.length === 0) return undefined;
   const before = await digestOf(installRoot);
@@ -219,7 +262,7 @@ export async function planApprovalCarry(
   const kept = await keysOf(installRoot);
   // Read while the folder still hashes to the approved pin, before and after.
   if (!shipped || !kept || (await digestOf(installRoot)) !== before) return undefined;
-  return new ApprovalCarry(installRoot, planned, kept, shipped);
+  return new ApprovalCarry(installRoot, planned, kept, shipped, context);
 }
 
 /**

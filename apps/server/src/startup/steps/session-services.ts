@@ -154,6 +154,7 @@ import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
 import { requireOutboxLeases, type WireCoreStoresResult } from './core-stores.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
 import type { ServerRefs } from '../server-refs.js';
+import type { ComputerRulesInputs } from '../compose/computer-rules.js';
 
 /** What {@link wireSessionServices} reads from the startup steps before it. */
 export interface WireSessionServicesInput {
@@ -162,6 +163,8 @@ export interface WireSessionServicesInput {
   dorkHome: ClaimDataDirectoryResult['dorkHome'];
   /** Agents the boot fold holds pending in memory this run (DOR-5604). */
   heldAgentIds?: readonly string[];
+  /** What the permission gate reads from the space side (`compose/computer.ts`). */
+  rules: ComputerRulesInputs;
 }
 
 /**
@@ -171,7 +174,7 @@ export interface WireSessionServicesInput {
  * @param built - What the steps before this one built.
  */
 export async function wireSessionServices(refs: ServerRefs, built: WireSessionServicesInput) {
-  const { db, activityService, dorkHome } = built;
+  const { db, activityService, dorkHome, rules } = built;
   const { todoLaunch, reserveChat } = localTodoStarts(db) ?? {};
   // Report-back carries out outbox rows: only under the run record's leases (DOR-5217).
   requireOutboxLeases('report-back');
@@ -400,14 +403,12 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     logger,
   });
 
-  // The permission gate's sources, wired right after the observer and the
-  // arrival record exist, before anything that can start a session, a
-  // scheduled run or a room turn (relay connections, community subscriptions,
-  // the task scheduler): all of them read an agent's own settings through this
-  // reader, the one place an arriving agent's unscreened folder settings are
-  // narrowed (review D1). Mesh and the registry are read lazily, when a read
-  // happens; until the gate is wired its default reader reads no agent's own
-  // settings at all.
+  // The permission gate's sources, wired right after the observer and the arrival record
+  // exist, before anything that can start a session, a scheduled run or a room turn (relay
+  // connections, community subscriptions, the task scheduler): all of them read an agent's
+  // own settings through this reader, the one place an arriving agent's unscreened folder
+  // settings are narrowed (review D1). `rules` reads Mesh and the registry lazily; until
+  // the gate is wired its default reader reads no agent's own settings at all.
   initPermissionGate({
     readConfig: () => configManager.get('permissions'),
     // Fresh off the manifest on every call, and compared with the last value
@@ -415,25 +416,24 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     readAgentPermissions: narrowingReader(observedPermissionReader(permissionObserver), {
       arrivals: arrivalRecord,
       personSet: personSetPermissions,
-      agentAt: (agentPath) =>
-        refs.meshCore?.listWithPaths().find((a) => a.projectPath === agentPath)?.id,
-      context: () => narrowingContext(configManager, refs.capabilityRegistry),
+      agentAt: rules.agentIdAt,
+      context: () => narrowingContext(configManager, rules.capabilityRegistry()),
     }),
     // The tool-list builders hide an action whose permission is Blocked; they
     // read this catalog, per build, off the composed registry.
-    listActions: () => permissionActions(refs.capabilityRegistry),
+    listActions: () => permissionActions(rules.capabilityRegistry()),
     // What `session_start` holds an inherited level to (DOR-3147): unknown
     // until the record is seeded, so a broken record can only make it stricter.
     personSetFilesAndCommands: (agentPath) => {
       if (!personSetPermissions.isSeeded()) return 'unknown';
-      const agentId = refs.meshCore?.listWithPaths().find((a) => a.projectPath === agentPath)?.id;
+      const agentId = rules.agentIdAt(agentPath);
       if (!agentId) return 'unknown';
       return personSetPermissions.get(agentId)?.filesAndCommands ?? null;
     },
     // Whether an agent is still an unscreened arrival (DOR-5746): a Full it only
     // inherits opens its own folder once it is screened. No registered agent reads as held.
     arrivalPending: (agentPath) => {
-      const agentId = refs.meshCore?.listWithPaths().find((a) => a.projectPath === agentPath)?.id;
+      const agentId = rules.agentIdAt(agentPath);
       return agentId === undefined || arrivalRecord.isPending(agentId);
     },
   });

@@ -17,7 +17,7 @@ import type { ExtensionApprovedSource } from '@dorkos/shared/config-schema';
  * @param target - Path to test.
  * @param root - Directory that may contain it.
  */
-export function isPathWithin(target: string, root: string): boolean {
+function isPathWithin(target: string, root: string): boolean {
   const rel = path.relative(path.resolve(root), path.resolve(target));
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }

@@ -3,7 +3,7 @@ import type { Db } from '@dorkos/db';
 import { getAgentIdentityService } from '../../../services/core/agent-identity/index.js';
 import { runtimeRegistry } from '../../../services/core/runtime-registry.js';
 import { writeSessionSettings } from '../../../services/core/runtime-seam/save-session-settings.js';
-import { isPersonalComputer } from '../../../services/core/server-role/role-checks.js';
+import { serverRolePolicy } from '../../compose/role-policy.js';
 import {
   PreparedStartOwner,
   type PreparedStartAgent,
@@ -23,7 +23,7 @@ export function wirePreparedStarts(
   const runs = getRunRecord();
   const tools = refs.mcpToolDeps;
   if (
-    !isPersonalComputer() ||
+    !serverRolePolicy().isPersonalComputer ||
     !runs ||
     !tools?.meshCore ||
     !tools.coreReach ||
@@ -34,7 +34,7 @@ export function wirePreparedStarts(
   const current = (owner: PreparedStartAgent) => {
     if (
       !owner.binding ||
-      !isPersonalComputer() ||
+      !serverRolePolicy().isPersonalComputer ||
       getRunRecord() !== runs ||
       refs.mcpToolDeps?.meshCore?.getByPath(owner.path)?.id !== owner.id
     )
