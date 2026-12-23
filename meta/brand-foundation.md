@@ -24,15 +24,15 @@ It is the office where your people and your agents work.
 
 ## 2. Origin Story
 
-Dorian Collier grew up in Section 8 housing in West Covina with no family connections to tech. He learned to code from library books and a college textbook a mentor gave him. He was a professional programmer before he graduated high school.
+The founder grew up in Section 8 housing in West Covina with no family connections to tech. He learned to code from library books and a college textbook a mentor gave him. He was a professional programmer before he graduated high school.
 
 He never fit in. Turns out that's a feature, not a bug.
 
-Over the next decade, Dorian built products that reached 30 million users. He shipped apps featured on the Apple App Store. He took a startup from zero to exit in twelve months. He created half a million NFTs for Warner Bros, Game of Thrones, and The Matrix. He consulted for Art Blocks, one of the most important platforms in generative art.
+Over the next decade, the founder built products that reached 30 million users. He shipped apps featured on the Apple App Store. He took a startup from zero to exit in twelve months. He created half a million NFTs for Warner Bros, Game of Thrones, and The Matrix. He consulted for Art Blocks, one of the most important platforms in generative art.
 
 The throughline across everything: one person, building systems that let you do what should take a team. Tools that multiply what a single builder can accomplish.
 
-When AI coding agents arrived, Dorian saw the gap immediately. The agents were brilliant — they could write code, fix bugs, create entire features. But they were trapped. Each one stuck in a terminal, starting every session with amnesia, unable to run on a schedule, unable to tell you what they did, unable to coordinate with each other. The smartest tools in the world, and they had no way to work independently.
+When AI coding agents arrived, the founder saw the gap immediately. The agents were brilliant — they could write code, fix bugs, create entire features. But they were trapped. Each one stuck in a terminal, starting every session with amnesia, unable to run on a schedule, unable to tell you what they did, unable to coordinate with each other. The smartest tools in the world, and they had no way to work independently.
 
 He'd seen this before. Every time a powerful capability emerges, the missing piece is always the same: the layer that lets it coordinate, communicate, and persist. Applications needed an OS. Teams needed Slack. AI agents need DorkOS.
 
@@ -211,7 +211,7 @@ _Predecessor:_ "Built by dorks. For dorks. Run by you." — retired from custome
 - **Personal**: We named it after ourselves.
 - **Defiant**: The ones who care too much build the things that matter most.
 - **Community**: Every great system was built by someone who couldn't stop thinking about it.
-- **Signature**: signed "— Dorian" (the founder's real name; the "Dorkian" pen name is retired, 2026-07-09).
+- **Signature**: signed with the founder's real name (the "Dorkian" pen name is retired, 2026-07-09).
 
 ---
 

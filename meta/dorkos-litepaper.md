@@ -1,6 +1,6 @@
 # DorkOS: A Workspace for People and Agents
 
-**By Dorian Collier**
+**By the founder**
 **October 2026**
 
 > This is the third litepaper. It tells the 2026-10 vision idea by idea. The short canon is [`VISION.md`](VISION.md), [`PRINCIPLES.md`](PRINCIPLES.md), [`VOICE.md`](VOICE.md) and [`ROADMAP.md`](ROADMAP.md); where they disagree with this paper, they win. Earlier versions are kept for history: [`archive/dorkos-litepaper-v2.md`](archive/dorkos-litepaper-v2.md) (March 2026, "an operating system for AI coding agents") and [`archive/dorkos-litepaper-v1.md`](archive/dorkos-litepaper-v1.md).
