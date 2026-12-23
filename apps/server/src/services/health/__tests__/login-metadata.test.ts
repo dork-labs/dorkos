@@ -26,7 +26,7 @@ it('reads only IDs and a masked email from fake CLI metadata', () => {
   expect(readAccountLoginMetadata(root)).toEqual({
     accountUuid: '11111111-1111-4111-8111-111111111111',
     organizationUuid: '22222222-2222-4222-8222-222222222222',
-    maskedEmail: 'd…@example.test',
+    maskedEmail: 'i…@example.test',
   });
 });
 it('refuses unreadable or incomplete metadata and never follows a symlink', () => {
