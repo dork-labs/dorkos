@@ -1,7 +1,10 @@
 /**
- * Whether reading a canvas document hands the reader outside words (fewer-asks §6), for
- * `rooms.read_canvas` and `ui.read_canvas_document`, each `answer` in `DORKOS_TOOL_READS`: the read
- * tags its answer with what it found, and the registry marks the caller's turn from the tag.
+ * Whether reading a canvas document hands the reader outside words (fewer-asks §6).
+ *
+ * `rooms.read_canvas` follows the room-read rule (`rooms/canvas/read-room-canvas.ts`), built on
+ * {@link canvasContentSource} and {@link canvasRecordedWrite} here. `ui.read_canvas_document`, a
+ * chat's own canvas, keeps the rule below ({@link canvasReadMark}): it is `answer` in
+ * `DORKOS_TOOL_READS`, so the read tags its answer and the registry marks the caller's turn from it.
  *
  * A canvas is its members' words, so a document written in the room by the team reads clean. A
  * document reads clean only when all of these hold:
@@ -38,13 +41,42 @@ const WRITTEN_KINDS: ReadonlySet<string> = new Set(['markdown', 'json', 'widget'
 /** Content kinds that show a page from somewhere: what the page says. */
 const PAGE_KINDS: ReadonlySet<string> = new Set(['url', 'browser', 'mcp_app']);
 
-/** Each document's version written clean, by whom: `scope\0documentId` → writer and rev. */
-const cleanWrites = new Map<string, { writer: string; rev: number }>();
+/** Content kinds that show a picture, a document or a file, from wherever its `src` or path is. */
+const SHOWN_KINDS: ReadonlySet<string> = new Set([
+  'image',
+  'pdf',
+  'file',
+  'model3d',
+  'audio',
+  'video',
+  'csv',
+  'diff',
+]);
+
+/** One recorded write: who wrote the version, and its writer chat's sources (`[]` clean). */
+interface RecordedWrite {
+  writer: string;
+  rev: number;
+  /** The writing chat's sources when it held outside words, `[]` when it held none, else `null`. */
+  sources: readonly ReadMarkSource[] | null;
+}
+
+/** Each document's recorded version, by whom: `scope\0documentId` → the write. */
+const writes = new Map<string, RecordedWrite>();
 
 /** Whether a writing chat held outside words when it wrote; set by the boot. */
 let writerHolds: ((sessionId: string) => boolean) | undefined;
 
+/** Where a holding writer chat's words came from, or `undefined` unrecorded; set by the boot. */
+let writerSources: ((sessionId: string) => readonly ReadMarkSource[] | undefined) | undefined;
+
+/** The source of a file in a folder of outside files, `null` for any other file; set by the boot. */
+let filePlace: ((path: string) => ReadMarkSource | null) | undefined;
+
 const keyOf = (scope: string, documentId: string) => `${scope}\0${documentId}`;
+
+/** How many documents' writes are remembered; the oldest is forgotten first. */
+const MEMORY = 10_000;
 
 /**
  * Hand in how to tell whether a writing chat held outside words (the turn record's own rule for
@@ -54,6 +86,30 @@ const keyOf = (scope: string, documentId: string) => `${scope}\0${documentId}`;
  */
 export function setCanvasWriterHolds(next: ((sessionId: string) => boolean) | undefined): void {
   writerHolds = next;
+}
+
+/**
+ * Hand in where a writing chat's words came from when it held outside words (the sources a held
+ * message from it carries), so a read in a team-only room passes them on. Called once by each
+ * boot; with none handed in, a holding write's sources read as unrecorded.
+ *
+ * @param next - The sources, or `undefined` when not recorded.
+ */
+export function setCanvasWriterSources(
+  next: ((sessionId: string) => readonly ReadMarkSource[] | undefined) | undefined
+): void {
+  writerSources = next;
+}
+
+/**
+ * Hand in how to tell a file in a folder of outside files (temp, Downloads, room attachments) from
+ * any other, as a runtime's file read names it. Called once by each boot; with none handed in,
+ * every file document's source is unknown.
+ *
+ * @param next - The file's source when it is in such a folder, `null` when it is not.
+ */
+export function setCanvasFilePlace(next: ((path: string) => ReadMarkSource | null) | undefined) {
+  filePlace = next;
 }
 
 /**
@@ -77,18 +133,19 @@ export function noteCanvasWrite(write: {
   action: string;
 }): void {
   const key = keyOf(write.scope, write.documentId);
-  if (write.action === 'close_canvas') {
-    cleanWrites.delete(key);
-    return;
-  }
-  let holds: boolean;
+  writes.delete(key);
+  if (write.action === 'close_canvas') return;
+  let sources: readonly ReadMarkSource[] | null;
   try {
-    holds = writerHolds === undefined || writerHolds(write.sessionId);
+    const holds = writerHolds === undefined || writerHolds(write.sessionId);
+    const held = holds ? writerSources?.(write.sessionId) : [];
+    // A holding chat whose set is empty or unrecorded names no source: unknown, never clean.
+    sources = held && (!holds || held.length > 0) ? [...held] : null;
   } catch {
-    holds = true;
+    sources = null;
   }
-  if (holds) cleanWrites.delete(key);
-  else cleanWrites.set(key, { writer: write.writer, rev: write.rev });
+  writes.set(key, { writer: write.writer, rev: write.rev, sources });
+  while (writes.size > MEMORY) writes.delete(writes.keys().next().value!);
 }
 
 /**
@@ -98,7 +155,7 @@ export function noteCanvasWrite(write: {
  * @param documentId - The document.
  */
 export function forgetCanvasWrite(scope: string, documentId: string): void {
-  cleanWrites.delete(keyOf(scope, documentId));
+  writes.delete(keyOf(scope, documentId));
 }
 
 /** Whether content shows something from a web address. */
@@ -110,6 +167,72 @@ function showsRemote(content: UiCanvasContent): boolean {
 
 /** A document, as far as the check reads it. */
 type ReadDocument = Pick<CanvasDocument, 'scope' | 'id' | 'rev' | 'content' | 'openedBy'>;
+
+/**
+ * Where a document's words come from by what it is: a page, an app's screen, a picture from the
+ * web or a file in a folder of outside files carries that source (`outside`); a kind the canvas
+ * does not know, or a file nobody could place, carries an unknown one; anything else is the words
+ * of whoever wrote it (`writer`), judged as a room post is. Never throws.
+ *
+ * @param document - The document read.
+ * @param tool - The tool that read it, for the source.
+ */
+export function canvasContentSource(
+  document: Pick<CanvasDocument, 'content'>,
+  tool: string
+): { from: 'outside'; source: ReadMarkSource } | { from: 'writer' } {
+  const unknown = { from: 'outside', source: { kind: 'unknown', tool } } as const;
+  try {
+    const content = document.content as UiCanvasContent & { src?: unknown; sourcePath?: unknown };
+    if (content.type === 'mcp_app') {
+      const server = content.serverName;
+      return { from: 'outside', source: { kind: 'mcp', tool, ...(server ? { server } : {}) } };
+    }
+    if (content.type === 'url' || content.type === 'browser') {
+      return { from: 'outside', source: webSource(content.url, tool) };
+    }
+    if (!WRITTEN_KINDS.has(content.type) && !SHOWN_KINDS.has(content.type)) return unknown;
+    const src = typeof content.src === 'string' ? content.src : undefined;
+    if (src && /^https?:/i.test(src)) return { from: 'outside', source: webSource(src, tool) };
+    const path =
+      typeof content.sourcePath === 'string'
+        ? content.sourcePath
+        : src && !/^data:/i.test(src)
+          ? src
+          : undefined;
+    if (path === undefined) return { from: 'writer' };
+    const placed = filePlace ? filePlace(path) : unknown.source;
+    return placed ? { from: 'outside', source: { ...placed, tool } } : { from: 'writer' };
+  } catch {
+    return unknown;
+  }
+}
+
+/** A page's source, with its host when the address names one. */
+function webSource(url: string, tool: string): ReadMarkSource {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host ? { kind: 'web', tool, host } : { kind: 'web', tool };
+  } catch {
+    return { kind: 'web', tool };
+  }
+}
+
+/**
+ * The write recorded for a document's current version: who wrote it, and where the writing chat's
+ * words came from (`[]` when it held none, `null` when that was not recorded). `undefined` when no
+ * write of this version was recorded (a person's, a mini app's, one from before a restart).
+ *
+ * @param document - The document read.
+ */
+export function canvasRecordedWrite(
+  document: Pick<CanvasDocument, 'scope' | 'id' | 'rev'>
+): Omit<RecordedWrite, 'rev'> | undefined {
+  const recorded = writes.get(keyOf(document.scope, document.id));
+  return recorded?.rev === document.rev
+    ? { writer: recorded.writer, sources: recorded.sources }
+    : undefined;
+}
 
 /**
  * Where reading this document's words would mark the reader from, or `null` when they are the
@@ -130,8 +253,8 @@ export function canvasReadMark(
   if (!WRITTEN_KINDS.has(content.type) || fromFile || document.openedBy !== undefined) {
     return { kind: 'dorkos-tool', tool };
   }
-  const clean = cleanWrites.get(keyOf(document.scope, document.id));
-  return clean?.writer === reader && clean.rev === document.rev
+  const recorded = canvasRecordedWrite(document);
+  return recorded?.writer === reader && recorded.sources?.length === 0
     ? null
     : { kind: 'dorkos-tool', tool };
 }
@@ -167,5 +290,5 @@ export function withCanvasReadMark<T extends object>(
  * @internal Exported for testing.
  */
 export function resetCanvasWriteMarks(): void {
-  cleanWrites.clear();
+  writes.clear();
 }

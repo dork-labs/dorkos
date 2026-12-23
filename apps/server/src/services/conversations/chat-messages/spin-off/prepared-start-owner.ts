@@ -31,6 +31,7 @@ import {
   type PreparedStartReceipt,
 } from './prepared-start-storage.js';
 import { logger } from '../../../../lib/logger.js';
+import { noteSpinOffLaunch } from '../../../core/turn-power/mark-record/start-kind.js';
 import type { StartRecheck, StartReview } from './prepared-start-review.js';
 
 export type { PreparedStartReceipt };
@@ -251,6 +252,7 @@ export class PreparedStartOwner {
       );
     }
     const attemptId = claimed.attemptId;
+    if (start.carriedMarks) noteSpinOffLaunch(attemptId);
 
     if (!hold.bindFirstRun({ sessionId: row.sessionId, runId: attemptId })) {
       this.dropHold(row.leaseId);

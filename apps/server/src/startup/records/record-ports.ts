@@ -35,8 +35,15 @@ import { writeTurnMemoryContext } from './memory-context-port.js';
 import {
   chatHoldsOutsideText,
   sendingChatHolds,
+  sendingChatSources,
 } from '../../services/core/turn-power/chat-outside-words.js';
-import { setCanvasWriterHolds } from '../../services/canvas/index.js';
+import {
+  setCanvasFilePlace,
+  setCanvasWriterHolds,
+  setCanvasWriterSources,
+} from '../../services/canvas/index.js';
+import { outsideFileTests } from '../../services/runtimes/shared/tools/outside-file-places.js';
+import { outsideTextSourceOf } from '../../services/runtimes/shared/tools/outside-text-source.js';
 import { writeMarkOutcomeRow } from '../../services/record/audit/mark-outcome-rows.js';
 import {
   setMarkOutcomeSink,
@@ -188,6 +195,15 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
   // own rule, unknown chats holding, or the chat holding outside text at all.
   setCanvasWriterHolds(
     (sessionId) => sendingChatHolds(sessionId, false) || chatHoldsOutsideText(sessionId)
+  );
+  // And where its words came from then, so a team-only room's canvas read passes them on (§8.2.1).
+  setCanvasWriterSources(sendingChatSources);
+  // A file document in temp, Downloads or a room's attachments carries that folder's source, as a
+  // runtime's own read of the file names it.
+  setCanvasFilePlace((path) =>
+    outsideFileTests().holds(path)
+      ? outsideTextSourceOf('claude-code', 'Read', { file_path: path })
+      : null
   );
   // What each mark cost: refusals, and the cards it raised with their answers (§5.2–§5.5).
   setMarkOutcomeSink(writeMarkOutcomeRow);

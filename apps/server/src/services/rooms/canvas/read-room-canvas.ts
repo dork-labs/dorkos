@@ -2,21 +2,20 @@
  * What `rooms.read_canvas` answers with (moved out of `room-capabilities.ts`, which keeps the
  * capability).
  *
- * Its answer says where its words came from (`answer` in `DORKOS_TOOL_READS`): a document reads
- * clean only when it is the reader's own words, written clean (`canvas/canvas-read-marks.ts`,
- * fewer-asks §6). The list marks when any document on it would: a title is whoever wrote the
- * document's words.
+ * It marks the reader's turn itself (`self` in `DORKOS_TOOL_READS`), with the sources of the
+ * documents it returned, by the room-read rule (`room-canvas-sources.ts`). The list passes on every
+ * document's: a title is whoever wrote the document's words.
  *
  * @module services/rooms/canvas/read-room-canvas
  */
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import type { CanvasDocument } from '@dorkos/shared/room-schemas';
+import { canvasSourcePath, readCanvasFileText, type CanvasFileText } from '../../canvas/index.js';
 import {
-  canvasSourcePath,
-  readCanvasFileText,
-  withCanvasReadMark,
-  type CanvasFileText,
-} from '../../canvas/index.js';
+  markCallerTurnWithSources,
+  type CallerTurn,
+} from '../../core/capabilities/mark-caller-turn.js';
+import { roomCanvasSources } from './room-canvas-sources.js';
 import { RoomError } from '../room-errors.js';
 import type { RoomService } from '../room-service.js';
 import type { callerViewer } from '../service/room-caller-author.js';
@@ -42,15 +41,21 @@ const TOOL = 'rooms.read_canvas';
  * @param rooms - The rooms service.
  * @param input - The room, and the document when one was named.
  * @param called - Who is asking, resolved server-side, with their room viewer.
- * @param callerCwd - Where they are working, when the surface carries it.
+ * @param caller - The verified call: the turn its read marks, and where it is working.
  * @returns The list, or the document.
  */
 export async function readRoomCanvas(
   rooms: RoomService,
   input: { roomId: string; documentId?: string },
   called: ReturnType<typeof callerViewer>,
-  callerCwd: string | undefined
+  caller: CallerTurn & { cwd?: string }
 ): Promise<unknown> {
+  const marked = (documents: readonly CanvasDocument[]) =>
+    markCallerTurnWithSources(
+      caller,
+      roomCanvasSources(rooms, input.roomId, documents, called.author.id, TOOL),
+      'rooms.read_canvas'
+    );
   // Membership, asked the same way every other read here asks it.
   rooms.requireMembership(input.roomId, called.viewer);
   const canvas = rooms.canvas;
@@ -68,14 +73,16 @@ export async function readRoomCanvas(
         lastChangedAt: document.lastTouchedAt,
       })),
     };
-    return withCanvasReadMark(list, documents, called.author.id, TOOL);
+    marked(documents);
+    return list;
   }
   const document = canvas.get(input.roomId, input.documentId);
   if (!document) {
     throw new RoomError('CANVAS_DOCUMENT_NOT_FOUND', 'No such document on this room’s canvas');
   }
-  const answer = await readOneDocument(rooms, input.roomId, document, called, callerCwd);
-  return withCanvasReadMark(answer, [document], called.author.id, TOOL);
+  const answer = await readOneDocument(rooms, input.roomId, document, called, caller.cwd);
+  marked([document]);
+  return answer;
 }
 
 /**

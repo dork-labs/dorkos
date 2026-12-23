@@ -51,10 +51,14 @@ export {
 } from './scopes.js';
 export { publishSessionCanvas, sessionCanvasViewers } from './session-channel.js';
 export {
+  canvasContentSource,
   canvasReadMark,
+  canvasRecordedWrite,
   noteCanvasWrite,
   resetCanvasWriteMarks,
+  setCanvasFilePlace,
   setCanvasWriterHolds,
+  setCanvasWriterSources,
   withCanvasReadMark,
 } from './canvas-read-marks.js';
 export {

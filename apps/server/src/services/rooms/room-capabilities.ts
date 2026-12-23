@@ -1350,7 +1350,7 @@ export const roomsDomain: CapabilityDomain = {
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
         const called = callerViewer(rooms, context, 'read');
-        return answeringAsync(() => readRoomCanvas(rooms, input, called, context.cwd));
+        return answeringAsync(() => readRoomCanvas(rooms, input, called, context));
       },
     }),
     ...seatCapabilities,
