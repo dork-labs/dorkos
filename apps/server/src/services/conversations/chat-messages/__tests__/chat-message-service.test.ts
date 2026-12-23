@@ -1184,6 +1184,7 @@ describe('stopChat', () => {
   });
 
   it('drops only other chats’ queued messages, stops the turn, and records who did it', async () => {
+    busy.add('chat-b');
     queue.enqueue({ id: 'q-person', sessionId: 'chat-b', content: 'person', clientId: PERSON });
     queue.enqueue({ id: 'q-chat', sessionId: 'chat-b', content: 'agent', clientId: 'chat:chat-c' });
     store.insert({
@@ -1204,9 +1205,7 @@ describe('stopChat', () => {
       ceilingJson: '"runtime-default"',
       replyToId: null,
     });
-
     const result = await service.stopChat(ANA, { chat: 'chat-b', reason: '  wrong branch  ' });
-
     expect(result).toMatchObject({ stopped: true, chatId: 'chat-b', droppedMessages: 1 });
     expect(queue.list('chat-b').map((r) => r.id)).toEqual(['q-person']);
     expect(store.get('from-c')).toMatchObject({
@@ -1215,7 +1214,6 @@ describe('stopChat', () => {
     });
     expect(emitActivity).toHaveBeenCalledWith('chat-c');
     expect(interruptTurn).toHaveBeenCalledWith('chat-b');
-
     const stops = store.listStopsOf('chat-b');
     expect(stops).toHaveLength(1);
     expect(stops[0]).toMatchObject({ kind: 'stop', fromSessionId: 'chat-a', text: 'wrong branch' });
@@ -1242,10 +1240,12 @@ describe('stopChat', () => {
     );
   });
 
-  it('records a stop of an idle chat as failed, and does not show it as a "Stopped by" line', async () => {
+  it('records an idle chat’s stop as failed, drops nothing and shows no "Stopped by" line', async () => {
+    queue.enqueue({ id: 'q-chat', sessionId: 'chat-b', content: 'agent', clientId: 'chat:chat-c' });
     interruptTurn.mockResolvedValue(false);
     const result = await service.stopChat(ANA, { chat: 'chat-b' });
-    expect(result.stopped).toBe(false);
+    expect(result).toMatchObject({ stopped: false, droppedMessages: 0 });
+    expect(queue.list('chat-b').map((r) => r.id)).toEqual(['q-chat']);
     expect(store.listStopsOf('chat-b')[0]!.status).toBe('failed');
     expect((await service.activityOf('chat-b')).stops).toEqual([]);
     expect(recordAudit).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'failed' }));

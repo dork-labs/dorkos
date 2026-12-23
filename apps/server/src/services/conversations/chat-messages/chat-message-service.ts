@@ -63,17 +63,15 @@ import {
   onDispatchLifecycle,
   type DispatchLifecycleEvent,
 } from '../../session/message-dispatcher.js';
-import { getMessageQueueStore } from '../../session/message-queue-store.js';
-import { queueKeyOf } from '../../session/resolution/session-key-registry.js';
+import { dropQueuedChatMessages } from './stops/drop-queued-chat-messages.js';
 import {
   noteChatTurnSettled,
   noteChatTurnStarted,
   noteOtherTurnStarted,
 } from './chat-started-turns.js';
-import { cancelQueuedMessage } from '../../session/queued-message-edits.js';
 import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js';
 import type { SessionFacts } from '../../extensions/agent-send/agent-send-defaults.js';
-import { CHAT_MESSAGE_MAX, isChatClientId } from '@dorkos/shared/chat-client-id';
+import { CHAT_MESSAGE_MAX } from '@dorkos/shared/chat-client-id';
 import { renderChatMessage } from './chat-message-fence.js';
 import { stampOf } from './chat-message-stamps.js';
 import type { FreshDmBirth } from './sending/chat-message-birth.js';
@@ -83,7 +81,6 @@ import {
   handOverChatMessage,
   ACCOUNT_OUT_NOTE,
   MACHINE_FULL_NOTE,
-  withdrawWaitingChatMessages,
   type ChatTurnPort,
 } from './sending/chat-turn-hand-over.js';
 import { attachChatRuns } from './sending/direct-chat-opening.js';
@@ -539,28 +536,12 @@ export class ChatMessageService {
     const fromChatTitle = await this.deps.chatTitle(caller.sessionId).catch(() => null);
     const byLine = chatStopByLine(sender.agentName, fromChatTitle);
 
-    // Other chats' queued messages go first, synchronously, so the turn ending
-    // below cannot release one of them.
-    let dropped = 0;
-    const withdrawn = withdrawWaitingChatMessages(
-      this.deps.turns,
-      this.deps.store,
-      input.chat,
-      `${byLine} before it ran.`
-    );
-    for (const row of withdrawn) this.deps.emitActivity(row.fromSessionId);
-    const queue = getMessageQueueStore();
-    for (const queued of queue?.list(queueKeyOf(input.chat)) ?? []) {
-      if (!isChatClientId(queued.enqueuedBy)) continue;
-      for (const chatRow of this.deps.store.listByQueueMessage(queued.id)) {
-        this.deps.store.update(chatRow.id, {
-          status: 'failed',
-          failureReason: `${byLine} before it ran.`,
-        });
-        this.deps.emitActivity(chatRow.fromSessionId);
-      }
-      if (cancelQueuedMessage(input.chat, queued.id)) dropped += 1;
-    }
+    // Other chats' queued messages go first, so the turn ending below cannot
+    // release one of them. Only while a turn runs: a stop that stops nothing
+    // changes nothing.
+    const running = await this.deps.isBusy(input.chat).catch(() => false);
+    const why = `${byLine} before it ran.`;
+    const dropped = running ? dropQueuedChatMessages(this.deps, input.chat, why) : 0;
 
     // The id it is known by now, where its windows and its "Stopped by" line read.
     const chatId = await this.deps.canonicalId(input.chat).catch(() => input.chat);

@@ -7,7 +7,9 @@
  *
  * A chat whose turn has ended while work it started still runs — a helper, a
  * background shell, a Monitor — is listed too, as `background` (DOR-2065): it
- * holds its agent's process and will speak again, so it is not free.
+ * holds its agent's process and will speak again, so it is not free. One whose
+ * turn ended with queued messages still waiting, and no such work, is
+ * `running`: they start turns of their own.
  *
  * An agent reader never gets a person's own chat, not even its title (spec
  * `audit-trail` §3.4). It gets the number, as `get_session_count` already gives.
@@ -37,6 +39,7 @@ import type { AuditReader } from '../../../record/audit/visibility.js';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { chatTitleOf } from '../chat-message-wiring.js';
 import { chatStateOf } from '../chat-read.js';
+import { waitingMessagesOf } from './chat-live-status.js';
 import { getSessionStartedByStore } from '../../chat-origin/session-started-by-store.js';
 import { listProjectorStatuses, peekProjector } from '../../../session/session-state-projector.js';
 import {
@@ -65,6 +68,8 @@ export interface RunningChatSources {
   starterOf: (sessionId: string) => string | null;
   /** `true` while a session's background work still runs; absent when nothing says so. */
   backgroundWork?: (sessionId: string, status: SessionStatus) => true | undefined;
+  /** Queued messages on a session that have not started a turn yet. */
+  waitingMessages?: (sessionId: string) => number;
 }
 
 const LIVE_SOURCES: RunningChatSources = {
@@ -83,6 +88,7 @@ const LIVE_SOURCES: RunningChatSources = {
     return record?.kind === 'chat' ? record.startedBySessionId : null;
   },
   backgroundWork: backgroundWorkOf,
+  waitingMessages: waitingMessagesOf,
 };
 
 /** The roster fields this read uses. */
@@ -135,13 +141,17 @@ export async function listRunningChats(
     });
     const backgroundWork = sources.backgroundWork?.(entry.sessionId, entry.status);
     // `background` only for a chat that finished cleanly: a failed, stopped or
-    // limit-paused one keeps saying so elsewhere, and is not listed here.
-    const state: RunningChatState | null =
-      turn === 'running' || turn === 'needs-you'
-        ? turn
-        : turn === 'done' && backgroundWork === true
-          ? 'background'
+    // limit-paused one keeps saying so elsewhere, and is not listed here. One
+    // that finished with messages still waiting is `running`, unless its
+    // background work still runs: `background` is the truer word then.
+    const finished =
+      backgroundWork === true
+        ? 'background'
+        : (sources.waitingMessages?.(entry.sessionId) ?? 0) > 0
+          ? 'running'
           : null;
+    const state: RunningChatState | null =
+      turn === 'running' || turn === 'needs-you' ? turn : turn === 'done' ? finished : null;
     return state ? [{ ...entry, state, backgroundWork }] : [];
   });
   live.sort((a, b) => a.sessionId.localeCompare(b.sessionId));
