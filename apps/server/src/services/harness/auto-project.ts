@@ -63,7 +63,7 @@ import {
 } from '@dorkos/harness';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { configManager } from '../core/config-manager.js';
+import { configReader } from '../core/config-port.js';
 import { dorkosHarness } from './dorkos-harness.js';
 import { logger } from '../../lib/logger.js';
 import {
@@ -348,7 +348,7 @@ export async function runAutoProjection(
     return;
   }
 
-  if (!configManager.get('harness').autoSync) {
+  if (!configReader().get('harness').autoSync) {
     logger.debug('[HarnessSync] Auto-projection disabled (harness.autoSync=false)', {
       packageName,
       action,

@@ -641,6 +641,10 @@
       "types": "./src/run-schemas.ts",
       "default": "./dist/run-schemas.js"
     },
+    "./wake-schemas": {
+      "types": "./src/wake-schemas.ts",
+      "default": "./dist/wake-schemas.js"
+    },
     "./turn-port": {
       "types": "./src/turn-port.ts",
       "default": "./dist/turn-port.js"

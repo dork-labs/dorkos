@@ -28,12 +28,12 @@ import {
   getOrCreateTelemetryId,
   holdAccountLinkUntilNextLink,
 } from '../../../lib/identity/telemetry-id.js';
-import { currentServerRole } from '../../../lib/server-role.js';
+import { serverRolePolicy } from '../../compose/role-policy.js';
 import { SERVER_VERSION } from '../../../lib/version.js';
 import { writeAccountLinkChoice } from '../telemetry-extensions-runtimes.js';
 
 /** Whether this server is a hub, which refuses private and loopback destinations. */
-export const isHub = () => currentServerRole() === 'hub';
+export const isHub = () => serverRolePolicy().isHub;
 
 /**
  * The doors' deps, over the store boot built.

@@ -23,11 +23,11 @@ import {
   computerOwnerOver,
   setComputerOwner,
 } from '../../services/core/computer-owner/computer-owner.js';
-import { isAgentComputer } from '../../services/core/server-role/role-checks.js';
+import { serverRolePolicy } from '../compose/role-policy.js';
 
 /** The owner of this computer's account id, read now: `null` on an agent computer. */
 function ownerAccountId(): string | null {
-  if (isAgentComputer()) return null;
+  if (serverRolePolicy().isAgentComputer) return null;
   return readOwnerAccount()?.id ?? null;
 }
 

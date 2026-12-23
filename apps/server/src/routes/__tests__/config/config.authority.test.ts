@@ -327,7 +327,6 @@ describe('PATCH /api/config, who may write what', () => {
       expect(refused.body.paths).toEqual(['auth.enabled']);
       for (const patch of [
         { tunnel: { authtoken: 'attacker-ngrok-token' } },
-        { mcp: { apiKey: 'attacker-bearer' } },
         { server: { boundary: '/' } },
         { runtimes: { codex: { binaryPath: '/tmp/evil' } } },
       ]) {
@@ -337,7 +336,6 @@ describe('PATCH /api/config, who may write what', () => {
       const configManager = await store();
       expect(configManager.getDot('auth.enabled')).toBe(true);
       expect(configManager.getDot('tunnel.authtoken')).toBeNull();
-      expect(configManager.getDot('mcp.apiKey')).toBeNull();
 
       // A key is a legitimate credential, just not a person: ordinary settings go through.
       expect((await send({ ui: { theme: 'dark' } }).expect(200)).body.config.ui.theme).toBe('dark');
@@ -400,7 +398,7 @@ describe('PATCH /api/config, who may write what', () => {
   describe('a caller with no session, once an owner exists (DOR-3330)', () => {
     it('is refused these writes, and nothing is written', async () => {
       caller.signedInUser = undefined;
-      const planted = { tunnel: { authtoken: 'planted' }, mcp: { apiKey: 'planted' } };
+      const planted = { tunnel: { authtoken: 'planted' } };
 
       // A program hears the route's refusal; the app is asked to step up.
       await send(planted).expect(403);
@@ -414,7 +412,6 @@ describe('PATCH /api/config, who may write what', () => {
 
       const configManager = await store();
       expect(configManager.getDot('tunnel.authtoken')).not.toBe('planted');
-      expect(configManager.getDot('mcp.apiKey')).not.toBe('planted');
       expect(configManager.getDot('auth.enabled')).toBe(false);
     });
 

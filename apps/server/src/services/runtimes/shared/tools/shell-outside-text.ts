@@ -30,10 +30,32 @@ import { DEFINES, pathPieces } from '../../claude-code/shell-guard/shell-expansi
 import type { ShellSegment } from '../../claude-code/shell-guard/shell-words.js';
 import { outsideFileTests, type CallPlace, type OutsideFileTests } from './outside-file-places.js';
 import { dotReadings, hasWildcard } from './outside-file-patterns.js';
+import { climbFrom, climbsFromStart, firstClimbAfterName } from './dot-dot-paths.js';
 import { segmentFetches } from './shell-network-commands.js';
 import { MAX_SCRIPT_FILES, scriptFileFetches } from './shell-script-files.js';
 import { projectScriptOf } from './project-scripts.js';
 import { searchesOutsideFiles } from './shell-tree-searches.js';
+
+/**
+ * Whether a line may set the shell to open hidden names: `GLOBIGNORE` or `BASHOPTS`, an option
+ * setter naming `dotglob` or `globdots` (zsh ignores `_` and case, and takes `no` forms), zsh's
+ * `options[…]` or a `(D)` glob flag, or an extended glob that spells a dot. A word that only
+ * names the option (`rg dotglob src`) sets nothing.
+ */
+function opensHidden(command: string): boolean {
+  // Any mention of `GLOBIGNORE` or `BASHOPTS` but a plain read of it (`$NAME`, `${NAME}`) may set
+  // it: `=`, `+=`, `read`, `printf -v`, `export`. A zsh `options[…]` assignment. An extended glob
+  // spelling a dot. A zsh glob flag group with `D` ending a glob word (a link's `](…)` holds a `/`).
+  const flagOrSetting =
+    /(?<![$\w{])(?:GLOBIGNORE|BASHOPTS)\b|\$\{(?:GLOBIGNORE|BASHOPTS):?=|\boptions\[[^\]]*\]\s*\+?=|\boptions\+?=\(|[@!+?*]\(\.|[*?\]][^\s()]*\([^\s()/]*D[^\s()/]*\)(?=$|[\s;&|)<>`])/;
+  if (flagOrSetting.test(command)) return true;
+  // A command word that sets options, quoted or escaped as the shell allows, never a `.sh` ending.
+  const setter =
+    /(?:^|[\s;&|(`])["'\\]?(?:shopt|setopt|unsetopt|set|bash|zsh|sh|emulate|eval)["']?(?=\s)/.test(
+      command
+    );
+  return setter && /dotglob|globdots/i.test(command.replace(/_/g, ''));
+}
 
 /** A command longer than this is not read; it marks, since what it does is unknown. */
 const MAX_COMMAND = 100_000;
@@ -71,7 +93,42 @@ function piecePaths(line: LineReading, piece: string): string[] | null {
       const found = line.read.resolve(reading, { pieces: true, writingFrom: cwd })?.paths ?? null;
       if (found === null) return null;
       out.push(...found);
+      // A `..` after a named folder is taken on disk too, through any link before it.
+      const climbed = climbedPaths(line, reading, cwd);
+      if (climbed === null) return null;
+      out.push(...climbed);
     }
+  }
+  return out;
+}
+
+/**
+ * Where a reading leads when its `..` are taken on disk: the part before the first one is opened
+ * as the shell would, then each `..` follows the links before it. A relative reading also climbs
+ * from the folder the command stands in, which may be a link it `cd`'d through. `null` marks.
+ */
+function climbedPaths(line: LineReading, reading: string, cwd: string): string[] | null {
+  const out: string[] = [];
+  // `$HOME/..` and `~/..` are absolute once expanded: the head below opens them.
+  if (!/^[$~]/.test(reading) && climbsFromStart(reading)) {
+    // Only names are joined on the way: anything the shell would expand first is not known here.
+    if (/[$`]/.test(reading)) return null;
+    const climbed = climbFrom(cwd, reading);
+    if (climbed === null) return null;
+    out.push(...climbed);
+  }
+  const parts = reading.split(/\/+/);
+  const first = firstClimbAfterName(parts);
+  if (first === -1) return out;
+  const head = parts.slice(0, first).join('/') || '/';
+  // A wildcard or braces before the `..`: where it climbs from is not known without opening it.
+  if (hasWildcard(head) || head.includes('{')) return null;
+  const heads = line.read.resolve(head, { pieces: true, writingFrom: cwd })?.paths ?? null;
+  if (heads === null) return null;
+  for (const start of heads) {
+    const climbed = climbFrom(start, parts.slice(first).join('/'));
+    if (climbed === null) return null;
+    out.push(...climbed);
   }
   return out;
 }
@@ -286,6 +343,9 @@ function lineReadsOutsideText(
   besidesFetches = false
 ): boolean {
   if (command.length > MAX_COMMAND) return true;
+  // A wildcard is read as going into hidden folders only when it spells the dot
+  // (`wildcard-links.ts`); a line that sets the shell to open them marks.
+  if (opensHidden(command)) return true;
   const home = expandTilde('~');
   // With no working folder known, a relative path names nothing outside.
   const cwd = place.cwd ?? place.agentHome ?? path.join(path.sep, '\0no-working-folder');

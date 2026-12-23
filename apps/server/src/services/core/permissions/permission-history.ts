@@ -18,6 +18,7 @@
  *
  * @module services/core/permissions/permission-history
  */
+import { ulid } from 'ulidx';
 import type { LevelReach } from './level-reach-note.js';
 import {
   PERMISSION_ANSWERED_EVENT,
@@ -304,13 +305,14 @@ export function onPermissionsChanged(listener: (() => void) | undefined): void {
  *
  * @param activity - The Activity writer; absent in a process that has none.
  * @param record - The changes, surface and writer.
+ * @returns The event's id, for an Undo offered right after; `undefined` when nothing was recorded.
  */
 export async function recordPermissionChange(
   activity: Pick<ActivityService, 'emit'> | undefined,
   record: PermissionChangeRecord
-): Promise<void> {
+): Promise<string | undefined> {
   if (record.changes.length > 0) permissionsChanged?.();
-  if (!activity || record.changes.length === 0) return;
+  if (!activity || record.changes.length === 0) return undefined;
   const agentTargets = new Set(
     record.changes.flatMap((c) => (c.target.kind === 'agent' ? [c.target.agentId] : []))
   );
@@ -330,7 +332,9 @@ export async function recordPermissionChange(
     ...(record.note ? { note: record.note } : {}),
     ...(record.reach && record.reach.rose.length > 0 ? { roseChats: record.reach.rose } : {}),
   };
+  const id = ulid();
   await activity.emit({
+    id,
     actorType: record.writer.actorType,
     actorLabel: record.writer.actorLabel,
     ...(record.writer.actorId ? { actorId: record.writer.actorId } : {}),
@@ -347,6 +351,7 @@ export async function recordPermissionChange(
     linkPath: null,
     metadata: metadata as unknown as Record<string, unknown>,
   });
+  return id;
 }
 
 /**

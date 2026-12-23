@@ -160,6 +160,22 @@ describe('a held turn’s shell and the held-only folders', () => {
     ]);
   });
 
+  it('refuses a held turn’s shell write whichever id the turn is known by', async () => {
+    // Marked under the launch id after the runtime id is known.
+    const hook = guard({ sdkSessionId: 'held-ids-sdk' }, 'held-ids-launch');
+    await ran('held-ids-launch', { permissionCeiling: CARRIED_OUTSIDER_LEVEL });
+    expect((await run(hook, `echo x > ${path.join(work, 'a.ts')}`))?.permissionDecision).toBe(
+      'deny'
+    );
+
+    // And marked under the runtime id.
+    const later = guard({ sdkSessionId: 'held-ids-sdk-2' }, 'held-ids-launch-2');
+    await ran('held-ids-sdk-2', { permissionCeiling: CARRIED_OUTSIDER_LEVEL });
+    expect((await run(later, `echo x > ${path.join(work, 'b.ts')}`))?.permissionDecision).toBe(
+      'deny'
+    );
+  });
+
   it('refuses a marked turn’s shell write into its own mini apps folder, in each spelling it reads', async () => {
     await ran('held-2', { permissionCeiling: CARRIED_OUTSIDER_LEVEL });
     const hook = guard({}, 'held-2');

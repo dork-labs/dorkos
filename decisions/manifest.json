@@ -8450,6 +8450,23 @@
         "apps/server/src/services/telemetry/team-capture/**",
         "packages/shared/src/config-schema/telemetry.ts"
       ]
+    },
+    {
+      "id": "261223-012246",
+      "slug": "capacity-limits-wait-name-their-setting-and-guard-only-real-resources",
+      "title": "Capacity limits wait, name their setting, and guard only real resources",
+      "status": "accepted",
+      "created": "2026-12-23",
+      "extractedFrom": null,
+      "specSlug": null,
+      "supersedes": null,
+      "amends": ["260812-134510", "261124-174221"],
+      "affects": [
+        "apps/server/src/services/runtimes/claude-code/sessions/records/capacity.ts",
+        "apps/server/src/services/runs/admission.ts",
+        "packages/shared/src/running-chats.ts",
+        "apps/client/src/layers/widgets/control-center/model/team-board.ts"
+      ]
     }
   ]
 }

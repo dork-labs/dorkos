@@ -53,7 +53,6 @@ describe('projectDisclosedConfig', () => {
     const projected = projectDisclosedConfig(fullyPopulatedConfig());
     expect(at(projected, 'tunnel.authtokenConfigured')).toBe(true);
     expect(at(projected, 'tunnel.authConfigured')).toBe(true);
-    expect(at(projected, 'mcp.apiKeyConfigured')).toBe(true);
     expect(at(projected, 'cloud.instanceTokenConfigured')).toBe(true);
     expect(at(projected, 'runtimes.codex.credentialRefConfigured')).toBe(true);
     expect(projected.providersConfigured).toEqual(['anthropic', 'openrouter']);
@@ -64,7 +63,6 @@ describe('projectDisclosedConfig', () => {
       UserConfigSchema.parse({ version: 1 }) as unknown as Record<string, unknown>
     );
     expect(at(projected, 'tunnel.authtokenConfigured')).toBe(false);
-    expect(at(projected, 'mcp.apiKeyConfigured')).toBe(false);
     expect(at(projected, 'cloud.instanceTokenConfigured')).toBe(false);
     expect(at(projected, 'runtimes.codex.credentialRefConfigured')).toBe(false);
     expect(projected.providersConfigured).toEqual([]);

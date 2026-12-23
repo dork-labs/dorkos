@@ -82,7 +82,7 @@ describe('the computer wall', { timeout: LINT_TIMEOUT_MS }, () => {
       "import { a } from './tasks/plan.js';",
       "import { b } from '../../session/turn-port/index.js';",
       "import { c } from '../../core/config-manager.js';",
-      "import { d } from '../../core/config/port.js';",
+      "import { d } from '../../core/config-port.js';",
       "import { e } from '../../../lib/dork-home.js';",
       "import { sessionMetadata } from '@dorkos/db';",
       "import { z } from 'zod';",
@@ -130,7 +130,8 @@ describe('the computer wall', { timeout: LINT_TIMEOUT_MS }, () => {
 
   it('holds a baselined file to each column: one more fails, one fewer must be locked in', async () => {
     // Purpose: fails if a column could be grown past, or a drop left unlocked.
-    const path = 'src/services/core/runtime-seam/session-birth-write.ts';
+    // A computer file that still names space tables (C13's; C19 emptied the birth writers).
+    const path = 'src/services/session/recovery/rekey-metadata.ts';
     const entry = BASELINE[path]!;
     const source = readFileSync(`${SERVER}${path}`, 'utf8');
     expect(await wall(path, source)).toEqual([]);

@@ -31,6 +31,7 @@ function opensTurn(message: ChatMessage): boolean {
     message.role === 'user' &&
     !message._stagedContext &&
     !message._chatStop &&
+    !message._wakeEnded &&
     !message._directNote &&
     message.messageType !== 'compaction' &&
     message.messageType !== 'local_command_output'

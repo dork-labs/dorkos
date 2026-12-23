@@ -205,7 +205,7 @@ describe('only a reviewed list runs from the network, each in its one mode (ADR 
     );
   });
 
-  it('pins the exact set of surfaces with any network mode: the pause, the three chat stops, the owner’s three connection lowers, a person’s five to-do writes, a person’s three memory tidy writes, the credits answer and twenty-six handler-rules doors', () => {
+  it('pins the exact set of surfaces with any network mode: the pause, the three chat stops, the watch stop, the owner’s three connection lowers, a person’s five to-do writes, a person’s three memory tidy writes, the credits answer and twenty-six handler-rules doors', () => {
     const declaring = composeCapabilityRegistryForDocs()
       .capabilities.filter((capability) => capability.network !== undefined)
       .map((capability) => [
@@ -413,6 +413,7 @@ describe('only a reviewed list runs from the network, each in its one mode (ADR 
         'person',
       ],
       ['todos.run_again_as_person', 'person-held', 'post', '/api/todos/{id}/runs', 'person'],
+      ['wakes.cancel', 'lowers-power', 'delete', '/api/wakes/{registrationId}', undefined],
       ['workbench.check_port', 'handler-rules', 'post', '/api/workbench/port-checks', undefined],
       ['workspaces.read_ports', 'handler-rules', 'post', '/api/workspaces/ports', undefined],
     ]);

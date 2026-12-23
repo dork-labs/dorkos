@@ -228,6 +228,15 @@ const healthDocs = (path: string, reason: string): HandRouteAllowlistEntry => ({
   reason,
 });
 
+/** A page a browser renders, or a file it loads: never a callable API, so kept out. */
+const htmlPage = (path: string, reason: string): HandRouteAllowlistEntry => ({
+  method: 'GET',
+  path,
+  category: 'html-page',
+  reason,
+  keptOut: 'html-page',
+});
+
 export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   // A person's own window only: no capability, so no agent door (DOR-4999).
   {
@@ -427,48 +436,14 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   ).map(keptOutHandshake),
 
   // HTML pages and the files they load.
-  {
-    method: 'GET',
-    path: '/api/connectors/mini-app-access/page',
-    category: 'html-page',
-    reason: "The mini app access page's HTML.",
-    keptOut: 'html-page',
-  },
-  {
-    method: 'GET',
-    path: '/api/connectors/mini-app-access/page.css',
-    category: 'html-page',
-    reason: "The mini app access page's stylesheet.",
-    keptOut: 'html-page',
-  },
-  {
-    method: 'GET',
-    path: '/api/connectors/mini-app-access/page.js',
-    category: 'html-page',
-    reason: "The mini app access page's script.",
-    keptOut: 'html-page',
-  },
-  {
-    method: 'GET',
-    path: '/api/extension-frame',
-    category: 'html-page',
-    reason: "The empty, sandboxed document an app's screens run in.",
-    keptOut: 'html-page',
-  },
-  {
-    method: 'GET',
-    path: '/api/workbench/serve/:token',
-    category: 'html-page',
-    reason: 'A served workbench page.',
-    keptOut: 'html-page',
-  },
-  {
-    method: 'GET',
-    path: '/api/workbench/serve/:token/:splat{.+}',
-    category: 'html-page',
-    reason: "A served workbench page's files.",
-    keptOut: 'html-page',
-  },
+  htmlPage('/api/connectors/mini-app-access/page', "The mini app access page's HTML."),
+  htmlPage('/api/connectors/mini-app-access/page.css', "The mini app access page's stylesheet."),
+  htmlPage('/api/connectors/mini-app-access/page.js', "The mini app access page's script."),
+  htmlPage('/api/extension-frame', "The empty, sandboxed document an app's screens run in."),
+  htmlPage('/api/workbench/serve/:token', 'A served workbench page.'),
+  htmlPage('/api/workbench/serve/:token/:splat{.+}', "A served workbench page's files."),
+  htmlPage('/api/page-views/:token', "A fresh copy of the owner's own published page."),
+  htmlPage('/api/page-views/:token/:splat{.+}', "The files of the owner's own page copy."),
 
   // Health and the API's own document.
   healthDocs('/api/health', 'The liveness check, answered before anything else is up.'),
@@ -649,6 +624,8 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     reason:
       'a confirm is a raise, refused from the network (network-raise-guard); waits for A5, DOR-5267',
   },
+  // The moved notice: leaving changes no mark; marking again is a raise the route refuses.
+  networkReachable('POST', '/api/permissions/owner-made/moved'),
   // The Outside text switch (fewer-asks §7.1): reachable to tighten only (network-raise-guard).
   networkReachable('PUT', '/api/permissions/outside-text'),
   networkReachable('PUT', '/api/agents/:agentId/permissions/outside-text'),

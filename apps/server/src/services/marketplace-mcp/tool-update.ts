@@ -30,12 +30,14 @@
  * @module services/marketplace-mcp/tool-update
  */
 import { z } from 'zod';
+import type { AuditActor } from '@dorkos/shared/audit-schemas';
 
 import { BoundaryError, validateBoundary } from '../../lib/boundary.js';
 import {
   applyApprovedUpdates,
   checkInstalledUpdates,
   applyApprovedRevert,
+  personWhoDecided,
   recordUpdateCardStep,
   RevertRefusedError,
   type ApprovableUpdate,
@@ -187,10 +189,17 @@ export function createUpdateHandler(deps: MarketplaceMcpDeps) {
         return jsonContent({ status: 'checked', ...result });
       }
 
+      // Set only by a person's yes on this call's card, never by `preApproved`.
+      let approvedBy: AuditActor | undefined;
       const outcome = await applyApprovedUpdates<ToolResponse>(
         door,
-        { projectPath, callerProjectPath: args.projectPath, ...selector },
-        (updates) => confirmBatch(deps, args, updates, context),
+        {
+          projectPath,
+          callerProjectPath: args.projectPath,
+          ...selector,
+          approvedBy: () => approvedBy,
+        },
+        (updates) => confirmBatch(deps, args, updates, context, (by) => (approvedBy = by)),
         // After each reinstall landed, when the installed copy is what the card showed.
         settleConsent(deps, context)
       );
@@ -257,10 +266,16 @@ async function revertOne(
     );
   }
   try {
+    let approvedBy: AuditActor | undefined;
     const outcome = await applyApprovedRevert<ToolResponse>(
       { ...door, installer: deps.installer },
-      { projectPath, callerProjectPath: args.projectPath, installPath },
-      (updates) => confirmBatch(deps, args, updates, context),
+      {
+        projectPath,
+        callerProjectPath: args.projectPath,
+        installPath,
+        approvedBy: () => approvedBy,
+      },
+      (updates) => confirmBatch(deps, args, updates, context, (by) => (approvedBy = by)),
       settleConsent(deps, context)
     );
     if ('refused' in outcome) return outcome.refused;
@@ -311,7 +326,8 @@ export function recordCardOutcome(
 /**
  * Ask a person about one batch of reinstalls, or resolve the token they were
  * asked with. Returns `undefined` when the batch may run, else the response
- * that ends the call with nothing run.
+ * that ends the call with nothing run. `onPersonYes` hears who said yes on
+ * the card, and only that: a `preApproved` call shows no card.
  *
  * @internal
  */
@@ -319,7 +335,8 @@ async function confirmBatch(
   deps: MarketplaceMcpDeps,
   args: UpdateToolArgs,
   updates: ApprovableUpdate[],
-  context: MarketplaceConfirmationContext | undefined
+  context: MarketplaceConfirmationContext | undefined,
+  onPersonYes: (approvedBy: AuditActor) => void
 ): Promise<ToolResponse | undefined> {
   // Only the verified person calling directly skips the content card. A
   // generic upstream permission approval does not cover staged package files.
@@ -357,5 +374,6 @@ async function confirmBatch(
       reason: confirmation.reason ?? 'User declined the update',
     });
   }
+  onPersonYes(personWhoDecided(confirmation.decidedByUserId));
   return undefined;
 }

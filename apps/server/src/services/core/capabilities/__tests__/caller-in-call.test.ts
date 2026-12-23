@@ -117,11 +117,6 @@ describe('the caller, in its order', () => {
     expect(caller).toBeUndefined();
   });
 
-  it('is a peer, never a program, for the seeded legacy MCP key', async () => {
-    const caller = await seenCaller(facts({ user: { ...PROGRAM_USER, legacyMcpKey: true } }));
-    expect(caller).toEqual({ kind: 'peer', credential: 'legacy-key' });
-  });
-
   it('is the person only by the person rule, with the owner’s account', async () => {
     expect(await seenCaller(facts({}), true)).toEqual({ kind: 'person', accountId: 'owner-1' });
     expect(

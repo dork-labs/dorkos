@@ -17,6 +17,8 @@ Accepted — implemented by spec `persistent-session-runtime` phase P3 (PRs #975
 
 **Amended by** [261124-174221](261124-174221-one-memory-aware-budget-for-agent-work-on-a-computer.md) (accepted 2026-11-25, not built yet: DOR-5192): the warm process count becomes one input to one memory-aware budget for the computer, and a host with nothing reclaimable waits instead of being refused. Until that is built, the code does what this record says.
 
+**Amended by** [261223-012246](261223-012246-capacity-limits-wait-name-their-setting-and-guard-only-real-resources.md) (accepted 2026-12-23, DOR-5754): session records are no longer a refusal ceiling. `MAX_SESSIONS` is gone; idle records are cleared past a soft size that follows the warm ceiling, and a busy record is never refused. The warm ceiling below stands.
+
 **Amended by** [260915-202228](260915-202228-a-warm-process-ends-only-when-it-is-quiet.md) (A warm process ends only when it is quiet, and everything it says is projected). That ADR was accepted, so these retirements are in effect.
 
 **Exactly these passages are retired:**

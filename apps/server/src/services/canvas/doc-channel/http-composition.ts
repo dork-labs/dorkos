@@ -455,8 +455,8 @@ export function createDocChannelHttpComposition(deps: {
       const owner = currentOwner();
       // Then the server's one caller order (`identifyCaller`, the order
       // `context.caller` is built by), with its own person rule: an agent's
-      // token; an approval token names nobody; a key is a program, or a peer
-      // for the legacy MCP key; then the person.
+      // token; an approval token names nobody; a key is a program; then the
+      // person.
       const who = deps.identifyCaller(caller, {
         isPerson: deps.isPerson,
         ownerAccountId: () => (owner.kind === 'user' ? owner.userId : null),
