@@ -1,0 +1,56 @@
+{
+  "$comment": [
+    "PM-owned text (DOR-5741, PM ruling Dec 23). A pull request that changes any case below gets the",
+    "`pm-go-needed` label (queue-pm-go-label.yml) and needs the PM's GO naming its merged head",
+    "(`dorkos-pm-go v1 repo=<owner/name> pr=<n> head=<full sha>` plus the PM's provenance line; contributing/ci.md,",
+    "\"The PM's GO\"). The label never blocks a merge. Matching: scripts/ci/pm-go-paths.jq. Fixtures:",
+    "scripts/test-pm-go-paths.sh. Only the PM's cases live here: migrations and auth/permissions are",
+    "Security's and QA's, never listed. Globs: `**` any depth, `*` and `?` within one path segment.",
+    "A case with `lines` counts a file only when an added or removed line of its patch matches that",
+    "regex (or GitHub sent no patch). A case with `unlessAlso` does not apply when the same change",
+    "also touches one of those paths."
+  ],
+  "label": "pm-go-needed",
+  "cases": [
+    {
+      "id": "privacy-telemetry",
+      "why": "What the privacy notices, the telemetry page and docs, and Settings > Privacy promise people.",
+      "paths": [
+        "apps/site/src/app/(public)/cloud/privacy/**",
+        "apps/site/src/app/(public)/privacy/**",
+        "apps/site/src/app/(public)/telemetry/**",
+        "apps/site/src/app/(marketing)/marketplace/privacy/**",
+        "docs/self-hosting/telemetry.mdx",
+        "apps/client/src/layers/features/settings/ui/PrivacyTab.tsx",
+        "apps/client/src/layers/features/settings/ui/privacy/**"
+      ],
+      "exclude": ["**/__tests__/**"]
+    },
+    {
+      "id": "roadmap-demo-claims",
+      "why": "The demo-claim gate decides what public copy may claim. The whole file counts: a path rule cannot see sections.",
+      "paths": ["meta/ROADMAP.md"]
+    },
+    {
+      "id": "prices-plans",
+      "why": "The public pricing page and every price and plan it shows.",
+      "paths": ["apps/site/src/app/(public)/pricing/**"],
+      "exclude": ["**/__tests__/**"]
+    },
+    {
+      "id": "capability-id-tier",
+      "why": "An agent-callable capability's id or permission tier changed, and no agent instruction file changed with it. Read from the patch: an added or removed `id: 'a.b'` or `tier: 'observe|act|destructive'` line in server source.",
+      "paths": ["apps/server/src/**/*.ts"],
+      "exclude": ["**/__tests__/**", "**/*.test.ts"],
+      "lines": "^[+-]\\s*(id:\\s*['\"][a-z][a-z0-9_]*\\.[a-z0-9_.]+['\"]|tier:\\s*['\"](observe|act|destructive)['\"])",
+      "unlessAlso": [
+        "**/AGENTS.md",
+        "**/CLAUDE.md",
+        "**/SKILL.md",
+        ".claude/rules/**",
+        ".claude/skills/**",
+        ".agents/skills/**"
+      ]
+    }
+  ]
+}
