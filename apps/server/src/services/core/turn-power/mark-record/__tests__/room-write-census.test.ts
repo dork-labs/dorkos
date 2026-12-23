@@ -100,6 +100,7 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   'rooms.handoff_status': { out: 'reads' },
   'todos.view_list': { out: 'reads' },
   'debug.room_bindings': { out: 'reads' },
+  'page.list': { out: 'reads: the room only filters the owner’s pages' },
 };
 
 /**
