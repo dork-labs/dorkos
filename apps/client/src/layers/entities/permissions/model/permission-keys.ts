@@ -26,4 +26,6 @@ export const permissionKeys = {
   history: (agentId?: string) => [...PERMISSIONS_KEY, 'history', agentId ?? 'all'] as const,
   /** `GET /api/permissions/owner-made`: the agents a person made. */
   ownerMade: () => [...PERMISSIONS_KEY, 'owner-made'] as const,
+  /** `GET /api/permissions/trusted-sources`: the owner's trusted sources. */
+  trustedSources: () => [...PERMISSIONS_KEY, 'trusted-sources'] as const,
 };

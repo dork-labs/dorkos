@@ -12403,7 +12403,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Read the trusted sources
+         * @description Every place the owner trusts, oldest added first: a connected account, a host (optionally one owner or repo on it), or a folder on this computer. A read from one does not mark the turn of an agent the owner made. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor; nextCursor is null on the last one. Only a person, at this computer: an agent or a program holding a key is refused.
+         */
+        get: operations["permissions.view_trusted_sources"];
         put?: never;
         /**
          * Trust a source
@@ -23352,6 +23356,46 @@ export interface components {
         OwnerMadeListResponse: {
             agents: components["schemas"]["OwnerMadeAgent"][];
             askPerson: boolean;
+            /** @description Pass as `cursor` for the next page; null on the last one. */
+            nextCursor: string | null;
+        };
+        TrustedSourceListResponse: {
+            trustedSources: ({
+                /** @enum {string} */
+                kind: "connection";
+                connectionId: string;
+                toolkit?: string;
+                scope?: {
+                    /** @enum {string} */
+                    kind: "workspace" | "team" | "project" | "repo" | "folder";
+                    value: string;
+                };
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            } | {
+                /** @enum {string} */
+                kind: "host";
+                host: string;
+                path?: string;
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            } | {
+                /** @enum {string} */
+                kind: "mcp-server";
+                server: string;
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            } | {
+                /** @enum {string} */
+                kind: "local-path";
+                path: string;
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            })[];
             /** @description Pass as `cursor` for the next page; null on the last one. */
             nextCursor: string | null;
         };
@@ -97759,6 +97803,127 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+        };
+    };
+    "permissions.view_trusted_sources": {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the trusted sources result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustedSourceListResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `person_only`: an agent or a program holding a key. `not_from_network`: asked from your network; the list is read only at this computer.
+             *
+             *     Says:
+             *
+             *     - `not_from_network` (`PERMISSIONS_TRUSTED_SOURCES_NOT_FROM_NETWORK`): “Trusted sources show only at this computer.”
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
