@@ -167,6 +167,15 @@ export class AgentSyncServer {
   }
 
   /**
+   * Whether the home synced this agent here: a rules copy is taken only for one (W10).
+   *
+   * @param agentId - The agent.
+   */
+  holds(agentId: string): boolean {
+    return this.held.has(agentId);
+  }
+
+  /**
    * Read back the version of each copy already on disk, once, so a status
    * after a restart names what this computer holds. Only the version is read;
    * a copy that does not read is left out, and its next put writes it again.

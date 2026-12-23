@@ -44,7 +44,10 @@
  * (`agent-sync/agent-sync-server.ts`): a remove once `agents.sync` is agreed, a put only
  * with `agents.sync.facts` agreed too. A put without facts is never served.
  * Each one is handed over with whether `agents.sync.launch` was agreed, so a
- * put's answer carries the launch facts only then (W11 PR2).
+ * put's answer carries the launch facts only then (W11 PR2). The rules copy
+ * (`rules.put`, `rules.drop`, W10) goes to the computer's copies once
+ * `rules.copy` is agreed, and a status answer's renewals to the same place
+ * (`hub-served.ts` routes both).
  *
  * @module services/core/session-relay/wire-clients/hub-features
  */
@@ -75,17 +78,13 @@ import {
 import type { ComputerRole } from '@dorkos/shared/wire/link';
 import { COMPUTER_STATUS_REFUSED, type ComputerStatusCall } from '@dorkos/shared/wire/status';
 import { HomeToAgentComputerFrameSchema, READ_FEATURES, isReadOp } from '@dorkos/shared/wire/reads';
-import {
-  AGENTS_SYNC_LAUNCH_FEATURE,
-  AgentsSyncRequestFrameSchema,
-  isAgentsSyncRemove,
-  type AgentsSyncRequestFrame,
-} from '@dorkos/shared/wire/agents';
+import type { SignedRulesCopy } from '@dorkos/shared/wire/rules';
 import type { AgentComputerReadFrame } from '../agent-computer-server.js';
 import { AGENT_COMPUTER_CAPPED_CALLS } from '@dorkos/shared/wire/limits';
 import { CallLanes } from './call-lanes.js';
 import { StatusReporter, type ComputerReportSource } from './status-reporter.js';
 import type { OutboxSender } from './outbox/outbox-sender.js';
+import { servedRequest, statusRenewals, type ServedRequest } from './hub-served.js';
 
 /** How long one call that the home answers at once waits for its `call.result`. */
 const RELAY_CALL_TIMEOUT_MS = 30_000;
@@ -153,17 +152,19 @@ const COMPUTER_REPORT_FEATURES = [
  * @param report - What it reports: read now; none, or one that gives none, reports nothing.
  * @param reads - The reads its read server serves (W8).
  * @param agents - What its copies of its agents serve (W11).
+ * @param rules - What its rules copies serve: `rules.copy` (W10).
  */
 export function helloFeatures(
   served: readonly string[],
   role: ComputerRole,
   report: (() => ComputerReportSource | null) | undefined,
   reads: readonly string[] = [],
-  agents: readonly string[] = []
+  agents: readonly string[] = [],
+  rules: readonly string[] = []
 ): string[] {
   if (role !== 'agent-computer') return [...served];
   const reports = (report?.() ?? null) !== null ? COMPUTER_REPORT_FEATURES : [];
-  return [...new Set([...served, ...reports, ...reads, ...agents])];
+  return [...new Set([...served, ...reports, ...reads, ...agents, ...rules])];
 }
 
 /** A call's outcome: the checked answer body, or why there is none. */
@@ -177,11 +178,8 @@ export type HubFrameRead =
   | { kind: 'reply'; frame: RelayComputerFrame }
   /** A read, or a raw stream, for the computer's read server. */
   | { kind: 'read'; frame: AgentComputerReadFrame }
-  /**
-   * An agent's facts, or their removal, for the computer's copies (W11), and
-   * whether a put's answer carries the launch facts.
-   */
-  | { kind: 'agents'; frame: AgentsSyncRequestFrame; launch: boolean }
+  /** A request served from the computer's own stores (`hub-served.ts`). */
+  | ServedRequest
   /** Taken care of here. */
   | { kind: 'handled' }
   /** Close the connection. */
@@ -199,6 +197,8 @@ export interface HubFeatureLinkOptions {
   callTimeoutMs?: number;
   /** This computer's outbox sender: sends once the home answered the first status (W14). */
   outbox?: Pick<OutboxSender, 'attach' | 'detach'> | null;
+  /** Told the renewals each status answer carries under `rules.copy` (W10). */
+  onRenewals?: (renewals: readonly SignedRulesCopy[]) => void;
 }
 
 interface PendingCall {
@@ -291,7 +291,9 @@ export class HubFeatureLink {
             ? { kind: 'read', frame: frame as AgentComputerReadFrame }
             : this.replyError(frame.id, wireFeatureRefusal('session.snapshot'));
         }
-        if (op === 'agents.sync') return this.agentsSync(frame);
+        const served = servedRequest(this.agreedSet, frame);
+        if (served?.kind === 'refuse') return this.replyError(served.id, served.error);
+        if (served) return served;
         if (!(AGENT_COMPUTER_RELAY_FEATURES as readonly string[]).includes(op)) {
           return { kind: 'web', frame: frame as RelayWebFrame };
         }
@@ -419,24 +421,6 @@ export class HubFeatureLink {
     return outcome.ok;
   }
 
-  /**
-   * An agent's facts or their removal: a remove under `agents.sync`, a put
-   * only with `agents.sync.facts` too. A put without facts is refused: the
-   * computer keeps only what the allow list names. The connection stays.
-   */
-  private agentsSync(frame: { id: string }): HubFrameRead {
-    if (!this.agreedSet.includes('agents.sync')) {
-      return this.replyError(frame.id, wireFeatureRefusal('agents.sync'));
-    }
-    const sync = AgentsSyncRequestFrameSchema.safeParse(frame);
-    if (!sync.success) return this.replyError(frame.id, wireFeatureRefusal('agents.sync.facts'));
-    if (!isAgentsSyncRemove(sync.data.request) && !this.agreedSet.includes('agents.sync.facts')) {
-      return this.replyError(frame.id, wireFeatureRefusal('agents.sync.facts'));
-    }
-    const launch = this.agreedSet.includes(AGENTS_SYNC_LAUNCH_FEATURE);
-    return { kind: 'agents', frame: sync.data, launch };
-  }
-
   private replyError(id: string, error: RelayError): HubFrameRead {
     return { kind: 'reply', frame: { type: 'error', id, ok: false, error } };
   }
@@ -457,10 +441,16 @@ export class HubFeatureLink {
       call.resolve({ ok: false, error: known ? { ...error, feature } : error });
       return;
     }
-    const body = parseRelayCallResult(call.op, frame.body);
-    // Every status answer says how many earlier calls the home still runs.
+    let body = parseRelayCallResult(call.op, frame.body);
+    // Every status answer says how many earlier calls the home still runs,
+    // and may carry renewals, under `rules.copy` only.
     if (body !== null && call.op === 'computer.status') {
-      this.lanes.setEarlier((body as { earlierCalls?: number }).earlierCalls ?? 0);
+      const renewals = statusRenewals(body, this.agreedSet);
+      if (renewals === null) body = null;
+      else {
+        this.lanes.setEarlier((body as { earlierCalls?: number }).earlierCalls ?? 0);
+        if (renewals.length > 0) this.options.onRenewals?.(renewals);
+      }
     }
     call.resolve(body === null ? { ok: false, error: CALL_BAD_ANSWER } : { ok: true, body });
   }

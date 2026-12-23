@@ -72,6 +72,19 @@ describe('the copy', () => {
     }
   });
 
+  it('never carries a wall-clock notAfter, anywhere in the copy', () => {
+    const notAfter = '2026-12-22T00:00:00Z';
+    for (const body of [
+      { ...COPY, notAfter },
+      { ...COPY, rules: { notAfter } },
+      { ...COPY, rules: { grants: { notAfter } } },
+      { ...BACKGROUND, notAfter: 0 },
+    ]) {
+      expect(RulesCopySchema.safeParse(body).success, JSON.stringify(body)).toBe(false);
+      expect(readRulesCopy(encodeRulesCopy(body as never))).toEqual({ ok: false, reason: 'shape' });
+    }
+  });
+
   it('keeps background fields to a background copy, and a life to 5 minutes', () => {
     for (const body of [
       { ...COPY, deadlineMs: 1 },

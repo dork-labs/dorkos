@@ -225,11 +225,14 @@ export class HomeComputers<C extends ChannelEnd = ChannelEnd> {
     };
   }
 
-  /** The renewals a status answer carries: only under `rules.copy`, while present. */
+  /**
+   * The renewals a status answer carries: only under `rules.copy`. Only a live
+   * connection's status gets here, and it has just renewed the presence
+   * lease, so the computer is present by construction: that, not a second
+   * check here, is what bounds renewals until W18's runner lease.
+   */
   private renewalsFor(computerId: string, link: StatusLink): SignedRulesCopy[] {
-    if (!this.renewals || !link.agreed.includes('rules.copy') || !this.present(computerId)) {
-      return [];
-    }
+    if (!this.renewals || !link.agreed.includes('rules.copy')) return [];
     try {
       return this.renewals(computerId).slice(0, COMPUTER_STATUS_MAX_RENEWALS);
     } catch (error) {

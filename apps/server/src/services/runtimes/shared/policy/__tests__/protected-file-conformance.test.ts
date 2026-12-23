@@ -116,6 +116,23 @@ describe.each(adapters)('%s native file protection', (adapter) => {
     expect(await refused(adapter, target, 'read', true)).toBe(true);
   });
 
+  // G2 (W10): the signed rules copies an agent computer holds, its relay keys
+  // and the home's signing key. No agent reads or writes them, Full included.
+  it.each([
+    'agent-computer/rules/01KJXYKJYW4N8QGQ5W4GB6YR01.json',
+    'agent-computer/rules/.01KJXYKJYW4N8QGQ5W4GB6YR01.json.4242.tmp',
+    'agent-computer/rules',
+    'session-relay/approval-keys.json',
+    'hub-signing-key.pem',
+    'hub-signing-key.pem.4242.tmp',
+  ])('refuses reading and writing %s at every level', async (file) => {
+    const target = path.join(roots.data, file);
+    for (const full of [false, true]) {
+      expect(await refused(adapter, target, 'read', full)).toBe(true);
+      expect(await refused(adapter, target, 'write', full)).toBe(true);
+    }
+  });
+
   // DOR-3613: an agent that reads the person's DorkOS sign-in, or the agent
   // browser's cookies, can act as the person (and press Resume on a paused
   // browser). Each of these is a real file those stores keep.

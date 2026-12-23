@@ -39,6 +39,8 @@ import {
 } from './live-deps.js';
 import { AgentComputerReadServer } from './agent-computer-server.js';
 import { AgentSyncServer } from './agent-sync/agent-sync-server.js';
+import { ComputerRules } from './rules-copy/computer-rules.js';
+import { RulesDisk } from './rules-copy/rules-disk.js';
 import { recordRelayAudit } from './relay-audit.js';
 import { RelayDeviceStore, announceNewDevice } from './relay-devices.js';
 import { RelayPresence } from './relay-presence.js';
@@ -207,6 +209,26 @@ export function agentSyncServer(): AgentSyncServer {
   return agentCopies;
 }
 
+let rulesCopies: ComputerRules | null = null;
+
+/**
+ * This computer's signed rules copies (W10), checked against the pinned home
+ * key and channel id. Made on first use, which is at boot: every copy left on
+ * disk by an earlier boot is deleted first, unread (spec §5.6, §14).
+ */
+export function computerRules(): ComputerRules {
+  if (!rulesCopies) {
+    const disk = new RulesDisk(() => resolveDorkHome());
+    disk.clearAtBoot();
+    rulesCopies = new ComputerRules({
+      pin: () => readRelayPin(),
+      agents: agentSyncServer(),
+      disk,
+    });
+  }
+  return rulesCopies;
+}
+
 /**
  * The run of refusals from the home's address that the home has not heard of
  * yet, counted on disk and reported in the next status (W6). Made on first use.
@@ -263,6 +285,7 @@ export function createSessionRelayDialer(
     server: new SessionRelayRequestServer(liveRelayDeps(() => wiring)),
     reads: new AgentComputerReadServer(liveReadDeps()),
     agents: agentSyncServer(),
+    rules: computerRules(),
     onLinkState: (state) => sessionRelayPresence().update(state),
     onDevice: (device) => {
       sessionRelayDevices().seen(device);
