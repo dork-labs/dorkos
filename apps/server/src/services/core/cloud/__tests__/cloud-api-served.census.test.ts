@@ -20,6 +20,8 @@ import path from 'node:path';
 import { V1_ROUTE_FAMILIES } from '@dork-labs/cloud-api';
 import { describe, expect, it } from 'vitest';
 
+import { lexWithoutComments } from '../../../../../../../scripts/lib/code-only.mjs';
+
 const REPO = path.resolve(__dirname, '../../../../../../..');
 
 /** Every directory app code that may call the cloud lives in. */
@@ -45,9 +47,9 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-/** A source with block and line comments removed (good enough for a census). */
-function withoutComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+/** A source with its comments blanked and its strings kept, by the shared stripper. */
+function withoutComments(source: string, file: string): string {
+  return lexWithoutComments(source, file).code;
 }
 
 /** The route-table names a file imports from the package root, as they are used. */
@@ -64,7 +66,7 @@ function importedTables(source: string): string[] {
 const callers = ROOTS.flatMap(sourceFiles)
   .map((file) => ({
     file,
-    source: withoutComments(fs.readFileSync(path.join(REPO, file), 'utf8')),
+    source: withoutComments(fs.readFileSync(path.join(REPO, file), 'utf8'), file),
   }))
   .map(({ file, source }) => ({ file, source, tables: importedTables(source) }))
   .filter(({ tables }) => tables.length > 0);
