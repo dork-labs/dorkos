@@ -14,9 +14,13 @@ import { describe, expect, it } from 'vitest';
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
-/** A runtime's stop, answer and command-intent methods, called on anything. */
+/**
+ * A runtime's stop, answer and command-intent methods, called on anything, and
+ * a call of `answerAtRuntime` (`lib/computer/answer-at-runtime.ts`), which asks
+ * a runtime's answer methods for its caller. Its own definition is not a call.
+ */
 const DIRECT =
-  /\.(interruptQuery|stopTask|approveTool|submitAnswers|submitElicitation|executeCommandIntent)\(/gu;
+  /\.(interruptQuery|stopTask|approveTool|submitAnswers|submitElicitation|executeCommandIntent)\(|(?<!function )\banswerAtRuntime\(/gu;
 
 /** The runtimes themselves, and tests: never counted. */
 const SKIPPED = /(^|\/)(__tests__|services\/runtimes)\/|\.(test|spec)\.ts$/u;
@@ -30,8 +34,9 @@ const TO_MOVE: Record<string, number> = {
   'routes/sessions.ts': 1, // a task stop → stop(runId, by, backgroundWorkId)
   'services/mesh/pause/hold-paused-turns.ts': 3, // the sendMessage/executeCommandIntent wrapper
   'services/core/runtime-seam/report-empty-turns.ts': 1, // the wrapper W9 unwraps
-  // The web Stop's runtime fallback before start-up wires the port.
-  'services/core/session-relay/live-deps.ts': 1,
+  // The web Stop's and a linked Mac's approval's runtime fallbacks, before
+  // start-up wires the port's stop and answer in.
+  'services/core/session-relay/live-deps.ts': 2,
   // A chat message's stop, before start-up wires the port's stop in.
   'services/conversations/chat-messages/sending/recorded-stop.ts': 1,
   // Calls the TurnControl seam (whose body is `routes/sessions.ts`), not a runtime.
@@ -45,8 +50,10 @@ const TO_MOVE: Record<string, number> = {
 const COMPUTER_SIDE: Record<string, number> = {
   // The space face's fallback for a turn the port did not start (§3.6 item 3).
   'services/runs/intents/stop-chat-turn.ts': 1,
-  // The one mapping from an answer to a runtime's answer methods.
+  'services/runs/intents/answer-chat-turn.ts': 1,
+  // The one mapping from an answer to a runtime's answer methods, and the computer face's answer.
   'lib/computer/answer-at-runtime.ts': 3,
+  'services/session/turn-port/intents/answer-run-turn.ts': 1,
   'services/session/turn-port/room-launch.ts': 1,
   'services/session/message-dispatcher/turn-deps.ts': 5,
   'services/session/runtime-turns/runtime-turn.ts': 1,
@@ -89,5 +96,11 @@ describe('stops, answers and command intents reach a runtime only from known pla
   it('counts a direct call wherever it is written', () => {
     const line = 'await runtime.interruptQuery(id); deps.approveTool(id, t, true);';
     expect(line.match(DIRECT)).toHaveLength(2);
+  });
+
+  it('counts a call of answerAtRuntime, never its definition', () => {
+    const source =
+      'export function answerAtRuntime(r, s, i, a) {}\nreturn answerAtRuntime(runtime, id, tc, answer);';
+    expect(source.match(DIRECT)).toEqual(['answerAtRuntime(']);
   });
 });
