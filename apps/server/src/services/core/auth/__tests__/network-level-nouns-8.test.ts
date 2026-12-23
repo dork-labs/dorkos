@@ -58,7 +58,9 @@ describe('the network level after the hand route renames', () => {
         {
           reach: 'handler-rules',
           rules: ['none'],
-          bar: 'account-decision',
+          // The bar the hand route always ran, as Security ruled (DOR-4978); it said
+          // `account-decision` when this rename moved it.
+          bar: 'account-owner',
           reason: 'The account, behind its owner bar, as the hand route ran it.',
         },
       ],
