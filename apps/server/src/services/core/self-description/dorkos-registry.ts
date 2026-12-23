@@ -96,10 +96,8 @@ import {
 } from '../operator/agent-tools/account-agent-capabilities.js';
 import { runtimesUsageBreakdownDomain } from '../operator/agent-tools/usage-breakdown-capability.js';
 import { runtimesMaxAgentChatsDomain } from '../operator/agent-chats/max-agent-chats-capability.js';
-import {
-  CAPABILITY_SERVICES,
-  type CapabilityService,
-} from '../capabilities/declarations/requires.js';
+import { CAPABILITY_SERVICES } from '../capabilities/declarations/requires.js';
+import { runningServicesOf } from './running-services.js';
 import { createSessionReadsDomain } from '../../session/reads/session-read-capabilities.js';
 import { auditTrail } from '../../record/audit/audit-trail.js';
 import { runtimeRegistry } from '../runtime-registry.js';
@@ -720,21 +718,4 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
   // Every service runs for the documentation projection, so the docs list every capability.
   deps.runningServices = () => new Set(CAPABILITY_SERVICES);
   return composeRegistry(domains, deps);
-}
-
-/**
- * Which services run, read from the tool deps boot built (C9b): Relay while
- * its core was handed in (boot hands it in only once Relay has started), and
- * the chat-connection manager while one was, to the tools or the HTTP routes.
- * Absent counts as not running.
- *
- * @param deps - The registry's deps.
- */
-function runningServicesOf(deps: CapabilityDeps): ReadonlySet<CapabilityService> {
-  const toolDeps = deps.operatorDeps;
-  const running = new Set<CapabilityService>();
-  if (toolDeps?.relayCore) running.add('relay');
-  // The HTTP routes' manager counts too (DOR-4978): it runs wherever they were mounted.
-  if (toolDeps?.adapterManager || deps.relaySetupReadDeps) running.add('chat-connections');
-  return running;
 }
