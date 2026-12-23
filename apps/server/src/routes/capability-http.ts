@@ -133,6 +133,10 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
     'The session read guard acts only on a session id, and `daily-counts` is not one.',
   'GET /api/sessions/pending-interactions skips ALL /api/sessions/:id/*':
     'The session read guard acts only on a session id, and `pending-interactions` is not one.',
+  // The chat itself and the recent list (`runtime-doors/chat-read-capabilities.ts`).
+  'GET /api/sessions/:sessionId skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
+  'GET /api/sessions/recent skips ALL /api/sessions/:id/*':
+    'The session read guard acts only on a session id, and `recent` is not one.',
   'POST /api/sessions/:sessionId/stream-health skips ALL /api/sessions/:id/*':
     '`sessions.report_stream_health` folds the session read guard in: an agent gets 404 for a chat it may not read.',
   // A chat's own reads fold it in too (`runtime-doors/chat-detail-capabilities.ts`).

@@ -7281,41 +7281,6 @@
           "message"
         ]
       },
-      "RecentSessionsResponse": {
-        "type": "object",
-        "properties": {
-          "sessions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Session"
-            }
-          },
-          "nextCursor": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Pass as `cursor` for the next page; null on the last one."
-          },
-          "agentActivity": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            }
-          },
-          "warnings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SessionListWarning"
-            }
-          }
-        },
-        "required": [
-          "sessions",
-          "nextCursor",
-          "agentActivity"
-        ]
-      },
       "HistoryRead": {
         "type": "object",
         "properties": {
@@ -25616,6 +25581,41 @@
           "resumed-reset",
           "resumed-model",
           "resumed-early"
+        ]
+      },
+      "RecentSessionsResponse": {
+        "type": "object",
+        "properties": {
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Session"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `cursor` for the next page; null on the last one."
+          },
+          "agentActivity": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionListWarning"
+            }
+          }
+        },
+        "required": [
+          "sessions",
+          "nextCursor",
+          "agentActivity"
         ]
       },
       "ContinueOptionsResponse": {
@@ -45862,219 +45862,6 @@
         "x-stability": "preview"
       }
     },
-    "/api/sessions/recent": {
-      "get": {
-        "tags": [
-          "Sessions"
-        ],
-        "summary": "List recent sessions across all agents",
-        "description": "**Preview.** This operation may change in any release.\n\nFans out session listing across every registered agent (DOR-329) and returns one page, latest activity first (`updatedAt`, then id), with a per-agent latest-activity map and per-runtime `warnings[]` (ADR-0310); pass `nextCursor` as `cursor` for the next page. A chat updated while paging can repeat or be missed. With `touchedSince`, the first page also holds every session whose `lastTouchedByYouAt` is at or after that time, beyond `limit`, in its `updatedAt` place, and later pages leave out the ones it held (a chat opened again while paging can repeat); a later page asked with another `touchedSince`, or without it, is refused 400. An agent caller lists agent work only, and its cursor works only for it; another caller's cursor, or one from before a restart, is refused 400.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 4096,
-              "description": "The `nextCursor` of the page before; leave it out for the first page."
-            },
-            "required": false,
-            "description": "The `nextCursor` of the page before; leave it out for the first page.",
-            "name": "cursor",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200,
-              "default": 50,
-              "description": "How many this page holds, 1 to 200."
-            },
-            "required": false,
-            "description": "How many this page holds, 1 to 200.",
-            "name": "limit",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "date-time"
-            },
-            "required": false,
-            "name": "touchedSince",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One page of recent sessions, with the per-agent activity map",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecentSessionsResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "sessions.listRecent",
-        "x-stability": "preview"
-      }
-    },
-    "/api/sessions/{sessionId}": {
-      "get": {
-        "tags": [
-          "Sessions"
-        ],
-        "summary": "Get session details",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "sessionId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "Project directory (boundary-checked)."
-            },
-            "required": false,
-            "description": "Project directory (boundary-checked).",
-            "name": "cwd",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Session details",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Session"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Session not found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`session_start_pending`: this person’s original mini-app run has no readable chat yet. The response includes its runId, startState and optional startTitle.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "sessions.get",
-        "x-stability": "stable"
-      },
-      "patch": {
-        "tags": [
-          "Sessions"
-        ],
-        "summary": "Update session settings",
-        "description": "The chosen mode is always saved. When it could not also be delivered to a reply already in flight AND it was a tightening (the agent must now ask more, or may reach less far), the answer is `202` with `permissionModePendingUntilNextTurn: true` — saved, in force from the next reply, and NOT governing the reply already running. A loosening in the same position stays a plain `200`: it costs a few extra approval prompts for the rest of one turn and corrects itself.\n\nA session with no recorded runtime is answered with the inference reads fall back to, which can differ from the `runtime` hint you sent — so that answer carries `runtimeUnbound: true` and you can tell a guess from a binding. This is not only a brand-new session: the binding is written by an interactive session's first turn and by nothing else, so a scheduled or room-driven session can have run many turns and still have no owner. The field is absent once one is recorded, and it never appears as `false`.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "sessionId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "Project directory (boundary-checked)."
-            },
-            "required": false,
-            "description": "Project directory (boundary-checked).",
-            "name": "cwd",
-            "in": "query"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateSessionRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Updated session",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SessionUpdateResponse"
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "Saved, but a stricter permission mode did not reach the reply already in flight — it applies from the next reply",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SessionUpdateResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error, or a permission mode the runtime does not declare",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Session not found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "sessions.update",
-        "x-stability": "stable"
-      }
-    },
     "/api/sessions/{sessionId}/messages": {
       "get": {
         "tags": [
@@ -48623,6 +48410,251 @@
           }
         },
         "x-stability": "stable"
+      }
+    },
+    "/api/sessions/{sessionId}": {
+      "patch": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Update session settings",
+        "description": "The chosen mode is always saved. When it could not also be delivered to a reply already in flight AND it was a tightening (the agent must now ask more, or may reach less far), the answer is `202` with `permissionModePendingUntilNextTurn: true` — saved, in force from the next reply, and NOT governing the reply already running. A loosening in the same position stays a plain `200`: it costs a few extra approval prompts for the rest of one turn and corrects itself.\n\nA session with no recorded runtime is answered with the inference reads fall back to, which can differ from the `runtime` hint you sent — so that answer carries `runtimeUnbound: true` and you can tell a guess from a binding. This is not only a brand-new session: the binding is written by an interactive session's first turn and by nothing else, so a scheduled or room-driven session can have run many turns and still have no owner. The field is absent once one is recorded, and it never appears as `false`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Project directory (boundary-checked)."
+            },
+            "required": false,
+            "description": "Project directory (boundary-checked).",
+            "name": "cwd",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSessionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionUpdateResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Saved, but a stricter permission mode did not reach the reply already in flight — it applies from the next reply",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionUpdateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error, or a permission mode the runtime does not declare",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Session not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "sessions.update",
+        "x-stability": "stable"
+      },
+      "get": {
+        "operationId": "sessions.get",
+        "x-stability": "stable",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Read one chat",
+        "description": "One chat: its title, runtime, permission mode, model and settings as saved, where it came from (a room, a schedule), its account and live status with the account’s usage, and any tools it was opened without. `cwd` names the chat’s folder when the server cannot place it. A chat a mini app started that is still opening answers `409 session_start_pending` with its `runId`, `startState` and `startTitle`, to the person only. An agent reads only a chat it may read.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The chat, by its session id."
+            },
+            "required": true,
+            "description": "The chat, by its session id.",
+            "name": "sessionId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The chat’s folder, when the server cannot place it."
+            },
+            "required": false,
+            "description": "The chat’s folder, when the server cannot place it.",
+            "name": "cwd",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read one chat result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the chat id is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`outside_boundary`: the chat’s folder is outside the ones DorkOS may use, or `forbidden`: DorkOS may not read it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`session_not_found`: no such chat, or an agent caller may not read it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`session_start_pending`: this person’s original mini-app run has no readable chat yet. The response includes its runId, startState and optional startTitle. Or `conflict`: the chat id matches more than one chat.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "runId": {
+                          "type": "string"
+                        },
+                        "startState": {
+                          "type": "string"
+                        },
+                        "startTitle": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  ],
+                  "description": "The error document every failed API request is answered with (RFC 9457)."
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/sessions/{sessionId}/queue/{messageId}": {
@@ -137133,6 +137165,165 @@
           },
           "404": {
             "description": "`session_not_found`: no chat with this id is known here, or an agent caller may not read it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sessions/recent": {
+      "get": {
+        "operationId": "sessions.list_recent",
+        "x-stability": "preview",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "List the latest chats across every agent",
+        "description": "**Preview.** This operation may change in any release.\n\nOne page of chats across every registered agent, latest activity first (`updatedAt`, then id), with each agent’s latest activity in `agentActivity` and each runtime that failed or timed out in `warnings`; pass `nextCursor` as `cursor` for the next page. With `touchedSince`, the first page also holds every chat you opened or wrote in at or after that time, beyond `limit`, and later pages leave them out; a later page asked with another `touchedSince`, or without it, is refused. An agent lists agent work only, and its cursor works only for it.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "required": false,
+            "name": "touchedSince",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the latest chats across every agent result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecentSessionsResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: a query value is not valid, or the cursor was not given by this list for this caller and this `touchedSince`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
             "content": {
               "application/problem+json": {
                 "schema": {

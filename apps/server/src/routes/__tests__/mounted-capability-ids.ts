@@ -300,6 +300,8 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'sessions.report_stream_health',
   'sessions.get_chat_activity',
   'sessions.get_limit_history',
+  'sessions.get',
+  'sessions.list_recent',
   'sessions.get_continue_options',
   'cloud.link_summary',
   'cloud.plan',

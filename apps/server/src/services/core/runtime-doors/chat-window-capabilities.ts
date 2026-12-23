@@ -9,7 +9,8 @@
  * | `sessions.report_stream_health`     | `POST /api/sessions/{sessionId}/stream-health`    |
  *
  * The domain also carries a chat's own reads and its plugin reload
- * (`chat-detail-capabilities.ts`), which the same window asks for.
+ * (`chat-detail-capabilities.ts`) and the chat itself and the recent list
+ * (`chat-read-capabilities.ts`), which the same window asks for.
  *
  * ## Who may call them: exactly the hand routes' callers
  *
@@ -62,6 +63,7 @@ import type { CapabilityHandlerContext } from '../capabilities/index.js';
 import type { CallerPrincipal } from '../../../lib/caller-principal.js';
 import { RUNTIME_READ_SENTENCES as SAYS } from './runtime-read-refusals.js';
 import { chatDetailCapabilities } from './chat-detail-capabilities.js';
+import { chatReadCapabilities } from './chat-read-capabilities.js';
 
 /** What the window doors ask this computer: the hand routes' bodies. */
 export interface ChatWindowControl {
@@ -233,5 +235,6 @@ export const chatWindowDomain: CapabilityDomain = {
       },
     }),
     ...chatDetailCapabilities,
+    ...chatReadCapabilities,
   ],
 };
