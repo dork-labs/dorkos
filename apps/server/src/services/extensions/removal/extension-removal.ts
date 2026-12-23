@@ -38,7 +38,7 @@ import { configManager } from '../../core/config-manager.js';
 import { logConfigWrite } from '../../core/operator/config-write.js';
 import { logError, logger } from '../../../lib/logger.js';
 import { extensionWakes } from '../wakes/wake-port.js';
-import { getAppEventRoutes } from '../../connectors/events/app-routes.js';
+import { getAppEventRoutes } from './app-event-routes-port.js';
 import type { ExtensionManager } from '../extension-manager.js';
 
 /** The part of the extension manager removal reads and drives. */

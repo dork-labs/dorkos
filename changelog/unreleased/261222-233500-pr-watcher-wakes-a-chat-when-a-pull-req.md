@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(extensions): PR Watcher wakes a chat when a pull request changes (DOR-5172)'
+  - 'refactor(extensions): removal owns the app event routes port, so it never imports connectors (DOR-5311)'
 ---
 
 ### Added

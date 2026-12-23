@@ -35,10 +35,8 @@ import { ManagedConnectorCloudError } from '../../services/core/auth/cloud-link-
 import type { ConnectorOwnerAuthority } from '../../services/core/connections-lease/index.js';
 import { ConnectorSubscriptionService } from '../../services/connectors/events/subscription-service.js';
 import { ConnectorEventGrantService } from '../../services/connectors/events/grant-service.js';
-import {
-  createAppEventRoutesPort,
-  setAppEventRoutes,
-} from '../../services/connectors/events/app-routes.js';
+import { createAppEventRoutesPort } from '../../services/connectors/events/app-routes.js';
+import { setAppEventRoutes } from '../../services/extensions/removal/app-event-routes-port.js';
 import { ConnectorEventSessionSourceAdapter } from '../../services/connectors/events/session-source-adapter.js';
 import { CanonicalConnectorEventSessionTarget } from '../../services/connectors/events/session-target.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';

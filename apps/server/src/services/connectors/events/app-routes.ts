@@ -126,7 +126,7 @@ export class ConnectorEventAppRoutes {
   }
 }
 
-/** What the removal of a mini app may ask of its routed subscriptions. */
+/** What the removal of a mini app may ask of its routed subscriptions; startup hands it to removal. */
 interface AppEventRoutesPort {
   /** End every subscription the mini app receives; returns how many were revoked. */
   endForRemovedApp(extensionId: string): number;
@@ -153,21 +153,4 @@ export function createAppEventRoutesPort(
       });
     },
   };
-}
-
-let appEventRoutes: AppEventRoutesPort | undefined;
-
-/**
- * Put the server's port in, once, at startup.
- *
- * @throws Error when a port is already set.
- */
-export function setAppEventRoutes(port: AppEventRoutesPort): void {
-  if (appEventRoutes) throw new Error('The app event routes port is already set.');
-  appEventRoutes = port;
-}
-
-/** The server's port, or `undefined` before startup set it (there is nothing to end then). */
-export function getAppEventRoutes(): AppEventRoutesPort | undefined {
-  return appEventRoutes;
 }
