@@ -1,0 +1,153 @@
+"""Fixed-number tests for rowlib.py, the release rows' judgements that need no server.
+
+    python3 -I scripts/release-qa/rows/test_rowlib.py     (scripts/test-release-qa-rows.sh runs it)
+"""
+import pathlib, sys, tempfile, unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import rowlib
+
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+RULES = {'shrinks': {}, 'scrubbed': set(), 'retention': {}, 'grows': set()}
+
+
+def snap(counts, ids=None):
+    return {'counts': counts, 'ids': ids or {}, 'recent': {}}
+
+
+class DeclaredDrops(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = pathlib.Path(self.tmp.name)
+
+    def tearDown(self): self.tmp.cleanup()
+
+    def mig(self, tag, sql): (self.dir / f'{tag}.sql').write_text(sql)
+
+    def test_a_drop_in_the_range_is_declared(self):
+        self.mig('0002_drop', 'DELETE FROM `apikey`;\n--> statement-breakpoint\nDROP TABLE `credential_marks`;')
+        self.assertEqual(rowlib.declared_drops(self.dir, ['0002_drop']), {'credential_marks': '0002_drop'})
+
+    def test_a_rebuild_is_not_a_removal(self):
+        self.mig('0003_rebuild', 'CREATE TABLE `__new_wake_fires` (`id` text);--> statement-breakpoint\n'
+                 'INSERT INTO `__new_wake_fires` SELECT * FROM `wake_fires`;--> statement-breakpoint\n'
+                 'DROP TABLE `wake_fires`;--> statement-breakpoint\nALTER TABLE `__new_wake_fires` RENAME TO `wake_fires`;')
+        self.assertEqual(rowlib.declared_drops(self.dir, ['0003_rebuild']), {})
+
+    def test_a_drop_in_a_comment_declares_nothing(self):
+        self.mig('0004_note', '-- once we DROP TABLE `todos` this goes\nCREATE INDEX `i` ON `todos` (`id`);')
+        self.assertEqual(rowlib.declared_drops(self.dir, ['0004_note']), {})
+
+    def test_only_the_range_counts(self):
+        self.mig('0001_old', 'DROP TABLE `agents`;')
+        self.mig('0002_new', 'SELECT 1;')
+        self.assertEqual(rowlib.declared_drops(self.dir, ['0002_new']), {})
+
+    def test_a_missing_sql_file_raises(self):
+        with self.assertRaises(OSError): rowlib.declared_drops(self.dir, ['0009_absent'])
+
+    def test_the_real_dor5614_migration_declares_credential_marks(self):
+        tag = '20261223032416_dor5614_drop_legacy_mcp_key'
+        self.assertEqual(rowlib.declared_drops(ROOT / 'packages/db/drizzle', [tag]), {'credential_marks': tag})
+
+
+class RowsKept(unittest.TestCase):
+    TAG = '20261223032416_dor5614_drop_legacy_mcp_key'
+    BEFORE = {'credential_marks': 0, 'todos': 5, 'agents': 3}
+    AFTER = {'todos': 5, 'agents': 3}
+
+    def test_a_declared_drop_passes_and_names_it(self):
+        ok, detail = rowlib.rows_kept(snap(self.BEFORE), snap(self.AFTER), {'credential_marks': self.TAG}, **RULES)
+        self.assertTrue(ok, detail)
+        self.assertIn(f'removed as declared: credential_marks ({self.TAG}), it held no rows', detail)
+
+    def test_an_undeclared_drop_fails(self):
+        ok, detail = rowlib.rows_kept(snap(self.BEFORE), snap(self.AFTER), {}, **RULES)
+        self.assertFalse(ok)
+        self.assertIn("SHRANK: ['credential_marks 0->None']", detail)
+
+    def test_a_declared_drop_of_a_table_with_rows_passes_but_names_the_count(self):
+        ok, detail = rowlib.rows_kept(snap(self.BEFORE | {'credential_marks': 12}, {'credential_marks': {str(i) for i in range(12)}}),
+                                      snap(self.AFTER), {'credential_marks': self.TAG}, **RULES)
+        self.assertTrue(ok, detail)
+        self.assertIn('DROPPED 12 ROWS the seed held', detail)
+
+    def test_a_declared_table_that_still_exists_is_judged_on_its_rows(self):
+        ok, detail = rowlib.rows_kept(snap(self.BEFORE | {'credential_marks': 4}), snap(self.AFTER | {'credential_marks': 1}),
+                                      {'credential_marks': self.TAG}, **RULES)
+        self.assertFalse(ok)
+        self.assertIn('credential_marks 4->1', detail)
+
+    def test_a_declared_drop_does_not_cover_another_table(self):
+        ok, detail = rowlib.rows_kept(snap(self.BEFORE), snap({'agents': 3}), {'credential_marks': self.TAG}, **RULES)
+        self.assertFalse(ok)
+        self.assertIn('todos 5->None', detail)
+
+
+class ConfigRemovals(unittest.TestCase):
+    REMOVALS = {'//': 'comment', '0.161.0': {'migration': 'dropLegacyMcpKey', 'removes': ['mcp.apiKey']}}
+    BEFORE = {'mcp.apiKey': '"made-up"', 'mcp.enabled': 'true', 'ui.theme': '"dark"'}
+    AFTER = {'mcp.enabled': 'true', 'ui.theme': '"dark"'}
+
+    def decl(self, old, new): return rowlib.declared_config_removals(self.REMOVALS, old, new)
+
+    def test_the_range_is_above_old_up_to_new(self):
+        self.assertEqual(self.decl('0.159.0', '0.161.0'), {'mcp.apiKey': '0.161.0 dropLegacyMcpKey'})
+        self.assertEqual(self.decl('0.161.0', '0.162.0'), {})
+        self.assertEqual(self.decl('0.158.0', '0.160.5'), {})
+
+    def test_a_declared_removal_passes_and_is_named(self):
+        changed, gone = rowlib.config_changes(self.BEFORE, self.AFTER, lambda k: False, self.decl('0.159.0', '0.161.0'))
+        self.assertEqual((changed, gone), ([], [('mcp.apiKey', '0.161.0 dropLegacyMcpKey')]))
+
+    def test_an_undeclared_removal_fails(self):
+        changed, gone = rowlib.config_changes(self.BEFORE, self.AFTER, lambda k: False, self.decl('0.161.0', '0.162.0'))
+        self.assertEqual((changed, gone), (['mcp.apiKey'], []))
+
+    def test_a_declared_key_given_a_new_value_is_still_a_change(self):
+        changed, gone = rowlib.config_changes(self.BEFORE, self.AFTER | {'mcp.apiKey': '"other"'}, lambda k: False,
+                                              self.decl('0.159.0', '0.161.0'))
+        self.assertEqual((changed, gone), (['mcp.apiKey'], []))
+
+    def test_the_declaration_covers_its_own_key_only(self):
+        changed, gone = rowlib.config_changes(self.BEFORE, {'mcp.apiKey': '"made-up"', 'mcp.enabled': 'true'}, lambda k: False,
+                                              self.decl('0.159.0', '0.161.0'))
+        self.assertEqual((changed, gone), (['ui.theme'], []))
+
+    def test_the_real_removals_file_declares_the_0_161_0_key(self):
+        real = rowlib.load_config_removals(ROOT / 'apps/server/src/services/core/config-migrations/removals.json')
+        self.assertEqual(rowlib.declared_config_removals(real, '0.159.0', '0.161.0'), {'mcp.apiKey': '0.161.0 dropLegacyMcpKey'})
+
+
+class BackupTiming(unittest.TestCase):
+    def test_the_0_161_0_runs(self):
+        # release-qa 51387785916, attempt 1: NO GO on the median, 64.78 s vs 48.61 s = 1.33x.
+        # The fastest runs are 40.4 s vs 36.16 s = 1.117x, which is still over the 1.10x bar.
+        v = rowlib.backup_verdict([40.4, 75.3, 64.78], [48.61, 36.16, 64.19])
+        self.assertAlmostEqual(v['min_ratio'], 1.117, places=3)
+        self.assertAlmostEqual(v['med_ratio'], 1.333, places=3)
+        self.assertFalse(v['ok'])
+
+    def test_equal_speed_with_noise_passes(self):
+        # The same machine and code twice, with a shared runner's slow outliers on both sides.
+        v = rowlib.backup_verdict([37.0, 75.3, 64.78, 41.2, 52.0], [48.61, 36.16, 39.9, 70.1, 41.0])
+        self.assertTrue(v['ok'], v)
+        self.assertGreater(v['med_ratio'], 1.10)   # the median alone would have said NO GO
+
+    def test_a_clear_1_3x_slowdown_fails(self):
+        old = [48.61, 36.16, 64.19, 39.9, 44.0]
+        v = rowlib.backup_verdict([round(x * 1.3, 2) for x in old], old)
+        self.assertAlmostEqual(v['min_ratio'], 1.3, places=2)
+        self.assertFalse(v['ok'])
+
+    def test_the_bar_is_inclusive_and_stays_1_10x(self):
+        self.assertTrue(rowlib.backup_verdict([44.0], [40.0])['ok'])
+        self.assertFalse(rowlib.backup_verdict([44.1], [40.0])['ok'])
+
+    def test_no_samples_is_no_pass(self):
+        self.assertFalse(rowlib.backup_verdict([], [40.0])['ok'])
+        self.assertFalse(rowlib.backup_verdict([40.0], [])['ok'])
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

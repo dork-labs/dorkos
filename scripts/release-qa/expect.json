@@ -1,5 +1,5 @@
 {
-  "//": "What a release may legitimately change in an upgraded home (DOR-5740). The release-qa upgrade rows fail on any table that shrinks or any existing config key whose value changes, unless it is named here with the reason. Add an entry in the pull request that makes the change, and remove it once that change has shipped.",
+  "//": "What a release may legitimately change in an upgraded home (DOR-5740). The release-qa upgrade rows fail on any table that shrinks or any existing config key whose value changes, unless it is named here with the reason. Add an entry in the pull request that makes the change, and remove it once that change has shipped. A dropped table or a removed config key goes here only as a last resort: the migration declares it instead (a DROP TABLE in its own SQL, or apps/server/src/services/core/config-migrations/removals.json).",
   "shrinks": {},
   "config": {}
 }

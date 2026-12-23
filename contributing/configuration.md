@@ -733,6 +733,8 @@ A new top-level section with a default, a new member that is optional with no de
 
 **On every daily release: the version reaches the newest key.** conf runs a key only once the app's version is at or above it, so `scripts/release/release-commit.ts` plans the release as the higher of the fragments' bump and the newest key above the last release, and names the key in the plan and the release PR when it raised the version. It refuses a newest key that is neither the next patch nor the next minor (almost surely a typo), and a `--version` below the newest key; a `--version` at or above it may name any version. It reads the table as text and runs nothing from the release point.
 
+**On every daily release: a removal is declared.** QA's release-qa `config` row fails on any key an upgrade removes or changes. A migration that deletes a key lists it, by its version key, in `config-migrations/removals.json` in the same pull request (`"0.161.0": { "migration": "dropLegacyMcpKey", "removes": ["mcp.apiKey"] }`). The row then passes that removal, and only when the version is in the upgrade's range, and names it. `config-migration-removals.test.ts` runs each listed body and checks the key really goes. Dropped tables need no list: the `rows-kept` row reads `DROP TABLE` from the range's own Drizzle SQL (`scripts/release-qa/rows/rowlib.py`).
+
 ### Interaction with `/system-release`
 
 The `/system-release` command includes a **config schema migration drift** check in Phase 2. When it detects that `packages/shared/src/config-schema.ts`, `apps/server/src/services/core/config-manager.ts` or `apps/server/src/services/core/config-migrations/` changed since the last tag without a matching migration entry at the target version, it offers three paths:
