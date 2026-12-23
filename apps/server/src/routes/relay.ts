@@ -25,7 +25,6 @@ import {
   NETWORK_ACTION_REFUSAL,
 } from '../services/core/auth/sessions/network-level.js';
 import { createAdapterRoutes } from './relay-adapters.js';
-import { createRelayWebhookRoutes } from './relay-webhooks.js';
 import { logger } from '../lib/logger.js';
 import {
   createReceiptStatusHandler,
@@ -200,7 +199,6 @@ export function createRelayRoutes(deps: RelayRouteDeps): Hono<ApiEnv> {
   // --- Adapter Management Routes ---
   if (adapterManager) {
     router.route('/', createAdapterRoutes({ adapterManager, activity: deps.activity }));
-    router.route('/', createRelayWebhookRoutes(adapterManager));
   }
 
   return router;

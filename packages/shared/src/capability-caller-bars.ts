@@ -37,6 +37,13 @@
  *   browser session. Unlike `account-decision` it has no origin rung, no program-header rung and no
  *   `401`; it refuses `person_only` or `owner_only` in the capability's own whole sentences
  *   ({@link AccountOwnerCopy}).
+ * - `person-at-this-computer`: `requirePersonAtThisComputer` (`lib/http/person-at-this-computer-bar.ts`,
+ *   DOR-4978), the one decision Settings → Backups runs: a person (never an agent, an approval token
+ *   or a program credential; a signed-in person only if they own this install), at this computer or
+ *   on an encrypted connection. It refuses `person_only` or `operator_only` in the capability's own
+ *   whole sentences ({@link PersonAtThisComputerCopy}). No origin rung of its own, and not the
+ *   `this-computer` bar: it admits the owner over an encrypted connection and a container-port
+ *   request with a cookie.
  * - `front-door`: the owner-only front door (`lib/http/front-door-bar.ts`, DOR-4978): the same
  *   refusal function the hand routes for its subject run ({@link FrontDoorSubject}), ending in
  *   `refuseFrontDoorChange`, so every caller hears the status, code and sentence it heard there.
@@ -49,6 +56,7 @@ export type HttpCallerBar =
   | 'program'
   | 'this-computer'
   | 'account-owner'
+  | 'person-at-this-computer'
   | 'front-door';
 
 /** The one sentence the `this-computer` bar refuses a caller elsewhere with (`operator_only`). */
@@ -67,12 +75,17 @@ export function runsPersonBar(bar: HttpCallerBar | undefined): boolean {
 /**
  * Whether a caller bar's own pass stands in for the person proof, so the mount mints none and the
  * audience check reads the pass instead: the person bars ({@link runsPersonBar}),
- * `account-owner` and `front-door`.
+ * `account-owner`, `person-at-this-computer` and `front-door`.
  *
  * @param bar - A capability's declared bar, if any.
  */
 export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
-  return runsPersonBar(bar) || bar === 'account-owner' || bar === 'front-door';
+  return (
+    runsPersonBar(bar) ||
+    bar === 'account-owner' ||
+    bar === 'person-at-this-computer' ||
+    bar === 'front-door'
+  );
 }
 
 /**
@@ -134,6 +147,9 @@ export type AccountDecisionOwnerOnly = (typeof ACCOUNT_DECISION_OWNER_ONLY)[numb
  */
 export const ACCOUNT_OWNER_SENTENCES = [
   'Only the owner can set up DorkOS.',
+  // The monthly spend limit and an app's price per run (`connectors.set_spending_*`, DOR-4978).
+  'Only a person can change spending, in the DorkOS app.',
+  'Only the owner of this DorkOS can change spending.',
   'This page is private. Open it in your browser.',
 ] as const;
 
@@ -146,4 +162,105 @@ export interface AccountOwnerCopy {
   readonly personOnly: AccountOwnerSentence;
   /** The `owner_only` refusal: a person signed in to an account that does not own this install. */
   readonly ownerOnly: AccountOwnerSentence;
+}
+
+/**
+ * The whole sentences a `person-at-this-computer` bar may refuse a caller that is not a person
+ * with (`person_only`, {@link PersonAtThisComputerCopy.personOnly}). Only these are ever sent, so a
+ * new one is an edit here.
+ */
+export const PERSON_AT_THIS_COMPUTER_PERSON_ONLY = [
+  // Settings → Backups (`config.list_backups`, `config.remove_backup`, DOR-4978).
+  'Only you can do this, from DorkOS.',
+] as const;
+
+/** One of {@link PERSON_AT_THIS_COMPUTER_PERSON_ONLY}. */
+export type PersonAtThisComputerPersonOnly = (typeof PERSON_AT_THIS_COMPUTER_PERSON_ONLY)[number];
+
+/**
+ * The whole sentences a `person-at-this-computer` bar may refuse a caller elsewhere with
+ * (`operator_only`, {@link PersonAtThisComputerCopy.notHere}). Only these are ever sent.
+ */
+export const PERSON_AT_THIS_COMPUTER_NOT_HERE = [
+  // Settings → Backups (DOR-4978).
+  'Do this on the computer DorkOS runs on.',
+] as const;
+
+/** One of {@link PERSON_AT_THIS_COMPUTER_NOT_HERE}. */
+export type PersonAtThisComputerNotHere = (typeof PERSON_AT_THIS_COMPUTER_NOT_HERE)[number];
+
+/** What one surface behind the `person-at-this-computer` bar says, as two whole sentences. */
+export interface PersonAtThisComputerCopy {
+  /** The `person_only` refusal: an agent, an approval token, a key, or a member who is not the owner. */
+  readonly personOnly: PersonAtThisComputerPersonOnly;
+  /** The `operator_only` refusal: another computer on plain `http` (the LAN, a forwarding header). */
+  readonly notHere: PersonAtThisComputerNotHere;
+}
+
+/**
+ * What a capability's "Confirm it's you" hold (`HttpSurface.stepUp`) names as the thing only the
+ * owner may change: a closed list, each one the subject its hand routes pass to the front-door
+ * bar (`refuseFrontDoorChange`), so the mount's hold and theirs refuse in the same words. A new
+ * one is an edit here.
+ *
+ * - `a runtime's sign-in`: a runtime's key or the address its prompts go to (`holdCredentialSave`,
+ *   `routes/runtimes-http.ts`); the only subject a `credential` hold may name.
+ * - `remote access`: who can reach this computer from elsewhere (`routes/remote-access.ts`).
+ */
+export const STEP_UP_SUBJECTS = ["a runtime's sign-in", 'remote access'] as const;
+
+/** One of {@link STEP_UP_SUBJECTS}. */
+export type StepUpSubject = (typeof STEP_UP_SUBJECTS)[number];
+
+/**
+ * Which hand hold helper the mount calls for a capability that declares `HttpSurface.stepUp`:
+ * `credential` is `holdCredentialSave` (this computer only, then the front-door bar, then the
+ * hold); `setting` is `runFrontDoorWrite` (the front-door bar, then the hold); `hold` is
+ * `holdForStepUp` alone, behind the capability's own caller bar (compose requires one), as the
+ * spending routes held.
+ */
+export const STEP_UP_HOLD_KINDS = ['credential', 'setting', 'hold'] as const;
+
+/** One of {@link STEP_UP_HOLD_KINDS}. */
+export type StepUpHoldKind = (typeof STEP_UP_HOLD_KINDS)[number];
+
+/**
+ * A capability's "Confirm it's you" hold, served by the hand routes' own hold helpers
+ * (DOR-4978, mount gap D): the same `428` body, the same audit rows, the same held input. Never
+ * with a confirm-first hold or an MCP surface (compose refuses both). A `credential` or `setting`
+ * hold names what the front-door bar guards; a `hold` runs no front-door bar, so names nothing.
+ */
+export type HttpStepUp =
+  | {
+      /** Which hold helper runs it. See {@link StepUpHoldKind}. */
+      readonly kind: 'credential' | 'setting';
+      /** What the front-door bar names as the thing only the owner may change. */
+      readonly subject: StepUpSubject;
+    }
+  | { readonly kind: 'hold'; readonly subject?: undefined };
+
+/**
+ * The sentences a capability's own bad-input refusal may say (`HttpSurface.inputRefusal`), one
+ * per route that had its own: a closed list, so a new one is an edit here.
+ */
+export const INPUT_REFUSAL_SENTENCES = [
+  // The spending routes (`connectors.set_spending_limit`, `connectors.set_spending_price`).
+  'Enter an amount, like 40.',
+  'Enter an amount, like 0.30.',
+  'No such app.',
+] as const;
+
+/** One of {@link INPUT_REFUSAL_SENTENCES}. */
+export type InputRefusalSentence = (typeof INPUT_REFUSAL_SENTENCES)[number];
+
+/**
+ * What a capability answers when its input fails its schema, in place of the mount's generic
+ * `invalid_request` (DOR-4978): its route's own `400 invalid_request` with this `detail` and no
+ * `issues`, as the hand route answered.
+ */
+export interface HttpInputRefusal {
+  /** The sentence for any failure {@link HttpInputRefusal.fields} does not name. */
+  readonly detail: InputRefusalSentence;
+  /** By input field: the sentence when the first failing check is on that field. */
+  readonly fields?: Readonly<Record<string, InputRefusalSentence>>;
 }

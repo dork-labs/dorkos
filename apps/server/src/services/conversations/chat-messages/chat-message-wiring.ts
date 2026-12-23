@@ -29,6 +29,7 @@ import {
   setQueuedChatCeilingResolver,
   setQueuedChatHoldResolver,
   setQueuedChatWordsResolver,
+  waitingMessagesOf,
 } from '../../session/message-dispatcher.js';
 import {
   setCarriedLaunchNote,
@@ -338,9 +339,9 @@ export function wireChatMessaging(deps: WireChatMessagingDeps): {
     startupFailure: (sessionId) => getSpinOffStartup()?.failureOf(sessionId) ?? null,
     status: (sessionId) => {
       const projector = peekProjector(sessionId);
-      return projector
-        ? { status: projector.getStatus(), needsYou: projector.hasPendingInteractions() }
-        : null;
+      if (!projector) return null;
+      const needsYou = projector.hasPendingInteractions();
+      return { status: projector.getStatus(), needsYou, waiting: waitingMessagesOf(sessionId) };
     },
     describe: async (sessionId) => {
       const title = await chatTitleOf(sessionId);

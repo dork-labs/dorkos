@@ -9,6 +9,9 @@
  * @module shared/lib/transport/permission-methods
  */
 import type {
+  AddTrustedSourceBody,
+  TrustedSourceListResponse,
+  TrustedSourcesChangeResponse,
   AgentLevelResponse,
   AnswerOwnerMadeMovedBody,
   AgentOutsideTextChangeResponse,
@@ -84,6 +87,33 @@ export function createPermissionMethods(baseUrl: string) {
         path: { agentId },
         body,
       })) as AgentOutsideTextChangeResponse;
+    },
+
+    // Every page, joined: the Settings list shows every trusted source.
+    async listTrustedSources(): Promise<TrustedSourceListResponse> {
+      const trustedSources: TrustedSourceListResponse['trustedSources'] = [];
+      let cursor: string | undefined;
+      for (;;) {
+        const page = (await api.call('permissions.view_trusted_sources', {
+          query: { limit: 200, ...(cursor ? { cursor } : {}) },
+        })) as TrustedSourceListResponse;
+        trustedSources.push(...(Array.isArray(page.trustedSources) ? page.trustedSources : []));
+        if (typeof page.nextCursor !== 'string') return { trustedSources, nextCursor: null };
+        cursor = page.nextCursor;
+      }
+    },
+
+    // Trusting a source is a raise: the hold's 428 is waited through by the window's `fetch`.
+    async addTrustedSource(body: AddTrustedSourceBody): Promise<TrustedSourcesChangeResponse> {
+      return (await api.call('permissions.add_trusted_source', {
+        body,
+      })) as TrustedSourcesChangeResponse;
+    },
+
+    async removeTrustedSource(entryId: string): Promise<TrustedSourcesChangeResponse> {
+      return (await api.call('permissions.remove_trusted_source', {
+        path: { entryId },
+      })) as TrustedSourcesChangeResponse;
     },
 
     async setPermissionPreset(

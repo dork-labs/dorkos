@@ -19,11 +19,18 @@ describe('Built-in adapter manifests', () => {
       expect(result.success).toBe(true);
     });
 
-    it('marks secret fields as password type', () => {
-      const inboundSecret = WEBHOOK_MANIFEST.configFields.find((f) => f.key === 'inbound.secret');
+    it('marks the secret field as password type', () => {
       const outboundSecret = WEBHOOK_MANIFEST.configFields.find((f) => f.key === 'outbound.secret');
-      expect(inboundSecret?.type).toBe('password');
       expect(outboundSecret?.type).toBe('password');
+    });
+
+    it('asks for no inbound settings: a webhook only sends', () => {
+      expect(WEBHOOK_MANIFEST.configFields.map((field) => field.key)).toEqual([
+        'subject',
+        'outbound.url',
+        'outbound.secret',
+        'outbound.headers',
+      ]);
     });
   });
 

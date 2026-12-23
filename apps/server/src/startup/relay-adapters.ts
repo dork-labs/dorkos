@@ -25,6 +25,8 @@ import {
   setRelayTurnPort,
   type RelayHeldRuntime,
 } from '../services/relay/relay-turns/port-runtime.js';
+import { setInboundRetireAudit } from '../services/relay/config-rewrites/retire-inbound-secrets.js';
+import { recordAudit } from '../services/record/audit/audit-trail.js';
 import { resolveAgentIdForPath } from '../services/mesh/agent-path-lookup.js';
 import { turnPort } from '../services/runs/index.js';
 import { answerChatTurn } from '../services/runs/intents/answer-chat-turn.js';
@@ -146,6 +148,8 @@ export async function startRelayAdapters(
     setRelayTurnAnswer(answerChatTurn);
     // A turn's agent is the registry's answer for its folder, never its manifest.
     setRelayAgentLookup(resolveAgentIdForPath);
+    // An old webhook's retired inbound secret is audited (Security, DOR-5171 Q1).
+    setInboundRetireAudit(recordAudit);
     try {
       const adapterConfigPath = path.join(dorkHome, ADAPTER_CONFIG_FILE);
       adapterManager = new AdapterManager(adapterRegistry, adapterConfigPath, {

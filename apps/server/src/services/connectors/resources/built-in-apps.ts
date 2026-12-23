@@ -184,7 +184,7 @@ export const BUILT_IN_APPS: readonly BuiltInApp[] = [
   {
     serviceSlug: 'webhook',
     displayName: 'Webhook',
-    description: 'Send and receive messages over signed web requests.',
+    description: 'Send messages over signed web requests.',
     category: 'developer',
     account: false,
     chat: true,

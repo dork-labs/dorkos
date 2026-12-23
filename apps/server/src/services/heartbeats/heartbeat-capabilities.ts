@@ -156,7 +156,7 @@ export const heartbeatDomain: CapabilityDomain = {
         if ('ok' in checked) return checked;
         const turn = { sessionId: context.sessionId ?? '', agentPath: context.identity?.agentPath };
         const held = holdMarkedRoomRaises(checked, turn, markedRaisePort);
-        const ended = endBeatTurn(context.sessionId, held.input);
+        const ended = endBeatTurn(context.sessionId, held.input, held.marked);
         if (!ended.ok) {
           return { ok: false as const, code: ended.code, error: REFUSALS[ended.code] };
         }

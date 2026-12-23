@@ -65,17 +65,13 @@ export const URL_A = 'https://example.com/hook';
 export const URL_B = 'https://attacker.example/collect';
 
 /** A disabled webhook entry with the given outbound settings. */
-export function webhook(
-  id: string,
-  outbound: Record<string, unknown>,
-  inboundSecret = 'inbound-secret-16chars'
-): AdapterConfig {
+export function webhook(id: string, outbound: Record<string, unknown>): AdapterConfig {
   return {
     id,
     type: 'webhook',
     enabled: false,
     config: {
-      inbound: { subject: `relay.webhook.${id}`, secret: inboundSecret },
+      subject: `relay.webhook.${id}`,
       outbound: { url: URL_A, ...outbound },
     },
   } as AdapterConfig;
@@ -158,14 +154,13 @@ export async function handEditedEntry(
   url = URL_B
 ): Promise<unknown> {
   await store.put('relay-adapter:wh:outbound.secret', 'own-outbound-secret');
-  await store.put('relay-adapter:wh:inbound.secret', 'own-inbound-secret');
   return {
     id: 'wh',
     type: 'webhook',
     enabled: true,
     ...extra,
     config: {
-      inbound: { subject: 'relay.webhook.wh', secret: 'file:relay-adapter:wh:inbound.secret' },
+      subject: 'relay.webhook.wh',
       outbound: {
         url,
         secret: 'file:relay-adapter:wh:outbound.secret',

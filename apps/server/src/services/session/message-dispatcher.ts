@@ -228,7 +228,7 @@ export {
   setQueuedChatWordsResolver,
   withDispatchMutex,
 } from './message-dispatcher/state.js';
-export { isTurnInFlight } from './message-dispatcher/turn-probes.js';
+export { isTurnInFlight, waitingMessagesOf } from './message-dispatcher/turn-probes.js';
 export { adoptQueuedMessages, type AdoptQueuedMessagesOpts } from './message-dispatcher/adopt.js';
 export {
   hasPendingAgentCompaction,

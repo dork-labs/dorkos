@@ -481,6 +481,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The Outside text stops a person set, and whether an agent is one the owner made.
   'permissions.view_outside_text': 'local',
   'permissions.view_agent_outside_text': 'local',
+  // The owner's trusted sources: places a person named. A person's read only, never an agent's.
+  'permissions.view_trusted_sources': 'local',
   'heartbeat.end_beat': 'local',
   'heartbeat.status': 'local',
   'heartbeat.wakers_off': 'local',
@@ -544,6 +546,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'workspaces.read_ports': 'local',
   // The default agent (DOR-4978): the name the caller sent.
   'config.set_default_agent': 'local',
+  'config.list_backups': 'local',
   ping: 'local',
   get_server_info: 'local',
   get_session_count: 'local',

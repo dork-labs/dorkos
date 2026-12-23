@@ -44,6 +44,9 @@ export function adapterPrefixesConflict(first: string, second: string): boolean 
   const b = second.endsWith('.') ? second.slice(0, -1) : second;
   if (a === b) return true;
   const overlaps = matchesPrefix(a, b) || matchesPrefix(b, a);
+  // A webhook takes no incoming posts now, but its outbound address still lives
+  // under `relay.webhook.`: two webhooks whose addresses nest would both claim
+  // the same outbound messages, so an overlap there stays a conflict.
   const webhook = (p: string) => p === 'relay.webhook' || p.startsWith('relay.webhook.');
   return overlaps && (webhook(a) || webhook(b));
 }

@@ -283,3 +283,16 @@ describe('readAllowReason', () => {
     expect(readAllowReason(frontmatter)).toBeUndefined();
   });
 });
+
+describe('quoted program words', () => {
+  it('strips every surrounding quote, and reads an all-quotes word as no program', () => {
+    expect(isBroadCommandAllow(`Bash("'sudo'" *)`)).toBe(true);
+    expect(isBroadCommandAllow(`Bash(""'" *)`)).toBe(false);
+  });
+
+  it('reads a word with a long run of quotes inside it in linear time', () => {
+    const start = performance.now();
+    expect(isBroadCommandAllow(`Bash(x${'"'.repeat(100_000)}y *)`)).toBe(false);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+});
