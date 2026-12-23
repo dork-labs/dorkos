@@ -1,0 +1,10 @@
+2026-12-11T15:40:02.1180010Z ##[group]Run set +e
+2026-12-11T15:40:02.1180342Z set +e
+2026-12-11T15:40:02.1180617Z pnpm --filter @dorkos/e2e run e2e --shard=2/6
+2026-12-11T15:40:02.1180931Z code=$?
+2026-12-11T15:40:02.1219964Z ##[endgroup]
+2026-12-11T15:41:09.4307700Z [API server] … more output held back; its last 40 lines print if the run fails
+2026-12-11T15:41:18.0416314Z balanced shard 2/6: 25 of 154 spec units, ~14.1 min of tests (shards: 14.1 / 14.1 / 14.1 / 14.1 / 14.1 / 14.1 min)
+2026-12-11T15:44:31.2001845Z ##[error]The operation was canceled.
+2026-12-11T15:44:31.2093310Z Post job cleanup.
+2026-12-11T15:44:31.3311904Z Cleaning up orphan processes
