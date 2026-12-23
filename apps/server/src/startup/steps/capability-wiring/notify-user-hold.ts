@@ -20,6 +20,7 @@ import {
   keptGateHolds,
   recordMarkRefused,
 } from '../../../services/core/turn-power/outsider-turn.js';
+import { noteCallTarget } from '../../../services/relay/agent-tools/notify-call-target.js';
 import { senderIdentityOf } from '../../../services/relay/agent-tools/relay-message-tools.js';
 
 /**
@@ -54,6 +55,7 @@ export function registerNotifyUserHold(read: () => AgentToolDeps | undefined): v
     // With no chat to keep the check under, the send could not be held to it: ask instead.
     if (!caller.sessionId) return 'messages';
     noteCheckedNotifyTarget(caller.sessionId, call, target);
+    noteCallTarget(call, target); // this call's own check, for its card and its send
     return target === null ? undefined : 'messages';
   });
 }

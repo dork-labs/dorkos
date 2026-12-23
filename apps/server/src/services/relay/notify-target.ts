@@ -27,7 +27,6 @@ import type { AdapterBinding } from '@dorkos/shared/relay-schemas';
 import { mayApprove } from '@dorkos/relay/approver-allowlist';
 import { bindingStillBridges } from './chat-bridge/bound-subject.js';
 import { bindingAllowsInitiate } from './initiate-consent.js';
-import { noteCallTarget } from './agent-tools/notify-call-target.js';
 
 /** Minimal binding-store surface the resolver reads. */
 export interface NotifyTargetBindingStore {
@@ -410,7 +409,6 @@ export function noteCheckedNotifyTarget(
       : changed
         ? { ...prior, label: 'a chat that changed since it was checked', changed }
         : prior;
-  noteCallTarget(input, target);
   checkedTargets.delete(key);
   checkedTargets.set(key, entry);
   if (checkedTargets.size > MAX_CHECKED) checkedTargets.delete(checkedTargets.keys().next().value!);

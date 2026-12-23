@@ -15,7 +15,7 @@ import { setContinuationHoldDb } from '../../continuation-hold.js';
 import { carryTurnLevel, markRunningTurnOutsider, recordTurnLevels } from '../../turn-levels.js';
 import { resetLiveOutsiderTurns } from '../../live-outsider-turns.js';
 import { markSourceFields, resetMarkRecord, setTurnMarkedSink, turnIdOf } from '../mark-record.js';
-import { noteBeatStartSources } from '../beat-start-sources.js';
+import { noteBeatStartSources } from '../start-kind.js';
 import { noteSpinOffLaunch } from '../start-kind.js';
 import { writeTurnMarkedRow } from '../../../../record/audit/turn-marked-rows.js';
 import { resetSessionKeys } from '../../../../session/resolution/session-key-registry.js';

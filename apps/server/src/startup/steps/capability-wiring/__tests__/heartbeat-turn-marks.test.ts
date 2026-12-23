@@ -12,7 +12,7 @@ import {
 import {
   resetBeatStartSources,
   takeBeatStartSources,
-} from '../../../../services/core/turn-power/mark-record/beat-start-sources.js';
+} from '../../../../services/core/turn-power/mark-record/start-kind.js';
 import { heartbeatTurnMarks } from '../heartbeat-turn-marks.js';
 
 /** A beat launch on `sessionId`, with why it starts marked when given. */

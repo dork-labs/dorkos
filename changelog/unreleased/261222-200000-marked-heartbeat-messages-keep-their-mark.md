@@ -10,6 +10,7 @@ covers:
   - "fix(heartbeats): a yes sends a marked note only on the check its card named, and a marked beat's post keeps its writer's cap (fewer asks)"
   - 'fix(relay): a yes for a marked note is bound to the chat its card named (fewer asks)'
   - "fix(relay): a marked note sends only to the chat its own call's check found (fewer asks)"
+  - "refactor(fewer-asks): keep D's two new modules off the computer side's import closure"
 ---
 
 ### Changed

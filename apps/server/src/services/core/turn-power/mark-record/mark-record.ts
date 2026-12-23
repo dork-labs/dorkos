@@ -20,8 +20,14 @@ import { outsideTextWord, type TrustedSource } from '@dorkos/shared/permissions'
 import { logger } from '../../../../lib/logger.js';
 import { turnSerialOf } from '../turn-serials.js';
 import type { MarkRecordSource, MarkStartKind } from './mark-source.js';
-import { resetBeatStartSources, takeBeatStartSources } from './beat-start-sources.js';
-import { resetSpinOffLaunches, START_WORDS, startKindOf, takeSpinOffLaunch } from './start-kind.js';
+import {
+  resetBeatStartSources,
+  resetSpinOffLaunches,
+  START_WORDS,
+  startKindOf,
+  takeBeatStartSources,
+  takeSpinOffLaunch,
+} from './start-kind.js';
 
 /**
  * What a mark did: `gates` holds what the turn does next; `trusted` is a read from a source the

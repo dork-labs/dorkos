@@ -9,7 +9,7 @@ import {
   keptGateHolds,
   recordMarkRefused,
 } from '../../../services/core/turn-power/outsider-turn.js';
-import { noteBeatStartSources } from '../../../services/core/turn-power/mark-record/beat-start-sources.js';
+import { noteBeatStartSources } from '../../../services/core/turn-power/mark-record/start-kind.js';
 import { primaryOf } from '../../../services/session/resolution/session-key-registry.js';
 import type { MarkedRaisePort } from '../../../services/heartbeats/raises/marked-room-raises.js';
 
