@@ -29,7 +29,7 @@ import type { ApiEnv } from '../http/api-chain.js';
 import type { RequestFacts } from '../http/request-facts.js';
 import {
   ConfirmFirstRequired,
-  personConfirmed,
+  personConfirmedHash,
   type StepUpRequired,
 } from '../services/core/capabilities/index.js';
 import { holdConfirmFirst } from './capability-confirm-first.js';
@@ -120,7 +120,7 @@ export function holdWithoutPass(
  *
  * @param c - The request that asked.
  * @param call - The call, without its passes.
- * @param held - The registry's refusal: the parsed input and the statement it built.
+ * @param held - The registry's refusal: the input's hash and the statement it built.
  * @param stepUp - The capability's `http.stepUp` (compose pairs it with every step-up hold).
  * @param bar - The caller bar and the asking caller's tag, if any.
  * @param passOf - The confirm's own pass, or the answer that refuses it.
@@ -140,7 +140,7 @@ function holdStepUpCall(
   const commit = (confirming: RequestFacts): Promise<Response> => {
     const passes = passOf(confirming);
     if (passes instanceof Response) return Promise.resolve(passes);
-    return run({ ...call, ...passes }, confirming, personConfirmed(call.id, held.input));
+    return run({ ...call, ...passes }, confirming, personConfirmedHash(call.id, held.inputHash));
   };
   // The bar afresh on the confirming request, before anything about the hold: a refusal reads as
   // no hold and leaves it held (`step-up-holds.ts`).

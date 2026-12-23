@@ -39,6 +39,7 @@ export {
 export {
   ConfirmFirstRequired,
   personConfirmed,
+  personConfirmedHash,
   type CapabilityConfirmFirst,
   type ConfirmFirstBar,
   type ConfirmFirstOwnerWording,

@@ -5,6 +5,7 @@
  * rows as a hand route calling the helper. Driven behind the real chain, a real owner and the
  * real step-up routes, through made-up capabilities and a made-up hand route for each helper.
  */
+import { inspect } from 'node:util';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -274,6 +275,20 @@ describe.each(['credential', 'setting'] as const)('a %s hold', (which) => {
       StepUpRequired
     );
     expect(saved).toEqual([]);
+  });
+});
+
+describe('the refusal an in-process caller reads (Security review, DOR-4978)', () => {
+  it('never carries the key: neither JSON nor inspect shows it', async () => {
+    const refused = await registry
+      .invoke('teststepup.credential', { secret: SECRET }, {})
+      .catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(StepUpRequired);
+    expect(JSON.stringify(refused)).not.toContain(SECRET);
+    expect(inspect(refused, { depth: 10, showHidden: true })).not.toContain(SECRET);
+    // What the mount holds by: the statement, with the key left out, and the input's hash.
+    expect((refused as StepUpRequired).statement).toEqual(CREDENTIAL);
+    expect((refused as StepUpRequired).inputHash).toMatch(/^[0-9a-f]{64}$/);
   });
 });
 

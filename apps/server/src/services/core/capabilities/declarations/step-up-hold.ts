@@ -61,12 +61,14 @@ export interface CapabilityStepUpHold<Input = unknown> {
 
 /**
  * The refusal a step-up call gets without a confirmation. The HTTP mount holds it through the
- * hand hold helper; any other caller reads the refusal.
+ * hand hold helper; any other caller reads the refusal. It never carries the input itself, only
+ * its hash and the statement (which leaves any secret out), so logging or serializing it shows
+ * no credential.
  */
 export class StepUpRequired extends CapabilityToolError {
   constructor(
-    /** The parsed input: exactly what will run once confirmed. */
-    readonly input: unknown,
+    /** The parsed input's hash (`hashApprovalInput`): what the confirmation is bound to. */
+    readonly inputHash: string,
     /** The statement the server built for this call. */
     readonly statement: StepUpStatement,
     /** The step-up kind, for a `setting` hold. */

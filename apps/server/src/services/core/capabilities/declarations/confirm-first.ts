@@ -191,6 +191,19 @@ export function personConfirmed(capabilityId: string, input: unknown, heldState?
 }
 
 /**
+ * The same confirmation, from the input's hash ({@link StepUpRequired.inputHash}), so a step-up
+ * hold never has to keep the input itself (a credential save's input is the key). Only
+ * `routes/capability-step-up.ts` mints one, after the person's password passed.
+ *
+ * @param capabilityId - The capability that was held.
+ * @param inputHash - The held input's hash, as `hashApprovalInput` made it.
+ * @returns An opaque, single-use confirmation for exactly that call.
+ */
+export function personConfirmedHash(capabilityId: string, inputHash: string): unknown {
+  return new PersonConfirmation(capabilityId, inputHash, undefined);
+}
+
+/**
  * The refusal a confirm-first call gets without a confirmation. The HTTP mount
  * holds it for the sheet; any other caller reads the refusal.
  */
@@ -249,7 +262,9 @@ export function requireConfirmation(
     return;
   }
   if (hold.when && !hold.when(parsed, deps)) return;
-  if (!('bar' in hold)) throw new StepUpRequired(parsed, hold.statement(deps, parsed), hold.action);
+  if (!('bar' in hold)) {
+    throw new StepUpRequired(hashApprovalInput(parsed), hold.statement(deps, parsed), hold.action);
+  }
   const sheet = hold.bar === 'front-door' ? hold.sheet(deps, parsed) : undefined;
   throw new ConfirmFirstRequired(
     parsed,

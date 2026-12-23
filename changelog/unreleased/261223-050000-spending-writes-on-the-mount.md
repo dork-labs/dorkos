@@ -2,6 +2,7 @@
 covers:
   - 'feat(api): a capability can hold "Confirm it''s you" through the hand routes'' own hold helpers and answer its route''s own 400; spending writes move onto the mount (DOR-4978)'
   - 'feat(api): a capability can hold "Confirm it''s you" through the hand routes'' own hold helpers and answer its route''s own 400; spending writes move onto the mount (DOR-4978)'
+  - "fix(api): a step-up hold keeps only the input's hash; spending writes pin every caller kind (DOR-4978)"
 ---
 
 ### Changed
