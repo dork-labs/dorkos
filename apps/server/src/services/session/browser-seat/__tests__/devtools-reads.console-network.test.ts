@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import type { DevtoolsConsoleEntry, DevtoolsNetworkEntry } from '@dorkos/shared/schemas';
 import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry } from '../../../core/capabilities/index.js';
-import { uiDomain } from '../ui-capabilities.js';
+import { docChannelDomain, uiDomain } from '../../../core/self-description/dorkos-registry.js';
 import { DevtoolsCaptureStore } from '../../devtools-capture-store.js';
 import {
   SESSION_ID,
@@ -97,7 +97,7 @@ describe('browser_read_console handler', () => {
     // The bound moved with the verb: the capability's own input schema is what
     // the tool advertises and what `registry.invoke` parses against, so a `limit`
     // past the ring size is refused before any buffer is touched.
-    const registry = composeRegistry([uiDomain], { logger: noopLogger });
+    const registry = composeRegistry([uiDomain, docChannelDomain], { logger: noopLogger });
 
     await expect(
       registry.invoke('ui.read_console', { limit: 501 }, { sessionId: SESSION_ID })

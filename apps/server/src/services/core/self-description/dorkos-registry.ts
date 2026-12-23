@@ -118,7 +118,9 @@ import {
 } from '../runtime-doors/turn-control-capabilities.js';
 import { chatWindowDomain } from '../runtime-doors/chat-window-capabilities.js';
 import { filesDomain } from '../directory/file-capabilities.js';
-import { uiDomain } from '../../session/browser-seat/ui-capabilities.js';
+import { createDocChannelDownstreamCapabilities } from '../../canvas/doc-channel/downstream/capabilities.js';
+import { createDocChannelGrantCapabilities } from '../../canvas/doc-channel/grant-capabilities.js';
+import { browserSeatKitTools } from '../../session/browser-seat/ui-capabilities.js';
 import { capabilitiesDomain } from './capabilities-domain.js';
 import { agentInstructionsKitTool } from '../../runtimes/context-preview/instructions-capability.js';
 import { permissionsDomain } from '../permissions/permission-capabilities.js';
@@ -184,6 +186,18 @@ declare module '../capabilities/capability-definition.js' {
 export function createLocalBrowserDomain(service: LocalBrowserService): CapabilityDomain {
   return kitHomeDomain('local_browser', createLocalBrowserKitTools(service));
 }
+
+/** The browser seat's tools: home-only kit tools, out of `kit.call` until W15. */
+export const uiDomain = kitHomeDomain('ui', browserSeatKitTools);
+
+/** The canvas doc-channel capabilities, space-side; their ids share the `ui.` prefix. */
+export const docChannelDomain: CapabilityDomain = {
+  name: 'ui',
+  capabilities: [
+    ...createDocChannelGrantCapabilities(),
+    ...createDocChannelDownstreamCapabilities(),
+  ],
+};
 
 /** The workspace reads and the pin: home-only kit tools; the home filters the list's chats. */
 export const workspacesDomain = kitHomeDomain('workspaces', workspaceKitTools, (id) =>
@@ -394,7 +408,7 @@ export function composeDorkOsCapabilityRegistry(
   domains.push(memoryDomain);
   // Unconditional for the same reason: there is no handle to switch off. Every
   // session has a window, and the canvas it reads is resolved per call.
-  domains.push(uiDomain);
+  domains.push(uiDomain, docChannelDomain);
   domains.push(capabilitiesDomain);
   // Unconditional too: every agent already receives the text it reads, and the
   // builders it reaches need no service handle (spec `context-viewer` phase 3).
@@ -595,6 +609,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     createLocalBrowserDomain({} as NonNullable<CapabilityDeps['localBrowserDeps']>),
     memoryDomain,
     uiDomain,
+    docChannelDomain,
     capabilitiesDomain,
     instructionsDomain,
     permissionsDomain,

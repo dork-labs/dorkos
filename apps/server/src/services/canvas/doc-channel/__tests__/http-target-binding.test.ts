@@ -9,7 +9,7 @@ import {
 } from '../../../session/resolution/session-key-registry.js';
 import { randomUUID } from 'node:crypto';
 import { noopLogger } from '@dorkos/shared/logger';
-import { uiDomain } from '../../../session/browser-seat/ui-capabilities.js';
+import { docChannelDomain } from '../../../core/self-description/dorkos-registry.js';
 import { ConnectorRuntimePrincipalService } from '../../../connectors/principal/runtime-principal-service.js';
 import { createServerPrincipal } from '../../../connectors/principal/server-principal.js';
 import { composeDocChannelHttp } from './doc-channel-http.js';
@@ -211,11 +211,13 @@ it('binds declared UI capabilities to the production document services and refus
     docChannelDownstream: http.downstream,
   };
   const context = { serverPrincipal: actor().principal };
-  const configure = uiDomain.capabilities.find((item) => item.id === 'ui.configure_doc_channel')!;
+  const configure = docChannelDomain.capabilities.find(
+    (item) => item.id === 'ui.configure_doc_channel'
+  )!;
   await expect(
     configure.invoke(deps, { documentId, channel: { routes: [] } }, context)
   ).resolves.toEqual({ configured: true });
-  const send = uiDomain.capabilities.find((item) => item.id === 'ui.send_canvas_event')!;
+  const send = docChannelDomain.capabilities.find((item) => item.id === 'ui.send_canvas_event')!;
   const eventId = randomUUID();
   const sent = await send.invoke(
     deps,
@@ -224,7 +226,7 @@ it('binds declared UI capabilities to the production document services and refus
   );
   expect(sent).toMatchObject({ receipt: { id: eventId } });
   expect(http.channels.getEvent(documentId, eventId)?.payload).toEqual({ answer: true });
-  const patch = uiDomain.capabilities.find((item) => item.id === 'ui.patch_canvas_state')!;
+  const patch = docChannelDomain.capabilities.find((item) => item.id === 'ui.patch_canvas_state')!;
   await expect(
     patch.invoke(
       deps,

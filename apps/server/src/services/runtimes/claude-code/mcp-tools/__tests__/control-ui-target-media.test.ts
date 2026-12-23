@@ -35,7 +35,7 @@ import { inSessionCapabilityTools } from '../../../../../startup/agent-tool-reac
 import { registerInSessionTools } from '../index.js';
 import { composeRegistry } from '../../../../core/capabilities/index.js';
 import { initBoundary } from '../../../../../lib/boundary.js';
-import { uiDomain } from '../../../../session/browser-seat/ui-capabilities.js';
+import { docChannelDomain, uiDomain } from '../../../../core/self-description/dorkos-registry.js';
 import { uiTurnFacts } from '../../../../session/browser-seat/ui-turn-facts.js';
 import { findRoomCanvasMedia } from '../../../../rooms/canvas/room-canvas-media.js';
 import { setRoomService } from '../../../../rooms/index.js';
@@ -98,7 +98,7 @@ describe('control_ui putting a local file on a room', () => {
     ana = harness.authors.resolveAgent(anaPath, 'Ana').id;
 
     uiTurnFacts.clear();
-    const registry = composeRegistry([uiDomain], { logger: noopLogger });
+    const registry = composeRegistry([uiDomain, docChannelDomain], { logger: noopLogger });
     const server = createSdkMcpServer({
       name: 'dorkos',
       version: '1.0.0',

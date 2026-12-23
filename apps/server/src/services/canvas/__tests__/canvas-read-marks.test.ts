@@ -32,7 +32,7 @@ import {
   resetLiveOutsiderTurns,
 } from '../../core/turn-power/live-outsider-turns.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
-import { uiDomain } from '../../session/browser-seat/ui-capabilities.js';
+import { docChannelDomain, uiDomain } from '../../core/self-description/dorkos-registry.js';
 import { roomsDomain } from '../../rooms/room-capabilities.js';
 import { setRoomService } from '../../rooms/index.js';
 import {
@@ -126,7 +126,7 @@ beforeEach(() => {
       channels: { publish: () => {}, viewers: () => 0 },
     })
   );
-  registry = composeRegistry([roomsDomain, uiDomain], {
+  registry = composeRegistry([roomsDomain, uiDomain, docChannelDomain], {
     logger: { debug() {}, info() {}, warn() {}, error() {} },
     roomDeps: { rooms: harness.service },
   });

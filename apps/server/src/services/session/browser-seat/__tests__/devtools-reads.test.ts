@@ -3,7 +3,7 @@ import type { DevtoolsConsoleEntry } from '@dorkos/shared/schemas';
 import { noopLogger } from '@dorkos/shared/logger';
 import { readConsole, takeScreenshot } from '../devtools-reads.js';
 import { CapabilityImageResult, composeRegistry } from '../../../core/capabilities/index.js';
-import { uiDomain } from '../ui-capabilities.js';
+import { docChannelDomain, uiDomain } from '../../../core/self-description/dorkos-registry.js';
 import type { RawSessionEvent } from '../../session-state-projector.js';
 import { invokeCapabilityAsMcpResult } from '../../../core/capabilities/mcp-projection.js';
 import { devtoolsCaptureStore, DevtoolsCaptureStore } from '../../devtools-capture-store.js';
@@ -36,7 +36,7 @@ vi.mock('../session-reach.js', () => ({
 }));
 
 describe('the three reads as `ui` capabilities', () => {
-  const registry = composeRegistry([uiDomain], { logger: noopLogger });
+  const registry = composeRegistry([uiDomain, docChannelDomain], { logger: noopLogger });
 
   it('are registered under the names the model already knows', () => {
     const names = registry.capabilities
@@ -192,7 +192,7 @@ describe('browser_screenshot handler', () => {
 });
 
 describe('actual final MCP envelopes preserve page evidence', () => {
-  const registry = composeRegistry([uiDomain], { logger: noopLogger });
+  const registry = composeRegistry([uiDomain, docChannelDomain], { logger: noopLogger });
   const context = { sessionId: 'bridge-envelope', cwd: '/tmp/cwd' };
   const facts = { clientId: 'host', documentId: 'doc', bridgeGeneration: 'generation' };
   function claim(): void {
@@ -345,7 +345,7 @@ describe('actual final MCP envelopes preserve page evidence', () => {
 });
 
 it('preserves identical page error and host cancellation text with distinct host-assigned provenance at final MCP', async () => {
-  const registry = composeRegistry([uiDomain], { logger: noopLogger });
+  const registry = composeRegistry([uiDomain, docChannelDomain], { logger: noopLogger });
   const context = { sessionId: 'same-shaped-failure' };
   const facts = { documentId: 'doc', bridgeGeneration: 'generation' };
   devtoolsCaptureStore.ingest(

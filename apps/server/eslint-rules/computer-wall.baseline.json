@@ -446,11 +446,6 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/session/browser-seat/ui-capabilities.ts": {
-      "space": 3,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/session/browser-seat/ui-control.ts": {
       "space": 4,
       "frontDoor": 0,

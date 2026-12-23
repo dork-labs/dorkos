@@ -37,7 +37,7 @@ import {
   sessionScope,
   setCanvasService,
 } from '../../canvas/index.js';
-import { uiDomain } from '../../session/browser-seat/ui-capabilities.js';
+import { docChannelDomain, uiDomain } from '../self-description/dorkos-registry.js';
 import { roomsDomain } from '../../rooms/room-capabilities.js';
 import { setRoomService } from '../../rooms/index.js';
 import {
@@ -105,7 +105,7 @@ beforeEach(() => {
     channels: { publish: () => {}, viewers: () => 0 },
   });
   setCanvasService(canvas);
-  registry = composeRegistry([roomsDomain, uiDomain], {
+  registry = composeRegistry([roomsDomain, uiDomain, docChannelDomain], {
     logger: { debug() {}, info() {}, warn() {}, error() {} },
     roomDeps: { rooms: harness.service },
   });

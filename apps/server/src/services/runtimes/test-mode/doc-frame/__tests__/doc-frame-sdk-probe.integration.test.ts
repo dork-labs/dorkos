@@ -14,7 +14,7 @@ import { noopLogger } from '@dorkos/shared/logger';
 import type { ServerPrincipalProof } from '../../../../core/connections-lease/index.js';
 import { composeRegistry } from '../../../../core/capabilities/index.js';
 import { setCanvasService, peekCanvasService } from '../../../../canvas/index.js';
-import { uiDomain } from '../../../../session/browser-seat/ui-capabilities.js';
+import { docChannelDomain, uiDomain } from '../../../../core/self-description/dorkos-registry.js';
 import {
   DOC_FIXTURE_AGENT_ID,
   runtimeDocMcpFixture,
@@ -45,7 +45,7 @@ async function fixture() {
   const prior = peekCanvasService();
   setCanvasService(f.canvas);
   if (prior) cleanups.push(async () => setCanvasService(prior));
-  const registry = composeRegistry([uiDomain], {
+  const registry = composeRegistry([uiDomain, docChannelDomain], {
     logger: noopLogger,
     docChannelGrantDeps: { service: f.http.grants, authorization: f.http.authorization },
     docChannelDownstream: f.http.downstream,

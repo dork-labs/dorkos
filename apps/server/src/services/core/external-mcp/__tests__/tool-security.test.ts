@@ -54,7 +54,7 @@ import {
 } from '../../operator/agent-tools/account-agent-capabilities.js';
 import { extensionBuilderToolsDomain } from '../../../extensions/builder-tools/builder-tool-capabilities.js';
 import { relayMessageAgentToolsDomain } from '../../../relay/agent-tools/relay-message-capabilities.js';
-import { uiDomain } from '../../../session/browser-seat/ui-capabilities.js';
+import { docChannelDomain, uiDomain } from '../../self-description/dorkos-registry.js';
 import { composeDorkOsCapabilityRegistry } from '../../self-description/dorkos-registry.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 import type { MarketplaceMcpDeps } from '../../../marketplace-mcp/marketplace-mcp-tools.js';
@@ -459,7 +459,7 @@ describe('the ui domain exposes only document mutations on external /mcp', () =>
   it('exposes exactly the two document tools and no session-window tool', async () => {
     const live = new Set((await fetchLiveTools()).map((tool) => tool.name));
     const exposed: string[] = [];
-    for (const capability of uiDomain.capabilities) {
+    for (const capability of [...uiDomain.capabilities, ...docChannelDomain.capabilities]) {
       const name = capability.surfaces.mcp!.toolName;
       expect(live.has(name), capability.id).toBe(external.has(capability.id));
       if (live.has(name)) exposed.push(name);
@@ -467,7 +467,7 @@ describe('the ui domain exposes only document mutations on external /mcp', () =>
     expect(exposed.sort()).toEqual([...external.values()].sort());
   });
   it('declares external access only for the exact document mutation whitelist', () => {
-    for (const capability of uiDomain.capabilities) {
+    for (const capability of [...uiDomain.capabilities, ...docChannelDomain.capabilities]) {
       expect(capability.surfaces.mcp?.servers, capability.id).toEqual(
         external.has(capability.id) ? ['in-session', 'external'] : ['in-session']
       );
