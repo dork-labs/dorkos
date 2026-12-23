@@ -196,6 +196,24 @@
         }
       ]
     },
+    "lib/http/front-door-bar.ts": {
+      "refuseFrontDoorChange": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: managed remote access, the front-door caller bar and its hand routes"
+        }
+      ]
+    },
+    "lib/http/person-at-this-computer-bar.ts": {
+      "requirePersonAtThisComputer": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: restore/export config backups"
+        }
+      ]
+    },
     "middleware/audit-actor.ts": {
       "owner": [
         {
@@ -364,15 +382,6 @@
           "class": "b",
           "n": 1,
           "reason": "front door: manage linked computers"
-        }
-      ]
-    },
-    "routes/config-backups.ts": {
-      "requirePersonAtThisComputer": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: restore/export config backups"
         }
       ]
     },
@@ -597,15 +606,6 @@
         }
       ]
     },
-    "routes/remote-access.ts": {
-      "refuseFrontDoorChange": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: managed remote access"
-        }
-      ]
-    },
     "routes/room-error-response.ts": {
       "isOwnerRecord": [
         {
@@ -814,15 +814,6 @@
           "class": "b",
           "n": 1,
           "reason": "front door: owner password"
-        }
-      ]
-    },
-    "services/core/auth/seed-legacy-mcp-key.ts": {
-      "findOwnerAccount": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: seed legacy MCP key for owner"
         }
       ]
     },

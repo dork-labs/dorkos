@@ -88,10 +88,12 @@ export function createPermissionWorld(
   let clock = Date.parse('2026-09-01T00:00:00.000Z');
 
   const activity = {
-    emit: async (event: Omit<ActivityItem, 'id' | 'occurredAt'> & { occurredAt?: string }) => {
+    emit: async (
+      event: Omit<ActivityItem, 'id' | 'occurredAt'> & { id?: string; occurredAt?: string }
+    ) => {
       clock += 1000;
       events.push({
-        id: `evt-${events.length + 1}`,
+        id: event.id ?? `evt-${events.length + 1}`,
         occurredAt: event.occurredAt ?? new Date(clock).toISOString(),
         actorType: event.actorType,
         actorId: event.actorId ?? null,

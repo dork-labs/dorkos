@@ -79,6 +79,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'runs.',
       'work-graph.',
       'sessions.',
+      'wakes.',
     ],
     areas: ['agents', 'messages', 'own_chat'],
   },
@@ -204,6 +205,20 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'relay.ignore_unclaimed_chat',
       'relay.block_unclaimed_chat',
       'relay.leave_unclaimed_chat',
+      // Relay's message doors (DOR-4978), the same way: the index, a message and its trace
+      // (`relay.get_message` is a prefix on purpose), exchanges, mailboxes, dead letters and
+      // counts. A connection's events and seen chats ride `relay.list_connection` above.
+      'relay.list_messages',
+      'relay.get_message',
+      'relay.list_exchanges',
+      'relay.list_mailboxes',
+      'relay.add_mailbox',
+      'relay.list_dead_letters',
+      'relay.group_dead_letters',
+      'relay.get_bus_metrics',
+      'relay.get_delivery_metrics',
+      'relay.reload_connections',
+      'relay.turn_off_connection',
       'relay_list_adapters',
       'relay_enable_adapter',
       'relay_disable_adapter',
@@ -383,6 +398,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // The default agent (DOR-4978) rides here too, with no words of its own: no MCP tool,
       // reached through `dorkos call`.
       'config.set_default_agent',
+      // Settings → Backups' list (DOR-4978): person-only, no MCP tool.
+      'config.list_backups',
     ],
     areas: ['settings', 'permissions'],
   },

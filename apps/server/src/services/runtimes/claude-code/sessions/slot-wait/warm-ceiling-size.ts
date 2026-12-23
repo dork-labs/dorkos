@@ -18,7 +18,7 @@ import { totalmem } from 'node:os';
 import type { UserConfig } from '@dorkos/shared/config-schema';
 import { SESSIONS } from '../../../../../config/constants.js';
 import { logger } from '../../../../../lib/logger.js';
-import { configManager } from '../../../../core/config-manager.js';
+import { configReader } from '../../../../core/config-port.js';
 
 /** Minimal read surface of the config manager (injectable for tests). */
 type ConfigReader = { get<K extends keyof UserConfig>(key: K): UserConfig[K] };
@@ -81,7 +81,7 @@ function warnIfBelowChatCap(
  * @param memoryBytes - Total memory; this machine's by default
  */
 export function resolveMaxWarmSessions(
-  config: ConfigReader = configManager,
+  config: ConfigReader = configReader(),
   memoryBytes: number = totalmem()
 ): number {
   const auto = autoWarmCeiling(memoryBytes);
@@ -97,4 +97,19 @@ export function resolveMaxWarmSessions(
     });
   }
   return auto;
+}
+
+/**
+ * Where the ceiling in force came from: the person's setting, or this
+ * computer's memory. What Control Center says beside the number (DOR-5754).
+ *
+ * @param config - Where the setting is read from; the live config by default
+ */
+export function warmCeilingSource(config: ConfigReader = configReader()): 'setting' | 'memory' {
+  try {
+    const pinned = positiveInt(config.get('runtimes')?.claudeCode?.maxWarmProcesses);
+    return pinned === undefined ? 'memory' : 'setting';
+  } catch {
+    return 'memory';
+  }
 }

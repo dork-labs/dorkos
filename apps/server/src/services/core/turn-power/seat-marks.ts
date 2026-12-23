@@ -12,15 +12,21 @@ import { forgetRoomTurnWords } from './outside-words.js';
 import { carryTurnLevel } from './turn-levels.js';
 import { chatHoldsOutsideText } from './chat-outside-words.js';
 import { writeMovedChatHold } from './continuation-hold.js';
+import { carryEverSources } from './turn-start-marks.js';
 
 /**
- * Give `to` every mark `from` carries: its recorded level, merged stricter.
+ * Give `to` every mark `from` carries: its recorded level, merged stricter, and every source
+ * `from` ever took outside words from (spec `fewer-asks` §8.2.1). The fresh session is seeded
+ * with what the old one said, so a page the old one read is in front of it too, even after a
+ * clean turn cleared the old one's level. An old session whose sources were not recorded gives
+ * an unknown one.
  *
  * @param from - The session being replaced.
  * @param to - The fresh session replacing it.
  */
 export function carrySessionMarks(from: string, to: string): void {
   carryTurnLevel(from, to);
+  carryEverSources(from, to);
 }
 
 /**

@@ -48,6 +48,7 @@ export const cliEnvSchema = z.object({
   DORKOS_API_URL: z.string().optional(),
   DORKOS_API_KEY: z.string().optional(),
   DORKOS_AGENT_TOKEN: z.string().optional(),
+  DORKOS_SESSION_ID: z.string().optional(),
   // Switches for what the CLI sends or prints.
   DO_NOT_TRACK: z.string().optional(),
   DORKOS_TELEMETRY_DISABLED: z.string().optional(),

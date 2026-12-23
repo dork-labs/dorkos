@@ -2,25 +2,46 @@
  * What `rooms.read_canvas` answers with (moved out of `room-capabilities.ts`, which keeps the
  * capability).
  *
- * Its answer says where its words came from (`answer` in `DORKOS_TOOL_READS`): a document reads
- * clean only when it is the reader's own words, written clean (`canvas/canvas-read-marks.ts`,
- * fewer-asks §6). The list marks when any document on it would: a title is whoever wrote the
- * document's words.
+ * It marks the reader's turn itself (`self` in `DORKOS_TOOL_READS`) with the sources of the
+ * documents it returned, by the room-read rule (spec `fewer-asks` §8.2.1, as
+ * `service/room-read-sources.ts` judges posts): a room's canvas is its members' words, so a read
+ * passes on the room's sources ({@link roomCanvasSources}). The list passes on every document's: a
+ * title is whoever wrote the document's words.
+ *
+ * - A document whose words came from outside carries that source, in any room: a page (web), an
+ *   app's screen (that server), a picture from the web, a file in temp, Downloads or a room's
+ *   attachments (`canvas/canvas-read-marks.ts`, {@link canvasContentSource}). A kind the canvas
+ *   does not know is unknown.
+ * - A document a mini app opened is the app's words: the room's stranger source.
+ * - The reader's own words, every version written from its own chats that held none, pass on
+ *   nothing in any room; never a file's, whose text is read off disk now.
+ * - Any other document in a room anyone outside the team is in, or an archived one, passes on the
+ *   room's stranger source.
+ * - In a team-only room a document is judged by who wrote its current version, as a post is: the
+ *   owner's words pass on nothing; an agent the owner made passes on its writing chat's sources
+ *   (nothing when it held none, unknown when they were not recorded); anyone else, member now or
+ *   not, passes on the room's stranger source.
+ *
+ * A room whose team cannot be read, or a check that throws, is unknown: never clean.
  *
  * @module services/rooms/canvas/read-room-canvas
  */
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import type { CanvasDocument } from '@dorkos/shared/room-schemas';
+import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import {
+  canvasContentSource,
+  canvasOwnCleanWords,
+  canvasRecordedWrite,
   canvasSourcePath,
   readCanvasFileText,
-  withCanvasReadMark,
   type CanvasFileText,
 } from '../../canvas/index.js';
 import { RoomError } from '../room-errors.js';
 import type { RoomService } from '../room-service.js';
 import type { callerViewer } from '../service/room-caller-author.js';
 import { defuseFile, defuseUntrusted, UNTRUSTED_NOTE } from '../service/room-entry-projection.js';
+import { markCanvasRead } from '../service/room-read-marks.js';
 
 const TOOL = 'rooms.read_canvas';
 
@@ -42,15 +63,17 @@ const TOOL = 'rooms.read_canvas';
  * @param rooms - The rooms service.
  * @param input - The room, and the document when one was named.
  * @param called - Who is asking, resolved server-side, with their room viewer.
- * @param callerCwd - Where they are working, when the surface carries it.
+ * @param caller - The verified call: the turn its read marks, and where it is working.
  * @returns The list, or the document.
  */
 export async function readRoomCanvas(
   rooms: RoomService,
   input: { roomId: string; documentId?: string },
   called: ReturnType<typeof callerViewer>,
-  callerCwd: string | undefined
+  caller: Parameters<typeof markCanvasRead>[0] & { cwd?: string }
 ): Promise<unknown> {
+  const marked = (documents: readonly CanvasDocument[]) =>
+    markCanvasRead(caller, roomCanvasSources(rooms, input.roomId, documents, called.author.id));
   // Membership, asked the same way every other read here asks it.
   rooms.requireMembership(input.roomId, called.viewer);
   const canvas = rooms.canvas;
@@ -68,14 +91,16 @@ export async function readRoomCanvas(
         lastChangedAt: document.lastTouchedAt,
       })),
     };
-    return withCanvasReadMark(list, documents, called.author.id, TOOL);
+    marked(documents);
+    return list;
   }
   const document = canvas.get(input.roomId, input.documentId);
   if (!document) {
     throw new RoomError('CANVAS_DOCUMENT_NOT_FOUND', 'No such document on this room’s canvas');
   }
-  const answer = await readOneDocument(rooms, input.roomId, document, called, callerCwd);
-  return withCanvasReadMark(answer, [document], called.author.id, TOOL);
+  const answer = await readOneDocument(rooms, input.roomId, document, called, caller.cwd);
+  marked([document]);
+  return answer;
 }
 
 /**
@@ -174,4 +199,77 @@ function authorLabel(rooms: RoomService, authorId: string): string {
   const author = rooms.authorRegistry.getById(authorId);
   const name = author?.handle ?? rooms.nameForAgents(authorId);
   return (name ? sanitizeIdentity(name) : undefined) ?? 'Somebody';
+}
+
+/** A room's stranger source: never one connected account's, so it always asks. */
+const ROOM: ReadMarkSource = Object.freeze({ kind: 'room', tool: 'rooms' });
+
+/** Words whose source nobody kept, or a room nobody could judge. */
+const UNKNOWN: ReadMarkSource = Object.freeze({ kind: 'unknown', tool: 'rooms' });
+
+/** Who is the team in a team-only room now, `null` when it is not one, `undefined` unreadable. */
+function teamOf(rooms: RoomService, roomId: string) {
+  try {
+    return rooms.teamForReads(roomId);
+  } catch {
+    return undefined;
+  }
+}
+
+/** A document as the read judges it. */
+type JudgedDocument = Pick<
+  CanvasDocument,
+  'scope' | 'id' | 'rev' | 'content' | 'openedBy' | 'lastTouchedBy'
+>;
+
+/** The sources one document passes on. */
+function documentSources(
+  rooms: RoomService,
+  roomId: string,
+  document: JudgedDocument,
+  reader: string,
+  team: ((authorId: string) => boolean) | null | undefined
+): readonly ReadMarkSource[] {
+  // A relative path is judged in the tree the row resolved it against, as its read reads it.
+  const folder = rooms.canvas.resolvedTreeOf(roomId, document.id);
+  const content = canvasContentSource(document, TOOL, folder);
+  if (content.from === 'outside') return [content.source];
+  if (document.openedBy !== undefined) return [ROOM];
+  const recorded = canvasRecordedWrite(document);
+  // A file's text is read off disk now, so it is never the reader's own words written clean.
+  if (!content.file && canvasOwnCleanWords(document, reader)) return [];
+  if (team === undefined) return [UNKNOWN];
+  if (team === null) return [ROOM];
+  const writer = recorded?.writer ?? document.lastTouchedBy;
+  // The team is the owner and the agents the owner made (`roomTeamOf`): any other writer is outside.
+  if (!team(writer)) return [ROOM];
+  if (rooms.authorRegistry.getMany([writer]).get(writer)?.kind !== 'agent') return [];
+  // A version no write recorded (one from before a restart) kept no sources.
+  return recorded?.sources ?? [UNKNOWN];
+}
+
+/**
+ * The sources of the documents a canvas read returned, one of each.
+ *
+ * @param rooms - The rooms service, for who is the team and its author records.
+ * @param roomId - The room whose canvas was read.
+ * @param documents - The documents whose words the read returned.
+ * @param reader - The reader's author id in that room.
+ * @internal Exported for testing.
+ */
+export function roomCanvasSources(
+  rooms: RoomService,
+  roomId: string,
+  documents: readonly JudgedDocument[],
+  reader: string
+): readonly ReadMarkSource[] {
+  try {
+    const team = teamOf(rooms, roomId);
+    const sources = documents.flatMap((document) =>
+      documentSources(rooms, roomId, document, reader, team)
+    );
+    return [...new Map(sources.map((source) => [JSON.stringify(source), source])).values()];
+  } catch {
+    return [UNKNOWN];
+  }
 }

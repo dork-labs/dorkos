@@ -128,6 +128,19 @@ export function noteCarryJoinedTurn(
 }
 
 /**
+ * Give a chat that replaces another (a moved room seat) every source the old chat ever took
+ * outside words from, or an unknown one when its set was not recorded (spec `fewer-asks` §8.2.1):
+ * the new chat is seeded with what the old one said. A rename within one chat shares its set.
+ *
+ * @param from - The chat being replaced, by any id it answers to here.
+ * @param to - The chat replacing it.
+ */
+export function carryEverSources(from: string, to: string): void {
+  const [source, target] = [primaryOf(from), primaryOf(to)];
+  if (source !== target) addEverSources(target, everSourcesOf(source) ?? [UNKNOWN_READ_SOURCE]);
+}
+
+/**
  * Every source the chat ever took outside text from, this process (`live-outsider-turns.ts`),
  * under any id the chat answers to here, or `undefined` when its set was not recorded.
  *

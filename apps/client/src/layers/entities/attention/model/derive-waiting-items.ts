@@ -98,6 +98,8 @@ export interface WaitingQueueSources {
   securityUpdates?: readonly SecurityUpdateNotice[];
   /** The one-time "Which of these agents did you make?" question is open. */
   ownerMadeQuestion?: boolean;
+  /** How many marked agents moved, so their marks stopped counting. One item, whatever the count. */
+  ownerMadeMoved?: number;
 }
 
 /**
@@ -151,6 +153,11 @@ export function deriveWaitingItems(sources: WaitingQueueSources): WaitingItem[] 
 
   if (sources.ownerMadeQuestion) {
     items.push({ id: 'owner-made-question', kind: 'owner-made-question' });
+  }
+
+  // One grouped row in the Inbox, never one per agent.
+  if ((sources.ownerMadeMoved ?? 0) > 0) {
+    items.push({ id: 'owner-made-moved', kind: 'owner-made-moved' });
   }
 
   if (sources.browserHandoffId) {

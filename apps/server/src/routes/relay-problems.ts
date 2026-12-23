@@ -11,6 +11,3 @@ export {
   BINDING_NOT_FOUND,
   BINDINGS_STARTING,
 } from '../services/relay/setup-reads/relay-setup-words.js';
-
-/** This server keeps no delivery traces. */
-export const TRACING_OFF = 'Delivery tracing is off here.';

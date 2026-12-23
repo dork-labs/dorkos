@@ -20,9 +20,9 @@
  *   server (`GUARDED_READ_ONLY_TOOL_NAMES`); the other two change things.
  * - **A turn that read outside words.** The account tools still refuse it,
  *   unless its chat is set to Full, read from the session the registry verified.
- * - **Who is offered them.** Claude Code's in-session server and the external
- *   `/mcp` server; the loopback listener hides them from Codex, OpenCode and
- *   Doe ({@link ACCOUNT_AGENT_TOOL_NAMES}) until C12b and C12j.
+ * - **Who is offered them.** Claude Code's in-session server, the external
+ *   `/mcp` server, and Codex, OpenCode and Doe through the loopback tools port
+ *   (C12b, C12j), under the same gate and the same marks.
  *
  * @module services/core/operator/agent-tools/account-agent-capabilities
  */
@@ -44,17 +44,14 @@ import {
   runAccountsProbe,
   runAccountsUsage,
 } from './account-tools.js';
+import { kitReadsOf } from './kit-reads.js';
 import {
   CREATE_AGENT_DESCRIPTION,
   CREATE_AGENT_INPUT,
   createCreateAgentHandler,
 } from './create-agent-tool.js';
 
-/** The account tools' MCP names, which the loopback listener hides until C12b. */
-export const ACCOUNT_TOOL_NAMES = ['accounts_usage', 'accounts_probe'] as const;
-
-/** `create_agent`'s MCP name, which the loopback listener hides until C12j. */
-export const CREATE_AGENT_TOOL_NAMES = ['create_agent'] as const;
+import { ACCOUNT_TOOL_NAMES, CREATE_AGENT_TOOL_NAMES } from '../../tool-names/tool-names.js';
 
 /**
  * Every tool this file converts.
@@ -116,7 +113,12 @@ async function runTool(
     name === 'accounts_usage'
       ? await runAccountsUsage(tools, provenance)
       : name === 'accounts_probe'
-        ? await runAccountsProbe(tools, input as { account: string }, provenance)
+        ? await runAccountsProbe(
+            tools,
+            input as { account: string },
+            provenance,
+            kitReadsOf(deps, context).readAccountProbe
+          )
         : await createCreateAgentHandler(tools)(input as never, {
             ...(context.sessionId ? { sessionId: context.sessionId } : {}),
             ...(context.identity ? { agentPath: context.identity.agentPath } : {}),

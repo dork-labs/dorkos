@@ -17,7 +17,7 @@
  */
 import type { DependencyCheck } from '@dorkos/shared/agent-runtime';
 import type { UserConfig } from '@dorkos/shared/config-schema';
-import { configManager } from '../../../core/config-manager.js';
+import { configReader } from '../../../core/config-port.js';
 import { credentialProvider, type CredentialProvider } from '../../../core/credential-provider.js';
 import { logger } from '../../../../lib/logger.js';
 import { resolveRuntimeBinaryCandidate } from '../../shared/resolve-binary.js';
@@ -94,7 +94,7 @@ type ConfigReader = { get<K extends keyof UserConfig>(key: K): UserConfig[K] };
  * @param deps - Injectable config seam (defaults to the module singleton).
  */
 export function getConnectedOpenCodeProvider(deps: { config?: ConfigReader } = {}): string | null {
-  const config = deps.config ?? configManager;
+  const config = deps.config ?? configReader();
   try {
     return config.get('runtimes').opencode.provider ?? null;
   } catch {
@@ -127,7 +127,7 @@ export function resolveOpenCodeExecutable(): Promise<{
   path: string;
   source: 'configured' | 'managed' | 'path';
 } | null> {
-  const { binaryPath } = configManager.get('runtimes').opencode;
+  const { binaryPath } = configReader().get('runtimes').opencode;
   return resolveRuntimeBinaryCandidate([
     { source: 'configured', resolve: () => binaryPath, authoritative: true },
     { source: 'managed', resolve: ensureProvisionedOpenCodeVersion },
@@ -192,7 +192,7 @@ const AUTH_CHECK_NAME = 'OpenCode authentication';
 async function checkPersistedProvider(
   deps: OpenCodeDependencyDeps
 ): Promise<DependencyCheck | null> {
-  const config = deps.config ?? configManager;
+  const config = deps.config ?? configReader();
   const provider = deps.credentialProvider ?? credentialProvider;
   const providerId = getConnectedOpenCodeProvider(deps);
   if (!providerId) return null;

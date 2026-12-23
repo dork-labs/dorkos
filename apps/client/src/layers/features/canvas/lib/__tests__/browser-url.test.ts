@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   classifyBrowserTarget,
   loopbackStrategy,
+  ROOM_PAGE_SANDBOX,
   WORKBENCH_SANDBOX_ISOLATED,
   WORKBENCH_SANDBOX_EXTERNAL,
 } from '../browser-url';
@@ -53,6 +54,16 @@ describe('classifyBrowserTarget', () => {
       mode: 'serve',
       path: 'dist/preview.html',
     });
+  });
+
+  it('loads a page copied into a room as-is, never from the viewer’s own folder (DOR-5748)', () => {
+    const copy = `/api/rooms/01ROOM/canvas/media/${'a'.repeat(16)}-${'b'.repeat(64)}.html`;
+    expect(classifyBrowserTarget(copy)).toEqual({ mode: 'room-page', url: copy });
+  });
+
+  it('frames a room page opaque, but lets its links open as ordinary tabs', () => {
+    expect(ROOM_PAGE_SANDBOX).not.toContain('allow-same-origin');
+    expect(ROOM_PAGE_SANDBOX).toContain('allow-popups-to-escape-sandbox');
   });
 
   it('reads about:blank as a new empty page, framed as nothing', () => {

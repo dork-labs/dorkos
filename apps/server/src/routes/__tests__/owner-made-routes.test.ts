@@ -320,4 +320,100 @@ describe('owner-made routes', () => {
     expect(undo.body.skipped).toHaveLength(1);
     expect(record.isOwnerMade('found')).toBe(false);
   });
+
+  describe('the Inbox notice for a marked agent that moved (draft 10)', () => {
+    const moved = (app: Server, body: object, headers: Record<string, string> = {}) => {
+      const req = request(app).post('/api/permissions/owner-made/moved');
+      for (const [k, v] of Object.entries(headers)) req.set(k, v);
+      return req.send(body);
+    };
+    const notice = async (id: string) =>
+      (await listed()).body.agents.find((a: { id: string }) => a.id === id)?.movedNotice;
+
+    it('says so for a marked agent once it moves, naming the folder it is in now', async () => {
+      const { app } = build();
+      await mark(app, 'found', true);
+      expect(await notice('found')).toBe(false);
+      registry.set('found', '/elsewhere/found');
+      const found = (await listed()).body.agents.find((a: { id: string }) => a.id === 'found');
+      expect(found).toMatchObject({ movedNotice: true, folder: '/elsewhere/found' });
+    });
+
+    it('marking again through it makes the agent count, in one history line Undo takes back', async () => {
+      const { app, world } = build();
+      await mark(app, 'found', true);
+      registry.set('found', '/elsewhere/found');
+      const res = await moved(app, { marked: ['found'] });
+      expect(res.status).toBe(200);
+      expect(record.isOwnerMade('found')).toBe(true);
+      expect(await notice('found')).toBe(false);
+      expect(res.body.eventId).toBe(world.events.at(-1)!.id);
+      const undo = await request(app).post(`/api/permissions/history/${res.body.eventId}/reversal`);
+      expect(undo.status).toBe(200);
+      expect(record.isOwnerMade('found')).toBe(false);
+    });
+
+    it('an Undo of marking again never makes it count where a person since unmarked it', async () => {
+      const { app } = build();
+      await mark(app, 'found', true);
+      registry.set('found', '/elsewhere/found');
+      const res = await moved(app, { marked: ['found'] });
+      registry.set('found', '/work/found');
+      await mark(app, 'found', false);
+      const undo = await request(app)
+        .post(`/api/permissions/history/${res.body.eventId}/reversal`)
+        .send({ force: true });
+      expect(undo.status).toBe(200);
+      expect(record.isOwnerMade('found')).toBe(false);
+    });
+
+    it('only a person answers it, and marking again is refused from the network', async () => {
+      const { app } = build();
+      await mark(app, 'found', true);
+      registry.set('found', '/elsewhere/found');
+      for (const res of [
+        await moved(app, { marked: ['found'] }, { [AGENT_IDENTITY_HEADER]: 'x' }),
+        await moved(app, { left: ['found'] }, { [AGENT_IDENTITY_HEADER]: 'x' }),
+        await moved(app, { marked: ['found'] }, { [APPROVAL_TOKEN_HEADER]: 'tok' }),
+      ]) {
+        expect(res.status).toBe(403);
+        expect(res.body.code).toBe('person_only');
+      }
+      const fromLan = await moved(app, { marked: ['found'] }, { 'x-test-via': 'lan' });
+      expect(fromLan.body.code).toBe('not_from_network');
+      expect(record.isOwnerMade('found')).toBe(false);
+      expect(await notice('found')).toBe(true);
+    });
+
+    it('never for an agent a person unmarked or nobody marked, and never marks one', async () => {
+      const { app, world } = build();
+      await mark(app, 'lead', false);
+      registry.set('lead', '/elsewhere/lead');
+      registry.set('packaged', '/elsewhere/packaged');
+      expect(await notice('lead')).toBe(false);
+      expect(await notice('packaged')).toBe(false);
+      const events = world.events.length;
+      const res = await moved(app, { marked: ['lead', 'packaged'] });
+      expect(res.status).toBe(200);
+      expect(res.body.changes).toEqual([]);
+      expect(world.events).toHaveLength(events);
+      expect(record.isOwnerMade('lead')).toBe(false);
+      expect(record.isOwnerMade('packaged')).toBe(false);
+    });
+
+    it('leaving it changes nothing and stays left until the agent moves again', async () => {
+      const { app, world } = build();
+      await mark(app, 'found', true);
+      registry.set('found', '/elsewhere/found');
+      const events = world.events.length;
+      const res = await moved(app, { left: ['found'] });
+      expect(res.status).toBe(200);
+      expect(res.body.changes).toEqual([]);
+      expect(world.events).toHaveLength(events);
+      expect(record.markOf('found')).toMatchObject({ state: 'marked', folder: '/work/found' });
+      expect(await notice('found')).toBe(false);
+      registry.set('found', '/third/found');
+      expect(await notice('found')).toBe(true);
+    });
+  });
 });

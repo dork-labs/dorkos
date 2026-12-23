@@ -503,6 +503,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'DELETE /api/permissions/trusted-sources/:entryId',
       'PUT /api/agents/:agentId/owner-made',
       'POST /api/permissions/owner-made/answer',
+      'POST /api/permissions/owner-made/moved',
       // The Outside text switch (fewer-asks §7.1): a person's, never an agent's.
       'PUT /api/permissions/outside-text',
       'PUT /api/agents/:agentId/permissions/outside-text',

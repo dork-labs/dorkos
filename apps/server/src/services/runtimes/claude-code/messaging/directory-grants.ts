@@ -274,7 +274,7 @@ export const PERSON_ONLY_DATA_FOLDERS: readonly string[] = PERSON_ONLY_DATA_PATH
 ).map((entry) => entry.path);
 
 /**
- * The files directly in the data directory only a person may change: the file
+ * The files in the data directory only a person may change: the file
  * entries of the shared {@link PERSON_ONLY_DATA_PATHS} (the config and its
  * backups, and `marketplaces.json`). Each keeps its `*` as a glob.
  */

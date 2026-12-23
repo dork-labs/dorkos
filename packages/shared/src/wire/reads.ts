@@ -42,6 +42,7 @@ import {
 import { AgentComputerWebFrameSchema } from '../session-relay-agent-computer.js';
 import { RuntimeTypeSchema } from './status.js';
 import { AgentsSyncRequestFrameSchema } from './agents.js';
+import { KitCallRequestFrameSchema } from './kit.js';
 import type { AgentComputerFeature } from './features.js';
 
 /** Every read the home sends, by op, and the feature each is agreed under. */
@@ -196,14 +197,16 @@ export type ReadRequestFrame = z.infer<typeof ReadRequestFrameSchema>;
 
 /**
  * What a home sends an agent computer: every frame of
- * `AgentComputerWebFrameSchema`, plus the reads and the agents' facts
- * (`wire/agents.ts`, W11). An agent computer that names one decodes with this;
- * the home sends each only once both named it.
+ * `AgentComputerWebFrameSchema`, plus the reads, the agents' facts
+ * (`wire/agents.ts`, W11) and the kit calls (`wire/kit.ts`, W13). An agent
+ * computer that names one decodes with this; the home sends each only once
+ * both named it.
  */
 export const HomeToAgentComputerFrameSchema = z.union([
   AgentComputerWebFrameSchema,
   ReadRequestFrameSchema,
   AgentsSyncRequestFrameSchema,
+  KitCallRequestFrameSchema,
 ]);
 
 /**

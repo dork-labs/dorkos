@@ -35,7 +35,7 @@ import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
 import type { ExtensionsConfig } from '../../../extensions/extension-enable-resolution.js';
 import { logger } from '../../../../lib/logger.js';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
-import { configManager } from '../../../core/config-manager.js';
+import { configReader } from '../../../core/config-port.js';
 import { heldToACeiling } from '../turn-permission.js';
 import { turnReadOutsideWords } from '../../../core/turn-power/outsider-turn.js';
 import { relativeOnDisk } from '../tool-gate/held-turn-reads.js';
@@ -258,7 +258,7 @@ export function otherAgentHomesOf(
  */
 export function storedAgentHomesOf(registry: Parameters<typeof otherAgentHomesOf>[0]): string[] {
   // Config not loaded yet (a test, or startup) records no approvals, rather than failing the ask.
-  return otherAgentHomesOf(registry, configManager?.get('extensions') ?? {});
+  return otherAgentHomesOf(registry, configReader()?.get('extensions') ?? {});
 }
 
 /**

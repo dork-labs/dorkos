@@ -25,6 +25,7 @@ export type WaitingQueueCounts = Pick<
       | 'failingSchedules'
       | 'securityUpdates'
       | 'ownerMadeQuestion'
+      | 'ownerMadeMoved'
     >
   >;
 
@@ -33,6 +34,19 @@ export const BROWSER_HANDOFF_WAITING = 'A site wants a person to continue.';
 
 /** The one-time "Which of these agents did you make?" question, as one waiting item (spec `fewer-asks`). */
 export const OWNER_MADE_WAITING = 'Which agents did you make?';
+
+/**
+ * Marked agents that moved, as one waiting item: the Inbox row's own title
+ * (`features/permissions`' owner-made copy), as a sentence. Empty when none moved.
+ *
+ * @param moved - The marked agents that moved.
+ */
+export function ownerMadeMovedWaiting(moved: readonly { name: string }[] = []): string {
+  if (moved.length === 0) return '';
+  return moved.length === 1
+    ? `${moved[0]!.name} moved, so your mark stopped counting.`
+    : `${moved.length} agents moved, so your marks stopped counting.`;
+}
 
 /**
  * The mini apps waiting on a person, by what they wait for: a new one to be
@@ -104,19 +118,25 @@ export function describeWaitingQueue(queue: WaitingQueueCounts): string {
   ]
     .filter(Boolean)
     .join(' ');
-  const withQuestion = withOwnerMadeQuestion(combined, queue.ownerMadeQuestion);
+  const withQuestion = withOwnerMade(combined, queue.ownerMadeQuestion, queue.ownerMadeMoved);
   if (!queue.browserHandoffId) return withQuestion;
   // Alone, the card right under this line already says it.
   return withQuestion ? `${withQuestion} ${BROWSER_HANDOFF_WAITING}` : '';
 }
 
 /**
- * Add the owner-made question to the sentence. Alone, it adds nothing: the row
- * right under the line already asks it.
+ * Add the owner-made question and the moved notice to the sentence. Alone, they
+ * add nothing: the rows right under the line already say them.
  */
-function withOwnerMadeQuestion(combined: string, open = false): string {
-  if (!open || !combined) return combined;
-  return `${combined} ${OWNER_MADE_WAITING}`;
+function withOwnerMade(
+  combined: string,
+  open = false,
+  moved: WaitingQueueCounts['ownerMadeMoved'] = []
+): string {
+  if (!combined) return combined;
+  return [combined, open ? OWNER_MADE_WAITING : '', ownerMadeMovedWaiting(moved)]
+    .filter(Boolean)
+    .join(' ');
 }
 
 function describeOtherWaiting(queue: WaitingQueueCounts): string {

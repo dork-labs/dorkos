@@ -152,11 +152,13 @@ describe('POST /updates', () => {
     expect(
       plan.installations.map((r: { package: { installPath: string } }) => r.package.installPath)
     ).toEqual([globalRoot(), agentRoot()]);
-    const [, approved] = h.updateFlow.applyPlan.mock.calls[0]!;
+    const [, approved, , approvedBy] = h.updateFlow.applyPlan.mock.calls[0]!;
     expect([...(approved as Map<string, unknown>).entries()]).toEqual([
       [globalRoot(), runs('echo hi')],
       [agentRoot(), runs('echo hi')],
     ]);
+    // The person's yes, so the update may keep its mini apps approved (DOR-5660).
+    expect(approvedBy).toMatchObject({ kind: 'person' });
     expect(h.consent.settle.mock.calls).toEqual([
       [
         { installPath: globalRoot(), type: 'plugin', global: true },
@@ -357,7 +359,22 @@ describe("an agent's apply", () => {
 
     expect(granted.status).toBe(200);
     expect(h.updateFlow.applyPlan).toHaveBeenCalledTimes(1);
+    // A person answered the card, so the update carries their yes (DOR-5660).
+    expect(h.updateFlow.applyPlan.mock.calls[0]![3]).toMatchObject({ kind: 'person' });
     expect(h.consent.settle).toHaveBeenCalledTimes(1);
+  });
+
+  it('names the signed-in person who approved the card', async () => {
+    const first = await apply(body());
+    h.approvals.grant(h.approvals.listPending()[0]!.approvalId, 'user-sam');
+
+    const granted = await apply({ ...body(), confirmationToken: first.body.confirmationToken });
+
+    expect(granted.status).toBe(200);
+    expect(h.updateFlow.applyPlan.mock.calls[0]![3]).toMatchObject({
+      accountId: 'user-sam',
+      kind: 'person',
+    });
   });
 
   it('runs nothing when the person says no', async () => {

@@ -13,7 +13,7 @@
  * | A caller that presented an agent token DorkOS could not resolve | `unidentified`             |
  * | A signed-in person                     | their account id                                   |
  * | A program (a per-user API key)         | its owner's account id, with the key's id as `programId` |
- * | A peer credential (the MCP override key, the local MCP token, the legacy MCP key) | `peer:<credential>` |
+ * | A peer credential (the MCP override key, the local MCP token) | `peer:<credential>` |
  * | The owner at this computer, login off  | the owner account's id when one exists, else `install:<install id>` |
  * | DorkOS itself                          | `system`                                           |
  *
@@ -57,7 +57,6 @@ const OWNER_NAME = 'Owner';
 const PEER_NAMES: Readonly<Record<PeerCredential, string>> = {
   'override-key': 'MCP override key',
   'local-token': 'Local MCP token',
-  'legacy-key': 'Legacy MCP key',
 };
 
 /**

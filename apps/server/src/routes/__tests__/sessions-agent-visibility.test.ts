@@ -89,7 +89,7 @@ import { resetMessageDispatcher } from '../../services/session/message-dispatche
 import { recordDispatchStart } from '../../services/telemetry/dispatch-buffers.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
-import { diffDomain } from '../../services/diff/diff-capabilities.js';
+import { diffDomain } from '../../services/core/self-description/dorkos-registry.js';
 import { computerReadsDomains } from '../../services/core/runtime-doors/computer-read-capabilities.js';
 import {
   COMPUTER_READS_PORTS,
@@ -97,6 +97,7 @@ import {
 } from '../../http/__tests__/computer-reads-registry.js';
 import { sessionReadsDomain } from '../../services/core/self-description/dorkos-registry.js';
 import { turnControlDomain } from '../../services/core/runtime-doors/turn-control-capabilities.js';
+import { chatWindowDomain } from '../../services/core/runtime-doors/chat-window-capabilities.js';
 import { continueOptionsDomain } from '../../services/core/runtime-doors/continue-options-capability.js';
 import { continueOptionsDeps } from '../../startup/steps/capability-wiring/route-door-deps.js';
 import { registerClaudeCodeFacts } from '../../startup/register-claude-code-facts.js';
@@ -119,6 +120,7 @@ const server = listeningServer(
         diffDomain,
         sessionReadsDomain,
         turnControlDomain,
+        chatWindowDomain,
         continueOptionsDomain,
         ...computerReadsDomains,
       ],
@@ -364,10 +366,10 @@ describe('the guard in front of every session route', () => {
 
   // The reads the mount serves fold the guard in (DOR-4978): the hand route's
   // refusal, plus a `detail` that repeats its title, as every mount refusal has.
-  it.each([['/settings'], ['/runtime-type']])(
+  it.each([['/settings'], ['/runtime-type'], ['/chat-messages'], ['/limit-history']])(
     'get /:id%s refuses a private chat as a hand route does',
     async (tail) => {
-      const hand = await request(server).get(`/api/sessions/${PRIVATE}/chat-messages`).set(AGENT);
+      const hand = await request(server).get(`/api/sessions/${PRIVATE}/canvas`).set(AGENT);
       const moved = await request(server).get(`/api/sessions/${PRIVATE}${tail}`).set(AGENT);
 
       expect(moved.status).toBe(hand.status);
@@ -375,10 +377,10 @@ describe('the guard in front of every session route', () => {
     }
   );
 
-  it.each([['/settings'], ['/runtime-type']])(
+  it.each([['/settings'], ['/runtime-type'], ['/chat-messages'], ['/limit-history']])(
     "get /:id%s refuses an id that is not a chat in the hand route's words",
     async (tail) => {
-      const hand = await request(server).get('/api/sessions/not-a-chat/chat-messages');
+      const hand = await request(server).get('/api/sessions/not-a-chat/canvas');
       const moved = await request(server).get(`/api/sessions/not-a-chat${tail}`);
 
       expect(moved.status).toBe(400);

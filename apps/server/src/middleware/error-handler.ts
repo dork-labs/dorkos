@@ -1,5 +1,4 @@
 import { BoundaryError } from '../lib/boundary.js';
-import { runtimeDisplayName } from '@dorkos/shared/agent-runtime';
 import { logger } from '../lib/logger.js';
 import { ORIGIN_REFUSED_SENTENCE, OriginRefusedError } from '../http/cors-policy.js';
 import {
@@ -7,6 +6,7 @@ import {
   SessionDiscoveryUnavailableError,
 } from '../services/session/resolution/session-lookup-error.js';
 import { RuntimeNotRegisteredError } from '../services/core/runtime-registry.js';
+import { runtimeNotAvailableSentence } from '../services/core/runtime-doors/runtime-read-refusals.js';
 import { redactLogPath } from './request-logger.js';
 import { problemBody, type ProblemOptions } from '@dorkos/http-kit';
 import type { Problem, ProblemCode } from '@dorkos/shared/problem';
@@ -105,10 +105,7 @@ export function errorReply(err: Error): ErrorReply {
   }
 
   if (err instanceof RuntimeNotRegisteredError) {
-    const program = runtimeDisplayName(err.runtime);
-    return reply('runtime_not_available', {
-      detail: `This chat runs on ${program}, which isn't running on this machine. Turn ${program} back on to pick it up, or start a new chat to use what's running now.`,
-    });
+    return reply('runtime_not_available', { detail: runtimeNotAvailableSentence(err.runtime) });
   }
 
   // A body the chain's reader refused is the caller's mistake, never a server

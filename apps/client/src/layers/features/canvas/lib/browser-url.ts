@@ -8,6 +8,8 @@
  *   (see {@link loopbackStrategy}).
  * - `serve` — a local file within the session cwd, routed through the signed
  *   static-serve route so relative assets resolve.
+ * - `room-page` — an HTML file an agent put on a room's canvas, which the
+ *   server copied into the room; framed from that copy, opaque origin.
  *
  * Local files render in an opaque-origin sandbox (WITHOUT `allow-same-origin`)
  * so untrusted local HTML can never call `/api/*` as the user. External sites —
@@ -21,6 +23,7 @@
  *
  * @module features/canvas/lib/browser-url
  */
+import { isRoomCanvasMediaUrl, ownPageIdOf } from '@dorkos/shared/canvas-media-url';
 import { isLoopbackHost } from '@/layers/shared/lib';
 
 /**
@@ -30,6 +33,16 @@ import { isLoopbackHost } from '@/layers/shared/lib';
  * mcp-apps posture (`mcp-apps/lib/sandbox.ts`) for a different threat model.
  */
 export const WORKBENCH_SANDBOX_ISOLATED = 'allow-scripts allow-forms allow-popups allow-modals';
+
+/**
+ * Sandbox tokens for a page an agent put on a room's canvas (DOR-5748). The
+ * same opaque origin as {@link WORKBENCH_SANDBOX_ISOLATED}, plus
+ * `allow-popups-to-escape-sandbox`, so a link in the page opens as an ordinary
+ * tab at the link's own site, signed in as the person, the way a link in a
+ * markdown document does. A frame's sandbox is the intersection of this and the
+ * server's header, so both must carry it.
+ */
+export const ROOM_PAGE_SANDBOX = `${WORKBENCH_SANDBOX_ISOLATED} allow-popups-to-escape-sandbox`;
 
 /**
  * Sandbox tokens for external sites, which live on their own origin. Granting
@@ -45,6 +58,8 @@ const BLOCKED_PROTOCOLS = new Set(['javascript:', 'data:', 'blob:']);
 /** A classified browser target. */
 export type BrowserTarget =
   | { mode: 'external'; url: string }
+  | { mode: 'room-page'; url: string }
+  | { mode: 'own-page'; pageId: string }
   | { mode: 'proxy'; hostname: string; port: number; path: string }
   | { mode: 'serve'; path: string }
   | { mode: 'blank' }
@@ -149,6 +164,14 @@ function defaultPort(protocol: string): number {
  * @returns The classified {@link BrowserTarget}.
  */
 export function classifyBrowserTarget(raw: string): BrowserTarget {
+  // A page an agent put on a room's canvas, already copied into the room by the
+  // server and served to members in an opaque-origin sandbox (DOR-5748). It is
+  // loaded as-is: sending it through the cwd-confined file route would look for
+  // it in the viewer's own folder, where it never is.
+  if (isRoomCanvasMediaUrl(raw)) return { mode: 'room-page', url: raw.trim() };
+  // One of this install's own published pages: only its owner gets a copy.
+  const pageId = ownPageIdOf(raw);
+  if (pageId !== null) return { mode: 'own-page', pageId };
   let parsed: URL;
   try {
     parsed = new URL(raw);

@@ -20,7 +20,7 @@ import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { AgentIdentity } from '../../services/core/agent-identity/index.js';
 import { extensionListDomain } from '../../services/extensions/http-capabilities/extension-list-capabilities.js';
-import { workspacesDomain } from '../../services/workspace/workspace-capabilities.js';
+import { workspacesDomain } from '../../services/core/self-description/dorkos-registry.js';
 
 const REVOKED: AgentIdentity = {
   agentPath: '/projects/revoked',

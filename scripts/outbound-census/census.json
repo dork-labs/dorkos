@@ -35,6 +35,13 @@
     "offSwitch": "Do not put outside pages on the canvas"
   },
   {
+    "file": "apps/client/src/layers/features/canvas/lib/room-page-check.ts",
+    "destination": "The DorkOS server this app is connected to",
+    "class": "feature",
+    "reason": "Checks a page an agent put on a room's canvas is still in the room before showing it.",
+    "offSwitch": "Not outbound: the app's own server"
+  },
+  {
     "file": "apps/client/src/layers/features/canvas/ui/CanvasCsvContent.tsx",
     "destination": "An address a canvas document names",
     "class": "feature",
@@ -287,6 +294,13 @@
     "class": "feature",
     "reason": "Carries the web traffic of the managed browser an agent uses.",
     "offSwitch": "Do not give agents the browser"
+  },
+  {
+    "file": "apps/server/src/services/canvas/embed-check.ts",
+    "destination": "An https page an agent puts on a canvas",
+    "class": "feature",
+    "reason": "Asks the page's site once, with no cookies, whether it may be shown inside the app, so a page that refuses is refused before it draws a blank tab.",
+    "offSwitch": "Do not put outside pages on the canvas"
   },
   {
     "file": "apps/server/src/services/communities/buzz/buzz-socket.ts",
@@ -924,6 +938,20 @@
     "class": "feature",
     "reason": "The builder's web fetch tool, used when an agent reads a page.",
     "offSwitch": "Do not use the DorkOS builder"
+  },
+  {
+    "file": "packages/pr-watch/src/rest-reader.ts",
+    "destination": "GitHub's API, or the address given with --api-url",
+    "class": "feature",
+    "reason": "The pr-watch command reads the pull request it was asked to watch, with the user's own token.",
+    "offSwitch": "Do not run pr-watch; DorkOS itself never runs it"
+  },
+  {
+    "file": "packages/pr-watch/src/run.ts",
+    "destination": "The address given with --webhook",
+    "class": "feature",
+    "reason": "The pr-watch command posts each change to a web address only when its user names one.",
+    "offSwitch": "Run pr-watch without --webhook"
   },
   {
     "file": "packages/relay/src/adapters/slack/private-notification.ts",

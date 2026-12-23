@@ -71,7 +71,15 @@ const REVIEWED: Record<string, { why: Why; note: string }> = {
   },
   'routes/room-canvas.ts': {
     why: 'restricted-media',
-    note: 'Media allowlist and nosniff; only inline-safe types are inline, with CSP sandbox for SVG.',
+    note: 'Media allowlist and nosniff; only inline-safe types are inline, with CSP sandbox for SVG and, for a room page, roomPageHeaders.',
+  },
+  'services/rooms/canvas/room-canvas-media.ts': {
+    why: 'csp-sandbox',
+    note: 'A page an agent put on a room canvas (DOR-5748): roomPageHeaders sends CSP sandbox without allow-same-origin and connect-src none, so it runs at an opaque origin even when opened directly.',
+  },
+  'routes/page-owner-view.ts': {
+    why: 'csp-sandbox',
+    note: 'The owner`s own page copy: CSP sandbox without allow-same-origin, nosniff and no-referrer on every answer, so it runs at an opaque origin even when opened directly.',
   },
   'routes/files.ts': {
     why: 'restricted-media',

@@ -42,6 +42,7 @@ import {
   type ReadMarkSource,
 } from './mark-record/mark-source.js';
 import { noteInheritedAtStart, recordTurnMarked } from './mark-record/mark-record.js';
+import { keepOwnRoomRecord, ownRoomSource, savedOwnRoom } from './mark-record/own-room-words.js';
 
 /** The key a turn whose agent could not be resolved is counted under. */
 const UNPLACED = '';
@@ -273,6 +274,8 @@ const EVER_KEY_FIELDS = [
   'server',
   'place',
   'path',
+  // Two rooms' words are two sources, and neither is a room read that names no room.
+  'roomId',
 ] as const;
 
 /** The most sources one chat's ever-read set keeps; past it, the set holds an unknown one. */
@@ -304,6 +307,7 @@ function noteEverSource(sessionId: string, source: ReadMarkSource): void {
   everSources.delete(sessionId);
   everSources.set(sessionId, sources);
   if (everSources.size > EVER_READ_MAX) everSources.delete(everSources.keys().next().value!);
+  keepOwnRoomRecord(sessionId, sources);
 }
 
 /**
@@ -316,7 +320,12 @@ function noteEverSource(sessionId: string, source: ReadMarkSource): void {
  */
 export function openEverSources(sessionId: string, ranBefore: boolean): void {
   if (everSources.has(sessionId)) return;
-  everSources.set(sessionId, ranBefore ? [UNKNOWN_READ_SOURCE] : []);
+  // A chat whose saved record says it took only one room's words opens with that room (§8.2.1).
+  const room = ranBefore ? savedOwnRoom(sessionId) : undefined;
+  everSources.set(
+    sessionId,
+    !ranBefore ? [] : room !== undefined ? [ownRoomSource(room)] : [UNKNOWN_READ_SOURCE]
+  );
   if (everSources.size > EVER_READ_MAX) everSources.delete(everSources.keys().next().value!);
 }
 

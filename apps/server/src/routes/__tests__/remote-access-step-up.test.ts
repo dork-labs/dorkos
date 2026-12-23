@@ -9,7 +9,6 @@ describe('Remote Access confirmation', () => {
     startEnrolment: vi.fn(async () => ({ ok: true as const })),
     selectMode: vi.fn(async () => ({ ok: true as const })),
     close: vi.fn(),
-    withdraw: vi.fn(async () => 'done' as const),
   };
   const owner = frontDoorStepUpHarness(() => [
     {
@@ -53,9 +52,10 @@ describe('Remote Access confirmation', () => {
     });
   });
 
-  it.each(['/closures', '/withdraw'])('does not hold narrowing %s', async (path) => {
+  // Withdrawing is on the capability mount now; front-door-bar.test.ts holds its own-tunnel row.
+  it('does not hold narrowing /closures', async () => {
     expect(
-      (await owner.call('post', `/api/remote-access${path}`, 'own-tunnel').send({})).status
+      (await owner.call('post', '/api/remote-access/closures', 'own-tunnel').send({})).status
     ).toBe(200);
   });
   it('does not hold turning access off', async () => {

@@ -7,7 +7,6 @@ import { resolveDorkHome } from './lib/dork-home.js';
 import { composeFrontDoor } from './http/hono-api.js';
 import { shutdownRuntimes, type ShutdownReason } from './startup/shutdown-runtimes.js';
 import { previewListeners } from './services/workbench-serve/index.js';
-import { runtimeRegistry } from './services/core/runtime-registry.js';
 import { canExpose, checkBindAllowed } from './services/core/auth/exposure-guard.js';
 import { hasAnyUser } from './services/core/auth/index.js';
 import { publishSetupCodeAtBoot } from './services/core/auth/setup-code.js';
@@ -20,7 +19,7 @@ import { registerProcessShutdown } from './startup/shutdown/process.js';
 import { stopCloudLinkManager } from './services/core/auth/cloud-link.js';
 import { stopCreditsLifecycle } from './services/core/cloud/credits-inference.js';
 import { configManager } from './services/core/config-manager.js';
-import { agentHomes, registeredAgents, wireGitGuardRoots } from './startup/agent-facts.js';
+import { agentHomes, registeredAgents } from './startup/agent-facts.js';
 import { logger, logError } from './lib/logger.js';
 import {
   captureLiveStandingGrants,
@@ -34,14 +33,7 @@ import { DatabaseOpenError, DataUpdateFailedError, SnapshotFailedError, agents }
 import { updateDataOnBoot } from './startup/boot-watch/migration-phase.js';
 import { ownerNoticeSweep } from './services/notifications/emitters/community-owner-notice-sweep.js';
 import { SERVER_VERSION } from './lib/version.js';
-import {
-  createWorkspaceSubsystem,
-  WorkspaceReconcilerLifecycle,
-  resolveWorkspaceRoot,
-  setWorkspaceManager,
-  setWorkspaceApprovals,
-  setWorkspaceRoot,
-} from './services/workspace/index.js';
+import { WorkspaceReconcilerLifecycle } from './services/workspace/index.js';
 import { terminalUpgradeRoute } from './services/terminal/index.js';
 import { attachUpgradeRouter } from './services/core/streams/upgrade-router.js';
 import { upgradeGuards } from './startup/upgrade-guards.js';
@@ -64,27 +56,23 @@ import { stopAgentMessageServices } from './startup/stop-agent-messages.js';
 import { stopMacHome } from './startup/mac-home/mac-home.js';
 import { macHomePathsUpgradeRoute } from './routes/mac-home-paths.js';
 import * as heartbeats from './services/heartbeats/index.js';
-import { aggregateSessionList } from './services/session/catalog/aggregate-session-list.js';
 import { env } from './env.js';
 import { claimDataDirectory } from './startup/steps/data-directory.js';
-import { registerClaudeCodeFacts } from './startup/register-claude-code-facts.js';
+import * as computer from './startup/compose/computer.js';
 import { openConfigAndDatabase } from './startup/steps/config-and-database.js';
 import { bootProgress } from './startup/boot-watch/boot-progress.js';
 import { raiseExistingChatsOnBoot } from './startup/steps/boot-upgrades/raise-existing-chats.js';
 import { recordKeptFromAutoMovesOnBoot } from './startup/steps/boot-upgrades/record-kept-from-auto-moves.js';
-import {
-  finishAgentIdFoldOnBoot,
-  foldAgentIdsOnBoot,
-} from './startup/steps/boot-upgrades/fold-agent-ids.js';
+import { finishAgentIdFoldOnBoot } from './startup/steps/boot-upgrades/fold-agent-ids.js';
+import { openSettings } from './startup/compose/infra.js';
+import * as space from './startup/compose/space.js';
 import { recordCodexTrustedFoldersOnBoot } from './startup/steps/codex-trusted-folders.js';
 import { applyDmViewUpgradeOnBoot } from './startup/steps/boot-upgrades/apply-dm-view-upgrade.js';
 import { startSecretFileScanOnBoot } from './startup/steps/secret-file-scan.js';
 import { watchPlacedAgentChanges } from './startup/space-computers.js';
 import { wireCoreStores } from './startup/steps/core-stores.js';
-import { wireSessionServices } from './startup/steps/session-services.js';
 import { startTelemetryExtensionsAndRuntimes } from './startup/steps/telemetry-extensions-runtimes.js';
 import { wireRooms } from './startup/steps/rooms.js';
-import { wireMemberDirectory } from './startup/member-directory.js';
 import { startSearchRelayAndMesh } from './startup/steps/search-relay-mesh.js';
 import { wireTeamRoomAndRelayAdapters } from './startup/steps/team-room-relay-adapters.js';
 import { wireConnectorEventsAndApprovals } from './startup/steps/connector-events-approvals.js';
@@ -101,8 +89,7 @@ import { mountLateRoutes } from './startup/steps/late-routes.js';
 import { composeCapabilities } from './startup/steps/capabilities.js';
 import { startAfterListen } from './startup/steps/after-listen.js';
 import { createServerRefs, type ServerRefs } from './startup/server-refs.js';
-import { currentServerRole } from './lib/server-role.js';
-import { isAgentComputer } from './services/core/server-role/role-checks.js';
+import { serverRolePolicy } from './startup/compose/role-policy.js';
 
 // The live tunnel manager, re-exported for the CLI that started this server.
 //
@@ -180,21 +167,12 @@ async function start() {
    * wants to know is WHICH optional subsystems came up, and that is one line.
    */
   const mountedRouters: string[] = [];
-  // KEEP IN SYNC with `bootInProcessTestServer()` in `harness-boot.ts`: the
-  // eval harness mirrors the subset of this function's singleton wiring a
-  // driven turn needs (config store, boundary, DB + session-event store,
-  // runtime registration), with no compile-time link. If a new process-global
-  // singleton lands here and the turn path reads it, wire it there too — the
-  // harness's structural self-test is the tripwire that goes red on drift.
-  //
-  // Startup runs as a sequence of steps in `startup/steps/`, in the order the inline
-  // code ran. Each step returns what it built; every `upTo…` object carries all of
+  // Startup runs as a sequence of steps, in the order the inline code ran: the shared ones
+  // from `startup/compose/` (which `harness-boot.ts` composes too), the rest from
+  // `startup/steps/`. Each step returns what it built; every `upTo…` object carries all of
   // it into the next step, and `refs` holds what shutdown needs.
   const fromIndex = { PORT, logInstallSweep, shutdownServices, legacyRecordSweep, mountedRouters };
-  // First, before any step that could check a path or start a turn (DOR-4928): until these
-  // are registered the protected-path policy refuses every path and turn code honours no
-  // agent file's runtime.
-  registerClaudeCodeFacts();
+  computer.registerComputerFacts();
   const upToDataDirectory = { ...fromIndex, ...(await claimDataDirectory(refs, fromIndex)) };
   const { dorkHome } = upToDataDirectory;
 
@@ -202,6 +180,9 @@ async function start() {
   // tell a live standing permission from a void one (`ended-standing-grants.ts`).
   // Nothing removes them until that capture is done.
   const standingGrantLicence = readStandingGrantLicence(dorkHome);
+  openSettings(dorkHome, { onBadSettings: 'exit' });
+  space.wireSpacePorts();
+  space.wireClaudeAccountApplier(computer.onClaudeAccountChanged);
   const upToDatabase = {
     ...upToDataDirectory,
     ...(await openConfigAndDatabase(refs, upToDataDirectory)),
@@ -225,69 +206,24 @@ async function start() {
     });
   }
   logger.info(`[DB] Consolidated database ready at ${dbPath}`);
-  // Before anything reads an agent id: rows first, then what is on disk (DOR-5604).
-  await foldAgentIdsOnBoot(refs, { db, dorkHome });
+  await space.foldAgentIds(refs, { db, dorkHome });
   const upToCoreStores = { ...upToDatabase, ...(await wireCoreStores(refs, upToDatabase)) };
   const heldAgentIds = await finishAgentIdFoldOnBoot(refs, upToCoreStores);
   const upToSessionServices = {
     ...upToCoreStores,
-    ...(await wireSessionServices(refs, { ...upToCoreStores, heldAgentIds })),
+    ...(await computer.startSessionServices(
+      refs,
+      { ...upToCoreStores, heldAgentIds },
+      space.computerRulesInputs(refs)
+    )),
   };
   const upToRuntimes = {
     ...upToSessionServices,
     ...(await startTelemetryExtensionsAndRuntimes(refs, upToSessionServices)),
   };
 
-  // Workspace subsystem (DOR-84) — server-managed isolated workspaces. Sessions
-  // bind via cwd; the manager allocates collision-free port blocks and owns the
-  // lifecycle. Attached sessions are resolved from the runtime's session list.
-  const workspaceConfig = configManager.get('workspace');
-  // The adoption scan reads the root directly, so it is registered whether or
-  // not the managed layer is enabled: which checkouts exist on disk is true
-  // either way, and that honesty is the whole point of the /workspaces page.
-  setWorkspaceRoot(resolveWorkspaceRoot({ dorkHome, config: workspaceConfig }));
-  wireGitGuardRoots(dorkHome);
-  if (workspaceConfig.enabled) {
-    const {
-      service: workspaceService,
-      reconciler: workspaceReconciler,
-      store: workspaceStore,
-    } = createWorkspaceSubsystem({
-      db,
-      dorkHome,
-      config: workspaceConfig,
-      listAttachedSessions: async (workspacePath) => {
-        try {
-          // Aggregate across every registered runtime (ADR-0310) — a workspace
-          // may hold Codex or OpenCode sessions, not just the default runtime's.
-          const { sessions } = await aggregateSessionList({
-            runtimes: runtimeRegistry.listRuntimes(),
-            projectDir: workspacePath,
-          });
-          return sessions.map((s) => ({
-            sessionId: s.id,
-            cwd: s.cwd ?? workspacePath,
-            title: s.title,
-          }));
-        } catch {
-          return [];
-        }
-      },
-    });
-    refs.managedWorkspaces = workspaceStore;
-    setWorkspaceManager(workspaceService);
-    // A new workspace's card is raised through the marketplace's confirmation
-    // provider, composed later in boot (DOR-2335).
-    setWorkspaceApprovals(() => refs.templateConfirmationProvider);
-    // A clone staged by a server that stopped before deciding about it is
-    // never adopted: it goes before anything else can stage (DOR-2335).
-    const staleClones = await workspaceService.sweepStaging();
-    if (staleClones > 0)
-      logger.info(`[Workspace] cleared ${staleClones} unfinished staged clone(s)`);
-    workspaceReconcilerLifecycle.start(workspaceReconciler);
-    logger.info('[Workspace] WorkspaceManager registered');
-  }
-  wireMemberDirectory();
+  await computer.startWorkspaces(refs, { db, dorkHome }, workspaceReconcilerLifecycle);
+  space.wireMembers();
   const upToRooms = { ...upToRuntimes, ...(await wireRooms(refs, upToRuntimes)) };
   const upToMesh = { ...upToRooms, ...(await startSearchRelayAndMesh(refs, upToRooms)) };
   // The first extension scan ran before the agent registry existed, so the
@@ -359,7 +295,7 @@ async function start() {
     host,
     exposureAllowed: canExpose(),
     allowInsecureBind: env.DORKOS_ALLOW_INSECURE_BIND,
-    hub: currentServerRole() === 'hub',
+    hub: serverRolePolicy().isHub,
   });
   if (!bindCheck.allowed) {
     logger.error(`[Auth] ${bindCheck.reason}`);
@@ -428,7 +364,8 @@ async function start() {
       registerRemoteListener(() => lanAccess.dropConnections());
       // Reconnect Cloud's command stream when the boot rule allows it (DOR-2086); opens nothing.
       // Never on an agent computer, which holds no DorkOS account link (DOR-2940).
-      if (!isAgentComputer()) managedRemoteCommands.boot(db, currentRemoteBootPlan(env));
+      if (!serverRolePolicy().isAgentComputer)
+        managedRemoteCommands.boot(db, currentRemoteBootPlan(env));
 
       // Fire-and-forget: record startup in the activity feed so the dashboard
       // shows when the server was last (re)started.

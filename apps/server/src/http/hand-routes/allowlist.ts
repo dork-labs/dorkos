@@ -13,7 +13,9 @@
  * (`confirm-binds-at-ask`, DOR-5540). Three approval answers stay until
  * DOR-5542 rules their person bar (`person-bar-differs`). Four routes keep
  * caller checks of a shape no other route has, which the architect held off
- * the mount (`caller-shape-held`, bar 7). Each entry says which, and why.
+ * the mount (`caller-shape-held`, bar 7). Four more shapes stay for good: a
+ * cookie of the route's own, the browser-viewer protocol, a proof in the body,
+ * and a `304` by ETag. Each entry says which, and why.
  *
  * `../__tests__/hand-route-census.test.ts` holds the line: every served `/api`
  * route is a mounted capability, on this list, or on the pending list
@@ -72,7 +74,32 @@ type HandRouteCategory =
    * reach. Every capability can be called by its id, so it stays a hand route
    * for good: the first-run sharing card's report (ADR 261122-133041).
    */
-  | 'person-window-only';
+  | 'person-window-only'
+  /**
+   * A route that sets or reads a cookie of its own as part of its answer: the hub's
+   * browser-device cookie, the mini app access page's cookie, or the sign-in cookie read
+   * to learn which sign-in asks. A capability's input and output carry no cookie, so these
+   * stay for good (DOR-4978).
+   */
+  | 'cookie'
+  /**
+   * The app's browser-viewer protocol: this computer only, each call bound to a viewer's
+   * nonce, behind its own on/off flags, with `nosniff` and `no-referrer` on every answer.
+   * For good (DOR-4978).
+   */
+  | 'viewer-protocol'
+  /**
+   * A change to the owner's sign-in checks or devices that carries a proof in its body:
+   * the owner's password, a passkey answer bound to the asking sign-in and its origin, or
+   * an authenticator code. A proof is never a capability input (Security t2d). For good.
+   * Not `sign-in-handshake`: none of these sets a session cookie, and R15 pins that list.
+   */
+  | 'proof-in-body'
+  /**
+   * A read that answers `304` to a matching `If-None-Match`, by the ETag of what it reads.
+   * The mount answers no `304`, so these stay for good (DOR-4978).
+   */
+  | 'conditional-read';
 
 /**
  * The categories a route the API document leaves out may have, each with one
@@ -144,19 +171,35 @@ const callerShape = (
   reason: `${shape}; ${BAR_7_HELD}`,
 });
 
-/** A sign-in handshake step on one line: its method, its path and why. */
-type Handshake = readonly [HandRouteAllowlistEntry['method'], string, string];
+/** Why the hub's computer routes stay by hand: their guard mints the browser's device cookie. */
+const HUB_DEVICE_COOKIE = "Sets the browser's device cookie when it has none.";
+
+/** The same, for a call relayed to the computer, which names that browser by the cookie. */
+const HUB_DEVICE_RELAYED = 'Names the asking browser by its device cookie, set here.';
+
+/** Why the devices routes stay by hand: no-password installs read the sign-in cookie here. */
+const SIGN_IN_COOKIE_READ = 'Reads the sign-in cookie to know which sign-in asks.';
+
+/** Why the viewer's controls stay by hand. */
+const VIEWER_CONTROL = "A person's control of a view, bound to its nonce.";
+
+/** A route on one line: its method, its path and why. */
+type RouteRow = readonly [HandRouteAllowlistEntry['method'], string, string];
 
 /** A sign-in handshake step as an allowlist entry. */
-const handshake = ([method, path, reason]: Handshake): HandRouteAllowlistEntry => ({
+const handshake = ([method, path, reason]: RouteRow): HandRouteAllowlistEntry => ({
   method,
   path,
   category: 'sign-in-handshake',
   reason,
 });
 
+/** Routes of one category, each on one line as its method, its path and why. */
+const kept = (category: HandRouteCategory, rows: readonly RouteRow[]): HandRouteAllowlistEntry[] =>
+  rows.map(([method, path, reason]) => ({ method, path, category, reason }));
+
 /** A sign-in step the API document leaves out (Security, t2d). */
-const keptOutHandshake = (step: Handshake): HandRouteAllowlistEntry => ({
+const keptOutHandshake = (step: RouteRow): HandRouteAllowlistEntry => ({
   ...handshake(step),
   keptOut: 'sign-in-handshake',
 });
@@ -183,6 +226,15 @@ const healthDocs = (path: string, reason: string): HandRouteAllowlistEntry => ({
   path,
   category: 'health-docs',
   reason,
+});
+
+/** A page a browser renders, or a file it loads: never a callable API, so kept out. */
+const htmlPage = (path: string, reason: string): HandRouteAllowlistEntry => ({
+  method: 'GET',
+  path,
+  category: 'html-page',
+  reason,
+  keptOut: 'html-page',
 });
 
 export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
@@ -247,122 +299,53 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   },
 
   // Bytes: a file's raw bytes out, or a multipart upload in.
-  { method: 'GET', path: '/api/files/raw', category: 'bytes', reason: "A file's raw bytes." },
-  {
-    method: 'GET',
-    path: '/api/diff/baseline/raw',
-    category: 'bytes',
-    reason: "A file's raw bytes at the diff's baseline.",
-  },
-  { method: 'POST', path: '/api/uploads', category: 'bytes', reason: 'A multipart upload.' },
-  {
-    method: 'GET',
-    path: '/api/uploads/:filename',
-    category: 'bytes',
-    reason: "An uploaded file's bytes.",
-  },
-  {
-    method: 'GET',
-    path: '/api/rooms/:id/files/raw',
-    category: 'bytes',
-    reason: "A room file's raw bytes.",
-  },
-  {
-    method: 'POST',
-    path: '/api/rooms/:id/files',
-    category: 'bytes',
-    reason: 'A multipart upload into a room folder.',
-  },
-  {
-    method: 'POST',
-    path: '/api/rooms/:id/attachments',
-    category: 'bytes',
-    reason: 'A multipart attachment upload.',
-  },
-  {
-    method: 'GET',
-    path: '/api/rooms/:id/attachments/:attachmentId',
-    category: 'bytes',
-    reason: "An attachment's bytes, never rendered on the app's origin.",
-  },
-  {
-    method: 'GET',
-    path: '/api/rooms/:id/canvas/media/:file',
-    category: 'bytes',
-    reason: "A canvas media file's bytes.",
-  },
-  {
-    method: 'GET',
-    path: '/api/rooms/:id/history',
-    category: 'bytes',
-    reason: 'A room export, streamed as a download.',
-  },
-  {
-    method: 'GET',
-    path: '/api/communities/:ref/rooms/:roomId/attachments/:attachmentId',
-    category: 'bytes',
-    reason: "A remote space attachment's bytes.",
-  },
-  {
-    method: 'POST',
-    path: '/api/communities/:ref/rooms/:roomId/attachments',
-    category: 'bytes',
-    reason: 'A multipart attachment upload to a remote space.',
-  },
-  {
-    method: 'GET',
-    path: '/api/sessions/:id/attachments/:file',
-    category: 'bytes',
-    reason: "An image a chat's turn produced.",
-  },
-  {
-    method: 'POST',
-    path: '/api/sessions/:id/devtools/recording',
-    category: 'bytes',
-    reason: 'A multipart browser recording upload.',
-  },
-  {
-    method: 'GET',
-    path: '/api/profile/avatar/:id',
-    category: 'bytes',
-    reason: "A profile photo's bytes.",
-  },
-  {
-    method: 'POST',
-    path: '/api/profile/avatar',
-    category: 'bytes',
-    reason: 'A multipart profile photo upload.',
-  },
-  {
-    method: 'GET',
-    path: '/api/connectors/catalog/logos/:serviceSlug',
-    category: 'bytes',
-    reason: "A service logo's bytes.",
-  },
-  {
-    method: 'PUT',
-    path: '/api/cloud/communities/moves/:moveId/file',
-    category: 'bytes',
-    reason: "A space move's export upload.",
-  },
-  {
-    method: 'POST',
-    path: '/api/browser-viewers/:viewerId/files',
-    category: 'bytes',
-    reason: 'A multipart file handed to a viewed browser.',
-  },
-  {
-    method: 'POST',
-    path: '/api/browser-viewers/:viewerId/frame',
-    category: 'bytes',
-    reason: "A viewed browser's next frame as JPEG bytes, or 204 when none is ready.",
-  },
-  {
-    method: 'ALL',
-    path: '/api/extensions/media/:ticket',
-    category: 'bytes',
-    reason: "Video for an app's frame, by a one-time ticket (GET and HEAD).",
-  },
+  ...kept('bytes', [
+    ['GET', '/api/files/raw', "A file's raw bytes."],
+    ['GET', '/api/diff/baseline/raw', "A file's raw bytes at the diff's baseline."],
+    ['POST', '/api/uploads', 'A multipart upload.'],
+    ['GET', '/api/uploads/:filename', "An uploaded file's bytes."],
+    ['GET', '/api/rooms/:id/files/raw', "A room file's raw bytes."],
+    ['POST', '/api/rooms/:id/files', 'A multipart upload into a room folder.'],
+    ['POST', '/api/rooms/:id/attachments', 'A multipart attachment upload.'],
+    [
+      'GET',
+      '/api/rooms/:id/attachments/:attachmentId',
+      "An attachment's bytes, never rendered on the app's origin.",
+    ],
+    ['GET', '/api/rooms/:id/canvas/media/:file', "A canvas media file's bytes."],
+    ['GET', '/api/rooms/:id/history', 'A room export, streamed as a download.'],
+    [
+      'GET',
+      '/api/communities/:ref/rooms/:roomId/attachments/:attachmentId',
+      "A remote space attachment's bytes.",
+    ],
+    [
+      'POST',
+      '/api/communities/:ref/rooms/:roomId/attachments',
+      'A multipart attachment upload to a remote space.',
+    ],
+    ['GET', '/api/sessions/:id/attachments/:file', "An image a chat's turn produced."],
+    ['POST', '/api/sessions/:id/devtools/recording', 'A multipart browser recording upload.'],
+    ['GET', '/api/profile/avatar/:id', "A profile photo's bytes."],
+    ['POST', '/api/profile/avatar', 'A multipart profile photo upload.'],
+    ['GET', '/api/connectors/catalog/logos/:serviceSlug', "A service logo's bytes."],
+    ['PUT', '/api/cloud/communities/moves/:moveId/file', "A space move's export upload."],
+    [
+      'POST',
+      '/api/browser-viewers/:viewerId/files',
+      'A multipart file handed to a viewed browser.',
+    ],
+    [
+      'POST',
+      '/api/browser-viewers/:viewerId/frame',
+      "A viewed browser's next frame as JPEG bytes, or 204 when none is ready.",
+    ],
+    [
+      'ALL',
+      '/api/extensions/media/:ticket',
+      "Video for an app's frame, by a one-time ticket (GET and HEAD).",
+    ],
+  ]),
 
   // Callbacks: another site or service calls these, in its own shape.
   {
@@ -401,6 +384,10 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     category: 'callback' as const,
     reason: "A linked computer's signed re-key with its hub.",
   })),
+  // The same computer's first link: its owner's code is its credential, never a sign-in.
+  ...kept('callback', [
+    ['POST', '/api/hub/link', 'A computer redeeming its link code, signed, in the wire shape.'],
+  ]),
 
   // Sign-in handshakes: steps that end by setting a session cookie. Security's ruling R15
   // (DOR-4978) added the owner's passkey challenge and resuming chat from the web. The
@@ -421,7 +408,7 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
       ['POST', '/api/step-up/:heldActionId/password', 'Confirms one held action; a password.'],
       ['POST', '/api/step-up/:heldActionId/change-password', 'A new password, while confirming.'],
       ['DELETE', '/api/step-up/:heldActionId', 'Drops one held action.'],
-    ] satisfies Handshake[]
+    ] satisfies RouteRow[]
   ).map(handshake),
   // Sign-in steps the API document leaves out (Security, t2d): the five that run before
   // any session exists, and the token that names which app a frame's call comes from.
@@ -445,52 +432,18 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
         '/api/extension-frame/caller-token',
         "One frame's caller token, minted only for a person's window.",
       ],
-    ] satisfies Handshake[]
+    ] satisfies RouteRow[]
   ).map(keptOutHandshake),
 
   // HTML pages and the files they load.
-  {
-    method: 'GET',
-    path: '/api/connectors/mini-app-access/page',
-    category: 'html-page',
-    reason: "The mini app access page's HTML.",
-    keptOut: 'html-page',
-  },
-  {
-    method: 'GET',
-    path: '/api/connectors/mini-app-access/page.css',
-    category: 'html-page',
-    reason: "The mini app access page's stylesheet.",
-    keptOut: 'html-page',
-  },
-  {
-    method: 'GET',
-    path: '/api/connectors/mini-app-access/page.js',
-    category: 'html-page',
-    reason: "The mini app access page's script.",
-    keptOut: 'html-page',
-  },
-  {
-    method: 'GET',
-    path: '/api/extension-frame',
-    category: 'html-page',
-    reason: "The empty, sandboxed document an app's screens run in.",
-    keptOut: 'html-page',
-  },
-  {
-    method: 'GET',
-    path: '/api/workbench/serve/:token',
-    category: 'html-page',
-    reason: 'A served workbench page.',
-    keptOut: 'html-page',
-  },
-  {
-    method: 'GET',
-    path: '/api/workbench/serve/:token/:splat{.+}',
-    category: 'html-page',
-    reason: "A served workbench page's files.",
-    keptOut: 'html-page',
-  },
+  htmlPage('/api/connectors/mini-app-access/page', "The mini app access page's HTML."),
+  htmlPage('/api/connectors/mini-app-access/page.css', "The mini app access page's stylesheet."),
+  htmlPage('/api/connectors/mini-app-access/page.js', "The mini app access page's script."),
+  htmlPage('/api/extension-frame', "The empty, sandboxed document an app's screens run in."),
+  htmlPage('/api/workbench/serve/:token', 'A served workbench page.'),
+  htmlPage('/api/workbench/serve/:token/:splat{.+}', "A served workbench page's files."),
+  htmlPage('/api/page-views/:token', "A fresh copy of the owner's own published page."),
+  htmlPage('/api/page-views/:token/:splat{.+}', "The files of the owner's own page copy."),
 
   // Health and the API's own document.
   healthDocs('/api/health', 'The liveness check, answered before anything else is up.'),
@@ -581,6 +534,51 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     'Runs the room-caller ladder as a read and fails soft: a refusal answers 200 with empty text'
   ),
 
+  // A cookie of the route's own, set or read as part of its answer (DOR-4978).
+  ...kept('cookie', [
+    ['GET', '/api/hub/computers', HUB_DEVICE_COOKIE],
+    ['GET', '/api/hub/computers/:computerId/agents/:agentId/chats', HUB_DEVICE_RELAYED],
+    ['POST', '/api/hub/computers/:computerId/sessions/:sessionId/messages', HUB_DEVICE_RELAYED],
+    ['POST', '/api/hub/computers/:computerId/sessions/:sessionId/interrupt', HUB_DEVICE_RELAYED],
+    ['POST', '/api/hub/computers/:computerId/sessions/:sessionId/answers', HUB_DEVICE_RELAYED],
+    ['POST', '/api/hub/computers/link-code', HUB_DEVICE_COOKIE],
+    ['DELETE', '/api/hub/computers/:computerId', HUB_DEVICE_COOKIE],
+    ['POST', '/api/connectors/mini-app-access/decision', "Needs the access page's own cookie."],
+    ['GET', '/api/devices/sessions', SIGN_IN_COOKIE_READ],
+    ['DELETE', '/api/devices/sessions/:id', SIGN_IN_COOKIE_READ],
+    ['DELETE', '/api/devices/sessions', SIGN_IN_COOKIE_READ],
+  ]),
+  // The browser-viewer protocol (DOR-4978): nonce-bound, this computer only, its own flags.
+  ...kept('viewer-protocol', [
+    ['POST', '/api/browser-viewers', 'Opens a view; answers its id and nonce.'],
+    ['DELETE', '/api/browser-viewers/:viewerId', 'Closes a view by its nonce.'],
+    ['POST', '/api/browser-viewers/:viewerId/take-over', VIEWER_CONTROL],
+    ['POST', '/api/browser-viewers/:viewerId/input', VIEWER_CONTROL],
+    ['POST', '/api/browser-viewers/:viewerId/hand-back', VIEWER_CONTROL],
+    ['POST', '/api/browser-viewers/:viewerId/copies', VIEWER_CONTROL],
+    ['POST', '/api/browser-viewers/:viewerId/paste', VIEWER_CONTROL],
+  ]),
+  // A proof in the body: never a capability input (Security t2d; DOR-4978).
+  ...kept('proof-in-body', [
+    ['POST', '/api/owner-factors/passkeys', "A new passkey's answer, for the asking sign-in."],
+    ['POST', '/api/owner-factors/authenticator-setups', 'A passkey proof, then a new secret.'],
+    ['POST', '/api/owner-factors/authenticators', 'An authenticator code confirms its setup.'],
+    ['DELETE', '/api/owner-factors/:id', 'A passkey proof removes a sign-in check.'],
+    ['DELETE', '/api/session-relay/passkeys', "The owner's password, in the body."],
+    ['DELETE', '/api/session-relay/passkeys/:credentialId', "The owner's password, in the body."],
+    ['PUT', '/api/devices/sessions/:id/runs-agents', 'A passkey proof, to turn it on.'],
+    ['POST', '/api/devices/sign-in-requests/:id/decision', 'A passkey proof, to approve.'],
+  ]),
+  // A 304 by ETag, which the mount never answers (DOR-4978).
+  ...kept('conditional-read', [
+    [
+      'GET',
+      '/api/sessions/:id/messages',
+      "A chat's history; 304 while the transcript's ETag holds.",
+    ],
+    ['GET', '/api/sessions/:id/tasks', "A chat's tasks; 304 while the transcript's ETag holds."],
+  ]),
+
   // The generic door every capability already runs through.
   {
     method: 'POST',
@@ -626,6 +624,8 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     reason:
       'a confirm is a raise, refused from the network (network-raise-guard); waits for A5, DOR-5267',
   },
+  // The moved notice: leaving changes no mark; marking again is a raise the route refuses.
+  networkReachable('POST', '/api/permissions/owner-made/moved'),
   // The Outside text switch (fewer-asks §7.1): reachable to tighten only (network-raise-guard).
   networkReachable('PUT', '/api/permissions/outside-text'),
   networkReachable('PUT', '/api/agents/:agentId/permissions/outside-text'),

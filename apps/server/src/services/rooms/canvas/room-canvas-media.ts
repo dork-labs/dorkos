@@ -22,7 +22,9 @@
  * shared `repo/`, never through a symlink. Only the media types the raw-file
  * route already serves (plus CSV, minus glTF, whose model points at files beside
  * it that are not copied), and no bigger than the person's own upload limit,
- * checked before a byte is read.
+ * checked before a byte is read. A page (`browser_navigate`, or a `browser` or
+ * `url` document) that names a local `.html` file is copied the same way
+ * (DOR-5748) and served in an opaque-origin sandbox.
  *
  * ## Where it goes, and why two names
  *
@@ -41,10 +43,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { UiCanvasContent, UiCommand } from '@dorkos/shared/schemas';
 import { canvasContentForFile } from '@dorkos/shared/viewer-registry';
 import {
   isRoomCanvasMediaUrl,
+  ownPageIdOf,
   ROOM_CANVAS_MEDIA_FILE,
   roomCanvasMediaUrl,
 } from '@dorkos/shared/canvas-media-url';
@@ -71,17 +75,91 @@ const CANVAS_MEDIA_TYPES: Readonly<Record<string, string>> = Object.fromEntries(
   )
 );
 
+/**
+ * What a page an agent puts on a room's canvas may be: one HTML file. It is
+ * served in a sandbox that gives it an opaque origin (`routes/room-canvas.ts`),
+ * so it runs for every member without running as any of them. Files beside it
+ * are not copied, so only a self-contained page renders whole.
+ */
+const CANVAS_PAGE_TYPES: Readonly<Record<string, string>> = {
+  '.html': 'text/html; charset=utf-8',
+  '.htm': 'text/html; charset=utf-8',
+};
+
+/**
+ * The headers a copied page is served with. The CSP `sandbox` WITHOUT
+ * `allow-same-origin` gives the document an opaque origin wherever it is
+ * opened, framed or top-level: it cannot read the app's cookies or storage,
+ * and with `connect-src 'none'` it cannot call `/api` at all. The page may come
+ * from words somebody outside the team wrote, so it must never run as the
+ * person looking at it. Links open in a new tab, outside the sandbox, so a
+ * page's links to tickets and pull requests still work. Only the app itself may
+ * frame it: this server's own origin and the origins it already trusts, the
+ * same list the workbench's file preview uses.
+ *
+ * @param trustedOrigins - The app's other trusted origins.
+ */
+export function roomPageHeaders(trustedOrigins: readonly string[]): Record<string, string> {
+  return {
+    'Content-Security-Policy': [
+      'sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox',
+      "default-src 'none'",
+      "script-src 'unsafe-inline'",
+      "style-src 'unsafe-inline'",
+      'img-src data:',
+      'font-src data:',
+      'media-src data:',
+      "connect-src 'none'",
+      "form-action 'none'",
+      "base-uri 'none'",
+      `frame-ancestors 'self' ${trustedOrigins.join(' ')}`.trimEnd(),
+    ].join('; '),
+    'Referrer-Policy': 'no-referrer',
+    'Cross-Origin-Resource-Policy': 'same-origin',
+  };
+}
+
 /** Canvas shapes that name a file by `src`. */
 type MediaContent = Extract<UiCanvasContent, { src: string }>;
+
+/** Canvas shapes that name a page by `url`. */
+type PageContent = Extract<UiCanvasContent, { type: 'browser' | 'url' }>;
 
 /** Whether this content names a file by `src`. */
 function isMediaContent(content: UiCanvasContent): content is MediaContent {
   return 'src' in content && typeof content.src === 'string';
 }
 
+/** What a document on the table points at: a media `src` or a page `url`. */
+function addressOf(content: UiCanvasContent): string | null {
+  if (isMediaContent(content)) return content.src;
+  if (content.type === 'browser' || content.type === 'url') return content.url;
+  return null;
+}
+
 /** Whether a browser can load this `src` without help: a URL or inline data. */
 function loadsOnItsOwn(src: string): boolean {
   return /^(https?:|data:)/i.test(src.trim());
+}
+
+/**
+ * The local path a page's `url` names, or `null` when it names something the
+ * browser loads itself (a web or dev-server address, `about:blank`, a blocked
+ * scheme). A `file:` URL is a local path spelled as a URL.
+ */
+function localPagePath(url: string): string | null {
+  const trimmed = url.trim();
+  if (/^file:/i.test(trimmed)) {
+    try {
+      return fileURLToPath(trimmed);
+    } catch {
+      return null;
+    }
+  }
+  // Any other scheme is not a file on disk: `https:`, `about:`, `javascript:`.
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return null;
+  // The app's own address for one of the owner's pages holds no bytes to share.
+  return ownPageIdOf(trimmed) !== null ? null : trimmed;
 }
 
 /** A short, stable hash of who shared which real path. */
@@ -142,12 +220,16 @@ function mediaOf(
  */
 function withContent(
   command: UiCommand,
-  content: MediaContent,
+  content: MediaContent | PageContent,
   existing: string | null
 ): UiCommand {
   if (command.action === 'update_canvas') return { ...command, content };
   const target =
-    command.action === 'open_canvas' || command.action === 'open_file' ? command.target : undefined;
+    command.action === 'open_canvas' ||
+    command.action === 'open_file' ||
+    command.action === 'browser_navigate'
+      ? command.target
+      : undefined;
   if (existing !== null) {
     return {
       action: 'update_canvas',
@@ -156,7 +238,9 @@ function withContent(
       ...(target !== undefined ? { target } : {}),
     };
   }
-  if (command.action === 'open_file') {
+  // A navigation to a copied page becomes the open it implied, so the tab can
+  // carry the file's real name rather than the copy's hash.
+  if (command.action === 'open_file' || command.action === 'browser_navigate') {
     return {
       action: 'open_canvas',
       content,
@@ -198,22 +282,52 @@ async function writeOnce(target: string, bytes: Buffer): Promise<void> {
  */
 export async function shareCanvasMedia(input: ShareCanvasMediaInput): Promise<UiCommand> {
   const { roomId, command } = input;
+  const page = pageOf(command);
+  if (page !== null) return sharePage(input, page);
   const content = mediaOf(command, input.viewerOverrides);
   if (content === null) return command;
   const src = content.src.trim();
   if (loadsOnItsOwn(src) || isRoomCanvasMediaUrl(src, roomId)) return command;
 
   const label = path.basename(src) || src;
-  if (!SAFE_ROOM_ID.test(roomId)) {
-    throw new RoomError('ROOM_NOT_FOUND', 'That room could not be found.');
-  }
-  const extension = path.extname(src).toLowerCase();
-  if (CANVAS_MEDIA_TYPES[extension] === undefined) {
+  if (CANVAS_MEDIA_TYPES[path.extname(src).toLowerCase()] === undefined) {
     throw new RoomError(
       'ATTACHMENT_UNREADABLE',
       `${label} is not a kind of file the room's canvas can show. Use a picture, PDF, ` +
         'sound, video, 3D model (.glb rather than .gltf) or CSV file.'
     );
+  }
+  const copy = await copyIntoRoom(input, src);
+  // The tab is titled from the src's file name, which is now a hash, so the
+  // name the agent's file really has is carried over unless it gave one.
+  return withContent(
+    command,
+    { ...content, src: copy.url, title: content.title ?? label },
+    copy.existing
+  );
+}
+
+/** One file copied into the room, and the document it should refresh, if any. */
+interface RoomCopy {
+  /** The address the copy is served at. */
+  url: string;
+  /** The document already showing an older copy of the same path, or `null`. */
+  existing: string | null;
+}
+
+/**
+ * Copy one of the agent's own local files into the room's canvas folder.
+ *
+ * @param input - The share, as {@link shareCanvasMedia} got it.
+ * @param src - The local path the agent named.
+ * @throws {RoomError} When the room is not one, the session has no folder, or
+ *   the file is not the agent's, cannot be read or is too big.
+ */
+async function copyIntoRoom(input: ShareCanvasMediaInput, src: string): Promise<RoomCopy> {
+  const { roomId } = input;
+  const label = path.basename(src) || src;
+  if (!SAFE_ROOM_ID.test(roomId)) {
+    throw new RoomError('ROOM_NOT_FOUND', 'That room could not be found.');
   }
   if (input.cwd === undefined) {
     throw new RoomError(
@@ -228,6 +342,7 @@ export async function shareCanvasMedia(input: ShareCanvasMediaInput): Promise<Ui
     { doing: "put it on the room's canvas", maxBytes: input.maxFileSize() }
   );
 
+  const extension = path.extname(src).toLowerCase();
   const where = whereKey(input.authorId, resolved);
   const fileName = `${where}-${createHash('sha256').update(bytes).digest('hex')}${extension}`;
   await writeOnce(path.join(input.roomsDir, roomId, MEDIA_DIR, fileName), bytes);
@@ -236,9 +351,49 @@ export async function shareCanvasMedia(input: ShareCanvasMediaInput): Promise<Ui
   const samePlace = `${roomCanvasMediaUrl(roomId, where)}-`;
   const existing =
     input.documents().find((doc) => doc.src !== url && doc.src?.startsWith(samePlace))?.id ?? null;
-  // The tab is titled from the src's file name, which is now a hash, so the
-  // name the agent's file really has is carried over unless it gave one.
-  return withContent(command, { ...content, src: url, title: content.title ?? label }, existing);
+  return { url, existing };
+}
+
+/** A page a command names: its `url`, and the title it asked for. */
+interface NamedPage {
+  /** The page's address or local path. */
+  url: string;
+  /** The title the agent gave, if any. */
+  title: string | undefined;
+}
+
+/** The page a command names, or `null` when it names none. */
+function pageOf(command: UiCommand): NamedPage | null {
+  if (command.action === 'browser_navigate') return { url: command.url, title: undefined };
+  if (command.action !== 'open_canvas' && command.action !== 'update_canvas') return null;
+  const content = command.content;
+  if (content?.type !== 'browser' && content?.type !== 'url') return null;
+  return { url: content.url, title: content.title };
+}
+
+/**
+ * A page an agent puts on a room's canvas by local path (DOR-5748).
+ *
+ * Every member opens the room's canvas from their own window, so a path that
+ * only resolves inside the agent's folder showed every one of them "Couldn't
+ * load this preview". An HTML file is copied in like a picture and shown from
+ * the room's copy, sandboxed; a web or dev-server address is left alone.
+ */
+async function sharePage(input: ShareCanvasMediaInput, page: NamedPage): Promise<UiCommand> {
+  const { command } = input;
+  const local = localPagePath(page.url);
+  if (local === null || isRoomCanvasMediaUrl(local, input.roomId)) return command;
+  const label = path.basename(local) || local;
+  if (CANVAS_PAGE_TYPES[path.extname(local).toLowerCase()] === undefined) {
+    throw new RoomError(
+      'ATTACHMENT_UNREADABLE',
+      `${label} cannot be shown as a page on the room's canvas. Use a self-contained ` +
+        '.html file, or open_file to show any other file.'
+    );
+  }
+  const copy = await copyIntoRoom(input, local);
+  const content: PageContent = { type: 'browser', url: copy.url, title: page.title ?? label };
+  return withContent(command, content, copy.existing);
 }
 
 /**
@@ -281,10 +436,7 @@ export async function shareRoomCanvasMedia(
     documents: () =>
       rooms()
         .canvas.list(input.roomId)
-        .map((doc) => ({
-          id: doc.id,
-          src: isMediaContent(doc.content) ? doc.content.src : null,
-        })),
+        .map((doc) => ({ id: doc.id, src: addressOf(doc.content) })),
     ownCopy: async () => {
       const author = rooms().authorRegistry.getById(input.authorId);
       if (author?.kind !== 'agent') return null;
@@ -318,7 +470,8 @@ export async function findRoomCanvasMedia(
   fileName: string
 ): Promise<RoomCanvasMediaFile | null> {
   if (!SAFE_ROOM_ID.test(roomId) || !ROOM_CANVAS_MEDIA_FILE.test(fileName)) return null;
-  const contentType = CANVAS_MEDIA_TYPES[path.extname(fileName).toLowerCase()];
+  const extension = path.extname(fileName).toLowerCase();
+  const contentType = CANVAS_MEDIA_TYPES[extension] ?? CANVAS_PAGE_TYPES[extension];
   if (contentType === undefined) return null;
   const filePath = path.join(roomsDir, roomId, MEDIA_DIR, fileName);
   const stat = await fs.lstat(filePath).catch(() => null);

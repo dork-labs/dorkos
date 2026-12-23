@@ -52,7 +52,6 @@ import { discardUnstartedSession, stampStartMessage } from './session-start-setu
 import { claimSpinOff } from '../../claims/work-claim-start.js';
 import { getWorkClaims } from '../../claims/work-claim-current.js';
 import { getSpinOffStartup, startSpinOffTurn } from '../startup/spin-off-startup.js';
-import { SessionCapacityError } from '@dorkos/shared/running-chats';
 import { ulid } from 'ulidx';
 import { SEED_CONTEXT_MAX_LENGTH } from '@dorkos/shared/schemas';
 import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
@@ -269,6 +268,8 @@ function createSessionStartHandler(
     let answer: Awaited<ReturnType<typeof startSpinOffTurn>>;
     try {
       if (caller.assertCurrent) await caller.assertCurrent();
+      // Its record names the start a spin-off when only its launcher's mark marks it.
+      if (markedCeiling.carriedMarks) services.noteSpinOffLaunch(messageId);
       answer = await startSpinOffTurn(
         {
           sessionId,
@@ -305,7 +306,6 @@ function createSessionStartHandler(
       reservation?.cancel();
       settleStamp(null);
       await discardUnstartedSession(services, sessionId);
-      if (err instanceof SessionCapacityError) return refuse(err.message, err.code);
       throw err;
     }
     if (!answer || answer.kind === 'refused') {

@@ -53,7 +53,7 @@ import {
 import type { DependencyCheck } from '@dorkos/shared/agent-runtime';
 import type { UserConfig } from '@dorkos/shared/config-schema';
 import { checkCliBinary } from '../../shared/program/cli-binary-check.js';
-import { configManager } from '../../../core/config-manager.js';
+import { configReader } from '../../../core/config-port.js';
 import { credentialProvider, type CredentialProvider } from '../../../core/credential-provider.js';
 import { ANTHROPIC_PROVIDER_ID } from '../../../core/credential-env.js';
 import {
@@ -131,7 +131,7 @@ export interface ClaudeDependencyDeps {
 async function checkPersistedCredential(
   deps: ClaudeDependencyDeps
 ): Promise<DependencyCheck | null> {
-  const config = deps.config ?? configManager;
+  const config = deps.config ?? configReader();
   const provider = deps.credentialProvider ?? credentialProvider;
 
   let ref: string | undefined;

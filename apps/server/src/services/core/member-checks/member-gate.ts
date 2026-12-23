@@ -67,9 +67,8 @@ export interface CapabilityCallerFacts {
   readonly agentIdentityPresented?: boolean;
   /** The calling chat's session id. */
   readonly sessionId?: string;
-  /** The signed-in account the session gate proved, and its legacy-key mark (`sessionAccountFacts`). */
+  /** The signed-in account the session gate proved (`sessionAccountFacts`). */
   readonly userId?: string;
-  readonly legacyMcpKey?: true;
 }
 
 /** The one audit line a refusal writes (§7.2), shaped for the audit trail's `recordAudit`. */

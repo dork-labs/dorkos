@@ -32,7 +32,7 @@
  */
 import type { FolderAllowRequest } from '@dorkos/shared/computer-asks';
 import { FOLDER_ALLOWS_ENTRY_MARKER, folderAllowEntry } from '@dorkos/shared/consent-entries';
-import { configManager } from '../../../core/config-manager.js';
+import { configReader } from '../../../core/config-port.js';
 
 // The stored form of a decision is the space side's too: it writes these lists
 // (`core/approvals/computer-asks/folder-decisions.ts`), this module reads them.
@@ -45,7 +45,7 @@ function storedDecisions(): {
   refused: string[];
   rules: Record<string, string[]>;
 } {
-  const permissions = configManager.get('permissions');
+  const permissions = configReader().get('permissions');
   return {
     approved: [...(permissions.approvedFolderAllows ?? [])],
     refused: [...(permissions.refusedFolderAllows ?? [])],

@@ -18,13 +18,12 @@
 import type { UserConfig } from '@dorkos/shared/config-schema';
 import type { StoreCredentialResult } from '@dorkos/shared/runtime-connect';
 import { credentialStore, type CredentialStore } from '../../core/credential-provider.js';
-import { configManager } from '../../core/config-manager.js';
+import { configReadWriter, type ConfigSectionWriter } from '../../core/config-port.js';
 import { openCodeServerManager } from '../opencode/server-manager.js';
 
-/** Minimal read/write surface of the config manager (injectable for tests). */
-export interface ConfigReadWrite {
+/** Minimal read surface of the config port, beside its writer of `runtimes` and `providers` (injectable for tests). */
+export interface ConfigReadWrite extends ConfigSectionWriter {
   get<K extends keyof UserConfig>(key: K): UserConfig[K];
-  set<K extends keyof UserConfig>(key: K, value: UserConfig[K]): void;
 }
 
 /** Store/config seams for persisting a provider credential (production defaults resolve singletons). */
@@ -78,7 +77,7 @@ export async function persistProviderCredential(
   deps: PersistProviderDeps = {}
 ): Promise<StoreCredentialResult> {
   const store = deps.store ?? credentialStore;
-  const config = deps.config ?? configManager;
+  const config = deps.config ?? configReadWriter();
   const providers = config.get('providers');
   // A `null` secret keeps whatever reference is already recorded — deliberately
   // WITHOUT re-storing it, so a key held in the OS keychain or an env var is not

@@ -32,7 +32,7 @@ import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { networkSignInCookie } from '../../services/core/auth/__tests__/network-test-sign-in.js';
 import type { ExtensionManager } from '../../services/extensions/extension-manager.js';
 import { setWorkspaceManager, type GatedWorkspaceManager } from '../../services/workspace/index.js';
-import { workspacesDomain } from '../../services/workspace/workspace-capabilities.js';
+import { workspacesDomain } from '../../services/core/self-description/dorkos-registry.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { env } from '../../env.js';

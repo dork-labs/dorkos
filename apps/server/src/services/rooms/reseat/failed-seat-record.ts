@@ -5,7 +5,7 @@
  *
  * @module services/rooms/reseat/failed-seat-record
  */
-import { runtimeRegistry } from '../../core/runtime-registry.js';
+import { requiredLaunchStore } from './required-launch-owner.js';
 import { lastTurnLevelOf } from '../../core/turn-power/turn-levels.js';
 import { carryFrom, joinCeilings } from '../handoff/seat-carry.js';
 import { logger } from '../../../lib/logger.js';
@@ -33,7 +33,7 @@ export function failedTurnCarry(
 /** The server's failed-chat ledger, or `undefined` while no database is open. */
 export function failedSeatLedger(): FailedSeatLedger | undefined {
   try {
-    return runtimeRegistry.requiredLaunches().failures;
+    return requiredLaunchStore().failures;
   } catch {
     return undefined;
   }

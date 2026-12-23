@@ -1,8 +1,9 @@
 /**
  * OpenAPI entries for the chat connection routes that stay by hand
- * (`routes/relay-adapters.ts`, `routes/relay-adapter-http.ts`): re-reading the
- * saved connections, turning one off, confirming the settings it may send, its
- * event log and the chats it has seen, and testing a chat route. These entries
+ * (`routes/relay-adapters.ts`, `routes/relay-adapter-http.ts`): confirming the
+ * settings a connection may send, and testing a chat route. Re-reading the saved
+ * connections, turning one off, and a connection's events and seen chats are
+ * capabilities the mount serves (`services/relay/bus-doors/`, DOR-4978). These entries
  * describe what the routes answer; they validate nothing.
  *
  * Every write here under `/api/relay/adapters` and `/api/relay/bindings` is
@@ -13,11 +14,7 @@
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
-import {
-  BindingTestResultSchema,
-  ObservedChatsResponseSchema,
-  TraceSpanSchema,
-} from '@dorkos/shared/relay-schemas';
+import { BindingTestResultSchema } from '@dorkos/shared/relay-schemas';
 import { StepUpRequiredBodySchema } from '@dorkos/shared/step-up';
 import { problemResponse } from '../problem-openapi.js';
 
@@ -33,53 +30,9 @@ const ok = {
 const fromNetwork =
   '`not_from_network`: sent from a device on your network. Change who reaches your agents only at this computer.';
 const noConnection = problemResponse('`not_found`: no connection with that id.');
-const tracingOff = problemResponse(
-  '`not_found`: delivery tracing is off here, so there is nothing to read.'
-);
 
-/** How many rows a connection's event and chat reads answer, as their `limit` reads it. */
-function limitQuery(max: number) {
-  return z.object({
-    limit: z
-      .number()
-      .int()
-      .optional()
-      .describe(
-        `How many to answer, newest first: 100 by default. Kept between 1 and ${max}; anything that is not a number reads as 100.`
-      ),
-  });
-}
-
-/** Re-read, turn off and confirm a connection. */
+/** Confirm a connection's settings, and take the confirm back. */
 function registerConnectionWritesOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'post',
-    path: '/api/relay/adapters/reloads',
-    tags: TAGS,
-    summary: 'Re-read the saved chat connections',
-    description:
-      'Reads the saved connections from disk again: ones removed or turned off stop, and newly turned on ones start. DorkOS also does this by itself when the file changes.',
-    responses: {
-      200: ok,
-      403: problemResponse(fromNetwork),
-      500: problemResponse('`internal_error`: the connections could not be read again.'),
-    },
-  });
-  registry.registerPath({
-    method: 'delete',
-    path: '/api/relay/adapters/{id}/enabled',
-    tags: TAGS,
-    summary: 'Turn a chat connection off',
-    description:
-      'Stops the connection and keeps it saved. Turning it back on is `PUT` on the same path (`relay.turn_on_connection`), which asks the owner to confirm.',
-    request: { params: connectionParams },
-    responses: {
-      200: ok,
-      403: problemResponse(fromNetwork),
-      404: noConnection,
-      500: problemResponse('`internal_error`: the connection could not be turned off.'),
-    },
-  });
   const ownerOnly =
     '`person_only` (an agent, a program key or another credential sent it), `owner_only` (a signed-in person who does not own this computer), or ' +
     fromNetwork;
@@ -129,42 +82,8 @@ function registerConnectionWritesOpenApi(registry: OpenAPIRegistry): void {
   });
 }
 
-/** A connection's event log and seen chats, and the chat route test. */
+/** The chat route test. */
 function registerConnectionReadsOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'get',
-    path: '/api/relay/adapters/{id}/events',
-    tags: TAGS,
-    summary: 'Read a chat connection’s event log',
-    description:
-      'The connection’s recorded events, newest first: at most 500, which is all DorkOS keeps per connection. An id with no events answers an empty list.',
-    request: { params: connectionParams, query: limitQuery(500) },
-    responses: {
-      200: {
-        description: 'The events',
-        content: {
-          'application/json': { schema: z.object({ events: z.array(TraceSpanSchema) }) },
-        },
-      },
-      404: tracingOff,
-    },
-  });
-  registry.registerPath({
-    method: 'get',
-    path: '/api/relay/adapters/{id}/chats',
-    tags: TAGS,
-    summary: 'List the chats a connection has seen',
-    description:
-      'Chats that messaged this connection recently, most recent first, read from delivery traces. A chat quiet for longer than the traces are kept drops off until it sends again. An id with no chats answers an empty list.',
-    request: { params: connectionParams, query: limitQuery(500) },
-    responses: {
-      200: {
-        description: 'The chats',
-        content: { 'application/json': { schema: ObservedChatsResponseSchema } },
-      },
-      404: tracingOff,
-    },
-  });
   registry.registerPath({
     method: 'post',
     path: '/api/relay/bindings/{id}/tests',

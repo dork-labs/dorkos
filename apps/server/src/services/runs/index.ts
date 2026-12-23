@@ -32,6 +32,7 @@ import {
   watchRunSessionEvents,
   runTurnWaitsOnPerson,
   withDispatchMutex,
+  emitWakesUpdate,
   type ComputerTurnPort,
 } from '../session/turn-port/index.js';
 import { logger } from '../../lib/logger.js';
@@ -50,7 +51,9 @@ import { StartTurns } from './effects/start-turns.js';
 import { startTurnHandler, type StartTurnDeps } from './effects/handlers/start-turn.js';
 import { wakeChatHandler } from './effects/handlers/wake-chat.js';
 import { saveWake, WAKE_SOURCE, wakeWords } from './effects/wakes.js';
-import { WakeStore } from './wakes/wake-store.js';
+import type { WakeStore } from './wakes/wake-store.js';
+import { AnnouncingWakeStore } from './wakes/wake-announcer.js';
+import { chatWakesOf, wakeAppsByNonce, wakeViewDeps, type WakeView } from './wakes/wake-view.js';
 import { WAKE_FIRE_SOURCE } from './wakes/wake-fire.js';
 import { wakeFireWords, watchWakeRuns } from './wakes/wake-delivery.js';
 import { admit } from './admission.js';
@@ -139,6 +142,8 @@ export interface RunRecord {
   usage: TurnUsageStore;
   /** Watchers' registrations and fires (spec `one-wake-and-watchers` §4, §5). */
   wakes: WakeStore;
+  /** What people see of watches (one-wake §8): a chat's set, fences by nonce, mini apps. */
+  wakeView: WakeView;
   /** A stop or pause asked after a chat's turn ended, onto that run, for its background work (C11-3). */
   afterEndStop: (chatKey: string, request: Pick<RunStopRequest, 'by' | 'via'>) => undefined;
   /**
@@ -351,12 +356,16 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
   // A wake's run reads its words back from the wake (§6.3).
   port.registerSource(WAKE_SOURCE, wakeWords(effects));
   // A watcher's fire takes its chat's lock, as every outbox write for one chat does (step 5 §5).
-  const wakes = new WakeStore(db, {
+  // Every change to a chat's watches goes on its stream as `wakes_update` (one-wake §8.2).
+  const viewDeps = wakeViewDeps(store, now, handlerDeps?.appOf);
+  const wakes = new AnnouncingWakeStore(db, {
     now,
     effects,
     chatLock: (chatKey, fn) => withDispatchMutex(chatKeyOf(chatKey), fn),
     ...(handlerDeps?.appNameOf ? { appNameOf: handlerDeps.appNameOf } : {}),
     ...(handlerDeps?.audit ? { audit: handlerDeps.audit } : {}),
+    view: (chatKey) => chatWakesOf(db, chatKey, viewDeps),
+    emit: emitWakesUpdate,
   });
   // A watcher's run reads its words from its fire; a refused one ends its watch (one-wake §5.3).
   port.registerSource(WAKE_FIRE_SOURCE, wakeFireWords(wakes));
@@ -425,6 +434,12 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     line,
     usage: createTurnUsageStore(db, store),
     wakes,
+    wakeView: {
+      ...viewDeps,
+      keyOf: chatKeyOf,
+      chat: (chatKey) => chatWakesOf(db, chatKey, viewDeps),
+      appsByNonce: (chatKeys, nonces) => wakeAppsByNonce(db, chatKeys, nonces),
+    },
     afterEndStop: afterEndStopWriter(db, store, opts.endedRunOf),
     rebuildRoomSlots: () => {
       const slotted = seat();
@@ -609,6 +624,8 @@ export function chatRuns(sessionId: string): ChatRun[] {
     return [];
   }
 }
+
+export { chatWakes } from './wakes/chat-wakes.js';
 
 /** Unregister the run record, stop the worker and stop renewing leases (test isolation). */
 export function uninstallRunRecord(): void {
