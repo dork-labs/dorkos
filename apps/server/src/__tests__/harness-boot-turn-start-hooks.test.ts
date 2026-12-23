@@ -9,9 +9,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { registeredTurnStartHooks } from '@dorkos/shared/turn-start-hooks';
-import { bootInProcessTestServer } from '../harness-boot.js';
-import { turnStartersIdleListenerCount } from '../services/session/origin/active-turn-starter.js';
 
 const sandbox = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-boot-hooks-')));
 
@@ -29,6 +26,14 @@ afterAll(() => {
 
 describe('bootInProcessTestServer', () => {
   it('registers every turn-start hook', async () => {
+    // The test setup file loads the required-launch store for every test file; start from a
+    // fresh module graph so only what boot itself loads can register a hook.
+    vi.resetModules();
+    const { registeredTurnStartHooks } = await import('@dorkos/shared/turn-start-hooks');
+    expect([...registeredTurnStartHooks()]).toEqual([]);
+    const { bootInProcessTestServer } = await import('../harness-boot.js');
+    const { turnStartersIdleListenerCount } =
+      await import('../services/session/origin/active-turn-starter.js');
     const server = await bootInProcessTestServer(path.join(sandbox, '.dork'));
     try {
       expect([...registeredTurnStartHooks()].sort()).toEqual([
@@ -41,5 +46,6 @@ describe('bootInProcessTestServer', () => {
     } finally {
       server.dispose();
     }
-  });
+    // A fresh module graph is loaded inside the test, not at collection.
+  }, 60_000);
 });
