@@ -11,6 +11,7 @@ covers:
   - "feat(connectors): Settings learns which mini apps may receive a connection's events (DOR-5311)"
   - "feat(connections): Settings can send a connection's updates to a mini app (DOR-5311)"
   - 'fix(connectors): harden mini app subscribe checks and names (DOR-5311)'
+  - 'fix(connectors): harden the program notification list (DOR-5311)'
 ---
 
 ### Added
