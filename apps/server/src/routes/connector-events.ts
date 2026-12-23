@@ -3,7 +3,6 @@ import { createHash } from 'node:crypto';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { stableStringify } from '@dorkos/shared/capabilities';
-import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import {
   ConfigureConnectionEventSourceSchema,
   ConnectionEventDefinitionPageSchema,
@@ -31,6 +30,7 @@ import type {
 import type { ConnectorEventSettingsService } from '../services/connectors/events/settings-service.js';
 import { managedCloudErrorResponse } from './managed-cloud-error.js';
 import { CONNECTED_APPS } from './connector-step-up.js';
+import { miniAppDisplayName } from '../services/extensions/connections/mini-app-words.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { refuseNetworkUnlessOwnerLowers } from './network-owner-lowers.js';
@@ -63,9 +63,6 @@ export interface ConnectorEventMiniApps {
   /** Whether the mini app holds a live read grant on this one connection. */
   holdsReadGrant(extensionId: string, connectionId: string): boolean;
 }
-
-/** The longest mini app name a response or a held card shows; the schemas allow 512. */
-const MINI_APP_NAME_MAX = 80;
 
 /** A mini app that can't read the connection it would get updates from. */
 const NO_READ_GRANT = 'That mini app can’t read this app yet. Give it access first.';
@@ -266,11 +263,7 @@ function receiverNames(
  * reads. Its id stands in when the name is gone or cleans to nothing.
  */
 function miniAppName(deps: ConnectorEventsRouterDeps, extensionId: string): string {
-  return cleanName(deps.miniApps?.nameOf(extensionId), extensionId);
-}
-
-function cleanName(name: string | undefined, extensionId: string): string {
-  return sanitizeIdentity(name ?? '', MINI_APP_NAME_MAX) ?? extensionId;
+  return miniAppDisplayName(deps.miniApps?.nameOf(extensionId), extensionId);
 }
 
 /** Plain code-unit order, the same on every machine whatever its locale. */
@@ -293,7 +286,7 @@ function receiversOf(
   if (!check?.dorkBotId()) return {};
   const miniApps = (check.receiversFor(service) ?? [])
     .filter((app) => check.holdsReadGrant(app.id, connectionId))
-    .map((app) => ({ ...app, name: cleanName(app.name, app.id) }))
+    .map((app) => ({ ...app, name: miniAppDisplayName(app.name, app.id) }))
     .sort((a, b) => byText(a.name, b.name) || byText(a.id, b.id));
   return miniApps.length ? { miniApps } : {};
 }

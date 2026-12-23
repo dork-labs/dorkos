@@ -430,6 +430,11 @@ gates:
     source: .github/workflows/queue-hold-reason.yml
     purpose: Advisory; flags a PR carrying the hold label with no comment starting hold, so every hold says why and who lifts it.
 
+  # --- queue-pm-go-label.yml ---
+  - id: wf.queue-pm-go-label.pm-go-label
+    source: .github/workflows/queue-pm-go-label.yml
+    purpose: Advisory; labels a PR pm-go-needed when it changes PM-owned text in ci/pm-go-paths.json, so the PM knows to post its GO.
+
   # --- not-held.yml ---
   - id: wf.not-held.not-held
     source: .github/workflows/not-held.yml

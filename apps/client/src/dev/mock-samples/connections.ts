@@ -198,15 +198,9 @@ export const MOCK_CATALOG_SERVICES: ConnectorCatalogService[] = [
   builtIn('notion', 'Notion', 'Search, read and write pages and databases.', 'docs'),
   builtIn('github', 'GitHub', 'Work with issues, pull requests and code.', 'code'),
   builtIn('linear', 'Linear', 'Create, update and track issues.', 'tasks'),
-  builtIn(
-    'webhook',
-    'Webhook',
-    'Send and receive messages over signed web requests.',
-    'developer',
-    {
-      chat: true,
-    }
-  ),
+  builtIn('webhook', 'Webhook', 'Send messages over signed web requests.', 'developer', {
+    chat: true,
+  }),
 ];
 
 /** Chat apps set up: a Telegram bot DorkBot answers, and a paused Slack bot. */

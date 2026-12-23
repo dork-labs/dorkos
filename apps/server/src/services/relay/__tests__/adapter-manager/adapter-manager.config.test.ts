@@ -142,7 +142,7 @@ describe('AdapterManager config and lifecycle', () => {
     const [tg, wh] = manager.listAdapters();
     expect(tg.config.config).toMatchObject({ token: '***', mode: 'polling' });
     expect(wh.config.config).toEqual({
-      inbound: { subject: 'relay.webhook.github', secret: '***' },
+      subject: 'relay.webhook.github',
       outbound: { url: 'https://example.com/hook', secret: '***' },
     });
     expect(wh.status.state).toBe('disconnected');
@@ -338,7 +338,7 @@ describe('AdapterManager config and lifecycle', () => {
     // inbound subject. An agent with a shell could otherwise aim one at the
     // scheduler's address.
     it.each(['relay.system.tasks.task-1', 'relay.control.task-cancel.run-1', 'relay.*.approval.a'])(
-      'refuses a webhook whose inbound subject is the DorkOS address %s, naming the rule',
+      'refuses a webhook whose address is the DorkOS address %s, naming the rule',
       async (subject) => {
         withConfig(EMPTY_CONFIG);
         await initAndStart(manager);
@@ -346,14 +346,14 @@ describe('AdapterManager config and lifecycle', () => {
 
         const attempt = manager.addAdapter('webhook', 'wh-forge', {
           ...NEW_HOOK,
-          inbound: { subject, secret: 'secret-16-chars!!' },
+          subject,
         });
         await expect(attempt).rejects.toThrow(AdapterError);
         await expect(attempt).rejects.toThrow(
           'A webhook must use its own address under relay.webhook.'
         );
         // The field's key, for the form to mark; never its value (DOR-4979).
-        await expect(attempt).rejects.toMatchObject({ fields: ['inbound.subject'] });
+        await expect(attempt).rejects.toMatchObject({ fields: ['subject'] });
         expect(writeFile).not.toHaveBeenCalled();
         expect(registry.register).not.toHaveBeenCalled();
       }
@@ -368,7 +368,7 @@ describe('AdapterManager config and lifecycle', () => {
       await expect(
         manager.updateConfig('wh-edit', {
           ...NEW_HOOK,
-          inbound: { subject: 'relay.system.approval.agent-1', secret: 'secret-16-chars!!' },
+          subject: 'relay.system.approval.agent-1',
         })
       ).rejects.toThrow('A webhook must use its own address under relay.webhook.');
       expect(writeFile).not.toHaveBeenCalled();
@@ -514,16 +514,12 @@ describe('AdapterManager config and lifecycle', () => {
 
       // Same outbound address; a NEW address carries nothing (DOR-3271).
       await manager.updateConfig('wh-github', {
-        inbound: { subject: 'relay.webhook.new', secret: '' },
+        subject: 'relay.webhook.new',
         outbound: { url: 'https://example.com/hook', secret: '***' },
       });
 
       const saved = lastSaved().find((a) => a.id === 'wh-github')!;
-      expect(saved.config.inbound?.secret).toBe('file:relay-adapter:wh-github:inbound.secret');
       expect(saved.config.outbound?.secret).toBe('file:relay-adapter:wh-github:outbound.secret');
-      expect(secretStore.get('relay-adapter:wh-github:inbound.secret')).toBe(
-        'a-very-long-secret-16'
-      );
       expect(secretStore.get('relay-adapter:wh-github:outbound.secret')).toBe(
         'another-long-secret-16'
       );

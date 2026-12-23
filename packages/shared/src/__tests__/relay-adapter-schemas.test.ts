@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   AdapterBindingSchema,
-  WebhookInboundConfigSchema,
+  WebhookAdapterConfigSchema,
   AdapterSecretSchema,
   SlackAdapterConfigSchema,
   TelegramAdapterConfigSchema,
@@ -239,6 +239,7 @@ describe('TelegramPlatformDataSchema (spec chats-as-channels §11.2)', () => {
 });
 
 describe('webhook namespace ownership', () => {
+  const OUTBOUND = { url: 'https://hooks.example.test/in', secret: 'fixture-secret-at-least16' };
   it.each([
     'relay.agent.codex.session',
     'relay.human.console',
@@ -258,16 +259,16 @@ describe('webhook namespace ownership', () => {
     'Relay.webhook.x',
     'relay.webhook.' + Array(15).fill('x').join('.'),
   ])('refuses ownership of %s', (subject) => {
-    expect(
-      WebhookInboundConfigSchema.safeParse({ subject, secret: 'fixture-secret-at-least16' }).success
-    ).toBe(false);
+    expect(WebhookAdapterConfigSchema.safeParse({ subject, outbound: OUTBOUND }).success).toBe(
+      false
+    );
   });
   it.each(['relay.webhook.x', 'relay.webhook.x2', 'relay.webhook.GitHub.alerts_1'])(
     'accepts literal webhook address %s',
     (subject) => {
-      expect(
-        WebhookInboundConfigSchema.parse({ subject, secret: 'fixture-secret-at-least16' }).subject
-      ).toBe(subject);
+      expect(WebhookAdapterConfigSchema.parse({ subject, outbound: OUTBOUND }).subject).toBe(
+        subject
+      );
     }
   );
 });

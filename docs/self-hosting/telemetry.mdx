@@ -151,6 +151,18 @@ When you link this install to a DorkOS account, this install's usage data can be
 
 To stop it, turn it off in Settings › Privacy & data, turn off feature-usage events, or unlink this computer from your account. Each takes effect from the next event DorkOS sends: usage events ask for no profile and carry no group again, and `$groupidentify` stops. Unlinking stops new links, but it does not undo a link already made. To remove the joined record, delete your DorkOS account, which asks PostHog to erase it, or email us.
 
+## Forget this install
+
+Settings › Privacy & data has a **Forget this install** button. It gives this install a new anonymous id and asks dorkos.ai to delete the usage data sent under the old one.
+
+- It deletes the old id's usage events in PostHog, and the daily ping and marketplace install records dorkos.ai keeps for it. It never deletes feedback you sent, and it does not cover crash reports.
+- Deleting can take several days or more, so old events can still show for a while.
+- Your chats, your settings and the usage history on this computer stay. Your sharing switches stay as they are: to stop sending, turn them off.
+- It sends only the old id, only to dorkos.ai, and only when you press the button. It works with sharing off or `DO_NOT_TRACK=1` set, because it asks to delete, not to track.
+- It is not available while this computer is linked to a DorkOS account, or if this install was ever linked. That data is tied to your account, and deleting the account removes it. Forgetting a linked install is not built yet.
+- If dorkos.ai finds the old id tied to an account anyway, it deletes nothing. The app can't tell: it still shows the install as forgotten, with its new id.
+- If dorkos.ai can't delete right now, the app says so and nothing changes: you keep the old id.
+
 ## AI run metadata (a separate opt-in)
 
 Every time an agent finishes a turn, DorkOS knows a few plain facts about it: which model ran, how many tokens it used, how long it took, and what it cost. You can choose to share a short summary of those facts with us, so we can see how the different runtimes compare. Like crash reports, this is **off until you turn it on**.
