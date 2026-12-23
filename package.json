@@ -108,7 +108,7 @@
     "turbo": "2.10.13",
     "typescript": "^5.9.3",
     "vite": "7.3.8",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   },
   "pnpm": {
     "overrides": {
@@ -156,7 +156,16 @@
       "@babel/core": "^7.29.6",
       "jose": "^6.2.10",
       "@simplewebauthn/server>@peculiar/asn1-schema": "2.11.0",
-      "smtp-server>nodemailer": "10.1.4"
+      "smtp-server>nodemailer": "10.1.4",
+      "es-toolkit": "^1.53.1",
+      "http-cache-semantics": "^4.3.0",
+      "parse5@8": "^8.1.1",
+      "hast-util-raw": "^9.2.2",
+      "@types/jsdom>parse5": "^8.1.1",
+      "app-builder-lib>minimatch": "^11.0.8",
+      "@electron/universal>minimatch": "^11.0.8",
+      "katex@0.16": "^0.18.2",
+      "katex@0.17": "^0.18.2"
     },
     "onlyBuiltDependencies": [
       "@posthog/cli",

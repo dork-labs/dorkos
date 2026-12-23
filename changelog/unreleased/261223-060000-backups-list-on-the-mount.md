@@ -4,6 +4,7 @@ covers:
   - "fix(client): the backups list reads the mount's answer as its own shape (DOR-4978)"
   - "feat(server): a capability's DELETE can read a JSON body (DOR-4978)"
   - "fix(api): the backups list's description uses house words, and spending writes are classed for agents' reads (DOR-4978)"
+  - "fix(server): keep the capability barrel out of the computer side's closure (DOR-4978)"
 ---
 
 ### Changed
