@@ -1,14 +1,22 @@
-/** Settle private chat receipts and cancel owned messaging waits before server storage closes. */
+/**
+ * The space half of shutdown's messaging stop (spec `computer-side-starts-alone`
+ * §7.1): settle private chat receipts and cancel owned messaging waits before
+ * server storage closes. `compose/space.ts` exposes it; the computer's half
+ * (ending the runs) is handed in, so it still runs last whatever throws first.
+ */
 import { getRoomService } from '../services/rooms/index.js';
 import { stopOwnerRoomWait } from '../services/rooms/service/owner-room-viewer-or-wait.js';
 import type { RoomService } from '../services/rooms/room-service.js';
 import { stopChatReports } from '../services/conversations/chat-messages/chat-message-current.js';
 import { getChatMessageService } from '../services/conversations/chat-messages/chat-message-current.js';
 import { getAgentSendService } from '../services/extensions/agent-send/agent-send.js';
-import { markRunsShutdown } from '../services/runs/index.js';
 
-/** Stop both messaging owners while SQLite is still open; a late turn cannot revive a receipt. */
-export function stopAgentMessageServices(): void {
+/**
+ * Stop both messaging owners while SQLite is still open; a late turn cannot revive a receipt.
+ *
+ * @param stopRuns - The computer's half (`compose/computer.ts` `stopRuns`), run last.
+ */
+export function stopAgentMessageServices(stopRuns: () => void): void {
   stopChatReports();
   try {
     getChatMessageService()?.stop();
@@ -26,9 +34,7 @@ export function stopAgentMessageServices(): void {
       rooms?.dispose();
       // A room job waiting for the owner account is dropped with its timer (member checks G8a).
       stopOwnerRoomWait();
-      // Every turn still running ends `shutdown` on its run while SQLite is
-      // open (spec `turns-survive-restarts` §4.4): DorkOS ended it, and says so.
-      markRunsShutdown();
+      stopRuns();
     }
   }
 }
