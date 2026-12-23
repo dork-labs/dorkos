@@ -1,9 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+// The real env object, set per case as other role tests do, so the real role module decides.
+import { env } from '../../env.js';
 
-// `currentServerRole()` reads this, so the real role module and checks decide.
-const env = vi.hoisted(() => ({ DORKOS_SERVER_ROLE: 'computer', DORKOS_HOST: 'localhost' }));
-vi.mock('../../env.js', () => ({ env }));
-
+const saved = { role: env.DORKOS_SERVER_ROLE, host: env.DORKOS_HOST };
 import { currentServerRole, type ServerRole } from '../../lib/server-role.js';
 import { runsSchedules } from '../../services/core/agent-computer/sealed.js';
 import {
@@ -16,8 +15,8 @@ import { readServerRolePolicy, serverRolePolicy } from '../compose/role-policy.j
 const ROLES: ServerRole[] = ['computer', 'hub', 'agent-computer'];
 
 afterEach(() => {
-  env.DORKOS_SERVER_ROLE = 'computer';
-  env.DORKOS_HOST = 'localhost';
+  env.DORKOS_SERVER_ROLE = saved.role;
+  env.DORKOS_HOST = saved.host;
 });
 
 describe('the server role policy', () => {
