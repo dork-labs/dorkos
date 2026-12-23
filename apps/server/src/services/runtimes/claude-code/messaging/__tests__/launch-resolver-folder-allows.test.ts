@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { isSameOrInside } from '@dorkos/shared/directory-grants';
 import { setAgentHomeRegistry } from '../../../../core/agent-identity/index.js';
+import { resetLiveOutsiderTurns } from '../../../../core/turn-power/live-outsider-turns.js';
 import type { MessageSenderOpts } from '../message-sender.js';
 import type { AgentSession } from '../../agent-types.js';
 import { resolveLaunch } from '../launch-resolver.js';
@@ -162,6 +163,9 @@ beforeEach(() => {
 afterEach(() => {
   wireTestAsks(null);
   setAgentHomeRegistry(undefined);
+  // Every test's folders sit under the temp folder and share one chat id, so a call one test
+  // runs there marks the chat (an own folder under temp reads as temp); the next starts clean.
+  resetLiveOutsiderTurns();
   rmSync(root, { recursive: true, force: true });
 });
 

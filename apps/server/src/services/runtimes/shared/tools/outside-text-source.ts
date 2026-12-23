@@ -20,7 +20,8 @@ import type { OutsideFilePlace, ReadMarkSource } from '@dorkos/shared/computer-r
 import { commandOf, readCommand } from '../../claude-code/shell-guard/shell-command.js';
 import type { ShellSegment } from '../../claude-code/shell-guard/shell-words.js';
 import { segmentFetches } from './shell-network-commands.js';
-import { shellCommandOf } from './shell-outside-text.js';
+import { commandReadsOutsideText, shellCommandOf } from './shell-outside-text.js';
+import { outsideFileTests } from './outside-file-places.js';
 import { soleness } from './shell-sole-host.js';
 
 /** Each runtime's web tools. */
@@ -139,6 +140,29 @@ function outsideFilePlaceIn(text: string): OutsideFilePlace | undefined {
   return undefined;
 }
 
+/** The temp folders the decision reads as temp (`outside-file-places.ts`), in both spellings. */
+const TEMP_FOLDERS = ['/tmp', '/var/tmp', '/private/tmp', '/private/var/tmp'];
+
+/** Whether `target` is `folder` or inside it. Both absolute. */
+function isInside(target: string, folder: string): boolean {
+  const relative = path.relative(folder, target);
+  return (
+    relative === '' ||
+    (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
+  );
+}
+
+/** A working folder in a temp folder, resolved, or `undefined`: there it reads as temp does. */
+function ownFolderInTemp(cwd: string | undefined): string | undefined {
+  if (!cwd || !path.isAbsolute(cwd)) return undefined;
+  const real = realPathOf(cwd) ?? cwd;
+  const temps = [os.tmpdir(), ...TEMP_FOLDERS].flatMap((one) => [one, realPathOf(one) ?? one]);
+  return temps.some((temp) => isInside(real, temp)) ? real : undefined;
+}
+
+/** The place an own-folder-in-temp read is named by, when the own folder is all that marked it. */
+const OWN_IN_TEMP = 'own-folder-in-temp' as const;
+
 /** A shell command's verb, host and repo, from the one segment that reaches the network. */
 function networkSource(segment: ShellSegment, tool: string): ReadMarkSource {
   const { verb: raw, args } = commandOf(segment);
@@ -200,7 +224,13 @@ export function shellOutsideSource(command: string, tool: string, cwd?: string):
       const source = networkSource(fetching[0]!, tool);
       return { ...source, ...soleness(command, fetching, cwd) } as ReadMarkSource;
     }
-    const place = outsideFilePlaceIn(command);
+    // Named for the own folder only when nothing else in it would mark: a script that fetches,
+    // or a read of Downloads, from a temp folder is no own-folder read.
+    const own = ownFolderInTemp(cwd);
+    const onlyOwn =
+      own !== undefined &&
+      !commandReadsOutsideText(command, { cwd: cwd!, agentHome: cwd!, ownInTempIsOwn: true });
+    const place = onlyOwn ? OWN_IN_TEMP : outsideFilePlaceIn(command);
     return place ? { kind: 'file-place', tool, place } : { kind: 'unknown', tool };
   } catch {
     return { kind: 'unknown', tool };
@@ -221,11 +251,28 @@ function realPathOf(named: string | undefined): string | undefined {
  * A file read's or a search's folder of outside files, from the path its input names, and the
  * real path it names, for the trusted source check alone (spec `fewer-asks` §7.2).
  */
-function fileSource(toolName: string, input: unknown): ReadMarkSource {
+function fileSource(toolName: string, input: unknown, cwd: string | undefined): ReadMarkSource {
   const paths = (FILE_TOOLS[toolName] ?? []).map((name) => field(input, name));
-  const place = paths.map((named) => (named ? outsideFilePlaceIn(named) : undefined)).find(Boolean);
-  const named = paths.filter((entry) => entry !== undefined);
+  const search = /grep|search/i.test(toolName);
+  // A search with no path reads where it stands, as the decision reads it.
+  const given = paths.filter((entry) => entry !== undefined);
+  const named = search && given.length === 0 ? ['.'] : given;
   const real = named.length === 1 ? realPathOf(expandTilde(named[0]!)) : undefined;
+  const own = ownFolderInTemp(cwd);
+  const namedPlace = paths.map((one) => (one ? outsideFilePlaceIn(one) : undefined)).find(Boolean);
+  // A room's attachments, named or reached through a link, stay the room's: no trust covers them.
+  const room =
+    namedPlace === 'room-attachments' || (real && outsideFilePlaceIn(real)) === 'room-attachments';
+  const onlyOwn =
+    own !== undefined &&
+    !room &&
+    named.length > 0 &&
+    named.every((one) => {
+      const tests = outsideFileTests({ cwd: cwd!, agentHome: cwd!, ownInTempIsOwn: true });
+      // A search reads below its root: what it may reach there counts, not only the root.
+      return search ? !tests.searchReaches(one) : !tests.holds(one);
+    });
+  const place = room ? 'room-attachments' : onlyOwn ? OWN_IN_TEMP : namedPlace;
   // A link into a room's attachments is read as the attachments it reaches.
   const reached = place ?? (real ? outsideFilePlaceIn(real) : undefined);
   return {
@@ -286,7 +333,7 @@ export function outsideTextSourceOf(
       if (!shell) return { kind: 'unknown', tool: toolName };
       return shellOutsideSource(shell.command, toolName, shell.cwd ?? cwd);
     }
-    if (FILE_TOOLS[toolName]) return fileSource(toolName, value);
+    if (FILE_TOOLS[toolName]) return fileSource(toolName, value, cwd);
     // Doe's other servers (`mcp_<server>_<tool>`) and OpenCode's (`<server>_<tool>`): the split
     // between server and tool cannot be told, so only the tool's name is kept. OpenCode's `task`
     // starts a helper, which may read anything.

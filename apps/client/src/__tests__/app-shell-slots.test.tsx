@@ -230,9 +230,8 @@ let mockApprovalsError = false;
 // The queue itself is an ENTITY now, so its stub lives on the entity — the
 // approvals feature owns the cards it is rendered into and nothing else.
 vi.mock('@/layers/entities/attention', async () => ({
-  // Pure: the sentence the pill's popover says about the queue, kept real.
-  describeWaitingQueue: (await import('@/layers/entities/attention/model/describe-waiting-queue'))
-    .describeWaitingQueue,
+  // Pure: the sentences the pill's popover says about the queue, kept real.
+  ...(await import('@/layers/entities/attention/model/describe-waiting-queue')),
   // Nothing waiting on anybody, and nothing on its way out: the tray and the
   // pill both read these now.
   usePendingInteractions: () => ({ interactions: [], isLoading: false }),

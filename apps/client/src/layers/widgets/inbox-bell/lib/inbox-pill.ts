@@ -1,5 +1,9 @@
 import { listWaitingKinds } from '@/layers/shared/lib';
-import { BROWSER_HANDOFF_WAITING, OWNER_MADE_WAITING } from '@/layers/entities/attention';
+import {
+  BROWSER_HANDOFF_WAITING,
+  OWNER_MADE_WAITING,
+  ownerMadeMovedWaiting,
+} from '@/layers/entities/attention';
 import type { InboxBellGlyph } from '../ui/InboxBellPill';
 
 /**
@@ -138,6 +142,8 @@ interface PillCounts {
   browserHandoff?: boolean;
   /** The one-time "Which of these agents did you make?" question; counted in `waitingCount`. */
   ownerMadeQuestion?: boolean;
+  /** Marked agents that moved; one item in `waitingCount`, however many. */
+  ownerMadeMoved?: readonly { name: string }[];
   settlingCount: number;
   unreadable: boolean;
   unreadCount: number;
@@ -162,10 +168,13 @@ interface PillCounts {
  */
 export function resolvePill(counts: PillCounts): PillState {
   if (counts.waitingCount > 0) {
-    // The owner-made question rides along as one sentence; the rest is said
-    // as if it were not there.
-    const question = counts.ownerMadeQuestion ? 1 : 0;
-    const rest = { ...counts, waitingCount: counts.waitingCount - question };
+    // The owner-made question and the moved notice ride along as one sentence
+    // each; the rest is said as if they were not there.
+    const extras = [
+      counts.ownerMadeQuestion ? OWNER_MADE_WAITING : '',
+      ownerMadeMovedWaiting(counts.ownerMadeMoved),
+    ].filter(Boolean);
+    const rest = { ...counts, waitingCount: counts.waitingCount - extras.length };
     return {
       tone: 'waiting',
       glyph: 'waiting',
@@ -173,8 +182,8 @@ export function resolvePill(counts: PillCounts): PillState {
       text: 'waiting on you',
       label:
         rest.waitingCount === 0
-          ? `${OWNER_MADE_WAITING} Open to answer it.`
-          : `${restLabel(rest)}${question ? ` ${OWNER_MADE_WAITING}` : ''}`,
+          ? `${extras.join(' ')} Open to answer ${extras.length === 1 ? 'it' : 'them'}.`
+          : [restLabel(rest), ...extras].join(' '),
     };
   }
   return quietPill(counts);
