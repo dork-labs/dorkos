@@ -44,7 +44,7 @@ case "$url" in
     ;;
   *"/pulls/"*)
     case " $* " in *" .state "*) echo "${FAKE_PR_STATE:-open}"; exit 0 ;; esac
-    printf 'dorian\tUser\tmade-up/repo\trelease/v1.3.0\t%s\t%s\n' "$P" \
+    printf 'ikechi\tUser\tmade-up/repo\trelease/v1.3.0\t%s\t%s\n' "$P" \
       "$(printf '%s\n' "${FAKE_FILES:-src/a.ts}" | wc -l | tr -d ' ')"
     ;;
   *"/git/blobs/"*) # the VERSION text whose blob this is
@@ -87,7 +87,7 @@ H=2222222222222222222222222222222222222222 # a merge group's head
 P=3333333333333333333333333333333333333333 # the PR's head
 M=4444444444444444444444444444444444444444 # the PR's merge base
 export GH="$tmp/gh" CURL="$tmp/curl" GH_LOG="$tmp/gh.log" REPO=made-up/repo MERGE_FREEZE='' RELEASE_HAND_PR='' P M B
-export PR_BASE_REF=main PR_AUTHOR=dorian PR_AUTHOR_TYPE=User PR_HEAD_REPO=made-up/repo PR_HEAD_REF=release/v1.3.0
+export PR_BASE_REF=main PR_AUTHOR=ikechi PR_AUTHOR_TYPE=User PR_HEAD_REPO=made-up/repo PR_HEAD_REF=release/v1.3.0
 export PR_HEAD_SHA=$P
 # release: VERSION at the PR head (pr mode) or the group head is 1.3.0, so the
 # PR changes VERSION; with neither, VERSION is the same at both ends.

@@ -40,12 +40,12 @@ describe('sanitizeSpan — no-PII allowlist', () => {
         [GEN_AI.USAGE_INPUT_TOKENS]: 1234,
         // NOT allowlisted — must be dropped (these represent PII/secrets/content)
         prompt: 'write my AWS key please',
-        'file.path': '/Users/dorian/secret/project',
+        'file.path': '/Users/ikechi/secret/project',
         // A content-shaped gen_ai key (a prompt/completion) has NO allowlist entry
         // and must still be dropped — only the coarse counts/model are permitted.
-        'gen_ai.prompt': 'summarize /Users/dorian/secret.txt',
-        hostname: 'dorians-macbook.local',
-        username: 'dorian',
+        'gen_ai.prompt': 'summarize /Users/ikechi/secret.txt',
+        hostname: 'ikechis-macbook.local',
+        username: 'ikechi',
         apiKey: 'sk-ant-supersecret',
       },
     });
@@ -62,11 +62,11 @@ describe('sanitizeSpan — no-PII allowlist', () => {
     const serialized = JSON.stringify(out);
     for (const secret of [
       'AWS key',
-      '/Users/dorian',
+      '/Users/ikechi',
       'gen_ai.prompt',
       'secret.txt',
       'macbook',
-      'dorian',
+      'ikechi',
       'sk-ant',
     ]) {
       expect(serialized).not.toContain(secret);
@@ -83,12 +83,12 @@ describe('sanitizeSpan — no-PII allowlist', () => {
   it('records the status code only, never the status message (may hold PII)', () => {
     const span = fakeSpan({
       statusCode: 2,
-      statusMessage: 'ENOENT: /Users/dorian/.ssh/id_rsa not found',
+      statusMessage: 'ENOENT: /Users/ikechi/.ssh/id_rsa not found',
     });
     const out = sanitizeSpan(span);
     expect(out.status).toBe('error');
     expect(JSON.stringify(out)).not.toContain('id_rsa');
-    expect(JSON.stringify(out)).not.toContain('/Users/dorian');
+    expect(JSON.stringify(out)).not.toContain('/Users/ikechi');
   });
 
   it('never carries span events (a common PII leak vector)', () => {

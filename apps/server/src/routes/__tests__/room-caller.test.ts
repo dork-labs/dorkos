@@ -134,7 +134,7 @@ describe('resolveCaller — one owner, one author id, across every login posture
     const signUp = await request(fixtureServer)
       .post('/api/auth/sign-up/email')
       .set('Origin', ORIGIN)
-      .send({ email: OWNER_EMAIL, password: OWNER_PASSWORD, name: 'Dorian' });
+      .send({ email: OWNER_EMAIL, password: OWNER_PASSWORD, name: 'Ikechi' });
     expect(signUp.status).toBe(200);
     const ownerUserId = db.select().from(user).get()!.id;
 
@@ -161,7 +161,7 @@ describe('resolveCaller — one owner, one author id, across every login posture
     // Still "You". The account name must not reach the roster: one name column
     // per author means writing it would relabel the phase-1 message too.
     expect(membership.author.displayName).toBe('You');
-    expect(membership.author.displayName).not.toBe('Dorian');
+    expect(membership.author.displayName).not.toBe('Ikechi');
 
     const listedSignedIn = await request(fixtureServer).get('/api/rooms').set('Cookie', cookies);
     expect(listedSignedIn.body.rooms.map((r: { id: string }) => r.id)).toEqual([roomId]);

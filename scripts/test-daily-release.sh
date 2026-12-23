@@ -550,7 +550,7 @@ check 'the back-merge PR lookup is namespaced to this owner' yes "$(grep -qF 'pu
 echo '[{"number":5,"state":"open","merged_at":null,"base":{"ref":"main","repo":{"id":1}},"head":{"ref":"release-backmerge/v0.142.0","repo":{"id":2}}}]' >"$tmp/fx/backmerge"
 NPM_ANSWER=0.142.0 facts
 check 'a back-merge PR from another repository is not the back-merge' none "$(jq -r .inflight.backmerge "$tmp/facts.json")"
-echo '[{"number":5,"state":"closed","merged_at":null,"base":{"ref":"main","repo":{"id":1}},"head":{"ref":"release-backmerge/v0.142.0","repo":{"id":1}}},{"number":6,"state":"open","merged_at":null,"base":{"ref":"main","repo":{"id":1}},"head":{"ref":"release-backmerge/v0.142.0","repo":{"id":1}},"user":{"login":"dorian","type":"User"}}]' >"$tmp/fx/backmerge"
+echo '[{"number":5,"state":"closed","merged_at":null,"base":{"ref":"main","repo":{"id":1}},"head":{"ref":"release-backmerge/v0.142.0","repo":{"id":1}}},{"number":6,"state":"open","merged_at":null,"base":{"ref":"main","repo":{"id":1}},"head":{"ref":"release-backmerge/v0.142.0","repo":{"id":1}},"user":{"login":"ikechi","type":"User"}}]' >"$tmp/fx/backmerge"
 NPM_ANSWER=0.142.0 facts
 check 'an open back-merge is seen' open "$(jq -r .inflight.backmerge "$tmp/facts.json")"
 rm "$tmp/fx/desktopruns"

@@ -9,7 +9,7 @@ import { NONCE, ROOM_ID, idOf, context, said } from './room-context-block.fixtur
 describe('what the block tells an agent', () => {
   it('says who is a person, who is a machine, and which one it is', () => {
     const block = formatRoomContext(context(), { nonce: NONCE });
-    expect(block).toContain('@dorian (person)');
+    expect(block).toContain('@ikechi (person)');
     expect(block).toContain('@ana (you)');
     expect(block).toContain('@kai (agent)');
     // An agent set not to reply is worth saying: nobody should wait on it.
@@ -74,7 +74,7 @@ describe('the messages gathered into one turn (DOR-1231)', () => {
       gathered: [
         {
           id: '01M0BURST100000000000000E',
-          authorHandle: 'dorian',
+          authorHandle: 'ikechi',
           authorDisplayName: 'You',
           authorIsPerson: true,
           authorOrigin: 'local',
@@ -87,7 +87,7 @@ describe('the messages gathered into one turn (DOR-1231)', () => {
         },
         {
           id: '01M0BURST200000000000000F',
-          authorHandle: 'dorian',
+          authorHandle: 'ikechi',
           authorDisplayName: 'You',
           authorIsPerson: true,
           authorOrigin: 'local',

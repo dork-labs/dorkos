@@ -9,7 +9,7 @@ import { withSessionBirthWrite } from '../runtime-seam/session-birth-write.js';
  *
  * **A person did not set the chat's mode** (`permission_mode_by_person`). A mode a
  * person picked on the chat is a cap the agent's level never lifts. Where the chat's
- * messages came from says nothing about it (Dorian 2026-10-30, DOR-3440).
+ * messages came from says nothing about it (the owner 2026-10-30, DOR-3440).
  *
  * With nothing wired (a unit test, a process with no database) no chat rises.
  *

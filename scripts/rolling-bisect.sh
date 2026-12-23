@@ -6,7 +6,7 @@
 #   scripts/rolling-bisect.sh sweep
 #   scripts/rolling-bisect.sh probe <workflow-file> <origin-run-id> [<sha>]
 #
-# DOR-5122, under DOR-5098 (Dorian, Nov 23: release fast, fix forward). The
+# DOR-5122, under DOR-5098 (the owner, Nov 23: release fast, fix forward). The
 # decision behind .github/workflows/ci-rolling-bisect.yml.
 #
 # A ROLLING workflow (browser-test's and test's push runs, DOR-5130; test

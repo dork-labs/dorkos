@@ -100,8 +100,8 @@ describe('/api/profile/avatar', () => {
         activeClaims: () => [],
         listRooms: () => [],
         sessionActivity: () => Promise.resolve({}),
-        ownerAccount: () => ({ id: OWNER_USER_ID, name: 'Dorian' }),
-        ownerEmail: () => 'dorian@dorkos.ai',
+        ownerAccount: () => ({ id: OWNER_USER_ID, name: 'Ikechi' }),
+        ownerEmail: () => 'ikechi@example.com',
         configDisplayName: () => null,
         configDisplayNameSource: () => null,
         defaultAgentName: () => null,
@@ -130,7 +130,9 @@ describe('/api/profile/avatar', () => {
 
   beforeEach(async () => {
     db = createTestDb();
-    db.insert(user).values({ id: OWNER_USER_ID, name: 'Dorian', email: 'dorian@dorkos.ai' }).run();
+    db.insert(user)
+      .values({ id: OWNER_USER_ID, name: 'Ikechi', email: 'ikechi@example.com' })
+      .run();
     registry = new AuthorRegistry(db);
     ownerAuthor = registry.bindOwner(OWNER_USER_ID);
     dorkHome = await mkdtemp(path.join(tmpdir(), 'dorkos-profile-'));

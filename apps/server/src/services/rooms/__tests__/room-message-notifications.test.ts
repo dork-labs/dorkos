@@ -42,7 +42,7 @@ const OPERATORS_PHONE = {
   platformType: 'telegram',
   instanceId: 'tg-main',
   platformUserId: '900900',
-  displayName: 'Dorian',
+  displayName: 'Ikechi',
 } as const;
 
 /** One captured global-stream broadcast. */
@@ -263,7 +263,7 @@ describe('a DM to the operator', () => {
     const bridged = harness.service.createBridgedRoom(bridgeDm(harness), harness.viewer);
     harness.authors.linkToOwner(harness.authors.resolveExternal(OPERATORS_PHONE).id, null);
 
-    harness.setOwner('user-dorian');
+    harness.setOwner('user-ikechi');
 
     harness.service.postExternal(bridged.id, { identity: OPERATORS_PHONE, text: 'ana, status?' });
     await flush();
@@ -291,14 +291,14 @@ describe('a DM to the operator', () => {
 
   it('raises dm.received only, never a second mention.received, when the DM also names the operator', async () => {
     const harness = open();
-    harness.authors.setHandle(harness.human, 'dorian');
+    harness.authors.setHandle(harness.human, 'ikechi');
     const room = harness.service.createRoom(
       { kind: 'dm', title: 'Ana', members: [], agentPaths: ['/agents/ana'] },
       harness.viewer
     );
     const ana = harness.authors.resolveAgent('/agents/ana', 'Ana').id;
 
-    postAs(harness.service, room.id, { authorId: ana, text: '@dorian the deploy is green' });
+    postAs(harness.service, room.id, { authorId: ana, text: '@ikechi the deploy is green' });
     await flush();
 
     expect(announced('dm.received')).toHaveLength(1);
@@ -373,7 +373,7 @@ describe('a DM to the operator', () => {
 describe('a mention of the operator', () => {
   it('raises mention.received in a channel, and pierces mute', async () => {
     const harness = open({ isRoomMuted: () => true }); // every room muted
-    harness.authors.setHandle(harness.human, 'dorian');
+    harness.authors.setHandle(harness.human, 'ikechi');
     const room = harness.service.createRoom(
       {
         kind: 'channel',
@@ -386,7 +386,7 @@ describe('a mention of the operator', () => {
     );
     const ana = harness.authors.resolveAgent('/agents/ana', 'Ana').id;
 
-    postAs(harness.service, room.id, { authorId: ana, text: 'cc @dorian can you look at this' });
+    postAs(harness.service, room.id, { authorId: ana, text: 'cc @ikechi can you look at this' });
     await flush();
 
     expect(announced('mention.received')).toHaveLength(1);
@@ -400,7 +400,7 @@ describe('a mention of the operator', () => {
 
   it('never fires for the operator naming themselves', async () => {
     const harness = open();
-    harness.authors.setHandle(harness.human, 'dorian');
+    harness.authors.setHandle(harness.human, 'ikechi');
     const room = harness.service.createRoom(
       {
         kind: 'channel',
@@ -412,7 +412,7 @@ describe('a mention of the operator', () => {
       harness.viewer
     );
 
-    postAs(harness.service, room.id, { authorId: harness.human, text: 'note to self @dorian' });
+    postAs(harness.service, room.id, { authorId: harness.human, text: 'note to self @ikechi' });
     await flush();
 
     expect(stored()).toHaveLength(0);
@@ -422,9 +422,9 @@ describe('a mention of the operator', () => {
     // The invariant this used to get wrong: "any human author in a bridged
     // room is the operator". A bridge is minted from a chat somebody ELSE
     // started with the bot, so its human party can be a genuine collaborator —
-    // and their `@dorian` has to reach the operator like any other mention.
+    // and their `@ikechi` has to reach the operator like any other mention.
     const harness = open();
-    harness.authors.setHandle(harness.human, 'dorian');
+    harness.authors.setHandle(harness.human, 'ikechi');
     const bridged = harness.service.createBridgedRoom(
       {
         ...bridgeDm(harness),
@@ -444,7 +444,7 @@ describe('a mention of the operator', () => {
         platformUserId: '145223',
         displayName: 'Miguel',
       },
-      text: '@dorian look at this',
+      text: '@ikechi look at this',
     });
     await flush();
 
@@ -455,11 +455,11 @@ describe('a mention of the operator', () => {
 
   it('stays silent when the operator spells their own handle from their own phone', async () => {
     // The second half DOR-1778 retires, and it falls out of the SAME guard: the
-    // author is weighed before the mentions are, so an `@dorian` the operator
+    // author is weighed before the mentions are, so an `@ikechi` the operator
     // typed on their phone is their own handle in their own message. A bridged
     // GROUP rather than a DM, so nothing here is explained by the DM collapse.
     const harness = open();
-    harness.authors.setHandle(harness.human, 'dorian');
+    harness.authors.setHandle(harness.human, 'ikechi');
     const group = harness.service.createBridgedRoom(
       {
         ...bridgeDm(harness),
@@ -474,7 +474,7 @@ describe('a mention of the operator', () => {
 
     harness.service.postExternal(group.id, {
       identity: OPERATORS_PHONE,
-      text: '@dorian remember to ship this',
+      text: '@ikechi remember to ship this',
     });
     await flush();
 
@@ -485,7 +485,7 @@ describe('a mention of the operator', () => {
     // The over-suppression guard for mentions, run against the identical room
     // and the identical text as the case above — only the author differs.
     const harness = open();
-    harness.authors.setHandle(harness.human, 'dorian');
+    harness.authors.setHandle(harness.human, 'ikechi');
     const group = harness.service.createBridgedRoom(
       {
         ...bridgeDm(harness),
@@ -505,7 +505,7 @@ describe('a mention of the operator', () => {
         platformUserId: '145223',
         displayName: 'Miguel',
       },
-      text: '@dorian remember to ship this',
+      text: '@ikechi remember to ship this',
     });
     await flush();
 
@@ -568,7 +568,7 @@ describe('a mention of the operator', () => {
     // agent's: one message, one banner. The operator still hears it — as
     // "Miguel messaged you" rather than "Miguel mentioned you in Ana".
     const harness = open();
-    harness.authors.setHandle(harness.human, 'dorian');
+    harness.authors.setHandle(harness.human, 'ikechi');
     const bridged = harness.service.createBridgedRoom(bridgeDm(harness), harness.viewer);
     expect(bridged.kind).toBe('dm');
 
@@ -579,7 +579,7 @@ describe('a mention of the operator', () => {
         platformUserId: '145223',
         displayName: 'Miguel',
       },
-      text: '@dorian look at this',
+      text: '@ikechi look at this',
     });
     await flush();
 
@@ -638,7 +638,7 @@ describe('read-cursor auto-read', () => {
     // the cursor. `mention.received` dedupes per ENTRY, so it is what
     // actually exercises "the cursor passed row A but not row B".
     const harness = open();
-    harness.authors.setHandle(harness.human, 'dorian');
+    harness.authors.setHandle(harness.human, 'ikechi');
     const room = harness.service.createRoom(
       {
         kind: 'channel',
@@ -652,16 +652,16 @@ describe('read-cursor auto-read', () => {
     const ana = harness.authors.resolveAgent('/agents/ana', 'Ana').id;
 
     // A first mention the cursor will pass, then a second that stays ahead of it.
-    const first = postAs(harness.service, room.id, { authorId: ana, text: '@dorian one' });
-    postAs(harness.service, room.id, { authorId: ana, text: '@dorian two' });
+    const first = postAs(harness.service, room.id, { authorId: ana, text: '@ikechi one' });
+    postAs(harness.service, room.id, { authorId: ana, text: '@ikechi two' });
     await flush();
 
     harness.service.setReadCursor(room.id, harness.viewer, first.seq);
     await flush();
 
     const rows = stored();
-    expect(rows.find((r) => r.body === '@dorian one')?.readAt).toBeDefined();
-    expect(rows.find((r) => r.body === '@dorian two')?.readAt).toBeUndefined();
+    expect(rows.find((r) => r.body === '@ikechi one')?.readAt).toBeDefined();
+    expect(rows.find((r) => r.body === '@ikechi two')?.readAt).toBeUndefined();
   });
 });
 

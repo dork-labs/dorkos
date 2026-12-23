@@ -75,7 +75,7 @@ export function personProof(
 
 /**
  * Whether a request with no sign-in is the person at this computer of an install with no owner
- * account (ADR 261215-195850, Dorian 2026-12-15: "If sign in is turned off, then we
+ * account (ADR 261215-195850, the owner 2026-12-15: "If sign in is turned off, then we
  * shouldn't need somebody signed in to interact"). Nobody can sign in there, so the front door's
  * own rule decides ({@link personHereRefusal}: at this computer, the open gate, no agent, approval
  * token or program credential), plus the person bar's trusted-`Origin` test, so another site's page

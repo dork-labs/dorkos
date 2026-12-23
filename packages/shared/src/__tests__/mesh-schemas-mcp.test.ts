@@ -18,7 +18,7 @@ const validStdio = {
   name: 'my-server',
   connection: { transport: 'stdio', command: 'node', args: ['server.js'] },
   addedAt: new Date().toISOString(),
-  addedBy: 'dorian',
+  addedBy: 'ikechi',
 };
 
 describe('McpServerTransportSchema', () => {

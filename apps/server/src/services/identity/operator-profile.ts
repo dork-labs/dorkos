@@ -47,7 +47,7 @@ export { OPERATOR_FALLBACK_DISPLAY_NAME };
  * compare the shown name back against each source — and that comparison is
  * WRONG, not merely awkward: every rung is sanitized on the way out
  * (`sanitizeIdentity` collapses whitespace runs and strips `<>`, control and
- * invisible characters), so a stored `'Dorian  C'` is shown as `'Dorian C'` and
+ * invisible characters), so a stored `'Ikechi  C'` is shown as `'Ikechi C'` and
  * matches no source string at all. A caller keying behaviour off that comparison
  * silently changes its mind when a name contains a double space or a zero-width
  * character — which an agent can put there through `config_patch` (DOR-1022).
@@ -158,7 +158,7 @@ export function resolveOperatorProfile(
 
 /**
  * What to call the person who just answered an agent's prompt, for the receipt
- * every OTHER window draws — "Already answered by Dorian at 2:01".
+ * every OTHER window draws — "Already answered by Ikechi at 2:01".
  *
  * The two real sources, highest first: the owner account's name, then
  * `config.profile.displayName`. {@link resolveOperatorProfile} asks the same two

@@ -70,7 +70,7 @@ export interface BeatPromptInput {
 
 /** What a report beat's prompt carries (§9.3). */
 export interface ReportMaterial {
-  /** Who reads it, by name ("Dorian", "Ana"). */
+  /** Who reads it, by name ("Ikechi", "Ana"). */
   readerName: string;
   /** Its queued lines: raises saved for it, still-open raises, reports-to changes. */
   lines: readonly string[];

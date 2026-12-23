@@ -105,16 +105,6 @@ const LITERAL_NAME_ALLOWED = [
   'packages/ui/LICENSE',
 ];
 
-/**
- * Files that use a person's own DorkOS address as an example; every other
- * address in source, docs and top-level documents must be one of
- * `company.emails`.
- */
-const PERSONAL_EMAIL_EXAMPLES = [
-  // Shows that an address does not open the @-mention picker.
-  'apps/client/src/layers/features/mentions/model/use-mention-autocomplete.ts',
-];
-
 /** History and working notes, which keep the addresses they were written with. */
 const HISTORY_PATHS = [
   ':!CHANGELOG.md',
@@ -254,10 +244,7 @@ describe('company facts', { timeout: 30_000 }, () => {
       '.',
       ...HISTORY_PATHS,
       ...TEST_PATHS,
-    ]).filter((line) => {
-      const [path, address] = line.split(':');
-      return !known.has(address!) && !PERSONAL_EMAIL_EXAMPLES.includes(path!);
-    });
+    ]).filter((line) => !known.has(line.split(':')[1]!));
     expect(unknown).toEqual([]);
   });
 

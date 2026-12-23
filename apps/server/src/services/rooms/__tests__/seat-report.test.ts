@@ -205,7 +205,7 @@ describe('a spin-off reports into the room seat that started it (DOR-3488)', () 
     resetFreshnessForTests();
     script = () => Promise.resolve(null);
     runner = asyncRunner((request, sessionId) => script(request, sessionId));
-    const harness = createRoomHarness({ agents, runner, operatorName: () => 'Dorian' });
+    const harness = createRoomHarness({ agents, runner, operatorName: () => 'Ikechi' });
     ({ service, store, human, authors, db, viewer } = harness);
     dorkos = service.createRoom(
       { kind: 'channel', title: 'dorkos', members: [], agentPaths: ['/agents/bo', '/agents/cy'] },

@@ -233,7 +233,7 @@ describe('POST /api/telemetry/install', () => {
         'x-forwarded-for': '203.0.113.42, 70.41.3.18',
         cookie: 'session=abc123; userId=kai-nakamura',
         'user-agent':
-          'DorkOS-CLI/0.4.2 (Macintosh; Intel Mac OS X 14_4_1) curl/8.7.1 dorian@example.com',
+          'DorkOS-CLI/0.4.2 (Macintosh; Intel Mac OS X 14_4_1) curl/8.7.1 ikechi@example.com',
         'x-real-ip': '203.0.113.42',
       };
 

@@ -10,7 +10,7 @@ const request: CommunityDeployRequest = {
     flyRegion: 'ord',
     appName: 'dorkos-community-test',
     machineSize: 'shared-cpu-1x',
-    neonOrganization: 'org-dorian',
+    neonOrganization: 'org-ikechi',
     neonRegion: 'aws-us-east-2',
     neonProjectName: 'dorkos-community-test',
     bucketName: 'dorkos-community-test',
@@ -51,7 +51,7 @@ function dependencies(): CommunityDeployDependencies {
         },
       ],
       flyApps: [],
-      neonOrganizations: [{ id: 'org-dorian', name: 'Dorian' }],
+      neonOrganizations: [{ id: 'org-ikechi', name: 'Ikechi' }],
       neonRegions: [
         {
           id: 'aws-us-east-2',
@@ -102,7 +102,7 @@ describe('Community deploy command orchestration', () => {
     const output = formatCommunityPreflight(result);
 
     expect(output).toContain('Dork Labs [dork-labs]');
-    expect(output).toContain('Dorian [org-dorian]');
+    expect(output).toContain('Ikechi [org-ikechi]');
     expect(output).toContain('one shared-cpu-1x Machine');
     expect(output).toContain('fly-billing: unknown');
     expect(output).toContain('creating resources may add charges');

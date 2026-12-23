@@ -258,7 +258,7 @@ check 'it says release-branch-contents judges it' yes "$(has "$out" 'release-bra
 # Only the merge-tail app's proven back-merge changes VERSION on main. A PR by
 # anyone else is refused whatever RELEASE_HAND_PR or MERGE_FREEZE says, with no
 # notice and no summary line.
-hand() { PR_AUTHOR=dorian PR_AUTHOR_TYPE=User PR_HEAD_REF=release-commit/v1.3.0 FAKE_AUTHOR=dorian FAKE_TYPE=User FAKE_HEAD_REF=release-commit/v1.3.0 "$@"; }
+hand() { PR_AUTHOR=ikechi PR_AUTHOR_TYPE=User PR_HEAD_REF=release-commit/v1.3.0 FAKE_AUTHOR=ikechi FAKE_TYPE=User FAKE_HEAD_REF=release-commit/v1.3.0 "$@"; }
 fresh
 hand run pr 34
 refused 'a release PR by another author' "only the merge-tail app's back-merge may"
@@ -287,7 +287,7 @@ MERGE_FREEZE='- incident' run pr 31
 refused 'the freeze-everything form stops the back-merge too' 'only nothing may merge'
 fresh
 put "$GB" VERSION $'1.2.3\n'
-FAKE_AUTHOR=dorian FAKE_TYPE=User FAKE_HEAD_REF=release-commit/v1.3.0 RELEASE_HAND_PR="31@$HD" qrun
+FAKE_AUTHOR=ikechi FAKE_TYPE=User FAKE_HEAD_REF=release-commit/v1.3.0 RELEASE_HAND_PR="31@$HD" qrun
 refused 'the queue refuses a release PR RELEASE_HAND_PR names' "only the merge-tail app's back-merge may"
 check 'with no notice' no "$(has "$out" '::notice')"
 

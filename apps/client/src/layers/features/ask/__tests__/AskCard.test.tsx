@@ -165,13 +165,13 @@ describe('the Ask card', () => {
       recordAskReceipt('tc-4', {
         outcome: 'answered',
         resolvedAt: '2026-08-18T10:02:00.000Z',
-        resolvedBy: 'Dorian',
+        resolvedBy: 'Ikechi',
         byThisWindow: false,
       })
     );
 
     await waitFor(() => expect(screen.queryByText('Allow')).toBeNull());
-    expect(screen.getByText(/Already answered by Dorian/)).toBeInTheDocument();
+    expect(screen.getByText(/Already answered by Ikechi/)).toBeInTheDocument();
     expect(screen.queryByText('Don’t allow')).toBeNull();
   });
 
