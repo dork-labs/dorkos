@@ -1,5 +1,6 @@
 ---
 covers:
+  - 'feat(spin-off): a person can start a spin-off clean after reading exactly what it will be told (fewer asks 12)'
   - 'feat(turn-power): a spin-off a person cleared writes a spin-off-cleared start row, and its card one audit row'
   - "feat(turn-power): a cleared spin-off's read of a file its launcher changed carries the launcher's sources"
   - "feat(spin-off): a marked chat's spin-off asks a person once, and a yes starts it without the carried mark"
