@@ -55,7 +55,8 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 339 -> 338: Settings → Backups' list moved onto the capability mount, behind its own bar (DOR-4978).
 // 338 -> 336: the spend limit and an app's price moved onto the capability mount (DOR-4978).
 // 336 -> 330: the Claude sign-in list moved onto the capability mount (DOR-4978).
-const PENDING_CEILING = 330;
+// 330 -> 328: a chat and the latest chats across agents moved onto the capability mount (DOR-4978).
+const PENDING_CEILING = 328;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

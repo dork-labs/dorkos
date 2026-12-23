@@ -142,8 +142,13 @@ function readableChatId(
   return parsed.data;
 }
 
-/** Each refusal's tool code and sentence (`runtime-read-refusals.ts`). */
-function refusalError(refusal: ChatDetailRefusal): CapabilityToolError {
+/**
+ * Each refusal's tool code and sentence (`runtime-read-refusals.ts`), for this
+ * domain's other chat reads too (`chat-read-capabilities.ts`).
+ *
+ * @param refusal - Why the chat read did not answer.
+ */
+export function chatDetailRefusalError(refusal: ChatDetailRefusal): CapabilityToolError {
   const [code, error] = ((): [string, string] => {
     switch (refusal.refused) {
       case 'ambiguous':
@@ -247,7 +252,7 @@ export const chatDetailCapabilities: readonly CapabilityDefinition[] = [
       const work = controlOf();
       const chatId = readableChatId(input.id, context, work);
       const answer = await work.limitHistory(chatId, input.cwd || undefined);
-      if (isRefusal(answer)) throw refusalError(answer);
+      if (isRefusal(answer)) throw chatDetailRefusalError(answer);
       return answer;
     },
   }),

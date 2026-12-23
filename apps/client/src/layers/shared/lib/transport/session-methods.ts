@@ -126,7 +126,7 @@ export function createSessionMethods(
       touchedSince?: string
     ): Promise<RecentSessionsResponse> {
       return parseRecentSessionsResponse(
-        await api.call('sessions.listRecent', { query: { limit, touchedSince } })
+        await api.call('sessions.list_recent', { query: { limit, touchedSince } })
       );
     },
 
