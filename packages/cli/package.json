@@ -65,9 +65,9 @@
     "@anthropic-ai/sdk": "^0.123.0",
     "@asteasolutions/zod-to-openapi": "9.1.0",
     "@composio/core": "0.21.0",
-    "@inquirer/prompts": "^8.8.0",
+    "@inquirer/prompts": "^8.8.1",
     "@modelcontextprotocol/sdk": "1.32.0",
-    "@ngrok/ngrok": "^1.8.0",
+    "@ngrok/ngrok": "^1.8.1",
     "@openai/codex": "0.163.0",
     "@openai/codex-sdk": "~0.163.0",
     "@opencode-ai/sdk": "^1.19.3",
@@ -101,6 +101,6 @@
     "conf": "^15.1.0",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   }
 }

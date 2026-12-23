@@ -1019,16 +1019,16 @@
     "@dork-labs/cloud-api": "workspace:*",
     "@dork-labs/connector-providers": "workspace:*",
     "semver": "^7.8.6",
-    "tldts": "7.0.28",
+    "tldts": "7.6.4",
     "zod": "^4.6.6"
   },
   "devDependencies": {
     "@dorkos/eslint-config": "workspace:*",
     "@dorkos/typescript-config": "workspace:*",
-    "@types/node": "^24",
+    "@types/node": "^24.19.4",
     "@types/semver": "^7.8.0",
-    "@vitest/coverage-v8": "^4.1.11",
+    "@vitest/coverage-v8": "^4.1.12",
     "ajv": "^8.20.0",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   }
 }
