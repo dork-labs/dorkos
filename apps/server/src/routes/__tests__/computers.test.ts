@@ -29,16 +29,21 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { MountedGroup } from '../../http/__tests__/hono-group-listener.js';
 import {
   createComputerRoutes,
+  mountComputerRoutes,
   withComputerPrecheck,
   type ComputerRoutesService,
 } from '../computers.js';
+import { Hono } from 'hono';
+import { setComputerPort } from '../../services/core/runtime-doors/agent-computer-port.js';
+import type { ApiEnv } from '../../http/api-chain.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
-import {
-  computerDoorDomain,
-  setComputerReadPort,
-} from '../../services/core/runtime-doors/agent-computer-capabilities.js';
+import { computerDoorDomain } from '../../services/core/runtime-doors/agent-computer-capabilities.js';
+import { createTestDb } from '@dorkos/test-utils/db';
+import { AuditLog } from '../../services/record/audit/audit-log.js';
+import { AccountIds } from '../../services/record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';
 import { ComputerRefusal } from '../../services/computers/computer-service.js';
 import { markIngress, type IngressKind } from '../../services/core/remote/ingress-mark.js';
 import { env } from '../../env.js';
@@ -71,13 +76,12 @@ const service: ComputerRoutesService = {
  * The computer's groups as `http/hono-api.ts` mounts them: the reads' capability doors (their
  * REST paths and `/invoke`, DOR-4978), then the hand routes.
  */
-const port = {
-  status: () => service.status(),
-  frame: (owner: string) => service.frame(owner),
-  refusalOf: (error: unknown) => (error instanceof ComputerRefusal ? error.code : undefined),
-};
+/** The port the doors reach the fake computer through, as `mountComputerRoutes` hands it over. */
+function mountFakeComputer(): void {
+  mountComputerRoutes(new Hono<ApiEnv>(), service);
+}
 function computerGroups(): MountedGroup[] {
-  setComputerReadPort(port);
+  mountFakeComputer();
   const registry = composeRegistry([computerDoorDomain], { logger: noopLogger });
   const ports = withComputerPrecheck({});
   const { capabilities } = computerDoorDomain;
@@ -249,7 +253,7 @@ describe('computer owner routes', () => {
     expect(ok.status, JSON.stringify(ok.body)).toBe(200);
   });
   it('answers the bare /api 404 on both doors where no computer is mounted', async () => {
-    setComputerReadPort(undefined);
+    setComputerPort(undefined);
     try {
       for (const call of [
         request(server).get('/api/computers').set(ownerHeaders),
@@ -259,7 +263,84 @@ describe('computer owner routes', () => {
         expect([response.status, response.body.code]).toEqual([404, 'not_found']);
       }
     } finally {
-      setComputerReadPort(port);
+      mountFakeComputer();
+    }
+  });
+  // Security's condition 1 (DOR-4978): the owner comes from the signed-in session only; a
+  // program's key, carried over or not, is `person_only` on every write, REST and /invoke alike.
+  it.each([
+    ['POST', '/api/computers', 'computers.create'],
+    ['PUT', '/api/computers/running', 'computers.start'],
+    ['DELETE', '/api/computers/running', 'computers.stop'],
+    ['POST', '/api/computers/sign-in-window', 'computers.open_sign_in_window'],
+    ['POST', '/api/computers/sessions', 'computers.start_chat'],
+    ['POST', '/api/computers/control', 'computers.take_control'],
+    ['POST', '/api/computers/input', 'computers.send_input'],
+  ])('%s %s refuses a program key with login on or off', async (method, url, id) => {
+    for (const login of [true, false]) {
+      const config = UserConfigSchema.parse({ version: 1 });
+      config.auth.enabled = login;
+      vi.mocked(configManager.get).mockImplementation((key) => config[key] as never);
+      const headers = { 'x-fixture-user': 'api-key', 'X-Client-Id': 'web-tab-a' };
+      const rest = request(server)[method.toLowerCase() as 'post'](url).set(headers).send({});
+      const invoke = request(server).post(`/api/capabilities/${id}/invoke`).set(headers).send({});
+      for (const response of [await rest, await invoke]) {
+        expect([response.status, response.body.code, response.body.detail]).toEqual([
+          403,
+          'person_only',
+          'Only the owner can use this computer.',
+        ]);
+      }
+    }
+    for (const call of Object.values(service)) expect(call).not.toHaveBeenCalled();
+  });
+  it('keeps the hand route’s own sentence and issues for a bad desktop action', async () => {
+    const response = await request(server)
+      .post('/api/computers/input')
+      .set(ownerHeaders)
+      .send({ kind: 'pointer' });
+    expect([response.status, response.body.code, response.body.detail]).toEqual([
+      400,
+      'invalid_request',
+      'That isn’t a desktop action.',
+    ]);
+    expect(response.body.issues).toBeDefined();
+  });
+  // Security's condition 2 (DOR-4978): control taken and returned, and a lease's first action,
+  // each leave a row naming the computer; never a keystroke's content, never one per keystroke.
+  it('records control and a lease’s first action, never what was typed', async () => {
+    const db = createTestDb();
+    const log = new AuditLog(db);
+    initAuditTrail({
+      log,
+      accounts: new AccountIds({ db, installId: 'test', readOwnerAccount: () => null }),
+    });
+    try {
+      await request(server).post('/api/computers/control').set(ownerHeaders).expect(200);
+      const typed = { kind: 'text', text: 'private words', leaseId: 'lease', generation: 1 };
+      for (let i = 0; i < 3; i += 1) {
+        await request(server)
+          .post('/api/computers/input')
+          .set(ownerHeaders)
+          .send(typed)
+          .expect(200);
+      }
+      await request(server)
+        .delete('/api/computers/control')
+        .set(ownerHeaders)
+        .send({ leaseId: 'lease' })
+        .expect(200);
+      const rows = (action: string) => log.query({ action, limit: 10 }, { kind: 'owner' }).events;
+      const computer = { type: 'computer', id: 'local' };
+      expect(rows('computers.control_taken')).toMatchObject([{ outcome: 'ok', target: computer }]);
+      expect(rows('computers.input_started')).toMatchObject([{ outcome: 'ok', target: computer }]);
+      expect(rows('computers.control_returned')).toMatchObject([
+        { outcome: 'ok', target: computer },
+      ]);
+      const all = log.query({ limit: 100 }, { kind: 'owner' }).events;
+      expect(JSON.stringify(all)).not.toContain('private words');
+    } finally {
+      resetAuditTrail();
     }
   });
   it('validates closed public DTOs and never serializes an accidental credential', async () => {

@@ -316,6 +316,15 @@ export function conformanceSampleInputs(
     // The account doors, each with its required fields; the person-only door refuses the
     // anonymous call before it runs.
     'cloud.assign_seat': { seatId: 'conformance-seat', subject: { kind: 'user', id: 'u1' } },
+    // One desktop action: no agent computer is mounted here, so it answers unavailable.
+    'computers.send_input': {
+      kind: 'pointer',
+      action: 'move',
+      x: 1,
+      y: 1,
+      leaseId: 'conformance-lease',
+      generation: 1,
+    },
     'cloud.open_billing_page': { page: 'portal' },
     'cloud.start_community': { idempotencyKey: 'conformance-key', name: 'Conformance' },
     'cloud.take_community_claim_link': { communityId: 'conformance-space' },

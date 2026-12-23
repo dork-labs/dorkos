@@ -213,106 +213,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/computers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read the agent computer’s state
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Reads the local agent computer’s state: whether this computer can run one, its phase, generation, whether it is ready, and its last error. Only the owner of this DorkOS, from the DorkOS app (`X-Client-Id`).
-         */
-        get: operations["computers.get_status"];
-        put?: never;
-        /**
-         * Create the computer
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Experimental local computer. Only the account owner may use this route. X-Client-Id identifies the admitted app window; it is required on reads and actions. Requests never accept guest endpoints, credentials or host paths. Control and input are bound to the app window and current generation. With login enabled, the existing login cookie is required. Errors expose a safe code, never private guest details. Stop can return cleanup-uncertain; that response does not confirm physical shutdown.
-         */
-        post: operations["computers.create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/computers/running": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Start the retained computer
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Experimental local computer. Only the account owner may use this route. X-Client-Id identifies the admitted app window; it is required on reads and actions. Requests never accept guest endpoints, credentials or host paths. Control and input are bound to the app window and current generation. With login enabled, the existing login cookie is required. Errors expose a safe code, never private guest details. Stop can return cleanup-uncertain; that response does not confirm physical shutdown.
-         */
-        put: operations["computers.start"];
-        post?: never;
-        /**
-         * Stop the computer
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Experimental local computer. Only the account owner may use this route. X-Client-Id identifies the admitted app window; it is required on reads and actions. Requests never accept guest endpoints, credentials or host paths. Control and input are bound to the app window and current generation. With login enabled, the existing login cookie is required. Errors expose a safe code, never private guest details. Stop can return cleanup-uncertain; that response does not confirm physical shutdown.
-         */
-        delete: operations["computers.stop"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/computers/sign-in-window": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Open vendor sign-in inside the computer
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Experimental local computer. Only the account owner may use this route. X-Client-Id identifies the admitted app window; it is required on reads and actions. Requests never accept guest endpoints, credentials or host paths. Control and input are bound to the app window and current generation. With login enabled, the existing login cookie is required. Errors expose a safe code, never private guest details. Stop can return cleanup-uncertain; that response does not confirm physical shutdown.
-         */
-        post: operations["computers.signIn"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/computers/sessions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create a computer-bound chat
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Experimental local computer. Only the account owner may use this route. X-Client-Id identifies the admitted app window; it is required on reads and actions. Requests never accept guest endpoints, credentials or host paths. Control and input are bound to the app window and current generation. With login enabled, the existing login cookie is required. Errors expose a safe code, never private guest details. Stop can return cleanup-uncertain; that response does not confirm physical shutdown.
-         */
-        post: operations["computers.createSessions"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/computers/control": {
         parameters: {
             query?: never;
@@ -323,12 +223,12 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Take control after interrupting agent work
+         * Take control of the agent computer
          * @description **Preview.** This operation may change in any release.
          *
-         *     Experimental local computer. Only the account owner may use this route. X-Client-Id identifies the admitted app window; it is required on reads and actions. Requests never accept guest endpoints, credentials or host paths. Control and input are bound to the app window and current generation. With login enabled, the existing login cookie is required. Errors expose a safe code, never private guest details. Stop can return cleanup-uncertain; that response does not confirm physical shutdown.
+         *     Interrupts agent work and gives this app window control of the agent computer’s desktop, answering with the control lease. Only the owner of this DorkOS, from the DorkOS app (`X-Client-Id`).
          */
-        post: operations["computers.createControl"];
+        post: operations["computers.take_control"];
         /**
          * Return control and release held input
          * @description **Preview.** This operation may change in any release.
@@ -336,28 +236,6 @@ export interface paths {
          *     Experimental local computer. Only the account owner may use this route. X-Client-Id identifies the admitted app window; it is required on reads and actions. Requests never accept guest endpoints, credentials or host paths. Control and input are bound to the app window and current generation. With login enabled, the existing login cookie is required. Errors expose a safe code, never private guest details. Stop can return cleanup-uncertain; that response does not confirm physical shutdown.
          */
         delete: operations["computers.deleteControl"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/computers/input": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Send one leased desktop action
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Experimental local computer. Only the account owner may use this route. X-Client-Id identifies the admitted app window; it is required on reads and actions. Requests never accept guest endpoints, credentials or host paths. Control and input are bound to the app window and current generation. With login enabled, the existing login cookie is required. Errors expose a safe code, never private guest details. Stop can return cleanup-uncertain; that response does not confirm physical shutdown.
-         */
-        post: operations["computers.createInput"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -7863,6 +7741,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/computers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the agent computer’s state
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Reads the local agent computer’s state: whether this computer can run one, its phase, generation, whether it is ready, and its last error. Only the owner of this DorkOS, from the DorkOS app (`X-Client-Id`).
+         */
+        get: operations["computers.get_status"];
+        put?: never;
+        /**
+         * Create the agent computer
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Creates the local agent computer and answers with its state. Only the owner of this DorkOS, from the DorkOS app (`X-Client-Id`).
+         */
+        post: operations["computers.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/computers/frame": {
         parameters: {
             query?: never;
@@ -7879,6 +7785,100 @@ export interface paths {
         get: operations["computers.get_frame"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/computers/running": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Start the agent computer
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Starts the retained agent computer and answers with its state. Only the owner of this DorkOS, from the DorkOS app (`X-Client-Id`).
+         */
+        put: operations["computers.start"];
+        post?: never;
+        /**
+         * Stop the agent computer
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Stops the agent computer and answers with its state. `computer_cleanup_uncertain` does not confirm it shut down. Only the owner of this DorkOS, from the DorkOS app (`X-Client-Id`).
+         */
+        delete: operations["computers.stop"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/computers/sign-in-window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open sign-in inside the agent computer
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Opens the vendor’s own sign-in inside the agent computer and answers with its state. Only the owner of this DorkOS, from the DorkOS app (`X-Client-Id`).
+         */
+        post: operations["computers.open_sign_in_window"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/computers/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a chat on the agent computer
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Creates a chat bound to the agent computer and answers with its id, folder and runtime. Only the owner of this DorkOS, from the DorkOS app (`X-Client-Id`).
+         */
+        post: operations["computers.start_chat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/computers/input": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send one desktop action to the agent computer
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Sends one pointer, key or text action to the agent computer under this window’s control lease and generation. Only the owner of this DorkOS, from the DorkOS app (`X-Client-Id`).
+         */
+        post: operations["computers.send_input"];
         delete?: never;
         options?: never;
         head?: never;
@@ -24747,7 +24747,7 @@ export interface operations {
             };
         };
     };
-    "computers.get_status": {
+    "computers.take_control": {
         parameters: {
             query?: never;
             header: {
@@ -24759,27 +24759,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Read the agent computer’s state result */
+            /** @description Take control of the agent computer result */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        /** @enum {string} */
-                        id: "local";
-                        name: string;
-                        supported: boolean;
-                        /** @enum {string} */
-                        phase: "disabled" | "unsupported" | "missing" | "provisioning" | "stopped" | "starting" | "ready" | "stopping" | "failed" | "uncertain";
+                        leaseId: string;
                         generation: number;
-                        ready: boolean;
-                        error?: {
-                            /** @enum {string} */
-                            code: "unsupported" | "disabled" | "setup-failed" | "not-ready" | "sign-in-required" | "control-lost" | "cleanup-uncertain" | "unavailable";
-                        };
-                        runtimeId?: string;
-                        cwd?: string;
                     };
                 };
             };
@@ -24899,421 +24887,6 @@ export interface operations {
             };
         };
     };
-    "computers.create": {
-        parameters: {
-            query?: never;
-            header: {
-                "X-Client-Id": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Observed result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        id: "local";
-                        name: string;
-                        supported: boolean;
-                        /** @enum {string} */
-                        phase: "disabled" | "unsupported" | "missing" | "provisioning" | "stopped" | "starting" | "ready" | "stopping" | "failed" | "uncertain";
-                        generation: number;
-                        ready: boolean;
-                        error?: {
-                            /** @enum {string} */
-                            code: "unsupported" | "disabled" | "setup-failed" | "not-ready" | "sign-in-required" | "control-lost" | "cleanup-uncertain" | "unavailable";
-                        };
-                        runtimeId?: string;
-                        cwd?: string;
-                    };
-                };
-            };
-            /** @description No app window (`invalid_request`), a body that fails its checks, the experiment off (`computer_disabled`), an unsupported host (`computer_unsupported`), or a sign-in needed inside it (`computer_sign_in_required`) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller is not the account owner (`person_only`, `owner_only`) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Control lost (`computer_control_lost`) or cleanup unconfirmed (`computer_cleanup_uncertain`) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Computer unavailable or not ready (`temporarily_unavailable`), or setup failed (`computer_setup_failed`) */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "computers.start": {
-        parameters: {
-            query?: never;
-            header: {
-                "X-Client-Id": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Observed result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        id: "local";
-                        name: string;
-                        supported: boolean;
-                        /** @enum {string} */
-                        phase: "disabled" | "unsupported" | "missing" | "provisioning" | "stopped" | "starting" | "ready" | "stopping" | "failed" | "uncertain";
-                        generation: number;
-                        ready: boolean;
-                        error?: {
-                            /** @enum {string} */
-                            code: "unsupported" | "disabled" | "setup-failed" | "not-ready" | "sign-in-required" | "control-lost" | "cleanup-uncertain" | "unavailable";
-                        };
-                        runtimeId?: string;
-                        cwd?: string;
-                    };
-                };
-            };
-            /** @description No app window (`invalid_request`), a body that fails its checks, the experiment off (`computer_disabled`), an unsupported host (`computer_unsupported`), or a sign-in needed inside it (`computer_sign_in_required`) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller is not the account owner (`person_only`, `owner_only`) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Control lost (`computer_control_lost`) or cleanup unconfirmed (`computer_cleanup_uncertain`) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Computer unavailable or not ready (`temporarily_unavailable`), or setup failed (`computer_setup_failed`) */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "computers.stop": {
-        parameters: {
-            query?: never;
-            header: {
-                "X-Client-Id": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Observed result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        id: "local";
-                        name: string;
-                        supported: boolean;
-                        /** @enum {string} */
-                        phase: "disabled" | "unsupported" | "missing" | "provisioning" | "stopped" | "starting" | "ready" | "stopping" | "failed" | "uncertain";
-                        generation: number;
-                        ready: boolean;
-                        error?: {
-                            /** @enum {string} */
-                            code: "unsupported" | "disabled" | "setup-failed" | "not-ready" | "sign-in-required" | "control-lost" | "cleanup-uncertain" | "unavailable";
-                        };
-                        runtimeId?: string;
-                        cwd?: string;
-                    };
-                };
-            };
-            /** @description No app window (`invalid_request`), a body that fails its checks, the experiment off (`computer_disabled`), an unsupported host (`computer_unsupported`), or a sign-in needed inside it (`computer_sign_in_required`) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller is not the account owner (`person_only`, `owner_only`) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Control lost (`computer_control_lost`) or cleanup unconfirmed (`computer_cleanup_uncertain`) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Computer unavailable or not ready (`temporarily_unavailable`), or setup failed (`computer_setup_failed`) */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "computers.signIn": {
-        parameters: {
-            query?: never;
-            header: {
-                "X-Client-Id": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Observed result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        id: "local";
-                        name: string;
-                        supported: boolean;
-                        /** @enum {string} */
-                        phase: "disabled" | "unsupported" | "missing" | "provisioning" | "stopped" | "starting" | "ready" | "stopping" | "failed" | "uncertain";
-                        generation: number;
-                        ready: boolean;
-                        error?: {
-                            /** @enum {string} */
-                            code: "unsupported" | "disabled" | "setup-failed" | "not-ready" | "sign-in-required" | "control-lost" | "cleanup-uncertain" | "unavailable";
-                        };
-                        runtimeId?: string;
-                        cwd?: string;
-                    };
-                };
-            };
-            /** @description No app window (`invalid_request`), a body that fails its checks, the experiment off (`computer_disabled`), an unsupported host (`computer_unsupported`), or a sign-in needed inside it (`computer_sign_in_required`) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller is not the account owner (`person_only`, `owner_only`) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Control lost (`computer_control_lost`) or cleanup unconfirmed (`computer_cleanup_uncertain`) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Computer unavailable or not ready (`temporarily_unavailable`), or setup failed (`computer_setup_failed`) */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "computers.createSessions": {
-        parameters: {
-            query?: never;
-            header: {
-                "X-Client-Id": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Observed result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        id: string;
-                        cwd: string;
-                        runtime: string;
-                    };
-                };
-            };
-            /** @description No app window (`invalid_request`), a body that fails its checks, the experiment off (`computer_disabled`), an unsupported host (`computer_unsupported`), or a sign-in needed inside it (`computer_sign_in_required`) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller is not the account owner (`person_only`, `owner_only`) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Control lost (`computer_control_lost`) or cleanup unconfirmed (`computer_cleanup_uncertain`) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Computer unavailable or not ready (`temporarily_unavailable`), or setup failed (`computer_setup_failed`) */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "computers.createControl": {
-        parameters: {
-            query?: never;
-            header: {
-                "X-Client-Id": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Observed result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        leaseId: string;
-                        generation: number;
-                    };
-                };
-            };
-            /** @description No app window (`invalid_request`), a body that fails its checks, the experiment off (`computer_disabled`), an unsupported host (`computer_unsupported`), or a sign-in needed inside it (`computer_sign_in_required`) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller is not the account owner (`person_only`, `owner_only`) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Control lost (`computer_control_lost`) or cleanup unconfirmed (`computer_cleanup_uncertain`) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Computer unavailable or not ready (`temporarily_unavailable`), or setup failed (`computer_setup_failed`) */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "computers.deleteControl": {
         parameters: {
             query?: never;
@@ -25327,95 +24900,6 @@ export interface operations {
             content: {
                 "application/json": {
                     leaseId: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Observed result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        ok: true;
-                    };
-                };
-            };
-            /** @description No app window (`invalid_request`), a body that fails its checks, the experiment off (`computer_disabled`), an unsupported host (`computer_unsupported`), or a sign-in needed inside it (`computer_sign_in_required`) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller is not the account owner (`person_only`, `owner_only`) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Control lost (`computer_control_lost`) or cleanup unconfirmed (`computer_cleanup_uncertain`) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Computer unavailable or not ready (`temporarily_unavailable`), or setup failed (`computer_setup_failed`) */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "computers.createInput": {
-        parameters: {
-            query?: never;
-            header: {
-                "X-Client-Id": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    leaseId: string;
-                    generation: number;
-                    /** @enum {string} */
-                    kind: "pointer";
-                    x: number;
-                    y: number;
-                    button?: number;
-                    /** @enum {string} */
-                    action: "move" | "down" | "up";
-                } | {
-                    leaseId: string;
-                    generation: number;
-                    /** @enum {string} */
-                    kind: "key";
-                    key: string;
-                    /** @enum {string} */
-                    action: "down" | "up";
-                } | {
-                    leaseId: string;
-                    generation: number;
-                    /** @enum {string} */
-                    kind: "text";
-                    text: string;
                 };
             };
         };
@@ -74925,6 +74409,310 @@ export interface operations {
             };
         };
     };
+    "computers.get_status": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The app window's id. Without it: `400 invalid_request`, "Open this from the DorkOS app." */
+                "X-Client-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the agent computer’s state result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        id: "local";
+                        name: string;
+                        supported: boolean;
+                        /** @enum {string} */
+                        phase: "disabled" | "unsupported" | "missing" | "provisioning" | "stopped" | "starting" | "ready" | "stopping" | "failed" | "uncertain";
+                        generation: number;
+                        ready: boolean;
+                        error?: {
+                            /** @enum {string} */
+                            code: "unsupported" | "disabled" | "setup-failed" | "not-ready" | "sign-in-required" | "control-lost" | "cleanup-uncertain" | "unavailable";
+                        };
+                        runtimeId?: string;
+                        cwd?: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description No app window (`invalid_request`), the experiment off (`computer_disabled`), an unsupported host (`computer_unsupported`), or a sign-in needed inside it (`computer_sign_in_required`).
+             *
+             *     Says:
+             *
+             *     - `computer_unsupported` (`COMPUTER_UNSUPPORTED`): “This computer can’t run an agent computer.”
+             *     - `computer_disabled` (`COMPUTER_DISABLED`): “Agent computers are turned off.”
+             *     - `computer_sign_in_required` (`COMPUTER_SIGN_IN_REQUIRED`): “Sign in inside the agent computer first.”
+             *     - `invalid_request` (`COMPUTER_WINDOW_MISSING`): “Open this from the DorkOS app.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Control lost (`computer_control_lost`) or cleanup unconfirmed (`computer_cleanup_uncertain`).
+             *
+             *     Says:
+             *
+             *     - `computer_control_lost` (`COMPUTER_CONTROL_LOST`): “Another window took control. Take control again.”
+             *     - `computer_cleanup_uncertain` (`COMPUTER_CLEANUP_UNCERTAIN`): “DorkOS can’t confirm the agent computer stopped.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Computer unavailable or not ready (`temporarily_unavailable`), or setup failed (`computer_setup_failed`).
+             *
+             *     Says:
+             *
+             *     - `computer_setup_failed` (`COMPUTER_SETUP_FAILED`): “The agent computer couldn’t be set up. Restart DorkOS.”
+             *     - `temporarily_unavailable` (`COMPUTER_NOT_READY`): “The agent computer isn’t ready yet. Try again soon.”
+             *     - `temporarily_unavailable` (`COMPUTER_UNAVAILABLE`): “The agent computer isn’t available. Try again.”
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "computers.create": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The app window's id. Without it: `400 invalid_request`, "Open this from the DorkOS app." */
+                "X-Client-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Create the agent computer result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        id: "local";
+                        name: string;
+                        supported: boolean;
+                        /** @enum {string} */
+                        phase: "disabled" | "unsupported" | "missing" | "provisioning" | "stopped" | "starting" | "ready" | "stopping" | "failed" | "uncertain";
+                        generation: number;
+                        ready: boolean;
+                        error?: {
+                            /** @enum {string} */
+                            code: "unsupported" | "disabled" | "setup-failed" | "not-ready" | "sign-in-required" | "control-lost" | "cleanup-uncertain" | "unavailable";
+                        };
+                        runtimeId?: string;
+                        cwd?: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description No app window (`invalid_request`), the experiment off (`computer_disabled`), an unsupported host (`computer_unsupported`), or a sign-in needed inside it (`computer_sign_in_required`).
+             *
+             *     Says:
+             *
+             *     - `computer_unsupported` (`COMPUTER_UNSUPPORTED`): “This computer can’t run an agent computer.”
+             *     - `computer_disabled` (`COMPUTER_DISABLED`): “Agent computers are turned off.”
+             *     - `computer_sign_in_required` (`COMPUTER_SIGN_IN_REQUIRED`): “Sign in inside the agent computer first.”
+             *     - `invalid_request` (`COMPUTER_WINDOW_MISSING`): “Open this from the DorkOS app.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Control lost (`computer_control_lost`) or cleanup unconfirmed (`computer_cleanup_uncertain`).
+             *
+             *     Says:
+             *
+             *     - `computer_control_lost` (`COMPUTER_CONTROL_LOST`): “Another window took control. Take control again.”
+             *     - `computer_cleanup_uncertain` (`COMPUTER_CLEANUP_UNCERTAIN`): “DorkOS can’t confirm the agent computer stopped.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Computer unavailable or not ready (`temporarily_unavailable`), or setup failed (`computer_setup_failed`).
+             *
+             *     Says:
+             *
+             *     - `computer_setup_failed` (`COMPUTER_SETUP_FAILED`): “The agent computer couldn’t be set up. Restart DorkOS.”
+             *     - `temporarily_unavailable` (`COMPUTER_NOT_READY`): “The agent computer isn’t ready yet. Try again soon.”
+             *     - `temporarily_unavailable` (`COMPUTER_UNAVAILABLE`): “The agent computer isn’t available. Try again.”
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "computers.get_frame": {
         parameters: {
             query?: never;
@@ -74949,6 +74737,754 @@ export interface operations {
                         height: number;
                         generation: number;
                         controlledByYou?: boolean;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description No app window (`invalid_request`), the experiment off (`computer_disabled`), an unsupported host (`computer_unsupported`), or a sign-in needed inside it (`computer_sign_in_required`).
+             *
+             *     Says:
+             *
+             *     - `computer_unsupported` (`COMPUTER_UNSUPPORTED`): “This computer can’t run an agent computer.”
+             *     - `computer_disabled` (`COMPUTER_DISABLED`): “Agent computers are turned off.”
+             *     - `computer_sign_in_required` (`COMPUTER_SIGN_IN_REQUIRED`): “Sign in inside the agent computer first.”
+             *     - `invalid_request` (`COMPUTER_WINDOW_MISSING`): “Open this from the DorkOS app.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Control lost (`computer_control_lost`) or cleanup unconfirmed (`computer_cleanup_uncertain`).
+             *
+             *     Says:
+             *
+             *     - `computer_control_lost` (`COMPUTER_CONTROL_LOST`): “Another window took control. Take control again.”
+             *     - `computer_cleanup_uncertain` (`COMPUTER_CLEANUP_UNCERTAIN`): “DorkOS can’t confirm the agent computer stopped.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Computer unavailable or not ready (`temporarily_unavailable`), or setup failed (`computer_setup_failed`).
+             *
+             *     Says:
+             *
+             *     - `computer_setup_failed` (`COMPUTER_SETUP_FAILED`): “The agent computer couldn’t be set up. Restart DorkOS.”
+             *     - `temporarily_unavailable` (`COMPUTER_NOT_READY`): “The agent computer isn’t ready yet. Try again soon.”
+             *     - `temporarily_unavailable` (`COMPUTER_UNAVAILABLE`): “The agent computer isn’t available. Try again.”
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "computers.start": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The app window's id. Without it: `400 invalid_request`, "Open this from the DorkOS app." */
+                "X-Client-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Start the agent computer result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        id: "local";
+                        name: string;
+                        supported: boolean;
+                        /** @enum {string} */
+                        phase: "disabled" | "unsupported" | "missing" | "provisioning" | "stopped" | "starting" | "ready" | "stopping" | "failed" | "uncertain";
+                        generation: number;
+                        ready: boolean;
+                        error?: {
+                            /** @enum {string} */
+                            code: "unsupported" | "disabled" | "setup-failed" | "not-ready" | "sign-in-required" | "control-lost" | "cleanup-uncertain" | "unavailable";
+                        };
+                        runtimeId?: string;
+                        cwd?: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description No app window (`invalid_request`), the experiment off (`computer_disabled`), an unsupported host (`computer_unsupported`), or a sign-in needed inside it (`computer_sign_in_required`).
+             *
+             *     Says:
+             *
+             *     - `computer_unsupported` (`COMPUTER_UNSUPPORTED`): “This computer can’t run an agent computer.”
+             *     - `computer_disabled` (`COMPUTER_DISABLED`): “Agent computers are turned off.”
+             *     - `computer_sign_in_required` (`COMPUTER_SIGN_IN_REQUIRED`): “Sign in inside the agent computer first.”
+             *     - `invalid_request` (`COMPUTER_WINDOW_MISSING`): “Open this from the DorkOS app.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Control lost (`computer_control_lost`) or cleanup unconfirmed (`computer_cleanup_uncertain`).
+             *
+             *     Says:
+             *
+             *     - `computer_control_lost` (`COMPUTER_CONTROL_LOST`): “Another window took control. Take control again.”
+             *     - `computer_cleanup_uncertain` (`COMPUTER_CLEANUP_UNCERTAIN`): “DorkOS can’t confirm the agent computer stopped.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Computer unavailable or not ready (`temporarily_unavailable`), or setup failed (`computer_setup_failed`).
+             *
+             *     Says:
+             *
+             *     - `computer_setup_failed` (`COMPUTER_SETUP_FAILED`): “The agent computer couldn’t be set up. Restart DorkOS.”
+             *     - `temporarily_unavailable` (`COMPUTER_NOT_READY`): “The agent computer isn’t ready yet. Try again soon.”
+             *     - `temporarily_unavailable` (`COMPUTER_UNAVAILABLE`): “The agent computer isn’t available. Try again.”
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "computers.stop": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The app window's id. Without it: `400 invalid_request`, "Open this from the DorkOS app." */
+                "X-Client-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stop the agent computer result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        id: "local";
+                        name: string;
+                        supported: boolean;
+                        /** @enum {string} */
+                        phase: "disabled" | "unsupported" | "missing" | "provisioning" | "stopped" | "starting" | "ready" | "stopping" | "failed" | "uncertain";
+                        generation: number;
+                        ready: boolean;
+                        error?: {
+                            /** @enum {string} */
+                            code: "unsupported" | "disabled" | "setup-failed" | "not-ready" | "sign-in-required" | "control-lost" | "cleanup-uncertain" | "unavailable";
+                        };
+                        runtimeId?: string;
+                        cwd?: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description No app window (`invalid_request`), the experiment off (`computer_disabled`), an unsupported host (`computer_unsupported`), or a sign-in needed inside it (`computer_sign_in_required`).
+             *
+             *     Says:
+             *
+             *     - `computer_unsupported` (`COMPUTER_UNSUPPORTED`): “This computer can’t run an agent computer.”
+             *     - `computer_disabled` (`COMPUTER_DISABLED`): “Agent computers are turned off.”
+             *     - `computer_sign_in_required` (`COMPUTER_SIGN_IN_REQUIRED`): “Sign in inside the agent computer first.”
+             *     - `invalid_request` (`COMPUTER_WINDOW_MISSING`): “Open this from the DorkOS app.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Control lost (`computer_control_lost`) or cleanup unconfirmed (`computer_cleanup_uncertain`).
+             *
+             *     Says:
+             *
+             *     - `computer_control_lost` (`COMPUTER_CONTROL_LOST`): “Another window took control. Take control again.”
+             *     - `computer_cleanup_uncertain` (`COMPUTER_CLEANUP_UNCERTAIN`): “DorkOS can’t confirm the agent computer stopped.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Computer unavailable or not ready (`temporarily_unavailable`), or setup failed (`computer_setup_failed`).
+             *
+             *     Says:
+             *
+             *     - `computer_setup_failed` (`COMPUTER_SETUP_FAILED`): “The agent computer couldn’t be set up. Restart DorkOS.”
+             *     - `temporarily_unavailable` (`COMPUTER_NOT_READY`): “The agent computer isn’t ready yet. Try again soon.”
+             *     - `temporarily_unavailable` (`COMPUTER_UNAVAILABLE`): “The agent computer isn’t available. Try again.”
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "computers.open_sign_in_window": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The app window's id. Without it: `400 invalid_request`, "Open this from the DorkOS app." */
+                "X-Client-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Open sign-in inside the agent computer result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        id: "local";
+                        name: string;
+                        supported: boolean;
+                        /** @enum {string} */
+                        phase: "disabled" | "unsupported" | "missing" | "provisioning" | "stopped" | "starting" | "ready" | "stopping" | "failed" | "uncertain";
+                        generation: number;
+                        ready: boolean;
+                        error?: {
+                            /** @enum {string} */
+                            code: "unsupported" | "disabled" | "setup-failed" | "not-ready" | "sign-in-required" | "control-lost" | "cleanup-uncertain" | "unavailable";
+                        };
+                        runtimeId?: string;
+                        cwd?: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description No app window (`invalid_request`), the experiment off (`computer_disabled`), an unsupported host (`computer_unsupported`), or a sign-in needed inside it (`computer_sign_in_required`).
+             *
+             *     Says:
+             *
+             *     - `computer_unsupported` (`COMPUTER_UNSUPPORTED`): “This computer can’t run an agent computer.”
+             *     - `computer_disabled` (`COMPUTER_DISABLED`): “Agent computers are turned off.”
+             *     - `computer_sign_in_required` (`COMPUTER_SIGN_IN_REQUIRED`): “Sign in inside the agent computer first.”
+             *     - `invalid_request` (`COMPUTER_WINDOW_MISSING`): “Open this from the DorkOS app.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Control lost (`computer_control_lost`) or cleanup unconfirmed (`computer_cleanup_uncertain`).
+             *
+             *     Says:
+             *
+             *     - `computer_control_lost` (`COMPUTER_CONTROL_LOST`): “Another window took control. Take control again.”
+             *     - `computer_cleanup_uncertain` (`COMPUTER_CLEANUP_UNCERTAIN`): “DorkOS can’t confirm the agent computer stopped.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Computer unavailable or not ready (`temporarily_unavailable`), or setup failed (`computer_setup_failed`).
+             *
+             *     Says:
+             *
+             *     - `computer_setup_failed` (`COMPUTER_SETUP_FAILED`): “The agent computer couldn’t be set up. Restart DorkOS.”
+             *     - `temporarily_unavailable` (`COMPUTER_NOT_READY`): “The agent computer isn’t ready yet. Try again soon.”
+             *     - `temporarily_unavailable` (`COMPUTER_UNAVAILABLE`): “The agent computer isn’t available. Try again.”
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "computers.start_chat": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The app window's id. Without it: `400 invalid_request`, "Open this from the DorkOS app." */
+                "X-Client-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Start a chat on the agent computer result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        cwd: string;
+                        runtime: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description No app window (`invalid_request`), the experiment off (`computer_disabled`), an unsupported host (`computer_unsupported`), or a sign-in needed inside it (`computer_sign_in_required`).
+             *
+             *     Says:
+             *
+             *     - `computer_unsupported` (`COMPUTER_UNSUPPORTED`): “This computer can’t run an agent computer.”
+             *     - `computer_disabled` (`COMPUTER_DISABLED`): “Agent computers are turned off.”
+             *     - `computer_sign_in_required` (`COMPUTER_SIGN_IN_REQUIRED`): “Sign in inside the agent computer first.”
+             *     - `invalid_request` (`COMPUTER_WINDOW_MISSING`): “Open this from the DorkOS app.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Control lost (`computer_control_lost`) or cleanup unconfirmed (`computer_cleanup_uncertain`).
+             *
+             *     Says:
+             *
+             *     - `computer_control_lost` (`COMPUTER_CONTROL_LOST`): “Another window took control. Take control again.”
+             *     - `computer_cleanup_uncertain` (`COMPUTER_CLEANUP_UNCERTAIN`): “DorkOS can’t confirm the agent computer stopped.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Computer unavailable or not ready (`temporarily_unavailable`), or setup failed (`computer_setup_failed`).
+             *
+             *     Says:
+             *
+             *     - `computer_setup_failed` (`COMPUTER_SETUP_FAILED`): “The agent computer couldn’t be set up. Restart DorkOS.”
+             *     - `temporarily_unavailable` (`COMPUTER_NOT_READY`): “The agent computer isn’t ready yet. Try again soon.”
+             *     - `temporarily_unavailable` (`COMPUTER_UNAVAILABLE`): “The agent computer isn’t available. Try again.”
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "computers.send_input": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The app window's id. Without it: `400 invalid_request`, "Open this from the DorkOS app." */
+                "X-Client-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    leaseId: string;
+                    generation: number;
+                    /** @enum {string} */
+                    kind: "pointer" | "key" | "text";
+                } & {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Send one desktop action to the agent computer result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
                     };
                 };
             };

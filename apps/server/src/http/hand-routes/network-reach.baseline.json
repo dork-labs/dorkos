@@ -136,6 +136,54 @@
       "bar": "account-decision",
       "reason": "The account, behind its owner bar, as the hand route ran it."
     },
+    "POST /api/computers": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-owner",
+      "reason": "The owner's agent computer: only the account-owner bar, with no network check, as the hand route ran it."
+    },
+    "PUT /api/computers/running": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-owner",
+      "reason": "The owner's agent computer: only the account-owner bar, with no network check, as the hand route ran it."
+    },
+    "DELETE /api/computers/running": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-owner",
+      "reason": "The owner's agent computer: only the account-owner bar, with no network check, as the hand route ran it."
+    },
+    "POST /api/computers/sign-in-window": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-owner",
+      "reason": "The owner's agent computer: only the account-owner bar, with no network check, as the hand route ran it."
+    },
+    "POST /api/computers/sessions": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-owner",
+      "reason": "The owner's agent computer: only the account-owner bar, with no network check, as the hand route ran it."
+    },
+    "POST /api/computers/control": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-owner",
+      "reason": "The owner's agent computer: only the account-owner bar, with no network check, as the hand route ran it."
+    },
+    "DELETE /api/computers/control": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-owner",
+      "reason": "The owner's agent computer: only the account-owner bar, with no network check, as the hand route ran it."
+    },
+    "POST /api/computers/input": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-owner",
+      "reason": "The owner's agent computer: only the account-owner bar, with no network check, as the hand route ran it."
+    },
     "PUT /api/config/agents/defaultAgent": {
       "reach": "handler-rules",
       "rules": ["none"],

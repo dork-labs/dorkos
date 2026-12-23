@@ -249,6 +249,8 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Enter an amount, like 40.',
   'Enter an amount, like 0.30.',
   'No such app.',
+  // The agent computer's desktop actions (`computers.send_input`).
+  'That isn’t a desktop action.',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */
@@ -264,4 +266,9 @@ export interface HttpInputRefusal {
   readonly detail: InputRefusalSentence;
   /** By input field: the sentence when the first failing check is on that field. */
   readonly fields?: Readonly<Record<string, InputRefusalSentence>>;
+  /**
+   * Keep the failure's `issues` beside the sentence, as a hand route that answered
+   * `validationProblem` with its own `detail` did (the agent computer's desktop actions).
+   */
+  readonly issues?: true;
 }

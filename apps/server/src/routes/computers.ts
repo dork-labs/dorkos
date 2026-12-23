@@ -3,18 +3,14 @@ import type { MeshCore } from '@dorkos/mesh';
 import { getComputerService, computerSetupFailed } from '../startup/computers.js';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
-import {
-  ComputerInputSchema,
-  ComputerStatusSchema,
-  ComputerControlLeaseSchema,
-  ComputerSessionSchema,
-} from '@dorkos/shared/computer-schemas';
 import { type ComputerService, ComputerRefusal } from '../services/computers/computer-service.js';
 import { COMPUTER_PROBLEMS } from '../services/core/runtime-doors/agent-computer-refusals.js';
 import {
-  computerReadPort,
-  setComputerReadPort,
-} from '../services/core/runtime-doors/agent-computer-capabilities.js';
+  computerPort,
+  setComputerPort,
+  type ComputerPort,
+} from '../services/core/runtime-doors/agent-computer-port.js';
+import { recordAudit } from '../services/record/audit/audit-trail.js';
 import { refuseUnlessAccountOwner } from '../lib/caller-authority.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { problem, problemBody, readJsonBody, validationProblem } from '@dorkos/http-kit';
@@ -46,9 +42,11 @@ const clientSchema = z
   .regex(/^[A-Za-z0-9_-]+$/);
 
 /**
- * Mount owner-only local computer actions under `/api/computers`. Its two reads, the state and
- * the screen, are capabilities the mount serves (`services/core/runtime-doors/agent-computer-capabilities.ts`), behind the same
- * owner bar and window check, declared (DOR-4978).
+ * Mount what is left of the owner-only local computer actions under `/api/computers`: returning
+ * control, whose lease travels in a DELETE body the capability mount does not read. Every other
+ * computer path is a capability the mount serves
+ * (`services/core/runtime-doors/agent-computer-capabilities.ts`), behind the same owner bar and
+ * window check, declared (DOR-4978).
  */
 export function createComputerRoutes(service: ComputerRoutesService): Hono<ApiEnv> {
   const routes = new Hono<ApiEnv>();
@@ -69,13 +67,14 @@ export function createComputerRoutes(service: ComputerRoutesService): Hono<ApiEn
       honoRequestFacts(c).user?.userId ?? 'local-owner',
       c.req.header('X-Client-Id'),
     ]);
-  const execute = async (
-    c: Context<ApiEnv>,
-    action: () => Promise<unknown>,
-    schema: z.ZodType = z.unknown()
-  ) => {
+  routes.delete('/control', async (c) => {
+    const body = releaseSchema.safeParse(await readJsonBody(c));
+    if (!body.success)
+      return validationProblem(c, body.error, { detail: 'Send the control lease to return.' });
     try {
-      return c.json(schema.parse(await action()));
+      await service.release(owner(c), body.data.leaseId);
+      recordComputerControl('computers.control_returned', 'Returned control of the agent computer');
+      return c.json({ ok: true });
     } catch (error) {
       if (error instanceof ComputerRefusal) {
         const { code, detail } = COMPUTER_PROBLEMS[error.code];
@@ -85,35 +84,65 @@ export function createComputerRoutes(service: ComputerRoutesService): Hono<ApiEn
       const { code, detail } = COMPUTER_PROBLEMS.unavailable;
       return problem(c, code, { detail });
     }
-  };
-  routes.post('/', (c) => execute(c, () => service.create(), ComputerStatusSchema));
-  // Running is a state of the computer: put it there to start, take it away to stop.
-  routes.put('/running', (c) => execute(c, () => service.start(), ComputerStatusSchema));
-  routes.delete('/running', (c) => execute(c, () => service.stop(), ComputerStatusSchema));
-  routes.post('/sign-in-window', (c) => execute(c, () => service.signIn(), ComputerStatusSchema));
-  routes.post('/sessions', (c) => execute(c, () => service.session(), ComputerSessionSchema));
-  routes.post('/control', (c) =>
-    execute(c, () => service.acquire(owner(c)), ComputerControlLeaseSchema)
-  );
-  routes.delete('/control', async (c) => {
-    const body = releaseSchema.safeParse(await readJsonBody(c));
-    if (!body.success)
-      return validationProblem(c, body.error, { detail: 'Send the control lease to return.' });
-    return execute(c, async () => {
-      await service.release(owner(c), body.data.leaseId);
-      return { ok: true };
-    });
-  });
-  routes.post('/input', async (c) => {
-    const body = ComputerInputSchema.safeParse(await readJsonBody(c));
-    if (!body.success)
-      return validationProblem(c, body.error, { detail: 'That isn’t a desktop action.' });
-    return execute(c, async () => {
-      await service.input(owner(c), body.data);
-      return { ok: true };
-    });
   });
   return routes;
+}
+
+/** The audit actions the computer's control leaves (Security, DOR-4978). */
+type ComputerControlAction =
+  'computers.control_taken' | 'computers.control_returned' | 'computers.input_started';
+
+/**
+ * Record a change of control of the agent computer: who (the request's own audit actor), by which
+ * sign-in (its hashed credential), and which computer. Never an action's content.
+ *
+ * @param action - What happened.
+ * @param summary - One plain line for the app.
+ */
+function recordComputerControl(action: ComputerControlAction, summary: string): void {
+  recordAudit({
+    action,
+    operation: 'execute',
+    target: { type: 'computer', id: 'local', name: 'Agent computer' },
+    outcome: 'ok',
+    summary,
+  });
+}
+
+/** How many leases the input record remembers, so a long-running server holds a bounded set. */
+const LEASES_REMEMBERED = 64;
+
+/**
+ * The computer as the capability doors reach it, recording control taken and each lease's first
+ * desktop action (never a keystroke, never what it was).
+ *
+ * @param service - The computer the routes hold.
+ * @returns The port.
+ */
+function computerPortFor(service: ComputerRoutesService): ComputerPort {
+  const started = new Set<string>();
+  return {
+    status: () => service.status(),
+    frame: (who) => service.frame(who),
+    create: () => service.create(),
+    start: () => service.start(),
+    stop: () => service.stop(),
+    signIn: () => service.signIn(),
+    session: () => service.session(),
+    acquire: async (who) => {
+      const lease = await service.acquire(who);
+      recordComputerControl('computers.control_taken', 'Took control of the agent computer');
+      return lease;
+    },
+    input: async (who, action) => {
+      await service.input(who, action);
+      if (started.has(action.leaseId)) return;
+      started.add(action.leaseId);
+      if (started.size > LEASES_REMEMBERED) started.delete(started.values().next().value!);
+      recordComputerControl('computers.input_started', 'Used the agent computer under control');
+    },
+    refusalOf: (error) => (error instanceof ComputerRefusal ? error.code : undefined),
+  };
 }
 
 /**
@@ -148,7 +177,7 @@ function unavailableComputerService(): ComputerRoutesService {
 
 /**
  * Mount the current startup service, or an explicit route-test service, and hand the same one to
- * the computer's capability doors (`setComputerReadPort`), which answer the `/api` 404 where
+ * the computer's capability doors (`setComputerPort`), which answer the `/api` 404 where
  * these routes are not mounted.
  */
 export function mountComputerRoutes(
@@ -163,13 +192,7 @@ export function mountComputerRoutes(
     injected ??
     getComputerService() ??
     (computerSetupFailed() || env.DORKOS_TEST_RUNTIME ? unavailableComputerService() : undefined);
-  setComputerReadPort(
-    service && {
-      status: () => service.status(),
-      frame: (owner) => service.frame(owner),
-      refusalOf: (error) => (error instanceof ComputerRefusal ? error.code : undefined),
-    }
-  );
+  setComputerPort(service && computerPortFor(service));
   if (service) app.route('/api/computers', createComputerRoutes(service));
 }
 
@@ -186,7 +209,7 @@ export function withComputerPrecheck(ports: CapabilityDoorPorts): CapabilityDoor
     ...ports,
     prechecks: {
       ...ports.prechecks,
-      computers: () => (computerReadPort() ? undefined : unmounted()),
+      computers: () => (computerPort() ? undefined : unmounted()),
     },
   };
 }

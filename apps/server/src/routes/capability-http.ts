@@ -229,10 +229,20 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'POST /api/extensions/:id/restart',
     ].map((door) => [`${door} skips ALL /api/extensions/media/:ticket`, EXTENSION_ID_BEFORE_MEDIA])
   ),
-  // The agent computer's reads (DOR-4978) fold the group's guard in: the `account-owner` bar in its
+  // The agent computer's doors (DOR-4978) fold the group's guard in: the `account-owner` bar in its
   // words, then the `clientId` request fact, the window check it ran next.
   ...Object.fromEntries(
-    ['GET /api/computers', 'GET /api/computers/frame'].map((door) => [
+    [
+      'GET /api/computers',
+      'GET /api/computers/frame',
+      'POST /api/computers',
+      'PUT /api/computers/running',
+      'DELETE /api/computers/running',
+      'POST /api/computers/sign-in-window',
+      'POST /api/computers/sessions',
+      'POST /api/computers/control',
+      'POST /api/computers/input',
+    ].map((door) => [
       `${door} skips ALL /api/computers/*`,
       'The capability runs the same owner bar, then the same window check, in the same words.',
     ])

@@ -48,14 +48,25 @@ type Reach = 'list' | 'refused' | 'observe' | 'handler-rules';
 interface Row {
   readonly reach: Reach;
   readonly rules?: readonly (NetworkHandlerRule | 'none')[];
-  readonly bar?: 'person' | 'account-decision';
+  readonly bar?: 'person' | 'account-decision' | 'account-owner';
   readonly movesWith?: string;
   readonly reason: string;
 }
 
 const rows = Object.entries(baseline.routes as Record<string, Row>);
 /** The `handler-rules` rows whose hand route ran only the owner bar, pinned by key (DOR-4978). */
-const OWNER_BAR_ROWS: ReadonlySet<string> = new Set(['POST /api/onboarding/welcome']);
+const OWNER_BAR_ROWS: ReadonlySet<string> = new Set([
+  'POST /api/onboarding/welcome',
+  // The agent computer's writes (DOR-4978): their rows name the account-owner bar themselves.
+  'POST /api/computers',
+  'PUT /api/computers/running',
+  'DELETE /api/computers/running',
+  'POST /api/computers/sign-in-window',
+  'POST /api/computers/sessions',
+  'POST /api/computers/control',
+  'DELETE /api/computers/control',
+  'POST /api/computers/input',
+]);
 const pending = new Set(pendingFile.routes);
 /**
  * The rows held by hand: until a ruled ticket lands, or for good (DOR-4978: cookies, the
@@ -131,7 +142,8 @@ const movedTo = (entry: string): CapabilityDefinition | undefined => {
 const moved = rows.filter(([entry]) => movedTo(entry) !== undefined);
 
 describe('the network reach baseline', () => {
-  it('holds its rows: 139, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
+  // The 8 agent computer rows (DOR-4978) await Security's signature: the digest below is unchanged.
+  it('holds its rows: 147, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
       all: rows.length,
@@ -142,12 +154,12 @@ describe('the network reach baseline', () => {
       barred: rows.filter(([, row]) => row.bar).length,
       movesWith: rows.filter(([, row]) => row.movesWith).length,
     }).toEqual({
-      all: 139,
+      all: 147,
       list: 8,
       refused: 45,
       observe: 19,
-      handlerRules: 67,
-      barred: 15,
+      handlerRules: 75,
+      barred: 23,
       movesWith: 2,
     });
   });

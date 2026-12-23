@@ -104,6 +104,14 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['config.set_default_agent', 'handler-rules'],
   // DorkBot's first-run welcome (DOR-4978): its signed row keeps only the owner bar, no rule.
   ['onboarding.post_welcome', 'handler-rules'],
+  // The agent computer's writes (DOR-4978): each row keeps only the account-owner bar, no rule.
+  ['computers.create', 'handler-rules'],
+  ['computers.start', 'handler-rules'],
+  ['computers.stop', 'handler-rules'],
+  ['computers.open_sign_in_window', 'handler-rules'],
+  ['computers.start_chat', 'handler-rules'],
+  ['computers.take_control', 'handler-rules'],
+  ['computers.send_input', 'handler-rules'],
 ]);
 
 /**
