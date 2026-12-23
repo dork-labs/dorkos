@@ -8,6 +8,7 @@ covers:
   - 'fix(heartbeats): a watch stopped while its beat waits never reaches the beat (DOR-5171)'
   - "fix(wakes): a beat's chat no beat record names drops its fire, recorded (DOR-5171)"
   - "fix(wakes): a scheduled run's chat whose schedule mode can't be read wakes read only (DOR-5312)"
+  - "fix(heartbeats): a beat's turn names its origin at the start call again (DOR-5171)"
 ---
 
 ### Added

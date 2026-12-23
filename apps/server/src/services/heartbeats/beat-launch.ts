@@ -198,8 +198,13 @@ function launchOnPort(
   }
   let runId: string;
   try {
+    // The origin is named at the call, where the call-site census reads it.
     ({ runId } = door.start(
-      atStart ? { ...input, sourceRef: `${BEAT_PROMPT_SOURCE}:${request.messageId}` } : input,
+      {
+        ...input,
+        origin: { kind: 'heartbeat' },
+        ...(atStart ? { sourceRef: `${BEAT_PROMPT_SOURCE}:${request.messageId}` } : {}),
+      },
       { runId: request.messageId }
     ));
   } catch (err) {
