@@ -324,7 +324,7 @@ function RoomPageProblem({
         <EmptyState
           icon={WifiOff}
           headline="Couldn’t open this page"
-          description="DorkOS couldn’t reach it. Check your connection, then reload."
+          description="DorkOS couldn’t reach it. Check your network, then reload."
           action={reload}
           secondaryAction={{ label: 'Open in your browser', onClick: onOpenExternally }}
         />
