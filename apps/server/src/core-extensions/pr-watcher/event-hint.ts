@@ -9,7 +9,7 @@
  * kind of change, and never makes a watch read sooner than its fastest pace.
  */
 import type { ExtensionConnectionEvent } from '@dorkos/extension-api/server';
-import { MIN_INTERVAL_MS, type WatchEvent, type WatchState } from './watch-core.js';
+import { readTimes, type WatchEvent, type WatchState } from './watch-core.js';
 
 /** The changes each declared GitHub event slug can be about. */
 const SLUG_EVENTS: Readonly<Record<string, readonly WatchEvent[]>> = {
@@ -135,12 +135,12 @@ const GATHER_MS = 5_000;
 
 /**
  * The earliest a hint may have a watch read: its fastest pace after its last
- * read. Every poll sets `nextReadAt` to its read time plus `intervalMs`.
+ * read, as the watch core works it out.
  *
  * @param state - The saved watch.
  */
 function paceAllowsAt(state: WatchState): number {
-  return state.nextReadAt - state.intervalMs + MIN_INTERVAL_MS;
+  return readTimes(state).earliest;
 }
 
 /**

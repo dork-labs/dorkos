@@ -34,10 +34,22 @@ const READ_CAP = 2000;
 /**
  * The first poll interval, and the one any change resets to: the fastest a
  * watch ever reads.
- *
- * @public The PR Watcher mini app's copy paces its event hints by it.
  */
-export const MIN_INTERVAL_MS = 2 * 60_000;
+const MIN_INTERVAL_MS = 2 * 60_000;
+
+/**
+ * When a watch reads next. `scheduled` is when its own pace reads it.
+ * `earliest` is the soonest anything may make it read: its fastest pace after
+ * its last read, so an early read (an event's hint) never reads faster.
+ *
+ * @param state - The saved watch.
+ */
+export function readTimes(state: WatchState): { earliest: number; scheduled: number } {
+  return {
+    earliest: state.nextReadAt - state.intervalMs + MIN_INTERVAL_MS,
+    scheduled: state.nextReadAt,
+  };
+}
 
 /** The slowest a quiet watch polls. */
 const MAX_INTERVAL_MS = 30 * 60_000;
