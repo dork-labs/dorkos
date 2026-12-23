@@ -52,6 +52,10 @@ export interface EmptyStateProps extends VariantProps<typeof emptyStateIconVaria
   description: string;
   /** The way out, when there is one. */
   action?: EmptyStateAction;
+  /** A second, quieter way out beside the first (a ghost button by default). */
+  secondaryAction?: EmptyStateAction;
+  /** One small line under the buttons: who made the thing, or where it lives. */
+  meta?: ReactNode;
   /** A faded sketch of what this panel looks like with content in it. */
   preview?: ReactNode;
   /**
@@ -75,6 +79,8 @@ export interface EmptyStateProps extends VariantProps<typeof emptyStateIconVaria
  * @param headline - What is missing, in one short line.
  * @param description - What would fill it.
  * @param action - The way out, when there is one.
+ * @param secondaryAction - A second, quieter way out; ghost unless it names a variant.
+ * @param meta - One small line under the buttons.
  * @param preview - A faded sketch of the filled state, rendered above the icon.
  * @param tone - `muted` (default) for an empty panel, `destructive` for a failed one.
  * @param headingLevel - Render the headline as an `h2`/`h3`/`h4` landmark instead of a paragraph.
@@ -84,6 +90,8 @@ function EmptyState({
   headline,
   description,
   action,
+  secondaryAction,
+  meta,
   preview,
   tone,
   headingLevel,
@@ -107,19 +115,35 @@ function EmptyState({
         <Headline className="text-sm font-medium">{headline}</Headline>
         <p className="text-muted-foreground max-w-[280px] text-xs">{description}</p>
       </div>
-      {action && (
-        <Button
-          size="sm"
-          variant={action.variant}
-          onClick={action.onClick}
-          disabled={action.disabled || action.busy}
-          className="mt-1"
-        >
-          {action.busy && <Spinner size="xs" />}
-          {action.label}
-        </Button>
+      {(action || secondaryAction) && (
+        // On a phone the buttons stack full width at a 44px touch target.
+        <div className="mt-1 flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-center">
+          {action && <EmptyStateButton action={action} />}
+          {secondaryAction && (
+            <EmptyStateButton
+              action={{ ...secondaryAction, variant: secondaryAction.variant ?? 'ghost' }}
+            />
+          )}
+        </div>
       )}
+      {meta && <p className="text-muted-foreground text-xs">{meta}</p>}
     </div>
+  );
+}
+
+/** One of an empty state's buttons. */
+function EmptyStateButton({ action }: { action: EmptyStateAction }) {
+  return (
+    <Button
+      size="sm"
+      variant={action.variant}
+      onClick={action.onClick}
+      disabled={action.disabled || action.busy}
+      className="max-sm:h-11 max-sm:w-full"
+    >
+      {action.busy && <Spinner size="xs" />}
+      {action.label}
+    </Button>
   );
 }
 

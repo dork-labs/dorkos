@@ -124,11 +124,11 @@ import { installedCommandNotStarted } from './launch/turn-not-started.js';
 import { DispatchContextCleanup } from './launch/dispatch-context-cleanup.js';
 import { runPrepareLaunch } from './launch/prepare-turn-launch.js';
 import { noteRoomTurnWords } from '../core/turn-power/turn-levels.js';
-import type { AsideCarry } from '../rooms/room-trigger/aside.js';
+import type { ProtectedHandoffCarry as AsideCarry } from '@dorkos/shared/turn-start-carries';
 import { SESSIONS } from '../../config/constants.js';
 import { startSpan, SPAN, ATTR } from '../telemetry/index.js';
 import { logError, logger } from '../../lib/logger.js';
-import { watchSpinOffTurn } from '../conversations/chat-messages/startup/spin-off-turn.js';
+import { watchSpinOffTurn } from './launch/spin-off-turn-watch.js';
 import { tapEachEvent, warnOnRuntimeError } from './turn-stream/tap-each-event.js';
 import { pausedErrorEvent } from './launch/paused-error-event.js';
 

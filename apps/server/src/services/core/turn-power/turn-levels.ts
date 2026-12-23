@@ -52,7 +52,8 @@ import {
   type RecordedTurnView,
 } from './handoff-transfer-capture.js';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
-import { noteBridgedSender, noteTurnHold } from './continuation-hold.js';
+import { noteTurnHold } from './continuation-hold.js';
+import { noteChatTeammates, noteChatTurn } from './chat-row/chat-turn-record.js';
 import { aliasRoomTurnWords } from './outside-words.js';
 import { isOwnersCleanTurn, withHeldChatMark } from './held-chat-mark.js';
 import * as turnStarts from './turn-start-marks.js';
@@ -366,6 +367,8 @@ export function markRunningTurn(sessionId: string, read: TurnMarks): void {
   }
   const handOff = handOffLevels.get(sessionId);
   if (handOff !== undefined) remember(handOffLevels, sessionId, withMarks(handOff, marks));
+  // On the chat's row too, so a wake after a restart keeps this limit (DOR-5752).
+  noteChatTeammates(sessionId, turnLevels.get(sessionId)?.level.teammate ?? marks.teammate);
 }
 
 /**
@@ -832,16 +835,9 @@ function recordLevels(
           const level = recordTurn(target, sessionId, stored, opts);
           turnStarts.noteChainOriginAtStart(sessionId, opts, level); // DOR-5645
           noteCarriedStart(primaryOf(sessionId), sessionId, opts, level); // Fewer asks §8.2
-          // Kept on the chat's row, for the turns that later pick it up on their own. A turn a
-          // continuation's hold clamped read no new words, so it leaves the answer the last real
-          // turn gave (DOR-3203); a bridged chat's record of whose words it holds too (DOR-4593).
-          if (opts?.continuationHold !== true) {
-            noteTurnHold(sessionId, level.outsider === true);
-            noteBridgedSender(sessionId, {
-              marked: level.outsider === true,
-              bridged: opts?.turnStarter === 'telegram' || opts?.turnStarter === 'slack',
-            });
-          }
+          // Kept on the chat's row, for the turns that later pick it up on their own: the hold,
+          // whose words a bridged chat holds, and the turn's teammates (DOR-5752).
+          noteChatTurn(sessionId, level, opts);
           const serial = advanceTurnSerial([sessionId, primaryOf(sessionId)]);
           // Now the turn has its id: write why it started marked, if it did (Fewer asks §5.1).
           recordTurnStartMarks(primaryOf(sessionId), opts, level);

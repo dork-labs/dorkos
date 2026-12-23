@@ -41,7 +41,7 @@ import type { UiState, UiStateReport, UiCommand } from '@dorkos/shared/types';
 import {
   CANVAS_VERBS,
   SESSION_AGENT_AUTHOR,
-  canvasOutsideFolderRefusal,
+  canvasPlacementRefusal,
   canvasSourceRefusal,
   frontOfViewIds,
   noteCanvasWrite,
@@ -274,7 +274,7 @@ export async function controlUi(
   // takes that room's own folders, and copies what it shows to every member.
   const destination =
     targetsAnotherRoom && CANVAS_VERBS.has(command.action) ? target.roomId : roomTurn?.roomId;
-  const outsideFolder = await canvasOutsideFolderRefusal(
+  const outsideFolder = await canvasPlacementRefusal(
     command,
     destination !== undefined
       ? {

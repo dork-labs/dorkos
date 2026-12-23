@@ -1,9 +1,9 @@
 /** Final runtime options; pure synchronous projection after protected authority is claimed. */
-import { joinSeatCarry } from '../../rooms/handoff/join-seat-carry.js';
+import { joinSeatCarry } from '@dorkos/shared/turn-start-carries';
 import type { DispatchHoldHandshake, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { AdditionalContext } from '@dorkos/shared/additional-context';
 import type { TriggerTurnOpts } from '../trigger-turn.js';
-import type { AsideCarry } from '../../rooms/room-trigger/aside.js';
+import type { ProtectedHandoffCarry as AsideCarry } from '@dorkos/shared/turn-start-carries';
 
 /**
  * The prefix of a heartbeat's lock identity: the turn port names a beat's turn

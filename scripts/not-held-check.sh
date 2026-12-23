@@ -15,8 +15,8 @@
 # every merge gate in the cloud, then auto-merge at PR open). Once PRs turn on
 # auto-merge when they open, `hold` has to stop a merge by itself: GitHub will
 # not merge or enqueue a PR while a required check is red, so `not-held` is how
-# a hold becomes a gate GitHub enforces rather than a rule a local arm script
-# remembers. Taking the label off re-runs the check and the PR goes on.
+# a hold becomes a gate GitHub enforces rather than a rule the retired local
+# arming had to remember. Taking the label off re-runs the check and the PR goes on.
 #
 # Fixtures: scripts/test-not-held-check.sh. hold-reason-check.sh is the
 # separate advisory rule that a hold says why; this script prints that reason

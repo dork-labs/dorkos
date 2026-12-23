@@ -74,7 +74,7 @@ what make a scheduled run safe; do not relax one to get a lane through.
    and the "Deliberate pins" table in `contributing/dependency-overrides.md`.
 3. **Idempotent by construction.** Each lane owns a branch prefix. Before
    opening a PR, look for an open one under that prefix; if it exists, tend it
-   (rebase, re-diagnose, re-queue once if ejected) instead of opening a second. A run on a quiet
+   ("Tending an existing PR" below) instead of opening a second. A run on a quiet
    day changes nothing and says so.
 4. **The ledger is edited in the same commit as the override.** Every override
    and every version hold has its reason in `contributing/dependency-overrides.md`.
@@ -290,10 +290,11 @@ the green part and quarantines the rest.
 
 Skip the lane when the PR is `CLEAN` and either has auto-merge on or is in the queue. It is
 already on its way. A `CLEAN` PR with `autoMergeRequest: null` **and** no
-queue entry after 3 days lost its auto-merge (an ejection, or opened before
-Nov 24): if the cause is plainly not the PR's, re-queue it once with
-`gh pr merge --auto --match-head-commit <head-sha> <n>`, name it in the report and
-move on.
+queue entry after 3 days lost its auto-merge, usually to an ejection:
+`queue-reentry.yml` turns it back on once the head is green and mergeable. Name
+it in the report and move on. Dork Labs team agents: the team's `landing-prs`
+skill says who acts on a PR and when; on an open PR they only merge `main` into
+the branch on a conflict, or push one fix for a real red.
 
 ### 2.1 Diagnose before touching
 
@@ -305,13 +306,13 @@ gh pr checks <n> | grep -vE '\bpass\b'
 gh run view <run-id> --log-failed | grep -E '##\[error\]|ERR_PNPM|error TS' | head -40
 ```
 
-| Signature                                                                  | Diagnosis                                                                                                                                                                                                                                                                                     |
-| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Signature                                                                  | Diagnosis                                                                                                                                                                                                                                                                                        |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `ERR_PNPM_LOCKFILE_CONFIG_MISMATCH` on every job                           | Dependabot dropped the overrides block and `ci-dependabot-lockfile-repair.yml` has not run (or failed). Check for the `chore: repair pnpm-lock.yaml for Dependabot` commit; if it is missing, Lane 6 owns the workflow question, and this lane repairs by `pnpm install` on the takeover branch. |
-| A bumped spec in the diff, but the lockfile still resolves the old version | **Override masking.** A dedupe override pins the package (e.g. `lucide-react`). Move the override with the bump — same version, same commit — or the manifest lies.                                                                                                                           |
-| A wall of type errors in one package that names neither bumped package     | **Duplicated peer instance.** Two resolved copies of one transitive dep (the `better-auth` / `jose` shape). Find the fork in the lockfile before reading a single type error.                                                                                                                 |
-| Errors inside a file that imports a bumped package                         | That package changed its types. Either fix the call sites (if a sibling already did — check `main` for a fix PR in flight) or hold the package.                                                                                                                                               |
-| Only load-sensitive suites red, passing on rerun                           | Contention, not a defect. `gh run rerun --failed <run-id>` once, then believe the second result. The `debugging-test-failures` skill lists the suites that flake under load.                                                                                                                  |
+| A bumped spec in the diff, but the lockfile still resolves the old version | **Override masking.** A dedupe override pins the package (e.g. `lucide-react`). Move the override with the bump — same version, same commit — or the manifest lies.                                                                                                                              |
+| A wall of type errors in one package that names neither bumped package     | **Duplicated peer instance.** Two resolved copies of one transitive dep (the `better-auth` / `jose` shape). Find the fork in the lockfile before reading a single type error.                                                                                                                    |
+| Errors inside a file that imports a bumped package                         | That package changed its types. Either fix the call sites (if a sibling already did — check `main` for a fix PR in flight) or hold the package.                                                                                                                                                  |
+| Only load-sensitive suites red, passing on rerun                           | Contention, not a defect. `gh run rerun --failed <run-id>` once, then believe the second result. The `debugging-test-failures` skill lists the suites that flake under load.                                                                                                                     |
 
 ### 2.2 Build the takeover branch
 
@@ -593,9 +594,9 @@ PR touches code and leaves it off.
 
 Open each PR with `scripts/open-pr.sh`, which turns on auto-merge at open
 (`contributing/ci.md`, "Merging"). The PR merges itself when every check is
-green. `gh pr merge --auto --match-head-commit <head-sha> <n>` is only for
-re-queueing once after an ejection
-that is plainly not the PR's.
+green. After an ejection, `queue-reentry.yml` turns auto-merge back on once the
+head is green and mergeable. Dork Labs team agents: the team's `landing-prs`
+skill says who acts on a PR and when.
 
 A PR already in the queue reports `autoMergeRequest: null` — test
 `mergeQueueEntry` (GraphQL only) before concluding nothing will merge it.
@@ -604,10 +605,13 @@ A PR already in the queue reports `autoMergeRequest: null` — test
 
 When 0.2 found an open PR under the lane's prefix:
 
-- `DIRTY` → rebase onto `origin/main` in the worktree, re-run this procedure,
-  `git push --force-with-lease`.
-- red → diagnose with the Lane 2 table; the same signatures apply.
-- `CLEAN`, auto-merge off, queue empty (opened before Nov 24, or an ejection) → `gh pr merge --auto --match-head-commit <head-sha> <n>` once.
+- `DIRTY` → merge `origin/main` into the branch in the worktree (a merge, not a
+  rebase), re-run this procedure, `git push`.
+- red → diagnose with the Lane 2 table; the same signatures apply. A real red
+  (the same check failed twice at one head, or the log shows the change broke
+  it) gets one fix pushed.
+- `CLEAN`, auto-merge off, queue empty (an ejection) → nothing:
+  `queue-reentry.yml` turns auto-merge back on once the head is green.
 - `CLEAN`, queued or auto-merge on → nothing.
 
 Never open a second PR for the same lane while the first is open.
@@ -727,5 +731,4 @@ will serialize` in `auth/index.ts` is that shape's signature. Check for
   evidence.
 - **The ALLGREEN merge queue ejects blameless PRs.** An entry thrown out of a
   batch is still `CLEAN` and reports no reason. Check the neighbours before
-  touching the PR; re-queue once with
-  `gh pr merge --auto --match-head-commit <head-sha> <n>`.
+  touching the PR; `queue-reentry.yml` re-queues it once the head is green.
