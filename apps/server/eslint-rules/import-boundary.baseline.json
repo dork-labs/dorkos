@@ -73,7 +73,6 @@
     "core -> health": 1,
     "core -> heartbeats": 2,
     "core -> marketplace": 2,
-    "core -> rooms": 1,
     "core -> runtimes": 1,
     "core -> session": 9,
     "core/agent-computer -> core/agent-identity": 1,
@@ -196,7 +195,6 @@
     "core/runtime-seam -> core/turn-power": 4,
     "core/runtime-seam -> mesh": 1,
     "core/runtime-seam -> record": 1,
-    "core/runtime-seam -> rooms": 2,
     "core/runtime-seam -> runtimes": 1,
     "core/runtime-seam -> session": 7,
     "core/runtime-seam -> telemetry": 1,
@@ -236,9 +234,7 @@
     "decisions -> core": 1,
     "decisions -> core/cloud": 3,
     "decisions -> record": 1,
-    "diff -> core/capabilities": 1,
     "diff -> core/directory": 1,
-    "diff -> record": 3,
     "extensions -> connectors": 2,
     "extensions -> conversations": 1,
     "extensions -> core": 20,
@@ -413,10 +409,10 @@
     "search -> core/codex-rollouts": 3,
     "search -> record": 1,
     "search -> runtimes": 6,
-    "session -> canvas": 5,
+    "session -> canvas": 3,
     "session -> core": 19,
     "session -> core/approvals": 1,
-    "session -> core/capabilities": 8,
+    "session -> core/capabilities": 6,
     "session -> core/cloud": 3,
     "session -> core/openapi": 4,
     "session -> core/project-root": 1,
@@ -484,6 +480,6 @@
     "workspace -> core/turn-power": 2,
     "workspace -> harness": 2,
     "workspace -> marketplace": 1,
-    "workspace -> record": 4
+    "workspace -> record": 1
   }
 }

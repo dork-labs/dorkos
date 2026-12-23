@@ -45,6 +45,7 @@ import {
   SERVER_INFO_INPUT,
   SESSION_COUNT_DESCRIPTION,
 } from './core-tools.js';
+import { kitReadsOf } from './kit-reads.js';
 
 import { CORE_AGENT_TOOL_NAMES } from '../../tool-names/tool-names.js';
 
@@ -72,7 +73,7 @@ async function runTool(
     ...(context.identity ? { identity: context.identity } : {}),
     ...(context.agentIdentityPresented ? { agentIdentityPresented: true } : {}),
   };
-  const tool = getCoreTools(tools, caller).find((t) => t.name === name);
+  const tool = getCoreTools(tools, caller, kitReadsOf(deps, context)).find((t) => t.name === name);
   if (!tool) throw new Error(`No core tool named ${name}.`);
   return unwrapMcpEnvelope(await tool.handler(input as never));
 }

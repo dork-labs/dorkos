@@ -51,9 +51,10 @@ import {
 } from './update-selection.js';
 import type { OwnerConfirmedInstallContent } from '../installer/metadata.js';
 import type { InstallationUpdatesResult } from './update-types.js';
+import type { AuditActor } from '@dorkos/shared/audit-schemas';
 
 /** An update card's audit rows, for the surface that raises the card (DOR-4852). */
-export { recordUpdateCardStep } from '../lib/record-package-change.js';
+export { personWhoDecided, recordUpdateCardStep } from '../lib/record-package-change.js';
 /** Undo an installation's last approved update, for the surface that raises its card (DOR-4852). */
 export { applyApprovedRevert } from './revert-installed.js';
 export { RevertRefusedError } from '../previous/revert-checks.js';
@@ -300,7 +301,15 @@ export type ApprovalGate<R> = (updates: ApprovableUpdate[]) => Promise<R | undef
  */
 export async function applyApprovedUpdates<R>(
   deps: InstalledUpdatesDeps,
-  req: RequestedProject & InstallationSelector & { ownerConfirmedTargets?: readonly ShownUpdate[] },
+  req: RequestedProject &
+    InstallationSelector & {
+      ownerConfirmedTargets?: readonly ShownUpdate[];
+      /**
+       * Read once the gate let the batch run: the person who said yes on its
+       * card, or undefined when nobody was shown one (DOR-5660).
+       */
+      approvedBy?: () => AuditActor | undefined;
+    },
   gate: ApprovalGate<R>,
   settle?: (landed: ApprovableUpdate[]) => Promise<void>
 ): Promise<{ refused: R } | { result: InstallationUpdatesResult }> {
@@ -353,9 +362,11 @@ export async function applyApprovedUpdates<R>(
 
   const approved = new Map(updates.map((u) => [u.installPath, u.disclosed]));
   const confirmed = confirmedProjectContents(updates, req.ownerConfirmedTargets);
-  const result = confirmed.size
-    ? await deps.updateFlow.applyPlan(plan, approved, confirmed)
-    : await deps.updateFlow.applyPlan(plan, approved);
+  const approvedBy = req.approvedBy?.();
+  const result =
+    confirmed.size || approvedBy
+      ? await deps.updateFlow.applyPlan(plan, approved, confirmed, approvedBy)
+      : await deps.updateFlow.applyPlan(plan, approved);
   // The surface settles consent for exactly the reinstalls that landed, and
   // BEFORE the refresh below reads it: a failed one records nothing.
   const landed = new Set(result.checks.filter((c) => c.applied).map((c) => c.installPath));

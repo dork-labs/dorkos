@@ -2,7 +2,7 @@
 import { statSync } from 'node:fs';
 import { SESSION_GIT_CONFIG, withGitConfigEnv } from '@dorkos/shared/git-hardening';
 import { isTelemetryDisabledByEnv } from '@dorkos/shared/telemetry-consent';
-import { configManager } from '../../core/config-manager.js';
+import { configReader } from '../../core/config-port.js';
 import { projectSetting } from '../../../lib/process/project-env-store.js';
 import {
   flowIdentityEnv,
@@ -86,7 +86,7 @@ export function childEnvironment(
 
 /** Names-only policy identity also invalidates clients that capture env at construction. */
 export function runtimeInheritedNames(runtime: EnvironmentRuntime): string[] {
-  return configManager?.get('runtimes')?.environment?.inherit[CONFIG_RUNTIME[runtime]] ?? [];
+  return configReader()?.get('runtimes')?.environment?.inherit[CONFIG_RUNTIME[runtime]] ?? [];
 }
 
 /**
@@ -96,7 +96,7 @@ export function runtimeInheritedNames(runtime: EnvironmentRuntime): string[] {
  * than failing the turn.
  */
 function runtimePathPrepend(): string[] {
-  const configured = configManager?.get('runtimes')?.environment?.pathPrepend ?? [];
+  const configured = configReader()?.get('runtimes')?.environment?.pathPrepend ?? [];
   return configured.filter((dir) => {
     try {
       return statSync(dir).isDirectory();

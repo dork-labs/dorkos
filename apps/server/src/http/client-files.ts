@@ -20,7 +20,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import send from 'send';
 import serveStatic from 'serve-static';
-import { currentServerRole } from '../lib/server-role.js';
+import { serverRolePolicy } from '../startup/compose/role-policy.js';
 import {
   enforcePageStamps,
   mintPageStamp,
@@ -115,7 +115,7 @@ const HUB_SHELL_CSP = SHELL_CSP.replace(
 
 /** The policy for the shell this server sends: {@link HUB_SHELL_CSP} on a hub. */
 function shellCsp(): string {
-  return currentServerRole() === 'hub' ? HUB_SHELL_CSP : SHELL_CSP;
+  return serverRolePolicy().isHub ? HUB_SHELL_CSP : SHELL_CSP;
 }
 
 /**

@@ -7,13 +7,16 @@
  * Fails closed: sources live in memory beside the read record only (`live-outsider-turns.ts`). A
  * mark a turn started with (a carried mark, a continuation, a network hold, a stranger's message)
  * has no source, a restart forgets every source, and a read that named no source is unknown. Each
- * of those asks.
+ * of those asks. The one exception is the same-room reply rule, whose facts survive a restart in
+ * `session_own_room` and `room_own_reply` (`mark-record/own-room-words.ts`).
  *
  * @module services/core/turn-power/marks-from
  */
 import { sourceKey } from './live-outsider-turns.js';
+import { recordTurnMarked, rowSessionOf } from './mark-record/mark-record.js';
 import { sourceBlocksWriteTo } from './mark-record/source-blocks.js';
 import { roomTurnReadOutsideWords } from './outside-words.js';
+import { isOwnRoomSource } from './mark-record/own-room-words.js';
 import { turnReadOutsideWords } from './outsider-turn.js';
 import { lastTurnLevelOf } from './turn-levels.js';
 import {
@@ -73,6 +76,69 @@ export function markNotFrom(
   );
   return other ? `other-source:${other.kind}` : undefined;
 }
+
+/**
+ * Record a write back that passed with no card on a start a carried hold explained (spec
+ * `fewer-asks` §8.2, Security's carried write-back ruling): one `turn.marked` row, effect
+ * `write-back-carried`, naming connection C, once per turn. Call it only after {@link markNotFrom}
+ * found no failing check with `acceptCarried`; a turn that started clean writes nothing, since no
+ * hold was carried. Never throws.
+ *
+ * @param sessionId - The turn's chat.
+ * @param agentPath - The writing agent's home, from its verified identity, when known.
+ * @param connectionId - The connection C the call wrote to, as the preflight verified it.
+ * @param toolkit - C's app, for the row's words.
+ */
+export function recordCarriedWriteBack(
+  sessionId: string,
+  agentPath: string | undefined,
+  connectionId: string,
+  toolkit: string | undefined
+): void {
+  if (turnStart(sessionId) !== 'marked') return;
+  const source = { kind: 'connector', connectionId, ...(toolkit ? { toolkit } : {}) } as const;
+  // Under the id its start rows were kept under: a carried start always wrote its `carried` row.
+  recordTurnMarked(rowSessionOf(sessionId), agentPath, source, 'write-back-carried');
+}
+
+/**
+ * Why a marked turn's post into room R still asks, or `undefined` when every source it ever took
+ * outside words from is R's own words (spec `fewer-asks` §8.2.1, the same-room reply rule): its
+ * level is its own, and the chat's whole ever-read set, its carried sources and its earlier turns
+ * among them, names R and nothing else. An unrecorded or empty set, an unknown source, a room read
+ * that names no room, another room, a page, an attachment, a temp file, a command or a connector
+ * each keep the card. Judged at the call, from what the server recorded. (The "Outside text" switch
+ * lets no read through unmarked today; when it does, such a read must count as a source here.)
+ *
+ * @param sessionId - The posting chat.
+ * @param roomId - The room R the post goes to.
+ */
+function markNotFromRoom(sessionId: string, roomId: string): string | undefined {
+  if (lastTurnLevelOf(sessionId) === undefined) return 'no-level';
+  const sources = chatEverSources(sessionId);
+  if (sources === undefined) return 'unrecorded';
+  if (sources.length === 0) return 'marked-by-another-chat';
+  const other = [...sources, ...chatReadSources(sessionId)].find(
+    (source) => !isOwnRoomSource(source, roomId)
+  );
+  return other ? `other-source:${other.kind}` : undefined;
+}
+
+/**
+ * Whether a marked turn's post into room R may go without a card by the same-room reply rule
+ * ({@link markNotFromRoom}). Read only: the rooms layer keeps the yes for the one call it was
+ * given to, and the `turn.marked` row with effect `own-room-reply` (spec `fewer-asks` §5.1) is
+ * written once that call's post lands (`outside-words.ts`), never before. For the seat's own post
+ * and the stand-in that posts a hand-off for a busy seat alike; nothing else asks it.
+ *
+ * @param sessionId - The chat whose words the post carries.
+ * @param roomId - The room R the post goes to.
+ */
+export function allowOwnRoomReply(sessionId: string, roomId: string): boolean {
+  return markNotFromRoom(sessionId, roomId) === undefined;
+}
+
+export { isOwnRoomPost } from './mark-record/own-room-words.js';
 
 /**
  * Whether every outsider mark on one turn is explained by a recorded read of connection C

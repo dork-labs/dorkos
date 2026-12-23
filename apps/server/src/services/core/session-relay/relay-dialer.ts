@@ -58,9 +58,9 @@ import {
 import {
   HubFeatureLink,
   RELAY_HUB_OFFLINE,
-  helloFeatures,
   type RelayCallOutcome,
 } from './wire-clients/hub-features.js';
+import { dialerHelloFeatures } from './dialer/dialer-hello.js';
 
 /** How long the hub has to answer `hello` before the dial is dropped. */
 export const RELAY_HANDSHAKE_TIMEOUT_MS = 15_000;
@@ -221,11 +221,7 @@ export class RelayDialer {
 
   private dial(pin: RelayPin, computerKey: KeyObject): void {
     // All its server serves (§4.1), and what it reports itself with (W7): the home uses only the overlap.
-    const reads = this.deps.reads?.features() ?? [];
-    const agents = this.deps.agents?.features() ?? [];
-    const rules = this.deps.rules?.features() ?? [];
-    const served = this.deps.server.features();
-    const features = helloFeatures(served, pin.role, this.deps.report, reads, agents, rules);
+    const features = dialerHelloFeatures(this.deps, pin.role);
     // `wss:`, or `ws:` only for a pipe its signed link allows (§4.7); else never dialled.
     const url = relayDialUrl(pin);
     if (url === null) throw new Error('The pinned home origin is not one this pin may dial');
@@ -326,6 +322,7 @@ export class RelayDialer {
           report: this.deps.report?.() ?? null,
           onAccepted: () => this.keep.accepted(),
           onRenewals: (renewals) => this.deps.rules?.renew(renewals),
+          kit: this.deps.kit ?? null,
         }),
         role: pin.role,
       };

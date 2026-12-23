@@ -66,10 +66,8 @@ import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
 import type { WireConnectorEventsAndApprovalsResult } from './connector-events-approvals.js';
 import type { WireConnectorServicesResult } from './connector-services.js';
 import type { ServerRefs } from '../server-refs.js';
-import { currentServerRole } from '../../lib/server-role.js';
+import { serverRolePolicy } from '../compose/role-policy.js';
 import { frontDoorReadAudience } from '../../lib/caller-principal.js';
-import { isAgentComputer } from '../../services/core/server-role/role-checks.js';
-import { runsSchedules } from '../../services/core/agent-computer/sealed.js';
 import { getLatestVersion } from '../../services/core/update-checker.js';
 import {
   liveHubDeps,
@@ -144,10 +142,11 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
     PORT,
     docDeliveryRunner,
   } = built;
+  const rolePolicy = serverRolePolicy();
 
   // An agent computer's agents' `<env>` block names this computer (W12): set before any turn can
   // start or resume here, so the block is the same for every turn of this process.
-  if (isAgentComputer()) setEnvComputerName(readRelayPin()?.computerName);
+  if (rolePolicy.isAgentComputer) setEnvComputerName(readRelayPin()?.computerName);
 
   // Recovery, first (spec `turns-survive-restarts` §7.3): every run a restart
   // ended is decided, and what follows it saved, before the worker carries
@@ -208,7 +207,7 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
   // A hub reads who it belongs to and refuses everybody until it serves them
   // (DOR-2934). The server is listening, so Cloud's health check answers
   // while the first read is in flight.
-  if (currentServerRole() === 'hub') {
+  if (rolePolicy.isHub) {
     // Signing everyone out when Cloud asks, and noting each secret saved, so
     // the hub can say which ones to rotate.
     startHubAssignmentSync(
@@ -225,7 +224,7 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
     // it; a hub with no Cloud key wakes nobody.
     setHubRelayWaker(hubRelayWake());
   }
-  if (currentServerRole() !== 'agent-computer') {
+  if (!rolePolicy.isAgentComputer) {
     // Agent computers' hello and calls, behind their experiment (spec
     // `space-computer-contract` W1); read once per connection. A Mac home
     // also ends its pipes' live connections when it is turned off (W6).
@@ -236,7 +235,7 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
   }
   // A person's Mac is a home other computers attach to through its own pipes
   // (spec `space-computer-contract` §4.6, W6): its key, its pipes' listeners.
-  if (currentServerRole() === 'computer') {
+  if (rolePolicy.isPersonalComputer) {
     await startMacHome(dorkHome).catch((error: unknown) => {
       logger.warn('[MacHome] could not start', logError(error));
     });
@@ -263,7 +262,7 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
 
   // Start Tasks scheduler after server is listening; never on an agent
   // computer, which works only when its hub sends it something (DOR-2940).
-  if (refs.schedulerService && runsSchedules()) {
+  if (refs.schedulerService && rolePolicy.runsSchedules) {
     await refs.schedulerService.start();
     logger.info('[Tasks] Scheduler started');
   }
@@ -395,7 +394,7 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
   // A sealed agent computer (DOR-2940) stops here: no tunnel, no DorkOS
   // account link and no credits, since its accounts will come from its hub.
   // Retained document work still runs: it is this machine's own agents' work.
-  if (isAgentComputer()) {
+  if (rolePolicy.isAgentComputer) {
     docDeliveryRunner.start();
     return;
   }

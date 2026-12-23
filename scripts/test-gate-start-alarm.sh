@@ -29,12 +29,16 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+printf '%s\n' "$url" >>"$fx/calls"
 [ -s "$fx/broken" ] && [[ "$url" == $(cat "$fx/broken") ]] && exit 1
+# $FX/slow holds "<pattern> <seconds>": a matching call takes that long (for the call deadline).
+if [ -s "$fx/slow" ]; then read -r pat secs <"$fx/slow"; [[ "$url" == $pat ]] && sleep "$secs"; fi
 case "$url" in
   *status=startup_failure*) [[ "$url" == *"created=>="* ]] || exit 1; f=failed ;;
   *status=queued*) f=queued ;;
   */pulls\?*) f=pulls ;;
   */pulls/*) f=pr
+    num=${url##*/pulls/}; [ -f "$fx/pr-num-$num.json" ] && f=pr-num-$num
     if [ -f "$fx/pr-1.json" ]; then # successive reads answer pr-1, pr-2, ...; the last repeats
       n=$(( $(cat "$fx/pr-n" 2>/dev/null || echo 0) + 1 )); echo "$n" >"$fx/pr-n"
       while [ "$n" -gt 1 ] && [ ! -f "$fx/pr-$n.json" ]; do n=$((n - 1)); done
@@ -351,6 +355,33 @@ prstate 1 '"unknown"'
 run
 check 'unknown but every gate ran: silent' '0|' "$rc|$out"
 
+# Dec 23: PRs are judged PARALLEL at a time, each GitHub call has its own deadline, and an old
+# head the heal check reads is read once, without the RECHECK_SEC wait.
+reset
+B=$(printf 'b%.0s' {1..40})
+echo "[{\"number\": 12, \"head\": {\"repo\": {\"full_name\": \"$REPO\"}}}, {\"number\": 13, \"head\": {\"repo\": {\"full_name\": \"$REPO\"}}}]" >"$tmp/fx/pulls.json"
+echo "{\"head\": {\"sha\": \"$SHA\", \"ref\": \"fix/thing\"}, \"mergeable_state\": \"clean\"}" >"$tmp/fx/pr-num-12.json"
+echo "{\"head\": {\"sha\": \"$B\", \"ref\": \"fix/other\"}, \"mergeable_state\": \"clean\"}" >"$tmp/fx/pr-num-13.json"
+echo "[{\"after\": \"$SHA\", \"timestamp\": \"$(at 30)\"}, {\"after\": \"$B\", \"timestamp\": \"$(at 30)\"}]" >"$tmp/fx/activity.json"
+ran '[]'
+echo '*/pulls/12 2' >"$tmp/fx/slow"
+run
+check 'two PRs judged at once, the first one slower: lines still in the order GitHub listed them' \
+  "1|never ran: #12 at aaaaaaa has no run of pr-gates, not-held, release-window
+never ran: #13 at bbbbbbb has no run of pr-gates, not-held, release-window" "$rc|$out"
+
+reset
+echo '*/pulls/12 5' >"$tmp/fx/slow"
+out=$(FX=$tmp/fx GH=$tmp/gh NOW=$T0 RECHECK_SEC=0 MERGEABLE_WAIT=0 CALL_TIMEOUT=1 bash "$alarm" "$REPO" 2>&1); rc=$?
+check 'a GitHub call past its deadline is a failed read: exit 2, never all clear' 2 "$rc"
+check '... and it says which read failed' yes "$(grep -q 'could not read PR #12' <<<"$out" && echo yes || echo no)"
+
+reset
+superseded 100 '[]'
+run
+check 'heal check: the old head is read by sha once (no re-read, no branch read)' '3 1' \
+  "$rc $(grep -c "head_sha=$OLD" "$tmp/fx/calls")"
+
 for endpoint in '*status=startup_failure*' '*status=queued*' '*/pulls\?*' '*/pulls/12' '*/activity\?*' '*head_sha=*'; do
   reset
   echo "$endpoint" >"$tmp/fx/broken"
@@ -362,6 +393,49 @@ echo '[]' >"$tmp/fx/activity.json"
 echo '*/commits/*' >"$tmp/fx/broken"
 run
 check 'GitHub unreadable at the commit fallback: exit 2' 2 "$rc"
+
+# A failed tick's window is covered by the next good one (Dec 23, DorkOS Code): the
+# wrapper passes SINCE, the last tick that read GitHub. Tick N (T0 - 1 h) failed; a
+# head pushed 90 min before T0 fell in N's window, not in T0's own.
+since() { out=$(FX=$tmp/fx GH=$tmp/gh NOW=$T0 SINCE="$1" RECHECK_SEC=0 MERGEABLE_WAIT=0 bash "$alarm" "$REPO" 2>&1); rc=$?; }
+reset
+ran '[]'
+pushed_at 90
+since "$(at 120)"
+check 'tick N failed, a head pushed in its window: tick N+1 with SINCE names it' \
+  '1|never ran: #12 at aaaaaaa has no run of pr-gates, not-held, release-window' "$rc|$out"
+
+reset
+ran '[]'
+pushed_at 90
+since "$(at 60)"
+check 'the tick before was good (SINCE an hour ago): its window is not judged twice' '0|' "$rc|$out"
+
+reset
+ran '[]'
+pushed_at 90
+since 'not-a-time'
+check 'a malformed SINCE changes nothing' '0|' "$rc|$out"
+
+reset
+ran '[]'
+pushed_at 2000
+since "$(at 3000)"
+check 'SINCE reaches back a day at most' '0|' "$rc|$out"
+
+# A PR not updated since the last window began is not read (Dec 23).
+reset
+ran '[]'
+echo "[{\"number\": 12, \"updated_at\": \"$(at 300)\", \"head\": {\"repo\": {\"full_name\": \"$REPO\"}}}]" >"$tmp/fx/pulls.json"
+run
+check 'a PR not updated since the last window began is not read at all' '0|' "$rc|$out"
+
+reset
+ran '[]'
+echo "[{\"number\": 12, \"updated_at\": \"$(at 100)\", \"head\": {\"repo\": {\"full_name\": \"$REPO\"}}}]" >"$tmp/fx/pulls.json"
+run
+check 'a PR updated inside the last window is read' \
+  '1|never ran: #12 at aaaaaaa has no run of pr-gates, not-held, release-window' "$rc|$out"
 
 echo "gate-start-alarm fixtures: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

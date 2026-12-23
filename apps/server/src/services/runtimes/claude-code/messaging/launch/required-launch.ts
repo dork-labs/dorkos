@@ -1,21 +1,15 @@
 /** Enforce durable recovery authority at the common Claude launch boundary. */
 import { resolve, join } from 'node:path';
 import { folderSettingsFiles } from '../credits-launch.js';
-import type { RequiredRoomLaunch } from '../../../../rooms/reseat/required-launch-store.js';
-import type { FailedSeatLedger } from '../../../../rooms/reseat/failed-seat-ledger.js';
+import type { RequiredRoomLaunch } from '@dorkos/shared/turn-start-carries';
+import type { RequiredLaunchAuthority } from '@dorkos/shared/turn-start-hooks';
 import { projectOfFolder } from '../../../../core/usage/account-eligibility.js';
 import { resolveLaunchAccountRoot } from '../../claude-config-dir.js';
 import { envBillsPerToken } from '../per-token-billing.js';
 import { routeEnvironment } from './launch-billing.js';
 
 /** Server-private authority supplied by the runtime's exact settings owner. */
-interface RequiredLaunchReader {
-  forSession(sessionId: string): RequiredRoomLaunch | null;
-  hasOwnedAttempt(sessionId: string): boolean;
-  /** Failed room chats an earlier process recorded; absent means none can be restored. */
-  readonly failures?: Pick<FailedSeatLedger, 'restore'>;
-}
-export type RequiredLaunchOwner = () => RequiredLaunchReader;
+export type RequiredLaunchOwner = () => RequiredLaunchAuthority;
 
 /** Uncomposed/private adapters cannot certify that a session is unconstrained. */
 function unknownRequiredLaunchOwner(): never {

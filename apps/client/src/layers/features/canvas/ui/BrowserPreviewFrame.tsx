@@ -1,6 +1,6 @@
 /** The frame (or the sentence that replaces it) for the browser view's current navigation. */
 import { useEffect, useState } from 'react';
-import { FileX, WifiOff } from 'lucide-react';
+import { FileX, Lock, WifiOff } from 'lucide-react';
 import { EmptyState } from '@/layers/shared/ui';
 import { cn } from '@/layers/shared/lib';
 import type { ResolveError, ResolvedFrame } from '../model/use-resolved-frame';
@@ -65,7 +65,11 @@ function explainResolveError(
       // A page an agent put on a room's canvas, whose copy is no longer there.
       return `${title || 'This page'} isn’t in the room’s files. Ask whoever shared it to share it again.`;
     case 'unreachable':
-      return 'Couldn’t open this page. Check your connection, then reload.';
+      return 'Couldn’t open this page. Check your network, then reload.';
+    case 'private-page':
+      return 'This page is private. Only its owner can see it here.';
+    case 'page-gone':
+      return 'This page’s files can’t be found on this computer.';
     case 'tunnel':
       return 'Dev server previews don’t work remotely. Open DorkOS on the computer running it.';
     case 'no-port':
@@ -113,6 +117,9 @@ export function BrowserBody({
       />
     );
   }
+  if (resolveError?.kind === 'private-page' || resolveError?.kind === 'page-gone') {
+    return <OwnPageProblem kind={resolveError.kind} onReload={onReload} />;
+  }
   if (resolveError !== null) {
     return (
       <BrowserMessage>
@@ -150,6 +157,7 @@ export function BrowserBody({
       watchLoadDeadline={!external}
       resourceErrorCount={resourceErrorCount}
       showEmbedFallback={external}
+      copyDiffers={resolved.copyDiffers === true}
       onOpenExternally={onOpenExternally}
       onReload={onReload}
     />
@@ -168,6 +176,8 @@ interface PreviewFrameProps {
   resourceErrorCount: number;
   /** Whether to show the always-on "this site may refuse framing" footer. */
   showEmbedFallback: boolean;
+  /** Whether this frame shows a local copy of a published page that differs from what is published. */
+  copyDiffers: boolean;
   onOpenExternally: () => void;
   onReload: () => void;
 }
@@ -187,6 +197,7 @@ function PreviewFrame({
   watchLoadDeadline,
   resourceErrorCount,
   showEmbedFallback,
+  copyDiffers,
   onOpenExternally,
   onReload,
 }: PreviewFrameProps) {
@@ -210,6 +221,14 @@ function PreviewFrame({
         <FrameBanner onOpenExternally={onOpenExternally}>
           If this stays blank, its site doesn’t allow showing it here.
         </FrameBanner>
+      )}
+      {copyDiffers && (
+        <p
+          role="status"
+          className="text-muted-foreground border-border/60 border-b px-3 py-1.5 text-xs"
+        >
+          Your local copy. It differs from the published page.
+        </p>
       )}
       {pastDeadline && !loaded && (
         <FrameBanner onOpenExternally={onOpenExternally} onReload={onReload}>
@@ -327,6 +346,41 @@ function RoomPageProblem({
           description="DorkOS couldn’t reach it. Check your network, then reload."
           action={reload}
           secondaryAction={{ label: 'Open in your browser', onClick: onOpenExternally }}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * One of this install's published pages that can't show here: the viewer is
+ * not its owner, so the page stays private to them, or its files are no
+ * longer on this computer.
+ */
+function OwnPageProblem({
+  kind,
+  onReload,
+}: {
+  kind: 'private-page' | 'page-gone';
+  onReload: () => void;
+}) {
+  return (
+    <div
+      role="status"
+      className={cn('flex min-h-0 flex-1 items-center justify-center', STATE_FADE)}
+    >
+      {kind === 'private-page' ? (
+        <EmptyState
+          icon={Lock}
+          headline="This page is private"
+          description="Only its owner can see it here."
+        />
+      ) : (
+        <EmptyState
+          icon={FileX}
+          headline="This page’s files aren’t here"
+          description="Its source folder was moved or deleted on this computer."
+          action={{ label: 'Reload', onClick: onReload }}
         />
       )}
     </div>

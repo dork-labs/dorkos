@@ -24,6 +24,7 @@ import { ExtensionManager } from '../../extensions/extension-manager.js';
 import { mayRunExtensionCode } from '../../extensions/extension-load-policy.js';
 import { createUpdateApprovals } from '../../extensions/pin/update-carry.js';
 import { packageContentHash } from '../lib/content-hash.js';
+import { PersonCardYes } from '../flows/approval-carry.js';
 
 const PLUGIN = 'scoped-plugin';
 
@@ -113,12 +114,14 @@ describe('updating a project install to a version that keeps its app for all age
     return record !== undefined && mayRunExtensionCode(record, extensions());
   }
 
-  /** An update a person approved by its files. */
+  /** An update a person approved by its files, on its card. */
   async function approvedUpdate(dir: string) {
     await harness().update({
       name: dir,
       approvedContentHash: await packageContentHash(dir),
       projectPath: project,
+      installRoot: path.join(project, '.dork', 'plugins', PLUGIN),
+      cardYes: new PersonCardYes({ accountId: 'install:sample', kind: 'person', name: 'Sam' }),
     });
     await manager.whenIdle();
   }

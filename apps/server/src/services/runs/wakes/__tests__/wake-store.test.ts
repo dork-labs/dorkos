@@ -334,6 +334,17 @@ describe('the fire rate (§4.4)', () => {
         .run()
     ).toThrow(/UNIQUE/);
   });
+
+  it('the table holds a fire kept for a beat, and refuses an outcome it does not know', () => {
+    // Fails without `kept` in `wake_fires_outcome`, or with that CHECK gone (O13).
+    const { id } = wakes.create(ask());
+    fireAt(id, 'merged', now);
+    const write = (set: Record<string, unknown>) => () =>
+      db.update(wakeFires).set(set).where(eq(wakeFires.id, 'fire-merged')).run();
+    expect(write({ outcome: 'kept' })).not.toThrow();
+    expect(write({ outcome: 'read' })).toThrow(/CHECK/);
+    expect(write({ outcome: 'kept', runId: 'run-demo' })).toThrow(/CHECK/);
+  });
 });
 
 describe('a watch that ends because its chat is gone (§4.5)', () => {

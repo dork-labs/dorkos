@@ -6,6 +6,7 @@
  *
  * @module shared/model/chat-message-types
  */
+import type { EndedWatch } from '@dorkos/shared/wake-schemas';
 import type {
   ChatMessageStamp,
   ChatStopNotice,
@@ -68,6 +69,11 @@ export interface ChatMessage {
    * `spin-off-chats` §6). Never a message anybody wrote.
    */
   _chatStop?: ChatStopNotice;
+  /**
+   * @internal Client-only: this row is the quiet line a watch leaves where it
+   * ended (spec `one-wake-and-watchers` §8.4). Never a message anybody wrote.
+   */
+  _wakeEnded?: EndedWatch;
   /**
    * @internal Client-only: this message reached the chat's Direct chat log
    * without being a turn of this session (rule S12): a ping the agent sent from

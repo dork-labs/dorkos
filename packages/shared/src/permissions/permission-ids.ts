@@ -20,8 +20,9 @@ export const PERMISSION_STATES = ['blocked', 'ask', 'allowed'] as const;
  * `extensions` holds every tool a running extension adds (DOR-2685). It has no
  * static member: its actions join the live registry while their extension runs.
  *
- * `own_chat` holds one action, an agent asking for its own conversation to be
- * summarized (DOR-2732). It is an area rather than an action filed under a
+ * `own_chat` holds an agent's actions on its own chat: asking for its
+ * conversation to be summarized (DOR-2732), and seeing and stopping what the
+ * chat waits on (`wakes.list`, `wakes.cancel`, DOR-3563). It is an area rather than an action filed under a
  * neighbour because an area-level setting elsewhere — Other agents set to Ask
  * or Blocked — must not quietly decide it: only a setting for THIS area (per
  * agent, or for everyone) does.
