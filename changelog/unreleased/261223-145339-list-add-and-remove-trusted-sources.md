@@ -3,6 +3,7 @@ covers:
   - 'feat(permissions): a person reads the trusted sources at this computer (fewer asks 4b)'
   - 'feat(permissions): list, add and remove trusted sources in Settings → Permissions (fewer asks 4b)'
   - 'feat(permissions): trust an MCP server only at the endpoint it was added with (fewer asks 4c)'
+  - 'feat(permissions): a person reads the MCP servers that can be trusted (fewer asks 4c)'
 ---
 
 ### Added

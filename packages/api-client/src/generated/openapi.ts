@@ -13120,6 +13120,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/permissions/trusted-sources/mcp-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the MCP servers that can be trusted
+         * @description Every MCP server this computer can bind a trusted source to, by server name: where its config came from, its endpoint in words (an address, or a command with its arguments, folder and variable names, never their values), and whether its code can change under the same endpoint. An add names one by its id. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor; nextCursor is null on the last one. Only a person, at this computer: an agent or a program holding a key is refused.
+         */
+        get: operations["permissions.view_mcp_trust_candidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runtimes/{type}/accounts/usage": {
         parameters: {
             query?: never;
@@ -16254,6 +16274,7 @@ export interface components {
                         /** @enum {string} */
                         kind: "mcp-server";
                         server: string;
+                        endpoint?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;
@@ -18630,6 +18651,7 @@ export interface components {
                         /** @enum {string} */
                         kind: "mcp-server";
                         server: string;
+                        endpoint?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;
@@ -22680,6 +22702,7 @@ export interface components {
                         /** @enum {string} */
                         kind: "mcp-server";
                         server: string;
+                        endpoint?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;
@@ -22771,6 +22794,7 @@ export interface components {
                         /** @enum {string} */
                         kind: "mcp-server";
                         server: string;
+                        endpoint?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;
@@ -22872,6 +22896,7 @@ export interface components {
                         /** @enum {string} */
                         kind: "mcp-server";
                         server: string;
+                        endpoint?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;
@@ -22915,6 +22940,7 @@ export interface components {
                 /** @enum {string} */
                 kind: "mcp-server";
                 server: string;
+                endpoint?: string;
                 id: string;
                 /** Format: date-time */
                 addedAt: string;
@@ -22946,7 +22972,7 @@ export interface components {
             } | {
                 /** @enum {string} */
                 kind: "mcp-server";
-                server: string;
+                candidate: string;
             } | {
                 /** @enum {string} */
                 kind: "local-path";
@@ -23023,6 +23049,7 @@ export interface components {
                         /** @enum {string} */
                         kind: "mcp-server";
                         server: string;
+                        endpoint?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;
@@ -23317,6 +23344,7 @@ export interface components {
                             /** @enum {string} */
                             kind: "mcp-server";
                             server: string;
+                            endpoint?: string;
                             id: string;
                             /** Format: date-time */
                             addedAt: string;
@@ -23384,6 +23412,7 @@ export interface components {
                 /** @enum {string} */
                 kind: "mcp-server";
                 server: string;
+                endpoint?: string;
                 id: string;
                 /** Format: date-time */
                 addedAt: string;
@@ -23397,6 +23426,30 @@ export interface components {
             })[];
             /** @description Pass as `cursor` for the next page; null on the last one. */
             nextCursor: string | null;
+        };
+        McpTrustCandidateListResponse: {
+            candidates: components["schemas"]["McpTrustCandidate"][];
+            /** @description Pass as `cursor` for the next page; null on the last one. */
+            nextCursor: string | null;
+        };
+        McpTrustCandidate: {
+            id: string;
+            server: string;
+            /** @enum {string} */
+            origin: "global" | "project" | "plugin" | "injected" | "other";
+            endpoint: {
+                /** @enum {string} */
+                transport: "http" | "sse";
+                url: string;
+            } | {
+                /** @enum {string} */
+                transport: "stdio";
+                command: string;
+                args: string[];
+                cwd: string | null;
+                envNames: string[];
+            };
+            unpinned: boolean;
         };
         FoundClaudeFolder: {
             path: string;
@@ -102638,6 +102691,127 @@ export interface operations {
                 };
             };
             /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "permissions.view_mcp_trust_candidates": {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the MCP servers that can be trusted result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpTrustCandidateListResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `person_only`: an agent or a program holding a key. `not_from_network`: asked from your network; the list is read only at this computer.
+             *
+             *     Says:
+             *
+             *     - `not_from_network` (`PERMISSIONS_MCP_CANDIDATES_NOT_FROM_NETWORK`): “MCP servers to trust show only at this computer.”
+             */
             403: {
                 headers: {
                     [name: string]: unknown;

@@ -285,6 +285,7 @@
   "GET /api/permissions/outside-text": "permissions.view_outside_text",
   "GET /api/permissions/owner-made": "permissions.list_owner_made",
   "GET /api/permissions/trusted-sources": "permissions.view_trusted_sources",
+  "GET /api/permissions/trusted-sources/mcp-candidates": "permissions.view_mcp_trust_candidates",
   "GET /api/profile/avatar/{id}": "profile.getAvatar",
   "GET /api/program-claims": "work-claims.list_program_claims",
   "GET /api/programs": "program.list",
