@@ -41,7 +41,7 @@ export function steeredTurnSendersOf(sessionId: string): readonly string[] {
 }
 
 /** Forget steering when the send begins or ends. */
-export function clearTurnSteering(sessionId: string): void {
+function clearTurnSteering(sessionId: string): void {
   steered.delete(primaryOf(sessionId));
 }
 
