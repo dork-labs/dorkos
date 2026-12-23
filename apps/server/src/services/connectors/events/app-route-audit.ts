@@ -12,9 +12,16 @@
 import type { Db } from '@dorkos/db';
 import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
 
-/** Why a routed subscription ended without the owner deleting it. */
+/** Why a routed subscription ended without the owner deleting it, as the mini app side sees it. */
 export type AppRouteEndReason =
   'uninstalled' | 'approval_lapsed' | 'grant_removed' | 'copy_changed' | 'type_undeclared';
+
+/**
+ * Why a revoke on the connection side ended one: the connection was removed,
+ * DorkBot's access to it went, or the service retired the event's definition.
+ */
+export type ConnectionRouteEndReason =
+  'connection_removed' | 'grant_removed' | 'definition_changed';
 
 /** What every record names: the subscription, its connection, event type and mini app. */
 interface RouteFacts {
@@ -95,7 +102,10 @@ export function auditRouteCreated(facts: RouteFacts): void {
  * @param facts - The routed subscription.
  * @param reason - Why it ended.
  */
-export function auditRouteEnded(facts: RouteFacts, reason: AppRouteEndReason): void {
+export function auditRouteEnded(
+  facts: RouteFacts,
+  reason: AppRouteEndReason | ConnectionRouteEndReason
+): void {
   record(facts, {
     action: 'connectors.event_route_ended',
     operation: 'remove',

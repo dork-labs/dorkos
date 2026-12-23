@@ -23,6 +23,7 @@ import {
 import { prepareEventReview, approvedEventSelections } from './subscription-review.js';
 import { readLastDelivery } from './subscription-delivery.js';
 import { matchingSubscription } from './subscription-match.js';
+import { retireDefinitionSubscriptions } from './subscription-revoke.js';
 import type { ConnectorOwnerAuthority } from '../../core/connections-lease/index.js';
 
 /** Payload-free refusal at the explicit receive-consent boundary. */
@@ -142,12 +143,7 @@ export class ConnectorSubscriptionStore {
             'UPDATE connector_event_definitions SET current = 0 WHERE provider_instance_id = ? AND toolkit = ? AND event_type = ?'
           )
           .run(expected.providerInstanceId, definition.toolkit, definition.eventType);
-        if (current)
-          this.db.$client
-            .prepare(
-              'UPDATE connector_event_subscriptions SET enabled = 0, revoked_at = ?, updated_at = ? WHERE definition_id = ?'
-            )
-            .run(now, now, current.id);
+        if (current) retireDefinitionSubscriptions(this.db, current.id, now);
         const id = randomUUID();
         this.db
           .insert(connectorEventDefinitions)

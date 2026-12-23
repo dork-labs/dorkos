@@ -12,6 +12,7 @@ covers:
   - "feat(connections): Settings can send a connection's updates to a mini app (DOR-5311)"
   - 'fix(connectors): harden mini app subscribe checks and names (DOR-5311)'
   - 'fix(connectors): harden the program notification list (DOR-5311)'
+  - 'fix(connectors): harden the audit trail for ended mini app routes (DOR-5311)'
 ---
 
 ### Added

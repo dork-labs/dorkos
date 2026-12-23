@@ -20,7 +20,9 @@ import type { LiveExtensionInstall } from '../../extensions/live-extension-insta
 import { createAppEventRoutesPort } from '../app-routes.js';
 import { setAppRouteAudit } from '../app-route-audit.js';
 import type { DeliveryRefusal } from '../app-delivery.js';
-import { APP, BASE, fixture, owner, signal } from './app-routes.fixture.js';
+import { ConnectionStore } from '../../connection-store.js';
+import type { ConnectionId } from '@dorkos/shared/connector-schemas';
+import { APP, BASE, DORKBOT, fixture, owner, signal } from './app-routes.fixture.js';
 
 const INSTALL: LiveExtensionInstall = {
   extensionId: APP,
@@ -122,6 +124,62 @@ describe('audit records for routed subscriptions', () => {
     await f.service.remove(owner, f.subscriptionId, signal());
     expect(routeRecords(f.db)).toMatchObject([
       { action: 'connectors.event_route_removed', operation: 'remove', ...facts(f.subscriptionId) },
+    ]);
+  });
+});
+
+describe('the connection side records the routes it ends', () => {
+  const account = 'account-one' as ConnectionId;
+  const connectionStore = (db: Db) =>
+    new ConnectionStore({ db, runMigration: () => ({ status: 'ready', migrated: false }) });
+
+  it('records a disconnected account’s routes as connection_removed', async () => {
+    const f = await fixture();
+    auditInto(f.db);
+    connectionStore(f.db).revokeConnection(account);
+    expect(revoked(f.db, f.subscriptionId)).toBe(true);
+    expect(routeRecords(f.db)).toMatchObject([
+      {
+        action: 'connectors.event_route_ended',
+        reason: 'connection_removed',
+        ...facts(f.subscriptionId),
+      },
+    ]);
+  });
+
+  it('records the routes DorkBot’s narrowed access ends as grant_removed, once', async () => {
+    const f = await fixture();
+    auditInto(f.db);
+    connectionStore(f.db).removeAgentConnectionAccess(DORKBOT, account);
+    connectionStore(f.db).removeAgentConnectionAccess(DORKBOT, account);
+    expect(revoked(f.db, f.subscriptionId)).toBe(true);
+    expect(routeRecords(f.db)).toMatchObject([
+      {
+        action: 'connectors.event_route_ended',
+        reason: 'grant_removed',
+        ...facts(f.subscriptionId),
+      },
+    ]);
+  });
+
+  it('records the routes a retired event definition ends as definition_changed', async () => {
+    const f = await fixture();
+    auditInto(f.db);
+    const changed = {
+      eventType: 'GITHUB_PULL_REQUEST_EVENT',
+      displayName: 'Pull request changed',
+      toolkit: 'github',
+      toolkitVersion: '20261001',
+      definitionHash: `sha256:${'e'.repeat(64)}`,
+      filterSchema: { type: 'object', additionalProperties: false },
+      payloadSchema: { type: 'object' },
+      deliveryMode: 'webhook',
+      expectedCadenceSeconds: null,
+    } as const;
+    f.subscriptions.discover(f.subscriptions.connection(owner, 'account-one'), [changed], BASE);
+    expect(revoked(f.db, f.subscriptionId)).toBe(true);
+    expect(routeRecords(f.db)).toMatchObject([
+      { reason: 'definition_changed', ...facts(f.subscriptionId) },
     ]);
   });
 });
