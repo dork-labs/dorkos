@@ -139,6 +139,7 @@ function harness(opts: HarnessOptions = {}) {
     handOverTurn: vi.fn(),
     resolveRuntime: vi.fn(),
     clearQueuedMessages: vi.fn(),
+    stopTurn: vi.fn(),
     recordAudit: (input) => {
       audits.push(input);
     },

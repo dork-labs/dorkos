@@ -32,9 +32,10 @@ const TO_MOVE: Record<string, number> = {
   'services/mesh/pause/hold-paused-turns.ts': 3, // the sendMessage/executeCommandIntent wrapper
   'services/core/runtime-seam/report-empty-turns.ts': 1, // the wrapper W9 unwraps
   'services/core/runtime-seam/wait-for-turn-tools.ts': 1, // a wrapper over the runtime
-  'services/conversations/chat-messages/chat-message-wiring.ts': 1, // interruptChatTurn → stop
-  'services/core/session-relay/relay-request-server.ts': 1, // a linked Mac's session.interrupt
-  'services/core/session-relay/live-deps.ts': 1, // a linked Mac's approval → answer
+  // A linked Mac's approval → answer; and the web Stop's runtime fallback before start-up wires the port.
+  'services/core/session-relay/live-deps.ts': 2,
+  // A chat message's stop, before start-up wires the port's stop in.
+  'services/conversations/chat-messages/sending/recorded-stop.ts': 1,
   'services/core/session-relay/relay-approvals.ts': 1, // its caller, through deps
   'services/relay/relay-turns/port-runtime.ts': 1, // a relay turn's approval → answer
   'services/session/trigger-command-intent.ts': 2, // compaction → commandIntent on start

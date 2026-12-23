@@ -128,6 +128,8 @@ export function harness(
     ),
     handOverTurn,
     resolveRuntime: vi.fn(async () => runtime),
+    // No run record here: the runtime is asked, as `stopChatTurn` does with no run.
+    stopTurn: (sessionId, stopAt) => stopAt.interruptQuery(sessionId),
     clearQueuedMessages: vi.fn(() => [
       { id: 'q1', content: 'later', disposition: 'queue', enqueuedAt: 1, enqueuedBy: 'x' },
     ]) as unknown as RelayRequestServerDeps['clearQueuedMessages'],

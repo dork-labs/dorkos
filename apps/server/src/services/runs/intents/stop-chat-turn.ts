@@ -15,8 +15,8 @@
  */
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { InterruptReceipt } from '@dorkos/shared/schemas';
-import { getComputerTurnPort } from '../../session/turn-port/index.js';
-import { recordStopReceipt, recordStopRequest } from '../index.js';
+import { chatKeyOf, getComputerTurnPort } from '../../session/turn-port/index.js';
+import { getRunRecord, recordStopReceipt, recordStopRequest } from '../index.js';
 import type { RunStopRequest } from '../run-store.js';
 
 /** The runtime a turn the port did not start is stopped at, or that stop already bound to its chat. */
@@ -24,7 +24,20 @@ export type ChatTurnFallback<R extends { outcome: string } = InterruptReceipt> =
   Pick<AgentRuntime, 'interruptQuery'> | (() => Promise<R>);
 
 /** Who asked a stop, and through what. */
-export type ChatStopAsk = Pick<RunStopRequest, 'by' | 'via'>;
+export type ChatStopAsk = Pick<RunStopRequest, 'by' | 'via'> & {
+  /**
+   * Write the stop only on a turn under way (`started` or `running`): a chat
+   * message's stop must not cancel a run still starting, which the Stop
+   * button's own path handles with its queue (DOR-5566).
+   */
+  underWayOnly?: true;
+};
+
+/** Whether the chat's live run has a turn under way. */
+function turnUnderWay(sessionId: string): boolean {
+  const live = getRunRecord()?.store.liveRunOf(chatKeyOf(sessionId));
+  return live?.status === 'started' || live?.status === 'running';
+}
 
 /**
  * Stop a chat's live turn through the turn port, falling back to the runtime
@@ -43,7 +56,9 @@ export async function stopChatTurn<R extends { outcome: string } = InterruptRece
 ): Promise<InterruptReceipt | R> {
   const interrupt: () => Promise<InterruptReceipt | R> =
     typeof fallback === 'function' ? fallback : () => fallback.interruptQuery(sessionId);
-  const request = recordStopRequest(sessionId, ask);
+  const { underWayOnly, ...asked } = ask;
+  const request =
+    underWayOnly && !turnUnderWay(sessionId) ? undefined : recordStopRequest(sessionId, asked);
   try {
     const viaPort = request ? await getComputerTurnPort()?.stop(request.runId) : undefined;
     const receipt = viaPort ?? (await interrupt());

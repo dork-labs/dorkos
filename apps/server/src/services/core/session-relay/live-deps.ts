@@ -47,8 +47,8 @@ export interface SessionRelayWiring {
   origins: SessionOriginResolvers;
   /** The turn port's hand-over (`handOverTurn` in `services/runs`), for a message sent from the web. */
   handOverTurn: RelayRequestServerDeps['handOverTurn'];
-  /** The run record's Stop writes, for a Stop from the web (DOR-5015). */
-  recordStop?: RelayRequestServerDeps['recordStop'];
+  /** The turn port's stop (`stopChatTurn` in `services/runs`), for a Stop from the web. */
+  stopTurn?: RelayRequestServerDeps['stopTurn'];
   /**
    * Whether the Remote Access switch is on (`middleware/remote-access-switch.ts`):
    * while it is off the relay neither dials nor stays open (DOR-3650).
@@ -194,10 +194,9 @@ export function liveRelayDeps(wiring: () => SessionRelayWiring | null): RelayReq
     handOverTurn: (input) => wiring()?.handOverTurn(input),
     resolveRuntime: (sessionId) => runtimeRegistry.resolveForSession(sessionId),
     clearQueuedMessages,
-    recordStop: {
-      request: (sessionId) => wiring()?.recordStop?.request(sessionId),
-      receipt: (request, receipt) => wiring()?.recordStop?.receipt(request, receipt),
-    },
+    // Until start-up hands in the turn port's stop, the runtime is asked and nothing is written.
+    stopTurn: (sessionId, runtime) =>
+      wiring()?.stopTurn?.(sessionId, runtime) ?? runtime.interruptQuery(sessionId),
 
     recordAudit: (input) => {
       recordAudit(input);

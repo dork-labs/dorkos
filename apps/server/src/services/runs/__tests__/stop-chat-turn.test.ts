@@ -13,6 +13,7 @@ import {
 } from '../../session/turn-port/computer-face.js';
 import { installRunRecord, uninstallRunRecord } from '../index.js';
 import { stopChatTurn } from '../intents/stop-chat-turn.js';
+import { turnFacts } from '../../session/turn-port/facts.js';
 import type { RunStore, TurnRun } from '../run-store.js';
 
 const CHAT = 'chat-demo-stop-through-port';
@@ -58,6 +59,7 @@ describe('stopChatTurn', () => {
     expect(runs.get(run.id)?.endingDetail.stopRequests).toEqual([
       expect.objectContaining({ via: 'pause', outcome: 'acked' }),
     ]);
+    expect(turnFacts()?.dispatcher.anyStopAsked(run.id)).toBe(true);
   });
 
   it('asks the runtime for a turn the port did not start, and records the same way', async () => {
@@ -88,5 +90,17 @@ describe('stopChatTurn', () => {
     expect(runs.get(run.id)?.endingDetail.stopRequests).toEqual([
       expect.objectContaining({ via: 'pause', outcome: 'failed' }),
     ]);
+    // A stop that never reached the runtime counts as no stop.
+    expect(turnFacts()?.dispatcher.anyStopAsked(run.id)).toBe(false);
+  });
+
+  it('with underWayOnly, writes nothing on a run still starting', async () => {
+    let run = runs.create({ chatKey: CHAT, status: 'queued', openedBy: 'caller', origin: null });
+    run = runs.move(run, 'starting', runs.lease());
+
+    await stopChatTurn(CHAT, { via: 'stop', underWayOnly: true }, runtime);
+
+    expect(runtime.interruptQuery).toHaveBeenCalledWith(CHAT);
+    expect(runs.get(run.id)?.endingDetail.stopRequests).toBeUndefined();
   });
 });
