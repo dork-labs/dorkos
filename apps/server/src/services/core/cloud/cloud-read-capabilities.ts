@@ -10,6 +10,9 @@
  * | `cloud.nudge`                 | `GET /api/cloud/nudge`                     |
  * | `cloud.offers`                | `GET /api/cloud/offers`                    |
  * | `cloud.check_community_name`  | `GET /api/cloud/communities/name-check`    |
+ * | `cloud.list_orgs`             | `GET /api/cloud/orgs`                      |
+ * | `cloud.list_org_seats`        | `GET /api/cloud/orgs/{orgId}/seats`        |
+ * | `cloud.list_org_members`      | `GET /api/cloud/orgs/{orgId}/members`      |
  *
  * ## Who may read them: the hand routes' readers
  *
@@ -38,18 +41,27 @@ import {
   CommunityNameCheckResponseSchema,
   CommunityShortNameSchema,
   EntitlementsSchema,
+  MemberSchema,
   NudgeSchema,
+  OrgSchema,
+  SeatSchema,
+  type Member,
   type CommunityNameCheckResponse,
   type Nudge,
   type OffersResponse,
+  type Org,
+  type Seat,
   type UsageResponse,
 } from '@dork-labs/cloud-api';
 import type {
   CloudCommunityNameCheckResponse,
   CloudLinkSummary,
+  CloudMembersResponse,
   CloudNudgeResponse,
   CloudOffersResponse,
+  CloudOrgsResponse,
   CloudPlanResponse,
+  CloudSeatsResponse,
   CloudUsageResponse,
 } from '@dorkos/shared/cloud-schemas';
 
@@ -60,6 +72,9 @@ import {
 } from '../capabilities/capability-definition.js';
 import { logger, logError } from '../../../lib/logger.js';
 import {
+  listMembers,
+  listOrgs,
+  listSeats,
   readNudge,
   readPlanOverview,
   readUsage,
@@ -106,6 +121,20 @@ export interface CloudAccountReads {
    * @param name - A name that obeys the contract's grammar.
    */
   nameCheck(name: string): Promise<CommunityNameCheckResponse | null>;
+  /** The organizations this account belongs to (the service's first page), or null. */
+  orgs(): Promise<Org[] | null>;
+  /**
+   * One organization's seats (the first page), or null.
+   *
+   * @param orgId - The organization.
+   */
+  seats(orgId: string): Promise<Seat[] | null>;
+  /**
+   * Who could hold a person seat in one organization (the first page), or null.
+   *
+   * @param orgId - The organization.
+   */
+  members(orgId: string): Promise<Member[] | null>;
 }
 
 /** This folder's own reads, as the hand routes called them. */
@@ -116,6 +145,9 @@ export const CLOUD_FOLDER_READS: Omit<CloudAccountReads, 'linkSummary' | 'spaces
   nudge: () => readNudge(),
   offers: () => readOffers(),
   nameCheck: (name) => checkCommunityName(name),
+  orgs: () => listOrgs(),
+  seats: (orgId) => listSeats(orgId),
+  members: (orgId) => listMembers(orgId),
 };
 
 /** Why these reads need no permission area. */
@@ -355,6 +387,96 @@ export function createCloudReadDomain(reads: CloudAccountReads): CapabilityDomai
       nudgeCapability,
       offersCapability,
       communityNameCheckCapability,
+      ...orgReadCapabilities(reads),
     ],
   };
+}
+
+/** An organization's id, as its path names it. */
+const OrgInput = z.object({ orgId: z.string().describe('The organization’s id.') });
+
+/**
+ * The organization and seat reads the seat surface shows, as their hand routes answered.
+ *
+ * @param reads - Where they read.
+ */
+function orgReadCapabilities(reads: CloudAccountReads) {
+  /** `cloud.list_orgs`: the organizations this account belongs to. */
+  const listOrgsCapability = defineCapability({
+    id: 'cloud.list_orgs',
+    title: 'List the organizations this account belongs to',
+    description:
+      'The first page the service answers, passed on as it parsed. Any caller past the ' +
+      'sign-in gate may read it. `{ "available": false }` when this computer is not linked or ' +
+      'the service does not serve them.',
+    tier: 'observe',
+    area: null,
+    areaNote: AREA_NOTE,
+    input: z.object({}),
+    output: z.union([Unavailable, z.object({ available: z.literal(true), orgs: z.array(OrgSchema) })]),
+    surfaces: { http: { method: 'get', path: '/api/cloud/orgs' } },
+    invoke: async (): Promise<CloudOrgsResponse> => {
+      try {
+        const orgs = await reads.orgs();
+        return orgs === null ? { available: false } : { available: true, orgs };
+      } catch (err) {
+        return readFailed(err, 'organizations');
+      }
+    },
+  });
+
+  /** `cloud.list_org_seats`: one organization's seats. */
+  const listSeatsCapability = defineCapability({
+    id: 'cloud.list_org_seats',
+    title: 'List one organization’s seats',
+    description:
+      'The first page the service answers, passed on as it parsed. `{ "available": false }` ' +
+      'when this computer is not linked or the service does not serve them.',
+    tier: 'observe',
+    area: null,
+    areaNote: AREA_NOTE,
+    input: OrgInput,
+    output: z.union([
+      Unavailable,
+      z.object({ available: z.literal(true), seats: z.array(SeatSchema) }),
+    ]),
+    surfaces: { http: { method: 'get', path: '/api/cloud/orgs/{orgId}/seats' } },
+    invoke: async (_deps, { orgId }): Promise<CloudSeatsResponse> => {
+      try {
+        const seats = await reads.seats(orgId);
+        return seats === null ? { available: false } : { available: true, seats };
+      } catch (err) {
+        return readFailed(err, 'seats');
+      }
+    },
+  });
+
+  /** `cloud.list_org_members`: who could hold a person seat. */
+  const listMembersCapability = defineCapability({
+    id: 'cloud.list_org_members',
+    title: 'List who could hold a person seat',
+    description:
+      'One organization’s members: the first page the service answers. ' +
+      '`{ "available": false }` when this computer is not linked or the service does not ' +
+      'serve them.',
+    tier: 'observe',
+    area: null,
+    areaNote: AREA_NOTE,
+    input: OrgInput,
+    output: z.union([
+      Unavailable,
+      z.object({ available: z.literal(true), members: z.array(MemberSchema) }),
+    ]),
+    surfaces: { http: { method: 'get', path: '/api/cloud/orgs/{orgId}/members' } },
+    invoke: async (_deps, { orgId }): Promise<CloudMembersResponse> => {
+      try {
+        const members = await reads.members(orgId);
+        return members === null ? { available: false } : { available: true, members };
+      } catch (err) {
+        return readFailed(err, 'members');
+      }
+    },
+  });
+
+  return [listOrgsCapability, listSeatsCapability, listMembersCapability];
 }

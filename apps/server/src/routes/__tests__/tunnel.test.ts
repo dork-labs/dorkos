@@ -77,7 +77,7 @@ vi.mock('../../services/core/auth/install-owner.js', () => ({
 
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer, swappableServer } from '@dorkos/test-utils/listening-server';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withTunnelClose } from '../../http/__tests__/composed-listener.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { env } from '../../env.js';
 import { logger } from '../../lib/logger.js';
@@ -89,7 +89,7 @@ import { canExpose } from '../../services/core/auth/exposure-guard.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
 
 const admission = new MainRequestAdmission();
-const server = listeningServer(composedListener(admission));
+const server = listeningServer(composedListener(admission, withTunnelClose()));
 const callerTarget = swappableServer();
 
 /**

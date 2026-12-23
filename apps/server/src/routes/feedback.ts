@@ -14,11 +14,9 @@
  * switches — pressing Send IS the consent (see the feedback-reporter and
  * `@dorkos/shared/telemetry-events` for the reasoning).
  *
- * `GET /api/feedback/mine` — thin proxy for the "Your reports"
- * tracking view (feedback-pipeline Part 4, decision 260803-205035). Resolves
- * this install's own anonymous `instanceId` and forwards to the site's
- * `GET /api/feedback/mine` via {@link listMyFeedback}, so the client never
- * makes a cross-origin request to dorkos.ai itself.
+ * `GET /api/feedback/mine`, the "Your reports" tracking view's read, is
+ * `feedback.list_mine` on the capability mount
+ * (`services/telemetry/feedback-doors/feedback-list-capability.ts`).
  *
  * @module routes/feedback
  */
@@ -41,7 +39,6 @@ import {
 import {
   sendFeedback,
   resolveFeedbackIdentity,
-  listMyFeedback,
 } from '../services/telemetry/reporters/feedback-reporter.js';
 import { getRecentLogExcerpt } from '../lib/log-excerpt.js';
 import { getSessionTranscriptExcerpt } from '../lib/transcript-excerpt.js';
@@ -50,7 +47,6 @@ import {
   type RoomTranscriptExcerpt,
 } from '../services/rooms/messages/room-transcript-excerpt.js';
 import { resolveDorkHome } from '../lib/dork-home.js';
-import { logger, logError } from '../lib/logger.js';
 import { SERVER_VERSION } from '../lib/version.js';
 import type { RoomViewer } from '../services/core/member-checks/member-gate.js';
 import { resolveCallerViewer } from './room-caller.js';
@@ -266,21 +262,8 @@ router.post('/', async (c) => {
   return c.json(result);
 });
 
-/**
- * GET /api/feedback/mine — this install's own submission history, proxied
- * from the site. `502` on any read failure (unreachable site, non-OK
- * response) so the client's error state has something honest to show; never
- * a client-error status, since nothing about the request itself is invalid.
- */
-router.get('/mine', async (c) => {
-  try {
-    const items = await listMyFeedback({ dorkHome: resolveDorkHome() });
-    return c.json(items);
-  } catch (err) {
-    logger.warn('[Feedback] Failed to read feedback history', logError(err));
-    return problem(c, 'upstream_unavailable', { detail: 'Couldn’t reach the feedback service.' });
-  }
-});
+// GET /api/feedback/mine is `feedback.list_mine` on the capability mount (DOR-4978).
+
 /**
  * GET /api/feedback/room-transcript?roomId= — the room excerpt a report would
  * attach, for the dialog's preview (DOR-2108). It runs the very function a send

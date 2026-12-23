@@ -99,8 +99,28 @@ export interface CapabilityDeps {
  */
 export type CapabilityNetworkMode = 'lowers-power' | 'person-held' | 'handler-rules';
 
-/** A refusal status a capability's HTTP route may document on its own. */
-export type CapabilityHttpErrorStatus = 400 | 403 | 404 | 409 | 412 | 413 | 415 | 500 | 503;
+/**
+ * A refusal status a capability's HTTP route may document on its own. `502` and the rest after
+ * `415` are for a moved hand route's own refusals (`declarations/own-refusals.ts`): an upstream
+ * that failed, a row that is gone or locked, a full disk.
+ */
+export type CapabilityHttpErrorStatus =
+  | 400
+  | 403
+  | 404
+  | 409
+  | 410
+  | 412
+  | 413
+  | 415
+  | 422
+  | 423
+  | 500
+  | 501
+  | 502
+  | 503
+  | 504
+  | 507;
 
 /**
  * A capability declared by a service domain: the single source of truth every

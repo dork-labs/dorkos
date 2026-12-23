@@ -50,7 +50,7 @@ const NOT_FROM_NETWORK =
 
 const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
 
-/** The person's own tunnel: its status, and turning it off. */
+/** The person's own tunnel: its status. */
 function registerTunnelOpenApi(registry: OpenAPIRegistry): void {
   registry.registerPath({
     method: 'get',
@@ -68,26 +68,7 @@ function registerTunnelOpenApi(registry: OpenAPIRegistry): void {
       403: error('The caller presents an agent identity (`person_only`)'),
     },
   });
-  registry.registerPath({
-    method: 'delete',
-    path: '/api/tunnel',
-    tags: ['Access'],
-    summary: 'Turn off your own tunnel',
-    description:
-      'Stops your own tunnel and saves it as off. Any caller the login gate lets in may turn it ' +
-      'off, agents included: turning it off only narrows who can reach this computer. It never ' +
-      'touches DorkOS managed remote access, which has its own close. ' +
-      NOT_FROM_NETWORK,
-    responses: {
-      200: { description: 'The tunnel is off', ...json(z.object({ ok: z.literal(true) })) },
-      401: WRITE_401,
-      403: error('From another device on your network over plain `http` (`not_from_network`)'),
-      500: error(
-        'The tunnel did not stop cleanly, so DorkOS can’t tell whether it is still on ' +
-          '(`internal_error`)'
-      ),
-    },
-  });
+  // `DELETE /api/tunnel` is `tunnel.close_tunnel` on the capability mount (DOR-4978).
 }
 
 /** DorkOS managed remote access: closing it now, and withdrawing it. */

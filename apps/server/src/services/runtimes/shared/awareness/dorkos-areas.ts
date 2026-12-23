@@ -318,6 +318,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'subagents.',
       'projects.',
       'team.',
+      // This install's own reports to the DorkOS team (DOR-4978) ride here too.
+      'feedback.list_mine',
     ],
     areas: [],
     gate: 'read only',
@@ -344,6 +346,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // Closing a terminal (DOR-4978) rides here with no words of its own: it only narrows,
       // and an agent could close one before.
       'terminal.close',
+      // Turning your own tunnel off (DOR-4978) rides here too: it only narrows who can reach
+      // this computer, and an agent could turn it off before.
+      'tunnel.close_tunnel',
       // The person's profile writes and read cursors (DOR-4978) ride here with no words of their
       // own: each refuses every agent.
       'profile.',

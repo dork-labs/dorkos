@@ -145,6 +145,8 @@ import { shapeListDomain } from '../../shapes/shape-list-capability.js';
 import { sessionRelayDomain } from '../session-relay-doors/session-relay-capabilities.js';
 import { createLanAccessReadDomain } from '../lan-access/lan-access-capabilities.js';
 import { createRemoteAccessReadDomain } from '../remote/reads/remote-access-report-capability.js';
+import { tunnelCloseDomain } from '../remote/tunnel-close-capability.js';
+import { feedbackListDomain } from '../../telemetry/feedback-doors/feedback-list-capability.js';
 
 /**
  * The chat family with a person's "Stop all background work" beside
@@ -397,12 +399,15 @@ export function composeDorkOsCapabilityRegistry(
   // A person stops a chat or a task, reads its queue, a window's reads and report (starting until
   // the session routes wire them), where a chat out of usage could continue, the DorkOS account's
   // reads and doors, and DorkBot's welcome, on every server as the hand routes were (DOR-4978).
+  // Turning your own tunnel off and the "Your reports" list too.
   domains.push(
     turnControlDomain,
     chatWindowDomain,
     cloudReadDomain,
     cloudAccountDomain,
-    onboardingDomain
+    onboardingDomain,
+    tunnelCloseDomain,
+    feedbackListDomain
   );
   if (deps.continueOptionsDeps) domains.push(continueOptionsDomain);
   // Unconditional too: the folder picker, the diff review, the workspace reads, the file browser
@@ -556,6 +561,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     cloudReadDomain,
     cloudAccountDomain,
     onboardingDomain,
+    tunnelCloseDomain,
+    feedbackListDomain,
     spendingDomain,
     connectionAccessDomain,
     providerKeyDomain,

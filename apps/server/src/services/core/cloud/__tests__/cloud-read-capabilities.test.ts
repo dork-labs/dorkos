@@ -40,6 +40,9 @@ const reads: CloudAccountReads = {
     return world.linked ? world.offers : null;
   },
   nameCheck: async (name) => (asked.push('name-check'), { ...nameFreeFixture, name }),
+  orgs: async () => (asked.push('orgs'), null),
+  seats: async () => (asked.push('seats'), null),
+  members: async () => (asked.push('members'), null),
 };
 
 const server = listeningServer(honoGroupListener([capabilityGroup(createCloudReadDomain(reads))]));
@@ -61,7 +64,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('the account reads', () => {
   it('answer an agent, as the hand routes did', async () => {
-    for (const path of ['/status', '/plan', '/usage', '/nudge', '/offers']) {
+    for (const path of ['/status', '/plan', '/usage', '/nudge', '/offers', '/orgs', '/orgs/o1/seats']) {
       const res = await request(server)
         .get(`/api/cloud${path}`)
         .set('x-dorkos-agent', 'agent-token-abc');

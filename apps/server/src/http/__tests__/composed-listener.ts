@@ -29,6 +29,7 @@ import { wireCallerLookups } from '../../services/canvas/doc-channel/__tests__/d
 import type { Db } from '@dorkos/db';
 import type { DebugDeps } from '../../routes/debug.js';
 import { computerReadsDomains } from '../../services/core/runtime-doors/computer-read-capabilities.js';
+import { tunnelCloseDomain } from '../../services/core/remote/tunnel-close-capability.js';
 import { COMPUTER_READS_PORTS, wireComputerReaders } from './computer-reads-registry.js';
 // The composed app launches turns, which read agent facts through the port; wired as boot does.
 import '../../services/core/agent-identity/__tests__/wire-test-facts.js';
@@ -151,4 +152,15 @@ export function withCanvasDocReads(
     }
   );
   return deps;
+}
+
+/**
+ * Route-group deps with a registry holding turning your own tunnel off
+ * (`DELETE /api/tunnel`, `tunnel.close_tunnel`), which the capability mount serves (DOR-4978).
+ *
+ * @param deps - The rest of what the route groups read.
+ * @returns The deps, with `capabilities` set.
+ */
+export function withTunnelClose(deps: HonoApiDeps = {}): HonoApiDeps {
+  return { ...deps, capabilities: composeRegistry([tunnelCloseDomain], { logger: noopLogger }) };
 }

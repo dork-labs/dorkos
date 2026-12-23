@@ -37,18 +37,13 @@
  * @module routes/cloud
  */
 import type { MiddlewareHandler } from 'hono';
-import { Hono, type Context } from 'hono';
+import { Hono } from 'hono';
 import { z } from 'zod';
 import { runtimeDisplayName, type RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
-import type {
-  CloudMembersResponse,
-  CloudOrgsResponse,
-  CloudSeatActionResponse,
-  CloudSeatsResponse,
-} from '@dorkos/shared/cloud-schemas';
+import type { CloudSeatActionResponse } from '@dorkos/shared/cloud-schemas';
 import { getCloudLinkManager } from '../services/core/auth/cloud-link.js';
-import { listMembers, listOrgs, listSeats, releaseSeat } from '../services/core/cloud/plan.js';
-import { isCloudLinked, problemOf } from '../services/core/cloud/v1-client.js';
+import { releaseSeat } from '../services/core/cloud/plan.js';
+import { isCloudLinked } from '../services/core/cloud/v1-client.js';
 import {
   creditsIsDefaultFor,
   dismissCreditsNotice,
@@ -199,67 +194,9 @@ router.post('/account-link/checks', async (c) => {
   return c.json(await getCloudLinkManager().checkLink());
 });
 
-/**
- * Turn an unexpected `/v1` failure into a 502 without ever echoing a body.
- *
- * "Unexpected" excludes the two conditions the readers already fold into
- * `available: false` — unlinked, and route absent — so reaching here really does
- * mean the service is unwell.
- *
- * @param c - The request's context.
- * @param error - The value the read rejected with.
- * @param what - What was being read, for the log line.
- */
-function cloudReadFailed(c: Context<ApiEnv>, error: unknown, what: string) {
-  const cause = problemOf(error);
-  logger.warn(`[Cloud] Could not read ${what}`, {
-    ...logError(error),
-    code: cause?.code,
-    status: cause?.status,
-  });
-  return problem(c, 'upstream_unavailable', {
-    detail: 'Couldn’t reach your DorkOS account. Try again shortly.',
-  });
-}
-
 // GET /api/cloud/plan, /usage and /nudge are `cloud.plan`, `cloud.usage` and
-// `cloud.nudge` on the capability mount (DOR-4978).
-
-/** GET /api/cloud/orgs — the organizations this account belongs to. */
-router.get('/orgs', async (c) => {
-  try {
-    const orgs = await listOrgs();
-    const body: CloudOrgsResponse =
-      orgs === null ? { available: false } : { available: true, orgs };
-    return c.json(body);
-  } catch (err) {
-    return cloudReadFailed(c, err, 'organizations');
-  }
-});
-
-/** GET /api/cloud/orgs/:orgId/seats — one organization's seats. */
-router.get('/orgs/:orgId/seats', async (c) => {
-  try {
-    const seats = await listSeats(c.req.param('orgId'));
-    const body: CloudSeatsResponse =
-      seats === null ? { available: false } : { available: true, seats };
-    return c.json(body);
-  } catch (err) {
-    return cloudReadFailed(c, err, 'seats');
-  }
-});
-
-/** GET /api/cloud/orgs/:orgId/members — who could hold a person seat. */
-router.get('/orgs/:orgId/members', async (c) => {
-  try {
-    const members = await listMembers(c.req.param('orgId'));
-    const body: CloudMembersResponse =
-      members === null ? { available: false } : { available: true, members };
-    return c.json(body);
-  } catch (err) {
-    return cloudReadFailed(c, err, 'members');
-  }
-});
+// `cloud.nudge` on the capability mount (DOR-4978), and so are /orgs, /orgs/:orgId/seats
+// and /orgs/:orgId/members (`cloud.list_orgs`, `cloud.list_org_seats`, `cloud.list_org_members`).
 
 // POST /api/cloud/seats/:seatId/assign is `cloud.assign_seat` on the capability mount (DOR-4978).
 

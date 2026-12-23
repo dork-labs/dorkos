@@ -12,12 +12,7 @@
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
-import {
-  CommunityMoveReportSchema,
-  MemberSchema,
-  OrgSchema,
-  SeatSchema,
-} from '@dork-labs/cloud-api';
+import { CommunityMoveReportSchema } from '@dork-labs/cloud-api';
 import { INTERNAL_ERROR_RESPONSE, problemResponse } from '../problem-openapi.js';
 import type * as account from '../../cloud/cloud-account-schemas.js';
 
@@ -187,67 +182,11 @@ const CreditsStatusSchema = z.object({
     .describe('How far a link has got towards running the DorkOS runtime on credits.'),
 });
 
-const orgParams = z.object({ orgId: z.string().describe('The organization’s id.') });
 const moveParams = z.object({ moveId: z.string().describe('The move’s id.') });
 
-/** Organizations, seats and members (`routes/cloud.ts`). */
+/** Handing a seat back (`routes/cloud.ts`). */
 function registerSeatsOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'get',
-    path: '/api/cloud/orgs',
-    operationId: 'cloud.list_orgs',
-    tags: TAGS,
-    summary: 'List the organizations this account belongs to',
-    description:
-      'The first page the service answers, passed on as it parsed. Any caller past the ' +
-      'sign-in gate may read it.',
-    responses: {
-      200: json(
-        z.union([Unavailable, z.object({ available: z.literal(true), orgs: z.array(OrgSchema) })]),
-        'The organizations, or `available: false` when this computer is not linked or the ' +
-          'service does not serve them'
-      ),
-      ...UNREACHABLE_502,
-    },
-  });
-  registry.registerPath({
-    method: 'get',
-    path: '/api/cloud/orgs/{orgId}/seats',
-    operationId: 'cloud.list_org_seats',
-    tags: TAGS,
-    summary: 'List one organization’s seats',
-    description: 'The first page the service answers, passed on as it parsed.',
-    request: { params: orgParams },
-    responses: {
-      200: json(
-        z.union([
-          Unavailable,
-          z.object({ available: z.literal(true), seats: z.array(SeatSchema) }),
-        ]),
-        'The seats, or `available: false`'
-      ),
-      ...UNREACHABLE_502,
-    },
-  });
-  registry.registerPath({
-    method: 'get',
-    path: '/api/cloud/orgs/{orgId}/members',
-    operationId: 'cloud.list_org_members',
-    tags: TAGS,
-    summary: 'List who could hold a person seat',
-    description: 'One organization’s members: the first page the service answers.',
-    request: { params: orgParams },
-    responses: {
-      200: json(
-        z.union([
-          Unavailable,
-          z.object({ available: z.literal(true), members: z.array(MemberSchema) }),
-        ]),
-        'The members, or `available: false`'
-      ),
-      ...UNREACHABLE_502,
-    },
-  });
+  // The organization, seat and member reads are `cloud.list_org*` on the mount (DOR-4978).
   registry.registerPath({
     method: 'delete',
     path: '/api/cloud/seats/{seatId}/assignment',

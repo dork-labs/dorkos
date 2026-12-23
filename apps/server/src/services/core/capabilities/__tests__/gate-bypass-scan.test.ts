@@ -141,7 +141,9 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'routes/config.ts':
         'writeDefaultAgent, behind `config.set_default_agent` on PUT /agents/defaultAgent (DOR-4978) — a name, not a posture, and the operator-only paths on this router go through the guarded step instead (logConfigWrite: "the default-agent route")',
       'routes/tunnel.ts':
-        'start/stop — `tunnel.*` IS operator-only, so start runs the cookie bar then the agent bar before reaching here; stop runs neither on purpose, because stopping only narrows exposure (DOR-1738)',
+        'start — `tunnel.*` IS operator-only, so start runs the cookie bar then the agent bar before reaching here',
+      'services/core/remote/tunnel-close-capability.ts':
+        'stop, `tunnel.close_tunnel` on DELETE /api/tunnel (moved from routes/tunnel.ts, DOR-4978) — writes only `tunnel.enabled: false` and runs no bar on purpose, because stopping only narrows exposure (DOR-1738); the central network list refuses it from another device (logConfigWrite: "the tunnel route")',
       'routes/remote-access.ts':
         '`POST /api/remote-access/mode` with `off` writes `tunnel.enabled: false`, exactly as `DELETE /api/tunnel` does, and only after the cookie, trusted-caller and local-caller bars; it only ever narrows (logConfigWrite: "turning remote access off")',
       'services/core/lan-access/index.ts':

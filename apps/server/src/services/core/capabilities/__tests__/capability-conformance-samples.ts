@@ -290,6 +290,7 @@ export function conformanceSampleInputs(
     'workspaces.pin': { id: 'conformance-workspace', pinned: true },
     'marketplace.review_held_back': { name: 'nonexistent-conformance-pkg' },
     'marketplace.check_files': { name: 'nonexistent-conformance-pkg' },
+    'marketplace.create_source_refresh': { name: 'conformance-sample' },
     // Outside a beat, so the handler answers its own `NOT_A_BEAT` refusal.
     'heartbeat.end_beat': { summary: 'A conformance beat.' },
     // A valid answer; the person-only door refuses the anonymous call before it runs.
@@ -302,6 +303,8 @@ export function conformanceSampleInputs(
     'cloud.take_community_claim_link': { communityId: 'conformance-space' },
     'cloud.keep_community': { communityId: 'conformance-space', expectedHeldCommunityIds: [] },
     'cloud.restore_community': { communityId: 'conformance-space' },
+    'cloud.list_org_seats': { orgId: 'conformance-sample' },
+    'cloud.list_org_members': { orgId: 'conformance-sample' },
     // The runtime setup reads, each with its required field; the person-only door refuses
     // the anonymous call before it runs.
     'runtimes.account_usage': { runtime: 'claude-code' },

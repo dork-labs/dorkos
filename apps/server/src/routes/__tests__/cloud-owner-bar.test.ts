@@ -289,9 +289,6 @@ describe('the DorkOS account owner bar', () => {
     it.each([
       // The account's plain reads are capabilities now: `cloud-read-capabilities.test.ts`.
       '/account-link',
-      '/orgs',
-      '/orgs/org_1/seats',
-      '/orgs/org_1/members',
       '/credits',
       '/communities',
       '/communities/sign-in-hosts',
@@ -306,7 +303,6 @@ describe('the DorkOS account owner bar', () => {
     it('answers a signed-in person who does not own this install', async () => {
       posture.authEnabled = true;
       signedInUser = { userId: 'user_member', credential: 'cookie' };
-      await request(server).get('/api/cloud/orgs').expect(200);
       await request(server).get('/api/cloud/credits').expect(200);
       await request(server).get('/api/cloud/account-link').expect(200);
     });

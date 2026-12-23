@@ -41,6 +41,7 @@ import { assertPackageName } from '../lib/package-paths.js';
 import { marketplaceFailure, marketplaceRefusal } from './marketplace-refusals.js';
 import { skipSecurityUpdate } from '../update-notices/update-notices.js';
 import { marketplaceRevertUpdateCapability } from './marketplace-revert-capability.js';
+import { marketplaceSourceRefreshCapability } from './marketplace-source-refresh-capability.js';
 
 /**
  * The marketplace's services, or a throw when the marketplace did not start.
@@ -309,5 +310,7 @@ export const marketplaceDoorsDomain: CapabilityDomain = {
     marketplaceCheckFilesCapability,
     marketplaceSkipSecurityUpdateCapability,
     marketplaceRevertUpdateCapability,
+    // "Check now" on one source (DOR-4978).
+    marketplaceSourceRefreshCapability,
   ],
 };

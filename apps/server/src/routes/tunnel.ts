@@ -1,6 +1,6 @@
 /**
- * Tunnel route — open (`PUT /api/tunnel`) and close (`DELETE /api/tunnel`)
- * the ngrok tunnel, and read its status. Live changes come on
+ * Tunnel route — open (`PUT /api/tunnel`) the ngrok tunnel, and read its
+ * status. Closing it is `tunnel.close_tunnel` on the capability mount. Live changes come on
  * `GET /api/events` as `tunnel_status`.
  *
  * @module routes/tunnel
@@ -174,38 +174,7 @@ router.put('/', async (c) => {
   });
 });
 
-// DELETE /api/tunnel — close it.
-router.delete('/', async (c) => {
-  // DOR-574 revisited: an earlier version of the close gated itself behind
-  // `canExpose()`, mirroring the open. Adversarial review rejected that —
-  // `canExpose()` answers "is login configured for exposure", not "is this
-  // caller authorized", so it gates nothing a real attacker cannot already
-  // walk past (when it is false, login is off and the whole API is open
-  // anyway). Worse, it actively strands a running tunnel: start it while
-  // exposable, disable login afterward, and the close would 409 forever — the
-  // response tells the operator to CREATE a login in order to turn something
-  // OFF, and a default install with a stale `tunnel.enabled: true` from a
-  // prior session could never self-heal. Stopping a tunnel only ever narrows
-  // exposure, so it must always succeed regardless of the login posture.
-  //
-  // It stops the person's OWN tunnel only. DorkOS managed remote access has its
-  // own close (DOR-2086), and never both are open at once, so this route never
-  // needs to reach managed access to keep that true.
-  try {
-    await tunnelManager.stopOwnTunnel();
-
-    // Persist disabled state
-    const tunnelConfig = configManager.get('tunnel');
-    configManager.set('tunnel', { ...tunnelConfig, enabled: false });
-    logConfigWrite('the tunnel route', 'tunnel', tunnelConfig, configManager.get('tunnel'));
-
-    return c.json({ ok: true });
-  } catch (err) {
-    logger.error('[Tunnel] Failed to stop', logError(err));
-    return problem(c, 'internal_error', {
-      detail: 'Couldn’t close your link. DorkOS can’t tell if it’s still on.',
-    });
-  }
-});
+// DELETE /api/tunnel is `tunnel.close_tunnel` on the capability mount
+// (`services/core/remote/tunnel-close-capability.ts`, DOR-4978).
 
 export default router;

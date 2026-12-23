@@ -3,9 +3,15 @@ import tunnelRouter from '../tunnel.js';
 import { tunnelManager } from '../../services/core/tunnel-manager.js';
 import { configManager } from '../../services/core/config-manager.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { tunnelCloseDomain } from '../../services/core/remote/tunnel-close-capability.js';
 
 describe('tunnel confirmation', () => {
-  const owner = frontDoorStepUpHarness(() => [{ path: '/api/tunnel', routes: tunnelRouter }]);
+  // Stopping it is `tunnel.close_tunnel` on the capability mount (DOR-4978).
+  const owner = frontDoorStepUpHarness(() => [
+    capabilityGroup(tunnelCloseDomain),
+    { path: '/api/tunnel', routes: tunnelRouter },
+  ]);
   beforeEach(() => {
     configManager.set('tunnel', {
       ...configManager.get('tunnel'),

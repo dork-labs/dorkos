@@ -66,9 +66,10 @@ export interface MarketplaceMcpDeps {
   /**
    * The server's one update flow, shared with the HTTP routes so both surfaces
    * share its check memos and its server-wide cap on concurrent checks. Used by
-   * `marketplace_update` and by `marketplace_list_installed` with `checkUpdates`.
+   * `marketplace_update` and by `marketplace_list_installed` with `checkUpdates`, and its memos
+   * cleared by "Check now" on a source (`marketplace.create_source_refresh`).
    */
-  updateFlow: Pick<UpdateFlow, 'planInstallations' | 'applyPlan'>;
+  updateFlow: Pick<UpdateFlow, 'planInstallations' | 'applyPlan' | 'clearMemos'>;
   /** Confirmation provider that gates mutation tools. */
   confirmationProvider: ConfirmationProvider;
   /**

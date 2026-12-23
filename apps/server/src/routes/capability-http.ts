@@ -72,8 +72,8 @@ export const HAND_SERVED_CAPABILITIES: Readonly<Record<string, string>> = Object
 const CONNECTOR_GATE_FOLDED_IN =
   'The capability declares the connector-store precheck, which answers the same 503 first.';
 
-/** Why a canvas document's reads may skip the document group's catch-all. */
-const CANVAS_DOCS_CATCH_ALL =
+/** Why a read may skip its group's catch-all (the canvas documents, the feedback list). */
+const GROUP_CATCH_ALL_ONLY =
   'The catch-all answers only a path no route serves; the body limit is a chain rule, run first.';
 
 /** Why the task reads may skip the task step-up middleware. */
@@ -233,8 +233,11 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'GET /api/canvas/docs/:id/routes',
       'GET /api/canvas/docs/:id/work',
       'GET /api/canvas/docs/:id/file-saves',
-    ].map((door) => [`${door} skips ALL /api/canvas/docs/*`, CANVAS_DOCS_CATCH_ALL])
+    ].map((door) => [`${door} skips ALL /api/canvas/docs/*`, GROUP_CATCH_ALL_ONLY])
   ),
+  // The "Your reports" list (DOR-4978): the feedback group's catch-all answers only a path no
+  // route serves, and its 2 MB body limit is the chain's own rule, which runs before the mount.
+  'GET /api/feedback/mine skips ALL /api/feedback/*': GROUP_CATCH_ALL_ONLY,
 });
 
 /**

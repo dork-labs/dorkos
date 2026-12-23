@@ -42024,454 +42024,6 @@
         "x-stability": "preview"
       }
     },
-    "/api/cloud/orgs": {
-      "get": {
-        "operationId": "cloud.list_orgs",
-        "tags": [
-          "Cloud"
-        ],
-        "summary": "List the organizations this account belongs to",
-        "description": "**Preview.** This operation may change in any release.\n\nThe first page the service answers, passed on as it parsed. Any caller past the sign-in gate may read it.",
-        "responses": {
-          "200": {
-            "description": "The organizations, or `available: false` when this computer is not linked or the service does not serve them",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "available": {
-                          "type": "boolean",
-                          "enum": [
-                            false
-                          ]
-                        }
-                      },
-                      "required": [
-                        "available"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "available": {
-                          "type": "boolean",
-                          "enum": [
-                            true
-                          ]
-                        },
-                        "orgs": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string",
-                                "minLength": 1,
-                                "description": "An opaque server-issued identifier. Clients never parse or enumerate it."
-                              },
-                              "slug": {
-                                "type": "string",
-                                "description": "The short name that appears in a canonical address."
-                              },
-                              "name": {
-                                "type": "string"
-                              },
-                              "kind": {
-                                "type": "string",
-                                "enum": [
-                                  "personal",
-                                  "org"
-                                ],
-                                "description": "Whether an organization is one person`s own or a shared one."
-                              },
-                              "createdAt": {
-                                "type": "string",
-                                "format": "date-time",
-                                "description": "An ISO-8601 instant with an explicit UTC offset."
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "slug",
-                              "name",
-                              "kind",
-                              "createdAt"
-                            ],
-                            "description": "An organization: the unit seats, addresses and billing hang off."
-                          }
-                        }
-                      },
-                      "required": [
-                        "available",
-                        "orgs"
-                      ]
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`upstream_unavailable`: the DorkOS account could not be reached, or answered with an error. Nothing from its answer is passed on",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "preview"
-      }
-    },
-    "/api/cloud/orgs/{orgId}/seats": {
-      "get": {
-        "operationId": "cloud.list_org_seats",
-        "tags": [
-          "Cloud"
-        ],
-        "summary": "List one organization’s seats",
-        "description": "**Preview.** This operation may change in any release.\n\nThe first page the service answers, passed on as it parsed.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The organization’s id."
-            },
-            "required": true,
-            "description": "The organization’s id.",
-            "name": "orgId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The seats, or `available: false`",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "available": {
-                          "type": "boolean",
-                          "enum": [
-                            false
-                          ]
-                        }
-                      },
-                      "required": [
-                        "available"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "available": {
-                          "type": "boolean",
-                          "enum": [
-                            true
-                          ]
-                        },
-                        "seats": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string",
-                                "minLength": 1,
-                                "description": "An opaque server-issued identifier. Clients never parse or enumerate it."
-                              },
-                              "orgId": {
-                                "type": "string",
-                                "minLength": 1,
-                                "description": "An opaque server-issued identifier. Clients never parse or enumerate it."
-                              },
-                              "kind": {
-                                "type": "string",
-                                "enum": [
-                                  "person",
-                                  "agent"
-                                ],
-                                "description": "Whether a seat holds a person or an agent."
-                              },
-                              "status": {
-                                "type": "string",
-                                "enum": [
-                                  "unassigned",
-                                  "assigned",
-                                  "suspended",
-                                  "released"
-                                ],
-                                "description": "Where a seat is in its lifecycle."
-                              },
-                              "subject": {
-                                "type": [
-                                  "object",
-                                  "null"
-                                ],
-                                "properties": {
-                                  "kind": {
-                                    "type": "string",
-                                    "enum": [
-                                      "user",
-                                      "agent"
-                                    ]
-                                  },
-                                  "id": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "description": "An opaque server-issued identifier. Clients never parse or enumerate it."
-                                  }
-                                },
-                                "required": [
-                                  "kind",
-                                  "id"
-                                ],
-                                "description": "Who or what currently occupies the seat, or null when nobody does."
-                              },
-                              "address": {
-                                "type": [
-                                  "object",
-                                  "null"
-                                ],
-                                "properties": {
-                                  "id": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "description": "An opaque server-issued identifier. Clients never parse or enumerate it."
-                                  },
-                                  "orgId": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "description": "An opaque server-issued identifier. Clients never parse or enumerate it."
-                                  },
-                                  "seatId": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "description": "An opaque server-issued identifier. Clients never parse or enumerate it."
-                                  },
-                                  "handle": {
-                                    "type": "string",
-                                    "description": "The local part of the address, unique within the organization."
-                                  },
-                                  "canonical": {
-                                    "type": "string",
-                                    "description": "The full `dork:<org-slug>/<handle>` form."
-                                  },
-                                  "status": {
-                                    "type": "string",
-                                    "enum": [
-                                      "active",
-                                      "retired"
-                                    ],
-                                    "description": "Whether an address is live or has been retired."
-                                  },
-                                  "issuedAt": {
-                                    "type": "string",
-                                    "format": "date-time",
-                                    "description": "An ISO-8601 instant with an explicit UTC offset."
-                                  },
-                                  "retiredAt": {
-                                    "type": "string",
-                                    "format": "date-time",
-                                    "description": "An ISO-8601 instant with an explicit UTC offset."
-                                  }
-                                },
-                                "required": [
-                                  "id",
-                                  "orgId",
-                                  "seatId",
-                                  "handle",
-                                  "canonical",
-                                  "status",
-                                  "issuedAt"
-                                ],
-                                "description": "A routable address issued to a seat."
-                              },
-                              "createdAt": {
-                                "type": "string",
-                                "format": "date-time",
-                                "description": "An ISO-8601 instant with an explicit UTC offset."
-                              },
-                              "assignedAt": {
-                                "type": "string",
-                                "format": "date-time",
-                                "description": "An ISO-8601 instant with an explicit UTC offset."
-                              },
-                              "releasedAt": {
-                                "type": "string",
-                                "format": "date-time",
-                                "description": "An ISO-8601 instant with an explicit UTC offset."
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "orgId",
-                              "kind",
-                              "status",
-                              "subject",
-                              "address",
-                              "createdAt"
-                            ],
-                            "description": "One seat in an organization."
-                          }
-                        }
-                      },
-                      "required": [
-                        "available",
-                        "seats"
-                      ]
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`upstream_unavailable`: the DorkOS account could not be reached, or answered with an error. Nothing from its answer is passed on",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "preview"
-      }
-    },
-    "/api/cloud/orgs/{orgId}/members": {
-      "get": {
-        "operationId": "cloud.list_org_members",
-        "tags": [
-          "Cloud"
-        ],
-        "summary": "List who could hold a person seat",
-        "description": "**Preview.** This operation may change in any release.\n\nOne organization’s members: the first page the service answers.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The organization’s id."
-            },
-            "required": true,
-            "description": "The organization’s id.",
-            "name": "orgId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The members, or `available: false`",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "available": {
-                          "type": "boolean",
-                          "enum": [
-                            false
-                          ]
-                        }
-                      },
-                      "required": [
-                        "available"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "available": {
-                          "type": "boolean",
-                          "enum": [
-                            true
-                          ]
-                        },
-                        "members": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string",
-                                "minLength": 1,
-                                "description": "An opaque server-issued identifier. Clients never parse or enumerate it."
-                              },
-                              "orgId": {
-                                "type": "string",
-                                "minLength": 1,
-                                "description": "An opaque server-issued identifier. Clients never parse or enumerate it."
-                              },
-                              "userId": {
-                                "type": "string",
-                                "minLength": 1,
-                                "description": "An opaque server-issued identifier. Clients never parse or enumerate it."
-                              },
-                              "role": {
-                                "type": "string",
-                                "enum": [
-                                  "owner",
-                                  "admin",
-                                  "member"
-                                ],
-                                "description": "What a member may do in an organization."
-                              },
-                              "displayName": {
-                                "type": "string",
-                                "description": "The name to show for this person, taken from their account profile. Never their email address, and absent when they have set no name."
-                              },
-                              "createdAt": {
-                                "type": "string",
-                                "format": "date-time",
-                                "description": "An ISO-8601 instant with an explicit UTC offset."
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "orgId",
-                              "userId",
-                              "role",
-                              "createdAt"
-                            ],
-                            "description": "One person`s membership of one organization."
-                          }
-                        }
-                      },
-                      "required": [
-                        "available",
-                        "members"
-                      ]
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`upstream_unavailable`: the DorkOS account could not be reached, or answered with an error. Nothing from its answer is passed on",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "preview"
-      }
-    },
     "/api/cloud/seats/{seatId}/assignment": {
       "delete": {
         "operationId": "cloud.release_seat",
@@ -51723,136 +51275,6 @@
           }
         },
         "x-stability": "preview"
-      }
-    },
-    "/api/marketplace/sources/refreshes": {
-      "post": {
-        "operationId": "marketplace.create_source_refresh",
-        "tags": [
-          "Marketplace"
-        ],
-        "summary": "Force refetch of a source marketplace.json",
-        "description": "Checks the source now. The name rides in the body, so a name saved by an older DorkOS that holds a `/` needs no special spelling. When the source cannot be reached but a copy is cached, answers 200 with that copy, `stale: true`, the `reason`, and `fetchedAt` set to when the copy was fetched. With nothing cached, answers 502.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "The source name"
-                  }
-                },
-                "required": [
-                  "name"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The listing, fetched now or (when `stale`) the last cached copy",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "marketplace": {
-                      "type": "object",
-                      "properties": {
-                        "name": {
-                          "type": "string"
-                        },
-                        "plugins": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "name": {
-                                "type": "string"
-                              },
-                              "source": {
-                                "type": "string"
-                              },
-                              "description": {
-                                "type": "string"
-                              },
-                              "version": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "name",
-                              "source"
-                            ],
-                            "additionalProperties": {}
-                          }
-                        }
-                      },
-                      "required": [
-                        "name",
-                        "plugins"
-                      ],
-                      "additionalProperties": {}
-                    },
-                    "fetchedAt": {
-                      "type": "string",
-                      "description": "When this copy of the listing was fetched"
-                    },
-                    "stale": {
-                      "type": "boolean",
-                      "description": "True when the source could not be reached"
-                    },
-                    "reason": {
-                      "type": "string",
-                      "description": "Why the source could not be reached; present only when `stale`"
-                    }
-                  },
-                  "required": [
-                    "marketplace",
-                    "fetchedAt",
-                    "stale"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: the body does not name one source",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: source not found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`upstream_unavailable`: the source could not be fetched and nothing is cached",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "stable"
       }
     },
     "/api/marketplace/packages/{name}": {
@@ -93539,6 +92961,206 @@
           },
           "502": {
             "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/marketplace/sources/refreshes": {
+      "post": {
+        "operationId": "marketplace.create_source_refresh",
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Check a package source now",
+        "description": "**Preview.** This operation may change in any release.\n\nChecks the source now. The name rides in the body, so a name saved by an older DorkOS that holds a `/` needs no special spelling. When the source cannot be reached but a copy is cached, answers 200 with that copy, `stale: true`, the `reason`, and `fetchedAt` set to when the copy was fetched. With nothing cached, answers 502.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The source name"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Check a package source now result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "marketplace": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "plugins": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "source": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "version": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "source"
+                            ],
+                            "additionalProperties": {}
+                          }
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "plugins"
+                      ],
+                      "additionalProperties": {}
+                    },
+                    "fetchedAt": {
+                      "type": "string",
+                      "description": "When this copy of the listing was fetched"
+                    },
+                    "stale": {
+                      "type": "boolean",
+                      "description": "True when the source could not be reached"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "description": "Why the source could not be reached; present only when `stale`"
+                    }
+                  },
+                  "required": [
+                    "marketplace",
+                    "fetchedAt",
+                    "stale"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no package source has that name.\n\nSays:\n\n- `not_found` (`MARKETPLACE_SOURCE_NOT_FOUND`): “There is no package source by that name.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`upstream_unavailable`: the source could not be fetched and nothing is cached.\n\nSays:\n\n- `upstream_unavailable` (`MARKETPLACE_SOURCE_UNREACHABLE`): “Couldn't fetch that source's listing, and none is saved. Try again.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -136554,6 +136176,724 @@
         "x-stability": "preview"
       }
     },
+    "/api/cloud/orgs": {
+      "get": {
+        "operationId": "cloud.list_orgs",
+        "tags": [
+          "Cloud"
+        ],
+        "summary": "List the organizations this account belongs to",
+        "description": "**Preview.** This operation may change in any release.\n\nThe first page the service answers, passed on as it parsed. Any caller past the sign-in gate may read it. `{ \"available\": false }` when this computer is not linked or the service does not serve them.",
+        "responses": {
+          "200": {
+            "description": "List the organizations this account belongs to result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean",
+                          "enum": [
+                            false
+                          ]
+                        }
+                      },
+                      "required": [
+                        "available"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "orgs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "An opaque server-issued identifier. Clients never parse or enumerate it."
+                              },
+                              "slug": {
+                                "type": "string",
+                                "description": "The short name that appears in a canonical address."
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "personal",
+                                  "org"
+                                ],
+                                "description": "Whether an organization is one person`s own or a shared one."
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "An ISO-8601 instant with an explicit UTC offset."
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "slug",
+                              "name",
+                              "kind",
+                              "createdAt"
+                            ],
+                            "description": "An organization: the unit seats, addresses and billing hang off."
+                          }
+                        }
+                      },
+                      "required": [
+                        "available",
+                        "orgs"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/cloud/orgs/{orgId}/seats": {
+      "get": {
+        "operationId": "cloud.list_org_seats",
+        "tags": [
+          "Cloud"
+        ],
+        "summary": "List one organization’s seats",
+        "description": "**Preview.** This operation may change in any release.\n\nThe first page the service answers, passed on as it parsed. `{ \"available\": false }` when this computer is not linked or the service does not serve them.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The organization’s id."
+            },
+            "required": true,
+            "description": "The organization’s id.",
+            "name": "orgId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List one organization’s seats result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean",
+                          "enum": [
+                            false
+                          ]
+                        }
+                      },
+                      "required": [
+                        "available"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "seats": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "An opaque server-issued identifier. Clients never parse or enumerate it."
+                              },
+                              "orgId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "An opaque server-issued identifier. Clients never parse or enumerate it."
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "person",
+                                  "agent"
+                                ],
+                                "description": "Whether a seat holds a person or an agent."
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "unassigned",
+                                  "assigned",
+                                  "suspended",
+                                  "released"
+                                ],
+                                "description": "Where a seat is in its lifecycle."
+                              },
+                              "subject": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "user",
+                                      "agent"
+                                    ]
+                                  },
+                                  "id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "An opaque server-issued identifier. Clients never parse or enumerate it."
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "id"
+                                ],
+                                "description": "Who or what currently occupies the seat, or null when nobody does."
+                              },
+                              "address": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "An opaque server-issued identifier. Clients never parse or enumerate it."
+                                  },
+                                  "orgId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "An opaque server-issued identifier. Clients never parse or enumerate it."
+                                  },
+                                  "seatId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "An opaque server-issued identifier. Clients never parse or enumerate it."
+                                  },
+                                  "handle": {
+                                    "type": "string",
+                                    "description": "The local part of the address, unique within the organization."
+                                  },
+                                  "canonical": {
+                                    "type": "string",
+                                    "description": "The full `dork:<org-slug>/<handle>` form."
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "active",
+                                      "retired"
+                                    ],
+                                    "description": "Whether an address is live or has been retired."
+                                  },
+                                  "issuedAt": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "description": "An ISO-8601 instant with an explicit UTC offset."
+                                  },
+                                  "retiredAt": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "description": "An ISO-8601 instant with an explicit UTC offset."
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "orgId",
+                                  "seatId",
+                                  "handle",
+                                  "canonical",
+                                  "status",
+                                  "issuedAt"
+                                ],
+                                "description": "A routable address issued to a seat."
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "An ISO-8601 instant with an explicit UTC offset."
+                              },
+                              "assignedAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "An ISO-8601 instant with an explicit UTC offset."
+                              },
+                              "releasedAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "An ISO-8601 instant with an explicit UTC offset."
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "orgId",
+                              "kind",
+                              "status",
+                              "subject",
+                              "address",
+                              "createdAt"
+                            ],
+                            "description": "One seat in an organization."
+                          }
+                        }
+                      },
+                      "required": [
+                        "available",
+                        "seats"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/cloud/orgs/{orgId}/members": {
+      "get": {
+        "operationId": "cloud.list_org_members",
+        "tags": [
+          "Cloud"
+        ],
+        "summary": "List who could hold a person seat",
+        "description": "**Preview.** This operation may change in any release.\n\nOne organization’s members: the first page the service answers. `{ \"available\": false }` when this computer is not linked or the service does not serve them.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The organization’s id."
+            },
+            "required": true,
+            "description": "The organization’s id.",
+            "name": "orgId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List who could hold a person seat result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean",
+                          "enum": [
+                            false
+                          ]
+                        }
+                      },
+                      "required": [
+                        "available"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "members": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "An opaque server-issued identifier. Clients never parse or enumerate it."
+                              },
+                              "orgId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "An opaque server-issued identifier. Clients never parse or enumerate it."
+                              },
+                              "userId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "An opaque server-issued identifier. Clients never parse or enumerate it."
+                              },
+                              "role": {
+                                "type": "string",
+                                "enum": [
+                                  "owner",
+                                  "admin",
+                                  "member"
+                                ],
+                                "description": "What a member may do in an organization."
+                              },
+                              "displayName": {
+                                "type": "string",
+                                "description": "The name to show for this person, taken from their account profile. Never their email address, and absent when they have set no name."
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "An ISO-8601 instant with an explicit UTC offset."
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "orgId",
+                              "userId",
+                              "role",
+                              "createdAt"
+                            ],
+                            "description": "One person`s membership of one organization."
+                          }
+                        }
+                      },
+                      "required": [
+                        "available",
+                        "members"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
     "/api/cloud/link-flows": {
       "post": {
         "operationId": "cloud.start_link_flow",
@@ -138573,6 +138913,200 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/tunnel": {
+      "delete": {
+        "operationId": "tunnel.close_tunnel",
+        "tags": [
+          "Tunnel"
+        ],
+        "summary": "Turn off your own tunnel",
+        "description": "**Preview.** This operation may change in any release.\n\nStops your own tunnel and saves it as off. Any caller the login gate lets in may turn it off, agents included: turning it off only narrows who can reach this computer. It never touches DorkOS managed remote access, which has its own close. Not from another device on your network.",
+        "responses": {
+          "200": {
+            "description": "Turn off your own tunnel result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the tunnel did not stop cleanly, so DorkOS can’t tell whether it is still on.\n\nSays:\n\n- `internal_error` (`TUNNEL_STOP_FAILED`): “Couldn’t close your link. DorkOS can’t tell if it’s still on.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      },
+      "put": {
+        "operationId": "tunnel.open_tunnel",
+        "tags": [
+          "Access"
+        ],
+        "summary": "Confirm a lasting access or account change",
+        "description": "**Preview.** This operation may change in any release.\n\nThe owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The action completed",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "This caller cannot change access here",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
                 }
               }
             }
@@ -147472,135 +148006,6 @@
           }
         },
         "operationId": "tunnel.getStatus",
-        "x-stability": "preview"
-      }
-    },
-    "/api/tunnel": {
-      "delete": {
-        "tags": [
-          "Access"
-        ],
-        "summary": "Turn off your own tunnel",
-        "description": "**Preview.** This operation may change in any release.\n\nStops your own tunnel and saves it as off. Any caller the login gate lets in may turn it off, agents included: turning it off only narrows who can reach this computer. It never touches DorkOS managed remote access, which has its own close. A request over plain `http` from another device on your network is refused (`not_from_network`). ",
-        "responses": {
-          "200": {
-            "description": "The tunnel is off",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    }
-                  },
-                  "required": [
-                    "ok"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Login is on and the request carries no sign-in or key (the login gate’s body); or the app at this computer has no sign-in yet and must confirm it’s you first (`person_session_required`, a problem document)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AuthRequired"
-                }
-              },
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "From another device on your network over plain `http` (`not_from_network`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The tunnel did not stop cleanly, so DorkOS can’t tell whether it is still on (`internal_error`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "tunnel.delete",
-        "x-stability": "preview"
-      },
-      "put": {
-        "operationId": "tunnel.open_tunnel",
-        "tags": [
-          "Access"
-        ],
-        "summary": "Confirm a lasting access or account change",
-        "description": "**Preview.** This operation may change in any release.\n\nThe owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {}
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The action completed",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "403": {
-            "description": "This caller cannot change access here",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
-            "headers": {
-              "Cache-Control": {
-                "description": "Always `no-store`: the held action is for this request only.",
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          }
-        },
         "x-stability": "preview"
       }
     },
