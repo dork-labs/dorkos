@@ -7,20 +7,19 @@
  * OpenAPI paths, and the `GET /api/capabilities` self-description — is derived
  * from that single declaration (spec `capability-registry`).
  *
- * This module is the SERIALIZABLE half of that contract: the JSON-shaped
- * catalog an agent, the CLI, or (later) the cockpit consumes over the wire,
- * with Zod schemas already converted to JSON Schema and the handler dropped.
- * It carries no runtime dependencies (no Zod, no Node built-ins) so it is safe
- * to import from any surface — server, CLI, or browser. The runtime half —
- * `CapabilityDefinition`, `composeRegistry`, and the JSON-Schema/hash
- * serialization that produces these shapes — lives server-side in
- * `apps/server/src/services/core/capabilities/`.
+ * This module is the SERIALIZABLE half of that contract: the JSON-shaped catalog an agent, the
+ * CLI, or (later) the app consumes over the wire, with Zod schemas already converted to JSON
+ * Schema and the handler dropped. It carries no runtime dependencies (no Zod, no Node built-ins)
+ * so it is safe to import from any surface — server, CLI, or browser. The runtime half —
+ * `CapabilityDefinition`, `composeRegistry`, and the JSON-Schema/hash serialization that
+ * produces these shapes — lives server-side in `apps/server/src/services/core/capabilities/`.
  *
  * @module capabilities
  */
 import type {
   AccountDecisionOwnerOnly,
   AccountOwnerCopy,
+  FrontDoorSubject,
   HttpCallerBar,
   PersonBarCopy,
 } from './capability-caller-bars.js';
@@ -300,13 +299,12 @@ export interface HttpSurface {
    *
    * - `account-decision` (with `audience: 'person'`): the handler reads the
    *   server-owned owner as `context.ownerAuthority`.
-   * - `person` (with `audience: 'person'`): it stands in for the audience's own
-   *   check, so with login off a caller with an API key and no agent identity is
-   *   let through. It never gets a person's authority: the handler reads only
-   *   the bar's own pass, `context.personBar`.
+   * - `person` (with `audience: 'person'`): it stands in for the audience's own check, so with
+   *   login off a caller with an API key and no agent identity is let through. It never gets a
+   *   person's authority: the handler reads only the bar's own pass, `context.personBar`.
    * - `chat-turn` (never with an audience): the handler reads `context.chatTurn`.
    * - `program` (never with an audience): the handler reads `context.caller`, a program.
-   * - `account-owner` (with `audience: 'person'`): the install's owner (`accountOwnerCopy`).
+   * - `account-owner`, `front-door` (`audience: 'person'`): `accountOwnerCopy`, `frontDoorSubject`.
    */
   callerBar?: HttpCallerBar;
   /** With `callerBar: 'account-decision'`, its `owner_only` sentence ({@link ACCOUNT_DECISION_OWNER_ONLY}). */
@@ -315,6 +313,8 @@ export interface HttpSurface {
   personCopy?: PersonBarCopy;
   /** With `callerBar: 'account-owner'`, its two whole sentences ({@link AccountOwnerCopy}). */
   accountOwnerCopy?: AccountOwnerCopy;
+  /** With `callerBar: 'front-door'`, what it guards ({@link FrontDoorSubject}). */
+  frontDoorSubject?: FrontDoorSubject;
   /** A check that answers first, before any bar. See {@link HttpPrecheck}. */
   precheck?: HttpPrecheck;
   /**

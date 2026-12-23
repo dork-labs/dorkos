@@ -146,7 +146,7 @@ import { mcpConfigDomain } from '../runtime-doors/mcp-config-capability.js';
 import { shapeListDomain } from '../../shapes/shape-list-capability.js';
 import { sessionRelayDomain } from '../session-relay-doors/session-relay-capabilities.js';
 import { createLanAccessReadDomain } from '../lan-access/lan-access-capabilities.js';
-import { createRemoteAccessReadDomain } from '../remote/reads/remote-access-report-capability.js';
+import { createRemoteAccessDomain } from '../remote/reads/remote-access-report-capability.js';
 
 /**
  * The chat family with a person's "Stop all background work" beside
@@ -398,7 +398,7 @@ export function composeDorkOsCapabilityRegistry(
   // Where network access stands, on every server as the hand route was (DOR-4978).
   domains.push(createLanAccessReadDomain(readLanAccessStatus));
   // Where remote access stands, on every server as the hand route was (DOR-4978).
-  domains.push(createRemoteAccessReadDomain(readRemoteAccessReport));
+  domains.push(createRemoteAccessDomain(readRemoteAccessReport));
   // A person stops a chat or a task, reads its queue, a window's reads and report (starting until
   // the session routes wire them), where a chat out of usage could continue, the DorkOS account's
   // reads and doors, and DorkBot's welcome, on every server as the hand routes were (DOR-4978).
@@ -556,7 +556,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     projectsDomain,
     teamDomain,
     createLanAccessReadDomain(readLanAccessStatus),
-    createRemoteAccessReadDomain(readRemoteAccessReport),
+    createRemoteAccessDomain(readRemoteAccessReport),
     turnControlDomain,
     chatWindowDomain,
     continueOptionsDomain,
