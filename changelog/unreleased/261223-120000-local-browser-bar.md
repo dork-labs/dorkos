@@ -1,6 +1,7 @@
 ---
 covers:
   - "feat(api): a capability can require the Agent browser's own caller; its modes, profile list and stopping a share move onto the mount (DOR-4978)"
+  - "refactor(server): build the Agent browser doors' deps beside the doors (DOR-4978)"
 ---
 
 ### Changed
