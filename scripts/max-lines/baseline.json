@@ -40,7 +40,7 @@
     "apps/server/src/services/connectors/agent-request-service.ts": 2068,
     "apps/server/src/services/connectors/bootstrap.ts": 697,
     "apps/server/src/services/connectors/connection-store.ts": 821,
-    "apps/server/src/services/connectors/events/subscription-store.ts": 560,
+    "apps/server/src/services/connectors/events/subscription-store.ts": 552,
     "apps/server/src/services/connectors/execution/access-query-service.ts": 663,
     "apps/server/src/services/connectors/management-review-service.ts": 680,
     "apps/server/src/services/connectors/reconciliation-service.ts": 1569,
