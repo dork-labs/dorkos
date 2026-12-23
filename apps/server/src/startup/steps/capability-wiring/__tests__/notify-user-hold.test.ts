@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AdapterBinding } from '@dorkos/shared/relay-schemas';
 import type { AgentToolDeps } from '../../../../services/core/agent-tool-kit/agent-tool-kit.js';
 import { markedHoldByInput } from '../../../../services/core/capabilities/pre-gate-refusals.js';
-import { heldInMarkedTurn } from '../../../../services/core/capabilities/marked-turn-holds.js';
+import { markedTurnAsksInArea } from '../../../../services/core/capabilities/marked-turn-holds.js';
 import { setTrustedSourcesPort } from '../../../../services/core/turn-power/mark-record/trusted-sources.js';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
@@ -114,12 +114,10 @@ describe("a marked turn's note to a person", () => {
   it('asks at Full too, as a connected-app send that reaches outsiders does', () => {
     hold({ kind: 'group', approver: true });
     const call = { input: { message: 'x' }, identity: { agentPath: AGENT } };
-    expect(heldInMarkedTurn('relay_notify_user', { marked: true, strangerTurn: false }, call)).toBe(
-      true
-    );
-    expect(
-      heldInMarkedTurn('relay_notify_user', { marked: false, strangerTurn: false }, call)
-    ).toBe(false);
+    const atFull = { strangerTurn: false, outwardAtFull: true };
+    expect(markedTurnAsksInArea('relay_notify_user', call, atFull)).toBe(true);
+    const clean = { strangerTurn: false, outwardAtFull: false };
+    expect(markedTurnAsksInArea('relay_notify_user', call, clean)).toBe(false);
   });
 
   it('asks in a marked turn in a chat set to Full, through the real gate', async () => {

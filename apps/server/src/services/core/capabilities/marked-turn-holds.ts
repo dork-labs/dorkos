@@ -95,23 +95,24 @@ export function markedTurnCardArea(
 }
 
 /**
- * Whether a marked turn's call of an action with an area asks a person every time: a held action
- * below Full, or, at any level, one its domain holds for these arguments (`relay_notify_user` to
- * a chat that is not the owner's own, spec `fewer-asks` §8.2.1).
+ * Whether a marked turn's call of an action with an area of its own asks a person: a held action
+ * always, below Full; one held by its arguments (`registerMarkedHoldByInput`), such as a merge
+ * into a room with a guest in it, below Full and, when it reaches outside the team, at Full too,
+ * as an action with no area does.
  *
  * @param actionId - The action's id.
- * @param marks - Whether the turn is marked, and marked below Full.
- * @param marks.marked - The turn read outside words.
- * @param marks.strangerTurn - It did, in a chat not set to Full.
- * @param call - The call's arguments and caller.
+ * @param call - The call's arguments and caller, for a hold registered by input.
+ * @param turn - Whether the turn is marked below Full, and whether it is marked at Full with a
+ *   call that is not known to stay inside the team.
  */
-export function heldInMarkedTurn(
+export function markedTurnAsksInArea(
   actionId: string,
-  marks: { marked: boolean; strangerTurn: boolean },
-  call: Parameters<typeof markedHoldByInput>[1]
+  call: Parameters<typeof markedHoldByInput>[1],
+  turn: { strangerTurn: boolean; outwardAtFull: boolean }
 ): boolean {
-  if (marks.strangerTurn && HELD_IN_A_MARKED_TURN.has(actionId)) return true;
-  return marks.marked && markedHoldByInput(actionId, call) !== undefined;
+  if (turn.strangerTurn && HELD_IN_A_MARKED_TURN.has(actionId)) return true;
+  if (!turn.strangerTurn && !turn.outwardAtFull) return false;
+  return markedHoldByInput(actionId, call) !== undefined;
 }
 
 /**
