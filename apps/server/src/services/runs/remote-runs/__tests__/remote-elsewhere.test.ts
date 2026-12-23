@@ -9,6 +9,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import type { ComputerTurnPort } from '../../../session/turn-port/index.js';
 import type { RemoteStartDeps } from '../../effects/handlers/start-remote.js';
 import { createRunRecord, type RunRecord } from '../../index.js';
+import { RemoteChatQueue } from '../remote-chat-queue.js';
 import { RemoteLeases } from '../remote-lease.js';
 import { belongsElsewhere, leaveToRemote } from '../remote-elsewhere.js';
 
@@ -38,6 +39,7 @@ function remoteWith(placedOn: string | null, here = false): RemoteStartDeps {
       throw new Error('not reached');
     },
     leases: new RemoteLeases(() => 0),
+    queue: new RemoteChatQueue(db),
   };
 }
 

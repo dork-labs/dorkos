@@ -35,7 +35,8 @@ import type { RemoteLeases } from '../../remote-runs/remote-lease.js';
 import { remoteHandOverStep, type RemoteHandOverStep } from '../../remote-runs/remote-outcome.js';
 import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
 import type { ChatComputerBindings } from '../../remote-runs/chat-bindings.js';
-import { remoteTargetOf, type RemoteTargetSources } from '../../remote-runs/remote-target.js';
+import { remoteTargetOf } from '../../remote-runs/remote-target.js';
+import type { RemoteQueueSources } from '../../remote-runs/remote-queue-rows.js';
 import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
 import { hostIdOfRef } from '@dorkos/shared/space-computers';
 import type { TurnEffect } from '../effect-store.js';
@@ -43,7 +44,7 @@ import { retryDelayMs, type EffectAnswer, type EffectContext } from '../worker.j
 import type { StartTurnDeps } from './start-turn.js';
 
 /** What the handler needs to send a run to another computer. */
-export interface RemoteStartDeps extends RemoteTargetSources {
+export interface RemoteStartDeps extends RemoteQueueSources {
   /** The chats' bindings to other computers, written at `starting`. */
   readonly bindings: Pick<ChatComputerBindings, 'bind'>;
   /**

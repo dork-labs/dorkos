@@ -89,7 +89,11 @@ import {
 } from './run-stops.js';
 import { RUN_ENDS, runTurnEvents, stopRun, type RunTurnReading } from './run-turn-stream.js';
 import { remoteStartRefusal, TurnStartRefusedError } from './refusals/start-refusal.js';
-import type { RemoteTargetSources } from './remote-runs/remote-target.js';
+import {
+  queueRemoteWords,
+  remoteRowMoved,
+  type RemoteQueueSources,
+} from './remote-runs/remote-queue-rows.js';
 
 export { RUN_ENDS };
 export { TurnStartRefusedError };
@@ -272,8 +276,8 @@ export type BuiltTurn =
 /** What {@link SpaceTurnPort} needs. */
 export interface SpaceTurnPortDeps {
   runs: RunStore;
-  /** Where runs of agents on another computer go (W15); none, every start is this Mac's. */
-  remote?: RemoteTargetSources;
+  /** Where runs of agents on another computer go, and their queue (W15); none, all are this Mac's. */
+  remote?: RemoteQueueSources;
   /** The run record's clock, epoch ms; the account preview reads it. Absent reads `Date.now`. */
   now?: () => number;
   effects: EffectStore;
@@ -493,7 +497,8 @@ export class SpaceTurnPort {
         notAfter: start.notAfter ?? null,
         ...(opts.handOverAt !== undefined ? { availableAt: opts.handOverAt } : {}),
       });
-      return [created, false];
+      // A remote chat's composer words wait on the home's remote queue (W15, §6.4).
+      return [queueRemoteWords(this.deps.remote, runs, start, created), false];
     });
     if (!again && !start.protectedWords) this.words.set(run.id, start.content);
     if (start.room) this.roomContexts.set(run.id, start.room.context);
@@ -1102,6 +1107,7 @@ export class SpaceTurnPort {
       }
       this.roomContexts.delete(run.id);
     }
+    remoteRowMoved(this.deps.remote, run);
     this.watchers.tellAfterCommit(run.id);
   }
 
