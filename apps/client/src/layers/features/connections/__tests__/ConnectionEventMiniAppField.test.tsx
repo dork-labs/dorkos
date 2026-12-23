@@ -110,11 +110,11 @@ describe('sending a notification to a mini app', () => {
     await choose(user, 'Account activity', 'Label added');
     await user.click(screen.getByRole('combobox', { name: 'Send to' }));
     expect(await screen.findByRole('option', { name: 'Room' })).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: 'A mini app' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Mini app' })).not.toBeInTheDocument();
     await user.keyboard('{Escape}');
 
     await choose(user, 'Account activity', 'New email');
-    await choose(user, 'Send to', 'A mini app');
+    await choose(user, 'Send to', 'Mini app');
     expect(screen.queryByRole('combobox', { name: 'Agent' })).not.toBeInTheDocument();
     await choose(user, 'Mini app', 'Mail Lookout');
     await user.type(screen.getByRole('textbox', { name: 'Folder' }), 'inbox');

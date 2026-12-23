@@ -260,7 +260,7 @@ export function ConnectionEventScopeFields({
               <SelectItem value="agent">Agent</SelectItem>
               <SelectItem value="room">Room</SelectItem>
               <SelectItem value="channel">Messaging channel</SelectItem>
-              {miniAppChoices.length > 0 && <SelectItem value="miniApp">A mini app</SelectItem>}
+              {miniAppChoices.length > 0 && <SelectItem value="miniApp">Mini app</SelectItem>}
             </SelectContent>
           </Select>
         </div>

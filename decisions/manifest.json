@@ -8285,7 +8285,7 @@
       "id": "261125-191001",
       "slug": "a-mini-apps-message-to-an-agent-is-not-a-wake",
       "title": "A mini app's message to an agent is not a wake; an outside event's words reach a chat only through the one wake",
-      "status": "proposed",
+      "status": "accepted",
       "created": "2026-11-25",
       "extractedFrom": null,
       "specSlug": "one-wake-and-watchers",

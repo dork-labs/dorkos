@@ -1,7 +1,7 @@
 ---
 id: 261125-191001
 title: A mini app's message to an agent is not a wake; an outside event's words reach a chat only through the one wake
-status: proposed
+status: accepted
 created: 2026-11-25
 spec: one-wake-and-watchers
 superseded-by: null
