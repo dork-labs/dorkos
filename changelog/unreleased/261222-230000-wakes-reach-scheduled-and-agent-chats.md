@@ -1,0 +1,12 @@
+---
+covers:
+  - "feat(wakes): a scheduled run's chat and an agent-to-agent chat can be woken by a watch they asked for (DOR-5312)"
+---
+
+### Added
+
+- A scheduled run's chat, and a chat between two agents, can now ask a mini app to watch something and be woken when it changes. Nobody is watching these chats, so a wake there never acts on its own: anything that needs a yes waits for you in your inbox.
+
+### Changed
+
+- When an agent asks you to approve stopping a watch, the card names the watch by its label, and names nothing for a watch that isn't that agent's own chat's.

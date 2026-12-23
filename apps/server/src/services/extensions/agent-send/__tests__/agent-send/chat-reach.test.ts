@@ -1,13 +1,14 @@
 /**
  * The one reach rule (`chat-reach.ts`, spec `one-wake-and-watchers` §4.6):
- * moving it out of `agent-send.ts` changes nothing `ctx.agent.send` allows,
- * and the computer face's refusal of a watcher's wake answers exactly the
- * rule's computer part. Every case runs over every launch origin, with and
+ * moving it out of `agent-send.ts` changes nothing `ctx.agent.send` allows, a
+ * watch reaches those chats plus a scheduled run's chat and an agent's direct
+ * chat (O14), and the computer face's refusal of a watcher's wake answers
+ * exactly the rule's computer part for a wake. Every case runs over every launch origin, with and
  * without a room, and for each owner a chat can have.
  */
 import { h, EXT, chat, quickTurn, settle } from './harness.js';
 import { describe, expect, it } from 'vitest';
-import { MESSAGEABLE_ORIGINS } from '@dorkos/shared/turn-port';
+import { MESSAGEABLE_ORIGINS, WAKE_ONLY_ORIGINS } from '@dorkos/shared/turn-port';
 import { watcherWakeRefusal } from '../../../../session/turn-port/launch-reads.js';
 import { mayAppReachChat } from '../../chat-reach.js';
 
@@ -51,12 +52,26 @@ function allowedBefore(
   return !((owner !== null && owner !== EXT) || (extensionKind && owner !== EXT));
 }
 
+/**
+ * A watch's rule (O14): what a message may reach, and also a scheduled run's
+ * chat and an agent's direct chat, when no room answers and no other mini app owns it.
+ */
+function wakeAllowed(
+  launchOrigin: string | null,
+  roomBound: boolean,
+  owner: string | null
+): boolean {
+  if (allowedBefore(launchOrigin, roomBound, owner)) return true;
+  const wakeOnly = launchOrigin !== null && WAKE_ONLY_ORIGINS.has(launchOrigin);
+  return wakeOnly && !roomBound && (owner === null || owner === EXT);
+}
+
 const CASES = ORIGINS.flatMap((launchOrigin) =>
   [false, true].flatMap((roomBound) => OWNERS.map((owner) => ({ launchOrigin, roomBound, owner })))
 );
 
 describe('one reach rule for a mini app', () => {
-  it('lets ctx.agent.send and a watch reach exactly the chats send reached before the move', async () => {
+  it('lets ctx.agent.send reach exactly the chats it reached before, and a watch those plus O14’s two', async () => {
     const allowed = CASES.filter((c) =>
       allowedBefore(c.launchOrigin, c.roomBound, ownerOf(c.owner))
     );
@@ -74,8 +89,10 @@ describe('one reach rule for a mini app', () => {
       // The moved rule, read directly, says the same.
       const facts = { bound: true, launchOrigin: c.launchOrigin, roomBound: c.roomBound, owner };
       expect(mayAppReachChat(EXT, facts) === null, JSON.stringify(c)).toBe(before);
-      // A watch's register asks the service the same question (P28, Security ask 3).
-      expect((await h.service.reachOf(EXT, to)) === null, JSON.stringify(c)).toBe(before);
+      // A watch's register asks the service the same question, for a wake (P28, O14).
+      const wake = wakeAllowed(c.launchOrigin, c.roomBound, owner);
+      expect(mayAppReachChat(EXT, facts, 'wake') === null, JSON.stringify(c)).toBe(wake);
+      expect((await h.service.reachOf(EXT, to)) === null, JSON.stringify(c)).toBe(wake);
       const send = h.service.send(EXT, { to, text: 'x', idempotencyKey: to });
       if (before) {
         await expect(send, JSON.stringify(c)).resolves.toMatchObject({ sessionId: to });
@@ -111,7 +128,11 @@ describe('one reach rule for a mini app', () => {
           registry
         );
         // The rule's computer part alone: no room, and the chat is this app's own.
-        const rule = mayAppReachChat(EXT, { bound, launchOrigin, roomBound: false, owner: EXT });
+        const rule = mayAppReachChat(
+          EXT,
+          { bound, launchOrigin, roomBound: false, owner: EXT },
+          'wake'
+        );
         const expected =
           rule === 'not_found'
             ? 'chat_not_found'

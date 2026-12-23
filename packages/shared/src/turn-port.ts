@@ -109,6 +109,27 @@ export const MESSAGEABLE_ORIGINS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The launch origins a watcher's wake may reach that a mini app's message may
+ * not (spec `one-wake-and-watchers` §4.6, Security's ruling of 2026-11-25,
+ * O14): a scheduled run's chat and an agent's direct chat (an agent-to-agent
+ * relay thread). Only for a watch that chat registered itself from a live
+ * tool call, which every watch is by construction (§7.1). A wake there runs
+ * unattended, so a held action waits for a person, and at no looser than the
+ * runtime's own default mode, so no mode approves anything by itself. A beat's
+ * chat (`heartbeat`) is not here: what reaches a beat waits for its next tick.
+ */
+export const WAKE_ONLY_ORIGINS: ReadonlySet<string> = new Set(['schedule', 'agent-dm']);
+
+/**
+ * The launch origins a watcher's wake may reach: every one a mini app's
+ * message may ({@link MESSAGEABLE_ORIGINS}), and {@link WAKE_ONLY_ORIGINS}.
+ */
+export const WAKEABLE_ORIGINS: ReadonlySet<string> = new Set([
+  ...MESSAGEABLE_ORIGINS,
+  ...WAKE_ONLY_ORIGINS,
+]);
+
+/**
  * Whether a turn's words wait as a queue row a person can see, edit, reorder
  * and remove (spec §3.5): a person's own message, another chat's message, a
  * mini app's message to an agent (`ctx.agent.send`), a watcher's wake (spec
