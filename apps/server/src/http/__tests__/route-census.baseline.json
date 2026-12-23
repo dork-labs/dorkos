@@ -346,6 +346,7 @@
     "GET /api/permissions/history",
     "GET /api/permissions/outside-text",
     "GET /api/permissions/owner-made",
+    "GET /api/permissions/trusted-sources",
     "GET /api/profile/avatar/:id",
     "GET /api/program-claims",
     "GET /api/programs",

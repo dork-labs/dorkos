@@ -26,6 +26,10 @@ import { initCloudLinkManager } from '../services/core/auth/cloud-link.js';
 import { startCreditsRelay, type CreditsRelay } from '../services/core/cloud/credits-relay.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { writeNativeSession } from '../services/core/runtime-seam/native-session-write.js';
+import { setTurnRulesAttach } from '../services/core/runtime-seam/attach-turn-rules.js';
+import { buildTurnRules } from '../services/core/turn-power/turn-rules/builder.js';
+import { setTurnRulesReader } from '../services/runtimes/shared/policy/turn-chosen-mode.js';
+import { holdTurnRules, turnRulesOf } from '../services/session/turn-port/turn-rules/holder.js';
 import {
   applyAndWatchConfiguredDefaultRuntime,
   registerOptionalRuntime,
@@ -133,6 +137,9 @@ function registerOpenCode(
  * @returns See {@link RegisteredRuntimes}.
  */
 export async function registerRuntimes(deps: RuntimeStartupDeps): Promise<RegisteredRuntimes> {
+  // Every send holds its turn's rules object, built on the space side (C16).
+  setTurnRulesAttach((request) => holdTurnRules(buildTurnRules(request)));
+  setTurnRulesReader(turnRulesOf);
   // The silence sweep spares a quiet task its runtime still runs (DOR-2065).
   setLiveTaskProbe((sessionId) =>
     runtimeRegistry.listRuntimes().flatMap((runtime) => runtime.liveHelperIds?.(sessionId) ?? [])

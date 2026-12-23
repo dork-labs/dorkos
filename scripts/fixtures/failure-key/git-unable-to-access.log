@@ -1,0 +1,17 @@
+2026-12-18T20:02:22.4198350Z ##[group]Run actions/checkout@v7
+2026-12-18T20:02:22.4198781Z with:
+2026-12-18T20:02:22.4199174Z   fetch-depth: 2
+2026-12-18T20:02:22.4199505Z   repository: dork-labs/dorkos
+2026-12-18T20:02:22.4206217Z ##[endgroup]
+2026-12-18T20:02:22.6483588Z ##[endgroup]
+2026-12-18T20:02:22.6484231Z ##[group]Fetching the repository
+2026-12-18T20:02:22.6489418Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=2 origin +21bad42c0e23f4c5f00de07984365c07fde6d8a5:refs/remotes/origin/main
+2026-12-18T20:02:22.7111272Z ##[error]fatal: unable to access 'https://github.com/dork-labs/dorkos/': Failed to connect to github.com port 443 after 41 ms: Could not connect to server
+2026-12-18T20:02:22.7118579Z The process '/usr/bin/git' failed with exit code 128
+2026-12-18T20:02:22.7119035Z Waiting 20 seconds before trying again
+2026-12-18T20:02:42.7146642Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=2 origin +21bad42c0e23f4c5f00de07984365c07fde6d8a5:refs/remotes/origin/main
+2026-12-18T20:02:48.7948963Z ##[error]error: RPC failed; curl 56 GnuTLS recv error (-110): The TLS connection was non-properly terminated.
+2026-12-18T20:02:48.7951708Z ##[error]fatal: protocol error: bad pack header
+2026-12-18T20:02:48.7973184Z The process '/usr/bin/git' failed with exit code 128
+2026-12-18T20:02:48.7973480Z Waiting 17 seconds before trying again
+2026-12-18T20:03:05.8004402Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=2 origin +21bad42c0e23f4c5f00de07984365c07fde6d8a5:refs/remotes/origin/main

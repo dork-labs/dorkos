@@ -91,7 +91,7 @@ describe('fetchRegistryUpdatedAt', () => {
       entry('flow', './plugins/flow'),
       entry('lifeos-starter', {
         source: 'github',
-        repo: 'doriancollier/lifeos-starter',
+        repo: 'daltonpryce/lifeos-starter',
         ref: 'main',
       }),
     ]);

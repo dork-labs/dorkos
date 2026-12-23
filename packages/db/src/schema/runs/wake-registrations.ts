@@ -38,9 +38,12 @@ export const WAKE_ASKERS = ['tool_call'] as const;
 
 /**
  * Why a fire has no run (§4.1): `dropped` (the chat is gone or may not be
- * woken, or the start was refused) or `expired` (its effect passed its deadline).
+ * woken, or the start was refused), `expired` (its effect passed its
+ * deadline) or `kept` (its watch is held by a beat's chat, which is never
+ * woken: the fire waits for the agent's next beat, §10.4 gap 4). A kept
+ * fire's beat reads it by setting its run and clearing this.
  */
-export const WAKE_FIRE_OUTCOMES = ['dropped', 'expired'] as const;
+export const WAKE_FIRE_OUTCOMES = ['dropped', 'expired', 'kept'] as const;
 
 /** `'a', 'b', ...` for a CHECK over one of the word lists above. Source-owned literals only. */
 const words = (list: readonly string[]) => sql.raw(list.map((word) => `'${word}'`).join(', '));

@@ -7,7 +7,7 @@
  * level, never above it, recording every chat's old mode in ONE permission
  * history event whose Undo sets each one back.
  *
- * ## Which chats (Security's rule, Dorian 2026-10-19 15:07: unknown means raise)
+ * ## Which chats (Security's rule, the owner 2026-10-19 15:07: unknown means raise)
  *
  * A chat is raised only when every one of these holds:
  *

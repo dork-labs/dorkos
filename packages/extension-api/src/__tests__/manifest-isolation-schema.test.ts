@@ -55,7 +55,7 @@ describe('serverCapabilities.runtime, allow and limits', () => {
     expect(result.serverCapabilities?.limits).toEqual({ memoryMb: 256 });
   });
 
-  // Purpose: Decision for Dorian 1 — "worker" is reserved and refused with
+  // Purpose: Decision for the owner 1 — "worker" is reserved and refused with
   // exactly this reason, never accepted as an alias.
   it('refuses runtime "worker" with the exact reason', () => {
     expect(messagesOf(manifestWith({ runtime: 'worker' }))).toEqual([WORKER_RUNTIME_REFUSAL]);

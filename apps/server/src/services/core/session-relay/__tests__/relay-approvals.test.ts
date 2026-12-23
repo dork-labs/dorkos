@@ -62,7 +62,7 @@ const CHAT = '00000000-0000-4000-8000-000000000001';
 const PIN = {
   computerId: 'computer-1',
   computerName: 'Studio Mac',
-  hubOrigin: 'https://dorian.hub.example.test',
+  hubOrigin: 'https://dalton.hub.example.test',
 };
 const SECRET_INPUT = JSON.stringify({ command: 'rm -rf the-secret-folder' });
 
@@ -142,7 +142,7 @@ function harness(opts: HarnessOptions = {}) {
     recordAudit: (input) => {
       audits.push(input);
     },
-    owner: () => ({ accountId: 'acct-owner', kind: 'person', name: 'Dorian' }),
+    owner: () => ({ accountId: 'acct-owner', kind: 'person', name: 'Dalton' }),
     approvalKeys: opts.keys ?? (() => readApprovalKeys(home)),
     approvalPin: () => PIN,
     pendingApproval: (sessionId, toolCallId) => {
@@ -246,7 +246,7 @@ describe('approvals from the web with a passkey', () => {
     const answer = await h.respond('approve', h.sign(body));
     expect(answer).toMatchObject({ type: 'result', ok: true, body: { ok: true } });
     expect(h.approveTool).toHaveBeenCalledTimes(1);
-    expect(h.approveTool).toHaveBeenCalledWith(CHAT, 't1', true, { answeredBy: 'Dorian' });
+    expect(h.approveTool).toHaveBeenCalledWith(CHAT, 't1', true, { answeredBy: 'Dalton' });
     expect(h.bumpSignCount).toHaveBeenCalledWith(h.auth.credentialId, 0, 1);
     expect(h.keys().keys[0]?.signCount).toBe(1);
   });
@@ -256,7 +256,7 @@ describe('approvals from the web with a passkey', () => {
     const body = h.bodyOf(await h.challenge('deny'));
     const answer = await h.respond('deny', h.sign(body), 't1', { reason: '   ' });
     expect(answer).toMatchObject({ type: 'result', ok: true });
-    expect(h.approveTool).toHaveBeenCalledWith(CHAT, 't1', false, { answeredBy: 'Dorian' });
+    expect(h.approveTool).toHaveBeenCalledWith(CHAT, 't1', false, { answeredBy: 'Dalton' });
   });
 
   it('refuses a denial that carries a reason, and decides nothing', async () => {
@@ -652,7 +652,7 @@ describe('approvals from the web with a passkey', () => {
     ]);
     for (const entry of h.audits) {
       expect(entry.source?.surface).toBe('relay');
-      expect(entry.actor).toEqual({ accountId: 'acct-owner', kind: 'person', name: 'Dorian' });
+      expect(entry.actor).toEqual({ accountId: 'acct-owner', kind: 'person', name: 'Dalton' });
     }
     expect(JSON.stringify(h.audits)).not.toContain('the-secret-folder');
   });

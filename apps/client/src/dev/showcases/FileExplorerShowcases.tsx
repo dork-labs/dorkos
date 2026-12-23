@@ -59,10 +59,10 @@ const ROOM_TREE: Record<string, ExplorerEntry[]> = {
       lastCommit: commit('Priya', 30, 'Move the research in'),
     },
     { name: '.claude', path: '.claude', type: 'dir', size: 0, lastCommit: null },
-    file('README.md', commit('Dorian', 72, 'Explain the layout')),
+    file('README.md', commit('Mio', 72, 'Explain the layout')),
     file('ROOM.md', commit('Kai', 2, 'Narrow the brief to one week')),
     file('decisions.md', null),
-    file('logo.png', commit('Ikechi', 5, 'Add the mark')),
+    file('logo.png', commit('Maren', 5, 'Add the mark')),
     {
       name: 'shared-tree',
       path: 'shared-tree',

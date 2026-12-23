@@ -586,7 +586,7 @@ export class OpenCodeRuntime implements AgentRuntime {
     this.activeTurns.set(sessionId, turn);
     const current = () => this.activeTurns.get(sessionId) === turn && turn.phase === 'running';
     const mode = () => readOpenCodeTurnMode(this.registry, sessionId, opts?.sendPermissionMode);
-    const toolTurn = new OpenCodeToolTurnContext(current, mode, opts, controller.signal);
+    const toolTurn = new OpenCodeToolTurnContext(current, mode, opts, controller.signal, sessionId);
     let endWatch: (() => Promise<void>) | undefined;
     const unavailable = (): undefined => {
       logger.warn('[OpenCodeRuntime] Setup observation unavailable', { sessionId });

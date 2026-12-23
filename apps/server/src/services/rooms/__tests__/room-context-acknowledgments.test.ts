@@ -238,7 +238,7 @@ describe('acknowledgments in the room context', () => {
       // more than five acknowledgments and a broken cap would look fine. Three
       // people reacting to three messages is nine, which only the cap can cut to
       // five — this is the popular-message case the cap exists for.
-      const others = ['priya', 'ikechi'].map((who) => {
+      const others = ['priya', 'maren'].map((who) => {
         const authorId = authors.human(who).id;
         service.addMember(room.id, viewer, { authorId });
         return authorId;

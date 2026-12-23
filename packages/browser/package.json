@@ -34,6 +34,6 @@
     "@dorkos/typescript-config": "workspace:*",
     "@types/node": "^24",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   }
 }

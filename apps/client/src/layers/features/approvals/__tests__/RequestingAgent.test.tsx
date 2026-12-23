@@ -26,7 +26,7 @@ afterEach(cleanup);
 describe('RequestingAgent', () => {
   it('names the agent by its last path segment and marks it with that letter', () => {
     const { container } = render(
-      <RequestingAgent requestedBy="/Users/dorian/agents/ana" hasAgentPath />
+      <RequestingAgent requestedBy="/Users/dalton/agents/ana" hasAgentPath />
     );
 
     expect(screen.getByText('ana')).toBeInTheDocument();

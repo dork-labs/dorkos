@@ -1,5 +1,5 @@
 /**
- * The level a chat `session_start` opens starts at (DOR-3107, Dorian 2026-10-19 15:07,
+ * The level a chat `session_start` opens starts at (DOR-3107, the owner 2026-10-19 15:07,
  * Security 15:10): from an unmarked or unknown turn of our own agent, the caller's own level
  * (the agent's, for a chat running at it); from a marked turn, the stricter of the caller's
  * level and the runtime default, never looser than the caller.

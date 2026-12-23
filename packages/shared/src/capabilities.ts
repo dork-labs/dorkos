@@ -222,13 +222,22 @@ export * from './capability-experiments.js';
  *   gate in front of `/api/cloud/communities` answered every write.
  * - `hub-account-link`: `hub_linked_by_cloud` on a hub, whose DorkOS account
  *   link belongs to DorkOS Cloud, as the link writes answered there.
+ * - `marketplace`: the marketplace-off `503` (`marketplace_needs_relay` or
+ *   `marketplace_not_started`, with its one sentence) while the marketplace did
+ *   not start or its first extension scan failed, as every `/api/marketplace`
+ *   path answered.
  * - `relay`: the bare `/api` 404 while Relay is off or did not start, as a
  *   path under `/api/relay` answered with its routes unmounted.
  * - `relay-connections`: the same 404 while Relay or its chat-connection
  *   manager is not running, as the connection routes answered unmounted.
  */
 export type HttpPrecheck =
-  'connector-store' | 'hosted-spaces' | 'hub-account-link' | 'relay' | 'relay-connections';
+  | 'connector-store'
+  | 'hosted-spaces'
+  | 'hub-account-link'
+  | 'marketplace'
+  | 'relay'
+  | 'relay-connections';
 
 /**
  * The HTTP projection of a capability: a route the server serves (the generic

@@ -32,8 +32,43 @@ args=("$@")
 for ((i = 0; i < ${#args[@]}; i++)); do
   [ "${args[$i]}" = --jq ] && filter=${args[$((i + 1))]}
 done
+# Writes change the fixtures the way GitHub would, so a later run reads them:
+# opening an issue appends it to $FX/issues (numbered from 900), and a PATCH
+# with a body replaces that issue's body.
+if [[ "$*" == *"--method"* ]]; then
+  method= path= title= body= have_body=
+  for ((i = 0; i < ${#args[@]}; i++)); do
+    case "${args[$i]}" in
+      --method) method=${args[$((i + 1))]} ;;
+      repos/*) [ -n "$path" ] || path=${args[$i]} ;;
+      -f)
+        v=${args[$((i + 1))]}
+        case "$v" in
+          title=*) title=${v#title=} ;;
+          body=*) body=${v#body=}; have_body=1 ;;
+        esac
+        ;;
+    esac
+  done
+  num=900
+  if [ "$method" = POST ] && [[ "$path" =~ ^repos/[^/]+/[^/]+/issues$ ]] && [ -f "$FX/issues" ]; then
+    num=$((900 + $(jq '[.[] | select(.number >= 900)] | length' "$FX/issues")))
+    jq --argjson n "$num" --arg t "$title" --arg b "$body" '. + [{number: $n, title: $t, body: $b}]' \
+      "$FX/issues" >"$FX/issues.new" && mv "$FX/issues.new" "$FX/issues"
+  elif [ "$method" = PATCH ] && [[ "$path" =~ /issues/([0-9]+)$ ]] && [ -n "$have_body" ]; then
+    jq --argjson n "${BASH_REMATCH[1]}" --arg b "$body" 'map(if .number == $n then .body = $b else . end)' \
+      "$FX/issues" >"$FX/issues.new" && mv "$FX/issues.new" "$FX/issues"
+  fi
+  echo "{\"number\":$num}" | gh_jq "$filter"
+  exit 0
+fi
 case "$*" in
-  *"--method"*) echo '{"number":900}' | gh_jq "$filter"; exit 0 ;;
+  *"/actions/jobs/"*"/logs"*)
+    id=$(sed -n 's#.*/actions/jobs/\([0-9]*\)/logs.*#\1#p' <<<"$*")
+    [ -f "$FX/log-$id" ] || exit 1
+    cat "$FX/log-$id"
+    exit 0
+    ;;
   *"/actions/runs/77 "*|*"/actions/runs/77") f=run ;;
   *"/actions/workflows/"*) f=wfruns ;;
   *"/compare/"*) f=compare ;;
@@ -57,7 +92,8 @@ S=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 URL=https://example.invalid/run/77
 reset() {
   echo '[{"number":12,"merged_at":"2026-11-23T10:00:00Z","user":{"login":"dev1"}}]' >"$fx/pulls"
-  echo '{"jobs":[{"name":"Unit tests","conclusion":"failure"},{"name":"Lint","conclusion":"success"}]}' >"$fx/jobs"
+  echo '{"jobs":[{"id":1,"name":"Unit tests","conclusion":"failure"},{"id":2,"name":"Lint","conclusion":"success"}]}' >"$fx/jobs"
+  rm -f "$fx"/log-*
   echo '[]' >"$fx/comments"
   echo '[]' >"$fx/issues"
   echo '{"name":"after-merge-failure"}' >"$fx/label"
@@ -99,10 +135,12 @@ run failed 77 $S scripts-test $URL
 check 'a re-run of the alert does not comment twice' 0 "$(count 'issues/12/comments -f body')"
 
 reset
+# DOR-5648 step 2: issues are found by key, not title. An issue from before
+# the key (same title, no marker) is left alone; the keyed issue opens.
 echo '[{"number":40,"title":"After merge: scripts-test / Unit tests fails on main"}]' >"$fx/issues"
 run failed 77 $S scripts-test $URL
-check 'an open group gets a comment' yes "$(has "$(log)" 'api --method POST repos/made-up/repo/issues/40/comments')"
-check 'and no second issue' 0 "$(count 'repos/made-up/repo/issues -f title=')"
+check 'a pre-key issue with the same title is not commented on' no "$(has "$(log)" 'issues/40')"
+check 'and the keyed issue opens' 1 "$(count 'repos/made-up/repo/issues -f title=')"
 
 reset
 echo '[{"number":41,"title":"After merge: scripts-test / Unit tests fails on main","pull_request":{}}]' >"$fx/issues"
@@ -117,7 +155,10 @@ check 'each failed job is its own group' 2 "$(count 'repos/made-up/repo/issues -
 reset
 echo '{"jobs":[]}' >"$fx/jobs"
 run failed 77 $S scripts-test $URL
-check 'no failed job: the workflow is the group' yes "$(has "$(log)" 'title=After merge: scripts-test / scripts-test fails on main')"
+# DOR-5648 step 2 (plan item 6): a run with no failed job files nothing.
+check 'no failed job: exits 0' 0 "$rc"
+check 'no failed job: nothing is written' 0 "$(count '--method')"
+check 'and it says why' yes "$(has "$out" 'no failed or timed-out job')"
 
 reset
 echo '[]' >"$fx/pulls"
@@ -206,7 +247,10 @@ check 'it comments on the culprit PR' yes "$(has "$(log)" 'api --method POST rep
 # shellcheck disable=SC2016 # the backticks are the comment's Markdown
 check 'naming its author' yes "$(has "$(log)" '@dev1 `browser-test` failed on main in a rolling run')"
 check 'with one marker per culprit' yes "$(has "$(log)" "<!-- after-merge-alert bisect=$S -->")"
-check 'it says so on the workflow s group' yes "$(has "$(log)" 'api --method POST repos/made-up/repo/issues/40/comments')"
+# DOR-5648 step 2: the group gets a Culprit line in its body, not a comment.
+check 'it edits the workflow s group' yes "$(has "$(log)" 'api --method PATCH repos/made-up/repo/issues/40 -f body=')"
+check 'with the Culprit line' yes "$(has "$(log)" "Culprit: #12 by @dev1 (bisect of run $URL)")"
+check 'and no comment on the group' no "$(has "$(log)" 'issues/40/comments')"
 check 'and assigns the author there' yes "$(has "$(log)" 'issues/40/assignees -f assignees[]=dev1')"
 check 'other workflows groups are untouched' no "$(has "$(log)" 'issues/42')"
 
@@ -227,17 +271,137 @@ reset
 echo '[{"number":40,"title":"After merge: browser-test / first-run fails on main"}]' >"$fx/issues"
 run note 77 browser-test $URL 'Bisect stopped without naming a merge (flaky).'
 check 'note exits 0' 0 "$rc"
-check 'note goes on the group' yes "$(has "$(log)" 'issues/40/comments -f body=<!-- after-merge-alert bisect-note run=77 -->')"
+# DOR-5648 step 2: the note is a Bisect line edited into the body.
+check 'note edits the group' yes "$(has "$(log)" 'api --method PATCH repos/made-up/repo/issues/40 -f body=')"
+check 'with a Bisect line' yes "$(has "$(log)" 'Bisect: Bisect stopped without naming a merge')"
+check 'note comments nowhere' 0 "$(count 'comments -f body')"
 check 'with the reason' yes "$(has "$(log)" '(flaky)')"
 check 'note blames nobody' no "$(has "$(log)" 'issues/12')"
-printf '%s\n' '[{"id":5,"body":"<!-- after-merge-alert bisect-note run=77 --> x"}]' >"$fx/comments"
-run note 77 browser-test $URL 'again'
-check 'note says it once per run' 0 "$(count 'comments -f body')"
+run note 77 browser-test $URL 'Bisect stopped without naming a merge (flaky).'
+check 'the same note again edits nothing' 0 "$(count '--method')"
 reset
 run note 77 browser-test $URL 'nothing open'
 check 'note with no open group is quiet' 0 "$(count '--method')"
 run note 77 browser-test $URL
 check 'note: missing text is a usage error' 2 "$rc"
+
+# --- DOR-5648 step 2: one issue per failure key, repeats edit it in place ---
+# A Vitest failure log for job <id>: test file <1>, title <2>.
+vlog() {
+  printf '%s\n' "##[group]Run pnpm vitest" "##[endgroup]" " FAIL  $1 > $2" 'Error: boom secret-ish 4242' \
+    '##[error]Process completed with exit code 1.' >"$fx/log-$3"
+}
+body900() { jq -r '.[] | select(.number == 900) | .body' "$fx/issues"; }
+reset
+vlog src/a.test.ts connects 1
+opened=0 issue_comments=0 pr_comments=0 patches=0
+for r in 101 102 103 104 105; do
+  run failed $r $S scripts-test "https://example.invalid/run/$r"
+  opened=$((opened + $(count 'repos/made-up/repo/issues -f title=')))
+  issue_comments=$((issue_comments + $(count 'issues/900/comments')))
+  pr_comments=$((pr_comments + $(count 'issues/12/comments -f body')))
+  patches=$((patches + $(count 'PATCH repos/made-up/repo/issues/900 -f body=')))
+done
+check '5 hits of one key: exactly 1 issue' 1 "$opened"
+check '5 hits of one key: its body says Hits: 5' 'Hits: 5' "$(body900 | grep '^Hits:')"
+check '5 hits of one key: 0 comments on the issue' 0 "$issue_comments"
+check '5 hits of one key: 4 in-place edits' 4 "$patches"
+check '5 hits of one key: the PR is told once, by the run that opened it' 1 "$pr_comments"
+check 'the issue carries the key marker' yes "$(has "$(body900)" '<!-- ci-failure-key v1 k=')"
+# shellcheck disable=SC2016 # the backticks are the body's Markdown
+check 'and the test id' yes "$(has "$(body900)" 'Test: `src/a.test.ts > connects`')"
+check 'and the first run' yes "$(has "$(body900)" 'First: aaaaaaa after #12 at ')"
+check 'and the last run' yes "$(has "$(body900)" 'run https://example.invalid/run/105')"
+check 'never the error line' no "$(has "$(body900)" 'boom')"
+check 'a test key has no Class line' no "$(has "$(body900)" 'Class:')"
+
+run failed 105 $S scripts-test "https://example.invalid/run/105"
+check 're-running the same run: Hits unchanged' 'Hits: 5' "$(body900 | grep '^Hits:')"
+check 're-running the same run: writes nothing' 0 "$(count '--method')"
+
+echo '[{"number":13,"merged_at":"2026-11-23T11:00:00Z","user":{"login":"dev3"}}]' >"$fx/pulls"
+run failed 106 $S scripts-test "https://example.invalid/run/106"
+check 'an open key after a new single-PR merge: no comment to that PR' 0 "$(count 'issues/13/comments')"
+check 'it says why' yes "$(has "$out" 'already open before #13 merged')"
+check 'and the Last line names the new merge' yes "$(has "$(body900)" 'after #13 at ')"
+check 'and Hits: 6' 'Hits: 6' "$(body900 | grep '^Hits:')"
+
+vlog src/a.test.ts disconnects 1
+run failed 107 $S scripts-test "https://example.invalid/run/107"
+check 'a different test on the same job: a second issue' 1 "$(count 'repos/made-up/repo/issues -f title=')"
+check 'a brand-new key on a single-PR merge: the PR comment' 1 "$(count 'issues/13/comments -f body')"
+check 'the old key is untouched' 'Hits: 6' "$(body900 | grep '^Hits:')"
+
+# A new key next to an open one: the PR comment names only the new job.
+reset
+echo '{"jobs":[{"id":1,"name":"Unit tests","conclusion":"failure"},{"id":2,"name":"Lint","conclusion":"failure"}]}' >"$fx/jobs"
+vlog src/a.test.ts connects 1
+vlog src/l.test.ts lints 2
+run failed 201 $S scripts-test "https://example.invalid/run/201"
+jq 'map(select(.title | contains("/ Lint ") | not))' "$fx/issues" >"$fx/i2" # the Lint issue is gone: its next hit is new
+mv "$fx/i2" "$fx/issues"
+echo '[{"number":14,"merged_at":"2026-11-23T12:00:00Z","user":{"login":"dev4"}}]' >"$fx/pulls"
+run failed 202 $S scripts-test "https://example.invalid/run/202"
+check 'one open key and one new: the PR comment goes out' 1 "$(count 'issues/14/comments -f body')"
+check 'naming the new job' yes "$(has "$(log)" 'Failed: Lint.')"
+
+reset
+printf '%s\n' '##[group]Run pnpm test' '##[endgroup]' 'The operation was canceled.' >"$fx/log-1"
+run failed 77 $S scripts-test $URL
+check 'a cancelled job exits 0' 0 "$rc"
+check 'a cancelled job: no issue, no comment' 0 "$(count '--method')"
+check 'and it says why' yes "$(has "$out" 'was cancelled, not failed')"
+
+reset
+echo '{"jobs":[{"id":1,"name":"Scripts-Test","conclusion":"failure"},{"id":2,"name":"Unit tests","conclusion":"failure"}]}' >"$fx/jobs"
+vlog src/a.test.ts connects 2
+run failed 77 $S scripts-test $URL
+check 'summary job + one failing sibling: 1 issue' 1 "$(count 'repos/made-up/repo/issues -f title=')"
+check 'the sibling s' yes "$(has "$(log)" 'title=After merge: scripts-test / Unit tests fails on main')"
+check 'none for the summary job' no "$(has "$(log)" 'title=After merge: scripts-test / Scripts-Test')"
+check 'its log is not read' no "$(has "$(log)" 'actions/jobs/1/logs')"
+
+reset
+echo '{"jobs":[{"id":1,"name":"scripts-test","conclusion":"failure"}]}' >"$fx/jobs"
+run failed 77 $S scripts-test $URL
+check 'a summary job failing alone still files' 1 "$(count 'repos/made-up/repo/issues -f title=')"
+
+reset
+run failed 77 $S scripts-test $URL
+check 'an unreadable log still files' 1 "$(count 'repos/made-up/repo/issues -f title=')"
+# shellcheck disable=SC2016 # the backticks are the body's Markdown
+check 'keyed on the check alone' yes "$(has "$(body900)" 'Test: `-` (log unreadable)')"
+
+reset
+printf '%s\n' '##[group]Run actions/checkout' '##[endgroup]' \
+  "fatal: unable to access 'https://github.com/dork-labs/dorkos/': The requested URL returned error: 500" \
+  '##[error]Process completed with exit code 128.' >"$fx/log-1"
+run failed 77 $S scripts-test $URL
+check 'an infra key files its own issue' 1 "$(count 'repos/made-up/repo/issues -f title=')"
+check 'with the Class line' yes "$(has "$(body900)" 'Class: infra (looks like an outage; step 4 groups these)')"
+
+# blame and note on a keyed issue: lines in the body, never a comment there.
+reset
+vlog src/a.test.ts connects 1
+run failed 101 $S scripts-test "https://example.invalid/run/101"
+run failed 102 $S scripts-test "https://example.invalid/run/102"
+run blame 77 $S scripts-test $URL
+check 'blame: one comment on the culprit PR' 1 "$(count 'issues/12/comments -f body')"
+check 'blame: no comment on the issue' 0 "$(count 'issues/900/comments')"
+check 'blame: the Culprit line is in the issue' "Culprit: #12 by @dev1 (bisect of run $URL)" "$(body900 | grep '^Culprit:')"
+check 'blame: the rest of the body is kept' 'Hits: 2' "$(body900 | grep '^Hits:')"
+check 'blame: the author is assigned' yes "$(has "$(log)" 'issues/900/assignees -f assignees[]=dev1')"
+run blame 77 $S scripts-test $URL
+check 'blame again: the issue is not edited again' 0 "$(count 'PATCH')"
+run failed 103 $S scripts-test "https://example.invalid/run/103"
+check 'a later hit keeps the Culprit line' "Culprit: #12 by @dev1 (bisect of run $URL)" "$(body900 | grep '^Culprit:')"
+check 'and counts on' 'Hits: 3' "$(body900 | grep '^Hits:')"
+run note 78 scripts-test $URL 'Bisect stopped without naming a merge (budget).'
+check 'note: a Bisect line is edited in' yes "$(has "$(body900)" 'Bisect: Bisect stopped without naming a merge (budget).')"
+check 'note: no comment' 0 "$(count 'comments -f body')"
+check 'note: the Culprit line is kept' yes "$(has "$(body900)" 'Culprit: #12')"
+run note 79 scripts-test $URL 'Bisect stopped without naming a merge (flaky).'
+check 'a newer note replaces the Bisect line' 1 "$(body900 | grep -c '^Bisect:')"
 
 echo "after-merge-alert fixtures: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

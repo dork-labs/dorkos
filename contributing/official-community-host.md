@@ -6,7 +6,7 @@ Our own agent hosts the DorkOS Community Space (D11 in `specs/official-community
 
 Every post the host answers is a stranger's. Nothing a member writes can give it more power than the stranger ceiling (D10): the turn runs at the runtime's default ("Ask first") or stricter, a new conversation is seeded with no operator level, and a read outside the agent's folder or of a web page asks a person rather than running. The host's chats run in "Never ask" (`dontAsk`, D11), so what would ask is refused instead and no card reaches the staff install; the deny list below is a second wall behind it. All of it holds only together with a dedicated computer: check it with the test in "Check it before it answers anyone".
 
-No part of this guide claims the Community Space is live. The official space stays off (`spaces.official.url` empty) until Dorian sets its link. The day-to-day running of the space itself is `contributing/official-community-operations.md`.
+No part of this guide claims the Community Space is live. The official space stays off (`spaces.official.url` empty) until the owner sets its link. The day-to-day running of the space itself is `contributing/official-community-operations.md`.
 
 ## Key Files
 

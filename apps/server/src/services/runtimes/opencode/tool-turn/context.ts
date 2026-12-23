@@ -1,5 +1,6 @@
 /** One existing OpenCode active turn's live policy and tool lifetime. */
 import { chosenModeWithinOwnBounds } from '../../../core/turn-power/full-autonomy.js';
+import { chosenModeOfTurn } from '../../shared/policy/turn-chosen-mode.js';
 import { effectiveApprovalMode } from '../messaging/approvals.js';
 import { OPENCODE_CAPABILITIES } from '../runtime-constants.js';
 import type { RuntimeToolTurnFacts } from '../../../core/connections-lease/index.js';
@@ -28,7 +29,9 @@ export class OpenCodeToolTurnContext {
     private readonly readMode: () => string | undefined,
     private readonly turn:
       Pick<OpenCodeTurnOptions, 'permissionCeiling' | 'unattended'> | undefined,
-    signal: AbortSignal
+    signal: AbortSignal,
+    /** The chat the turn runs in, so its rules object can be read; absent in some tests. */
+    private readonly sessionId?: string
   ) {
     this.signal = AbortSignal.any([signal, this.lifetime.signal]);
   }
@@ -44,11 +47,11 @@ export class OpenCodeToolTurnContext {
     const mode = this.readMode();
     return {
       effectiveMode: effectiveApprovalMode(mode, this.turn?.permissionCeiling),
-      chosenMode: chosenModeWithinOwnBounds(
-        OPENCODE_CAPABILITIES.permissionModes,
-        mode,
-        this.turn?.permissionCeiling
-      ),
+      chosenMode: chosenModeOfTurn(OPENCODE_CAPABILITIES.permissionModes, mode, {
+        sessionId: this.sessionId,
+        ceiling: this.turn?.permissionCeiling,
+        fallback: chosenModeWithinOwnBounds,
+      }),
       // OpenCode declares no person-only Never ask selector; Full is distinct.
       neverAsks: false,
       // Nobody to answer: a scheduled run or an event's turn (C10-5b).

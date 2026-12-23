@@ -19,6 +19,7 @@ import * as agentCreator from '../../services/core/agent-creator.js';
 import { registerSessionStartPreGate } from '../../services/session/launch/session-start-pre-gate.js';
 import { createUsageBreakdownReach } from './usage-breakdown-reach.js';
 import type { CoreToolReach } from '../../services/core/operator/agent-tools/core-tool-reach.js';
+import { keptGateHolds } from '../../services/core/turn-power/outsider-turn.js';
 
 /** The core tools' reach, over this process's live services. */
 export function createCoreToolReach(): CoreToolReach {
@@ -48,7 +49,8 @@ export function createCoreToolReach(): CoreToolReach {
     accountUsageStore: () => usageStore.getAccountUsageStore(),
     // `accounts_usage_breakdown`: the account's transcripts and the chats' records (DOR-3590).
     usageBreakdown: createUsageBreakdownReach(),
-    turnReadOutsideWords: (...args) => outsiderTurn.turnReadOutsideWords(...args),
+    // Only account changes ask it: config, a gate the Outside text switch never lifts (D9).
+    turnReadOutsideWords: (...args) => keptGateHolds(...args),
     recordMarkRefused: (...args) => outsiderTurn.recordMarkRefused(...args),
     markedTurnRunsAtFull: (action) => fullAutonomy.markedTurnRunsAtFull(action),
     // `create_agent`.

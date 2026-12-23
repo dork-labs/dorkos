@@ -1,8 +1,8 @@
 # Proactive persistent agents
 
-> **Canon, and a design guide.** How a DorkOS agent takes initiative: what it does when nobody is talking to it, when it acts, when it asks, when it stays quiet, and how it reports up. It sits beside the north-star set ([`VISION.md`](VISION.md), [`PRINCIPLES.md`](PRINCIPLES.md), [`VOICE.md`](VOICE.md), [`ROADMAP.md`](ROADMAP.md)) and follows them. Written 2026-10-07 at Dorian's request. The evidence behind it is [`research/20261007_proactive-persistent-agents.md`](../research/20261007_proactive-persistent-agents.md).
+> **Canon, and a design guide.** How a DorkOS agent takes initiative: what it does when nobody is talking to it, when it acts, when it asks, when it stays quiet, and how it reports up. It sits beside the north-star set ([`VISION.md`](VISION.md), [`PRINCIPLES.md`](PRINCIPLES.md), [`VOICE.md`](VOICE.md), [`ROADMAP.md`](ROADMAP.md)) and follows them. Written 2026-10-07 at the owner's request. The evidence behind it is [`research/20261007_proactive-persistent-agents.md`](../research/20261007_proactive-persistent-agents.md).
 >
-> **Status: decided direction, partly built.** Schedules (Tasks), agent memory (`MEMORY.md`), rooms, notes to a person (`relay_notify_user`) and the decision-model ladder (`packages/decisions`) exist today. Agents messaging each other in chats people can open (`chat_send`, `chat_read`, `chat_stop`) and spin-off chats that report back on their own (section 9.5) arrive with DOR-2790 (spec `spin-off-chats`), and are built once its four pull requests merge. The heartbeat, `HEARTBEAT.md`, reporting lines, promises (the to-dos an agent holds) and the measures below are built (DOR-2788): agents wake on a beat or an event, triage cheaply, hold messages for people's hours, report up, and their measures show on each agent's Heartbeat page. Still roadmap: agent templates by type beyond the three `HEARTBEAT.md` templates, stepping past an away manager to the next person up, the weekly review, a roll-up of measures across agents, surprises as a measure, and the loop watcher (DOR-2745). Section 9 and the decisions in section 10 were added on 2026-10-07 after Dorian answered the open questions and four role-plays tested the design ([`research/20261007_agent-teams-role-play.md`](../research/20261007_agent-teams-role-play.md)). Public copy follows the demo-claim gate in [`ROADMAP.md`](ROADMAP.md#the-demo-claim-gate).
+> **Status: decided direction, partly built.** Schedules (Tasks), agent memory (`MEMORY.md`), rooms, notes to a person (`relay_notify_user`) and the decision-model ladder (`packages/decisions`) exist today. Agents messaging each other in chats people can open (`chat_send`, `chat_read`, `chat_stop`) and spin-off chats that report back on their own (section 9.5) arrive with DOR-2790 (spec `spin-off-chats`), and are built once its four pull requests merge. The heartbeat, `HEARTBEAT.md`, reporting lines, promises (the to-dos an agent holds) and the measures below are built (DOR-2788): agents wake on a beat or an event, triage cheaply, hold messages for people's hours, report up, and their measures show on each agent's Heartbeat page. Still roadmap: agent templates by type beyond the three `HEARTBEAT.md` templates, stepping past an away manager to the next person up, the weekly review, a roll-up of measures across agents, surprises as a measure, and the loop watcher (DOR-2745). Section 9 and the decisions in section 10 were added on 2026-10-07 after the owner answered the open questions and four role-plays tested the design ([`research/20261007_agent-teams-role-play.md`](../research/20261007_agent-teams-role-play.md)). Public copy follows the demo-claim gate in [`ROADMAP.md`](ROADMAP.md#the-demo-claim-gate).
 
 ---
 
@@ -183,7 +183,7 @@ Role, responsibilities, reports-to and goals live on the profile and in the spac
 
 ### 5.7 The heartbeat is a skill; beating is a platform service
 
-Dorian asked whether the heartbeat could simply be a skill, since skills already take a `schedule:` block. Decided 2026-10-07: **the heartbeat's content is a skill, and the beating is a small platform service, the beat runner.**
+The owner asked whether the heartbeat could simply be a skill, since skills already take a `schedule:` block. Decided 2026-10-07: **the heartbeat's content is a skill, and the beating is a small platform service, the beat runner.**
 
 |                               | A plain scheduled skill (today)                                                 | Heartbeat skill plus the beat runner                                                                          |
 | ----------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -317,7 +317,7 @@ Each of these has a real product behind it in the research.
 
 ## 9. Teams: agent types, reports-to, and how a team forms
 
-Decided with Dorian on 2026-10-07 and tested in four role-plays: a solo founder's first month, a founder adding a co-founder and a contractor, a product-manager agent running a software company with coding agents, and a ceramics shop where agents hire agents ([`research/20261007_agent-teams-role-play.md`](../research/20261007_agent-teams-role-play.md)).
+Decided with the owner on 2026-10-07 and tested in four role-plays: a solo founder's first month, a founder adding a co-founder and a contractor, a product-manager agent running a software company with coding agents, and a ceramics shop where agents hire agents ([`research/20261007_agent-teams-role-play.md`](../research/20261007_agent-teams-role-play.md)).
 
 ### 9.1 Every agent is proactive; types differ in how
 
@@ -381,7 +381,7 @@ How an agent does each of these is the `working-with-spin-off-chats` operating s
 
 ## 10. Decisions
 
-Decided with Dorian on 2026-10-07:
+Decided with the owner on 2026-10-07:
 
 1. **Reports-to on every profile, optional.** Defaults in section 9.2.
 2. **Proactive by default for every agent,** with how it wakes, how far it reaches and what it asks about set by its type (section 9.1).

@@ -44,7 +44,7 @@
  * every other word an agent puts in a room.
  *
  * **`set_up_room_files` gives a member's room files of its own** (DOR-3468,
- * Dorian's call: agents set this up without asking). It sits in the Rooms
+ * The owner's call: agents set this up without asking). It sits in the Rooms
  * permission area like merging, and it opens only the setup: merging someone
  * else's copy and repairing the shared copy stay owner-only, and the install's
  * `rooms.repo.enabled` switch stays a person's.

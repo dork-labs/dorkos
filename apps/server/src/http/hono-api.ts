@@ -90,6 +90,7 @@ import { createMarketplaceRoutes, type MarketplaceRouteDeps } from '../routes/ma
 import {
   mountMarketplaceOff,
   mountMarketplaceOffWhen,
+  withMarketplacePrecheck,
   type MarketplaceOff,
 } from '../routes/marketplace-off.js';
 import { createMcpRoutes, type McpServerFactory } from '../routes/mcp.js';
@@ -371,7 +372,8 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   app.use('/api/runtime-control/starts/*', leasePathOnly);
   const capabilityRoutes = mountedCapabilities();
   const registry = () => deps.capabilities;
-  const ports = withRelayPrechecks(deps.capabilityPorts, deps); // the Relay-off 404 (DOR-4978)
+  // The Relay-off 404 and the marketplace-off 503 (DOR-4978).
+  const ports = withMarketplacePrecheck(withRelayPrechecks(deps.capabilityPorts, deps), deps);
   app.route('/', createCapabilityHttpRoutes({ registry, capabilities: capabilityRoutes, ports }));
   app.route('/api/health', createHealthRoutes(deps));
   app.route('/api/your-browser', createYourBrowserRoutes());

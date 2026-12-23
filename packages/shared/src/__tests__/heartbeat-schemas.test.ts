@@ -10,24 +10,25 @@ describe('resolveHeartbeatSettings', () => {
   it('reads no file as events, every gatherer but workspace, a daily report and no sweep', () => {
     expect(resolveHeartbeatSettings(null)).toEqual({
       wake: 'events',
-      watch: ['addressed', 'todos', 'schedules', 'health'],
+      watch: ['addressed', 'watches', 'todos', 'schedules', 'health'],
       report: 'daily',
       sweepMs: null,
     });
   });
 
-  it('keeps the registry order and drops repeats in watch', () => {
+  it('keeps the registry order, drops repeats in watch, and always reads the watches', () => {
     const settings = resolveHeartbeatSettings(
       HeartbeatFrontmatterSchema.parse({ watch: ['workspace', 'addressed', 'workspace'] })
     );
-    expect(settings.watch).toEqual(['addressed', 'workspace']);
+    // `watches` runs whatever the list says: the fires it reads wait for the beat (one-wake §10.4).
+    expect(settings.watch).toEqual(['addressed', 'watches', 'workspace']);
   });
 
   it('still watches to-dos in a file that says the old word, commitments (DOR-3933)', () => {
     const settings = resolveHeartbeatSettings(
       HeartbeatFrontmatterSchema.parse({ watch: ['commitments', 'schedules'] })
     );
-    expect(settings.watch).toEqual(['todos', 'schedules']);
+    expect(settings.watch).toEqual(['watches', 'todos', 'schedules']);
   });
 
   it('turns a sweep into milliseconds', () => {

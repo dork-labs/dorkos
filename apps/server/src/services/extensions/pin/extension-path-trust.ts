@@ -77,9 +77,10 @@ export function grantsDigestOf(manifest: ExtensionManifest): string {
     secrets: caps?.secrets ?? [],
     serverEntry: caps ? caps.serverEntry : null,
     dataProxy: manifest.dataProxy ?? null,
-    // What it reads through DorkOS (DOR-3547, Security N1): adding a service or
-    // an operation is a change of reach, so it waits for a person too. Only
-    // present when declared, so every digest stored before it stays the same.
+    // What it reads through DorkOS (DOR-3547, Security N1): adding a service, an
+    // operation or an event type (one-wake §10.3) is a change of reach, so it
+    // waits for a person too. Each only present when declared (a declaration
+    // without `events` has no such key), so every stored digest stays the same.
     ...(caps?.connections ? { connections: caps.connections } : {}),
     // Waking chats (one-wake §7.3): only when declared, for the same reason.
     ...(caps?.allow?.wakes === true ? { wakes: true } : {}),

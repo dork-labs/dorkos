@@ -40,6 +40,8 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'marketplace.browse': 'outside',
   'marketplace.check_updates': 'outside',
   'marketplace.list_held_back': 'outside',
+  // "Check now" answers the source's whole listing, as `marketplace.browse` does (DOR-4978).
+  'marketplace.create_source_refresh': 'outside',
   // The provider's live catalog: service names and descriptions its publisher wrote.
   'connector.list_toolkits': 'outside',
   'connector.recommend': 'outside',

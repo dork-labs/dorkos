@@ -675,7 +675,7 @@ describe('the launch options every Claude Code turn is given', () => {
   });
 
   it('launches a teammate’s turn as any other: notes, profile, grants and process (DOR-3440)', async () => {
-    // Red when: a teammate's turn is launched apart again, which is the lowering Dorian removed.
+    // Red when: a teammate's turn is launched apart again, which is the lowering the owner removed.
     const asked: Array<Record<string, unknown> | undefined> = [];
     vi.mocked(buildSystemPromptAppend).mockImplementation(async (_home, _cwd, _gates, options) => {
       asked.push(options as Record<string, unknown> | undefined);

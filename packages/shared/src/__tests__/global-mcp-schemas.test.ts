@@ -111,4 +111,15 @@ describe('isUnpinnedPackage', () => {
     expect(isUnpinnedPackage('npx', ['--package=other', 'made-up-mcp@1.2.3'])).toBe(true);
     expect(isUnpinnedPackage('npx', [])).toBe(true);
   });
+
+  it('reads a spec up to 512 characters, and counts a longer one as unpinned', () => {
+    expect(isUnpinnedPackage('npx', [`${'a'.repeat(506)}@1.2.3`])).toBe(false);
+    expect(isUnpinnedPackage('npx', [`${'a'.repeat(507)}@1.2.3`])).toBe(true);
+  });
+
+  it('answers for a very long spec in linear time', () => {
+    const start = performance.now();
+    expect(isUnpinnedPackage('npx', [`${'a@1'.repeat(33_334)}/`])).toBe(true);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
 });

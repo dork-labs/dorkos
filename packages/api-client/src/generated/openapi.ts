@@ -2580,26 +2580,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/marketplace/sources/refreshes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Force refetch of a source marketplace.json
-         * @description Checks the source now. The name rides in the body, so a name saved by an older DorkOS that holds a `/` needs no special spelling. When the source cannot be reached but a copy is cached, answers 200 with that copy, `stale: true`, the `reason`, and `fetchedAt` set to when the copy was fetched. With nothing cached, answers 502.
-         */
-        post: operations["marketplace.create_source_refresh"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/marketplace/packages/{name}": {
         parameters: {
             query?: never;
@@ -4551,6 +4531,28 @@ export interface paths {
          *     Put back the version a person approved before the last update of one installation, from the copy DorkOS kept. Send `version` and `contentHash` as the installed list’s `undo` gave them. The person only, once they confirm it’s them. An agent asks with `marketplace_update` and `revert: true`. 412 when the earlier version changed since it was listed.
          */
         post: operations["marketplace.revert_update"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marketplace/sources/refreshes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a package source now
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Checks the source now. The name rides in the body, so a name saved by an older DorkOS that holds a `/` needs no special spelling. When the source cannot be reached but a copy is cached, answers 200 with that copy, `stale: true`, the `reason`, and `fetchedAt` set to when the copy was fetched. With nothing cached, answers 502.
+         */
+        post: operations["marketplace.create_source_refresh"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11962,26 +11964,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/feedback/mine": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the reports this install sent
-         * @description This install’s own reports and where each stands, newest first, read from the DorkOS feedback site for the app. The site answers at most 200.
-         */
-        get: operations["feedback.getMine"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/feedback/room-transcript": {
         parameters: {
             query?: never;
@@ -12421,7 +12403,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Read the trusted sources
+         * @description Every place the owner trusts, oldest added first: a connected account, a host (optionally one owner or repo on it), or a folder on this computer. A read from one does not mark the turn of an agent the owner made. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor; nextCursor is null on the last one. Only a person, at this computer: an agent or a program holding a key is refused.
+         */
+        get: operations["permissions.view_trusted_sources"];
         put?: never;
         /**
          * Trust a source
@@ -12463,7 +12449,7 @@ export interface paths {
         };
         /**
          * Read the Outside text setting
-         * @description What a read of text DorkOS can’t vouch for does to an agent’s turn, for everyone: Ask first (it is held), Flag only or Don’t ask (recorded, nothing held). Counts the agents set differently. Turns a stranger starts always ask.
+         * @description What a read of text DorkOS can’t vouch for does to an agent’s turn, for everyone: Ask first (it is held), Flag only or Don’t ask (recorded, nothing held). Counts the agents set differently. Messages from outside your team always ask first.
          */
         get: operations["permissions.view_outside_text"];
         /**
@@ -13936,6 +13922,26 @@ export interface paths {
          * @description Relay a crash the app caught (`name`, `message`, `stack`) to DorkOS’s crash reports, when the person turned them on. The server rebuilds and scrubs the report and never sends the message. Always answers 202 with `{ ok: true }`, sent or not: a body outside the bounds is dropped, never refused.
          */
         post: operations["errors.report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/feedback/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the reports this install sent
+         * @description This install’s own reports and where each stands, newest first, read from the DorkOS feedback site for the app. The site answers at most 200. A site that could not be read answers `502 upstream_unavailable`.
+         */
+        get: operations["feedback.list_mine"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -18101,6 +18107,8 @@ export interface components {
              */
             reasonSource: "dorkos" | null;
             originMarks?: components["schemas"]["ScheduleOriginMarks"];
+            /** @enum {boolean} */
+            flaggedOrigin?: true;
             agentModeRecord?: components["schemas"]["TaskAgentModeRecord"];
             fileCap?: components["schemas"]["TaskFileCap"];
             fileReview?: components["schemas"]["TaskFileReview"];
@@ -22398,22 +22406,6 @@ export interface components {
             /** @description One line a person can act on. It never holds the key. */
             message: string;
         };
-        FeedbackListItem: {
-            /** @description The report’s id, also its public tracking page’s. */
-            id: string;
-            /** @enum {string} */
-            kind: "feedback" | "bug" | "idea";
-            /** @description The words the reporter sent. */
-            message: string;
-            /** @enum {string} */
-            status: "received" | "triaged" | "in_progress" | "shipped" | "closed";
-            /** @description When it arrived, ISO 8601. */
-            createdAt: string;
-            /** @description The DorkOS version it shipped in, once `status` is `shipped`. */
-            shippedVersion?: string;
-            hasScreenshot: boolean;
-            hasTranscript: boolean;
-        };
         AnswerOwnerMadePromptBody: {
             /** @enum {string} */
             answer: "confirmed" | "dismissed";
@@ -22541,6 +22533,9 @@ export interface components {
                 slots?: string[];
                 wakes?: boolean;
                 watchTools?: string[];
+                connectionEvents?: {
+                    [key: string]: string[];
+                };
             };
             expectedDigest?: string;
         };
@@ -23097,6 +23092,9 @@ export interface components {
                         slots?: string[];
                         wakes?: boolean;
                         watchTools?: string[];
+                        connectionEvents?: {
+                            [key: string]: string[];
+                        };
                     };
                 };
             }[];
@@ -23106,6 +23104,9 @@ export interface components {
                 agentTools: string[];
                 agents: string[];
                 wakes?: string[];
+                connectionEvents?: {
+                    [key: string]: string[];
+                };
                 network: {
                     anything: boolean;
                     hosts: string[];
@@ -23126,6 +23127,9 @@ export interface components {
             agents: boolean;
             wakes?: boolean;
             watchTools?: string[];
+            connectionEvents?: {
+                [key: string]: string[];
+            };
             hasPage: boolean;
             slots?: string[];
             writes?: ("data" | "canvas" | "inbox" | "work" | "files" | "rooms" | "forward")[];
@@ -23179,6 +23183,9 @@ export interface components {
             slots?: string[];
             wakes?: boolean;
             watchTools?: string[];
+            connectionEvents?: {
+                [key: string]: string[];
+            };
         } | null;
         ExtensionAgentToolSummary: {
             name: string;
@@ -23349,6 +23356,46 @@ export interface components {
         OwnerMadeListResponse: {
             agents: components["schemas"]["OwnerMadeAgent"][];
             askPerson: boolean;
+            /** @description Pass as `cursor` for the next page; null on the last one. */
+            nextCursor: string | null;
+        };
+        TrustedSourceListResponse: {
+            trustedSources: ({
+                /** @enum {string} */
+                kind: "connection";
+                connectionId: string;
+                toolkit?: string;
+                scope?: {
+                    /** @enum {string} */
+                    kind: "workspace" | "team" | "project" | "repo" | "folder";
+                    value: string;
+                };
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            } | {
+                /** @enum {string} */
+                kind: "host";
+                host: string;
+                path?: string;
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            } | {
+                /** @enum {string} */
+                kind: "mcp-server";
+                server: string;
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            } | {
+                /** @enum {string} */
+                kind: "local-path";
+                path: string;
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            })[];
             /** @description Pass as `cursor` for the next page; null on the last one. */
             nextCursor: string | null;
         };
@@ -23559,6 +23606,22 @@ export interface components {
             entries: components["schemas"]["DirectoryEntry"][];
             parent: string | null;
         };
+        FeedbackListItem: {
+            /** @description The report’s id, also its public tracking page’s. */
+            id: string;
+            /** @enum {string} */
+            kind: "feedback" | "bug" | "idea";
+            /** @description The words the reporter sent. */
+            message: string;
+            /** @enum {string} */
+            status: "received" | "triaged" | "in_progress" | "shipped" | "closed";
+            /** @description When it arrived, ISO 8601. */
+            createdAt: string;
+            /** @description The DorkOS version it shipped in, once `status` is `shipped`. */
+            shippedVersion?: string;
+            hasScreenshot: boolean;
+            hasTranscript: boolean;
+        };
         WorkbenchProbeResponse: {
             listening: boolean;
         };
@@ -23692,6 +23755,9 @@ export interface components {
                     slots?: string[];
                     wakes?: boolean;
                     watchTools?: string[];
+                    connectionEvents?: {
+                        [key: string]: string[];
+                    };
                 };
             }[];
             setHash: string;
@@ -23991,6 +24057,10 @@ export interface operations {
                                 problem: "unreachable" | "refused" | "changed" | "cancelled" | "expired" | "unknown_outcome" | null;
                             } | null;
                             chatSessionId: string | null;
+                            miniApp?: {
+                                id: string;
+                                name: string;
+                            };
                         }[];
                         nextCursor?: string;
                     };
@@ -24051,6 +24121,7 @@ export interface operations {
                     requestId: string;
                     /** @default false */
                     manageExistingTrigger?: boolean;
+                    extensionId?: string;
                 };
             };
         };
@@ -24091,6 +24162,10 @@ export interface operations {
                             problem: "unreachable" | "refused" | "changed" | "cancelled" | "expired" | "unknown_outcome" | null;
                         } | null;
                         chatSessionId: string | null;
+                        miniApp?: {
+                            id: string;
+                            name: string;
+                        };
                     };
                 };
             };
@@ -24130,6 +24205,10 @@ export interface operations {
                             problem: "unreachable" | "refused" | "changed" | "cancelled" | "expired" | "unknown_outcome" | null;
                         } | null;
                         chatSessionId: string | null;
+                        miniApp?: {
+                            id: string;
+                            name: string;
+                        };
                     };
                 };
             };
@@ -24206,6 +24285,12 @@ export interface operations {
                         /** Format: uri */
                         endpoint: string | null;
                         reason: string | null;
+                        /** @description Only running mini apps that declare this service's events and hold a read grant for this connection, sorted by name, then id. Each lists at most 16 event types. Absent when none qualify. */
+                        miniApps?: {
+                            id: string;
+                            name: string;
+                            eventTypes: string[];
+                        }[];
                     };
                 };
             };
@@ -24270,6 +24355,12 @@ export interface operations {
                         /** Format: uri */
                         endpoint: string | null;
                         reason: string | null;
+                        /** @description Only running mini apps that declare this service's events and hold a read grant for this connection, sorted by name, then id. Each lists at most 16 event types. Absent when none qualify. */
+                        miniApps?: {
+                            id: string;
+                            name: string;
+                            eventTypes: string[];
+                        }[];
                     };
                 };
             };
@@ -35611,80 +35702,6 @@ export interface operations {
             };
             /** @description `operator_only` (an agent, or not at this computer) or `person_only` (sign in to the app) */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "marketplace.create_source_refresh": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    /** @description The source name */
-                    name: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The listing, fetched now or (when `stale`) the last cached copy */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        marketplace: {
-                            name: string;
-                            plugins: ({
-                                name: string;
-                                source: string;
-                                description?: string;
-                                version?: string;
-                            } & {
-                                [key: string]: unknown;
-                            })[];
-                        } & {
-                            [key: string]: unknown;
-                        };
-                        /** @description When this copy of the listing was fetched */
-                        fetchedAt: string;
-                        /** @description True when the source could not be reached */
-                        stale: boolean;
-                        /** @description Why the source could not be reached; present only when `stale` */
-                        reason?: string;
-                    };
-                };
-            };
-            /** @description `invalid_request`: the body does not name one source */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: source not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `upstream_unavailable`: the source could not be fetched and nothing is cached */
-            502: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -50287,6 +50304,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "marketplace.create_source_refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description The source name */
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Check a package source now result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        marketplace: {
+                            name: string;
+                            plugins: ({
+                                name: string;
+                                source: string;
+                                description?: string;
+                                version?: string;
+                            } & {
+                                [key: string]: unknown;
+                            })[];
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        /** @description When this copy of the listing was fetched */
+                        fetchedAt: string;
+                        /** @description True when the source could not be reached */
+                        stale: boolean;
+                        /** @description Why the source could not be reached; present only when `stale` */
+                        reason?: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: source not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description `internal_error`: something went wrong running it */
@@ -96242,35 +96396,6 @@ export interface operations {
             };
         };
     };
-    "feedback.getMine": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description This install’s reports */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FeedbackListItem"][];
-                };
-            };
-            /** @description `upstream_unavailable`: the feedback site could not be read */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "feedback.getRoomTranscript": {
         parameters: {
             query: {
@@ -97678,6 +97803,127 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+        };
+    };
+    "permissions.view_trusted_sources": {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the trusted sources result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustedSourceListResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `person_only`: an agent or a program holding a key. `not_from_network`: asked from your network; the list is read only at this computer.
+             *
+             *     Says:
+             *
+             *     - `not_from_network` (`PERMISSIONS_TRUSTED_SOURCES_NOT_FROM_NETWORK`): “Trusted sources show only at this computer.”
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -107368,6 +107614,116 @@ export interface operations {
                         /** @enum {boolean} */
                         ok: true;
                     };
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "feedback.list_mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List the reports this install sent result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackListItem"][];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
                 };
             };
             /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */

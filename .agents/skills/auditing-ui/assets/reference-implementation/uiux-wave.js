@@ -30,12 +30,11 @@ export const meta = {
   ],
 };
 
-const REPO = '/Users/doriancollier/Keep/dork-os/dorkos';
-const WT_BASE = '/Users/doriancollier/Keep/dork-os/worktrees';
+const REPO = '/path/to/dorkos';
+const WT_BASE = '/path/to/worktrees';
 const FINDINGS = REPO + '/plans/ui-ux-audit-202609/01-findings.md';
 const CHARTER = REPO + '/plans/ui-ux-audit-202609/00-charter.md';
-const SCRATCH =
-  '/private/tmp/claude-501/-Users-doriancollier-Keep-dork-os-dorkos/7e747ff4-181e-4e1e-b81d-0c31854b5004/scratchpad';
+const SCRATCH = '/path/to/scratchpad';
 
 const SAFETY = `Multi-agent machine rules (binding):
 - Work ONLY inside your assigned worktree. NEVER switch branches, commit, or edit files in ${REPO} (the shared main checkout) — reading from it is fine.

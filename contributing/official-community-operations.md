@@ -4,7 +4,7 @@
 
 The DorkOS Community Space is one official space, run on the shared Community server, that every new DorkOS account joins automatically (D1-D3 in `specs/official-community-space/02-specification.md`). This guide is the operational runbook for its opening: first two weeks with current users (D14), then open to everyone. It covers the alerts to wire from the server's own `/metrics` and `/health/ready`, what to check every day during the first two weeks, the opening checks that must pass before it opens to everyone, the change freeze while it opens, and what to do when something goes wrong. It assumes the admission, moderation and streaming work in `apps/space/` is already deployed; the day-to-day mechanics of running that server (backups, exports, erasure, takedowns) are `apps/space/OPERATIONS.md` — this guide only adds what is specific to the official space and its opening.
 
-No part of this guide claims the Community Space is live to the public: it describes the plan for turning it on. The feature itself stays off (`spaces.official.url` empty) until Dorian sets the link (see "What only Dorian can decide" below).
+No part of this guide claims the Community Space is live to the public: it describes the plan for turning it on. The feature itself stays off (`spaces.official.url` empty) until the owner sets the link (see "What only the owner can decide" below).
 
 ## Key Files
 
@@ -65,7 +65,7 @@ All of these must be true before the official space opens to everyone (D14):
 
 - [ ] **The production-size load run meets D12**: 20,000 open streams, 50 posts a second for one minute, 95% of messages delivered within one second, no refused posts, no stream that fails to open, drops, or misses a message — run on production-size hardware with a separate load machine, per "The production check" in `apps/space/OPERATIONS.md`. **Not yet met as of this writing.** Laptop runs (load machine, server and database on one M4 Pro) now meet D12 at 1,000 streams and, in one of two runs, at 5,000 (p95 0.80 s; the other 1.6 s). Posts no longer queue on their channel: since DOR-2837 a post holds its channel's next number only inside its own commit, and at 10,000 streams almost no database sample waits on a lock. 10,000 streams still could not be measured conclusively, because the laptop's load generator saturates there. The 20,000-stream target has not been demonstrated on any hardware yet; the production-size run is still required.
 - [ ] **Moderation is staffed**: owners/admins are actively watching the reports queue every day the space is open, not only during the daily check above.
-- [ ] **Rules and code of conduct are approved by Dorian** (D7) — the current text is a draft until he signs off.
+- [ ] **Rules and code of conduct are approved by the owner** (D7) — the current text is a draft until they sign off.
 - [ ] **The official space link is configured** (`spaces.official.url` / `DORKOS_OFFICIAL_SPACE_URL`) pointing at the real space, not a placeholder.
 - [ ] **No data-loss incident** during the first two weeks (D14).
 - [ ] **No stranger-power regression** found during the first two weeks: a stranger's message never raised an agent above the stranger ceiling (D10); this is normally proven by the existing automated stranger-safety suite, but the first two weeks are real-world confirmation.
@@ -95,7 +95,7 @@ For anything that fires one of the alerts above, or that a daily check surfaces:
 7. **Write it down.** Every incident during the first two weeks goes in the daily log, including ones that resolved on their own, so the review of the opening checks has a complete picture.
 8. **Decide whether it resets the two-week window.** A data-loss incident or a stranger-power regression found during the window means the two weeks start over once fixed; a contained, correctly-handled moderation action does not.
 
-## What only Dorian can decide
+## What only the owner can decide
 
 These choices are the operator's alone — nobody else sets them, and none of them name a specific supplier:
 

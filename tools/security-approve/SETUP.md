@@ -1,4 +1,4 @@
-# Security App setup (Dorian, once)
+# Security App setup (the owner, once)
 
 This sets up the one program that can mark a PR "Security approved". Its key lives in a separate
 Mac user, `dorkos-approver`. No agent runs as that user, so no agent can read the key, use it, or

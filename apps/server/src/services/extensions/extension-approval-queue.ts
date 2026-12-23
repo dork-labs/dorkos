@@ -88,7 +88,7 @@ import {
   namesThisCopy,
   type ExtensionApprovals,
 } from './extension-load-policy.js';
-import { addedSince, declaredSet, wakeGrantsOf } from './isolation/permission-coverage.js';
+import { addedSince, cardGrantsOf, declaredSet } from './isolation/permission-coverage.js';
 import { waitingPlacesOf } from './isolation/place-grace.js';
 import { calledAppsView } from './isolation/called-apps.js';
 import { screenWrites } from './isolation/screen-writes.js';
@@ -599,7 +599,7 @@ export async function permissionsOf(
         ? { writes: [] }
         : {}),
     ...(called.length > 0 ? { apps: called } : {}),
-    ...wakeGrantsOf(record.manifest),
+    ...cardGrantsOf(record.manifest),
   };
   const isolation = record.isolation;
   if (!isolation) {
