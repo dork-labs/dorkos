@@ -95,7 +95,7 @@ struct GitHub {
     return value
   }
 
-  /// The diff Dorian reads comes from immutable SHAs (main's head ... this head), never
+  /// The diff the owner reads comes from immutable SHAs (main's head ... this head), never
   /// from the PR's live files list, so a force-push mid-run cannot change what is shown.
   func candidate(_ pr: Int, _ sha: String) async throws -> Candidate {
     let pull = try await head(pr, sha)
@@ -246,7 +246,7 @@ struct BatchReport {
 
 /// Many PRs, one confirmation. Never includes a PR that needs its own confirmation.
 /// The digest covers every well-formed queue line, so a line an agent slipped in
-/// changes it, and Dorian stops when it differs from the one Security posted.
+/// changes it, and the owner stops when it differs from the one Security posted.
 func approveBatch(
   queue: (entries: [QueueEntry], refused: Int), appID: Int, botID: Int, now: Date = Date(),
   transport: @escaping Transport, reviewHint: ReviewHint, show: Show, confirm: Confirm,

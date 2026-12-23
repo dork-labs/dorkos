@@ -1,0 +1,10 @@
+2026-12-18T21:40:09.3784143Z ##[group]Run fail() {
+2026-12-18T21:40:09.3785104Z [36;1mfail() {[0m
+2026-12-18T21:40:09.3785921Z [36;1m  echo "::error title=codex-sandbox-macos::$1"[0m
+2026-12-18T21:40:09.3787068Z [36;1m  exit 1[0m
+2026-12-18T21:40:09.5231778Z   ATTESTED: 
+2026-12-18T21:40:09.5309081Z   MACOS: failure
+2026-12-18T21:40:09.5309504Z ##[endgroup]
+2026-12-18T21:40:09.5492358Z ##[error]this change can reach the macOS Codex suites and the macOS job ended 'failure'.
+2026-12-18T21:40:09.5504654Z ##[error]Process completed with exit code 1.
+2026-12-18T21:40:09.5627289Z Cleaning up orphan processes

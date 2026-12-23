@@ -325,10 +325,10 @@ describe('ChatBridgeDelivery routing (chats-as-channels §6)', () => {
     expect(wire(0)).toBe('Operator: raw cockpit text');
 
     // The author-registry row stays 'You', so the name came from the resolver.
-    t.operatorDisplayName = () => 'Dorian';
+    t.operatorDisplayName = () => 'Dalton';
     await delivery.deliverEntry(operatorPost(room.id, 'second'));
     expect(t.harness.authors.getById(t.harness.human)!.displayName).toBe('You');
-    expect(wire(1)).toBe('Dorian: second');
+    expect(wire(1)).toBe('Dalton: second');
     // The stored entry body is exactly what was typed (§6.7).
     expect(t.harness.store.getEntryById(room.id, first.id)!.body.text).toBe('raw cockpit text');
   });

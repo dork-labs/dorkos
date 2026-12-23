@@ -22,7 +22,7 @@ import { TeamMemberCard } from '../ui/TeamMemberCard';
 import { TeamRosterGrid } from '../ui/TeamRosterGrid';
 
 const SELF = MOCK_TEAM_ROSTER.find((member) => member.isSelf)!;
-const PHOTO = '/api/profile/avatar/person-dorian?v=abc123';
+const PHOTO = '/api/profile/avatar/person-dalton?v=abc123';
 
 /** The disc's `<img>`, which is `alt=""` because the row's own text names the identity. */
 function avatarImage(): HTMLImageElement | null {
@@ -299,7 +299,7 @@ describe('TeamMemberCard', () => {
   });
 
   describe('the owner echo — what narrowing to this person would leave', () => {
-    const OWNER = MOCK_TEAM_ROSTER.find((member) => member.id === 'person-dorian')!;
+    const OWNER = MOCK_TEAM_ROSTER.find((member) => member.id === 'person-dalton')!;
     const AGENT = MOCK_TEAM_ROSTER.find((member) => member.id === 'agent-warden')!;
 
     const echoOf = (container: HTMLElement) =>
@@ -442,7 +442,7 @@ describe('TeamMemberCard', () => {
       // The wake rides the card's hover now, so without this, pointing at the
       // attribution would wake the face while everything else deliberately
       // calmed — one pointer lighting two affordances.
-      const owner = MOCK_TEAM_ROSTER.find((m) => m.id === 'person-dorian')!;
+      const owner = MOCK_TEAM_ROSTER.find((m) => m.id === 'person-dalton')!;
       const { container } = render(
         <TeamMemberCard
           member={AGENT}
@@ -470,9 +470,9 @@ describe('TeamMemberCard', () => {
 
 describe('TeamRosterGrid owner echo', () => {
   it('counts the owner’s agents from the whole roster, not the rows on screen', () => {
-    // End-to-end for the one thing the card cannot do for itself. Dorian owns
+    // End-to-end for the one thing the card cannot do for itself. Dalton owns
     // two agents; showing only one of them must still say two, because the
-    // echo previews what narrowing to Dorian would show — not what the current
+    // echo previews what narrowing to Dalton would show — not what the current
     // filter left behind.
     const warden = MOCK_TEAM_ROSTER.find((member) => member.id === 'agent-warden')!;
 
@@ -491,7 +491,7 @@ describe('TeamRosterGrid owner echo', () => {
   });
 
   it('draws no echo inside a cluster, where the header already said whose these are', () => {
-    const owner = MOCK_TEAM_ROSTER.find((member) => member.id === 'person-dorian')!;
+    const owner = MOCK_TEAM_ROSTER.find((member) => member.id === 'person-dalton')!;
     const owned = MOCK_TEAM_ROSTER.filter((member) => member.ownerId === owner.id);
 
     // Flat first, so the absence below is a decision this grid made and not an

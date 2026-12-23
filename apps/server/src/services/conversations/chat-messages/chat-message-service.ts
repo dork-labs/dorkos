@@ -31,7 +31,7 @@
  * ## No loop guard
  *
  * Chats may talk to each other for days, weeks or months with no person in
- * between (Dorian 2026-10-08). Nothing here counts turns or caps a
+ * between (the owner 2026-10-08). Nothing here counts turns or caps a
  * ordinary-chat conversation; the launch cap counts machine load only. Private room-seat
  * messages instead use the bounded seat inbox and the existing room automatic-turn budget.
  *

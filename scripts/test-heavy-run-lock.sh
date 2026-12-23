@@ -1504,7 +1504,7 @@ cat <<'JSON'
  {"place":3,"identifier":"DOR-20"},{"place":4,"identifier":"DOR-30"},
  {"place":5,"identifier":"DOR-40"}],
  "inFlight":[{"identifier":"DOR-50"},{"identifier":"DOR-60"}],
- "held":[{"identifier":"DOR-99","reason":"blocked"}],"needsTriage":[],"dorian":[]}
+ "held":[{"identifier":"DOR-99","reason":"blocked"}],"needsTriage":[]}
 JSON
 FLOW
 chmod +x "$flow_bin"

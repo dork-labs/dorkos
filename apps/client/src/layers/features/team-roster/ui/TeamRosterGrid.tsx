@@ -96,7 +96,7 @@ function ClusterHeader({
   //
   // The button carries no `aria-label`: the heading takes its name from its
   // contents, so labelling the button would rename the heading to "Show only
-  // Dorian and their agents", which is worse than the repetition it fixes.
+  // Dalton and their agents", which is worse than the repetition it fixes.
   if (onSelectOwner) {
     return (
       <h2 ref={ref} className={headingClass}>

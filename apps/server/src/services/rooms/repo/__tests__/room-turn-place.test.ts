@@ -146,7 +146,7 @@ describe('room turn placement and grants', () => {
       enabled: () => true,
       getRoom: () => ROOM,
       isOwnerAuthor: (authorId) => authorId === OPERATOR,
-      operatorGitName: () => 'Dorian',
+      operatorGitName: () => 'Dalton',
       getAuthor: () => null,
       pinRoomMd: () => {},
       caps: () => ({ ...ROOM_REPO_CAP_DEFAULTS }),
@@ -363,7 +363,7 @@ describe('room turn placement and grants', () => {
       repo,
       `room/${roomWorktreeSlug('Ana', ana)}`,
       'Merge the plan',
-      { name: 'Dorian', email: 'operator@dorkos.local' },
+      { name: 'Dalton', email: 'operator@dorkos.local' },
       store.homeDir(ROOM_ID)
     );
 
@@ -414,7 +414,7 @@ describe('room turn placement and grants', () => {
           store.repoPath(ROOM_ID),
           `room/${roomWorktreeSlug('Ana', ana)}`,
           'Merge the plan',
-          { name: 'Dorian', email: 'operator@dorkos.local' },
+          { name: 'Dalton', email: 'operator@dorkos.local' },
           store.homeDir(ROOM_ID)
         )
       ).rejects.toMatchObject({ code: 'ROOM_REPO_CONFIG_UNSAFE' });
@@ -577,7 +577,7 @@ describe('room turn placement and grants', () => {
       store.repoPath(ROOM_ID),
       `room/${roomWorktreeSlug('Ana', ana)}`,
       'Merge the plan',
-      { name: 'Dorian', email: 'operator@dorkos.local' },
+      { name: 'Dalton', email: 'operator@dorkos.local' },
       store.homeDir(ROOM_ID)
     );
     await hasUncommittedChanges(store.repoPath(ROOM_ID), store.homeDir(ROOM_ID));

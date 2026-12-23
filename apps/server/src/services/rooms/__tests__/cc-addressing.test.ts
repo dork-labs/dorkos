@@ -74,10 +74,10 @@ describe('cc addressing in a channel', () => {
     const { service, human, authors, runner, room, viewer } = open('channel', {
       reply: (agentPath) =>
         agentPath === '/agents/pm'
-          ? '@dorian yes, that is the plan.\n@ana take the build. @bo take the tests.'
+          ? '@dalton yes, that is the plan.\n@ana take the build. @bo take the tests.'
           : '',
     });
-    authors.setHandle(human, 'dorian');
+    authors.setHandle(human, 'dalton');
 
     service.post(room.id, viewer, { authorId: human, text: '@pm is that the plan?' });
     await service.triggersIdle();
@@ -145,11 +145,11 @@ describe('a post tells its author who it reached (DOR-3454)', () => {
 
   it('leaves the person it named, and its own author, out of who woke', () => {
     const { service, human, authors, room, pm } = open('channel');
-    authors.setHandle(human, 'dorian');
+    authors.setHandle(human, 'dalton');
 
     const entry = service.post(room.id, viewerOf(service, pm), {
       authorId: pm,
-      text: '@dorian yes.\n@pm noted. @ana take the build. @bo take the tests.',
+      text: '@dalton yes.\n@pm noted. @ana take the build. @bo take the tests.',
     });
 
     expect(reachOf(service, entry)).toEqual({ reached: 'Woke @ana, @bo.' });

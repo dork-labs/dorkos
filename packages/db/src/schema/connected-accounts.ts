@@ -18,7 +18,7 @@ export const connectedAccounts = sqliteTable(
     provider: text('provider').notNull(),
     /** Service slug this account belongs to, e.g. `'gmail'`. */
     toolkit: text('toolkit').notNull(),
-    /** User-facing disambiguator, e.g. `'dorian@personal'` (Composio alias / Nango tag). */
+    /** User-facing disambiguator, e.g. `'dalton@personal'` (Composio alias / Nango tag). */
     label: text('label').notNull(),
     /** Custody stance echoed from the provider so each row can disclose per-account. */
     custody: text('custody', {

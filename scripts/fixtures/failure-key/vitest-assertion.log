@@ -1,0 +1,25 @@
+2026-12-09T12:31:25.5571757Z ##[group]Run set +e
+2026-12-09T12:31:25.5572138Z [36;1mset +e[0m
+2026-12-09T12:31:25.5572401Z [36;1mfilters=()[0m
+2026-12-09T12:31:25.5572823Z [36;1mif [ "$EVENT" = 'merge_group' ] && [ "${SCOPE:-}" = 'selected' ]; then[0m
+2026-12-09T12:31:25.5628311Z ##[endgroup]
+2026-12-09T12:35:10.8192297Z      [33m[2m✓[22m[39m names a source exactly when the origin is a trusted source [33m 360[2mms[22m[39m
+2026-12-09T12:35:10.8192905Z      [33m[2m✓[22m[39m refuses a bad scope, a bad extension id or an empty digest [33m 342[2mms[22m[39m
+2026-12-09T12:35:10.8193420Z      [33m[2m✓[22m[39m names a real connected account [33m 350[2mms[22m[39m
+2026-12-09T12:35:10.8194137Z  [31m❯[39m [30m[45m db [49m[39m src/__tests__/snapshot-off-thread.test.ts [2m([22m[2m1 test[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 17948[2mms[22m[39m
+2026-12-09T12:35:10.8195174Z [31m   [31m×[31m empties the copy without holding the thread for the VACUUM[39m[33m 17947[2mms[22m[39m[33m (retry x1)[39m
+2026-12-09T12:35:10.8195545Z 
+2026-12-09T12:35:10.8195810Z [31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+2026-12-09T12:35:10.8196017Z 
+2026-12-09T12:35:10.8196590Z [41m[1m FAIL [22m[49m [30m[45m db [49m[39m src/__tests__/snapshot-off-thread.test.ts[2m > [22mempties the copy without holding the thread for the VACUUM
+2026-12-09T12:35:10.8197351Z [31m[1mAssertionError[22m: expected 652.1363339999998 to be less than 650.0841394999998[39m
+2026-12-09T12:35:10.8197894Z [36m [2m❯[22m src/__tests__/snapshot-off-thread.test.ts:[2m80:24[22m[39m
+2026-12-09T12:35:10.8198235Z     [90m 78|[39m   }
+2026-12-09T12:35:10.8198628Z     [90m 79|[39m   // Measured against the same machine, so a slow runner moves both nu…
+2026-12-09T12:35:10.8199272Z     [90m 80|[39m   [34mexpect[39m(longestGapMs)[33m.[39m[34mtoBeLessThan[39m(blockingMs [33m/[39m [34m2[39m)[33m;[39m
+2026-12-09T12:35:10.8199757Z     [90m   |[39m                        [31m^[39m
+2026-12-09T12:35:10.8200103Z     [90m 81|[39m }[33m,[39m [34m60_000[39m)[33m;[39m
+2026-12-09T12:35:10.8200373Z     [90m 82|[39m
+2026-12-09T12:35:10.8200487Z 
+2026-12-09T12:44:47.5522727Z ##[error]command (/home/runner/work/dorkos/dorkos/packages/db) /home/runner/setup-pnpm/node_modules/.bin/bin/pnpm run test --run --shard=3/10 --config=../../scripts/sharding/config.ts --retry=1 --passWithNoTests --exclude=**/*.binary.test.ts --reporter=default --reporter=json --outputFile.json=vitest-shard-report.json --reporter=../../scripts/vitest-flake-reporter.ts exited (1)
+2026-12-09T12:44:48.1137730Z ##[error]Process completed with exit code 1.

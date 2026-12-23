@@ -56,7 +56,7 @@ describe('createRoomSeatMover (DOR-3720)', () => {
 
   afterEach(() => setTestAccountWorld(null, true));
 
-  const BY_HAND = { accountId: 'fresh', by: 'Dorian', hideAccounts: false };
+  const BY_HAND = { accountId: 'fresh', by: 'Dalton', hideAccounts: false };
 
   it('writes the seat the old session held, once the room has moved it', async () => {
     const move = await moverWhere(true).byHand(SEAT, BY_HAND);

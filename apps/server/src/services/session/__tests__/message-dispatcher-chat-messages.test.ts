@@ -470,7 +470,7 @@ describe('the outside words a row another chat sent carries on (DOR-4029)', () =
     setQueuedChatHoldResolver(undefined);
   });
 
-  // The sequence Dorian hit (DOR-4693): owner DM, an agent's message carrying outside words, the
+  // The sequence the owner hit (DOR-4693): owner DM, an agent's message carrying outside words, the
   // owner's next turn, then the Agent browser handoff. The handoff reads the real note.
   it('lets the owner’s later turn hand the browser over after an agent message carried words', async () => {
     setQueuedChatWordsResolver(() => true);

@@ -286,7 +286,7 @@ describe('who may set a room limit', () => {
    * from a person gate.
    */
   function ownedRoom(): { wired: Wired; priya: string; ana: string } {
-    const wired = openLoudRoom({ agents: AGENTS, ownerUserId: 'user-dorian' });
+    const wired = openLoudRoom({ agents: AGENTS, ownerUserId: 'user-dalton' });
     const priya = wired.authors.human('user-priya').id;
     wired.service.addMember(wired.room.id, viewerOf(wired.service, wired.human), {
       authorId: priya,

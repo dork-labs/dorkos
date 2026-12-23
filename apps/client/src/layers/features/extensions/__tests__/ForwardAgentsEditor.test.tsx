@@ -51,22 +51,22 @@ afterEach(cleanup);
 
 describe('ForwardAgentsEditor', () => {
   it('says it asks the first time while none is allowed', () => {
-    render(<ForwardAgentsEditor extensionId="desk" name="Dorian Desk" />);
+    render(<ForwardAgentsEditor extensionId="desk" name="Dalton Desk" />);
     expect(
       screen.getByText('None yet. It asks you the first time you send a comment.')
     ).toBeInTheDocument();
   });
 
   it('adds an agent by id', () => {
-    render(<ForwardAgentsEditor extensionId="desk" name="Dorian Desk" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Add an agent for Dorian Desk' }));
+    render(<ForwardAgentsEditor extensionId="desk" name="Dalton Desk" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add an agent for Dalton Desk' }));
     fireEvent.click(screen.getByText('DorkOS PM'));
     expect(mockMutate).toHaveBeenCalledWith(['pm'], expect.anything());
   });
 
   it('removes an agent, and offers to remove one that is gone', () => {
     mockChoice = { agents: [{ id: 'pm', name: 'DorkOS PM' }], missing: ['old'] };
-    render(<ForwardAgentsEditor extensionId="desk" name="Dorian Desk" />);
+    render(<ForwardAgentsEditor extensionId="desk" name="Dalton Desk" />);
     fireEvent.click(screen.getByRole('button', { name: 'Remove An agent that is gone' }));
     expect(mockMutate).toHaveBeenCalledWith(['pm'], expect.anything());
   });

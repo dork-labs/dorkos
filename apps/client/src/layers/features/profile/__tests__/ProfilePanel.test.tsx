@@ -158,7 +158,7 @@ describe('ProfilePanel — the photo', () => {
 
 describe('ProfilePanel — name and email', () => {
   it('saves a changed name and refuses to offer Save for an unchanged one', async () => {
-    const updateProfile = vi.fn().mockResolvedValue({ displayName: 'Dorian C' });
+    const updateProfile = vi.fn().mockResolvedValue({ displayName: 'Dalton C' });
     renderPanel(SELF, { updateProfile } as Partial<Transport>);
 
     const field = screen.getByLabelText('Display name');
@@ -166,7 +166,7 @@ describe('ProfilePanel — name and email', () => {
 
     await userEvent.type(field, ' C');
     await userEvent.click(saveButtonBeside(field));
-    await waitFor(() => expect(updateProfile).toHaveBeenCalledWith('Dorian C'));
+    await waitFor(() => expect(updateProfile).toHaveBeenCalledWith('Dalton C'));
   });
 
   it('offers "You" as a placeholder rather than seeding it as a chosen name', () => {
@@ -183,7 +183,7 @@ describe('ProfilePanel — name and email', () => {
 
   it('says so after a save, and stops saying so once you type again', async () => {
     renderPanel(SELF, {
-      updateProfile: vi.fn().mockResolvedValue({ displayName: 'Dorian C' }),
+      updateProfile: vi.fn().mockResolvedValue({ displayName: 'Dalton C' }),
     } as Partial<Transport>);
 
     const field = screen.getByLabelText('Display name');
@@ -215,15 +215,15 @@ describe('ProfilePanel — name and email', () => {
       // likes the name DorkBot picked has no other way to say "that one is
       // mine". Without this the note is permanent for exactly the people it
       // least needs to bother.
-      const updateProfile = vi.fn().mockResolvedValue({ displayName: 'Dorian' });
+      const updateProfile = vi.fn().mockResolvedValue({ displayName: 'Dalton' });
       renderPanel(withSuggestion('DorkBot'), { updateProfile } as Partial<Transport>);
 
       const field = screen.getByLabelText('Display name');
-      expect(field).toHaveValue('Dorian');
+      expect(field).toHaveValue('Dalton');
       expect(saveButtonBeside(field)).toBeEnabled();
 
       await userEvent.click(saveButtonBeside(field));
-      await waitFor(() => expect(updateProfile).toHaveBeenCalledWith('Dorian'));
+      await waitFor(() => expect(updateProfile).toHaveBeenCalledWith('Dalton'));
     });
 
     it('still refuses to save an emptied field', () => {

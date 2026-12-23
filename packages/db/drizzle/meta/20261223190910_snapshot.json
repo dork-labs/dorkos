@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d224734e-d614-4c27-a907-7a4cc7e09d60",
-  "prevId": "977a74dc-799b-4077-a9d7-844ce45f5dfc",
+  "id": "d0621ad8-7de8-4506-b351-cb4452800a8f",
+  "prevId": "7eac0a89-3b13-477d-a910-fa9471d9af54",
   "tables": {
     "a2a_tasks": {
       "name": "a2a_tasks",
@@ -8772,6 +8772,14 @@
           "notNull": false,
           "autoincrement": false
         },
+        "routed_extension_id": {
+          "name": "routed_extension_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -8803,7 +8811,8 @@
             "agent_id",
             "destination_kind",
             "destination_id",
-            "filter_hash"
+            "filter_hash",
+            "routed_extension_id"
           ],
           "isUnique": true
         },
@@ -8853,6 +8862,59 @@
             "id"
           ],
           "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "connector_event_app_routes": {
+      "name": "connector_event_app_routes",
+      "columns": {
+        "subscription_id": {
+          "name": "subscription_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "extension_id": {
+          "name": "extension_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "connector_event_app_routes_extension_idx": {
+          "name": "connector_event_app_routes_extension_idx",
+          "columns": [
+            "extension_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "connector_event_app_routes_subscription_id_connector_event_subscriptions_id_fk": {
+          "name": "connector_event_app_routes_subscription_id_connector_event_subscriptions_id_fk",
+          "tableFrom": "connector_event_app_routes",
+          "tableTo": "connector_event_subscriptions",
+          "columnsFrom": [
+            "subscription_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },

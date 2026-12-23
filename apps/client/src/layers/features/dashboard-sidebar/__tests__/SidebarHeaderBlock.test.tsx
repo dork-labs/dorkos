@@ -42,7 +42,7 @@ import { MobileCommunityContextSwitcher } from '../ui/context/CommunityContextSw
 
 let mockSelf: { id: string; displayName: string; isSelf: boolean } | null = {
   id: 'me',
-  displayName: 'Dorian',
+  displayName: 'Dalton',
   isSelf: true,
 };
 /** Whether the roster read has answered yet — the header's one gate (D6). */
@@ -256,7 +256,7 @@ beforeEach(() => {
     refetch: vi.fn(),
   };
   vi.clearAllMocks();
-  mockSelf = { id: 'me', displayName: 'Dorian', isSelf: true };
+  mockSelf = { id: 'me', displayName: 'Dalton', isSelf: true };
   mockConfig = {
     version: '0.58.0',
     latestVersion: null,
@@ -358,7 +358,7 @@ function rows(count: number): SidebarMenuNode[] {
 
 describe('buildHeaderBlockIdentityNodes', () => {
   const base = {
-    you: { name: 'Dorian', face: null, onOpen: () => {} },
+    you: { name: 'Dalton', face: null, onOpen: () => {} },
     accountStatus: 'Not signed in',
     onOpenAccount: () => {},
     onOpenSettings: () => {},
@@ -398,7 +398,7 @@ describe('buildHeaderBlockVersionNodes', () => {
 
 describe('teamNameFor', () => {
   it('names the cockpit after the operator', () => {
-    expect(teamNameFor('Dorian')).toBe('Dorian’s team');
+    expect(teamNameFor('Dalton')).toBe('Dalton’s team');
   });
 
   it('falls back to a name it can say honestly when the roster is empty', () => {
@@ -430,7 +430,7 @@ describe('SidebarHeaderBlock', () => {
     await configAnswered();
     fireEvent.click(screen.getByTestId('sidebar-header-block'));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: /Dorian’s team/ })).toHaveAttribute(
+    expect(screen.getByRole('radio', { name: /Dalton’s team/ })).toHaveAttribute(
       'aria-checked',
       'true'
     );
@@ -478,9 +478,9 @@ describe('SidebarHeaderBlock', () => {
 
   it('is a button named after the operator, with the New button and the ⌘K pill beside it', async () => {
     renderBlock();
-    const block = await screen.findByRole('button', { name: /Dorian’s team/ });
+    const block = await screen.findByRole('button', { name: /Dalton’s team/ });
     expect(block.tagName).toBe('BUTTON');
-    expect(block).toHaveTextContent('Dorian’s team');
+    expect(block).toHaveTextContent('Dalton’s team');
     expect(screen.getByTestId('new-menu')).toBeInTheDocument();
     expect(screen.getByTestId('sidebar-search-pill')).toBeInTheDocument();
   });
@@ -495,7 +495,7 @@ describe('SidebarHeaderBlock', () => {
   it('opens your own profile from the row with your name', async () => {
     renderBlock();
     fireEvent.pointerDown(screen.getByTestId('sidebar-header-block'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /^Dorian\s*View profile$/ }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^Dalton\s*View profile$/ }));
     expect(mockOpenProfile).toHaveBeenCalledWith('me');
   });
 
@@ -534,7 +534,7 @@ describe('SidebarHeaderBlock', () => {
     fireEvent.pointerDown(screen.getByTestId('sidebar-header-block'));
     const items = await screen.findAllByRole('menuitemradio');
     expect(items.slice(0, 3).map((item) => item.textContent)).toEqual([
-      expect.stringContaining('Dorian’s team'),
+      expect.stringContaining('Dalton’s team'),
       expect.stringContaining('Beta'),
       expect.stringContaining('Alpha'),
     ]);
@@ -570,7 +570,7 @@ describe('SidebarHeaderBlock', () => {
     mockGetConfig.mockReturnValueOnce(new Promise(() => {}));
     renderBlock();
     expect(screen.getByTestId('sidebar-team-name-skeleton')).toBeInTheDocument();
-    expect(screen.queryByText('Dorian’s team')).toBeNull();
+    expect(screen.queryByText('Dalton’s team')).toBeNull();
   });
 
   it('reauthorizes the remembered destination before committing a Community route', async () => {
@@ -629,7 +629,7 @@ describe('SidebarHeaderBlock', () => {
     );
     renderBlock();
     fireEvent.pointerDown(screen.getByTestId('sidebar-header-block'));
-    fireEvent.click(await screen.findByRole('menuitemradio', { name: /Dorian’s team/ }));
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: /Dalton’s team/ }));
     await waitFor(() => expect(mockGetCommunityNavigation).toHaveBeenCalledOnce());
 
     const nextOwner = invalidateCommunityAuthority();
@@ -728,7 +728,7 @@ describe('SidebarHeaderBlock', () => {
     await waitFor(() => expect(mockResolveCommunityNavigation).toHaveBeenCalledOnce());
 
     fireEvent.pointerDown(screen.getByTestId('sidebar-header-block'));
-    const installation = await screen.findByRole('menuitemradio', { name: /Dorian’s team/ });
+    const installation = await screen.findByRole('menuitemradio', { name: /Dalton’s team/ });
     expect(installation).toHaveAttribute('aria-disabled', 'true');
     fireEvent.keyDown(installation, { key: 'Enter' });
     expect(mockNavigate).toHaveBeenCalledTimes(1);
@@ -1014,7 +1014,7 @@ describe('the team name while the roster is still coming (spec `sidebar-simplifi
 
     expect(screen.getByTestId('sidebar-team-name-skeleton')).toBeInTheDocument();
     expect(screen.queryByText('Your team')).toBeNull();
-    expect(screen.queryByText('Dorian’s team')).toBeNull();
+    expect(screen.queryByText('Dalton’s team')).toBeNull();
     // …and the control is still named for a screen reader while it waits.
     expect(screen.getByTestId('sidebar-header-block')).toHaveAttribute(
       'aria-label',

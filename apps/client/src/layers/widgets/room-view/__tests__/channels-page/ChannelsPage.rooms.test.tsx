@@ -286,7 +286,7 @@ describe('ChannelsPage — whose unread rule is this', () => {
       roomId: 'room-1',
       seq,
       id: `entry-${seq}`,
-      authorId: 'dorian',
+      authorId: 'dalton',
       kind: 'post',
       body: { text: `line ${seq}` },
       mentions: [],
@@ -302,8 +302,8 @@ describe('ChannelsPage — whose unread rule is this', () => {
 
   /**
    * With two people in a room, `find(kind === 'human')` returned whichever
-   * sorted first — so Priya's "New messages" rule was drawn from Dorian's
-   * cursor. Dorian is listed first and has read everything; Priya, the viewer,
+   * sorted first — so Priya's "New messages" rule was drawn from Dalton's
+   * cursor. Dalton is listed first and has read everything; Priya, the viewer,
    * has read nothing, so she must see the rule.
    */
   it('draws the rule from the viewer’s cursor, not the first human’s', async () => {
@@ -312,7 +312,7 @@ describe('ChannelsPage — whose unread rule is this', () => {
       getRoom: vi.fn(() =>
         Promise.resolve({
           ...roomWith('room-1', 'backend'),
-          members: [member('dorian', 'Dorian', 2), member('priya', 'Priya', 0)],
+          members: [member('dalton', 'Dalton', 2), member('priya', 'Priya', 0)],
           viewerAuthorId: 'priya',
         })
       ),

@@ -177,4 +177,33 @@ describe('the contract boot deadline', () => {
     await ready.close();
     expect(server.closed).toBe(true);
   });
+
+  it("retries on a new port when another worker's server answers first", async () => {
+    // main went red on 2026-12-23 when a sibling worker's 0.0.0 server won the
+    // port: the boot threw instead of trying the next port.
+    const servers = [fakeServer(0), fakeServer(1)];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        Response.json({
+          version: url.startsWith(servers[0].baseUrl) ? '0.0.0' : servers[1].version,
+        })
+      )
+    );
+    let started = 0;
+    const ready = await bootWithEdges(
+      {
+        runsFromBuild: async () => true,
+        build: async () => BUILT,
+        start: async () => servers[started++],
+      },
+      {},
+      ENTRY,
+      {}
+    );
+
+    expect(ready.baseUrl).toBe(servers[1].baseUrl);
+    expect(servers.map((s) => s.closed)).toEqual([true, false]);
+    await ready.close();
+  });
 });

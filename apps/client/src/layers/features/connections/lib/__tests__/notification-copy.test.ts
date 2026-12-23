@@ -52,6 +52,11 @@ describe('notificationStatus', () => {
   it('offers the chat as the check only where the event went to a chat', () => {
     expect(notificationStatus(failed('unknown_outcome'), 'Researcher', '').checkInChat).toBe(true);
     expect(notificationStatus(failed('unknown_outcome', room), '#ops', '').checkInChat).toBe(false);
+    // A mini app's is made for DorkBot but has no chat (§10.3).
+    const miniApp = { ...failed('unknown_outcome'), miniApp: { id: 'pr-pal', name: 'PR Pal' } };
+    const line = notificationStatus(miniApp, 'PR Pal', '');
+    expect(line.checkInChat).toBe(false);
+    expect(line.text).toMatch(/Check there\.$/);
   });
 
   it('never calls DorkOS retrying on its own a problem', () => {
