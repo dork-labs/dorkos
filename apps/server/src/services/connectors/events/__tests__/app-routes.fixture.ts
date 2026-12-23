@@ -1,7 +1,13 @@
 /** A routed subscription on a real SQLite store, with its delivery worker (§10.3). */
-import { expect, vi } from 'vitest';
+import { expect, vi, type Mock, type MockInstance } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { connections, connectorEventInbox, connectorProviderInstances, eq } from '@dorkos/db';
+import {
+  connections,
+  connectorEventInbox,
+  connectorProviderInstances,
+  eq,
+  type Db,
+} from '@dorkos/db';
 import type { ConnectorProvider } from '@dorkos/shared/connector-provider';
 import type { ConnectorEventDefinition } from '@dorkos/shared/connector-event-schemas';
 import type { ConnectorEventCapability } from '@dorkos/shared/connector-events';
@@ -33,7 +39,7 @@ const definition: ConnectorEventDefinition = {
 
 /** Build the store, one subscription (routed to {@link APP} unless `route` is false) and the worker. */
 export async function fixture(route = true) {
-  const db = createTestDb();
+  const db: Db = createTestDb();
   db.insert(connectorProviderInstances)
     .values({
       id: 'provider-one',
@@ -85,7 +91,8 @@ export async function fixture(route = true) {
     policy,
     () => BASE
   );
-  const managed = { ready: () => true, reconcile: async () => true, stage: vi.fn() };
+  const stage: Mock = vi.fn();
+  const managed = { ready: () => true, reconcile: async () => true, stage };
   const grants = new ConnectorEventGrantService(
     subscriptions,
     service,
@@ -147,9 +154,9 @@ export async function fixture(route = true) {
     'boot-one',
     () => BASE
   );
-  const prepareTarget = vi.spyOn(sessions, 'prepareTarget');
+  const prepareTarget: MockInstance = vi.spyOn(sessions, 'prepareTarget');
   const apps = createExtensionConnectionEvents();
-  const whyRefused = vi.fn((): DeliveryRefusal | 'not_ready' | null => null);
+  const whyRefused: Mock<() => DeliveryRefusal | 'not_ready' | null> = vi.fn(() => null);
   let now = BASE;
   const worker = new ConnectorEventDeliveryService({
     subscriptions,
@@ -172,7 +179,7 @@ export async function fixture(route = true) {
     apps: { events: apps, whyRefused, stage: managed.stage },
     now: () => now,
   });
-  const state = (id: string) =>
+  const state = (id: string): typeof connectorEventInbox.$inferSelect =>
     db.select().from(connectorEventInbox).where(eq(connectorEventInbox.id, id)).get()!;
   const later = (ms: number) => {
     now = new Date(Date.parse(BASE) + ms).toISOString();

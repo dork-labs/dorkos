@@ -31,7 +31,7 @@ const INSTALL: LiveExtensionInstall = {
   origin: 'core',
   liveFilesDigest: `sha256:${'c'.repeat(64)}`,
   version: '1.0.0',
-  declarations: [{ service: 'github', operations: [] }],
+  declarations: [{ service: 'github', access: 'read', operations: [] }],
   isolated: () => false,
 };
 
