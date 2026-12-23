@@ -145,6 +145,22 @@ describe('alarm-health', () => {
     expect(r.code).toBe(1);
   });
 
+  it('allows a GitHub sub-hourly cron the 4-9.5 h gaps GitHub really gives it, but not 13 h', () => {
+    // release-window-refresh (*/15) ran 4-9.5 h apart on Dec 21-23: lateness, not an off alarm.
+    const late: Wf = ['*/15 * * * *', 'active', '2026-01-01T00:00:00Z', '2026-12-21T00:30:00Z'];
+    const { root, rec } = repo({ 'refresh.yml': late }, []);
+    expect(run(root, rec, MONDAY)).toMatchObject({
+      code: 0,
+      lines: ['alarm-health: 0 off, 0 pending, 0 stale, 0 unknown of 1 alarms'],
+    });
+    const r = run(root, rec, '2026-12-21T13:30:00Z');
+    expect(r.lines).toEqual([
+      'STALE refresh (ci-steward) last ran 13h ago, expected every 15m',
+      'alarm-health: 0 off, 0 pending, 1 stale, 0 unknown of 1 alarms',
+    ]);
+    expect(r.code).toBe(1);
+  });
+
   it('without --schedules says the DorkOS half is unknown and exits 1, never an all-clear', () => {
     const { root, rec } = repo({ 'nightly.yml': ALL_WORKFLOWS['nightly.yml']! }, ['digest']);
     const r = run(root, rec, MONDAY);

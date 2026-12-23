@@ -20,8 +20,13 @@ import { ALARM_NAME_RE, type Alarms, type ScheduleRow } from './schemas.ts';
 import type { WorkflowModel } from './workflows.ts';
 
 const HOUR = 3_600_000;
-/** GitHub starts crons up to 8 h late (seen Nov 16); the stale rule allows for 6 h on top of one interval. */
-const SLACK_MS = 6 * HOUR;
+/**
+ * Slack on top of one interval before an alarm reads as stale. GitHub runs
+ * sub-hourly crons only every 4-9.5 h under load (release-window-refresh,
+ * every 15 min, Dec 21-23), so a GitHub schedule gets 12 h; that lateness itself is
+ * `tracked.cron-start-gap`, not this report's job. DorkOS fires on time: 6 h.
+ */
+const SLACK_MS = { github: 12 * HOUR, dorkos: 6 * HOUR } as const;
 
 /** One alarm the inventory found. */
 export interface AlarmEntry {
@@ -114,7 +119,8 @@ function time(s: string | null | undefined): Date | null {
 function staleRule(
   from: Date,
   crons: readonly string[],
-  intervalMinutes: number | undefined
+  intervalMinutes: number | undefined,
+  slackMs: number
 ): { deadline: number; intervalMs: number } | null {
   const parsed = crons.map(parseCron).filter((c): c is Cron => c !== null);
   if (parsed.length > 0 && parsed.length === crons.length) {
@@ -122,12 +128,12 @@ function staleRule(
     const n2 = n1 && nextFire(parsed, n1);
     if (n1 && n2) {
       const intervalMs = n2.getTime() - n1.getTime();
-      return { deadline: n1.getTime() + Math.max(intervalMs, SLACK_MS), intervalMs };
+      return { deadline: n1.getTime() + Math.max(intervalMs, slackMs), intervalMs };
     }
   }
   if (intervalMinutes === undefined) return null;
   const intervalMs = intervalMinutes * 60_000;
-  return { deadline: from.getTime() + Math.max(2 * intervalMs, intervalMs + SLACK_MS), intervalMs };
+  return { deadline: from.getTime() + Math.max(2 * intervalMs, intervalMs + slackMs), intervalMs };
 }
 
 const ORDER = ['OFF', 'PENDING', 'STALE', 'MISSING', 'UNKNOWN'] as const;
@@ -189,7 +195,7 @@ export function alarmHealth(opts: {
     d ? `for ${humanAge(now.getTime() - d.getTime())}` : 'for an unknown time';
   const judgeRun = (a: AlarmEntry, from: Date | null, crons: readonly string[]) => {
     if (!from) return add('UNKNOWN', a, 'has no run or creation time to judge from');
-    const rule = staleRule(from, crons, a.intervalMinutes);
+    const rule = staleRule(from, crons, a.intervalMinutes, SLACK_MS[a.source]);
     if (!rule) return add('UNKNOWN', a, 'has no schedule this reader understands');
     if (now.getTime() > rule.deadline)
       add(
