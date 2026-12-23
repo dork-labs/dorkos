@@ -15707,6 +15707,7 @@ export interface components {
             lastError?: components["schemas"]["ErrorEvent"];
             limit?: components["schemas"]["SessionLimit"];
             activity?: components["schemas"]["SessionActivity"];
+            phase?: components["schemas"]["SessionPhase"];
             steerable?: boolean;
         };
         SessionContextUsage: {
@@ -15765,6 +15766,8 @@ export interface components {
             toolName: string;
             target?: string;
         };
+        /** @enum {string} */
+        SessionPhase: "reasoning" | "tool" | "text";
         InteractionPendingEvent: {
             sessionId: string;
             cwd: string;

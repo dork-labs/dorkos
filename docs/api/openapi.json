@@ -4397,6 +4397,9 @@
           "activity": {
             "$ref": "#/components/schemas/SessionActivity"
           },
+          "phase": {
+            "$ref": "#/components/schemas/SessionPhase"
+          },
           "steerable": {
             "type": "boolean"
           }
@@ -4625,6 +4628,14 @@
         },
         "required": [
           "toolName"
+        ]
+      },
+      "SessionPhase": {
+        "type": "string",
+        "enum": [
+          "reasoning",
+          "tool",
+          "text"
         ]
       },
       "InteractionPendingEvent": {
