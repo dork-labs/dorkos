@@ -369,9 +369,9 @@ export default function CloudPrivacyPage() {
               also holds the page or API path, without anything after the “?”, and a request number
               you can quote to us. It holds no IP address of yours: our servers send it, so the only
               address PostHog sees is our server’s. It holds no account id, name or email, and it
-              isn’t linked to your usage statistics. PostHog keeps error reports until its own
-              retention period ends; because a report names no account, deleting your account does
-              not remove it (see How long we keep it).
+              isn’t linked to your usage statistics. PostHog keeps error reports with our usage
+              statistics; because a report names no account, deleting your account does not remove
+              it (see How long we keep it).
             </P>
           </Sub>
 

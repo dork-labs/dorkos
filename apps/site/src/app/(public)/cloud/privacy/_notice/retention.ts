@@ -116,6 +116,6 @@ export const RETENTION: ReadonlyArray<readonly [what: string, howLong: string]> 
   ],
   [
     'Error reports, in PostHog',
-    'Until PostHog’s own retention period ends. A report names no account, so deleting your account does not delete it',
+    'As long as PostHog keeps our usage statistics. A report names no account, so deleting your account does not delete it',
   ],
 ];
