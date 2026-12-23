@@ -23,7 +23,11 @@ interface FilterBarPrimaryProps {
   className?: string;
 }
 
-/** Always-visible multi-select dropdown for a primary enum filter. */
+/**
+ * Always-visible dropdown for a primary enum filter. A multi-select filter
+ * keeps it open for more picks; a single-choice one takes one and closes, and
+ * picking the chosen option again clears it.
+ */
 function FilterBarPrimary({ name, className }: FilterBarPrimaryProps) {
   const { schema, values, set } = useFilterBar();
   const [open, setOpen] = useState(false);
@@ -33,7 +37,12 @@ function FilterBarPrimary({ name, className }: FilterBarPrimaryProps) {
 
   const enumDef = def as EnumFilterDefinition<unknown>;
   const label = enumDef.label ?? name;
-  const selected = ((values as Record<string, unknown>)[name] ?? []) as string[];
+  const raw = (values as Record<string, unknown>)[name];
+  const selected = enumDef.multi
+    ? ((raw ?? []) as string[])
+    : typeof raw === 'string' && raw
+      ? [raw]
+      : [];
 
   const triggerLabel =
     selected.length === 0
@@ -43,6 +52,11 @@ function FilterBarPrimary({ name, className }: FilterBarPrimaryProps) {
         : `${label}: ${selected.length} selected`;
 
   function toggle(option: string) {
+    if (!enumDef.multi) {
+      set(name, selected[0] === option ? '' : option);
+      setOpen(false);
+      return;
+    }
     const next = selected.includes(option)
       ? selected.filter((v) => v !== option)
       : [...selected, option];

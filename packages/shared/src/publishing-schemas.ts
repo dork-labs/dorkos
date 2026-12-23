@@ -205,6 +205,10 @@ export const PageRowSchema = z
     passwordGeneration: z.number().int().nonnegative(),
     createdAt: z.string(),
     lastChangedAt: z.string(),
+    // TEMP (DOR-5778): the DOR-5777 contract, until its PR lands and this rebases onto it.
+    publisher: z.object({ agentId: z.string(), name: z.string() }).nullable().optional(),
+    room: z.object({ roomId: z.string(), name: z.string() }).nullable().optional(),
+    kind: z.enum(['doc', 'site']).nullable().optional(),
   })
   .extend(PageAttributionSchema.shape)
   .openapi('PublishedPage');

@@ -17,6 +17,7 @@ import type { PlaygroundSection } from '../playground-registry';
  * animations. RoomDeliveryShowcases — Room moments, Room notices, PendingRow,
  * NoAgentHint — retired DM, Message.Attachments. CommunityGoneShowcases — CommunityGonePanel.
  * CommunityOwnerNoticeShowcases — CommunityOwnerNoticeBanner.
+ * PublishedPagesShowcases — Published pages list.
  */
 export const ROOMS_SECTIONS: PlaygroundSection[] = [
   {
@@ -294,5 +295,13 @@ export const ROOMS_SECTIONS: PlaygroundSection[] = [
       'host',
       'warning',
     ],
+  },
+  // PublishedPagesShowcases (DOR-5778)
+  {
+    id: 'published-pages-list',
+    title: 'Published pages list',
+    page: 'rooms',
+    category: 'Pages',
+    keywords: ['published', 'pages', 'publish', 'filter', 'publisher', 'share', 'link', 'room tab'],
   },
 ];
