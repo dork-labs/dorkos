@@ -8,12 +8,10 @@
  * @vitest-environment node
  */
 import { describe, it, expect, vi } from 'vitest';
-import {
-  isPublicAddress,
-  pageRefusesEmbedding,
-  refusesFraming,
-  type FramingHeaders,
-} from '../embed-check.js';
+import { isPublicAddress, pageRefusesEmbedding, refusesFraming } from '../embed-check.js';
+
+/** The headers a framing decision reads. */
+type FramingHeaders = Parameters<typeof refusesFraming>[0];
 
 /** A probe that answers these headers, and records what it was asked. */
 function answering(headers: FramingHeaders | null) {

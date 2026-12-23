@@ -100,7 +100,7 @@ function publicOnlyLookup(
 }
 
 /** The headers a framing decision reads, lower-cased, as one string each. */
-export interface FramingHeaders {
+interface FramingHeaders {
   /** `X-Frame-Options`, when sent. */
   'x-frame-options'?: string;
   /** `Content-Security-Policy`, when sent (several joined with a comma). */
