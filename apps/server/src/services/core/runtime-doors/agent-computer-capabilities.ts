@@ -17,8 +17,9 @@
  * `400 invalid_request`, "Open this from the DorkOS app.". The screen, control and input name the
  * window's control lease by the signed-in account and that window, as the hand routes did.
  *
- * Returning control (`DELETE /api/computers/control`) stays a hand route: its lease travels in a
- * DELETE body, which the mount does not read.
+ * Returning control (`DELETE /api/computers/control`) stays a hand route for now: its lease
+ * travels in a DELETE body, which the mount reads only for a capability that declares
+ * `http.deleteBody`. It has not moved yet.
  *
  * @module services/core/runtime-doors/agent-computer-capabilities
  */

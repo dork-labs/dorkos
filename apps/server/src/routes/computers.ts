@@ -43,7 +43,8 @@ const clientSchema = z
 
 /**
  * Mount what is left of the owner-only local computer actions under `/api/computers`: returning
- * control, whose lease travels in a DELETE body the capability mount does not read. Every other
+ * control, whose lease travels in a DELETE body (the mount reads one only where a capability
+ * declares `http.deleteBody`, and this one has not moved yet). Every other
  * computer path is a capability the mount serves
  * (`services/core/runtime-doors/agent-computer-capabilities.ts`), behind the same owner bar and
  * window check, declared (DOR-4978).
