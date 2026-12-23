@@ -63,6 +63,8 @@ describe('the privacy notice for DorkOS Cloud page', () => {
     expect(text).toContain('PostHog keeps error reports with our usage statistics');
     expect(text).not.toContain('PostHog deletes error reports after 90 days.');
     expect(text).toContain('it isn’t linked to your usage statistics');
+    expect(text).toContain('the only address PostHog sees is our server’s');
+    expect(text).not.toContain('PostHog stores no IP address');
     const rows = [...container.querySelectorAll('tbody tr')].map((row) =>
       row.querySelector('th')?.textContent?.trim()
     );

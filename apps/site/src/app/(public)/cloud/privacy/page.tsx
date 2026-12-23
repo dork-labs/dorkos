@@ -352,8 +352,8 @@ export default function CloudPrivacyPage() {
             <P>
               The notes never hold your name or email address, anything you or your agents write or
               say, card or payment details or our payment company’s references for your billing, or
-              the names or addresses of your spaces or computers. PostHog stores no IP address with
-              them.
+              the names or addresses of your spaces or computers. They hold no IP address of yours:
+              our servers send them, so the only address PostHog sees is our server’s.
             </P>
             <P>
               There is no setting to turn these notes off while you have an account. Deleting your
@@ -367,10 +367,11 @@ export default function CloudPrivacyPage() {
               of the error to PostHog. A report holds the kind of error, its message and where in
               our code it happened, with addresses, keys, codes and other identifiers taken out. It
               also holds the page or API path, without anything after the “?”, and a request number
-              you can quote to us. It holds no IP address of yours, no account id, name or email,
-              and it isn’t linked to your usage statistics. PostHog keeps error reports with our
-              usage statistics; because a report names no account, deleting your account does not
-              remove it (see How long we keep it).
+              you can quote to us. It holds no IP address of yours: our servers send it, so the only
+              address PostHog sees is our server’s. It holds no account id, name or email, and it
+              isn’t linked to your usage statistics. PostHog keeps error reports with our usage
+              statistics; because a report names no account, deleting your account does not remove
+              it (see How long we keep it).
             </P>
           </Sub>
 
