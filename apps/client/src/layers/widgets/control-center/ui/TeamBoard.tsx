@@ -142,6 +142,7 @@ export function TeamBoardView({
           <span key={figure.key} className="flex gap-1.5">
             <span
               data-over={figure.over || undefined}
+              title={figure.hint}
               className={cn(figure.over && 'text-status-warning-fg', index === 0 && 'font-medium')}
             >
               {figure.text}

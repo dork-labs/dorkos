@@ -17,7 +17,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { apikey, createDb, credentialMarks, eq, runMigrations, user, type Db } from '@dorkos/db';
+import { apikey, createDb, eq, runMigrations, user, type Db } from '@dorkos/db';
 
 import {
   decideSessionGate,
@@ -25,7 +25,6 @@ import {
   TEST_SERVICES_WITH_OWN_BEARERS,
 } from '../session-gate.js';
 import { initAuth, isBetterAuthKeyRefusal } from '../index.js';
-import { seedLegacyMcpApiKey } from '../seed-legacy-mcp-key.js';
 import { configManager, initConfigManager } from '../../config-manager.js';
 import { authorizeStreamUpgrade, upgradeCaller } from '../../streams/stream-upgrade-auth.js';
 import { wirePersonGate } from '../../../../startup/person-gate.js';
@@ -53,7 +52,6 @@ let ownerId = '';
 /** Live keys, by what each one is. */
 const keys = { good: '', revoked: '', disabled: '', expired: '' };
 const keyIds = { good: '', revoked: '', disabled: '', expired: '' };
-const LEGACY_KEY = 'legacy-mcp-key-from-an-old-config-0000000000';
 
 beforeAll(async () => {
   initConfigManager(home);
@@ -84,8 +82,6 @@ beforeAll(async () => {
     .set({ expiresAt: new Date('2026-01-01T00:00:00.000Z') })
     .where(eq(apikey.id, keyIds.expired))
     .run();
-  configManager.set('mcp', { ...configManager.get('mcp'), apiKey: LEGACY_KEY });
-  await seedLegacyMcpApiKey(db);
   // A stream upgrade asks the person gate, as the full server wires it (C6).
   wirePersonGate();
 }, 60_000);
@@ -235,11 +231,6 @@ describe.each(POSTURES)('a presented key, %s', (posture) => {
     expect(principal).toEqual({ kind: 'program', userId: ownerId, keyId: keyIds.good });
     expect(ownerOnlyAudience(principal)).toBe(false);
   });
-
-  it('marks the seeded legacy MCP key a peer, never a program', async () => {
-    const decision = await gate({ authorization: `Bearer ${LEGACY_KEY}` });
-    expect(decision).toMatchObject({ allowed: true, user: { legacyMcpKey: true } });
-  });
 });
 
 describe('a request with no key', () => {
@@ -259,16 +250,6 @@ describe('the outside MCP endpoint', () => {
     expect(await gate({ authorization: 'Bearer dork_mcp_local_token' }, 'POST', '/mcp')).toEqual({
       allowed: true,
     });
-  });
-});
-
-describe('the legacy MCP key’s mark', () => {
-  it('lands with the seeded key', () => {
-    const seeded = db.select().from(apikey).where(eq(apikey.name, 'Legacy MCP key')).get();
-    expect(seeded).toBeDefined();
-    expect(db.select().from(credentialMarks).all()).toEqual([
-      { keyId: seeded!.id, mark: 'legacy-mcp' },
-    ]);
   });
 });
 
@@ -381,7 +362,7 @@ describe('two Authorization headers on the wire', () => {
 
 // A program's claims stay alive only on its own calls (DOR-5463): the `context.caller` rule.
 describe('a program call that keeps its claims alive', () => {
-  it('is heard only for the program’s own call, never an agent’s, a retry’s or a peer’s', async () => {
+  it('is heard only for the program’s own call, never an agent’s or a retry’s', async () => {
     const heard: string[] = [];
     const stop = onProgramKeyVerified((keyId) => heard.push(keyId));
     try {
@@ -389,7 +370,6 @@ describe('a program call that keeps its claims alive', () => {
       expect((await gate(key)).allowed).toBe(true);
       expect((await gate({ ...key, 'x-dorkos-agent': 'made-up-agent-token' })).allowed).toBe(true);
       expect((await gate({ ...key, 'x-dorkos-approval': 'approval-1' })).allowed).toBe(true);
-      expect((await gate({ authorization: `Bearer ${LEGACY_KEY}` })).allowed).toBe(true);
       expect(heard).toEqual([keyIds.good]);
     } finally {
       stop();

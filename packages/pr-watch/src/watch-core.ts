@@ -37,6 +37,23 @@ const MIN_INTERVAL_MS = 2 * 60_000;
 /** The slowest a quiet watch polls. */
 const MAX_INTERVAL_MS = 30 * 60_000;
 
+/** At most this many wakes for one poll's reviews and comments. */
+const TEXT_PER_POLL = 2;
+
+/**
+ * At most this many review and comment wakes an hour. DorkOS allows a watch 30
+ * fires an hour, so the rest is always there for checks and the merge.
+ */
+const TEXT_FIRES_PER_HOUR = 20;
+
+const HOUR_MS = 3_600_000;
+
+/** Reviews a reader returns per page, oldest first (GitHub's largest page). */
+export const REVIEWS_PER_PAGE = 100;
+
+/** At most this many pages of reviews already there are walked when a watch starts. */
+const START_REVIEW_PAGES = 10;
+
 /** How many fired event ids a watch remembers. */
 const FIRED_MEMORY = 100;
 
@@ -95,7 +112,8 @@ export interface CommentSnapshot {
 export interface GitHubReader {
   pullRequest(ref: PrRef): Promise<PullRequestSnapshot>;
   checkRuns(ref: PrRef, sha: string): Promise<CheckRunSnapshot[]>;
-  reviews(ref: PrRef): Promise<ReviewSnapshot[]>;
+  /** One page of reviews, oldest first, {@link REVIEWS_PER_PAGE} to a page; `page` starts at 1. */
+  reviews(ref: PrRef, page: number): Promise<ReviewSnapshot[]>;
   /** Comments created or updated at or after `since` (ISO 8601). */
   comments(ref: PrRef, since: string): Promise<CommentSnapshot[]>;
 }
@@ -139,6 +157,10 @@ export interface WatchState {
   commentsSince: string;
   /** Event ids already fired, newest last. */
   fired: string[];
+  /** When review and comment wakes went out in the last hour, epoch ms. */
+  textFiredAt?: number[];
+  /** The page of reviews the next poll reads; 1 when absent. */
+  reviewPage?: number;
 }
 
 /** One change to report. `final` means nothing more can happen: the watch ends with it. */
@@ -179,6 +201,8 @@ export function parsePrRef(input: string): PrRef | null {
     );
   const match = short ?? url;
   if (!match) return null;
+  // GitHub allows no owner or repository made only of dots (`..` would climb a path).
+  if (/^\.+$/.test(match[1]) || /^\.+$/.test(match[2])) return null;
   const number = Number(match[3]);
   if (!Number.isSafeInteger(number) || number < 1) return null;
   return { owner: match[1], repo: match[2], number };
@@ -244,10 +268,16 @@ export async function startWatch(
     if (current) fired.push(current.eventId);
   }
   let lastReviewId = 0;
+  let reviewPage = 1;
   if (events.includes('review')) {
-    const reviews = await reader.reviews(ref);
-    reads += 1;
-    lastReviewId = Math.max(0, ...reviews.map((r) => r.id));
+    // Walk to the last page of reviews already there, so only later ones are news.
+    for (let page = 1; page <= START_REVIEW_PAGES; page++) {
+      const reviews = await reader.reviews(ref, page);
+      reads += 1;
+      reviewPage = page;
+      lastReviewId = Math.max(lastReviewId, ...byId(reviews).map((r) => r.id));
+      if (reviews.length < REVIEWS_PER_PAGE) break;
+    }
   }
   const commentsSince = new Date(now).toISOString();
   return {
@@ -261,6 +291,7 @@ export async function startWatch(
       intervalMs: MIN_INTERVAL_MS,
       headSha: pr.headSha,
       lastReviewId,
+      reviewPage,
       lastCommentId: 0,
       commentsSince,
       fired,
@@ -315,26 +346,75 @@ export async function pollWatch(
       const change = checksEvent(pr.headSha, runs);
       if (change && state.events.includes(change.kind)) fires.push(change);
     }
+    // Anyone may review or comment on a public pull request, so these are counted and
+    // folded (below) to leave room for the changes that matter under any wake limit.
+    const text: TextFire[] = [];
+    const seen = {
+      review: state.lastReviewId,
+      comment: state.lastCommentId,
+      since: state.commentsSince,
+    };
+    let reviewPage: { page: number; count: number; newest: number } | null = null;
     if (state.events.includes('review')) {
-      const reviews = await reader.reviews(state.ref);
+      const page = state.reviewPage ?? 1;
+      const reviews = await reader.reviews(state.ref, page);
       next.reads += 1;
-      for (const review of [...reviews].sort((a, b) => a.id - b.id)) {
+      const usable = byId(reviews);
+      reviewPage = { page, count: reviews.length, newest: Math.max(0, ...usable.map((r) => r.id)) };
+      for (const review of usable) {
         if (review.id <= state.lastReviewId) continue;
-        fires.push({ eventId: `review:${review.id}`, text: reviewText(review), final: false });
-        next.lastReviewId = review.id;
+        text.push({
+          eventId: `review:${review.id}`,
+          text: reviewText(review),
+          final: false,
+          decisive: DECISIVE.has(review.state),
+        });
+        seen.review = review.id;
       }
     }
     if (state.events.includes('comment')) {
       const comments = await reader.comments(state.ref, state.commentsSince);
       next.reads += 1;
-      for (const comment of [...comments].sort((a, b) => a.id - b.id)) {
+      for (const comment of byId(comments)) {
         if (comment.id <= state.lastCommentId) continue;
-        fires.push({ eventId: `comment:${comment.id}`, text: commentText(comment), final: false });
-        next.lastCommentId = comment.id;
-        if (comment.createdAt > next.commentsSince) next.commentsSince = comment.createdAt;
+        text.push({
+          eventId: `comment:${comment.id}`,
+          text: commentText(comment),
+          final: false,
+          decisive: false,
+        });
+        seen.comment = comment.id;
+        if (comment.createdAt > seen.since) seen.since = comment.createdAt;
       }
     }
-    if (pr.merged || pr.state === 'closed') fires.push(endEvent(state.ref, pr));
+    if (pr.merged || pr.state === 'closed') {
+      // Nothing can be delivered after the last change, so it goes out alone and first.
+      fires.length = 0;
+      fires.push(endEvent(state.ref, pr));
+    } else {
+      const recent = (state.textFiredAt ?? []).filter((t) => t > now - HOUR_MS);
+      next.textFiredAt = recent;
+      const room = TEXT_FIRES_PER_HOUR - recent.length;
+      if (text.length > 0 && room > 0) {
+        const folded = foldText(text, Math.min(room, TEXT_PER_POLL));
+        fires.push(...folded);
+        next.textFiredAt = [...recent, ...folded.map(() => now)];
+        next.lastReviewId = seen.review;
+        next.lastCommentId = seen.comment;
+        next.commentsSince = seen.since;
+      }
+      // Past the hour's share, reviews and comments wait (unread marks stay put) and are
+      // folded into the next poll that has room.
+    }
+    // GitHub lists reviews oldest first, a page at a time: once a page is full and all
+    // of it is seen, the next poll reads the page after it.
+    if (
+      reviewPage &&
+      reviewPage.count >= REVIEWS_PER_PAGE &&
+      reviewPage.newest <= next.lastReviewId
+    ) {
+      next.reviewPage = reviewPage.page + 1;
+    }
   } catch (err) {
     if (err instanceof WatchReadError && err.reason === 'spend_refused') {
       return stopped(state, watcherName, 'spend');
@@ -356,6 +436,42 @@ export async function pollWatch(
   return { fires: out, state: next, ended };
 }
 
+/** Items with a usable id, oldest first. A malformed answer's item is skipped. */
+function byId<T extends { id: number }>(items: readonly T[]): T[] {
+  return items.filter((i) => Number.isSafeInteger(i.id)).sort((a, b) => a.id - b.id);
+}
+
+/** Review states that decide something, shown first when a poll's reviews are folded. */
+const DECISIVE = new Set(['APPROVED', 'CHANGES_REQUESTED']);
+
+/** A review or comment wake, and whether it decides something. */
+type TextFire = WatchFire & { decisive: boolean };
+
+/**
+ * At most `max` wakes (1 or 2) for one poll's reviews and comments. With room
+ * for two: the newest approval or change request in full (else the newest
+ * item), then one that counts the others. With room for one: a single count. A
+ * count's id names the last item it covers, so the same backlog folds to the
+ * same id.
+ */
+function foldText(text: TextFire[], max: number): WatchFire[] {
+  const plain = (f: TextFire): WatchFire => ({ eventId: f.eventId, text: f.text, final: false });
+  if (text.length <= max) return text.map(plain);
+  const last = text[text.length - 1].eventId;
+  if (max < 2) {
+    return [
+      { eventId: `more:${last}`, text: `${text.length} new reviews and comments.`, final: false },
+    ];
+  }
+  const headline = [...text].reverse().find((f) => f.decisive) ?? text[text.length - 1];
+  const more: WatchFire = {
+    eventId: `more:${last}`,
+    text: `${text.length - 1} other reviews and comments came in too.`,
+    final: false,
+  };
+  return [plain(headline), more];
+}
+
 /** True when a check event is chosen, so check runs must be read. */
 function watchesChecks(events: readonly WatchEvent[]): boolean {
   return events.includes('checks_failed') || events.includes('checks_passed');
@@ -375,8 +491,9 @@ const PASSED = new Set(['success', 'neutral', 'skipped']);
  */
 function checksEvent(
   sha: string,
-  runs: readonly CheckRunSnapshot[]
+  allRuns: readonly CheckRunSnapshot[]
 ): (WatchFire & { kind: WatchEvent }) | null {
+  const runs = byId(allRuns);
   if (runs.length === 0) return null;
   const short = sha.slice(0, 7);
   const failed = runs.filter((r) => r.conclusion !== null && FAILED.has(r.conclusion));

@@ -277,7 +277,7 @@ export async function adapterResult(
  * @param err - What the call threw.
  * @param failed - The sentence to answer with.
  */
-export function failedProblem(err: unknown, failed: string): Problem {
+function failedProblem(err: unknown, failed: string): Problem {
   logger.error('[relay] a connection change failed', { err });
   return problemBody('internal_error', { detail: failed });
 }

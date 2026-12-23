@@ -191,6 +191,7 @@ verdict_of '.removals.nodes = [
 check 'no head push time, so the repeat rule cannot be read: left alone' 'SKIP head-unknown' "$out"
 
 verdict_of ".events.nodes = [
+  {__typename: \"RemovedFromMergeQueueEvent\", createdAt: \"2026-11-24T09:30:00Z\", reason: \"failed_checks\", actor: $BOT},
   {__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-11-24T10:10:00Z\", actor: $APP},
   {__typename: \"AddedToMergeQueueEvent\", createdAt: \"2026-11-24T10:11:00Z\", actor: $APP},
   {__typename: \"RemovedFromMergeQueueEvent\", createdAt: \"2026-11-24T10:30:00Z\", reason: \"merge_conflict\", actor: $BOT},
@@ -198,6 +199,27 @@ verdict_of ".events.nodes = [
   {__typename: \"AddedToMergeQueueEvent\", createdAt: \"2026-11-24T10:41:00Z\", actor: $APP},
   {__typename: \"RemovedFromMergeQueueEvent\", createdAt: \"2026-11-24T12:00:00Z\", reason: \"failed_checks\", actor: $BOT}]"
 check 'this head already put back twice by the workflow: left alone' 'SKIP reentered-twice' "$out"
+
+# The Dependabot path arms at open as the same app; that is not a re-entry.
+verdict_of ".events.nodes = [
+  {__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-11-24T10:10:00Z\", actor: $APP},
+  {__typename: \"AddedToMergeQueueEvent\", createdAt: \"2026-11-24T10:11:00Z\", actor: $APP},
+  {__typename: \"RemovedFromMergeQueueEvent\", createdAt: \"2026-11-24T10:30:00Z\", reason: \"merge_conflict\", actor: $BOT},
+  {__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-11-24T10:40:00Z\", actor: $APP},
+  {__typename: \"AddedToMergeQueueEvent\", createdAt: \"2026-11-24T10:41:00Z\", actor: $APP},
+  {__typename: \"RemovedFromMergeQueueEvent\", createdAt: \"2026-11-24T12:00:00Z\", reason: \"failed_checks\", actor: $BOT}]"
+check 'armed at open by the app, then put back once: one more try' ENABLE "$out"
+verdict_of ".events.nodes = [
+  {__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-11-24T10:10:00Z\", actor: $APP},
+  {__typename: \"AddedToMergeQueueEvent\", createdAt: \"2026-11-24T10:11:00Z\", actor: $APP},
+  {__typename: \"RemovedFromMergeQueueEvent\", createdAt: \"2026-11-24T10:30:00Z\", reason: \"merge_conflict\", actor: $BOT},
+  {__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-11-24T10:40:00Z\", actor: $APP},
+  {__typename: \"AddedToMergeQueueEvent\", createdAt: \"2026-11-24T10:41:00Z\", actor: $APP},
+  {__typename: \"RemovedFromMergeQueueEvent\", createdAt: \"2026-11-24T11:00:00Z\", reason: \"merge_conflict\", actor: $BOT},
+  {__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-11-24T11:10:00Z\", actor: $APP},
+  {__typename: \"AddedToMergeQueueEvent\", createdAt: \"2026-11-24T11:11:00Z\", actor: $APP},
+  {__typename: \"RemovedFromMergeQueueEvent\", createdAt: \"2026-11-24T12:00:00Z\", reason: \"failed_checks\", actor: $BOT}]"
+check 'armed at open by the app, then put back twice: left alone' 'SKIP reentered-twice' "$out"
 
 verdict_of ".events.nodes = [
   {__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-11-24T08:10:00Z\", actor: $APP},
@@ -348,6 +370,7 @@ case "$1 $2" in
       echo '{"data":{}}'
     elif [[ "$args" == *mutation* ]]; then
       for a in "$@"; do case "$a" in id=*) id=${a#id=} ;; head=*) head=${a#head=} ;; esac; done
+      [[ "$args" == *"expectedHeadOid:\$head"* ]] || head="unpinned"
       echo "ENABLE $id $head" >>"$GH_LOG"
       [[ "${FAKE_FAIL:-}" == enable ]] && { echo "enable refused" >&2; exit 1; }
       echo '{"data":{}}'
@@ -355,6 +378,9 @@ case "$1 $2" in
       echo "QUEUED? $number" >>"$GH_LOG"
       q=false; [[ " ${FAKE_NOW_QUEUED:-} " == *" $number "* ]] && q=true
       echo "{\"data\":{\"repository\":{\"pullRequest\":{\"isInMergeQueue\":$q}}}}"
+    elif [[ -n "$number" && "$args" == *"author{ __typename login }"* ]]; then
+      echo "ARMREAD $number" >>"$GH_LOG"
+      jq '{data: {repository: {pullRequest: .}}}' "$FIX/pr-$number.json"
     elif [[ -n "$number" && "$args" == *isRequired* ]]; then
       echo "STUCK $number" >>"$GH_LOG"
       jq '{data: {repository: {pullRequest: .}}}' "$FIX/pr-$number.json"
@@ -728,6 +754,149 @@ check '... the 2 newest deferred to the next sweep' yes "$(has "$out" 'deferred:
 check '... and left without a note' "no no" "$(has "$log" 'POST 36') $(has "$log" 'POST 37')"
 sweep
 check 'next sweep: the 2 deferred are queued' "ENQUEUE PR_36 $HEAD ENQUEUE PR_37 $HEAD" "$(grep '^ENQUEUE' <<<"$log" | tr '\n' ' ' | sed 's/ $//')"
+
+# --- arm-verdict: a Dependabot pull request, auto-merge never turned on -------
+
+# Dependabot opened it from a branch of this repository; its head's first check
+# suite is from 10:00; auto-merge was never on and it was never queued.
+arm_base() {
+  base | jq '.author = {__typename: "Bot", login: "dependabot"} | .isInMergeQueue = false
+    | .events = {totalCount: 0, nodes: []}
+    | .commits.nodes[0].commit.checkSuites = {nodes: [{createdAt: "2026-12-22T10:00:00Z"}]}
+    | del(.removals, .labelEvents)'
+}
+arm_of() { # jq filter applied to arm_base(), then the verdict
+  arm_base | jq "$1" >"$tmp/arm.json"
+  out=$(bash "$SCRIPT" arm-verdict "$tmp/arm.json" 2>&1)
+  rc=$?
+}
+# shellcheck disable=SC2016  # $e is a jq variable
+AEV='.events = {totalCount: 1, nodes: [$e]}'
+arm_ev() { # one event, then the verdict
+  arm_of "$1 as \$e | $AEV"
+}
+
+arm_of '.'
+check 'arm: a fresh Dependabot pull request: auto-merge on' ARM "$out"
+check '... exit 0' 0 "$rc"
+arm_of '.author.login = "dependabot[bot]"'
+check 'arm: the REST spelling of the bot counts too' ARM "$out"
+arm_of '(.commits.nodes[0].commit.statusCheckRollup.contexts.nodes[] | select(.name == "pr-gates") | .conclusion) = "FAILURE"'
+check 'arm: pr-gates red (Security has not signed): armed anyway, pr-gates holds it' ARM "$out"
+arm_of '.author = {__typename: "User", login: "dependabot"}'
+check 'arm: a user named dependabot is not the bot' 'SKIP not-dependabot' "$out"
+arm_of '.author = {__typename: "User", login: "doriancollier"}'
+check 'arm: not Dependabot, auto-merge never on: not this path' 'SKIP not-dependabot' "$out"
+arm_of '.author = {__typename: "Bot", login: "renovate"}'
+check 'arm: another bot: not this path' 'SKIP not-dependabot' "$out"
+arm_of 'del(.author)'
+check 'arm: author unreadable: left alone' 'SKIP author-unknown' "$out"
+arm_of '.isCrossRepository = true'
+check 'arm: from a fork: left alone' 'SKIP from-fork' "$out"
+arm_of 'del(.isCrossRepository)'
+check 'arm: origin unreadable: left alone' 'SKIP origin-unknown' "$out"
+arm_of '.isDraft = true'
+check 'arm: a draft: left alone' 'SKIP draft' "$out"
+arm_of '.labels.nodes += [{name: "Hold"}]'
+check 'arm: held: left alone' 'SKIP held' "$out"
+arm_of '.labels = null'
+check 'arm: labels unreadable: left alone' 'SKIP labels-unreadable' "$out"
+arm_of '.mergeable = "CONFLICTING"'
+check 'arm: conflicting: Dependabot rebases it, a later sweep' 'SKIP conflicting' "$out"
+arm_of '.mergeable = "UNKNOWN"'
+check 'arm: mergeability unknown: a later sweep' 'SKIP mergeability-unknown' "$out"
+arm_of '.autoMergeRequest = {enabledAt: "2026-12-22T10:01:00Z"}'
+check 'arm: auto-merge already on: nothing to do' 'SKIP auto-merge-on' "$out"
+arm_of 'del(.autoMergeRequest)'
+check 'arm: auto-merge state missing is not "off"' 'SKIP auto-merge-unknown' "$out"
+arm_of '.isInMergeQueue = true'
+check 'arm: in the queue: nothing to do' 'SKIP queued' "$out"
+arm_of 'del(.isInMergeQueue)'
+check 'arm: queue state unreadable: left alone' 'SKIP queue-entry-unknown' "$out"
+arm_of '.baseRefName = "release"'
+check 'arm: not into main: left alone' 'SKIP base-not-main' "$out"
+arm_of '.state = "CLOSED"'
+check 'arm: closed: left alone' 'SKIP not-open' "$out"
+arm_ev "{__typename: \"AutoMergeDisabledEvent\", createdAt: \"2026-12-22T09:00:00Z\", reason: \"Manually disabled by user\", actor: $ME}"
+check 'arm: a person turned auto-merge off, even on an older head: never undone' 'SKIP disarmed-by-hand' "$out"
+arm_ev '{__typename: "AutoMergeDisabledEvent", createdAt: "2026-12-22T11:00:00Z", actor: null}'
+check 'arm: turned off by an unreadable actor: counts as a person' 'SKIP disarmed-by-hand' "$out"
+arm_ev "{__typename: \"AutoMergeDisabledEvent\", createdAt: \"2026-12-22T09:00:00Z\", actor: {login: \"dorkos-merge-tail[bot]\"}}"
+check 'arm: turned off only by the sweep app itself: auto-merge on' ARM "$out"
+arm_ev "{__typename: \"RemovedFromMergeQueueEvent\", createdAt: \"2026-12-22T11:00:00Z\", reason: \"failed_checks\", actor: $BOT}"
+check 'arm: ever in the queue: the ejection path owns it' 'SKIP queued-before' "$out"
+arm_ev "{__typename: \"RemovedFromMergeQueueEvent\", createdAt: \"2026-12-22T11:00:00Z\", reason: \"manually removed\", actor: $APP}"
+check 'arm: dequeued by queue-repeat-guard (the app): auto-merge stays off' 'SKIP queued-before' "$out"
+arm_ev "{__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-12-22T10:05:00Z\", actor: {login: \"dorkos-merge-tail[bot]\"}}"
+check 'arm: the app already armed this head: one try a head' 'SKIP already-armed' "$out"
+arm_ev "{__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-12-22T09:00:00Z\", actor: $APP}"
+check 'arm: the app armed an older head: this head gets its try' ARM "$out"
+arm_of '.events.totalCount = 150'
+check 'arm: more history than was read: left alone' 'SKIP history-unknown' "$out"
+arm_of '.events = null'
+check 'arm: history unreadable: left alone' 'SKIP history-unknown' "$out"
+arm_of '.commits.nodes[0].commit.checkSuites.nodes = []'
+check 'arm: no check suite on the head yet: a later sweep' 'SKIP head-unknown' "$out"
+arm_of '.headRefOid = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"'
+check 'arm: the head read is not the current head: left alone' 'SKIP head-unknown' "$out"
+out=$(bash "$SCRIPT" arm-verdict "$tmp/bad.json" 2>&1)
+rc=$?
+check 'arm-verdict, unreadable payload: a skip' 'SKIP unreadable-payload' "$out"
+check '... exit 2' 2 "$rc"
+
+# --- sweep: the Dependabot path -----------------------------------------------
+
+# #40 stuck green (shares the cap); #41 and #49 fresh Dependabot pull requests;
+# #42 from a fork, #43 a draft, #44 held, #45 conflicting, #46 disarmed by a
+# person, #47 not Dependabot with auto-merge never on, #48 already armed by the
+# app at this head.
+fix=$tmp/fix-arm
+mkdir -p "$fix"
+export FIX=$fix
+stuck_base | jq '.number = 40 | .id = "PR_40"' >"$fix/pr-40.json"
+arm_pr() { # number, extra jq filter
+  arm_base | jq --argjson n "$1" '.number = $n | .id = "PR_\($n)"' | jq "$2" >"$fix/pr-$1.json"
+}
+arm_pr 41 '.'
+arm_pr 42 '.isCrossRepository = true'
+arm_pr 43 '.isDraft = true'
+arm_pr 44 '.labels.nodes += [{name: "do-not-merge"}]'
+arm_pr 45 '.mergeable = "CONFLICTING"'
+arm_pr 46 ".events = {totalCount: 2, nodes: [{__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-12-22T10:05:00Z\", actor: $APP}, {__typename: \"AutoMergeDisabledEvent\", createdAt: \"2026-12-22T10:20:00Z\", actor: $ME}]}"
+arm_pr 47 '.author = {__typename: "User", login: "doriancollier"}'
+arm_pr 48 ".events = {totalCount: 1, nodes: [{__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-12-22T10:05:00Z\", actor: $APP}]}"
+arm_pr 49 '.'
+relist_all
+
+sweep --dry-run
+check 'arm dry run: exit 0' 0 "$rc"
+check 'arm dry run: #41 would be armed' yes "$(has "$out" "PR #41 -> ARM at ${HEAD:0:10} (dry run: auto-merge left off)")"
+check 'arm dry run: #49 too' yes "$(has "$out" 'PR #49 -> ARM at')"
+check 'arm dry run: nothing armed' no "$(has "$log" ENABLE)"
+check 'arm dry run: nothing posted' no "$(has "$log" POST)"
+
+STUCK_MAX_PER_SWEEP=2 sweep --dry-run
+check 'arm: the cap is shared with stuck-green (1 enqueue + 1 arm)' 1 "$(grep -c 'ARM at .*dry run' <<<"$out")"
+check '... the rest deferred by name' yes "$(has "$out" 'Dependabot: 2 a sweep with stuck-green; deferred: #49')"
+
+sweep
+check 'arm sweep: exit 0' 0 "$rc"
+check 'arm sweep: #41 auto-merge on, pinned to the head it judged' 1 "$(grep -cx "ENABLE PR_41 $HEAD" <<<"$log")"
+check 'arm sweep: #49 auto-merge on' 1 "$(grep -cx "ENABLE PR_49 $HEAD" <<<"$log")"
+check 'arm sweep: nothing else armed' 2 "$(grep -c '^ENABLE' <<<"$log")"
+for n in 42 43 44 45 46 47; do
+  check "arm sweep: #$n ruled out by the list read" no "$(has "$log" "ARMREAD $n")"
+done
+check 'arm sweep: #48 read, already armed at this head' "yes yes" "$(has "$log" 'ARMREAD 48') $(has "$out" 'PR #48 -> SKIP already-armed')"
+check 'arm sweep: no note on a Dependabot pull request' 0 "$(grep -cE '^POST 4[1-9]$' <<<"$log")"
+check 'arm sweep: counted' yes "$(has "$out" 'Dependabot armed: 2')"
+
+FAKE_FAIL=enable sweep
+check 'arm refused: the fixed warning line' yes "$(has "$out" "::warning title=queue-reentry::dependabot arm failed #41 head=$HEAD")"
+check "... then GitHub's error" yes "$(has "$out" 'PR #41: enable refused')"
+check '... and keeps going with the others' yes "$(has "$log" 'ENABLE PR_49')"
+check '... exit 0' 0 "$rc"
+check '... not counted' yes "$(has "$out" 'Dependabot armed: 0')"
 
 echo
 echo "queue-reentry fixtures: $pass passed, $fail failed"

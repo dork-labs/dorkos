@@ -17,8 +17,6 @@ export interface ExternalMcpCaller {
   readonly identity?: AgentIdentity;
   /** The signed-in person the surface verified. */
   readonly userId?: string;
-  /** The session gate's legacy-key mark on that person's proof. */
-  readonly legacyMcpKey?: true;
   /** Whether an `X-DorkOS-Agent` header was there at all, resolved or not. */
   readonly agentIdentityPresented?: boolean;
 }
@@ -34,7 +32,6 @@ export interface ExternalMcpCaller {
 export function externalMcpCallerFacts(caller: ExternalMcpCaller): {
   identity?: AgentIdentity;
   userId?: string;
-  legacyMcpKey?: true;
   agentIdentityPresented?: true;
 } {
   return {
@@ -93,7 +90,7 @@ export function externalMcpCallerFacts(caller: ExternalMcpCaller): {
  *   the identity is captured by every capability tool handler it registers and
  *   the resulting invocations are attributed to that agent.
  * @param session - The signed-in person behind the call, when the surface
- *   verified one, with its legacy-key mark. Its ABSENCE is a distinct fact from "the owner".
+ *   verified one. Its ABSENCE is a distinct fact from "the owner".
  * @param agentIdentityPresented - Whether an `X-DorkOS-Agent` header was there
  *   at all, resolved or not. Carried SEPARATELY from `identity` because a token
  *   this machine has no record of leaves that empty while still meaning a
@@ -109,7 +106,7 @@ export function createExternalMcpServer(
   marketplaceDeps?: MarketplaceMcpDeps,
   registry?: CapabilityRegistry,
   identity?: AgentIdentity,
-  session?: Pick<ExternalMcpCaller, 'userId' | 'legacyMcpKey'>,
+  session?: Pick<ExternalMcpCaller, 'userId'>,
   agentIdentityPresented?: boolean,
   hiddenToolNames?: ReadonlySet<string>
 ): McpServer {
