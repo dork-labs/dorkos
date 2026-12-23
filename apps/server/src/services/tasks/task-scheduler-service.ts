@@ -1309,7 +1309,7 @@ export class TaskSchedulerService {
       // writer, the launch cap and the scheduler's own cap all apply, and a
       // timer's fire at the cap waits for a slot instead of being skipped.
       const { systemPromptAppend, taskApprovedAllow } = taskTurnOpts(task, run);
-      const marks = withRunMarks(this.store, task, {});
+      const marks = withRunMarks(this.store, task, {}, sessionId);
       const turnRun = this.turns.open({
         runId: run.id,
         sessionId,
