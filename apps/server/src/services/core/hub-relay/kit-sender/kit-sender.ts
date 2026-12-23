@@ -9,12 +9,18 @@
  * and decides by {@link kitCallOnReconnect}: to the same boot it sends the
  * call again with the same `callId`, which joins the run or gets its stored
  * outcome; to a boot that has started since, it answers `call_interrupted`
- * and never sends it again.
+ * and never sends it again. A computer the home drops for good (unlinked,
+ * linked again, everyone signed out) ends every call waiting on it the same
+ * way, so none waits forever.
  *
  * @module services/core/hub-relay/kit-sender/kit-sender
  */
 import type { KitCallAnswer, KitCallRequest } from '@dorkos/shared/wire/kit';
-import { computerConnection, onConnectionPromoted } from '../hub-relay-registry.js';
+import {
+  computerConnection,
+  hubRelayRegistry,
+  onConnectionPromoted,
+} from '../hub-relay-registry.js';
 import { RELAY_COMPUTER_OFFLINE } from '../relay-call-errors.js';
 import type { WireRequestResult } from '../wire-requests.js';
 import { KIT_CALL_INTERRUPTED, kitCallOnReconnect } from './kit-resend.js';
@@ -35,22 +41,34 @@ export interface KitSenderDeps {
   connection(computerId: string): KitCallChannel | null;
   /** Be told each time a connection becomes its computer's live one; returns stop listening. */
   onPromoted(listener: (channel: KitCallChannel) => void): () => void;
+  /** Be told when the home drops every connection a computer has; returns stop listening. */
+  onDrop(listener: (computerId: string) => void): () => void;
 }
 
-/** The computer's next live connection, or `null` once `signal` gives the call up or `stop`. */
+/** What the call waits on after a drop: the next live connection, a drop for good, or nothing. */
+type Reconnect = KitCallChannel | 'dropped' | null;
+
+/**
+ * The computer's next live connection; `dropped` once the home drops it for
+ * good; `null` once `signal` gives the call up or `stop`.
+ */
 function nextConnection(
   deps: KitSenderDeps,
   computerId: string,
   signal?: AbortSignal
-): { next: Promise<KitCallChannel | null>; stop: () => void } {
-  let done: (channel: KitCallChannel | null) => void = () => undefined;
-  const next = new Promise<KitCallChannel | null>((resolve) => {
+): { next: Promise<Reconnect>; stop: () => void } {
+  let done: (channel: Reconnect) => void = () => undefined;
+  const next = new Promise<Reconnect>((resolve) => {
     const aborted = () => done(null);
     const unlisten = deps.onPromoted((channel) => {
       if (channel.computerId === computerId) done(channel);
     });
+    const undrop = deps.onDrop((id) => {
+      if (id === computerId) done('dropped');
+    });
     done = (channel) => {
       unlisten();
+      undrop();
       signal?.removeEventListener('abort', aborted);
       resolve(channel);
     };
@@ -76,9 +94,9 @@ export async function sendKitCall(
   request: KitCallRequest,
   signal?: AbortSignal
 ): Promise<WireRequestResult<KitCallAnswer>> {
-  let channel = deps.connection(computerId);
+  let channel: Reconnect = deps.connection(computerId);
   let sentTo: string | null | undefined;
-  while (channel) {
+  while (channel && channel !== 'dropped') {
     if (sentTo !== undefined) {
       // A boot not known on either side is never assumed to be the same one (fail closed).
       const decided =
@@ -91,12 +109,17 @@ export async function sendKitCall(
     // Listen before sending, so a reconnect that comes before the drop is read is not missed.
     const reconnect = nextConnection(deps, computerId, signal);
     const result = await channel.kitCall(request, signal);
+    // A refusal before the frame went out and a drop after it both come back offline, and
+    // are treated alike: on a new boot both answer `call_interrupted`. Deliberate: it fails
+    // closed, since the home cannot tell whether the computer read the call.
     if (result.ok || result.error !== RELAY_COMPUTER_OFFLINE || signal?.aborted) {
       reconnect.stop();
       return result;
     }
     channel = await reconnect.next;
   }
+  // Dropped for good while the call waited: whether its tool ran is not known.
+  if (channel === 'dropped') return { ok: true, body: KIT_CALL_INTERRUPTED };
   return { ok: false, error: RELAY_COMPUTER_OFFLINE };
 }
 
@@ -104,4 +127,5 @@ export async function sendKitCall(
 export const liveKitSenderDeps: KitSenderDeps = {
   connection: computerConnection,
   onPromoted: onConnectionPromoted,
+  onDrop: (listener) => hubRelayRegistry.onDrop(listener),
 };

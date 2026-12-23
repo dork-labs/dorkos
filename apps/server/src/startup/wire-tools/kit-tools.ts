@@ -5,6 +5,11 @@
  * agree `kit.call` is listed none of them. A tool it is listed is one it can
  * call.
  *
+ * Still to come, with step 6's C15 kit: a `tools.call` that names a kit tool
+ * is gated here and then sent to the computer as `kit.call`
+ * (`hub-relay/kit-sender/kit-sender.ts`, `sendKitCall`). It hooks into
+ * `callTool` in `wire-tools-server.ts`, after the gate allows the call.
+ *
  * @module startup/wire-tools/kit-tools
  */
 

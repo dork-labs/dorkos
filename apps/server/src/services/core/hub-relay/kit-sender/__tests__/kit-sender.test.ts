@@ -11,6 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import type { KitCallAnswer, KitCallRequest } from '@dorkos/shared/wire/kit';
 import { KitServer } from '../../../session-relay/wire-clients/kit-server.js';
+import { HubRelayRegistry } from '../../hub-relay-registry.js';
 import { RELAY_COMPUTER_OFFLINE } from '../../relay-call-errors.js';
 import { KIT_CALL_GIVEN_UP, kitCallOver, type WireRequestPort } from '../../wire-requests.js';
 import { KIT_CALL_INTERRUPTED } from '../kit-resend.js';
@@ -62,18 +63,25 @@ function channelTo(kit: KitServer, bootId: string, drops = false): KitCallChanne
 function home(first: KitCallChannel) {
   let live: KitCallChannel | null = first;
   const listeners = new Set<(channel: KitCallChannel) => void>();
+  // The home's real registry, for what it tells when it drops a computer for good.
+  const registry = new HubRelayRegistry(() => 0);
   const deps: KitSenderDeps = {
     connection: () => live,
     onPromoted: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    onDrop: (listener) => registry.onDrop(listener),
   };
   const promote = (channel: KitCallChannel) => {
     live = channel;
     for (const listener of [...listeners]) listener(channel);
   };
-  return { deps, promote, listening: () => listeners.size };
+  const drop = () => {
+    live = null;
+    registry.drop(COMPUTER);
+  };
+  return { deps, promote, drop, registry, listening: () => listeners.size };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -103,6 +111,37 @@ describe('sendKitCall', () => {
     expect(await answer).toEqual({ ok: true, body: KIT_CALL_INTERRUPTED });
     expect(before.runs()).toBe(1);
     expect(after.runs()).toBe(0);
+  });
+});
+
+describe('sendKitCall when the computer is unlinked', () => {
+  it('ends a call waiting on its answer, and one waiting for a reconnect, as call_interrupted', async () => {
+    // One call still in flight on its connection, which the unlink closes.
+    let close: () => void = () => undefined;
+    const inFlight: KitCallChannel = {
+      computerId: COMPUTER,
+      bootId: BOOT_A,
+      kitCall: () =>
+        new Promise(
+          (resolve) => (close = () => resolve({ ok: false, error: RELAY_COMPUTER_OFFLINE }))
+        ),
+    };
+    const registry = home(inFlight);
+    // Another listener on the same registry is still told: it takes several.
+    const told: string[] = [];
+    registry.registry.onDrop((id) => told.push(id));
+    const waiting = sendKitCall(registry.deps, COMPUTER, CALL);
+    // A second call whose connection already dropped, waiting for a reconnect.
+    const dropped = home(channelTo(computerKit().kit, BOOT_A, true));
+    const reconnecting = sendKitCall(dropped.deps, COMPUTER, CALL);
+    await settle();
+    registry.drop();
+    close();
+    dropped.drop();
+    expect(await waiting).toEqual({ ok: true, body: KIT_CALL_INTERRUPTED });
+    expect(await reconnecting).toEqual({ ok: true, body: KIT_CALL_INTERRUPTED });
+    expect(told).toEqual([COMPUTER]);
+    expect(registry.listening()).toBe(0);
   });
 });
 
