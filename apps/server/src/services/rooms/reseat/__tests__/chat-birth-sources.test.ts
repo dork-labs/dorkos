@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { agents, authors, chatMessages, roomSessions, sessionMetadata, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { chatBirthSourcesConformance } from '@dorkos/test-utils/chat-birth-sources-conformance';
-import { chatBirthSources } from '@dorkos/shared/turn-start-hooks';
-import { localChatBirthSources } from '../chat-birth-sources.js';
+import { chatBirthSources, registeredTurnStartHooks } from '@dorkos/shared/turn-start-hooks';
+import '../chat-birth-sources.js';
 
 const STAMP = '2026-12-01T00:00:00.000Z';
 
@@ -15,7 +15,7 @@ const STAMP = '2026-12-01T00:00:00.000Z';
 function makeHarness() {
   const db: Db = createTestDb();
   return {
-    sources: localChatBirthSources,
+    sources: chatBirthSources(),
     tx: db,
     seedAgent: (row: { id: string; projectPath: string; registeredAt: string; runtime: string }) =>
       void db
@@ -71,6 +71,6 @@ chatBirthSourcesConformance('the local chat-birth sources — conformance', make
 
 describe('the local chat-birth sources', () => {
   it('hand themselves in when they load', () => {
-    expect(chatBirthSources()).toBe(localChatBirthSources);
+    expect(registeredTurnStartHooks().has('chat-birth-sources')).toBe(true);
   });
 });

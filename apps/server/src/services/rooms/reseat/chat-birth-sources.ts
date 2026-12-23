@@ -21,7 +21,7 @@ import {
 import { provideChatBirthSources, type ChatBirthSources } from '@dorkos/shared/turn-start-hooks';
 
 /** The local database's chat-birth reads, the same queries the computer made before C19. */
-export const localChatBirthSources: ChatBirthSources<Db | DbTransaction> = {
+const localChatBirthSources: ChatBirthSources<Db | DbTransaction> = {
   agent: (tx, agentId) => tx.select().from(agents).where(eq(agents.id, agentId)).get(),
   sessionHasRoomSeat: (tx, sessionId) =>
     Boolean(tx.select().from(roomSessions).where(eq(roomSessions.sessionId, sessionId)).get()),
