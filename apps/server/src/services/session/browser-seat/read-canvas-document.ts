@@ -20,13 +20,6 @@ import {
 } from '../../workbench-serve/bridge-ledger.js';
 
 /**
- * What an agent is told when it reaches this verb from a surface with no session
- * behind it.
- *
- * The same shape the DevTools reads use, and for the same reason: a tool that
- * reads a live window must not pretend to succeed where there is none.
- */
-/**
  * The internal canvas capability this read reaches through the tools port
  * (§5.11): `canvas/seat/session-document-capability.ts`.
  */
@@ -58,6 +51,13 @@ interface ReadContext {
   subCall?: (tool: string, input: unknown) => Promise<ToolsPortOutcome>;
 }
 
+/**
+ * What an agent is told when it reaches this verb from a surface with no session
+ * behind it.
+ *
+ * The same shape the DevTools reads use, and for the same reason: a tool that
+ * reads a live window must not pretend to succeed where there is none.
+ */
 const SESSIONLESS_UI_ERROR =
   'read_canvas_document reads the canvas of the session you are talking through. ' +
   'This surface has no session attached, so there is no canvas to read.';
