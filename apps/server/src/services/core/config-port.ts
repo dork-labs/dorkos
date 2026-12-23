@@ -57,6 +57,23 @@ export interface ConfigPort {
 
 let port: ConfigPort | null = null;
 
+const WRITABLE: ReadonlySet<string> = new Set<WritableConfigSection>(['runtimes', 'providers']);
+
+/** The type keeps other sections out at compile time; this keeps a cast out at run time. */
+function assertWritable(key: string): void {
+  if (!WRITABLE.has(key)) {
+    throw new Error(`Computer-side code may write only runtimes and providers, not ${key}.`);
+  }
+}
+
+/** The singleton behind the narrow writer, refusing every other section. */
+const singletonWriter: ConfigSectionWriter = {
+  set: (key, value) => {
+    assertWritable(key);
+    configManager.set(key, value);
+  },
+};
+
 /**
  * Put the computer's config reader and writer in, replacing the default.
  *
@@ -77,13 +94,13 @@ export function configReader(): ConfigReader {
 }
 
 /**
- * The narrow settings writer. Unwired, the `configManager` singleton, read at
- * this call.
+ * The narrow settings writer. Unwired, it writes the `configManager` singleton,
+ * read at each write, and refuses any section but `runtimes` and `providers`.
  *
  * @returns The writer to write `runtimes` and `providers` through.
  */
 export function configWriter(): ConfigSectionWriter {
-  return port?.writer ?? configManager;
+  return port?.writer ?? singletonWriter;
 }
 
 /**
@@ -96,6 +113,9 @@ export function configWriter(): ConfigSectionWriter {
 export function configReadWriter(): ConfigReadWriter {
   return {
     get: (key) => configReader().get(key),
-    set: (key, value) => configWriter().set(key, value),
+    set: (key, value) => {
+      assertWritable(key);
+      configWriter().set(key, value);
+    },
   };
 }

@@ -7,6 +7,7 @@ import { initConfigManager } from '../config-manager.js';
 import {
   configReader,
   configReadWriter,
+  configWriter,
   setConfigPort,
   type ConfigSectionWriter,
 } from '../config-port.js';
@@ -52,6 +53,19 @@ describe('the config port', () => {
     // @ts-expect-error -- `permissions` is not a section the computer writes.
     writer.set('permissions', undefined);
     expect(writes).toEqual(['providers', 'permissions']);
+  });
+
+  it('refuses a cast write to another section at run time, unwired or wired', () => {
+    // Purpose: fails if the write limit is only a type, so a cast could reach permissions.
+    initConfigManager(directory);
+    const sneak = (key: string) => () => configWriter().set(key as 'providers', {} as never);
+    expect(sneak('permissions')).toThrow(/only runtimes and providers/u);
+    const writes: string[] = [];
+    setConfigPort({ reader: configReader(), writer: { set: (key) => void writes.push(key) } });
+    expect(() => configReadWriter().set('permissions' as 'providers', {} as never)).toThrow(
+      /only runtimes and providers/u
+    );
+    expect(writes).toEqual([]);
   });
 
   it('is the only way computer-side code reaches config-manager', () => {

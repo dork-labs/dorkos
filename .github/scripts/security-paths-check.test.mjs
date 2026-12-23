@@ -3,6 +3,15 @@ import test from 'node:test';
 import { checkPaths } from '../../scripts/security-paths-check.mjs';
 import { securityPathPattern, touchesSecurity } from './security-gate.mjs';
 const pairs = [
+  ['apps/server/src/services/core/config-port.ts', 'apps/server/src/services/core/config-portx.ts'],
+  [
+    'apps/server/src/services/core/config-manager.ts',
+    'apps/server/src/services/core/config-managerx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/connect/credentials.ts',
+    'apps/server/src/services/runtimes/connect/credentialsx.ts',
+  ],
   [
     'apps/server/src/services/runtimes/claude-code/tool-gate/x.ts',
     'apps/server/src/services/runtimes/claude-code/tool-gatex/x.ts',
