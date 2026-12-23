@@ -16,7 +16,9 @@
  * the compaction is delivered solely over `/events`, e.g. a `compact_boundary`).
  * A chat busy with the same window's turn holds it for a bounded wait; any other
  * busy chat, or the end of that wait, `409`s `session_locked`, and then it never
- * runs (`session-command-intent-handover.ts`). Without the turn port, DorkOS
+ * runs (`session-command-intent-handover.ts`). A paused agent, an account that
+ * is out or a full computer is refused at once, each with its own answer.
+ * Without the turn port, DorkOS
  * is still starting: it answers `503` and nothing runs, so it fails closed.
  * The session must already exist (a compact operates on live context): mirroring
  * `/ui-action`, a session present in runtime storage cold-starts, one that exists

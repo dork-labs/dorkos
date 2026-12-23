@@ -89,6 +89,7 @@ import {
 } from '../../services/session/session-state-projector.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { StartTurnInput } from '@dorkos/shared/turn-port';
+import type { WaitReason } from '@dorkos/shared/run-schemas';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { resetMessageDispatcher } from '../../services/session/message-dispatcher.js';
 import { createComputerTurnPort } from '../../services/session/turn-port/computer-turn-port.js';
@@ -123,6 +124,11 @@ beforeEach(() => {
   fakeRuntime.subscribeSession = vi.fn((ctx, sessionId, sinceCursor, signal) =>
     getOrCreateProjector(sessionId, ctx.cwd).subscribe(sinceCursor, signal)
   );
+  installRecord();
+});
+
+/** The run record over a real computer face; `wait`, when given, is what admission answers. */
+function installRecord(wait?: WaitReason): void {
   const computer = createComputerTurnPort({
     meshCore: () => undefined,
     roomSessionPlace: () => undefined,
@@ -132,8 +138,9 @@ beforeEach(() => {
     epoch: '01BOOTEPOCHCOMMANDINTENTS0',
     computer: () => computer,
     ownerHolds: () => true,
+    ...(wait ? { admission: { admit: () => ({ wait }) } } : {}),
   });
-});
+}
 
 afterEach(() => {
   resetMessageDispatcher();
@@ -270,4 +277,27 @@ describe('POST /api/sessions/:id/command-intents/:intent', () => {
     expect(res.body.code).toBe('invalid_request');
     expect(fakeRuntime.executeCommandIntent).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['its agent is paused', 'paused', 409, 'agent_paused'],
+    ['its account is out', 'account_out', 409, 'conflict'],
+    ['the computer is full', 'machine_full', 503, 'temporarily_unavailable'],
+  ] as const)(
+    'is refused at once with that reason, not session_locked, when %s',
+    async (_why, wait, status, code) => {
+      uninstallRunRecord();
+      installRecord(wait);
+
+      const res = await request(testServer)
+        .post(`/api/sessions/${SESSION_ID}/command-intents/compact`)
+        .set('X-Client-Id', 'web-window-1');
+
+      expect(res.status).toBe(status);
+      expect(res.body.code).toBe(code);
+      // Taken back before the answer went out: nothing runs it later.
+      const [run] = getRunRecord()!.store.listForChat(SESSION_ID);
+      expect(run?.status).toBe('cancelled');
+      expect(fakeRuntime.executeCommandIntent).not.toHaveBeenCalled();
+    }
+  );
 });

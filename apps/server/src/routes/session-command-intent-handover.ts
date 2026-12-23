@@ -8,6 +8,10 @@
  * {@link COMMAND_INTENT_QUEUE_WAIT_MS}, and runs once the turn ends. Busy with
  * anything else, it is refused at once (`endIfBusy`), as the lock refused it.
  *
+ * **A wait that is not a busy chat** (a paused agent, an account that is out,
+ * a full computer) is never sat out: its run is taken back at once and the
+ * answer names that reason, never `session_locked` (W9 part 2).
+ *
  * **DOR-1101.** A run that has not started by the bound is taken back before
  * the refusal is sent, so a person told it failed never has it run later. A
  * run whose launch already began cannot be taken back: it runs, and the answer
@@ -19,6 +23,7 @@ import type { Context } from 'hono';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import { COMMAND_INTENT_QUEUE_WAIT_MS } from '@dorkos/shared/command-intents';
 import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
+import type { WaitReason } from '@dorkos/shared/run-schemas';
 import type { StartTurnInput } from '@dorkos/shared/turn-port';
 import { problem } from '@dorkos/http-kit';
 import type { ApiEnv } from '../http/api-chain.js';
@@ -30,6 +35,20 @@ type LockReads = Pick<AgentRuntime, 'getLockInfo' | 'getInternalSessionId'>;
 
 /** Why a run held for its window's own turn is taken back at the bound. */
 const NOT_STARTED_IN_TIME = 'expired';
+
+/** Why a run whose wait has its own refusal is taken back. */
+const REFUSED_AT_ONCE = 'refused';
+
+/** What a /compact is told for each wait it is refused at once, rather than sat out. */
+const OWN_REFUSALS: Partial<Record<WaitReason, (c: Context<ApiEnv>) => Response>> = {
+  paused: (c) =>
+    problem(c, 'agent_paused', { detail: 'This chat’s agent is paused. Resume it first.' }),
+  account_out: (c) => problem(c, 'conflict', { detail: 'This chat’s account is out of usage.' }),
+  machine_full: (c) =>
+    problem(c, 'temporarily_unavailable', {
+      detail: 'This computer is running all the chats it can. Try again soon.',
+    }),
+};
 
 /**
  * Whether the chat's lock is held by this window: the one case the intent
@@ -104,6 +123,20 @@ export async function handOverIntent(
   if (!answered) return undefined;
   const answer = await answered;
   if (answer.kind === 'handed') return c.json({ sessionId }, 202);
+  const ownRefusal =
+    answer.kind === 'waiting' && answer.waitReason ? OWN_REFUSALS[answer.waitReason] : undefined;
+  if (answer.kind === 'waiting' && ownRefusal) {
+    // Taken back at once; a launch already under way runs, and says so.
+    const port = turns.port();
+    const taken = port?.withdraw(answer.runId, REFUSED_AT_ONCE) !== false;
+    if (taken || port?.get(answer.runId)?.status === 'cancelled') return ownRefusal(c);
+    return c.json({ sessionId }, 202);
+  }
+  if (answer.kind === 'refused' && answer.reason === 'agent_paused') {
+    return problem(c, 'agent_paused', {
+      detail: answer.refusal?.message ?? 'This chat’s agent is paused. Resume it first.',
+    });
+  }
   if (answer.kind === 'waiting') {
     const port = turns.port();
     if (waits && (await beganWithin(port, answer.runId, waitMs))) {
