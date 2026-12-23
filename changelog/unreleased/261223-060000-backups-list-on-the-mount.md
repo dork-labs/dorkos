@@ -3,6 +3,7 @@ covers:
   - 'feat(api): a capability can require a person at this computer in its own words; the backups list moves onto the mount (DOR-4978)'
   - "fix(client): the backups list reads the mount's answer as its own shape (DOR-4978)"
   - "feat(server): a capability's DELETE can read a JSON body (DOR-4978)"
+  - "fix(api): the backups list's description uses house words, and spending writes are classed for agents' reads (DOR-4978)"
 ---
 
 ### Changed
