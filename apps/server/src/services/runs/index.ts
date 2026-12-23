@@ -42,7 +42,6 @@ import { freezingAtEnd } from './turn-levels/run-turn-levels.js';
 import { afterEndStopWriter } from './turn-levels/after-end-stops.js';
 import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest, type TurnRun } from './run-store.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from './run-stops.js';
-import { pauseRunsOf, type PauseRunsResult } from './pause/pause-runs.js';
 import { EffectStore } from './effects/effect-store.js';
 import { TurnNotices } from './effects/turn-notices.js';
 import { effectHandlers, type EffectHandlerDeps } from './effects/handlers/index.js';
@@ -653,19 +652,14 @@ export function uninstallRunRecord(): void {
  */
 export function recordStopRequest(
   sessionId: string,
-  request: Pick<RunStopRequest, 'by' | 'via'>,
-  /** Runs the pause already wrote its request on (`pauseOnComputer`): no second. */
-  unlessRun?: ReadonlySet<string>
+  request: Pick<RunStopRequest, 'by' | 'via'>
 ): StopRequestRef | undefined {
   const store = installed?.store;
   if (!store) return undefined;
   try {
     const chatKey = chatKeyOf(sessionId);
     // With no live turn, onto the run that ended last, for its background work (C11-3).
-    return (
-      writeStopRequest(store, chatKey, request, unlessRun) ??
-      installed?.afterEndStop(chatKey, request)
-    );
+    return writeStopRequest(store, chatKey, request) ?? installed?.afterEndStop(chatKey, request);
   } catch (err) {
     logger.warn('[runs] could not record a stop request', {
       sessionId,
@@ -674,23 +668,6 @@ export function recordStopRequest(
     return undefined;
   }
 }
-
-/**
- * A pause, told to this computer through its face, in the §4.4 order
- * (`pause/pause-runs.ts`). Never throws.
- *
- * @param agentId - The paused agent.
- */
-export const pauseOnComputer = (agentId: string): Promise<PauseRunsResult> =>
-  pauseRunsOf(installed?.store, getComputerTurnPort(), agentId);
-
-/**
- * A lifted pause, told to this computer. `resume` answers nothing, so nothing
- * the computer says can clear a pause (Security condition 4).
- *
- * @param id - The agent whose pause was lifted.
- */
-export const resumeOnComputer = (id: string) => getComputerTurnPort()?.resume?.(id);
 
 /**
  * Add a stop's receipt to the request {@link recordStopRequest} wrote.

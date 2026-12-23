@@ -57,12 +57,8 @@ import { auditTrail, recordAudit } from '../../record/audit/audit-trail.js';
 import { UNIDENTIFIED_ACCOUNT_ID } from '../../record/audit/account-ids.js';
 import { logger } from '../../../lib/logger.js';
 import { recordPausedQueueActivity } from './paused-queue-activity.js';
-import {
-  pauseOnComputer,
-  recordStopReceipt,
-  recordStopRequest,
-  resumeOnComputer,
-} from '../../runs/index.js';
+import { recordStopReceipt, recordStopRequest } from '../../runs/index.js';
+import { pauseOnComputer, resumeOnComputer } from '../../runs/pause/pause-runs.js';
 import { reportAgentPaused } from '../../../lib/telemetry-events/product-events.js';
 
 /**
@@ -390,7 +386,7 @@ export class AgentPauseService {
     // it knows of, then the computer is told, then its receipts. What the computer
     // answers is information only; the pause above holds whatever it says.
     const onComputer = await pauseOnComputer(agentId);
-    const interrupted = await this.interruptTurnsOf(agentId, onComputer.askedRuns);
+    const interrupted = await this.interruptTurnsOf(agentId, onComputer.askedChats);
     const stoppedSessions = new Set([...onComputer.stoppedChats, ...interrupted]);
     for (const sessionId of await this.endSessionsOf(agentId)) {
       // A chat whose turn already ended: the pause is written on that run, for its
@@ -621,7 +617,7 @@ export class AgentPauseService {
    */
   private async interruptTurnsOf(
     agentId: string,
-    askedRuns: ReadonlySet<string>
+    askedChats: ReadonlySet<string>
   ): Promise<Set<string>> {
     const mine = [...this.liveTurns].filter((turn) => {
       try {
@@ -635,7 +631,10 @@ export class AgentPauseService {
     await Promise.all(
       mine.map(async (turn) => {
         try {
-          const stoppedRun = recordStopRequest(turn.sessionId, { via: 'pause' }, askedRuns);
+          // A chat whose run the space already wrote this pause on gets no second request.
+          const stoppedRun = askedChats.has(turn.sessionId)
+            ? undefined
+            : recordStopRequest(turn.sessionId, { via: 'pause' });
           const receipt = await turn.interrupt();
           recordStopReceipt(stoppedRun, receipt);
           if (receipt.outcome === 'acked' || receipt.outcome === 'closed') {
