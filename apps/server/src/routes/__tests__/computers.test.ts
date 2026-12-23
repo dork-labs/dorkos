@@ -23,9 +23,22 @@ vi.mock('../../services/core/auth/index.js', async (original) => ({
   hasAnyUser: () => owner.exists,
   readOwnerAccount: () => (owner.exists ? { id: 'owner', name: 'Owner' } : null),
 }));
+import { noopLogger } from '@dorkos/shared/logger';
 import { configManager } from '../../services/core/config-manager.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import { createComputerRoutes, type ComputerRoutesService } from '../computers.js';
+import type { MountedGroup } from '../../http/__tests__/hono-group-listener.js';
+import {
+  createComputerRoutes,
+  withComputerPrecheck,
+  type ComputerRoutesService,
+} from '../computers.js';
+import { createCapabilityHttpRoutes } from '../capability-http.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import {
+  computerDoorDomain,
+  setComputerReadPort,
+} from '../../services/core/runtime-doors/agent-computer-capabilities.js';
 import { ComputerRefusal } from '../../services/computers/computer-service.js';
 import { markIngress, type IngressKind } from '../../services/core/remote/ingress-mark.js';
 import { env } from '../../env.js';
@@ -54,22 +67,42 @@ const service: ComputerRoutesService = {
   release: vi.fn(async () => {}),
   input: vi.fn(async () => {}),
 };
-const server = listeningServer(
-  honoGroupListener(
-    { path: '/api/computers', routes: createComputerRoutes(service) },
+/**
+ * The computer's groups as `http/hono-api.ts` mounts them: the reads' capability doors (their
+ * REST paths and `/invoke`, DOR-4978), then the hand routes.
+ */
+const port = {
+  status: () => service.status(),
+  frame: (owner: string) => service.frame(owner),
+  refusalOf: (error: unknown) => (error instanceof ComputerRefusal ? error.code : undefined),
+};
+function computerGroups(): MountedGroup[] {
+  setComputerReadPort(port);
+  const registry = composeRegistry([computerDoorDomain], { logger: noopLogger });
+  const ports = withComputerPrecheck({});
+  const { capabilities } = computerDoorDomain;
+  return [
     {
-      before: async (c, next) => {
-        const kind = c.req.header('x-fixture-user');
-        if (kind)
-          c.set('user', {
-            userId: kind === 'member' ? 'member' : 'owner',
-            credential: kind === 'api-key' ? 'api-key' : 'cookie',
-            ...(kind === 'api-key' && { credentialId: 'key-1' }),
-          });
-        await next();
-      },
-    }
-  )
+      path: '/',
+      routes: createCapabilityHttpRoutes({ registry: () => registry, capabilities, ports }),
+    },
+    { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry, ports) },
+    { path: '/api/computers', routes: createComputerRoutes(service) },
+  ];
+}
+const server = listeningServer(
+  honoGroupListener(computerGroups(), {
+    before: async (c, next) => {
+      const kind = c.req.header('x-fixture-user');
+      if (kind)
+        c.set('user', {
+          userId: kind === 'member' ? 'member' : 'owner',
+          credential: kind === 'api-key' ? 'api-key' : 'cookie',
+          ...(kind === 'api-key' && { credentialId: 'key-1' }),
+        });
+      await next();
+    },
+  })
 );
 beforeEach(() => {
   vi.clearAllMocks();
@@ -160,6 +193,75 @@ describe('computer owner routes', () => {
     const app = await request(server).get('/api/computers').set({ 'X-Client-Id': 'web-tab-a' });
     expect(app.status).toBe(200);
   });
+  it('reads the state and screen on the mount with the hand routes’ answers (DOR-4978)', async () => {
+    const state = await request(server).get('/api/computers').set(ownerHeaders);
+    expect(state.status, JSON.stringify(state.body)).toBe(200);
+    expect(state.body).toEqual(status);
+    const frame = await request(server).get('/api/computers/frame').set(ownerHeaders);
+    expect(frame.status, JSON.stringify(frame.body)).toBe(200);
+    expect(service.frame).toHaveBeenCalledWith(JSON.stringify(['owner', 'web-tab-a']));
+    vi.mocked(service.frame).mockRejectedValueOnce(new ComputerRefusal('not-ready'));
+    const notReady = await request(server).get('/api/computers/frame').set(ownerHeaders);
+    expect([notReady.status, notReady.body.code, notReady.body.detail]).toEqual([
+      503,
+      'temporarily_unavailable',
+      'The agent computer isn’t ready yet. Try again soon.',
+    ]);
+  });
+  // Gap E: the window is a request fact the mount reads on both doors, after the owner bar.
+  it.each([
+    ['GET', '/api/computers'],
+    ['GET', '/api/computers/frame'],
+    ['POST', '/api/capabilities/computers.get_status/invoke'],
+    ['POST', '/api/capabilities/computers.get_frame/invoke'],
+  ])('%s %s: the owner first, then the window, in the hand guard’s words', async (method, url) => {
+    const send = (headers: Record<string, string>) =>
+      method === 'GET'
+        ? request(server).get(url).set(headers)
+        : request(server).post(url).set(headers).send({});
+    const stranger = await send({ 'x-fixture-user': 'member' });
+    expect([stranger.status, stranger.body.code, stranger.body.detail]).toEqual([
+      403,
+      'owner_only',
+      'Only the owner can use this computer.',
+    ]);
+    for (const window of [undefined, '', 'has space', 'x'.repeat(129)]) {
+      const headers: Record<string, string> = { 'x-fixture-user': 'owner' };
+      if (window !== undefined) headers['X-Client-Id'] = window;
+      const refused = await send(headers);
+      expect([refused.status, refused.body.code, refused.body.detail]).toEqual([
+        400,
+        'invalid_request',
+        'Open this from the DorkOS app.',
+      ]);
+    }
+    // A body field is never the window.
+    if (method === 'POST') {
+      const body = await request(server)
+        .post(url)
+        .set({ 'x-fixture-user': 'owner' })
+        .send({ clientId: 'web-tab-a' });
+      expect(body.status).toBe(400);
+    }
+    expect(service.status).not.toHaveBeenCalled();
+    expect(service.frame).not.toHaveBeenCalled();
+    const ok = await send(ownerHeaders);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+  });
+  it('answers the bare /api 404 on both doors where no computer is mounted', async () => {
+    setComputerReadPort(undefined);
+    try {
+      for (const call of [
+        request(server).get('/api/computers').set(ownerHeaders),
+        request(server).post('/api/capabilities/computers.get_frame/invoke').set(ownerHeaders),
+      ]) {
+        const response = await call;
+        expect([response.status, response.body.code]).toEqual([404, 'not_found']);
+      }
+    } finally {
+      setComputerReadPort(port);
+    }
+  });
   it('validates closed public DTOs and never serializes an accidental credential', async () => {
     vi.mocked(service.status).mockResolvedValueOnce({
       ...status,
@@ -175,25 +277,22 @@ describe('computer owner routes', () => {
 // owner bar asks every network path for the owner's session, login on or off.
 describe('computer routes from the network', () => {
   const networkServer = listeningServer(
-    honoGroupListener(
-      { path: '/api/computers', routes: createComputerRoutes(service) },
-      {
-        before: async (c, next) => {
-          const incoming = c.env.incoming;
-          const via = c.req.header('x-fixture-via') as IngressKind | undefined;
-          if (via) markIngress(incoming, via);
-          // The TCP peer, set on every request so a reused socket keeps no old one.
-          const peer = c.req.header('x-fixture-peer') ?? '127.0.0.1';
-          Object.defineProperty(incoming.socket, 'remoteAddress', {
-            value: peer,
-            configurable: true,
-          });
-          if (c.req.header('x-fixture-user'))
-            c.set('user', { userId: 'owner', credential: 'cookie' });
-          await next();
-        },
-      }
-    )
+    honoGroupListener(computerGroups(), {
+      before: async (c, next) => {
+        const incoming = c.env.incoming;
+        const via = c.req.header('x-fixture-via') as IngressKind | undefined;
+        if (via) markIngress(incoming, via);
+        // The TCP peer, set on every request so a reused socket keeps no old one.
+        const peer = c.req.header('x-fixture-peer') ?? '127.0.0.1';
+        Object.defineProperty(incoming.socket, 'remoteAddress', {
+          value: peer,
+          configurable: true,
+        });
+        if (c.req.header('x-fixture-user'))
+          c.set('user', { userId: 'owner', credential: 'cookie' });
+        await next();
+      },
+    })
   );
   const input = {
     kind: 'pointer',

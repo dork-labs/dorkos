@@ -259,6 +259,10 @@ function assertCallerBar(
   if (http?.frontDoorSubject !== undefined && bar !== 'front-door') {
     fail('names a front-door subject but not the front-door bar');
   }
+  // A request fact is read only behind a bar, which refuses below the mount (DOR-4978 gap E).
+  if (http?.requestFacts?.length && bar === undefined) {
+    fail('reads a request fact, so it declares a caller bar');
+  }
   if (bar === undefined) return;
   if (bar === 'chat-turn' || bar === 'agent-shell') return assertChatTurnBar(capability, bar, fail);
   if (bar === 'program') return assertProgramBar(capability, fail);

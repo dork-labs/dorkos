@@ -51,6 +51,7 @@ import {
 import type { CapabilityHandlerContext } from '../capabilities/index.js';
 import { runtimeMenuDomains } from './runtime-menu-capabilities.js';
 import { debugReadCapabilities } from './debug-read-capabilities.js';
+import { computerDoorDomain } from './agent-computer-capabilities.js';
 import {
   ShellCheckStatusSchema,
   thisComputerSwitches,
@@ -387,4 +388,7 @@ export const computerReadsDomains: readonly CapabilityDomain[] = [
   { name: 'runtimes', capabilities: [openRouterSignInStatusCapability] },
   // The runtime menus (`runtime-menu-capabilities.ts`, DOR-4978).
   ...runtimeMenuDomains,
+  // The agent computer's state and screen (`agent-computer-capabilities.ts`, DOR-4978): their
+  // precheck answers the `/api` 404 where no agent computer is mounted.
+  computerDoorDomain,
 ];

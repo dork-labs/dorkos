@@ -286,6 +286,8 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'models.get',
   'commands.list',
   'subagents.list',
+  'computers.get_status',
+  'computers.get_frame',
   'projects.list',
   'team.list',
   'team.member_rooms',

@@ -226,6 +226,14 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'POST /api/extensions/:id/restart',
     ].map((door) => [`${door} skips ALL /api/extensions/media/:ticket`, EXTENSION_ID_BEFORE_MEDIA])
   ),
+  // The agent computer's reads (DOR-4978) fold the group's guard in: the `account-owner` bar in its
+  // words, then the `clientId` request fact, the window check it ran next.
+  ...Object.fromEntries(
+    ['GET /api/computers', 'GET /api/computers/frame'].map((door) => [
+      `${door} skips ALL /api/computers/*`,
+      'The capability runs the same owner bar, then the same window check, in the same words.',
+    ])
+  ),
   // A canvas document's reads (DOR-5595): the document group's catch-all answers only a path no
   // route serves, and its body limit is the chain's own rule, which runs before the mount.
   ...Object.fromEntries(

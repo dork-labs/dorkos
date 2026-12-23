@@ -6,21 +6,25 @@ import { z } from 'zod';
 import {
   ComputerInputSchema,
   ComputerStatusSchema,
-  ComputerFrameSchema,
   ComputerControlLeaseSchema,
   ComputerSessionSchema,
 } from '@dorkos/shared/computer-schemas';
 import { type ComputerService, ComputerRefusal } from '../services/computers/computer-service.js';
+import { COMPUTER_PROBLEMS } from '../services/core/runtime-doors/agent-computer-refusals.js';
+import {
+  computerReadPort,
+  setComputerReadPort,
+} from '../services/core/runtime-doors/agent-computer-capabilities.js';
 import { refuseUnlessAccountOwner } from '../lib/caller-authority.js';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
-import type { ComputerErrorCode } from '@dorkos/shared/computer-schemas';
-import type { ProblemCode } from '@dorkos/shared/problem';
+import { problem, problemBody, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { logger, logError } from '../lib/logger.js';
 import { env } from '../env.js';
 import type { ApiEnv } from '../http/api-chain.js';
+import type { CapabilityDoorPorts } from './capability-dispatch.js';
+import { API_NOT_FOUND_DETAIL } from '../http/problems/api-not-found.js';
 
-/** Narrow service boundary for the authenticated computer routes. */
+/** Narrow service boundary for the authenticated computer routes and the reads' doors. */
 export type ComputerRoutesService = Pick<
   ComputerService,
   | 'status'
@@ -35,48 +39,17 @@ export type ComputerRoutesService = Pick<
   | 'input'
 >;
 const releaseSchema = z.object({ leaseId: z.string().min(1).max(128) }).strict();
-/**
- * Each computer refusal as a problem (DOR-4979): total by type, so a new
- * refusal can't reach a response without a row here.
- */
-const COMPUTER_PROBLEMS: Record<ComputerErrorCode, { code: ProblemCode; detail: string }> = {
-  unsupported: {
-    code: 'computer_unsupported',
-    detail: 'This computer can’t run an agent computer.',
-  },
-  disabled: { code: 'computer_disabled', detail: 'Agent computers are turned off.' },
-  'setup-failed': {
-    code: 'computer_setup_failed',
-    detail: 'The agent computer couldn’t be set up. Restart DorkOS.',
-  },
-  'not-ready': {
-    code: 'temporarily_unavailable',
-    detail: 'The agent computer isn’t ready yet. Try again soon.',
-  },
-  'sign-in-required': {
-    code: 'computer_sign_in_required',
-    detail: 'Sign in inside the agent computer first.',
-  },
-  'control-lost': {
-    code: 'computer_control_lost',
-    detail: 'Another window took control. Take control again.',
-  },
-  'cleanup-uncertain': {
-    code: 'computer_cleanup_uncertain',
-    detail: 'DorkOS can’t confirm the agent computer stopped.',
-  },
-  unavailable: {
-    code: 'temporarily_unavailable',
-    detail: 'The agent computer isn’t available. Try again.',
-  },
-};
 const clientSchema = z
   .string()
   .min(1)
   .max(128)
   .regex(/^[A-Za-z0-9_-]+$/);
 
-/** Mount owner-only local computer actions under `/api/computers`. */
+/**
+ * Mount owner-only local computer actions under `/api/computers`. Its two reads, the state and
+ * the screen, are capabilities the mount serves (`services/core/runtime-doors/agent-computer-capabilities.ts`), behind the same
+ * owner bar and window check, declared (DOR-4978).
+ */
 export function createComputerRoutes(service: ComputerRoutesService): Hono<ApiEnv> {
   const routes = new Hono<ApiEnv>();
   routes.use('*', async (c, next) => {
@@ -113,14 +86,12 @@ export function createComputerRoutes(service: ComputerRoutesService): Hono<ApiEn
       return problem(c, code, { detail });
     }
   };
-  routes.get('/', (c) => execute(c, () => service.status(), ComputerStatusSchema));
   routes.post('/', (c) => execute(c, () => service.create(), ComputerStatusSchema));
   // Running is a state of the computer: put it there to start, take it away to stop.
   routes.put('/running', (c) => execute(c, () => service.start(), ComputerStatusSchema));
   routes.delete('/running', (c) => execute(c, () => service.stop(), ComputerStatusSchema));
   routes.post('/sign-in-window', (c) => execute(c, () => service.signIn(), ComputerStatusSchema));
   routes.post('/sessions', (c) => execute(c, () => service.session(), ComputerSessionSchema));
-  routes.get('/frame', (c) => execute(c, () => service.frame(owner(c)), ComputerFrameSchema));
   routes.post('/control', (c) =>
     execute(c, () => service.acquire(owner(c)), ComputerControlLeaseSchema)
   );
@@ -175,17 +146,47 @@ function unavailableComputerService(): ComputerRoutesService {
   };
 }
 
-/** Mount the current startup service, or an explicit route-test service. */
+/**
+ * Mount the current startup service, or an explicit route-test service, and hand the same one to
+ * the computer's capability doors (`setComputerReadPort`), which answer the `/api` 404 where
+ * these routes are not mounted.
+ */
 export function mountComputerRoutes(
   app: Hono<ApiEnv>,
   injected?: ComputerRoutesService,
   mesh?: Pick<MeshCore, 'registerByPath'>
 ): void {
   if (mesh) configureComputerMesh(mesh);
-  const service = injected ?? getComputerService();
-  if (service) app.route('/api/computers', createComputerRoutes(service));
   // The test server never registers the computer runtime, so without the stub
   // the route census could not see these routes (DOR-4978).
-  else if (computerSetupFailed() || env.DORKOS_TEST_RUNTIME)
-    app.route('/api/computers', createComputerRoutes(unavailableComputerService()));
+  const service =
+    injected ??
+    getComputerService() ??
+    (computerSetupFailed() || env.DORKOS_TEST_RUNTIME ? unavailableComputerService() : undefined);
+  setComputerReadPort(
+    service && {
+      status: () => service.status(),
+      frame: (owner) => service.frame(owner),
+      refusalOf: (error) => (error instanceof ComputerRefusal ? error.code : undefined),
+    }
+  );
+  if (service) app.route('/api/computers', createComputerRoutes(service));
+}
+
+/**
+ * The doors' ports with the `computers` precheck added (DOR-4978): the bare `/api` 404 while no
+ * agent computer is mounted on this server, as a path under `/api/computers` answered unmounted.
+ *
+ * @param ports - The ports the doors run, if any.
+ * @returns The ports the mount and `/invoke` run.
+ */
+export function withComputerPrecheck(ports: CapabilityDoorPorts): CapabilityDoorPorts {
+  const unmounted = () => problemBody('not_found', { detail: API_NOT_FOUND_DETAIL });
+  return {
+    ...ports,
+    prechecks: {
+      ...ports.prechecks,
+      computers: () => (computerReadPort() ? undefined : unmounted()),
+    },
+  };
 }

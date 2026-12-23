@@ -24,6 +24,7 @@ import type {
   PersonBarCopy,
 } from './capability-caller-bars.js';
 import type { HttpExperiment } from './capability-experiments.js';
+import type { HttpRequestFact } from './capability-request-facts.js';
 
 /**
  * The ordered permission tiers a capability can declare, widest-blast-radius
@@ -210,6 +211,7 @@ export type PersonOnlyAgentHint = (typeof PERSON_ONLY_AGENT_HINTS)[number];
 
 export * from './capability-caller-bars.js';
 export * from './capability-experiments.js';
+export * from './capability-request-facts.js';
 
 /**
  * A check the mount runs before anything else on a path, before any bar
@@ -226,9 +228,16 @@ export * from './capability-experiments.js';
  *   path under `/api/relay` answered with its routes unmounted.
  * - `relay-connections`: the same 404 while Relay or its chat-connection
  *   manager is not running, as the connection routes answered unmounted.
+ * - `computers`: the same 404 while this server holds no agent computer, as
+ *   a path under `/api/computers` answered with its routes unmounted.
  */
 export type HttpPrecheck =
-  'connector-store' | 'hosted-spaces' | 'hub-account-link' | 'relay' | 'relay-connections';
+  | 'connector-store'
+  | 'hosted-spaces'
+  | 'hub-account-link'
+  | 'relay'
+  | 'relay-connections'
+  | 'computers';
 
 /**
  * The HTTP projection of a capability: a route the server serves (the generic
@@ -317,6 +326,11 @@ export interface HttpSurface {
   frontDoorSubject?: FrontDoorSubject;
   /** A check that answers first, before any bar. See {@link HttpPrecheck}. */
   precheck?: HttpPrecheck;
+  /**
+   * Facts the mount reads from the real request and hands the handler as `context.request`,
+   * after the caller bar and before the input; only behind a caller bar. See {@link HttpRequestFact}.
+   */
+  requestFacts?: readonly HttpRequestFact[];
   /**
    * Every answer on this path, refusals included, carries `Cache-Control: no-store`: for an
    * answer about a person's own devices or sign-ins, which no browser or proxy should keep.

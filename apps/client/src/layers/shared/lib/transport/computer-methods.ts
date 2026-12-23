@@ -13,7 +13,8 @@ export function createComputerMethods(baseUrl: string, clientId: () => string): 
   // Every computer call names this window in its own `X-Client-Id` header.
   const own = () => ({ headers: { 'X-Client-Id': clientId() } });
   return {
-    getComputer: async () => ComputerStatusSchema.parse(await api.call('computers.get', own())),
+    getComputer: async () =>
+      ComputerStatusSchema.parse(await api.call('computers.get_status', own())),
     createComputer: async () =>
       ComputerStatusSchema.parse(await api.call('computers.create', own())),
     startComputer: async () => ComputerStatusSchema.parse(await api.call('computers.start', own())),
@@ -31,6 +32,6 @@ export function createComputerMethods(baseUrl: string, clientId: () => string): 
       await api.call('computers.createInput', { ...own(), body: input });
     },
     getComputerFrame: async () =>
-      ComputerFrameSchema.parse(await api.call('computers.getFrame', own())),
+      ComputerFrameSchema.parse(await api.call('computers.get_frame', own())),
   };
 }

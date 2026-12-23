@@ -25,8 +25,13 @@
  * @module services/core/capabilities/openapi-projection
  */
 import type { OpenAPIRegistry, RouteConfig } from '@asteasolutions/zod-to-openapi';
-import type { z } from 'zod';
-import type { HttpSurface, HttpSuccessStatus } from '@dorkos/shared/capabilities';
+import { z } from 'zod';
+import {
+  CLIENT_ID_PATTERN,
+  CLIENT_ID_REQUIRED,
+  type HttpSurface,
+  type HttpSuccessStatus,
+} from '@dorkos/shared/capabilities';
 import type { CapabilityDefinition } from './capability-definition.js';
 import {
   capabilityStandardResponses,
@@ -99,6 +104,28 @@ function projectRequest(
   const body = queryFields.length > 0 ? rest.omit(inQuery) : rest;
   request.body = { content: { 'application/json': { schema: body } } };
   return request;
+}
+
+/** The header a surface that declares the `clientId` request fact requires (DOR-4978 gap E). */
+const CLIENT_ID_HEADERS = z.object({
+  'X-Client-Id': z
+    .string()
+    .regex(CLIENT_ID_PATTERN)
+    .describe(`The app window's id. Without it: \`400 invalid_request\`, "${CLIENT_ID_REQUIRED}"`),
+});
+
+/**
+ * The projected request with the headers the surface's declared request facts are read from.
+ *
+ * @param http - The capability's HTTP surface.
+ * @param request - The request {@link projectRequest} built, if any.
+ */
+function withRequestFactHeaders(
+  http: HttpSurface,
+  request: RouteConfig['request']
+): RouteConfig['request'] {
+  if (!http.requestFacts?.includes('clientId')) return request;
+  return { ...request, headers: CLIENT_ID_HEADERS };
 }
 
 /**
@@ -196,7 +223,7 @@ export function registerCapabilitiesInOpenApi(
       http.path,
       http.params
     );
-    const request = projectRequest(http, params, rest);
+    const request = withRequestFactHeaders(http, projectRequest(http, params, rest));
 
     registryDoc.registerPath({
       method: http.method,

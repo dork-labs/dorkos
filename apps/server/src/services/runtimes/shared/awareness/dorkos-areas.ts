@@ -382,6 +382,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'program.',
       // DorkBot's first-run welcome (DOR-4978) rides here too: the account owner only.
       'onboarding.',
+      // The agent computer's reads (`computers.*`, DOR-4978) ride here too: the account owner only.
+      'computers.',
       // Where usage data goes (`telemetry.*`, DOR-5000) rides here with no words of its own:
       // each door is person-only, so no agent can call one.
       'telemetry.',

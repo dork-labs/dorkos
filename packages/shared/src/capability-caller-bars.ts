@@ -135,6 +135,7 @@ export type AccountDecisionOwnerOnly = (typeof ACCOUNT_DECISION_OWNER_ONLY)[numb
 export const ACCOUNT_OWNER_SENTENCES = [
   'Only the owner can set up DorkOS.',
   'This page is private. Open it in your browser.',
+  'Only the owner can use this computer.',
 ] as const;
 
 /** One of {@link ACCOUNT_OWNER_SENTENCES}. */

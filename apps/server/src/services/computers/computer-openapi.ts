@@ -4,7 +4,6 @@ import { z } from 'zod';
 import {
   ComputerStatusSchema,
   ComputerSessionSchema,
-  ComputerFrameSchema,
   ComputerControlLeaseSchema,
   ComputerInputSchema,
 } from '@dorkos/shared/computer-schemas';
@@ -23,10 +22,13 @@ const response = (schema: z.ZodType, description: string) => ({
   content: { 'application/json': { schema } },
 });
 
-/** Register only the ten routes mounted by the admitted computer surface. */
+/**
+ * Register only the eight hand routes mounted by the admitted computer surface. Its two reads,
+ * the state and the screen, are documented from their capabilities (DOR-4978).
+ */
 export function registerComputerOpenApi(registry: OpenAPIRegistry): void {
   const operations: {
-    method: 'get' | 'post' | 'put' | 'delete';
+    method: 'post' | 'put' | 'delete';
     path: string;
     summary: string;
     schema: z.ZodType;
@@ -34,7 +36,6 @@ export function registerComputerOpenApi(registry: OpenAPIRegistry): void {
     /** Pinned by hand where the path was renamed, so the generated client keeps its name. */
     operationId?: string;
   }[] = [
-    { method: 'get', path: '', summary: 'Read computer state', schema: ComputerStatusSchema },
     { method: 'post', path: '', summary: 'Create the computer', schema: ComputerStatusSchema },
     {
       method: 'put',
@@ -62,12 +63,6 @@ export function registerComputerOpenApi(registry: OpenAPIRegistry): void {
       path: '/sessions',
       summary: 'Create a computer-bound chat',
       schema: ComputerSessionSchema,
-    },
-    {
-      method: 'get',
-      path: '/frame',
-      summary: 'Read the actual desktop frame',
-      schema: ComputerFrameSchema,
     },
     {
       method: 'post',

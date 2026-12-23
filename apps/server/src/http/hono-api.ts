@@ -67,7 +67,11 @@ import {
 import { createCommunityConnectionsRoutes } from '../routes/community-connections.js';
 import configRoutes from '../routes/config.js';
 import { createConfigBackupsRoutes } from '../routes/config-backups.js';
-import { mountComputerRoutes, type ComputerRoutesService } from '../routes/computers.js';
+import {
+  mountComputerRoutes,
+  withComputerPrecheck,
+  type ComputerRoutesService,
+} from '../routes/computers.js';
 import diffRoutes from '../routes/diff.js';
 import { createDiscoveryRoutes } from '../routes/discovery.js';
 import { createExtensionApiRoutes } from '../routes/extension-api.js';
@@ -371,7 +375,8 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   app.use('/api/runtime-control/starts/*', leasePathOnly);
   const capabilityRoutes = mountedCapabilities();
   const registry = () => deps.capabilities;
-  const ports = withRelayPrechecks(deps.capabilityPorts, deps); // the Relay-off 404 (DOR-4978)
+  // The Relay-off 404, and the 404 where no agent computer is mounted (DOR-4978).
+  const ports = withComputerPrecheck(withRelayPrechecks(deps.capabilityPorts, deps));
   app.route('/', createCapabilityHttpRoutes({ registry, capabilities: capabilityRoutes, ports }));
   app.route('/api/health', createHealthRoutes(deps));
   app.route('/api/your-browser', createYourBrowserRoutes());

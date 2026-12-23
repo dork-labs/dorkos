@@ -220,4 +220,10 @@ export interface CapabilityRequestFacts {
    * nobody named as the owner asks it (DOR-4972).
    */
   readonly personOnRestPath: boolean;
+  /**
+   * The app window's id (`X-Client-Id`), validated, only for a capability that declares the
+   * `clientId` request fact (`http.requestFacts`, DOR-4978). The mount refuses such a call
+   * without one before it runs, so a handler finds it absent only below the mount, and fails closed.
+   */
+  readonly clientId?: string;
 }
