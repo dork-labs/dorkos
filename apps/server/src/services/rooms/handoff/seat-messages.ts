@@ -28,7 +28,7 @@ import {
   seatMessageNotice,
   SEAT_MESSAGE_BATCH_MAX,
 } from './seat-message-prompt.js';
-import { joinSeatCarry } from './join-seat-carry.js';
+import { joinSeatCarry } from '@dorkos/shared/turn-start-carries';
 import { roomStartAnchor } from '../room-trigger/room-start-anchor.js';
 import { exchangeAllows, senderIsRoomMember } from './seat-message-guards.js';
 import type {
