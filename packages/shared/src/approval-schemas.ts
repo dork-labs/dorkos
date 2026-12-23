@@ -92,7 +92,9 @@ export const APPROVAL_SUBJECT_PLACE_MAX_LENGTH = 160;
  * arguments, which {@link ApprovalServiceActionSchema} carries instead. A published
  * page has no resolver: the page capabilities name it themselves
  * (`describeApprovalSubject`), by its title on DorkOS Publish. Neither has a
- * watch (`wake`): `wakes.cancel` names it itself, by the label it was saved with.
+ * watch (`wake`): `wakes.cancel` names it itself, by the label it was saved with. Nor has a
+ * chat a marked turn's message would land in (`chat`): `relay.notify_user` names the chat its
+ * own check found, and the approval is bound to it (spec `fewer-asks` §8.2.1).
  */
 export const APPROVAL_SUBJECT_KINDS = [
   'agent',
@@ -101,6 +103,7 @@ export const APPROVAL_SUBJECT_KINDS = [
   'agent_request',
   'page',
   'wake',
+  'chat',
 ] as const;
 
 /** What kind of thing an approval acts on. */

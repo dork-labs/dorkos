@@ -1,7 +1,6 @@
 /**
  * The Relay routes on the real `/api` chain, for a test that hands them its
- * own fakes: mounted at `/api/relay` with the signed webhook's raw-bytes body
- * rule, as `http/hono-api.ts` mounts them, with Relay's message and connection
+ * own fakes: mounted at `/api/relay`, as `http/hono-api.ts` mounts them, with Relay's message and connection
  * doors, and, with a chat-connection manager, the setup reads, connection removal
  * and the chat route writes the capability mount serves beside them (DOR-4978).
  */
@@ -13,7 +12,6 @@ import {
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { relaySetupReadDomain } from '../../services/relay/setup-reads/relay-setup-read-capabilities.js';
 import { createRelayRoutes, type RelayRouteDeps } from '../relay.js';
-import { relayWebhookBodyRule } from '../relay-webhooks.js';
 import {
   chatRouteChangedRecorder,
   chatRouteRemovedRecorder,
@@ -86,6 +84,6 @@ export function relayRoutesListener(
       // No room conversations unless the test names some.
       { path: '/api/relay', routes: createRelayRoutes({ isRoomSession: () => false, ...deps }) },
     ],
-    { ...options, bodyRules: [relayWebhookBodyRule] }
+    options
   );
 }

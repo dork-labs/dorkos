@@ -398,7 +398,7 @@ interface OperatorRowFacts {
  * why {@link resolveOperatorProfile} reports the rung instead:
  *
  * - False negative: the shown name has been through `sanitizeIdentity`, so a
- *   stored `'Dorian  C'` renders as `'Dorian C'` and compares unequal. An agent
+ *   stored `'Dalton  C'` renders as `'Dalton C'` and compares unequal. An agent
  *   could set the name AND suppress the note in one `config_patch` by including
  *   a double space or one zero-width character.
  * - False positive: an account name that happens to equal the agent-written

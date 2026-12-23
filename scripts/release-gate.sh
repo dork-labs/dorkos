@@ -34,7 +34,16 @@
 #      (dorkos-merge-tail[bot], head release-backmerge/vX.Y.Z in this repo):
 #        a. Security reviewed the merged head: a passing `security-verdict`
 #           status there (counted by ci/security/signoff.sh, the same rule as
-#           pr-gates), or Security's signed review marker for that head;
+#           pr-gates), or Security's signed review marker for that head; or,
+#           as pr-gates lets one merge with no sign-off (DOR-5122), the PR is
+#           the merge-tail app's auto-revert/<sha12> PR and main's
+#           scripts/ci/exact-revert-check.sh, read at the head this compared,
+#           proves it the exact revert of a merged PR's commit S, at the merged
+#           head and at the squash on main (revert_facts). S must be in P's
+#           history and either a merge in this range that passed (a) itself,
+#           by sha and PR, or in the previous release's history: a revert puts
+#           back code from before S, so S must be code a gate already read.
+#           A failed or odd answer from that check refuses, naming the PR;
 #        b. if any `security-conditions` status was ever posted, in any state,
 #           on the merged head or on the squash commit, the PR carries
 #           Security's signed CHECKED marker, namespace dorkos-security-checked:
@@ -110,14 +119,17 @@
 #   requiredWorkflows{<name>: {repo, ruleset}}, queueRuns[{id, suite, workflow_id}],
 #   security{previous, base, releaseOk{issue, comment, version, p},
 #   qaGo{issue, comment, version, p}, qaRuns[release-qa runs], tooMany, merges[{sha, pr,
-#   head, backmerge, verdict, review, reviewWhy, conditions, checked, checkedWhy}],
+#   head, backmerge, verdict, review, reviewWhy, conditions, checked, checkedWhy, revert}],
 #   tip, picks[{pick, source, trailer, ...a merge's fields for the source}]}}
 #   (tip and picks are null when no tip was given.)
 # `facts` builds it from read-only GitHub reads (GH overrides the binary; REPO
 # defaults to $GITHUB_REPOSITORY, then dork-labs/dorkos). A read that fails is
 # listed in `unreadable`, and `decide` refuses on it. It needs
 # ci/security/signoff.sh beside scripts/ (every checkout of this file takes it),
-# and ssh-keygen when a signed marker is found.
+# ssh-keygen when a signed marker is found, and git and a fetch from github.com
+# when an auto-revert PR has no sign-off (main's exact-revert-check.sh, read
+# through the contents API, so no checkout needs it; GH_TOKEN, as gh's, is the
+# job's read-only token).
 #
 # Exit codes: 0 a decision (or facts) was printed; 2 usage or unreadable input.
 # Fixtures: scripts/test-release-gate.sh.
@@ -236,7 +248,23 @@ decide() {
       .
     | ($m | map(select((.pr // 0) <= 0))) as $nopr
     | ($m | map(select((.pr // 0) > 0 and .gates != "pass"))) as $ungated
-    | ($m | map(select((.pr // 0) > 0 and .verdict != "pass" and .review != "pass"))) as $unreviewed
+    # An exact auto-revert needs no sign-off of its own (DOR-5122, as in
+    # pr-gates), only when what it reverts, S, is code this release trusts: in
+    # P history, and a merge in this range Security reviewed (by sha and PR) or
+    # in the previous release history. A revert of an unreviewed commit, or of
+    # a revert (no review of its own), is not a free pass.
+    | [($s.merges // [])[] | select((.pr // 0) > 0 and .backmerge != true and (.verdict == "pass" or .review == "pass"))
+        | {sha, pr}] as $reviewed
+    | def revert_ok: any(.revert | objects | .exact == true and (.of | sha) and .ancestor == true
+        and (.beforeBase == true or (.of as $o | .ofPr as $n | any($reviewed[]; .sha == $o and .pr == $n))); .);
+      def revert_note: map(select(.revert | objects | .exact == true))
+        | if length == 0 then "" else
+            "; " + (map("#\(.pr) is an exact revert of \(.revert.of[0:12]) (#\(.revert.ofPr)), "
+              + if .revert.ancestor != true then "which is not in P history"
+                else "which is neither a merge Security reviewed in this range nor in the previous release" end)
+              | join("; ")) end;
+      .
+    | ($m | map(select((.pr // 0) > 0 and .verdict != "pass" and .review != "pass" and (revert_ok | not)))) as $unreviewed
     | ($m | map(select((.pr // 0) > 0 and .conditions != false and .checked != "pass"))) as $unchecked
     | if ($f.version // "" | test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$") | not) then refuse("bad version")
       elif ($p | sha | not) then refuse("bad P sha")
@@ -290,7 +318,7 @@ decide() {
       elif ($ungated | length) > 0 then
         refuse("no passing pr-gates at the merged head of \($ungated | prs), so it may have merged outside the merge queue\(overrides($ungated))")
       elif ($unreviewed | length) > 0 then
-        refuse("Security has not reviewed \($unreviewed | prs) at the merged head (no passing security-verdict and no verified signed review)\(overrides($unreviewed))")
+        refuse("Security has not reviewed \($unreviewed | prs) at the merged head (no passing security-verdict and no verified signed review)\($unreviewed | revert_note)\(overrides($unreviewed))")
       elif ($unchecked | length) > 0 then
         refuse("the Security conditions on \($unchecked | prs) have no verified CHECKED marker for the merge on main\(overrides($unchecked))")
       # 5. QA GO for exactly this version and P, last of all.
@@ -324,6 +352,10 @@ decide() {
   jq -r 'select((.security.releaseOk | type) == "object") | .security.releaseOk
     | "release-gate: Security'"'"'s RELEASE-OK (issue #\(.issue), \(.comment)) stood in for the per-merge Security checks since the previous release (never for cherry-picks after P)"' \
     "$f" >&2 2>/dev/null || true
+  jq -r '[(.security.merges // [])[], (.security.picks // [])[] | objects
+      | select(.verdict != "pass" and .review != "pass" and (.revert | objects | .exact == true))][]
+    | "release-gate: #\(.pr) is an exact revert of \(.revert.of) (#\(.revert.ofPr)), proven by main'"'"'s scripts/ci/exact-revert-check.sh, so it needed no Security sign-off of its own (DOR-5122)"' \
+    "$f" >&2 2>/dev/null || true
 }
 
 # paged <path> <jq>: every page of a list whose pages give {total, items}, as one
@@ -340,11 +372,66 @@ paged() {
   return 1
 }
 
-# merge_facts <squash sha> <(#N) from its subject, or empty> <workdir> <any|main>:
-# prints one merge's rule-4 facts (a line of JSON) for the merged PR whose
-# squash on main is <squash sha>. A failed read is named through `mark`, exit 1.
+# revert_facts <pr> <merged head> <squash sha> <workdir> <main head> <P> <base>:
+# whether PR <pr>, the merge-tail app's auto-revert/<sha12> PR with no
+# sign-off, is an exact revert (DOR-5122), as one line of JSON. Main's
+# scripts/ci/exact-revert-check.sh at the head facts compared (never P's or a
+# branch's copy, as pr-gates runs main's) proves it at the merged head and at
+# the squash on main, or says it is not: {exact: false, why}. Only its exit 0
+# with the one line naming this head and squash counts: {exact: true, of: S,
+# ofPr: S's PR, ancestor: S is in P's history, beforeBase: S is in the
+# previous release's}. Anything else is a failed read, named through `mark`,
+# exit 1, so it refuses and names the PR.
+revert_facts() {
+  local pr=$1 head=$2 sha=$3 w=$4 hsha=$5 p=$6 base=$7 out rc of ofPr st anc=false before=false
+  local check=$w/exact-revert-check.sh
+  if [ ! -s "$check" ] && ! { "$GH" api --hostname github.com "repos/$REPO/contents/scripts/ci/exact-revert-check.sh?ref=$hsha" \
+    --jq '.content | gsub("\n"; "") | @base64d' >"$check" && [ -s "$check" ]; }; then
+    rm -f "$check"
+    mark "Security: #$pr exact-revert check"
+    return 1
+  fi
+  out=$(REPO="$REPO" GH="$GH" bash "$check" "$pr" "$head" "$sha" 2>"$w/exact-revert.err" </dev/null)
+  rc=$?
+  if [ "$rc" -eq 1 ]; then
+    jq -cn --arg why "${out#not-exact-revert: }" '{exact: false, why: $why}'
+    return 0
+  fi
+  if [ "$rc" -ne 0 ] ||
+    ! [[ "$out" =~ ^exact-revert\ ([0-9a-f]{40})\ pr=([1-9][0-9]{0,9})\ head=([0-9a-f]{40})\ merge=([0-9a-f]{40})$ ]] ||
+    [ "${BASH_REMATCH[3]}" != "$head" ] || [ "${BASH_REMATCH[4]}" != "$sha" ]; then
+    echo "release-gate: the exact-revert check of #$pr answered exit $rc: $(tail -n 1 "$w/exact-revert.err" | cut -c1-300)" >&2
+    mark "Security: #$pr exact-revert check"
+    return 1
+  fi
+  of=${BASH_REMATCH[1]} ofPr=${BASH_REMATCH[2]}
+  # A revert puts back the code from before S, so S must be code this release
+  # already trusts: in P's history, and either read in this range (decide
+  # checks its review) or in the previous release's history, which that
+  # release's gate read. Asked of GitHub, never inferred from the range list.
+  if ! st=$("$GH" api --hostname github.com "repos/$REPO/compare/$of...$p?per_page=1" --jq .status); then
+    mark "Security: #$pr exact-revert check"
+    return 1
+  fi
+  { [ "$st" = ahead ] || [ "$st" = identical ]; } && anc=true
+  if [ -n "$base" ]; then
+    if ! st=$("$GH" api --hostname github.com "repos/$REPO/compare/$of...$base?per_page=1" --jq .status); then
+      mark "Security: #$pr exact-revert check"
+      return 1
+    fi
+    { [ "$st" = ahead ] || [ "$st" = identical ]; } && before=true
+  fi
+  jq -cn --arg of "$of" --argjson ofPr "$ofPr" --argjson anc "$anc" --argjson before "$before" \
+    '{exact: true, of: $of, ofPr: $ofPr, ancestor: $anc, beforeBase: $before}'
+}
+
+# merge_facts <squash sha> <(#N) from its subject, or empty> <workdir> <any|main>
+# <main head> <P> <previous release's commit, or empty>: prints one merge's
+# rule-4 facts (a line of JSON) for the merged PR whose squash on main is
+# <squash sha>. A failed read is named through `mark`, exit 1.
 merge_facts() {
-  local sha=$1 n=$2 w=$3 into=$4 raw mpr mhead verdict conditions review reviewWhy checked checkedWhy gates
+  local sha=$1 n=$2 w=$3 into=$4 hsha=$5 p=$6 base=$7 raw mpr mhead verdict conditions review reviewWhy checked checkedWhy gates
+  local revert=null
   # The merged PR whose squash this is; by its subject's (#N) only when GitHub
   # names no PR with this merge commit. A pick's source must be a squash into
   # main itself (base main, no subject fallback).
@@ -415,11 +502,22 @@ merge_facts() {
       case $? in 0) checked='"pass"' ;; 1) checked='"none"' ;; *) mark "Security: #$mpr comments"; return 1 ;; esac
     fi
   fi
+  # No sign-off, and the merge-tail app's auto-revert branch in this repository:
+  # is it an exact revert (as pr-gates lets one merge with no sign-off)? A
+  # title, a label or a trailer is never asked; any other PR is not.
+  if [ "$verdict" != pass ] && [ "$review" != pass ] &&
+    jq -e --arg app "$MERGE_TAIL_APP" --arg repo "$REPO" \
+      '.author == $app and .authorType == "Bot" and .headRepo == $repo and (.ref // "" | test("^auto-revert/[0-9a-f]{12}$"))' \
+      <<<"$raw" >/dev/null 2>&1; then
+    # Not in a subshell: `mark` must reach facts' list.
+    revert_facts "$mpr" "$mhead" "$sha" "$w" "$hsha" "$p" "$base" >"$w/revert.json" || return 1
+    revert=$(cat "$w/revert.json")
+  fi
   jq -c -n --arg sha "$sha" --argjson pr "$mpr" --arg head "$mhead" --arg verdict "$verdict" \
     --arg review "$review" --arg reviewWhy "$reviewWhy" --argjson conditions "$conditions" \
-    --argjson checked "$checked" --arg checkedWhy "$checkedWhy" --arg gates "$gates" \
+    --argjson checked "$checked" --arg checkedWhy "$checkedWhy" --arg gates "$gates" --argjson revert "$revert" \
     '{sha: $sha, pr: $pr, head: $head, backmerge: false, gates: $gates, verdict: $verdict, review: $review,
-      reviewWhy: $reviewWhy, conditions: $conditions, checked: $checked, checkedWhy: $checkedWhy}'
+      reviewWhy: $reviewWhy, conditions: $conditions, checked: $checked, checkedWhy: $checkedWhy, revert: $revert}'
 }
 
 # QA's GO (rule 5): a comment from the repository's OWNER, MEMBER or
@@ -666,7 +764,7 @@ security_facts() {
   : >"$list"
   while IFS= read -r line; do
     merge_facts "$(jq -r .sha <<<"$line")" "$(jq -r '.subject | capture("\\(#(?<n>[0-9]+)\\)$").n // ""' <<<"$line")" \
-      "$w" any >>"$list" || return
+      "$w" any "$hsha" "$p" "$base" >>"$list" || return
   done < <(jq -c '.[]' <<<"$merges")
   # Picks after P, each checked by its source on main.
   : >"$w/picks.jsonl"
@@ -677,7 +775,7 @@ security_facts() {
         printf '%s\n' "$line" >>"$w/picks.jsonl"
         continue
       fi
-      merge_facts "$src" '' "$w" main >"$w/pick.json" || return
+      merge_facts "$src" '' "$w" main "$hsha" "$p" "$base" >"$w/pick.json" || return
       jq -c --argjson pick "$line" '$pick + .' "$w/pick.json" >>"$w/picks.jsonl" || {
         mark 'Security: the release branch after P'
         return

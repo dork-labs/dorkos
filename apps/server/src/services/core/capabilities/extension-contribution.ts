@@ -49,7 +49,7 @@ export const EXTENSION_DOMAIN_PREFIX = EXTENSION_CAPABILITY_ID_PREFIX;
 
 /**
  * The permission area every extension tool sits in: one switch for all of
- * them, with per-tool overrides (DOR-2685, Decision for Dorian 2).
+ * them, with per-tool overrides (DOR-2685, Decision for the owner 2).
  */
 export const EXTENSION_TOOLS_AREA: PermissionAreaId = 'extensions';
 
@@ -67,7 +67,7 @@ export { EXTENSION_DISPLAY_NAME_MAX };
 
 /**
  * Whether an action is an extension's destructive tool, which asks a person on
- * every call (DOR-2685, Decision for Dorian 1): a stored Allowed never reaches
+ * every call (DOR-2685, Decision for the owner 1): a stored Allowed never reaches
  * it and its card never offers Always allow.
  *
  * A core destructive action may be set to Allowed on its own, because its tier

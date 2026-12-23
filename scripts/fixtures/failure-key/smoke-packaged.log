@@ -1,0 +1,25 @@
+2026-12-13T03:18:11.4259560Z ##[group]Run pnpm --filter @dorkos/desktop exec tsx scripts/smoke-packaged.ts
+2026-12-13T03:18:11.4261360Z [36;1mpnpm --filter @dorkos/desktop exec tsx scripts/smoke-packaged.ts[0m
+2026-12-13T03:18:11.4355120Z shell: /bin/bash -e {0}
+2026-12-13T03:18:11.4355430Z env:
+2026-12-13T03:18:11.4357350Z ##[endgroup]
+2026-12-13T03:18:12.2986250Z [1/7] Packaged app: /Users/runner/work/dorkos/dorkos/apps/desktop/release/mac-arm64/DorkOS.app
+2026-12-13T03:18:12.3135830Z       Bundle id: com.dorkos.desktop (matches appId)
+2026-12-13T03:18:12.4219670Z       Tray images: all 4 present in app.asar
+2026-12-13T03:18:12.4272340Z       Tunnel binary: node_modules/@ngrok/ngrok-darwin-arm64/ngrok.darwin-arm64.node unpacked from app.asar
+2026-12-13T03:18:12.4969560Z [2/7] Cleared extended attributes (Gatekeeper insurance).
+2026-12-13T03:18:12.5144970Z Downloading Electron binary...
+2026-12-13T03:18:25.4284880Z 
+2026-12-13T03:18:25.4300160Z [smoke-packaged] FAILED:
+2026-12-13T03:18:25.4303220Z 
+2026-12-13T03:18:25.4305810Z Error: Command failed: /Users/runner/work/dorkos/dorkos/node_modules/.pnpm/electron@42.11.16/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/T/dorkos-native-browser-62ofAp/overlays.cjs --use-mock-keychain --password-store=basic --user-data-dir=/var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/T/dorkos-native-browser-62ofAp/profile-overlays
+2026-12-13T03:18:25.4315820Z AssertionError [ERR_ASSERTION]: Dialog: no still where the page was
+2026-12-13T03:18:25.4316120Z 
+2026-12-13T03:18:25.4316240Z false !== true
+2026-12-13T03:18:25.4316420Z 
+2026-12-13T03:18:25.4317140Z     at main (/private/var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/T/dorkos-native-browser-62ofAp/overlays.cjs:27133:25) {
+2026-12-13T03:18:25.4317810Z   generatedMessage: false,
+2026-12-13T03:18:25.4318150Z   code: 'ERR_ASSERTION',
+2026-12-13T03:18:25.4318460Z   actual: false,
+2026-12-13T03:18:25.4318700Z   expected: true,
+2026-12-13T03:18:25.5218960Z ##[error]Process completed with exit code 1.

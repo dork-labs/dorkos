@@ -959,7 +959,7 @@ describe('the rooms capability domain', () => {
       // somebody: is there already a room with exactly these people in it? The
       // operator has no handle until a person sets one (DOR-979), so this is the
       // write path that ships, used the way the cockpit will use it.
-      authors.setHandle(human, 'dorian');
+      authors.setHandle(human, 'dalton');
       const dm = service.createRoom(
         { kind: 'dm', title: 'Ana', members: [], agentPaths: ['/agents/ana'] },
         viewer
@@ -967,33 +967,33 @@ describe('the rooms capability domain', () => {
 
       // Ana and the operator are both in the DM and both in #backend.
       expect(
-        (await findAs({ members: ['ana', 'dorian'] })).map((room) => room.roomId).sort()
+        (await findAs({ members: ['ana', 'dalton'] })).map((room) => room.roomId).sort()
       ).toEqual([channel.id, dm.id].sort());
       // ALL, not ANY: Bo is in the channel and not in the DM, so naming him
       // drops the DM rather than adding his rooms.
       expect(
-        (await findAs({ members: ['ana', 'dorian', 'bo'] })).map((room) => room.roomId)
+        (await findAs({ members: ['ana', 'dalton', 'bo'] })).map((room) => room.roomId)
       ).toEqual([channel.id]);
       // A handle nobody holds narrows to nothing rather than being ignored.
       expect(await findAs({ members: ['ana', 'nobody-here'] })).toEqual([]);
       // And the `@` a person would actually type, with their capitalisation, is
       // absorbed rather than turned into a miss.
-      expect(await findAs({ members: ['@Ana', '@Dorian'] })).toHaveLength(2);
+      expect(await findAs({ members: ['@Ana', '@Dalton'] })).toHaveLength(2);
     });
 
     it('narrows by name and members together, rather than by whichever came last', async () => {
-      authors.setHandle(human, 'dorian');
+      authors.setHandle(human, 'dalton');
       const dm = service.createRoom(
         { kind: 'dm', title: 'Ana', members: [], agentPaths: ['/agents/ana'] },
         viewer
       );
 
       expect(
-        (await findAs({ name: 'ana', members: ['ana', 'dorian'] })).map((room) => room.roomId)
+        (await findAs({ name: 'ana', members: ['ana', 'dalton'] })).map((room) => room.roomId)
       ).toEqual([dm.id]);
       // Each filter on its own matches the channel too, so the single answer
       // above is the two composing rather than one of them being dropped.
-      expect(await findAs({ members: ['ana', 'dorian'] })).toHaveLength(2);
+      expect(await findAs({ members: ['ana', 'dalton'] })).toHaveLength(2);
     });
 
     it('refuses a call that names no filter at all', async () => {
@@ -1403,12 +1403,12 @@ describe('the rooms MANAGEMENT verbs', () => {
       // address the person in these verbs even to be refused. Giving her one is
       // what a login-on install does, and it is the posture where the guard is
       // load-bearing rather than incidental.
-      authors.setHandle(human, 'dorian');
+      authors.setHandle(human, 'dalton');
       // One agent in the room, so the three-way rule would NOT refuse this — the
       // refusal has to come from who is asking.
       const result = (await call('rooms.remove_members', {
         roomId: channel.id,
-        members: ['@dorian'],
+        members: ['@dalton'],
       })) as { applied: string[]; refused: { code: string; message: string }[] };
 
       expect(result.applied).toEqual([]);
@@ -1850,7 +1850,7 @@ describe('what an armed agent can spend by making rooms', () => {
       logger: { debug() {}, info() {}, warn() {}, error() {} },
       roomDeps: { rooms: harness.service },
     });
-    harness.authors.setHandle(harness.human, 'dorian');
+    harness.authors.setHandle(harness.human, 'dalton');
     return {
       ...harness,
       /** Call a tool as Ana, the way an identified agent would. */
@@ -1912,7 +1912,7 @@ describe('what an armed agent can spend by making rooms', () => {
       const room = (await install.call('rooms.create', {
         kind: 'channel',
         title: 'Release work',
-        members: ['@dorian'],
+        members: ['@dalton'],
       })) as { roomId: string };
       opened = room.roomId;
       await install.call('rooms.add_members', {
@@ -1953,7 +1953,7 @@ describe('what an armed agent can spend by making rooms', () => {
     const room = (await install.call('rooms.create', {
       kind: 'channel',
       title: 'Release work',
-      members: ['@dorian'],
+      members: ['@dalton'],
     })) as { roomId: string };
     await install.call('rooms.add_members', {
       roomId: room.roomId,
@@ -1998,7 +1998,7 @@ describe('what an armed agent can spend by making rooms', () => {
       const room = (await install.call('rooms.create', {
         kind: 'channel',
         title,
-        members: ['@dorian'],
+        members: ['@dalton'],
       })) as { roomId: string };
       minted.push(room.roomId);
     }

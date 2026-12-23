@@ -46,6 +46,8 @@ export interface OpenRaise {
   key: string;
   /** What it said, in one line. */
   text: string;
+  /** The beat that raised it, whose mark it keeps (spec `fewer-asks` §8.2.1). */
+  beatId: string;
 }
 
 /** What a beat prompt is built from. */
@@ -70,7 +72,7 @@ export interface BeatPromptInput {
 
 /** What a report beat's prompt carries (§9.3). */
 export interface ReportMaterial {
-  /** Who reads it, by name ("Dorian", "Ana"). */
+  /** Who reads it, by name ("Dalton", "Ana"). */
   readerName: string;
   /** Its queued lines: raises saved for it, still-open raises, reports-to changes. */
   lines: readonly string[];

@@ -38,7 +38,7 @@ describe('the operator name diverges between a room and the roster', () => {
     registry = new AuthorRegistry(db);
   });
 
-  it('renders `Dorian` on the roster while a room still renders `You`', async () => {
+  it('renders `Dalton` on the roster while a room still renders `You`', async () => {
     const operatorAuthor = registry.bindOwner(OWNER_USER_ID);
 
     const { members } = await aggregateTeamRoster({
@@ -48,14 +48,14 @@ describe('the operator name diverges between a room and the roster', () => {
       listClaims: () => [],
       listRooms: () => [],
       sessionActivity: () => ({}),
-      account: () => ({ id: OWNER_USER_ID, name: 'Dorian', email: 'dorian@dorkos.ai' }),
+      account: () => ({ id: OWNER_USER_ID, name: 'Dalton', email: 'dalton@example.com' }),
       configDisplayName: () => null,
       configDisplayNameSource: () => null,
       defaultAgentName: () => null,
     });
 
     // The roster half: the real name, from the owner account.
-    expect(members.find((m) => m.isSelf)?.displayName).toBe('Dorian');
+    expect(members.find((m) => m.isSelf)?.displayName).toBe('Dalton');
 
     // The room half, unchanged: `toAuthorRef` is exactly what a room roster
     // puts on the wire, and the stored literal is still what it carries.
@@ -68,12 +68,12 @@ describe('resolveOperatorProfile', () => {
     expect(
       resolveOperatorProfile(
         {
-          account: () => ({ id: 'user-1', name: 'Dorian', email: null }),
+          account: () => ({ id: 'user-1', name: 'Dalton', email: null }),
           configDisplayName: () => 'Dork',
         },
         'You'
       ).displayName
-    ).toBe('Dorian');
+    ).toBe('Dalton');
   });
 
   it('falls back to the profile display name when there is no account', () => {
@@ -160,12 +160,12 @@ describe('resolveOperatorProfile', () => {
     expect(
       resolveOperatorProfile(
         {
-          account: () => ({ id: OWNER_USER_ID, name: 'Dorian', email: 'dorian@dorkos.ai' }),
+          account: () => ({ id: OWNER_USER_ID, name: 'Dalton', email: 'dalton@example.com' }),
           configDisplayName: () => null,
         },
         null
       ).email
-    ).toBe('dorian@dorkos.ai');
+    ).toBe('dalton@example.com');
     expect(
       resolveOperatorProfile({ account: () => null, configDisplayName: () => 'Dork' }, null).email
     ).toBeUndefined();
@@ -178,13 +178,13 @@ describe('resolveOperatorProfile', () => {
  * the "what should I call you?" prompt never got a turn (DOR-2964).
  */
 describe('an account name that is only its email is ignored', () => {
-  const EMAIL = 'dorian@dorkos.ai';
+  const EMAIL = 'dalton@example.com';
 
   it('treats name = email (any case, any padding) as no name', () => {
     expect(accountNameForDisplay(EMAIL, EMAIL)).toBeNull();
-    expect(accountNameForDisplay(' Dorian@DorkOS.ai ', EMAIL)).toBeNull();
+    expect(accountNameForDisplay(' Dalton@Example.com ', EMAIL)).toBeNull();
     expect(accountNameForDisplay('', EMAIL)).toBeNull();
-    expect(accountNameForDisplay('Dorian', EMAIL)).toBe('Dorian');
+    expect(accountNameForDisplay('Dalton', EMAIL)).toBe('Dalton');
     // Without the email to compare, a name is still a name.
     expect(accountNameForDisplay(EMAIL, undefined)).toBe(EMAIL);
   });
@@ -192,8 +192,8 @@ describe('an account name that is only its email is ignored', () => {
   it('falls through to the profile name, then to the fallback the identity prompt reads', () => {
     const account = () => ({ id: OWNER_USER_ID, name: EMAIL, email: EMAIL });
 
-    const named = resolveOperatorProfile({ account, configDisplayName: () => 'Dorian' }, null);
-    expect(named).toMatchObject({ displayName: 'Dorian', nameRung: 'profile', email: EMAIL });
+    const named = resolveOperatorProfile({ account, configDisplayName: () => 'Dalton' }, null);
+    expect(named).toMatchObject({ displayName: 'Dalton', nameRung: 'profile', email: EMAIL });
 
     const unnamed = resolveOperatorProfile({ account, configDisplayName: () => null }, null);
     expect(unnamed.nameRung).toBe('fallback');

@@ -53,14 +53,19 @@ export function storedEventReview(selectionsJson: string) {
   return StoredReviewSchema.parse(JSON.parse(selectionsJson));
 }
 
-/** Atomically select generations once for a server-owned review identity. */
+/**
+ * Atomically select generations once for a server-owned review identity.
+ * `routedTo` names the mini app the owner subscribed (§10.3), or `''`; it is
+ * part of the match key and of the request a repeated review must equal.
+ */
 export function prepareEventReview(
   store: ConnectorSubscriptionStore,
   owner: ConnectorOwnerAuthority,
   reviewId: string,
   scopes: ConnectorReceiveScope[],
   manageExistingTriggers: boolean,
-  now: string
+  now: string,
+  routedTo = ''
 ) {
   const normalized = z
     .array(ConnectorReceiveScopeSchema)
@@ -70,7 +75,13 @@ export function prepareEventReview(
   z.string().min(1).max(256).parse(reviewId);
   const ownerId = owner.kind === 'user' ? owner.userId : owner.installationId;
   const requestHash = createHash('sha256')
-    .update(stableStringify({ scopes: normalized, manageExistingTriggers }))
+    .update(
+      stableStringify({
+        scopes: normalized,
+        manageExistingTriggers,
+        ...(routedTo && { extensionId: routedTo }),
+      })
+    )
     .digest('hex');
   return store.db.transaction(() => {
     const existing = store.db.$client
@@ -88,8 +99,8 @@ export function prepareEventReview(
       // A subscription already delivering exactly this is used as it is, never
       // taken over; anything else is proposed at a new generation, keeping how
       // it was before so the review can be taken back cleanly.
-      const live = store.liveMatch(owner, scope);
-      const proposed = live ?? store.propose(owner, scope, now);
+      const live = store.liveMatch(owner, scope, routedTo);
+      const proposed = live ?? store.propose(owner, scope, now, routedTo);
       const selection = {
         subscriptionId: proposed.subscriptionId,
         scopeVersion: proposed.scopeVersion,

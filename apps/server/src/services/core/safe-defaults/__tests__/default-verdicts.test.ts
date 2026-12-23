@@ -175,7 +175,7 @@ describe('config default verdicts cover the whole schema', () => {
     // stands, which Security asked for once at the upgrade and
     // never again, so each carries a reason and a carryover rule like the two above.
     //
-    // Raised 22 -> 23 for `tasks.agentModeControl` (DOR-3703): Dorian's rule
+    // Raised 22 -> 23 for `tasks.agentModeControl` (DOR-3703): The owner's rule
     // that an agent may set its own schedule's mode up to its own level ships
     // ON, as a kill switch, with a reason and a carryover rule.
     //

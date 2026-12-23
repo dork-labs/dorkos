@@ -135,7 +135,8 @@ function coversHome(specifier: string, home: string): boolean {
   if (/(^|[\\/])\.\.([\\/]|$)/.test(tail)) return true;
   const fixed = glob === -1 ? path : path.slice(0, glob);
   // With a pattern after it, the last fixed segment is only part of a name.
-  const folder = canonicalFolder(glob === -1 ? fixed : fixed.replace(/[^\\/]*$/, ''));
+  const lastSeparator = Math.max(fixed.lastIndexOf('/'), fixed.lastIndexOf('\\'));
+  const folder = canonicalFolder(glob === -1 ? fixed : fixed.slice(0, lastSeparator + 1));
   return folder === '/' || root === folder || root.startsWith(`${folder}/`);
 }
 
@@ -149,7 +150,17 @@ function coversHome(specifier: string, home: string): boolean {
  */
 export function isInterpreter(program: string): boolean {
   const name = (program.split(/[\\/]/).pop() ?? '').toLowerCase();
-  return INTERPRETERS.has(name) || INTERPRETERS.has(name.replace(/[\d.]+$/, ''));
+  return INTERPRETERS.has(name) || INTERPRETERS.has(withoutVersionSuffix(name));
+}
+
+/**
+ * The name with its trailing digits and dots dropped (`python3.12` is
+ * `python`). A loop rather than a regex, so a long run of digits costs one pass.
+ */
+function withoutVersionSuffix(name: string): string {
+  let end = name.length;
+  while (end > 0 && /[\d.]/.test(name[end - 1]!)) end -= 1;
+  return name.slice(0, end);
 }
 
 /** Options for {@link isSpecificPermissionRule}. */

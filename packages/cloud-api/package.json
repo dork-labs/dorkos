@@ -1,6 +1,6 @@
 {
   "name": "@dork-labs/cloud-api",
-  "version": "0.159.0",
+  "version": "0.161.0",
   "description": "The public wire contract for DorkOS Cloud: Zod schemas for the /v1 surface, plus a thin fetch client.",
   "license": "MIT",
   "repository": {
@@ -52,7 +52,7 @@
     "@dorkos/eslint-config": "workspace:*",
     "@dorkos/typescript-config": "workspace:*",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.11",
+    "vitest": "^4.1.12",
     "zod": "^4.6.6"
   },
   "keywords": [

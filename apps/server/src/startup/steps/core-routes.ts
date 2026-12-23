@@ -25,6 +25,7 @@ import {
   waitForExtensions,
 } from '../../services/extensions/boot/extension-readiness.js';
 import { mountRelayRoutes } from './relay-routes.js';
+import { connectorEventMiniApps } from './capability-wiring/connector-event-mini-apps.js';
 import type { SessionOriginResolvers } from '../../services/session/index.js';
 import { getSessionStartedByStore } from '../../services/conversations/chat-origin/session-started-by-store.js';
 import { getSessionTouchStore } from '../../services/conversations/chat-origin/session-touch-store.js';
@@ -90,6 +91,7 @@ import type { ServerRefs } from '../server-refs.js';
 import { appScreenRunsIn } from '../../routes/app-screen-runs.js';
 import { personSessionRequired } from '../../services/core/auth/gate-policy.js';
 import { wireConnectorSpending } from '../../services/connectors/spending/spending-port.js';
+import { personActivityActor } from '../../services/record/activity/activity-actor.js';
 import { connectorStoreUnavailable } from '../../routes/connector-owner-boundary.js';
 import { wireSessionListSpaceView, wireSessionRelayStep } from '../space-views.js';
 
@@ -188,8 +190,9 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     resolveOwner: () => connectorOwner,
     loginEnabled: personSessionRequired,
   };
-  // The monthly spend limit on paid app actions (DOR-4204 PR 2): one meter for the routes, the gate and the broker.
-  const connectorSpending = wireConnectorSpending(db, activityService);
+  // The monthly spend limit on paid app actions (DOR-4204 PR 2): one meter for the spending
+  // capabilities, the gate and the broker, read through `connectorSpending()`.
+  wireConnectorSpending(db, activityService, personActivityActor());
   // The owner's access doors on the mount (DOR-4978) and the writes-back switch's hand route,
   // bound here so neither holds db.
   const switchStore = writesBackStore(db);
@@ -216,6 +219,7 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
       grants: connectorEventGrants,
       settings: connectorEventSettings,
       managed: managedEventConsent,
+      miniApps: connectorEventMiniApps(refs, dorkHome, db),
       ...connectorOwnerBoundary,
     },
     management: {
@@ -235,7 +239,6 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
       ...connectorOwnerBoundary,
     },
     holds: { holds: connectorHolds },
-    spending: { spending: connectorSpending, activity: activityService },
     accessChanges: { ...connectorOwnerBoundary, narrowing: connectorAccessNarrowing },
     // A person's per-app switch; never reachable by an agent (DOR-4794).
     writesBack: { ...connectorOwnerBoundary, store: switchStore, activity: activityService },

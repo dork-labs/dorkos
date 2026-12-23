@@ -1,0 +1,18 @@
+2026-12-16T20:50:20.3595445Z ##[group]Run docker build --build-arg "NPM_BEFORE=${NPM_BEFORE:?}" --target runtime -t dorkos-runtime .
+2026-12-16T20:50:20.3596022Z [36;1mdocker build --build-arg "NPM_BEFORE=${NPM_BEFORE:?}" --target runtime -t dorkos-runtime .[0m
+2026-12-16T20:50:20.3628849Z shell: /usr/bin/bash -e {0}
+2026-12-16T20:50:20.3629070Z env:
+2026-12-16T20:50:20.3629779Z ##[endgroup]
+2026-12-16T20:50:23.4267047Z #3 DONE 0.0s
+2026-12-16T20:50:23.5261945Z 
+2026-12-16T20:50:23.5262726Z #2 [internal] load metadata for docker.io/library/node:24-slim
+2026-12-16T20:50:23.5264016Z #2 ERROR: failed to authorize: failed to fetch oauth token: unexpected status from POST request to https://auth.docker.io/token: 429 Too Many Requests: too many failed login attempts for username or IP address
+2026-12-16T20:50:23.5645709Z ------
+2026-12-16T20:50:23.5646107Z  > [internal] load metadata for docker.io/library/node:24-slim:
+2026-12-16T20:50:23.5646532Z ------
+2026-12-16T20:50:23.5665941Z Dockerfile:48
+2026-12-16T20:50:23.5666209Z --------------------
+2026-12-16T20:50:23.5666589Z   46 |     # global. npm mode never even reads the build context.
+2026-12-16T20:50:23.5666902Z   47 |     ARG INSTALL_MODE=tarball
+2026-12-16T20:50:23.5667181Z   48 | >>> FROM node:${NODE_VERSION}-slim AS base
+2026-12-16T20:50:23.5729629Z ##[error]Process completed with exit code 1.

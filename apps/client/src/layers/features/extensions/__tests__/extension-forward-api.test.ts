@@ -55,7 +55,7 @@ const CONSENT = {
   consent: {
     id: 'p1',
     agent: { id: 'pm', name: 'DorkOS PM', handle: 'dorkos-pm' },
-    appName: 'Dorian Desk',
+    appName: 'Dalton Desk',
   },
 };
 
@@ -76,7 +76,7 @@ describe('api.forward', () => {
   it('posts the typed text and the item to this mini app’s own route, with the window’s id', async () => {
     const fetchMock = answer(201, { id: 'f1', agent: { id: 'a', name: 'PM' }, sentAt: 'now' });
     vi.stubGlobal('fetch', fetchMock);
-    const forward = createExtensionForwardApi('dorian-desk');
+    const forward = createExtensionForwardApi('dalton-desk');
 
     const receipt = await forward.send({
       text: 'Yes',
@@ -87,7 +87,7 @@ describe('api.forward', () => {
     });
 
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('/api/extensions/dorian-desk/forward');
+    expect(url).toBe('/api/extensions/dalton-desk/forward');
     expect(init.method).toBe('POST');
     expect(init.headers['X-Client-Id']).toMatch(/^web-/);
     expect(init.headers['Content-Type']).toBe('application/json');
@@ -98,8 +98,8 @@ describe('api.forward', () => {
   it('reads the agent’s replies to one forward', async () => {
     const fetchMock = answer(200, { replies: [{ id: 'r1', markdown: 'Done' }] });
     vi.stubGlobal('fetch', fetchMock);
-    const replies = await createExtensionForwardApi('dorian-desk').replies('f 1');
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/extensions/dorian-desk/forward/f%201/replies');
+    const replies = await createExtensionForwardApi('dalton-desk').replies('f 1');
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/extensions/dalton-desk/forward/f%201/replies');
     expect(replies).toEqual([{ id: 'r1', markdown: 'Done' }]);
   });
 
@@ -108,7 +108,7 @@ describe('api.forward', () => {
       'fetch',
       answer(409, problem('no_agent', 409, 'Pick an agent for this mini app first.'))
     );
-    const err = await createExtensionForwardApi('dorian-desk')
+    const err = await createExtensionForwardApi('dalton-desk')
       .send({ text: 'hi', itemId: 'i' })
       .catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ForwardError);
@@ -118,7 +118,7 @@ describe('api.forward', () => {
 
   it('reads a list code back as the SDK’s word', async () => {
     vi.stubGlobal('fetch', answer(400, problem('invalid_request', 400, 'Send { text, itemId }.')));
-    const err = await createExtensionForwardApi('dorian-desk')
+    const err = await createExtensionForwardApi('dalton-desk')
       .send({ text: 'hi', itemId: 'i' })
       .catch((e: unknown) => e);
     expect((err as ForwardError).code).toBe('invalid_input');
@@ -129,7 +129,7 @@ describe('api.forward', () => {
     vi.stubGlobal('fetch', fetchMock);
     answerPrompt(true);
 
-    const receipt = await createExtensionForwardApi('dorian-desk').send({
+    const receipt = await createExtensionForwardApi('dalton-desk').send({
       text: 'Yes',
       itemId: 'item-7',
       agentId: 'pm',
@@ -137,7 +137,7 @@ describe('api.forward', () => {
 
     expect(receipt.id).toBe('f1');
     const [url, init] = fetchMock.mock.calls[1];
-    expect(url).toBe('/api/extensions/dorian-desk/forward/pending/p1/allow');
+    expect(url).toBe('/api/extensions/dalton-desk/forward/pending/p1/allow');
     // Nothing the page says reaches the Allow: the server sends what it kept.
     expect(init.body).toBe('{}');
   });
@@ -147,20 +147,20 @@ describe('api.forward', () => {
     vi.stubGlobal('fetch', fetchMock);
     answerPrompt(false);
 
-    const err = await createExtensionForwardApi('dorian-desk')
+    const err = await createExtensionForwardApi('dalton-desk')
       .send({ text: 'Yes', itemId: 'item-7', agentId: 'pm' })
       .catch((e: unknown) => e);
 
     expect((err as ForwardError).code).toBe('no_agent');
     expect(fetchMock.mock.calls[1]).toMatchObject([
-      '/api/extensions/dorian-desk/forward/pending/p1',
+      '/api/extensions/dalton-desk/forward/pending/p1',
       { method: 'DELETE' },
     ]);
   });
 
   it('reads the allowed agents', async () => {
     vi.stubGlobal('fetch', answer(200, { agents: [{ id: 'pm', name: 'DorkOS PM' }], missing: [] }));
-    expect(await createExtensionForwardApi('dorian-desk').agents()).toEqual([
+    expect(await createExtensionForwardApi('dalton-desk').agents()).toEqual([
       { id: 'pm', name: 'DorkOS PM' },
     ]);
   });
@@ -168,9 +168,9 @@ describe('api.forward', () => {
   it('treats a comment the app stored as the person’s as theirs only with a DorkOS stamp', async () => {
     vi.stubGlobal('fetch', answer(200, { stamps: {} }));
     // What a mini app might keep in its own data.json.
-    const stored = { forwardId: 'from-data-json', author: 'dorian', text: 'pay it' };
+    const stored = { forwardId: 'from-data-json', author: 'dalton', text: 'pay it' };
 
-    const stamps = await createExtensionForwardApi('dorian-desk').stamps([stored.forwardId]);
+    const stamps = await createExtensionForwardApi('dalton-desk').stamps([stored.forwardId]);
 
     // No stamp: it must not be drawn as the person's, whatever `author` says.
     expect(stamps[stored.forwardId]).toBeUndefined();
@@ -179,9 +179,9 @@ describe('api.forward', () => {
   it('reads stamps from this mini app’s own route, with the window’s id', async () => {
     const fetchMock = answer(200, { stamps: { f1: { id: 'f1' } } });
     vi.stubGlobal('fetch', fetchMock);
-    await createExtensionForwardApi('dorian-desk').stamps(['f1', 'f2']);
+    await createExtensionForwardApi('dalton-desk').stamps(['f1', 'f2']);
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('/api/extensions/dorian-desk/forward/stamps?ids=f1%2Cf2');
+    expect(url).toBe('/api/extensions/dalton-desk/forward/stamps?ids=f1%2Cf2');
     expect(init.headers['X-Client-Id']).toMatch(/^web-/);
   });
 });

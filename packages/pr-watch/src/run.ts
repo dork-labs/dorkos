@@ -15,6 +15,7 @@ import {
   parsePrRef,
   pollWatch,
   prLabel,
+  readTimes,
   startWatch,
   type GitHubReader,
   type PrRef,
@@ -205,7 +206,7 @@ export async function run(argv: string[], deps: RunDeps): Promise<number> {
 
   for (;;) {
     if (!options.once) {
-      const wait = state.nextReadAt - deps.now();
+      const wait = readTimes(state).scheduled - deps.now();
       if (wait > 0) await deps.sleep(wait);
     }
     const result = await pollWatch(reader, state, deps.now(), 'pr-watch');

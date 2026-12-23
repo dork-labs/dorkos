@@ -62,6 +62,7 @@ import { notificationReadDomain } from '../../notifications/reads/notification-r
 import { pushDoorDomain } from '../../notifications/doors/push-door-capabilities.js';
 import { continueOptionsDomain } from '../../core/runtime-doors/continue-options-capability.js';
 import { clientErrorDomain } from '../../telemetry/reporters/client-error-capability.js';
+import { feedbackHistoryDomain } from '../../telemetry/reporters/feedback-history-capability.js';
 import { workbenchPortCheckDomain } from '../runtime-doors/port-check-capability.js';
 import { terminalCloseDomain } from '../runtime-doors/terminal-close-capability.js';
 import { profileDoorDomain } from '../../identity/doors/profile-capabilities.js';
@@ -95,10 +96,8 @@ import {
 } from '../operator/agent-tools/account-agent-capabilities.js';
 import { runtimesUsageBreakdownDomain } from '../operator/agent-tools/usage-breakdown-capability.js';
 import { runtimesMaxAgentChatsDomain } from '../operator/agent-chats/max-agent-chats-capability.js';
-import {
-  CAPABILITY_SERVICES,
-  type CapabilityService,
-} from '../capabilities/declarations/requires.js';
+import { CAPABILITY_SERVICES } from '../capabilities/declarations/requires.js';
+import { runningServicesOf } from './running-services.js';
 import { createSessionReadsDomain } from '../../session/reads/session-read-capabilities.js';
 import { auditTrail } from '../../record/audit/audit-trail.js';
 import { runtimeRegistry } from '../runtime-registry.js';
@@ -109,7 +108,7 @@ import { teamDomain } from '../../identity/team-capabilities.js';
 import { CLOUD_FOLDER_READS, createCloudReadDomain } from '../cloud/cloud-read-capabilities.js';
 import { createCloudAccountDomain } from '../cloud/cloud-account-capabilities.js';
 import { onboardingDomain } from '../onboarding/welcome-capability.js';
-import { spendingReadDomain } from '../../connectors/spending/spending-read-capability.js';
+import { spendingDomain } from '../../connectors/spending/spending-read-capability.js';
 import { getCloudLinkManager } from '../auth/cloud-link.js';
 import { connectionAccessDomain } from '../../connectors/owner-access/owner-access-capabilities.js';
 import { providerKeyDomain } from '../../connectors/provider-keys/provider-key-capabilities.js';
@@ -361,7 +360,7 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.connectionOwnerDeps) domains.push(...CONNECTION_OWNER_DOOR_DOMAINS);
   // The owner's access doors and the provider statuses, on `/api/connectors` (DOR-4978).
   // The spend limit read sits behind the account-decision bar the connector doors wire.
-  if (deps.connectionAccessDeps) domains.push(connectionAccessDomain, spendingReadDomain);
+  if (deps.connectionAccessDeps) domains.push(connectionAccessDomain, spendingDomain);
   if (deps.providerKeyDeps) domains.push(providerKeyDomain);
   // The person's extension doors, on `/api/extensions` behind the person bar, and the
   // mini app lists beside them, which any caller reads (DOR-4978).
@@ -501,6 +500,8 @@ export function composeDorkOsCapabilityRegistry(
   // agent, each where its hand route answered (DOR-4978); the template list reads the data
   // directory the template routes write.
   if (deps.clientErrorDeps) domains.push(clientErrorDomain);
+  // This install's own feedback reports, where the feedback routes were mounted: every server.
+  if (deps.feedbackHistoryDeps) domains.push(feedbackHistoryDomain);
   if (deps.portCheckDeps) domains.push(workbenchPortCheckDomain);
   if (deps.terminalCloseDeps) domains.push(terminalCloseDomain);
   if (deps.defaultAgentDeps) domains.push(defaultAgentDomain);
@@ -643,7 +644,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     cloudReadDomain,
     cloudAccountDomain,
     onboardingDomain,
-    spendingReadDomain,
+    spendingDomain,
     connectionAccessDomain,
     providerKeyDomain,
     directoryDomain,
@@ -658,6 +659,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     homeSkillDomain,
     shapeListDomain,
     clientErrorDomain,
+    feedbackHistoryDomain,
     workbenchPortCheckDomain,
     terminalCloseDomain,
   ];
@@ -681,6 +683,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     pushDoorDeps: {} as CapabilityDeps['pushDoorDeps'],
     continueOptionsDeps: {} as CapabilityDeps['continueOptionsDeps'],
     clientErrorDeps: {} as CapabilityDeps['clientErrorDeps'],
+    feedbackHistoryDeps: {} as CapabilityDeps['feedbackHistoryDeps'],
     portCheckDeps: {} as CapabilityDeps['portCheckDeps'],
     terminalCloseDeps: {} as CapabilityDeps['terminalCloseDeps'],
     profileDoorDeps: {} as CapabilityDeps['profileDoorDeps'],
@@ -717,21 +720,4 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
   // Every service runs for the documentation projection, so the docs list every capability.
   deps.runningServices = () => new Set(CAPABILITY_SERVICES);
   return composeRegistry(domains, deps);
-}
-
-/**
- * Which services run, read from the tool deps boot built (C9b): Relay while
- * its core was handed in (boot hands it in only once Relay has started), and
- * the chat-connection manager while one was, to the tools or the HTTP routes.
- * Absent counts as not running.
- *
- * @param deps - The registry's deps.
- */
-function runningServicesOf(deps: CapabilityDeps): ReadonlySet<CapabilityService> {
-  const toolDeps = deps.operatorDeps;
-  const running = new Set<CapabilityService>();
-  if (toolDeps?.relayCore) running.add('relay');
-  // The HTTP routes' manager counts too (DOR-4978): it runs wherever they were mounted.
-  if (toolDeps?.adapterManager || deps.relaySetupReadDeps) running.add('chat-connections');
-  return running;
 }

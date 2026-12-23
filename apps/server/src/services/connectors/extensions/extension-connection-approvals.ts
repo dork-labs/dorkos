@@ -7,7 +7,9 @@
  * - **Grants follow the approval** (P4-2): an approval writes one `extension`
  *   grant per declared read operation, and revoking it revokes them in the
  *   same transaction, unless another live approval of the same extension
- *   still covers that account.
+ *   still covers that account. The mini app's routed event subscriptions on
+ *   that account end with them (`approval_lapsed`, one-wake §10.3); a new
+ *   approval restores none of them.
  * - **Read only** (M5): a declared operation whose current revision isn't
  *   `read` is never granted. The database refuses it too.
  *
@@ -32,6 +34,7 @@ import {
 } from '@dorkos/db';
 import { ExtensionConnectionError } from '@dorkos/extension-api/server';
 import type { LiveExtensionInstall } from './live-extension-install.js';
+import { ConnectorEventAppRoutes } from '../events/app-routes.js';
 
 /** What one approval granted, and what it couldn't. */
 export interface ExtensionApprovalResult {
@@ -174,7 +177,10 @@ export class ExtensionConnectionApprovalStore {
           eq(extensionConnectionApprovals.installRealPath, install.realPath),
           eq(extensionConnectionApprovals.service, service)
         )!,
-        at
+        at,
+        // Re-approving the same files on the same account keeps its routes.
+        (old) =>
+          old.connectionId === connection.id && old.approvedFilesDigest === install.liveFilesDigest
       );
       const granted: string[] = [];
       const notRead: string[] = [];
@@ -361,14 +367,17 @@ export class ExtensionConnectionApprovalStore {
   }
 
   /**
-   * Revoke matching live approvals, then the extension's grants on each
-   * account no other live approval of it still covers.
+   * Revoke matching live approvals, then the extension's grants and routed
+   * event subscriptions on each account no other live approval of it still
+   * covers. `keepRoutes` names a replaced approval whose routes stay.
    */
   private revokeWhere(
     tx: DbTransaction,
     extensionId: string,
     extra: ReturnType<typeof and> | undefined,
-    at: string
+    at: string,
+    keepRoutes: (old: { connectionId: string; approvedFilesDigest: string }) => boolean = () =>
+      false
   ): number {
     const match = and(
       eq(extensionConnectionApprovals.extensionId, extensionId),
@@ -379,6 +388,7 @@ export class ExtensionConnectionApprovalStore {
       .select({
         id: extensionConnectionApprovals.id,
         connectionId: extensionConnectionApprovals.connectionId,
+        approvedFilesDigest: extensionConnectionApprovals.approvedFilesDigest,
       })
       .from(extensionConnectionApprovals)
       .where(match)
@@ -406,6 +416,10 @@ export class ExtensionConnectionApprovalStore {
         )
         .get();
       if (stillCovered) continue;
+      // Same transaction, same connection. An approval never covers a managed
+      // account (`approve` refuses one), so nothing here needs the hosted side.
+      if (!rows.some((row) => row.connectionId === connectionId && keepRoutes(row)))
+        new ConnectorEventAppRoutes(this.db).endForLapsedApproval(extensionId, connectionId, at);
       tx.update(connectionOperationGrants)
         .set({ revokedAt: at })
         .where(

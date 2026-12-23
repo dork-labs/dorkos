@@ -7,7 +7,7 @@ name: browser-test
 # checks the appropriate jobs on each event, so a failed, cancelled or skipped
 # smoke job cannot be a green PR or queue-entry check.
 #
-# THE FULL SUITE LEFT THE QUEUE (DOR-5130, Dorian Nov 24). It cost 55k
+# THE FULL SUITE LEFT THE QUEUE (DOR-5130, the owner Nov 24). It cost 55k
 # runner-minutes a week, set the queue build's length (26 min p50), and a
 # browser break on main ejected every innocent PR behind it. It now runs on
 # main after merge; the daily release ships only a commit whose run is green,
@@ -137,7 +137,7 @@ name: browser-test
 on:
   pull_request:
   merge_group:
-  # THE ROLLING FULL RUN (DOR-5130, Dorian Nov 24). The full browser suite left
+  # THE ROLLING FULL RUN (DOR-5130, the owner Nov 24). The full browser suite left
   # the merge queue (the queue runs the smoke shards) and runs here instead,
   # after every merge to main. The concurrency group below keys a push on the
   # ref, so one run is in flight and only the newest main waits behind it: a

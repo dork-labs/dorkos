@@ -36,7 +36,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * The DorkOS origin story: Dorian's personal arc from LifeOS to DorkOS. The closing
+ * The DorkOS origin story: the founder's personal arc from LifeOS to DorkOS. The closing
  * vision cards frame its value as the three differentiators (mini apps, built for
  * founders, ownership).
  *

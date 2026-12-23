@@ -348,6 +348,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The crash-report intake and the port check (DOR-4978): `ok`, or a yes or no about a port.
   'errors.report': 'local',
   'workbench.check_port': 'local',
+  // This install's own feedback reports (DOR-4978): the person's own words and a status each.
+  // Local only while `POST /api/feedback` refuses agent callers; if it ever takes words from a
+  // room guest or a bridged sender, this becomes `outside`.
+  'feedback.list_mine': 'local',
   // Closing a terminal (DOR-4978): it answers nothing.
   'terminal.close': 'local',
   // A canvas document's receipt, routes, waiting work and save evidence (DOR-5595): ids, statuses
@@ -482,6 +486,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The Outside text stops a person set, and whether an agent is one the owner made.
   'permissions.view_outside_text': 'local',
   'permissions.view_agent_outside_text': 'local',
+  // The owner's trusted sources: places a person named. A person's read only, never an agent's.
+  'permissions.view_trusted_sources': 'local',
   'heartbeat.end_beat': 'local',
   'heartbeat.status': 'local',
   'heartbeat.wakers_off': 'local',
@@ -545,6 +551,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'workspaces.read_ports': 'local',
   // The default agent (DOR-4978): the name the caller sent.
   'config.set_default_agent': 'local',
+  'config.list_backups': 'local',
   ping: 'local',
   get_server_info: 'local',
   get_session_count: 'local',

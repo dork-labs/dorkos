@@ -20,7 +20,7 @@ name: release-window
 # npm wait that held them is gone, because the ship gate re-proves the tagged
 # commit and later merges change nothing that ships).
 #
-# It lands advisory. Dorian adds `release-window` to the ruleset's required
+# It lands advisory. The owner adds `release-window` to the ruleset's required
 # checks (ci/required-checks.json) once it has reported on PRs and queue
 # entries. Nothing re-runs a check when a freeze lifts, so
 # release-window-refresh.yml does that.

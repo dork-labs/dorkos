@@ -83,6 +83,7 @@ import type { GatedAction } from '../tier-enforcement.js';
  * @param identity - The agent asking, when it identified itself.
  * @param subject - The named target, when the caller could resolve one.
  * @param serviceAction - The connected-app action in words, when this is one.
+ * @param sessionId - The calling chat, for an action whose card names what that chat found.
  * @returns The card summary.
  */
 export function describeGatedAttempt(
@@ -90,7 +91,8 @@ export function describeGatedAttempt(
   input: unknown,
   identity?: AgentIdentity,
   subject?: ApprovalSubject,
-  serviceAction?: ApprovalServiceAction
+  serviceAction?: ApprovalServiceAction,
+  sessionId?: string
 ): string {
   const who = identity
     ? `${JSON.stringify(renderRequesterLabel(identity.displayName || identity.agentPath))} `
@@ -111,7 +113,7 @@ export function describeGatedAttempt(
   const { fields, subjectField } = subjectDisplayFields(action, input, subject !== undefined);
   const clause = joinSummaryFields(
     summaryFieldsNamingSubject(
-      action.approvalView ? action.approvalView(input) : input,
+      action.approvalView ? action.approvalView(input, sessionId) : input,
       fields,
       subject,
       subjectField

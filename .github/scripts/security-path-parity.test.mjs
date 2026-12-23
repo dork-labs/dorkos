@@ -51,7 +51,7 @@ const swiftList = () =>
     readFileSync(resolve(root, 'tools/security-approve/Policy.swift'), 'utf8')
   )?.[1];
 
-test('the approval helper shows Dorian the same gate pattern', () => {
+test('the approval helper shows the owner the same gate pattern', () => {
   const copy = swiftList();
   assert.ok(copy, 'tools/security-approve/Policy.swift has no gatePathEntries block');
   assert.equal(joinPathEntries(copy), reference, 'Policy.swift gatePathEntries differs');

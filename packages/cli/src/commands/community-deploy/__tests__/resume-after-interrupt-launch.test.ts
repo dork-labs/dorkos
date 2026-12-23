@@ -107,7 +107,7 @@ async function harness() {
       '--fly-region',
       'ord',
       '--neon-org',
-      'org-dorian',
+      'org-dalton',
       '--neon-region',
       'aws-us-east-2',
       '--app-name',

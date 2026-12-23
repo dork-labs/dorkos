@@ -82,6 +82,7 @@ export class ConnectorEventAccessQueryService {
         JOIN connections c ON c.id = s.connection_id JOIN connector_provider_instances p ON p.id = c.provider_instance_id
         JOIN connector_event_definitions d ON d.id = s.definition_id JOIN connector_event_bindings b ON b.id = s.binding_id
         WHERE p.owner_kind = ? AND p.owner_id = ? AND s.agent_id = ? AND s.revoked_at IS NULL AND s.enabled = 1
+          AND s.routed_extension_id = ''
           AND d.current = 1 AND d.provider_instance_id = p.id AND d.toolkit = c.toolkit
           AND b.provider_instance_id = p.id AND b.definition_id = d.id AND b.external_account_ref = c.external_account_ref
           AND b.provider_generation = p.execution_config_generation AND s.id > ?

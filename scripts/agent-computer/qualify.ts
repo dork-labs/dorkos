@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile, copyFile, unlink, rmdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { runBounded } from '../../apps/server/src/services/computers/backend/subprocess.js';
 import { userInfo } from 'node:os';
 import { createServer } from 'node:net';
@@ -21,9 +22,19 @@ import {
 // This attended qualification performs no vendor login or model request.
 const workspace = resolve('.workspace');
 const marker = randomUUID();
-const lock = '/Users/doriancollier/Keep/dork-os/.workspace/shared-local-heavy-producer.lock';
+// The shared workspace folder beside the main checkout, found from git so a worktree finds it too.
+const gitCommonDir = execFileSync(
+  'git',
+  ['rev-parse', '--path-format=absolute', '--git-common-dir'],
+  {
+    encoding: 'utf8',
+    timeout: 2000,
+  }
+).trim();
+const sharedWorkspace = join(dirname(dirname(gitCommonDir)), '.workspace');
+const lock = join(sharedWorkspace, 'shared-local-heavy-producer.lock');
 const evidence = resolve('.temp', 'agent-computer-qualification', marker);
-const storageRoot = join('/Users/doriancollier/Keep/dork-os/.workspace/c', marker.slice(0, 8));
+const storageRoot = join(sharedWorkspace, 'c', marker.slice(0, 8));
 const id = randomUUID();
 const identity = { id, instanceName: 'computer' };
 let generation = 1;

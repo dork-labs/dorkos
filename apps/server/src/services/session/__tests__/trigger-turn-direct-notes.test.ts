@@ -18,7 +18,7 @@ import { setDirectNotesSource } from '../context-assembler.js';
 const SESSION = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 
 const NOTES: DirectNotesData = {
-  withName: 'Dorian',
+  withName: 'Dalton',
   notes: [{ at: '2026-10-17T12:00:00.000Z', from: 'Ana', fromYou: true, text: 'need your OK' }],
   omitted: 0,
 };

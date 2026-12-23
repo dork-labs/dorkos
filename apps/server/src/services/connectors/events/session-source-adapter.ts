@@ -14,6 +14,7 @@ import { stableStringify } from '@dorkos/shared/capabilities';
 import { logger } from '../../../lib/logger.js';
 import type { ConnectorOwnerAuthority } from '../../core/connections-lease/index.js';
 import { readConnectorEventSessionOrigin } from './session-target.js';
+import { ConnectorEventAppRoutes } from './app-routes.js';
 import { keepChatSession, readChatSession, rekeyKeptChatSession } from './subscription-delivery.js';
 import type { ConnectorEventProtectionPort } from './ingress-service.js';
 import type { ManagedEventConsentAuthority } from './grant-port.js';
@@ -97,7 +98,11 @@ export class ConnectorEventSessionSourceAdapter implements PrivateSessionMessage
     private readonly target: ConnectorEventSessionTargetPort,
     private readonly bootEpoch: string,
     private readonly now = () => new Date().toISOString()
-  ) {}
+  ) {
+    this.appRoutes = new ConnectorEventAppRoutes(subscriptions.db);
+  }
+
+  private readonly appRoutes: ConnectorEventAppRoutes;
 
   /** Prepare local-only routing once per current worker claim, without revealing event content. */
   prepareTarget(ref: EventRef): Promise<EventRef> {
@@ -419,6 +424,7 @@ export class ConnectorEventSessionSourceAdapter implements PrivateSessionMessage
       scope.providerInstanceId !== row.providerInstanceId ||
       scope.destinationKind !== 'agent' ||
       scope.destinationId !== scope.agentId ||
+      this.appRoutes.routeOf(scope.subscriptionId).kind !== 'agent' ||
       (scope.mode === 'managed' &&
         !this.managed.ready(scope.subscriptionId, scope.subscriptionVersion))
     )
