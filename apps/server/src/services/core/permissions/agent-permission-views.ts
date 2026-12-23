@@ -21,7 +21,8 @@
  * `fewer-asks` §7.2). Only a person reads them (`http.audience: 'person'`), as on
  * `GET /api/mcp-servers`: an agent or a program holding a key is refused before the handler
  * runs, and there is no MCP tool. Like the add route beside it (`routes/permissions.ts`), it is
- * refused from the network. The config reads withhold the same list (`config-disclosure.ts`).
+ * refused from the network. The config reads withhold the same list (`config-disclosure.ts`). The
+ * MCP servers that can be trusted (`mcp-trust/trusted-mcp-candidates.ts`) are read behind the same bars.
  *
  * @module services/core/permissions/agent-permission-views
  */
@@ -53,6 +54,7 @@ import { listOwnerMade } from './owner-made-writes.js';
 import { PermissionError, type PermissionService } from './permission-service.js';
 import { readAgentOutsideText, readOutsideTextOverview } from './outside-text-writes.js';
 import { listTrustedSources } from './trusted-source-writes.js';
+import { viewMcpTrustCandidatesCapability } from './mcp-trust/trusted-mcp-candidates.js';
 
 /** What the running server teaches these reads to read from. */
 export interface AgentPermissionViews {
@@ -370,5 +372,6 @@ export const permissionViewsDomain: CapabilityDomain = {
     viewOutsideTextCapability,
     viewAgentOutsideTextCapability,
     viewTrustedSourcesCapability,
+    viewMcpTrustCandidatesCapability,
   ],
 };

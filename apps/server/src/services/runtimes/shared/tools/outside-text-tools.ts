@@ -39,6 +39,9 @@ import { commandReadsOutsideText, shellCommandOf } from './shell-outside-text.js
 /** What a call that marks read, named for the mark record (`outside-text-source.ts`). */
 export { outsideTextSourceOf } from './outside-text-source.js';
 
+/** A turn's MCP endpoints, which name an MCP read's endpoint (`mcp-endpoint-capture.ts`). */
+export { openMcpCaptureTurn, withMcpEndpoint } from '../mcp-endpoints/mcp-endpoint-capture.js';
+
 /** Claude Code's tools that bring in outside text: a page, a web search, an MCP server's resource. */
 const CLAUDE_CODE_OUTSIDE_TOOLS: ReadonlySet<string> = new Set([
   'WebFetch',

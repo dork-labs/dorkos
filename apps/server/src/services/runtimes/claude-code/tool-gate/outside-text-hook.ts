@@ -15,6 +15,7 @@
  */
 import type { HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
 import { markRunningTurnOutsider } from '../../../core/turn-power/turn-levels.js';
+import { withMcpEndpoint } from '../../shared/mcp-endpoints/mcp-endpoint-capture.js';
 import {
   CLAUDE_CODE_OUTSIDE_TEXT_MATCHER,
   toolReadsOutsideText,
@@ -58,8 +59,13 @@ export function outsideTextHookMatcher(
         }
         if (!reads) return {};
         try {
-          const source = outsideTextSourceOf('claude-code', hookInput.tool_name, input, place.cwd);
-          markRunningTurnOutsider(sessionId(), agentPath ?? undefined, source);
+          const id = sessionId();
+          const source = withMcpEndpoint(
+            'claude-code',
+            id,
+            outsideTextSourceOf('claude-code', hookInput.tool_name, input, place.cwd)
+          );
+          markRunningTurnOutsider(id, agentPath ?? undefined, source);
           return {};
         } catch {
           return {

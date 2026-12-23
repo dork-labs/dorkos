@@ -58,6 +58,9 @@ import { GlobalMcpStore } from '../../services/mesh/global-mcp/global-mcp-store.
 import { sayReservedNameServers } from '../../services/mesh/global-mcp/global-mcp-reserved-name-notice.js';
 import { GlobalMcpToolLedger } from '../../services/mesh/global-mcp/global-mcp-tools.js';
 import { setGlobalMcpServerLookup } from '../../services/runtimes/claude-code/tool-gate/global-server-always-allow.js';
+import { setMcpCandidateSources } from '../../services/core/permissions/mcp-trust/trusted-mcp-candidates.js';
+import { mcpEndpointOf } from '../../services/runtimes/shared/mcp-endpoints/mcp-endpoint.js';
+import { recentMcpEndpoints } from '../../services/runtimes/shared/mcp-endpoints/mcp-endpoint-capture.js';
 import { setManagedServerNames } from '../../services/runtimes/claude-code/tool-gate/managed-server-deny.js';
 import { credentialStore } from '../../services/core/credential-provider.js';
 
@@ -228,6 +231,24 @@ export async function wireMcpTasksAndSkills(refs: ServerRefs, built: WireMcpTask
       // The injection path merges `Authorization: Bearer <token>` into http/sse
       // entries iff this returns a live token — withholds otherwise (needs-auth).
       tokenProvider: refs.agentMcpOAuthService,
+    });
+    // The MCP servers a person can trust (spec `fewer-asks` §7.2): the configs DorkOS holds, as
+    // each agent gets them. Read when the Permissions page asks.
+    const injectedServers = refs.agentMcpServerService;
+    const agentList = refs.meshCore.agentRegistry;
+    setMcpCandidateSources({
+      endpointOf: mcpEndpointOf,
+      recent: recentMcpEndpoints,
+      globalServers: () =>
+        globalMcpServers.list().flatMap(({ name }) => {
+          const connection = globalMcpServers.connectionToCheck(name);
+          return connection ? [{ name, connection }] : [];
+        }),
+      agentServers: () =>
+        agentList.list().map((agent) => ({
+          cwd: agent.projectPath,
+          servers: injectedServers.injectableServersForCwd(agent.projectPath),
+        })),
     });
     // A managed server that refuses the token DorkOS injected flips its row back
     // to needs-auth and draws the sign-in card in the conversation the person hit
