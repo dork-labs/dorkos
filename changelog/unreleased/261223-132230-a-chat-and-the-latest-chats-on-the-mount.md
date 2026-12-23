@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(api): a chat and the latest chats across agents move onto the capability mount (DOR-4978)'
+  - 'refactor(api): the chat reads share one id check and one caller read (DOR-4978)'
 ---
 
 ### Changed

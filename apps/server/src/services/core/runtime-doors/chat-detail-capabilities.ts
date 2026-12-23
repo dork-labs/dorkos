@@ -119,18 +119,18 @@ const UUID = z.string().uuid();
 
 /**
  * The chat id, once it parses and the caller may read the chat: the hand
- * routes' id check, then the session read guard.
+ * routes' id check, then the session read guard. This domain's other chat reads use it too.
  *
  * @param raw - The id from the path.
  * @param context - Who calls.
- * @param work - See {@link ChatDetailControl}.
+ * @param work - The session read guard's rule (see {@link ChatDetailControl}).
  * @throws `CHAT_ID_INVALID` for an id that does not parse, and
  *   `SESSION_NOT_FOUND` for a chat this caller may not read.
  */
-function readableChatId(
+export function readableChatId(
   raw: string,
   context: CapabilityHandlerContext,
-  work: ChatDetailControl
+  work: Pick<ChatDetailControl, 'mayReadChat'>
 ): string {
   const parsed = UUID.safeParse(raw);
   if (!parsed.success) {

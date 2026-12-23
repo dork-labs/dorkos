@@ -63,7 +63,7 @@ import type { CapabilityHandlerContext } from '../capabilities/index.js';
 import type { CallerPrincipal } from '../../../lib/caller-principal.js';
 import { RUNTIME_READ_SENTENCES as SAYS } from './runtime-read-refusals.js';
 import { chatDetailCapabilities } from './chat-detail-capabilities.js';
-import { chatReadCapabilities } from './chat-read-capabilities.js';
+import { chatReadCapabilities, principalOf } from './chat-read-capabilities.js';
 
 /** What the window doors ask this computer: the hand routes' bodies. */
 export interface ChatWindowControl {
@@ -113,24 +113,6 @@ function controlOf(): ChatWindowControl {
     throw new CapabilityToolError({ code: 'TURNS_UNAVAILABLE', error: SAYS.turnsNotReady });
   }
   return control;
-}
-
-/**
- * Who asks, as `readCallerPrincipal` reads an HTTP request: anything that
- * presented an agent identity, resolved or not, is an agent; a per-user key a
- * program; anyone else the person.
- *
- * @param context - Who calls.
- */
-function principalOf(context: CapabilityHandlerContext): CallerPrincipal {
-  if (context.identity !== undefined || context.agentIdentityPresented === true) {
-    return { kind: 'agent' };
-  }
-  const caller = context.caller;
-  if (caller?.kind === 'program') {
-    return { kind: 'program', userId: caller.accountId, keyId: caller.keyId };
-  }
-  return { kind: 'operator' };
 }
 
 /** UUIDs, as `parseSessionId` (`lib/route-utils.ts`) accepts them for the hand routes. */

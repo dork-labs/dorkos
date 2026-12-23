@@ -49,7 +49,11 @@ import {
 import type { CapabilityHandlerContext } from '../capabilities/index.js';
 import type { CallerPrincipal } from '../../../lib/caller-principal.js';
 import { RUNTIME_READ_SENTENCES as SAYS } from './runtime-read-refusals.js';
-import { chatDetailRefusalError, type ChatDetailRefusal } from './chat-detail-capabilities.js';
+import {
+  chatDetailRefusalError,
+  readableChatId,
+  type ChatDetailRefusal,
+} from './chat-detail-capabilities.js';
 
 /**
  * Why the one-chat read did not answer with a chat: a chat detail refusal, or
@@ -125,11 +129,11 @@ function controlOf(): ChatReadControl {
 /**
  * Who asks, as `readCallerPrincipal` reads an HTTP request: anything that
  * presented an agent identity, resolved or not, is an agent; a per-user key a
- * program; anyone else the person.
+ * program; anyone else the person. The window doors read the caller the same way.
  *
  * @param context - Who calls.
  */
-function principalOf(context: CapabilityHandlerContext): CallerPrincipal {
+export function principalOf(context: CapabilityHandlerContext): CallerPrincipal {
   if (context.identity !== undefined || context.agentIdentityPresented === true) {
     return { kind: 'agent' };
   }
@@ -139,9 +143,6 @@ function principalOf(context: CapabilityHandlerContext): CallerPrincipal {
   }
   return { kind: 'operator' };
 }
-
-/** UUIDs, as `parseSessionId` (`lib/route-utils.ts`) accepts them for the hand routes. */
-const UUID = z.string().uuid();
 
 /** The 409 a chat still opening answers: the problem document, with its start. */
 const START_PENDING = ProblemSchema.extend({
@@ -197,18 +198,9 @@ export const chatReadCapabilities: readonly CapabilityDefinition[] = [
       },
     },
     invoke: async (_deps, input, context) => {
-      const parsed = UUID.safeParse(input.id);
-      if (!parsed.success) {
-        throw new CapabilityToolError({ code: 'CHAT_ID_INVALID', error: SAYS.invalidChatId });
-      }
       const work = controlOf();
-      if (!work.mayReadChat(context, parsed.data)) {
-        throw new CapabilityToolError({
-          code: 'SESSION_NOT_FOUND',
-          error: 'No chat with that id.',
-        });
-      }
-      const answer = await work.chat(parsed.data, input.cwd || undefined, principalOf(context));
+      const chatId = readableChatId(input.id, context, work);
+      const answer = await work.chat(chatId, input.cwd || undefined, principalOf(context));
       if (!('refused' in answer)) return answer;
       if (answer.refused === 'start-pending') {
         throw new CapabilityToolError({
