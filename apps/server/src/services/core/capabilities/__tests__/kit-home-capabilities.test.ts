@@ -52,7 +52,7 @@ describe('a home-only kit tool', () => {
 
   it('hands the sub-call door to the three seat tools that make inner calls, and no other', async () => {
     const doors: Record<string, boolean> = {};
-    const toolFor = (id: string) =>
+    const toolFor = (id: `${string}.${string}`) =>
       defineKitHomeTool({
         id,
         title: id,
@@ -74,7 +74,7 @@ describe('a home-only kit tool', () => {
       'ui.read_canvas_document',
       'ui.screenshot',
       'diff.review',
-    ];
+    ] as const;
     const deps = { logger: { debug() {}, info() {}, warn() {}, error() {} } } as CapabilityDeps;
     const context = {
       sessionId: 's-1',
