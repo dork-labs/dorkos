@@ -11,4 +11,5 @@ covers:
 
 ### Added
 
-- When an agent starts a new chat from a chat that read words from outside your team, DorkOS asks you once first. The card shows the whole first message and background, and where the starting chat's words came from. Allow it, and the new chat starts without the outside-text mark. Say no, or leave it, and the new chat starts marked, as before. A file the starting chat changed after it read those words still marks the new chat when the new chat reads it.
+- When an agent starts a new chat from a chat that read words from outside your team, DorkOS can ask you first. The card names the agent and shows everything the new chat is given, plus where the starting chat's words came from. Allow it, and the new chat starts without the limits those outside words set. Say no, or leave it, and the new chat starts with those limits, as before.
+- The new chat takes the limits back as soon as it reads a file the starting chat may have changed since it read those words. In a real project that is usually its first search or shell command, because DorkOS can't check every file there.
