@@ -30,7 +30,7 @@ import { randomBytes } from 'node:crypto';
 import { createOpencodeClient, type OpencodeClient } from '@opencode-ai/sdk';
 import type { CreditsRelay } from '../../core/cloud/credits-relay.js';
 import { CreditsUnavailableError } from '../../core/cloud/credits-protocols.js';
-import { configManager } from '../../core/config-manager.js';
+import { configReader } from '../../core/config-port.js';
 import { resolveOpenCodeProviderEnv } from '../../core/credential-env.js';
 import { logger, logError } from '../../../lib/logger.js';
 import {
@@ -539,7 +539,7 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
       );
     }
 
-    const { port } = configManager.get('runtimes').opencode;
+    const { port } = configReader().get('runtimes').opencode;
     const password = randomBytes(32).toString('hex');
     // What this boot runs on: the plan a waiting turn asked for, else the
     // person's recorded choice (ADR 261001-000811). On their own sign-in,

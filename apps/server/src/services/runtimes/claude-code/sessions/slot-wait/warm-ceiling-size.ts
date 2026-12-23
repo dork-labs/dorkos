@@ -18,7 +18,7 @@ import { totalmem } from 'node:os';
 import type { UserConfig } from '@dorkos/shared/config-schema';
 import { SESSIONS } from '../../../../../config/constants.js';
 import { logger } from '../../../../../lib/logger.js';
-import { configManager } from '../../../../core/config-manager.js';
+import { configReader } from '../../../../core/config-port.js';
 
 /** Minimal read surface of the config manager (injectable for tests). */
 type ConfigReader = { get<K extends keyof UserConfig>(key: K): UserConfig[K] };
@@ -81,7 +81,7 @@ function warnIfBelowChatCap(
  * @param memoryBytes - Total memory; this machine's by default
  */
 export function resolveMaxWarmSessions(
-  config: ConfigReader = configManager,
+  config: ConfigReader = configReader(),
   memoryBytes: number = totalmem()
 ): number {
   const auto = autoWarmCeiling(memoryBytes);

@@ -82,7 +82,7 @@ describe('the computer wall', { timeout: LINT_TIMEOUT_MS }, () => {
       "import { a } from './tasks/plan.js';",
       "import { b } from '../../session/turn-port/index.js';",
       "import { c } from '../../core/config-manager.js';",
-      "import { d } from '../../core/config/port.js';",
+      "import { d } from '../../core/config-port.js';",
       "import { e } from '../../../lib/dork-home.js';",
       "import { sessionMetadata } from '@dorkos/db';",
       "import { z } from 'zod';",

@@ -21,7 +21,7 @@ import type { UserProfile } from '@dorkos/shared/config-schema';
 import type { MemorySnapshot } from '@dorkos/shared/memory-provider';
 import { readConventionFile } from '@dorkos/shared/convention-files-io';
 import { readHomeManifest, type AgentHome } from '@dorkos/shared/agent-facts';
-import { configManager } from '../../../core/config-manager.js';
+import { configReader } from '../../../core/config-port.js';
 import { env } from '../../../../env.js';
 import { SERVER_VERSION } from '../../../../lib/version.js';
 import { currentDistribution } from '../../../../lib/distribution/index.js';
@@ -109,7 +109,7 @@ export const diskContextSource: AgentContextSource = {
   conventionFile: (home, name) => readConventionFile(home, name),
   memorySnapshot: (agentId, home) => runtimeFacts().memorySnapshot(agentId, home),
   notesLine: (agentId, home) => runtimeFacts().memoryNotesLine(agentId, home),
-  profile: () => configManager.getAll().profile,
+  profile: () => configReader().getAll().profile,
   envFacts: (cwd) => {
     const computer = computerName;
     return {

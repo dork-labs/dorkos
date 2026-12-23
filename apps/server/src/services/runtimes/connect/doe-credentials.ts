@@ -15,7 +15,7 @@ import {
   type UserConfig,
 } from '@dorkos/shared/config-schema';
 import { credentialStore, type CredentialStore } from '../../core/credential-provider.js';
-import { configManager } from '../../core/config-manager.js';
+import { configReadWriter } from '../../core/config-port.js';
 import { recordProducer } from '../../core/record-producer/record-producer.js';
 import { logger } from '../../../lib/logger.js';
 import type { ConfigReadWrite } from './persist-provider-credential.js';
@@ -97,7 +97,7 @@ export async function storeDoeCredential(
   const inference = DoeInferenceConfigSchema.parse(input);
   if (inference.source !== 'api-key') throw new ConnectError('Choose an API key source.', 400);
   const store = deps.store ?? credentialStore;
-  const config = deps.config ?? configManager;
+  const config = deps.config ?? configReadWriter();
   const { profileId } = deps;
   if (profileId !== undefined && !isDoeProfileId(profileId))
     throw new ConnectError('Choose another account name.', 400);

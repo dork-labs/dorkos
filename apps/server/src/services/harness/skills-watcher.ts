@@ -164,7 +164,7 @@ import {
 import { SKILL_FILENAME } from '@dorkos/skills/constants';
 import { validateBoundaryOrDorkHome } from '../../lib/boundary.js';
 import type { TurnBoundaryKind } from '../session/session-state-projector.js';
-import { configManager } from '../core/config-manager.js';
+import { configReader } from '../core/config-port.js';
 import { logger } from '../../lib/logger.js';
 import { storedPresetIsFull } from './hook-consent.js';
 import { provenDorkosInstallsIfFull } from './dorkos-installed.js';
@@ -576,7 +576,7 @@ function claudeCodeRestartNote(createdTheDirectory: boolean): {
  * @returns The handle, or `undefined` when `harness.autoSync` is off.
  */
 export function startSkillsWatcher(opts: SkillsWatcherOptions): SkillsWatcherHandle | undefined {
-  if (!configManager.get('harness').autoSync) {
+  if (!configReader().get('harness').autoSync) {
     logger.debug('[HarnessSync] Skills watcher not started (harness.autoSync=false)');
     return undefined;
   }
@@ -648,7 +648,7 @@ export function startSkillsWatcher(opts: SkillsWatcherOptions): SkillsWatcherHan
 
       // Re-read rather than trusting the value at startup: a person who turns
       // projection off mid-session has turned it off for this too.
-      if (!configManager.get('harness').autoSync) {
+      if (!configReader().get('harness').autoSync) {
         logger.debug('[HarnessSync] Skipping watched projection (harness.autoSync=false)', {
           root: absRoot,
           trigger,

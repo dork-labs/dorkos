@@ -30,7 +30,7 @@ import { sessionAgentFacts } from '../turn-port/agent-facts.js';
 import { reportChatCarried } from '../turn-port/chat-carried.js';
 import { callAdvisor, validateCarryOverSeed } from '../../core/usage/account-advisor.js';
 import { getAccountUsageStore } from '../../core/usage/current-usage-store.js';
-import { configManager } from '../../core/config-manager.js';
+import { configReader } from '../../core/config-port.js';
 import { assertAccountEligible, projectOfFolder } from '../../core/usage/account-eligibility.js';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { ceilingForAutomaticMove } from '../../core/turn-power/carry-on-ceiling.js';
@@ -330,7 +330,7 @@ export async function carryOverSession(request: CarryOverRequest): Promise<strin
   // account that may work in this folder's project. Callers check first; this
   // is the last word before anything is written.
   assertAccountEligible(
-    configManager,
+    configReader(),
     request.targetRuntime ?? SOURCE_RUNTIME,
     targetAccountId,
     await projectOfFolder(cwd)
