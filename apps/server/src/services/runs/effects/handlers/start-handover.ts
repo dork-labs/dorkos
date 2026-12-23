@@ -8,6 +8,7 @@ import {
   type EffectContext,
 } from '../worker.js';
 import type { StartTurnDeps } from './start-turn.js';
+import { remoteHandTo } from './start-remote.js';
 
 /** Hand over admitted words, using the original extension receipt when one was reserved. */
 export async function handTo(
@@ -21,6 +22,11 @@ export async function handTo(
     const owner = deps.runs.startOwner({ id: request.runId, origin: request.origin });
     if (owner === 'unowned')
       return { kind: 'wait', retryAt: ctx.now() + retryDelayMs(effect.attempts) };
+    if (!owner) {
+      // An agent placed on another computer runs there (W15); its errors never cancel it.
+      const remote = await remoteHandTo(deps, effect, ctx, request);
+      if (remote) return remote;
+    }
     const computer = deps.computer();
     if (!owner) {
       if (!computer) throw new Error('The computer face is not wired yet');

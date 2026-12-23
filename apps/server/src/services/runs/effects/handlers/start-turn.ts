@@ -68,6 +68,8 @@ import type { RoomHold } from '../../room-hold.js';
 import { handOverBuilt } from './start-built.js';
 import { handTo } from './start-handover.js';
 import { followMovedChat } from './follow-moved-chat.js';
+import type { RemoteStartDeps } from './start-remote.js';
+import type { RunSlots } from './start-slots.js';
 import { busyRetriesOf, type StartTurns } from '../start-turns.js';
 import {
   failuresOf,
@@ -77,25 +79,7 @@ import {
   type EffectHandler,
 } from '../worker.js';
 
-/**
- * The slots a `go` takes in the same synchronous step: the scheduler's cap, the
- * web chats' cap and, for a room trigger's run, the room's slot (T10b).
- */
-export interface RunSlots {
-  /**
-   * Take what this run holds while it is let go.
-   *
-   * @param run - The run.
-   * @param start - Its saved start, which names a room trigger's room and member.
-   */
-  claim(run: Pick<TurnRun, 'id' | 'origin'>, start?: Pick<StartPayload, 'roomTrigger'>): void;
-  /**
-   * Let it go: not taken, or the hand-over failed.
-   *
-   * @param runId - The run.
-   */
-  release(runId: string): void;
-}
+export type { RunSlots } from './start-slots.js';
 
 /** What the handler needs. */
 export interface StartTurnDeps {
@@ -104,6 +88,8 @@ export interface StartTurnDeps {
   port: SpaceTurnPort;
   /** The computer face; `undefined` until startup wired it (the attempt then retries). */
   computer: () => ComputerTurnPort | undefined;
+  /** Runs of agents placed on another computer go there (W15); none, every run stays here. */
+  remote?: RemoteStartDeps;
   /** Whether a queue row still holds its words. */
   queueRowExists: (queueMessageId: string) => boolean;
   /** Admission's sources. */
