@@ -13,8 +13,6 @@
  * @module services/runs/pause/pause-runs
  */
 import { logger } from '../../../lib/logger.js';
-import { getComputerTurnPort } from '../../session/turn-port/index.js';
-import { getRunRecord } from '../index.js';
 import type { RunStore } from '../run-store.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from '../run-stops.js';
 
@@ -78,16 +76,19 @@ export async function stopRunsForPause(
 }
 
 /**
- * A pause, told to this computer through its face, in the §4.4 order: over
- * the installed run record, or only the computer told when none is installed.
- * Never throws: a failure is logged and the space's own pause holds whatever
- * happened here.
+ * {@link stopRunsForPause} over the installed record, or only the computer
+ * told when no record is installed. Never throws: a failure is logged and
+ * the space's own pause holds whatever happened here.
  *
+ * @param store - The installed run store, if any.
+ * @param computer - This computer's face, if wired.
  * @param agentId - The paused agent.
  */
-export async function pauseOnComputer(agentId: string): Promise<PauseRunsResult> {
-  const store = getRunRecord()?.store;
-  const computer = getComputerTurnPort();
+export async function pauseRunsOf(
+  store: RunStore | undefined,
+  computer: PauseFace | undefined,
+  agentId: string
+): Promise<PauseRunsResult> {
   try {
     if (store) return await stopRunsForPause({ store, computer }, agentId);
     await computer?.pause?.(agentId, []);
@@ -98,14 +99,4 @@ export async function pauseOnComputer(agentId: string): Promise<PauseRunsResult>
     });
   }
   return { askedChats: new Set(), stoppedChats: new Set() };
-}
-
-/**
- * A lifted pause, told to this computer. `resume` answers nothing, so nothing
- * the computer says can clear a pause (Security condition 4).
- *
- * @param agentId - The agent whose pause was lifted.
- */
-export function resumeOnComputer(agentId: string): void {
-  getComputerTurnPort()?.resume?.(agentId);
 }

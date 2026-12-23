@@ -42,6 +42,7 @@ import { freezingAtEnd } from './turn-levels/run-turn-levels.js';
 import { afterEndStopWriter } from './turn-levels/after-end-stops.js';
 import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest, type TurnRun } from './run-store.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from './run-stops.js';
+import { pauseRunsOf, type PauseRunsResult } from './pause/pause-runs.js';
 import { EffectStore } from './effects/effect-store.js';
 import { TurnNotices } from './effects/turn-notices.js';
 import { effectHandlers, type EffectHandlerDeps } from './effects/handlers/index.js';
@@ -668,6 +669,23 @@ export function recordStopRequest(
     return undefined;
   }
 }
+
+/**
+ * A pause, told to this computer through its face, in the §4.4 order
+ * (`pause/pause-runs.ts`). Never throws.
+ *
+ * @param agentId - The paused agent.
+ */
+export const pauseOnComputer = (agentId: string): Promise<PauseRunsResult> =>
+  pauseRunsOf(installed?.store, getComputerTurnPort(), agentId);
+
+/**
+ * A lifted pause, told to this computer. `resume` answers nothing, so nothing
+ * the computer says can clear a pause (Security condition 4).
+ *
+ * @param agentId - The agent whose pause was lifted.
+ */
+export const resumeOnComputer = (agentId: string): void => getComputerTurnPort()?.resume?.(agentId);
 
 /**
  * Add a stop's receipt to the request {@link recordStopRequest} wrote.
