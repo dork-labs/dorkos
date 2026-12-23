@@ -10,19 +10,14 @@ import { CWD, harness, resultMessage, settled } from './session-turn-windows.fix
 // is ready, and the window it opened was closed by that crash. The crash's
 // `result` used to be held again and flushed into the next turn, so a turn
 // that ran perfectly reported the old crash and ended twice. A program that
-// cannot launch at all dies the same way, which the second case pins.
+// cannot launch at all ("native binary … failed to launch") throws from the
+// same stream, so it takes this path too.
 describe('a crash while a turn starts stays with that turn (DOR-4724)', () => {
-  it.each([
-    ['the process dies', 'the CLI went away'],
-    [
-      'the program fails to launch',
-      'Claude Code native binary at /fake/claude exists but failed to launch',
-    ],
-  ])('lets the next turn start clean after %s', async (_case, reason) => {
+  it('lets the next turn start clean, with no error and one end', async () => {
     const h = harness();
     const failing = h.windows.dispatch([{ content: 'dies at start', messageId: 'm1' }], CWD);
     await vi.waitFor(() => expect(h.queries).toHaveLength(1));
-    h.live().failStream(new Error(reason));
+    h.live().failStream(new Error('the CLI went away'));
     await expect(failing).rejects.toThrow();
 
     const next = h.windows.dispatch([{ content: 'still there?', messageId: 'm2' }], CWD);

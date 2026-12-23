@@ -1025,12 +1025,13 @@ export class SessionTurnWindows {
     try {
       await this.opts.pump.dispatch(batch);
     } catch (err) {
-      // No trace of a turn that never began. One whose process died starting was
-      // closed by `onCrash`: re-held, its crash replayed into the next turn (DOR-4724).
-      if (this.current === record) this.rehold(record.channel.takePending());
-      this.current = undefined;
+      // No trace of a turn that never began, and no waiter left parked on it. One whose process
+      // died starting was closed by `onCrash`: re-holding it would replay its crash (DOR-4724).
+      if (this.current === record) {
+        this.current = undefined;
+        this.rehold(record.channel.takePending());
+      }
       record.channel.end();
-      // A waiter must never be left parked on a window that no longer exists.
       record.markSettled();
       throw err;
     }
