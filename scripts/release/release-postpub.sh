@@ -85,11 +85,17 @@ clean_rows() {
   head -n 20 | cut -c1-300 | tr -d '`\r' | sed -e ':a' -e 's/<!--//g' -e 's/-->//g' -e 'ta'
 }
 
-# artifact_newest <name>: the newest unexpired artifact of that exact name as
-# "<created, epoch seconds> <id>", or empty.
+# artifact_newest <name>: the newest unexpired artifact of that exact name,
+# made by a run of this repository's own code, as "<created, epoch seconds> <id>",
+# or empty. A pull request from a fork runs its own workflows and stores their
+# artifacts here too, under any name it likes, so only a run whose head is this
+# repository counts.
 artifact_newest() {
   "$GH" api --hostname github.com "repos/$REPO/actions/artifacts?name=$1&per_page=100" \
-    --jq '[.artifacts[] | select(.expired == false)] | max_by(.created_at) | select(. != null)
+    --jq '[.artifacts[] | select(.expired == false
+        and (.workflow_run.repository_id | type) == "number"
+        and .workflow_run.head_repository_id == .workflow_run.repository_id)]
+      | max_by(.created_at) | select(. != null)
       | "\(.created_at | fromdateiso8601) \(.id)"'
 }
 
