@@ -24,7 +24,7 @@ import { initBoundary } from '../../lib/boundary.js';
 import { editBaselineStore } from '../../services/diff/index.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
-import { diffDomain } from '../../services/diff/diff-capabilities.js';
+import { diffDomain } from '../../services/core/self-description/dorkos-registry.js';
 
 const admission = new MainRequestAdmission();
 // Routed as the running server routes: the moved groups answer from Hono, and

@@ -1,6 +1,6 @@
 /** Durable report production and final delivery effects, distinct from public handoff admission. */
 import { logger, logError } from '../../../../lib/logger.js';
-import { chatReadOutsideWords } from '../../../core/turn-power/chat-outside-words.js';
+import { chatCarriesOutsideWords } from '../../../core/turn-power/chat-outside-words.js';
 import type { TurnMarks } from '../../../core/turn-power/turn-marks.js';
 import type {
   SavedReport,
@@ -91,7 +91,7 @@ export class DurableReportBack {
           marks,
           // Saved already cut: a runtime's error can be any length (DOR-3535).
           detail: detail === undefined ? undefined : cutReportDetail(detail),
-          outsideWords: chatReadOutsideWords(sessionId) || this.unsavedSources.has(sessionId),
+          outsideWords: chatCarriesOutsideWords(sessionId) || this.unsavedSources.has(sessionId),
           since: this.now(),
         },
         key

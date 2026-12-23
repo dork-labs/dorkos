@@ -17,6 +17,7 @@ import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { logger } from '../../lib/logger.js';
 import { wireGitGuardRoots } from '../agent-facts.js';
 import { aggregateSessionList } from '../../services/session/catalog/aggregate-session-list.js';
+import { markRunsShutdown } from '../../services/runs/index.js';
 import {
   createWorkspaceSubsystem,
   resolveWorkspaceRoot,
@@ -45,6 +46,16 @@ export function registerComputerFacts(): void {
  */
 export function onClaudeAccountChanged(): void {
   void applyClaudeAccountChange();
+}
+
+/**
+ * The computer's half of shutdown's messaging stop: every turn still running
+ * ends `shutdown` on its run while SQLite is open (spec `turns-survive-restarts`
+ * §4.4): DorkOS ended it, and says so. The space side runs it last
+ * (`space.ts` `stopAgentMessages`).
+ */
+export function stopRuns(): void {
+  markRunsShutdown();
 }
 
 /**

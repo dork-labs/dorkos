@@ -12,7 +12,7 @@ import { setChatStopper } from '../../../services/conversations/chat-messages/se
 import { setTurnUsageOutsideWordsCheck } from '../../../services/runs/turn-usage/turn-usage-capability.js';
 import {
   recordMarkRefused,
-  turnReadOutsideWords,
+  keptGateHolds,
 } from '../../../services/core/turn-power/outsider-turn.js';
 import { setDorkosToolTest } from '../../../services/session/turn-port/usage/run-usage.js';
 
@@ -25,7 +25,8 @@ export function wireTurnUsage(): void {
   );
   // The check is asked only where a yes refuses the read, so a yes is that refusal's row (§5.3).
   setTurnUsageOutsideWordsCheck((sessionId, agentPath) => {
-    const marked = turnReadOutsideWords(sessionId, agentPath);
+    // Spending: a gate the Outside text switch never lifts (D9).
+    const marked = keptGateHolds(sessionId, agentPath);
     if (marked) recordMarkRefused({ sessionId, agentPath }, 'runs.turn_usage', 'turn-usage');
     return marked;
   });

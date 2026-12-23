@@ -112,6 +112,38 @@ export const MESSAGEABLE_ORIGINS: ReadonlySet<string> = new Set([
 export { startWords, wordsWaitInComposer } from './turn-command-intent.js';
 
 /**
+ * The launch origins a watcher's wake may reach that a mini app's message may
+ * not (spec `one-wake-and-watchers` §4.6, Security's ruling of 2026-11-25,
+ * O14): a scheduled run's chat and an agent's direct chat (an agent-to-agent
+ * relay thread). Only for a watch that chat registered itself from a live
+ * tool call, which every watch is by construction (§7.1). A wake there runs
+ * unattended, so a held action waits for a person, and at no looser than the
+ * runtime's own default mode, so no mode approves anything by itself. A beat's
+ * chat (`heartbeat`) is not here: what reaches a beat waits for its next tick
+ * ({@link BEAT_KEPT_ORIGINS}).
+ */
+export const WAKE_ONLY_ORIGINS: ReadonlySet<string> = new Set(['schedule', 'agent-dm']);
+
+/**
+ * The launch origins a watcher's wake may reach: every one a mini app's
+ * message may ({@link MESSAGEABLE_ORIGINS}), and {@link WAKE_ONLY_ORIGINS}.
+ */
+export const WAKEABLE_ORIGINS: ReadonlySet<string> = new Set([
+  ...MESSAGEABLE_ORIGINS,
+  ...WAKE_ONLY_ORIGINS,
+]);
+
+/**
+ * The launch origins whose chat may hold a watch but is never woken by one
+ * (spec `one-wake-and-watchers` §10.4 gap 4, Security's ruling): a beat's chat
+ * (`heartbeat`). A mini app may register a watch from it, and each fire is
+ * kept for the agent's next beat tick instead of starting a turn. Not in
+ * {@link WAKEABLE_ORIGINS}, so the computer face still refuses a watcher's
+ * wake into it: a second guard if the space side's keeping ever misses.
+ */
+export const BEAT_KEPT_ORIGINS: ReadonlySet<string> = new Set(['heartbeat']);
+
+/**
  * Whether a person typed the words (here, or from the web through the
  * session relay): such a turn never counts toward the launch cap, and a
  * paused agent refuses it rather than holding it (spec §3.5).
@@ -194,7 +226,7 @@ const EpochMsSchema = z.number().int().nonnegative();
 // === Turn options ===
 
 /** A teammate whose words started the chain (`TeammateOrigin`). */
-const TeammateOriginSchema = z.strictObject({
+export const TeammateOriginSchema = z.strictObject({
   roomId: z.string().min(1),
   authorId: z.string().min(1),
 });
@@ -215,7 +247,7 @@ const TurnPermissionBoundSchema = z.union([
 ]);
 
 /** The loosest level a turn may run at (`TurnPermissionCeiling`). */
-const TurnPermissionCeilingSchema = z.union([
+export const TurnPermissionCeilingSchema = z.union([
   TurnPermissionBoundSchema,
   z.array(TurnPermissionBoundSchema).readonly(),
 ]);

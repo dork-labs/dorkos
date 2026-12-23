@@ -46,7 +46,7 @@
  * @module services/session/turn-port/computer-turn-port
  */
 import type { MeshCore } from '@dorkos/mesh';
-import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
+import type { AgentRuntime, TurnPermissionBound } from '@dorkos/shared/agent-runtime';
 import {
   isRelayOrigin,
   personsOwnStart,
@@ -95,7 +95,12 @@ import { stopRunTurn } from './run-events.js';
 import type { AnswerRuntime } from '../../../lib/computer/answer-at-runtime.js';
 import { answerRunTurnWith } from './intents/answer-run-turn.js';
 import { stopChatBackground } from './stop-background-work.js';
-import { launchReadsOf, watcherWakeRefusal, type LaunchRegistry } from './launch-reads.js';
+import {
+  launchReadsOf,
+  wakeOnlyBounds,
+  watcherWakeRefusal,
+  type LaunchRegistry,
+} from './launch-reads.js';
 import type { ComputerTurnPort, HandOverResult } from './computer-face.js';
 import { turnPortClientId } from './client-id.js';
 import { launchRoomTurn, type RoomLaunchDeps } from './room-launch.js';
@@ -274,6 +279,9 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       return { answer: { refused: 'runtime_mismatch' } };
     const unreachable = watcherWakeRefusal(request, deps.registry);
     if (unreachable) return { answer: { refused: unreachable } };
+    // A wake into a scheduled run's chat or an agent's direct chat (one-wake §4.6, O14).
+    const wakeBounds = wakeOnlyBounds(request, deps.registry);
+    const ceiling = boundsBoth(request.permissionCeiling, wakeBounds?.permissionCeiling);
     let agentPath: string | undefined;
     if (request.agentId !== undefined) {
       agentPath = deps.meshCore()?.getProjectPath(request.agentId);
@@ -335,10 +343,11 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       // A composer's words into a busy chat add no turn beside the running one.
       countsTowardLaunchCap:
         !personsOwnStart(request) && request.origin.kind !== 'room' && !(composer && chatBusy),
-      ...(request.unattended ? { unattended: true } : {}),
+      ...(request.unattended || wakeBounds ? { unattended: true } : {}),
       ...(request.continuationHold ? { continuationHold: true as const } : {}),
       // The space side's rule over the origin it sent: the computer adds, never sources (§6.4).
-      ...turnTrustOf(request),
+      // A wake's own bounds tighten the ceiling, never loosen it (one-wake §4.6).
+      ...turnTrustOf(request, ceiling),
       turnOptions: {
         ...(request.systemPromptAppend !== undefined
           ? { systemPromptAppend: request.systemPromptAppend }
@@ -504,4 +513,26 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       }
     },
   };
+}
+
+/**
+ * One ceiling that is no looser than either: a list of bounds resolves to the
+ * strictest of them (`resolveCeilingLevel`), so the space side's ceiling and a
+ * wake's bound both hold.
+ *
+ * @param sent - The ceiling the start carried.
+ * @param added - The one this computer adds.
+ */
+function boundsBoth(
+  sent: TurnStartRequest['permissionCeiling'],
+  added: TurnPermissionBound | undefined
+): TurnStartRequest['permissionCeiling'] {
+  if (added === undefined) return sent;
+  if (sent === undefined) return added;
+  const bounds: readonly TurnPermissionBound[] = Array.isArray(sent)
+    ? (sent as readonly TurnPermissionBound[])
+    : [sent as TurnPermissionBound];
+  // An empty list is read-only, stricter than anything added: keep it as it is.
+  if (bounds.length === 0) return sent;
+  return [...bounds, added];
 }

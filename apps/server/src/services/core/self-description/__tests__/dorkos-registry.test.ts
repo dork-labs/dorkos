@@ -37,7 +37,9 @@ import {
  * metadata.
  */
 function allDepsPresent(): CapabilityDeps {
-  const base: Record<string | symbol, unknown> = { logger: noopLogger };
+  // A fully wired boot's kit runner runs every kit tool (spec `computer-side-starts-alone` §5.9).
+  const kit = { runner: { runs: () => true } };
+  const base: Record<string | symbol, unknown> = { logger: noopLogger, kit };
   return new Proxy(base, {
     get(target, prop) {
       if (prop in target) return target[prop];

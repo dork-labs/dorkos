@@ -18,12 +18,16 @@ import {
 import { ApprovalService } from '../../../core/approvals/index.js';
 import { eventFanOut } from '../../../core/event-fan-out.js';
 import type { AgentIdentity } from '../../../core/agent-identity/agent-identity-service.js';
+import { createInProcessKitRunner } from '../../../core/capability-kit/capability-kit.js';
+import { kitDomain } from '../../../core/capabilities/kit/kit-capabilities.js';
 import {
   SESSION_COMPACT_CAPABILITY_ID,
+  compactionKitTool,
   compactionToolsHiddenFor,
-  sessionDomain,
 } from '../compaction-capabilities.js';
 import type { AgentCompactionService } from '../agent-compaction-service.js';
+
+const sessionDomain = kitDomain('session', [compactionKitTool]);
 
 const AGENT: AgentIdentity = {
   agentPath: '/agents/coordinator',
@@ -50,10 +54,12 @@ describe('compact_my_session — the declaration', () => {
       readConfig: () => ({ preset, defaults: { areas: {}, actions: {} } }),
       readAgentPermissions: async () => agent,
     });
-    registry = composeRegistry([sessionDomain], {
-      logger: { debug() {}, info() {}, warn() {}, error() {} },
+    const logger = { debug() {}, info() {}, warn() {}, error() {} };
+    const runner = createInProcessKitRunner([compactionKitTool], {
+      logger,
       sessionCompactionDeps: { compaction: { request } },
     });
+    registry = composeRegistry([sessionDomain], { logger, kit: { runner } });
   });
 
   afterEach(() => {

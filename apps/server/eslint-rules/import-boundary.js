@@ -69,6 +69,13 @@ export const PORTS = [
       'spec computer-side-starts-alone §5.1 (C9a: kernel homes, so no tool file imports runtimes/)',
   },
   {
+    path: 'core/capability-kit/capability-kit',
+    reason:
+      'The computer tools kit: defineKitTool, the kit runner port, the in-process runner and the kit result classes. Kit tool files in computer-side domains declare through it, and it imports no domain, only packages/shared.',
+    record:
+      'spec computer-side-starts-alone §5.9 (C15: the kit in a kernel module); ledger 261223-023247, for the architect to read',
+  },
+  {
     path: 'core/person-gate/person-gate',
     reason:
       'The front-door checks about a person (the socket gate, credential check, network level, live connections, owner, exposure) that computer-side domains are handed instead of importing core/auth; startup fills it, and it imports no domain.',

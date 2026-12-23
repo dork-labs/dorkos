@@ -52,7 +52,6 @@ import { keepAwakeService } from './services/core/keep-awake/index.js';
 import { setAccountUsageStore } from './services/core/usage/current-usage-store.js';
 import { shutdownObservability } from './services/telemetry/index.js';
 import { sessionListBroadcaster } from './services/session/catalog/session-list-broadcaster.js';
-import { stopAgentMessageServices } from './startup/stop-agent-messages.js';
 import { stopMacHome } from './startup/mac-home/mac-home.js';
 import { macHomePathsUpgradeRoute } from './routes/mac-home-paths.js';
 import * as heartbeats from './services/heartbeats/index.js';
@@ -479,7 +478,7 @@ async function shutdownServices(reason: ShutdownReason = 'shutdown', onOpenCodeS
   refs.stopApprovalExpirySweep = undefined;
   refs.stopConnectorFreshness?.();
   refs.stopConnectorFreshness = undefined;
-  stopAgentMessageServices();
+  space.stopAgentMessages(computer.stopRuns);
   // Kill any live PTYs so shutdown never leaves an orphaned shell.
   refs.terminalManager?.destroyAll();
   // A Mac home's pipes close with the main listener: every listener and connection (W6).
@@ -598,7 +597,7 @@ start().catch(async (err) => {
     );
   }
   bootProgress.stop(err);
-  stopAgentMessageServices();
+  space.stopAgentMessages(computer.stopRuns);
   // A later startup failure must not leave the owned offline listener running.
   await testComposioFixture?.close();
   testComposioFixture = undefined;

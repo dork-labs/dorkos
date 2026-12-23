@@ -77,6 +77,12 @@ function enumValues(schema: z.ZodType): unknown[] {
 const SAMPLES: Record<string, readonly unknown[]> = {
   TurnOriginSchema: ORIGINS.map(([origin]) => origin),
   RunIdSchema: [RUN],
+  TeammateOriginSchema: [{ roomId: 'room-alder', authorId: 'agent-birch' }],
+  TurnPermissionCeilingSchema: [
+    'runtime-default',
+    { asks: 'when-risky', reach: 'workspace' },
+    [{ asks: 'always', reach: 'read' }, 'runtime-default'],
+  ],
   TurnPreparationSchema: [FULL_INPUT.prepare],
   RoomTurnSchema: [ROOM_TURN],
   StartTurnFieldsSchema: [MINIMAL_INPUT],

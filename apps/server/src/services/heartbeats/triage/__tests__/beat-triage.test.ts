@@ -132,7 +132,7 @@ describe('a beat triaged by a decision model', () => {
     const [row] = db.select().from(heartbeatBeats).all();
     expect(row).toMatchObject({
       outcome: 'queued',
-      summary: 'Checked 4 things. Saved for its next report.',
+      summary: 'Checked 5 things. Saved for its next report.',
     });
     expect(JSON.parse(row!.triage!)).toMatchObject({
       rung: 'model',

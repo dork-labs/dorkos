@@ -34,7 +34,13 @@ import {
   type MarkOutcomeRow,
 } from '../../core/turn-power/mark-record/mark-outcomes.js';
 import { noteChosenTurn, resetChosenTurns } from '../../core/turn-power/full-autonomy.js';
-import { recordTurnLevels } from '../../core/turn-power/turn-levels.js';
+import {
+  markRunningTurnOutsider,
+  marksOf,
+  recordTurnLevels,
+} from '../../core/turn-power/turn-levels.js';
+import { resetLiveOutsiderTurns } from '../../core/turn-power/live-outsider-turns.js';
+import { setOutsideTextPort } from '../../core/turn-power/mark-record/outside-text-switch.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
 import { roomsDomain } from '../room-capabilities.js';
 import { resetFreshnessForTests } from '../messages/room-freshness.js';
@@ -200,6 +206,28 @@ describe("a marked turn's own room post (fewer asks §8.2.1)", () => {
       ]);
     });
   }
+
+  it('asks a person first at Don’t ask too, after a read the switch let through (D9)', async () => {
+    setOutsideTextPort({ stopAt: () => 'off' });
+    try {
+      outsiders[1]![1]();
+      await recordTurn(SEAT, false);
+      markRunningTurnOutsider(SEAT, BO.agentPath, {
+        kind: 'web',
+        tool: 'WebFetch',
+        host: 'example.com',
+      });
+      // The switch let the read through: the turn itself is unmarked.
+      expect(marksOf(SEAT, BO.agentPath).outsider).not.toBe(true);
+      await expect(post()).rejects.toMatchObject({
+        decision: { payload: { status: 'approval_required', capabilityId: 'rooms.post' } },
+      });
+      expect(posts()).toHaveLength(0);
+    } finally {
+      setOutsideTextPort(undefined);
+      resetLiveOutsiderTurns();
+    }
+  });
 
   it('refuses when nobody can answer, and records the refusal', async () => {
     outsiders[0]![1]();

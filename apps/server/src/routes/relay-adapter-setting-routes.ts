@@ -44,7 +44,6 @@ import { env } from '../env.js';
 import { readActivityActor } from '../services/record/activity/activity-actor.js';
 import type { ActivityService } from '../services/record/activity/activity-service.js';
 import { readOwnerAccount } from '../services/core/auth/index.js';
-import { marksOf } from '../services/core/turn-power/turn-levels.js';
 import { marksHold, recordMarkRefused } from '../services/core/turn-power/turn-marks.js';
 import { AdapterError, type AdapterManager } from '../services/relay/adapter-manager.js';
 import {
@@ -84,6 +83,7 @@ import {
   raiseAgentCard,
   type AgentRaiseWrite,
 } from '../services/core/approvals/agent-raise/agent-raise-cards.js';
+import { keptMarksOf } from '../services/core/turn-power/outsider-turn.js';
 
 /** How these routes word a refusal: to anything but a person, and to a non-owner. */
 const SETTING_WORDING = {
@@ -230,7 +230,8 @@ function markedAdapterSecretRefusal(
     // owner, or an API key, is a non-person writer here too, but not an agent: not this rule.
     const unidentified = identity === undefined && presentsAgentIdentity(facts);
     if (identity === undefined && !unidentified) return null;
-    const turnMarked = identity !== undefined && marksHold(marksOf(undefined, identity.agentPath));
+    const turnMarked =
+      identity !== undefined && marksHold(keptMarksOf(undefined, identity.agentPath));
     if (!unidentified && !turnMarked) return null;
     const manifest = adapterManager.getManifest(type);
     const refusal = markedTurnSecretRefusal({

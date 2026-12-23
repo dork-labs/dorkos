@@ -32,12 +32,15 @@ export type TurnTrust = Pick<CommandIntentOpts, 'permissionCeiling' | 'carriedMa
  * runs under exactly what a typed message of the same start would.
  *
  * @param request - The run's start.
+ * @param ceiling - The ceiling the turn runs under: the start's own, unless the
+ *   computer face tightened it (a watcher's wake into a wake-only chat).
  */
-export function turnTrustOf(request: TurnStartRequest): TurnTrust {
+export function turnTrustOf(
+  request: TurnStartRequest,
+  ceiling: TurnStartRequest['permissionCeiling'] = request.permissionCeiling
+): TurnTrust {
   return {
-    ...(request.permissionCeiling !== undefined
-      ? { permissionCeiling: request.permissionCeiling }
-      : {}),
+    ...(ceiling !== undefined ? { permissionCeiling: ceiling } : {}),
     ...(request.carriedMarks || originCarriesOutsideWords(request.origin)
       ? { carriedMarks: request.carriedMarks ?? { outsider: true as const } }
       : {}),

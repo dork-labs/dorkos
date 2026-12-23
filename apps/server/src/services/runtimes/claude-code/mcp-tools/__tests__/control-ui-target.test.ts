@@ -42,7 +42,8 @@ import { noopLogger } from '@dorkos/shared/logger';
 import { inSessionCapabilityTools } from '../../../../../startup/agent-tool-reach/in-session-tools.js';
 import { registerInSessionTools } from '../index.js';
 import { composeRegistry } from '../../../../core/capabilities/index.js';
-import { uiDomain } from '../../../../session/browser-seat/ui-capabilities.js';
+import { uiDomain } from '../../../../core/self-description/dorkos-registry.js';
+import { docChannelDomain } from '../../../../canvas/doc-channel/grant-capabilities.js';
 import { uiTurnFacts, type UiRoomTurn } from '../../../../session/browser-seat/ui-turn-facts.js';
 import { setRoomService } from '../../../../rooms/index.js';
 import { finishTargetedTurnsAtRunEnd } from '../../../../rooms/canvas/targeted-turn-end.js';
@@ -124,7 +125,7 @@ describe('control_ui target through the real MCP layer', () => {
     // reason Codex and OpenCode have this verb at all (spec `canvas-agent-seat`
     // §5). The room marker is the runtime-neutral turn fact the trigger binds.
     uiTurnFacts.clear();
-    const registry = composeRegistry([uiDomain], { logger: noopLogger });
+    const registry = composeRegistry([uiDomain, docChannelDomain], { logger: noopLogger });
     const server = createSdkMcpServer({
       name: 'dorkos',
       version: '1.0.0',
@@ -376,7 +377,9 @@ describe('control_ui target through the real MCP layer', () => {
     });
     registerInSessionTools(
       sessionless.instance,
-      inSessionCapabilityTools(composeRegistry([uiDomain], { logger: noopLogger }))
+      inSessionCapabilityTools(
+        composeRegistry([uiDomain, docChannelDomain], { logger: noopLogger })
+      )
     );
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const blindClient = new Client({ name: 'target-probe-sessionless', version: '0.0.0' });
