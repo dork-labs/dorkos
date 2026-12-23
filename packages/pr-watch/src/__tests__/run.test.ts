@@ -137,4 +137,48 @@ describe('pr-watch', () => {
     expect(await run(['acme/site#123'], done.deps)).toBe(0);
     expect(done.err).toEqual(['PR #123 in acme/site is already merged.']);
   });
+
+  // Purpose: the token goes only to GitHub, in its Authorization header: never printed,
+  // never in the JSON, never to a program or a web address, not even when a read fails.
+  it('never shows the token anywhere but the GitHub request', async () => {
+    const token = 'made-up-token-7f3a';
+    const fake = fakePr();
+    const w = world(fake, () => {
+      fake.pr = { ...fake.pr, state: 'closed' };
+    });
+    w.deps.env = {};
+    w.deps.ghToken = () => token;
+    const seen: Array<{ url: string; init?: RequestInit }> = [];
+    const inner = w.deps.fetch;
+    w.deps.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+      seen.push({ url: String(input), init });
+      return inner(input, init);
+    }) as typeof globalThis.fetch;
+    const args = [
+      'acme/site#123',
+      '--json',
+      '--exec',
+      'notify-me',
+      '--webhook',
+      'https://hooks.example.test/pr',
+    ];
+    expect(await run(args, w.deps)).toBe(0);
+
+    fake.failWith = new Error('down');
+    expect(await run(['acme/site#123'], w.deps)).toBe(1);
+
+    for (const call of seen) {
+      const headers = JSON.stringify(call.init?.headers ?? {});
+      if (call.url.startsWith('https://api.github.com/')) {
+        expect(headers).toContain(`Bearer ${token}`);
+      } else {
+        expect(headers).not.toContain(token);
+      }
+      expect(call.url).not.toContain(token);
+      expect(String(call.init?.body ?? '')).not.toContain(token);
+    }
+    expect(seen.some((c) => c.url === 'https://hooks.example.test/pr')).toBe(true);
+    const shown = JSON.stringify([w.out, w.err, w.execs, w.posts]);
+    expect(shown).not.toContain(token);
+  });
 });
