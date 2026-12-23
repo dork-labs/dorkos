@@ -27,6 +27,7 @@ import {
   chatReadOutsideWords,
   everySourcePasses,
   noteCarriedLaunch,
+  noteSwitchCarry,
   noteTrustedCarry,
   readChatOutsideWords,
   sendingChatHolds,
@@ -215,7 +216,10 @@ function takeTrustedSources(rows: readonly SentRow[]): void {
     if (trustedRowNow(row) !== 'passes') continue;
     const target = row.toSessionId;
     const sources = boundSources(row.ceilingJson, 'carriedTrusted');
-    if (target !== undefined && sources !== undefined) noteTrustedCarry(primaryOf(target), sources);
+    if (target === undefined || sources === undefined) continue;
+    noteTrustedCarry(primaryOf(target), sources);
+    // Passed only because the receiver is Off: its kept checks still count them (D9).
+    noteSwitchCarry(target, receiverOf(row), sources);
   }
 }
 

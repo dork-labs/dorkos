@@ -17,11 +17,11 @@
 import { z } from 'zod';
 import { type CapabilityHandlerContext } from '../../core/capabilities/index.js';
 import { defineCapability } from '../../core/capabilities/capability-definition.js';
-import { marksHold, recordMarkRefused } from '../../core/turn-power/turn-marks.js';
-import { lastTurnLevelOf, marksOf } from '../../core/turn-power/turn-levels.js';
+import { lastTurnLevelOf } from '../../core/turn-power/turn-levels.js';
 import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 import { callerViewer } from '../service/room-caller-author.js';
 import { answeringAsync, requireRoomDeps } from '../service/room-capability-answers.js';
+import { keptMarksOf, marksHold, recordMarkRefused } from '../../core/turn-power/outsider-turn.js';
 
 const roomIdField = z
   .string()
@@ -38,7 +38,8 @@ const agentIdField = z
  */
 function callingTurnMarked(context: CapabilityHandlerContext): boolean | undefined {
   if (!context.sessionId || lastTurnLevelOf(context.sessionId) === undefined) return undefined;
-  return marksHold(marksOf(context.sessionId, context.identity?.agentPath));
+  // Another agent's room seat is its config: a gate the Outside text switch never lifts (D9).
+  return marksHold(keptMarksOf(context.sessionId, context.identity?.agentPath));
 }
 
 /**
