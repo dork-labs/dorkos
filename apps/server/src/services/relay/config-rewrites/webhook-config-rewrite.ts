@@ -4,26 +4,41 @@
  *
  * The old entry kept its address inside an `inbound` part, beside the secret
  * that checked incoming posts. A webhook only sends now, so the address moves
- * up to `config.subject` and the rest of the inbound part, its secret
- * included, is dropped. The outbound part is left exactly as it was. The
- * loader only rewrites what it read; the adapter manager saves the file once
- * through its own queued, owner-only save, then deletes the inbound secret from
- * the credential store, where an install that had started already moved it. A
- * later load finds nothing left to rewrite.
+ * up to `config.subject` and the rest of the inbound part goes. The outbound
+ * part is left exactly as it was. This module only rewrites in memory and says
+ * which secrets the inbound part held; the adapter manager saves the file and
+ * then retires those secrets (`retire-inbound-secrets.ts`).
  *
  * @module services/relay/config-rewrites/webhook-config-rewrite
  */
-import { logger } from '../../../lib/logger.js';
-import type { CredentialStore } from '../../core/credential-provider.js';
-import { legacySecretKeyFor, secretKeyFor } from '../adapter-secret-policy.js';
 
-/** The field the old inbound secret was stored under. */
-const INBOUND_SECRET_FIELD = 'inbound.secret';
+/** The inbound fields that held a secret, by their old labels. */
+const INBOUND_SECRET_FIELDS = ['secret', 'previousSecret'] as const;
 
-/** The entries as they should now read, and the ids of the webhooks rewritten. */
-interface WebhookRewrite {
-  entries: unknown[];
-  rewrittenIds: string[];
+/** One secret field the old inbound part held, as it was saved. */
+export interface RetiredInboundField {
+  /** The field's old label, `inbound.secret` or `inbound.previousSecret`. */
+  label: string;
+  /** What the file held: cleartext, or a credential reference. */
+  value: unknown;
+}
+
+/** A webhook whose inbound part was dropped, and the secrets that part held. */
+export interface RetiredInbound {
+  /** The connection's id. */
+  id: string;
+  /** The secret fields it held; empty when it held none. */
+  fields: RetiredInboundField[];
+}
+
+/** One entry after the rewrite. */
+interface RewrittenEntry {
+  /** The entry to parse. */
+  entry: unknown;
+  /** The entry as it was on disk, kept verbatim if the rewritten one does not parse. */
+  original: unknown;
+  /** Set when this was an old-shape webhook. */
+  retired?: RetiredInbound;
 }
 
 /** A plain object, as JSON gives one. */
@@ -37,64 +52,27 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * webhook already in the new shape, is returned as it was.
  *
  * @param entries - The raw entries from `adapters.json`.
- * @returns The entries to parse, and which webhooks changed.
+ * @returns Each entry to parse, beside its original and what its inbound part held.
  */
-export function rewriteOldWebhookEntries(entries: readonly unknown[]): WebhookRewrite {
-  const rewrittenIds: string[] = [];
-  const rewritten = entries.map((entry) => {
-    if (!isRecord(entry) || entry.type !== 'webhook' || !isRecord(entry.config)) return entry;
-    const { inbound, ...config } = entry.config;
-    if (inbound === undefined) return entry;
-    const subject = isRecord(inbound) ? inbound.subject : undefined;
-    rewrittenIds.push(typeof entry.id === 'string' ? entry.id : 'unnamed');
+export function rewriteOldWebhookEntries(entries: readonly unknown[]): RewrittenEntry[] {
+  return entries.map((original) => {
+    if (!isRecord(original) || original.type !== 'webhook' || !isRecord(original.config)) {
+      return { entry: original, original };
+    }
+    const { inbound, ...config } = original.config;
+    if (inbound === undefined) return { entry: original, original };
+    const part = isRecord(inbound) ? inbound : {};
+    const fields = INBOUND_SECRET_FIELDS.filter((key) => part[key] !== undefined).map((key) => ({
+      label: `inbound.${key}`,
+      value: part[key],
+    }));
     return {
-      ...entry,
-      config: { ...(subject !== undefined && { subject }), ...config },
+      entry: {
+        ...original,
+        config: { ...(part.subject !== undefined && { subject: part.subject }), ...config },
+      },
+      original,
+      retired: { id: typeof original.id === 'string' ? original.id : 'unnamed', fields },
     };
   });
-  return { entries: rewritten, rewrittenIds };
-}
-
-/**
- * Finish a rewrite: queue the save at once, in the caller's tick, wait for it,
- * then delete each rewritten webhook's stored inbound secret, under its current
- * and its pre-DOR-3271 name, and name each webhook in the log, never a secret.
- * Nothing rewritten saves nothing. A failed save is logged, not thrown, and
- * deletes nothing: the connections still run from what was read, and the next
- * load tries the rewrite again.
- *
- * @param rewrittenIds - The webhooks {@link rewriteOldWebhookEntries} changed.
- * @param save - Queues the save of the rewritten file.
- * @param store - The credential store an older install moved the secret into.
- */
-export async function finishWebhookRewrite(
-  rewrittenIds: readonly string[],
-  save: () => Promise<void>,
-  store: CredentialStore
-): Promise<void> {
-  if (rewrittenIds.length === 0) return;
-  // Called before any await, so the save is queued in the same tick as the edit.
-  const saved = save();
-  try {
-    await saved;
-  } catch (err) {
-    logger.warn('[AdapterConfig] Could not save the rewritten webhook settings:', err);
-    return;
-  }
-  for (const id of rewrittenIds) {
-    for (const name of [
-      secretKeyFor(id, INBOUND_SECRET_FIELD),
-      legacySecretKeyFor(id, INBOUND_SECRET_FIELD),
-    ]) {
-      try {
-        await store.delete(name);
-      } catch (err) {
-        logger.warn(`[AdapterConfig] Could not delete webhook '${id}''s old inbound secret:`, err);
-      }
-    }
-    logger.info(
-      `[AdapterConfig] Webhook '${id}' no longer takes incoming posts: its inbound settings ` +
-        `were removed from adapters.json and its address kept.`
-    );
-  }
 }

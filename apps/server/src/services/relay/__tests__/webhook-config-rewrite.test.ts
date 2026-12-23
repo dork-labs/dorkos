@@ -21,8 +21,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdapterRegistry } from '@dorkos/relay';
 import type { RelayEnvelope } from '@dorkos/shared/relay-schemas';
 import { AdapterManager } from '../adapter-manager.js';
-import { loadAdapterConfig } from '../adapter-config.js';
+import { loadAdapterConfig, reserveWebhookOwnership } from '../adapter-config.js';
+import { AdapterError } from '../adapter-error.js';
+import { HAND_ROUTE_ALLOWLIST } from '../../../http/hand-routes/allowlist.js';
 import { logger } from '../../../lib/logger.js';
+import { setInboundRetireAudit } from '../config-rewrites/retire-inbound-secrets.js';
 
 const INBOUND_SECRET = 'made-up-inbound-secret-for-p19';
 const OUTBOUND_SECRET = 'made-up-outbound-secret-for-p19';
@@ -135,6 +138,7 @@ afterEach(async () => {
   manager = undefined;
   await sink.close();
   await rm(directory, { recursive: true, force: true });
+  setInboundRetireAudit(() => undefined);
   vi.restoreAllMocks();
 });
 
@@ -144,7 +148,15 @@ describe('a webhook saved with an inbound part (P19)', () => {
     const loaded = await loadAdapterConfig(file);
 
     expect(loaded.unparsed).toEqual([]);
-    expect(loaded.rewrittenWebhookIds).toEqual(['made-up-hook']);
+    expect(loaded.rewrittenWebhooks).toEqual([
+      {
+        id: 'made-up-hook',
+        fields: [
+          { label: 'inbound.secret', value: INBOUND_SECRET },
+          { label: 'inbound.previousSecret', value: `${INBOUND_SECRET}-old` },
+        ],
+      },
+    ]);
     expect(loaded.adapters[0]!.config).toEqual({
       subject: SUBJECT,
       outbound: { url: sink.url, secret: OUTBOUND_SECRET },
@@ -155,7 +167,7 @@ describe('a webhook saved with an inbound part (P19)', () => {
   it('is saved once, owner-only, with its stored inbound secret deleted, and still sends', async () => {
     const stored = new Map([
       [STORED_INBOUND, INBOUND_SECRET],
-      [LEGACY_STORED_INBOUND, INBOUND_SECRET],
+      [LEGACY_STORED_INBOUND, 'made-up-unreferenced'],
     ]);
     await writeFile(
       file,
@@ -172,7 +184,8 @@ describe('a webhook saved with an inbound part (P19)', () => {
     expect(text).not.toContain(INBOUND_SECRET);
     if (process.platform !== 'win32') expect((await stat(file)).mode & 0o777).toBe(0o600);
     expect(stored.has(STORED_INBOUND)).toBe(false);
-    expect(stored.has(LEGACY_STORED_INBOUND)).toBe(false);
+    // Only the entry the file names is this webhook's to delete.
+    expect(stored.get(LEGACY_STORED_INBOUND)).toBe('made-up-unreferenced');
     expect([...stored.values()]).not.toContain(INBOUND_SECRET);
     // One line, naming the webhook and never a secret.
     expect(rewriteLines()).toHaveLength(1);
@@ -221,5 +234,134 @@ describe('a webhook saved with an inbound part (P19)', () => {
     expect(await readFile(file, 'utf8')).toBe(text);
     expect((await stat(file)).mtimeMs).toBe(before.mtimeMs);
     expect(rewriteLines()).toHaveLength(1);
+  });
+});
+
+/** An audit trail that keeps what it is given. */
+function keptAudit() {
+  const entries: Record<string, unknown>[] = [];
+  setInboundRetireAudit((input) => entries.push(input as Record<string, unknown>));
+  return entries;
+}
+
+/** An old-shape webhook with its own id and address. */
+function oldHook(id: string, secret: unknown, url: string, subject = `relay.webhook.${id}`) {
+  return {
+    id,
+    type: 'webhook',
+    enabled: true,
+    config: { inbound: { subject, secret }, outbound: { url, secret: OUTBOUND_SECRET } },
+  };
+}
+
+describe('the inbound secret in each shape it was saved in (C6, Q1, Q2)', () => {
+  it('deletes only its own store entry, leaves a reference, drops cleartext, and audits each', async () => {
+    const audit = keptAudit();
+    const stored = new Map([
+      ['relay-adapter:hook-stored:inbound.secret', INBOUND_SECRET],
+      ['someone-elses-entry', 'made-up-other-secret'],
+      [
+        'relay-adapter-approved:hook-stored',
+        JSON.stringify({ refs: { 'inbound.secret': 'env:OLD' }, to: [] }),
+      ],
+    ]);
+    await writeFile(
+      file,
+      JSON.stringify({
+        adapters: [
+          oldHook('hook-stored', 'file:relay-adapter:hook-stored:inbound.secret', sink.url),
+          oldHook('hook-env', 'env:MADE_UP_INBOUND', sink.url),
+          oldHook('hook-other', 'file:someone-elses-entry', sink.url),
+          oldHook('hook-plain', INBOUND_SECRET, sink.url),
+        ],
+      })
+    );
+    manager = managerFor(relayRegistry(), stored);
+    await manager.initialize();
+
+    const text = await readFile(file, 'utf8');
+    expect(text).not.toContain('inbound');
+    expect(text).not.toContain(INBOUND_SECRET);
+    expect(stored.has('relay-adapter:hook-stored:inbound.secret')).toBe(false);
+    expect(stored.get('someone-elses-entry')).toBe('made-up-other-secret');
+    expect(stored.has('relay-adapter-approved:hook-stored')).toBe(false);
+    const byId = new Map(audit.map((entry) => [(entry.target as { id: string }).id, entry]));
+    expect(byId.get('hook-stored')).toMatchObject({
+      action: 'relay.webhook_inbound_removed',
+      outcome: 'ok',
+      change: [{ field: 'inbound.secret', before: 'stored', after: 'deleted' }],
+    });
+    expect(byId.get('hook-env')?.change).toEqual([
+      { field: 'inbound.secret', before: 'reference' },
+    ]);
+    expect(byId.get('hook-other')?.change).toEqual([
+      { field: 'inbound.secret', before: 'reference' },
+    ]);
+    expect(byId.get('hook-plain')?.change).toEqual([
+      { field: 'inbound.secret', before: 'cleartext' },
+    ]);
+    const written = JSON.stringify(audit) + JSON.stringify(vi.mocked(logger.info).mock.calls);
+    expect(written).not.toContain(INBOUND_SECRET);
+    expect(written).not.toContain('MADE_UP_INBOUND');
+    expect(written).not.toContain('someone-elses-entry');
+  });
+
+  it('keeps an entry that will not read even rewritten, verbatim, with its stored secret', async () => {
+    const audit = keptAudit();
+    const stored = new Map([['relay-adapter:hook-bad:inbound.secret', INBOUND_SECRET]]);
+    const bad = oldHook(
+      'hook-bad',
+      'file:relay-adapter:hook-bad:inbound.secret',
+      sink.url,
+      'not-a-webhook-address'
+    );
+    await writeFile(file, JSON.stringify({ adapters: [bad] }));
+    manager = managerFor(relayRegistry(), stored);
+    await manager.initialize();
+
+    const loaded = await loadAdapterConfig(file);
+    expect(loaded.rewrittenWebhooks).toEqual([]);
+    expect(loaded.unparsed).toEqual([bad]);
+    expect(stored.get('relay-adapter:hook-bad:inbound.secret')).toBe(INBOUND_SECRET);
+    expect(audit).toEqual([]);
+  });
+});
+
+describe('nothing takes an inbound webhook part any more (C8, C9, C10)', () => {
+  it('refuses an inbound part on create and on change, storing nothing', async () => {
+    await writeFile(file, JSON.stringify({ adapters: [] }));
+    const stored = new Map<string, string>();
+    manager = managerFor(relayRegistry(), stored);
+    await manager.initialize();
+    const inbound = { subject: SUBJECT, secret: INBOUND_SECRET };
+
+    await expect(
+      manager.addAdapter('webhook', 'made-up-new', {
+        subject: SUBJECT,
+        inbound,
+        outbound: { url: sink.url, secret: OUTBOUND_SECRET },
+      })
+    ).rejects.toMatchObject({ code: 'INVALID_CONFIG' });
+    await manager.addAdapter('webhook', 'made-up-new', {
+      subject: SUBJECT,
+      outbound: { url: sink.url, secret: OUTBOUND_SECRET },
+    });
+    await expect(manager.updateConfig('made-up-new', { inbound })).rejects.toMatchObject({
+      code: 'INVALID_CONFIG',
+    });
+
+    expect(await readFile(file, 'utf8')).not.toContain('inbound');
+    expect([...stored.values()]).not.toContain(INBOUND_SECRET);
+  });
+
+  it('refuses, never crashes, when asked to reserve an address for an old-shape config', () => {
+    const old = { id: 'old', type: 'webhook', config: { inbound: { subject: SUBJECT } } };
+    expect(() =>
+      reserveWebhookOwnership(old as never, [], { reserveOwnership: vi.fn() } as never)
+    ).toThrow(AdapterError);
+  });
+
+  it('leaves no front-door entry for the old inbound path', () => {
+    expect(HAND_ROUTE_ALLOWLIST.some((e) => e.path.startsWith('/api/relay/webhooks'))).toBe(false);
   });
 });

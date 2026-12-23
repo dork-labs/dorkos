@@ -12,6 +12,7 @@
  */
 import { isPaidOperation } from '@dorkos/shared/connector-schemas';
 import type { MiniAppAccessRequest } from '../services/connectors/extensions/mini-app-access.js';
+import { PER_BUILD_LINE } from '../services/extensions/connections/mini-app-words.js';
 
 /**
  * The app's Coins icon (lucide), inline so the page loads no file for it. The
@@ -22,12 +23,6 @@ const COINS_ICON =
 
 /** The "Spends money" pill beside one paid read: muted, never warning-toned. */
 const PAID_MARKER = `<span class="paid-marker">${COINS_ICON}Spends money</span>`;
-
-/**
- * The line for a copy a person approved by its exact files, an agent-built
- * one say: this yes covers this build only (spec `one-wake-and-watchers` §10.5).
- */
-const PER_BUILD_LINE = 'Approve this version. A rebuilt version asks again.';
 
 /** Escape text for an HTML text node or a quoted attribute. */
 function escapeHtml(value: string): string {

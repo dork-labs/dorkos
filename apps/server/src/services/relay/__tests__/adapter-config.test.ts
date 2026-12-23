@@ -165,7 +165,7 @@ describe('loadAdapterConfig — one bad entry must not take the others down', ()
 
     const loaded = await loadAdapterConfig(CONFIG_PATH);
 
-    expect(loaded).toEqual({ adapters: [], unparsed: [], rewrittenWebhookIds: [] });
+    expect(loaded).toEqual({ adapters: [], unparsed: [], rewrittenWebhooks: [] });
   });
 });
 

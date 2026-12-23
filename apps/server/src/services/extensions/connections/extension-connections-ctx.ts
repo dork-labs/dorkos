@@ -23,6 +23,7 @@ import { getExtensionConnectionServices } from '../../connectors/extensions/exte
 import type { LiveExtensionInstall } from '../../connectors/extensions/live-extension-install.js';
 import { MiniAppAccess } from '../../connectors/extensions/mini-app-access.js';
 import { isApprovedByDigest, type ExtensionApprovals } from '../extension-load-policy.js';
+import { miniAppDisplayName } from './mini-app-words.js';
 import { logger } from '../../../lib/logger.js';
 import { configManager } from '../../core/config-manager.js';
 
@@ -88,8 +89,10 @@ function liveFilesDigestOf(record: ExtensionRecord): string | undefined {
 
 /**
  * Whether a person approved other files of this copy than the ones it runs
- * now (spec `one-wake-and-watchers` §10.5): an agent rebuilt it, say. Words
- * only: {@link originOf} alone decides what the copy may hold.
+ * now (spec `one-wake-and-watchers` §10.5): an agent rebuilt it, say. Only a
+ * digest-pinned copy qualifies, since approving again helps nothing else:
+ * dev-link, core and path-trust copies (an approval with no `digest`) never
+ * do. Words only: {@link originOf} alone decides what the copy may hold.
  *
  * @param record - The extension copy.
  * @param approvals - `config.extensions`, or its approval fields.
@@ -99,7 +102,9 @@ function changedSincePersonApproval(
   approvals: ExtensionApprovals
 ): boolean {
   if (record.devLink || record.origin === 'core') return false;
-  const approved = approvals.approvedSources?.[record.id]?.personApprovedDigest;
+  const source = approvals.approvedSources?.[record.id];
+  if (!source?.digest) return false;
+  const approved = source.personApprovedDigest;
   const live = liveFilesDigestOf(record);
   return approved !== undefined && live !== undefined && approved !== live;
 }
@@ -142,7 +147,7 @@ export function installOf(
     ...(source ? { originSource: source } : {}),
     liveFilesDigest: liveFilesDigestOf(record),
     version: record.manifest.version,
-    name: record.manifest.name,
+    name: miniAppDisplayName(record.manifest.name, record.id),
     ...(changedSincePersonApproval(record, approvals) ? { changedSincePersonApproval: true } : {}),
     declarations: record.manifest.serverCapabilities?.connections ?? [],
     isolated,
@@ -271,7 +276,7 @@ export function extensionConnectionsFor(
         origin: null,
         liveFilesDigest: undefined,
         version: record.manifest.version,
-        name: record.manifest.name,
+        name: miniAppDisplayName(record.manifest.name, record.id),
         declarations: [],
         isolated: () => false,
       };

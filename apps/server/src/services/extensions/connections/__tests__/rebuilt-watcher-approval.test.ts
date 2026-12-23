@@ -186,6 +186,16 @@ describe('P27: an agent-built watcher, approved, then rebuilt', () => {
     });
   };
 
+  /** The agent rebuilds it; DorkOS re-pins its own copy to the new files, as its own pin. */
+  const rebuild = (digest: string) => {
+    record.currentDigest = digest;
+    config.approvedSources[ID] = {
+      ...config.approvedSources[ID]!,
+      digest,
+      autoApprovedBy: 'create_extension',
+    };
+  };
+
   /** Start the copy isolated, as its host does, with sqlite refused. */
   const start = () => {
     const wired = isolatedConnectionsFor(record, () => config as never);
@@ -203,9 +213,7 @@ describe('P27: an agent-built watcher, approved, then rebuilt', () => {
     await expect(running.read(LIST, {})).resolves.toMatchObject({ status: 'success' });
     expect(reads).toBe(1);
 
-    // The agent rebuilds it; DorkOS re-pins its own copy to the new files.
-    record.currentDigest = 'sha256:build-2';
-    config.approvedSources[ID] = { ...config.approvedSources[ID]!, digest: 'sha256:build-2' };
+    rebuild('sha256:build-2');
 
     // While it still runs, and again after the restart the rebuild brings.
     const refusal = { code: 'EXTENSION_CONNECTION_NOT_ALLOWED', message: CHANGED };
@@ -224,6 +232,12 @@ describe('P27: an agent-built watcher, approved, then rebuilt', () => {
     });
     allowOnDecidePage();
     await expect(restarted.read(LIST, {})).resolves.toMatchObject({ status: 'success' });
+    expect(reads).toBe(2);
+
+    // A second rebuild asks again: one yes never covers the next build.
+    rebuild('sha256:build-3');
+    await expect(restarted.read(LIST, {})).rejects.toMatchObject(refusal);
+    await expect(start().read(LIST, {})).rejects.toMatchObject(refusal);
     expect(reads).toBe(2);
   });
 
@@ -253,5 +267,22 @@ describe('P27: an agent-built watcher, approved, then rebuilt', () => {
     for (const leak of ['sha256', 'build-1', 'build-2', folder, ID]) {
       expect(message).not.toContain(leak);
     }
+  });
+
+  // Approving again can't help these copies, so their refusal never asks for it.
+  it.each([
+    ['a dev-link copy', () => ({ devLink: { path: folder } })],
+    ['a path-trust copy', () => ({})],
+  ])('%s with a yes left from old files is never told to approve again', async (_, extra) => {
+    personApproves();
+    record = { ...record, ...extra(), currentDigest: 'sha256:build-2' } as ExtensionRecord;
+    const { digest: _old, ...pathTrust } = config.approvedSources[ID]!;
+    if (!record.devLink) config.approvedSources[ID] = { ...pathTrust, authorHome: tmp };
+    const error = await start()
+      .read(LIST, {})
+      .catch((err: Error) => err);
+    expect(error).toMatchObject({ code: 'EXTENSION_CONNECTION_NOT_ALLOWED' });
+    expect((error as Error).message).not.toContain('Approve it again');
+    expect(reads).toBe(0);
   });
 });

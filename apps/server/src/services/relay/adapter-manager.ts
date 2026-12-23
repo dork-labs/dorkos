@@ -41,7 +41,7 @@ import {
   reserveWebhookOwnership,
   type LoadedAdapterConfigs,
 } from './adapter-config.js';
-import { finishWebhookRewrite } from './config-rewrites/webhook-config-rewrite.js';
+import { finishWebhookRewrite } from './config-rewrites/retire-inbound-secrets.js';
 import {
   buildAdapterCatalog,
   buildAdapterView,
@@ -355,8 +355,8 @@ export class AdapterManager {
    */
   private applyLoaded(loaded: LoadedAdapterConfigs): Promise<void> {
     ({ adapters: this.configs, unparsed: this.unparsedConfigEntries } = loaded);
-    const ids = loaded.rewrittenWebhookIds;
-    return finishWebhookRewrite(ids, () => this.persistConfigs(), this.secretsCtx.store);
+    const retired = loaded.rewrittenWebhooks;
+    return finishWebhookRewrite(retired, () => this.persistConfigs(), this.secretsCtx.store);
   }
 
   /** Load config, start enabled adapters, begin watching for changes. */
