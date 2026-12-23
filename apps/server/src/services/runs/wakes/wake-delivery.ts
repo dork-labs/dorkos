@@ -9,6 +9,7 @@
  *
  * @module services/runs/wakes/wake-delivery
  */
+import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { logger } from '../../../lib/logger.js';
 import type { RunStore, TurnRun } from '../run-store.js';
 import { TurnStartRefusedError, type SpaceTurnPort, type WordSource } from '../turn-port.js';
@@ -43,13 +44,20 @@ export interface WatcherDeliveryDeps {
    * domain, which startup hands in. Absent, no chat counts as a room's.
    */
   roomForSession?: (sessionId: string) => string | undefined;
+  /**
+   * The strictest mode of every schedule that ran in a chat, as a level, read
+   * by the chat's id from the tasks domain, which startup hands in (§4.6, O14).
+   * Absent, or `undefined` for the chat, the wake sends no ceiling of its own,
+   * and the computer face's ask stop is its only bound.
+   */
+  scheduleCeilingOf?: (sessionId: string) => TurnPermissionLevel | undefined;
 }
 
 /**
  * Deliver one watcher fire (§5.3 steps 1 to 6). Every ending writes its rows
  * and settles the effect in one transaction.
  *
- * @param deps - The wake store, the run record, the space face and the rooms read.
+ * @param deps - The wake store, the run record, the space face, and the rooms and schedules reads.
  * @param effect - The `wake_chat` effect, leased to this worker.
  * @param fireId - The fire its payload names.
  * @param ctx - The clock and the in-transaction finish.
@@ -84,6 +92,8 @@ export function deliverWatcherWake(
     });
     return { kind: 'done' };
   }
+  // A scheduled run's chat keeps its schedule's own mode as a bound (§4.6, Security's ruling).
+  const ceiling = deps.scheduleCeilingOf?.(registration.sessionId);
   try {
     deps.runs.transaction(() => {
       const answer = deps.port.start({
@@ -94,6 +104,7 @@ export function deliverWatcherWake(
         startKey: effect.key,
         // A mini app's send passes the owner tier on a Mac; the outside mark bounds it (§5.3).
         tier: 'owner',
+        ...(ceiling ? { permissionCeiling: ceiling } : {}),
         ...(registration.askedByAgentId ? { agentId: registration.askedByAgentId } : {}),
       });
       deps.wakes.recordFireRun(fire.id, answer.runId);

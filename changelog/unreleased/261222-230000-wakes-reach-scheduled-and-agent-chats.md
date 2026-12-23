@@ -1,6 +1,7 @@
 ---
 covers:
   - "feat(wakes): a scheduled run's chat and an agent-to-agent chat can be woken by a watch they asked for (DOR-5312)"
+  - "feat(wakes): a wake into a scheduled run's chat is held to the schedule's own mode too (DOR-5312)"
 ---
 
 ### Added

@@ -70,6 +70,7 @@ import {
   setPersonRecordStore,
 } from '../../services/extensions/person-record/person-record.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { scheduleCeilingOfChat } from '../../services/tasks/session/schedule-chat-ceiling.js';
 import { chatFolderById } from '../../services/core/agent-identity/session-agent.js';
 import { setContinuationHoldDb } from '../../services/core/turn-power/continuation-hold.js';
 import { ceilingForCarryOn } from '../../services/core/turn-power/carry-on-ceiling.js';
@@ -284,6 +285,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       // A watcher's wake into a room's chat is dropped by the space side (one-wake §5.3). Read at
       // call time: the room binding port is wired later in boot.
       roomForSession: (sessionId) => refs.roomSessionPlacePort?.roomFor(sessionId)?.roomId,
+      // A watcher's wake into a scheduled run's chat keeps its schedule's mode (one-wake §4.6, O14).
+      scheduleCeilingOf: (sessionId) => scheduleCeilingOfChat(db, sessionId),
       // A watcher's notices name its app (one-wake §5.4, §6.5). Read at call time: apps load later.
       appNameOf: (extensionId) => refs.extensionManager?.get(extensionId)?.manifest.name,
       // The line in a chat says when a watch's app is off (one-wake §8.4).

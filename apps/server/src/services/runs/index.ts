@@ -386,6 +386,9 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
         now,
         ...(handlerDeps?.chatExists ? { chatExists: handlerDeps.chatExists } : {}),
         ...(handlerDeps?.roomForSession ? { roomForSession: handlerDeps.roomForSession } : {}),
+        ...(handlerDeps?.scheduleCeilingOf
+          ? { scheduleCeilingOf: handlerDeps.scheduleCeilingOf }
+          : {}),
       }),
       ...restartHandlers({
         runs: store,
