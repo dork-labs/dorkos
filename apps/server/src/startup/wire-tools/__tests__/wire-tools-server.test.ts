@@ -10,6 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ulid } from 'ulidx';
 import { z } from 'zod';
+import type { AgentComputerFeature } from '@dorkos/shared/wire/features';
 import { eq, turnRuns, wireReceipts, type Db } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import { hostRefOf } from '@dorkos/shared/space-computers';
@@ -219,5 +220,26 @@ describe('a tools call from an agent computer', () => {
     expect(first).toMatchObject({ ok: true });
     expect(again).toEqual(first);
     expect(ran).toEqual(['read:ledger']);
+  });
+
+  it('lists the kit tools only to a computer that agreed kit.call (§5.1)', async () => {
+    const kit = createWireToolsServer({
+      db,
+      registry: () => registry,
+      meshCore: () => ({ listWithPaths: () => [{ id: AGENT, projectPath: AGENT_PATH }] }) as never,
+      approvals,
+      isKitTool: (name) => name === 'probe_read',
+    });
+    const list: WireToolsCall = { op: 'tools.list', agentId: AGENT, sessionId: CHAT, runId };
+    const names = async (agreed: AgentComputerFeature[]) => {
+      const answer = await kit.serve(list, new AbortController().signal, {
+        ...computer(),
+        agreed,
+      });
+      return (answer as { tools: Array<{ name: string }> }).tools.map((tool) => tool.name);
+    };
+    const withKit = await names(['kit.call']);
+    expect(withKit).toContain('probe_read');
+    expect(await names([])).toEqual(withKit.filter((name) => name !== 'probe_read'));
   });
 });
