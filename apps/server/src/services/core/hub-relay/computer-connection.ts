@@ -36,12 +36,9 @@ import {
   RelayHelloFrameSchema,
   RelaySealedFrameSchema,
   SESSION_RELAY_DEVICE_FEATURE,
-  SESSION_RELAY_MAX_INFLIGHT_REQUESTS,
-  SESSION_RELAY_MAX_OPEN_STREAMS,
   SESSION_RELAY_VERSIONS,
   decodeRelayFrame,
   encodeRelayFrame,
-  missingRelayFeature,
   parseRelayResult,
   type RelayDevice,
   type RelayError,
@@ -65,6 +62,13 @@ import type {
 } from './connection-types.js';
 import type { ComputerHello } from './computer-status/home-computers.js';
 import {
+  CONTROL_ID_PREFIX,
+  homeRequestsFull,
+  requestRefusal,
+  roomForStream,
+} from './connection-lanes.js';
+import type { RequestLane } from './connection-lanes.js';
+import {
   RELAY_BAD_ANSWER,
   RELAY_COMPUTER_OFFLINE,
   RELAY_HUB_BUSY,
@@ -83,7 +87,6 @@ import {
 } from '@dorkos/shared/wire/agents';
 import {
   READ_FEATURES,
-  REMOTE_MAX_OPEN_READS,
   encodeReadRequestFrame,
   isReadOp,
   type RawStreamAsk,
@@ -195,10 +198,7 @@ export class HubComputerConnection {
     request: R,
     device?: RelayDevice
   ): Promise<RelayCallResult<R['op']>> {
-    const refused = this.refusal(
-      request,
-      this.requests.size >= SESSION_RELAY_MAX_INFLIGHT_REQUESTS
-    );
+    const refused = this.refusal(request, homeRequestsFull(this.requests.keys()));
     if (refused) return Promise.resolve({ ok: false, error: refused });
     const id = this.mintId('r');
     if (!this.sendInner(this.requestFrame(id, request, device))) {
@@ -223,24 +223,49 @@ export class HubComputerConnection {
     | { ok: true; body: AgentsSyncFactsAnswer | AgentsSyncRemoveAnswer }
     | { ok: false; error: RelayError }
   > {
-    const missing = AGENTS_SYNC_FEATURES.find((one) => !this.agreedFeatures.includes(one));
-    const id = this.mintId('r');
-    const encoded = encodeAgentsSyncFrame(id, request);
+    const encode = (id: string) => {
+      const encoded = encodeAgentsSyncFrame(id, request);
+      return encoded.ok ? encoded.text : null;
+    };
+    // Its answer carries the launch facts exactly when this connection agreed them.
+    const parse = (body: unknown) => parseAgentsSyncAnswer(request, body, this.agreedFeatures);
+    return this.sendControl(AGENTS_SYNC_FEATURES, encode, parse, 'request') as Promise<
+      { ok: true; body: AgentsSyncFactsAnswer } | { ok: false; error: RelayError }
+    >;
+  }
+
+  /**
+   * Send one request frame the caller encoded and wait for its checked answer.
+   * Refused before anything is sent unless both sides agreed `features`, and
+   * when it cannot be carried whole. The `control` lane (§4.8) is outside the
+   * 16-request cap. Never rejects.
+   *
+   * @param features - The features both sides must have agreed.
+   * @param encode - The frame's text for a request id, or `null` when it cannot go out.
+   * @param parse - Check the answer's body: the body, or `null`.
+   * @param lane - Which lane it goes on; `control` by default.
+   */
+  sendControl(
+    features: readonly AgentComputerFeature[],
+    encode: (id: string) => string | null,
+    parse: (body: unknown) => unknown,
+    lane: RequestLane = 'control'
+  ): Promise<{ ok: true; body: unknown } | { ok: false; error: RelayError }> {
+    const missing = features.find((one) => !this.agreedFeatures.includes(one));
+    const id = this.mintId(lane === 'control' ? CONTROL_ID_PREFIX : 'r');
+    const text = encode(id);
     const refused =
       this.current.state !== 'open'
         ? RELAY_COMPUTER_OFFLINE
         : missing
           ? wireFeatureRefusal(missing)
-          : this.requests.size >= SESSION_RELAY_MAX_INFLIGHT_REQUESTS
+          : lane === 'request' && homeRequestsFull(this.requests.keys())
             ? RELAY_HUB_BUSY
-            : encoded.ok && this.sendText(encoded.text)
+            : text !== null && this.sendText(text)
               ? null
               : RELAY_REQUEST_TOO_LARGE;
     if (refused) return Promise.resolve({ ok: false, error: refused });
-    // Its answer carries the launch facts exactly when this connection agreed them.
-    return this.answerTo(id, (body) =>
-      parseAgentsSyncAnswer(request, body, this.agreedFeatures)
-    ) as Promise<{ ok: true; body: AgentsSyncFactsAnswer } | { ok: false; error: RelayError }>;
+    return this.answerTo(id, parse);
   }
 
   /** Wait for the answer to request `id`, checked by `parse`, or its timeout. */
@@ -286,7 +311,7 @@ export class HubComputerConnection {
     };
     const requestId = this.mintId('r');
     const refused =
-      this.refusal(request, !this.roomFor(false)) ??
+      this.refusal(request, !roomForStream(this.streams.values(), false)) ??
       (this.sendInner(this.requestFrame(requestId, request, device))
         ? null
         : RELAY_REQUEST_TOO_LARGE);
@@ -326,7 +351,7 @@ export class HubComputerConnection {
         ? RELAY_COMPUTER_OFFLINE
         : !this.agreedFeatures.includes(feature)
           ? wireFeatureRefusal(feature)
-          : !this.roomFor(answered)
+          : !roomForStream(this.streams.values(), answered)
             ? RELAY_HUB_BUSY
             : encoded !== null && this.sendText(encoded)
               ? null
@@ -340,21 +365,6 @@ export class HubComputerConnection {
     return () => {
       if (this.forgetStream(streamId)) this.sendInner({ type: 'stream.close', streamId });
     };
-  }
-
-  /**
-   * Whether another stream may open. Reads answered in parts have
-   * {@link REMOTE_MAX_OPEN_READS} places of their own, on top of the
-   * {@link SESSION_RELAY_MAX_OPEN_STREAMS} every other stream (a chat's, raw
-   * or not, and a list watch) shares as on any connection, so neither starves
-   * the other and the hub's chat view keeps all of its places.
-   *
-   * @param answered - Whether it is a read answered in parts.
-   */
-  private roomFor(answered: boolean): boolean {
-    const reads = [...this.streams.values()].filter((stream) => stream.answered).length;
-    if (answered) return reads < REMOTE_MAX_OPEN_READS;
-    return this.streams.size - reads < SESSION_RELAY_MAX_OPEN_STREAMS;
   }
 
   /**
@@ -398,17 +408,7 @@ export class HubComputerConnection {
 
   /** Why a request cannot go out now, or `null` when it can. */
   private refusal(request: RelayRequest, atCap: boolean): RelayError | null {
-    if (this.current.state !== 'open') return RELAY_COMPUTER_OFFLINE;
-    const feature = missingRelayFeature(this.hello.features, request);
-    if (feature) {
-      return {
-        status: 501,
-        code: 'needs_update',
-        feature,
-        message: 'This computer needs an update for that.',
-      };
-    }
-    return atCap ? RELAY_HUB_BUSY : null;
+    return requestRefusal(this.current.state === 'open', this.hello.features, request, atCap);
   }
 
   /**
