@@ -52,7 +52,7 @@ const StoredSourceSchema = z.discriminatedUnion('kind', [
   }),
   z.strictObject({
     kind: z.literal('file-place'),
-    place: z.enum(['temp', 'downloads', 'room-attachments']).optional(),
+    place: z.enum(['temp', 'own-folder-in-temp', 'downloads', 'room-attachments']).optional(),
     path: RealPath.optional(),
   }),
   z.strictObject({

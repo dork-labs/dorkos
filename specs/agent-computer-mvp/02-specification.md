@@ -2,12 +2,14 @@
 slug: agent-computer-mvp
 number: 261012-205009
 created: 2026-10-12
-status: specified
+status: superseded
 ---
 
 # One persistent local agent computer
 
-**Status:** Approved scope; implementation and acceptance pending.
+> **Superseded (2026-12-22).** The local sealed computer this spec built (`computer-local`, the Lima VM behind `computers.enabled`) is in the tree and off by default. Its path forward is [`space-computer-contract/02-specification.md` §10](../space-computer-contract/02-specification.md): the guest runs the computer entry and speaks the one contract, and the host-side OpenCode client and MCP bridge retire. The vendor-login-only rule for the guest stands (SCC §10). Kept for history; the text below is the 2026-10-12 plan.
+
+**Status:** Superseded by `space-computer-contract` §10. The 2026-10-12 scope was built behind the experiment; acceptance of the vendor sign-in path was never recorded.
 **Author:** Codex, under the human's new-session authorization.
 **Date:** 2026-10-12
 

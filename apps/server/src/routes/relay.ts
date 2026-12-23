@@ -1,43 +1,32 @@
 /**
- * Relay message bus routes — send messages, manage endpoints, query inbox,
- * and external adapter management.
+ * Relay message bus routes — send messages, a delivery receipt, an address's
+ * inbox and its removal, removing dead letters, and external adapter management.
+ * The message reads, mailboxes, dead-letter reads, metrics and traces are
+ * capabilities the mount serves (`services/relay/bus-doors/`, DOR-4978).
  *
  * @module routes/relay
  */
 import { Hono } from 'hono';
-import type { AgentSessionStoreLike, RelayCore, DeadLetterEntry } from '@dorkos/relay';
-import {
-  extractSessionIdFromSubject,
-  isServerManagedSubject,
-  SERVER_MANAGED_PREFIXES,
-  withoutCarriedTurnLimits,
-} from '@dorkos/relay';
+import type { AgentSessionStoreLike } from '@dorkos/relay';
+import { extractSessionIdFromSubject } from '@dorkos/relay';
 import {
   RelaySendMessageRequestSchema,
-  MessageListQuerySchema,
   InboxQuerySchema,
-  DeadLetterQuerySchema,
-  EndpointRegistrationSchema,
   reachesServerDestination,
 } from '@dorkos/shared/relay-schemas';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { readQuery } from '../http/request-query.js';
-import { DEFAULT_CWD } from '../lib/resolve-root.js';
 import type { TraceStore } from '../services/relay/trace-store.js';
-import { resolveSubjectLabels, type SubjectLabel } from '../services/relay/subject-resolver.js';
 import { isServerOnlyPrincipal } from '../services/relay/initiate-consent.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import {
   isFromNetwork,
   NETWORK_ACTION_REFUSAL,
 } from '../services/core/auth/sessions/network-level.js';
-import { runtimeRegistry } from '../services/core/runtime-registry.js';
-import { readHomeManifest } from '../services/core/agent-identity/index.js';
 import { createAdapterRoutes } from './relay-adapters.js';
 import { createRelayWebhookRoutes } from './relay-webhooks.js';
 import { logger } from '../lib/logger.js';
-import { TRACING_OFF } from './relay-problems.js';
 import {
   createReceiptStatusHandler,
   publishRelayMessage,
@@ -55,137 +44,6 @@ import {
   type RelayChatMesh,
 } from './relay-chat-place.js';
 import { launchRefusalReply } from './session-route-replies.js';
-
-/** Maximum characters for conversation preview text. */
-const PREVIEW_MAX_CHARS = 120;
-
-/** Minimal relay message shape used by conversation builder. */
-interface RelayMsg {
-  id: string;
-  subject: string;
-  status: string;
-  createdAt: string;
-}
-
-/** Structured conversation returned by the conversations endpoint. */
-interface Conversation {
-  id: string;
-  direction: 'outbound';
-  status: 'delivered' | 'failed' | 'pending';
-  from: SubjectLabel;
-  to: SubjectLabel;
-  preview: string;
-  payload: unknown;
-  responseCount: number;
-  sentAt: string;
-  completedAt: string | undefined;
-  durationMs: number | undefined;
-  subject: string;
-  sessionId: string | undefined;
-  traceId: string;
-  failureReason: string | undefined;
-}
-
-/**
- * Build structured conversations from relay messages, dead letters, and subject labels.
- *
- * Uses a pre-built Map for O(1) dead-letter lookups instead of repeated Array.find() calls.
- *
- * @param messages - Flat list of relay messages (newest first)
- * @param deadLetters - Dead letter entries for failed/expired messages
- * @param labelMap - Resolved human-readable labels keyed by subject string
- * @internal Exported for testing only.
- */
-export function buildConversations(
-  messages: RelayMsg[],
-  deadLetters: DeadLetterEntry[],
-  labelMap: Map<string, SubjectLabel>
-): Conversation[] {
-  // O(1) dead-letter lookup by messageId
-  const deadLetterMap = new Map(deadLetters.map((dl) => [dl.messageId, dl]));
-
-  // Separate requests from response chunks
-  const requests: RelayMsg[] = [];
-  const responseChunksBySubject = new Map<string, RelayMsg[]>();
-
-  for (const msg of messages) {
-    if (msg.subject.startsWith('relay.agent.') || msg.subject.startsWith('relay.system.')) {
-      requests.push(msg);
-    } else if (msg.subject.startsWith('relay.human.console.')) {
-      const existing = responseChunksBySubject.get(msg.subject) ?? [];
-      existing.push(msg);
-      responseChunksBySubject.set(msg.subject, existing);
-    }
-  }
-
-  // Build per-request from subjects using the Map for O(1) lookup
-  const fromSubjects = new Map<string, string>();
-  for (const req of requests) {
-    const dl = deadLetterMap.get(req.id);
-    let from = dl?.envelope?.from ?? '';
-    if (!from) {
-      if (req.subject.startsWith('relay.agent.')) {
-        from = 'relay.human.console.inferred';
-      } else if (req.subject.startsWith('relay.system.tasks.')) {
-        from = 'relay.system.console';
-      }
-    }
-    fromSubjects.set(req.id, from);
-  }
-
-  return requests.map((req) => {
-    const deadLetter = deadLetterMap.get(req.id);
-    const fromSubject = fromSubjects.get(req.id) ?? '';
-    const responseChunks = responseChunksBySubject.get(fromSubject) ?? [];
-    const lastChunk = responseChunks[0]; // messages are sorted newest-first
-
-    // Build preview from dead letter envelope (has full payload)
-    let preview = '';
-    let payload: unknown = undefined;
-    if (deadLetter?.envelope?.payload) {
-      // The sender's words, never the limits the server carried on them (DOR-5151).
-      payload = withoutCarriedTurnLimits(deadLetter.envelope.payload);
-      const p = payload as Record<string, unknown>;
-      const text = p?.content ?? p?.text ?? p?.message;
-      preview =
-        typeof text === 'string'
-          ? text.slice(0, PREVIEW_MAX_CHARS)
-          : JSON.stringify(payload).slice(0, PREVIEW_MAX_CHARS);
-    }
-
-    // Use the shared parser so conversation session IDs are extracted
-    // correctly from both the legacy shape (`relay.agent.<sessionId>`) and
-    // the new runtime-scoped shape (`relay.agent.<runtimeType>.<sessionId>`).
-    const sessionId = req.subject.startsWith('relay.agent.')
-      ? (extractSessionIdFromSubject(req.subject) ?? undefined)
-      : undefined;
-
-    return {
-      id: req.id,
-      direction: 'outbound' as const,
-      status:
-        req.status === 'delivered'
-          ? ('delivered' as const)
-          : req.status === 'failed'
-            ? ('failed' as const)
-            : ('pending' as const),
-      from: labelMap.get(fromSubject) ?? { label: 'Unknown', raw: fromSubject },
-      to: labelMap.get(req.subject) ?? { label: req.subject, raw: req.subject },
-      preview,
-      payload,
-      responseCount: responseChunks.length,
-      sentAt: req.createdAt,
-      completedAt: lastChunk?.createdAt as string | undefined,
-      durationMs: lastChunk
-        ? new Date(lastChunk.createdAt as string).getTime() - new Date(req.createdAt).getTime()
-        : undefined,
-      subject: req.subject,
-      sessionId,
-      traceId: req.id,
-      failureReason: deadLetter?.reason as string | undefined,
-    };
-  });
-}
 
 /** What the Relay routes read. */
 export interface RelayRouteDeps extends RelayPublishDeps {
@@ -214,15 +72,15 @@ const ENDPOINT_NOT_FOUND = 'That address has no mailbox.';
 const RESERVED_SUBJECT_REFUSAL = 'DorkOS keeps that address for itself. Send somewhere else.';
 
 /**
- * The Relay routes, mounted at `/api/relay`: messages, endpoints, dead letters,
- * metrics and traces, plus the connection routes when an
- * adapter manager is handed over.
+ * The Relay routes, mounted at `/api/relay`: sending a message, its receipt, an
+ * address's inbox and removal, and removing dead letters, plus the connection
+ * routes when an adapter manager is handed over.
  *
  * @param deps - The bus, and the optional adapter manager, traces and activity feed.
  * @returns The routes.
  */
 export function createRelayRoutes(deps: RelayRouteDeps): Hono<ApiEnv> {
-  const { relayCore, adapterManager, traceStore } = deps;
+  const { relayCore, adapterManager } = deps;
   const router = new Hono<ApiEnv>();
 
   // POST /messages — Send a message
@@ -295,89 +153,6 @@ export function createRelayRoutes(deps: RelayRouteDeps): Hono<ApiEnv> {
 
   router.get('/messages/:messageId/status', createReceiptStatusHandler(relayCore));
 
-  // GET /messages — List with filters and cursor pagination
-  router.get('/messages', (c) => {
-    const result = MessageListQuerySchema.safeParse(readQuery(c));
-    if (!result.success) return validationProblem(c, result.error);
-    return c.json(relayCore.listMessages(result.data));
-  });
-
-  // GET /conversations — Grouped request/response exchanges with human labels
-  router.get('/conversations', async (c) => {
-    try {
-      const messages = relayCore.listMessages({});
-      const deadLetters = await relayCore.getDeadLetters();
-
-      // Collect all unique subjects and resolve human-readable labels
-      const allSubjects = [...new Set(messages.messages.map((m) => m.subject))];
-      const vaultRoot = DEFAULT_CWD;
-      const resolverDeps = {
-        getSession: async (id: string) => {
-          // Label resolution is best-effort. If the session's runtime is not
-          // currently registered (e.g., a stored codex session pre-rollout),
-          // skip labeling rather than 500-ing the whole /conversations response.
-          try {
-            const runtime = await runtimeRegistry.resolveForSession(id);
-            return runtime.getSession(vaultRoot, id);
-          } catch {
-            return null;
-          }
-        },
-        readManifest: readHomeManifest,
-      };
-      const labelMap = await resolveSubjectLabels(allSubjects, resolverDeps);
-
-      const conversations = buildConversations(messages.messages, deadLetters, labelMap);
-      return c.json({ conversations });
-    } catch (err) {
-      logger.error('[relay] GET /conversations failed', { err });
-      return problem(c, 'internal_error', {
-        detail: 'Couldn’t list message exchanges. Try again.',
-      });
-    }
-  });
-
-  // GET /messages/:messageId — Get single message with its full per-endpoint delivery
-  // breakdown (all rows join on the envelope id after identity unification).
-  router.get('/messages/:messageId', (c) => {
-    const message = relayCore.getMessageDetail(c.req.param('messageId'));
-    if (!message) return problem(c, 'not_found', { detail: 'That message doesn’t exist.' });
-    return c.json(message);
-  });
-
-  // GET /endpoints — List registered endpoints
-  router.get('/endpoints', (c) => c.json(relayCore.listEndpoints()));
-
-  // POST /endpoints — Register an endpoint
-  router.post('/endpoints', async (c) => {
-    const result = EndpointRegistrationSchema.safeParse(readJsonBody(c));
-    if (!result.success) return validationProblem(c, result.error);
-
-    // This route takes a client-supplied subject and, with login off by
-    // default, is reachable by anything that can reach the port. A mailbox in a
-    // namespace the server manages intercepts mail addressed to an agent, to
-    // the person, or to the server — and on a subject the server publishes
-    // control signals to it manufactures a false confirmation (see
-    // `isControlSubject`). The same list the agent tool surface enforces, asked
-    // here too rather than trusted to a caller.
-    if (isServerManagedSubject(result.data.subject)) {
-      return problem(c, 'reserved_subject', {
-        detail: 'DorkOS manages that address. Use one outside its own prefixes.',
-        extensions: { reservedPrefixes: SERVER_MANAGED_PREFIXES },
-      });
-    }
-
-    try {
-      const endpoint = await relayCore.registerEndpoint(result.data.subject);
-      return c.json(endpoint, 201);
-    } catch (err) {
-      logger.info('[relay] POST /endpoints refused', { err });
-      return problem(c, 'invalid_request', {
-        detail: 'Couldn’t register that address. Check it, then try again.',
-      });
-    }
-  });
-
   // GET /endpoints/:subject/inbox — Read inbox. The subject takes every
   // remaining segment but the last, as dots and slashes alike may sit in it.
   router.get('/endpoints/:subject{.+}/inbox', async (c) => {
@@ -403,54 +178,6 @@ export function createRelayRoutes(deps: RelayRouteDeps): Hono<ApiEnv> {
     return c.json({ success: true });
   });
 
-  // GET /dead-letters — List dead-letter messages
-  router.get('/dead-letters', async (c) => {
-    const result = DeadLetterQuerySchema.safeParse(readQuery(c));
-    if (!result.success) return validationProblem(c, result.error);
-    const { endpointHash } = result.data;
-    const deadLetters = await relayCore.getDeadLetters(endpointHash ? { endpointHash } : undefined);
-    return c.json(deadLetters);
-  });
-
-  // GET /dead-letters/aggregated — Dead letters grouped by source + reason
-  router.get('/dead-letters/aggregated', async (c) => {
-    const deadLetters = await relayCore.getDeadLetters();
-
-    const groups = new Map<
-      string,
-      {
-        source: string;
-        reason: string;
-        count: number;
-        firstSeen: string;
-        lastSeen: string;
-        sample: unknown;
-      }
-    >();
-
-    for (const dl of deadLetters) {
-      const source = dl.envelope?.from ?? 'unknown';
-      const key = `${source}::${dl.reason}`;
-      const existing = groups.get(key);
-      if (existing) {
-        existing.count++;
-        if (dl.failedAt < existing.firstSeen) existing.firstSeen = dl.failedAt;
-        if (dl.failedAt > existing.lastSeen) existing.lastSeen = dl.failedAt;
-      } else {
-        groups.set(key, {
-          source,
-          reason: dl.reason,
-          count: 1,
-          firstSeen: dl.failedAt,
-          lastSeen: dl.failedAt,
-          sample: dl.envelope,
-        });
-      }
-    }
-
-    return c.json({ groups: [...groups.values()] });
-  });
-
   // DELETE /dead-letters — Remove dead letters matching a source + reason group
   router.delete('/dead-letters', async (c) => {
     const { source, reason } = readJsonBody(c, { emptyAs: {} }) as {
@@ -470,27 +197,9 @@ export function createRelayRoutes(deps: RelayRouteDeps): Hono<ApiEnv> {
     return c.json({ removed: toRemove.length });
   });
 
-  // GET /metrics — Relay system metrics (from RelayCore)
-  router.get('/metrics', (c) => c.json(relayCore.getMetrics()));
-
-  // GET /messages/:messageId/trace — Full trace for a message
-  router.get('/messages/:messageId/trace', (c) => {
-    if (!traceStore) return problem(c, 'not_found', { detail: TRACING_OFF });
-    const span = traceStore.getSpanByMessageId(c.req.param('messageId'));
-    if (!span) return problem(c, 'not_found', { detail: 'No trace for that message.' });
-    const spans = traceStore.getTrace(span.traceId);
-    return c.json({ traceId: span.traceId, spans });
-  });
-
-  // GET /trace/metrics — Aggregate delivery metrics from TraceStore
-  router.get('/trace/metrics', (c) => {
-    if (!traceStore) return problem(c, 'not_found', { detail: TRACING_OFF });
-    return c.json(traceStore.getMetrics());
-  });
-
   // --- Adapter Management Routes ---
   if (adapterManager) {
-    router.route('/', createAdapterRoutes({ adapterManager, traceStore, activity: deps.activity }));
+    router.route('/', createAdapterRoutes({ adapterManager, activity: deps.activity }));
     router.route('/', createRelayWebhookRoutes(adapterManager));
   }
 

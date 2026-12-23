@@ -87,6 +87,12 @@
       "description": "Port the server listens on, and the port CLI commands call. A command flag wins over it."
     },
     {
+      "name": "DORKOS_SESSION_ID",
+      "secret": false,
+      "required": false,
+      "description": "Set by DorkOS in an agent's shell: the chat its turn runs in. Settings changes made there are the agent's."
+    },
+    {
       "name": "DORKOS_STARTUP_RETRY_OF",
       "secret": false,
       "required": false,

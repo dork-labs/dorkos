@@ -7,7 +7,7 @@ import type { NewChatMessage } from '../../conversations/chat-messages/chat-mess
 import type { AsideCarry } from '../room-trigger/aside.js';
 import { marksOfCeiling } from '../../core/turn-power/turn-marks.js';
 import { carryFrom } from './seat-carry.js';
-import { joinSeatCarry } from './join-seat-carry.js';
+import { joinSeatCarry } from '@dorkos/shared/turn-start-carries';
 import {
   parseCarriedHold,
   parseCarriedTrusted,

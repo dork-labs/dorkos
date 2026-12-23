@@ -31,13 +31,11 @@
 import { Hono, type Context } from 'hono';
 import {
   AddTrustedSourceBodySchema,
-  AnswerOwnerMadePromptBodySchema,
   OUTSIDE_TEXT_RANK,
   PatchAgentPermissionsBodySchema,
   SetAgentOutsideTextBodySchema,
   SetOutsideTextBodySchema,
   PatchPermissionDefaultsBodySchema,
-  SetOwnerMadeBodySchema,
   SetPermissionPresetBodySchema,
   UndoPermissionChangeBodySchema,
 } from '@dorkos/shared/permissions';
@@ -53,6 +51,7 @@ import {
 import type { Problem, ProblemCode } from '@dorkos/shared/problem';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
+import { registerOwnerMadeRoutes } from './permissions-owner-made.js';
 import {
   resolveDecisionAuthority,
   type LoginEnabledLookup,
@@ -71,7 +70,6 @@ import { resolveAnswererName } from '../services/identity/operator-profile.js';
 import type { RequestUser } from '../services/core/auth/session-gate.js';
 import {
   addTrustedSource,
-  answerOwnerMadePrompt,
   PermissionError,
   type PermissionErrorCode,
   personWriter,
@@ -80,7 +78,6 @@ import {
   removeTrustedSource,
   setAgentOutsideText,
   setEveryoneOutsideText,
-  setOwnerMade,
   type PermissionService,
   type PermissionWriter,
 } from '../services/core/permissions/index.js';
@@ -399,59 +396,8 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
 
   // GET /api/permissions/owner-made is `permissions.list_owner_made` on the capability mount.
 
-  // "I made this agent" gives it the owner's global choices (the Outside text switch, trusted
-  // sources), so marking is a raise: refused from the network, and confirmed first. "I didn't"
-  // tightens, and answers at once.
-  router.put('/agents/:agentId/owner-made', async (c) => {
-    const caller = person(c);
-    if ('refusal' in caller) return caller.refusal;
-    const body = SetOwnerMadeBodySchema.safeParse(readJsonBody(c));
-    if (!body.success) return validationProblem(c, body.error);
-    if (fromNetwork(c) && body.data.made) {
-      return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
-    }
-    const id = c.req.param('agentId');
-    const run = async () => {
-      try {
-        return c.json(await setOwnerMade(id, body.data.made, caller.writer, body.data.surface));
-      } catch (err) {
-        return sendPermissionError(c, err);
-      }
-    };
-    return raiseOrRun(
-      c,
-      body.data.made,
-      { target: id, input: body.data, reason: 'Mark an agent as one you made.' },
-      run
-    );
-  });
-
-  // The one-time question after the update: which of these agents did you make?
-  router.post('/permissions/owner-made/answer', async (c) => {
-    const caller = person(c);
-    if ('refusal' in caller) return caller.refusal;
-    const body = AnswerOwnerMadePromptBodySchema.safeParse(readJsonBody(c));
-    if (!body.success) return validationProblem(c, body.error);
-    const raises = body.data.answer === 'confirmed' && body.data.agentIds.length > 0;
-    if (fromNetwork(c) && raises) {
-      return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
-    }
-    const run = async () => {
-      try {
-        return c.json(
-          await answerOwnerMadePrompt(body.data.answer, body.data.agentIds, caller.writer)
-        );
-      } catch (err) {
-        return sendPermissionError(c, err);
-      }
-    };
-    return raiseOrRun(
-      c,
-      raises,
-      { target: 'owner-made', input: body.data, reason: 'Mark agents as ones you made.' },
-      run
-    );
-  });
+  // The "agents you made" writes (spec `fewer-asks` §7.3), behind the same bars.
+  registerOwnerMadeRoutes(router, { person, fromNetwork, raiseOrRun, sendPermissionError });
 
   // Outside text for everyone (spec `fewer-asks` §7.1): a looser stop lets reads through
   // unmarked, so it is a raise, refused from the network and confirmed first. A stricter one

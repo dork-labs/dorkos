@@ -5,7 +5,7 @@ kind: hygiene
 status: proposed
 actor: agent
 gates: []
-prs: []
+prs: [5946]
 ratchet-release: []
 field-changes: []
 ---
@@ -60,9 +60,10 @@ What changed:
   the same first-step refusal.
 - New census checks (`environment-jobs`): every `uses:` in a job naming any
   environment is pinned to a commit SHA, with no exception list
-  (`actions/create-github-app-token` is pinned to v3.4.0,
-  `f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc`, in all four workflows that use
-  it), and a job that reads an environment's secret must name that
+  (`actions/create-github-app-token` is pinned to one SHA Security has read
+  in every workflow that uses it: v3.4.0, `f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc`,
+  then v3.5.0, `acaece7d8da19e4b5d04e168913c70a76932682e`, from Dec 21, #5946),
+  and a job that reads an environment's secret must name that
   environment.
 - `queue-repeat-guard` moves from `merge_group` (the pull request's own copy
   of the workflow) to `workflow_run` on changelog-fragment-check (main's

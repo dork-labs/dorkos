@@ -83,6 +83,7 @@ import { relaySettingsAgentToolsDomain } from '../../relay/agent-tools/relay-set
 import { relayTraceAgentToolsDomain } from '../../relay/agent-tools/trace-capabilities.js';
 import { relaySetupReadDomain } from '../../relay/setup-reads/relay-setup-read-capabilities.js';
 import { claimFeedDomain } from '../../relay/claim-feed/claim-feed-capabilities.js';
+import { RELAY_BUS_DOMAINS } from '../../relay/bus-doors/relay-bus-capabilities.js';
 import { meshAgentToolsDomain } from '../../mesh/agent-tools/mesh-agent-capabilities.js';
 import { extensionBuilderToolsDomain } from '../../extensions/builder-tools/builder-tool-capabilities.js';
 import { relayMessageAgentToolsDomain } from '../../relay/agent-tools/relay-message-capabilities.js';
@@ -300,6 +301,9 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.relaySetupReadDeps) domains.push(relaySetupReadDomain);
   // The claim feed on `/api/relay/unclaimed-chats`, where its hand routes were (DOR-4978).
   if (deps.claimFeedDeps) domains.push(claimFeedDomain);
+  // Relay's message and connection doors, on every server: while Relay or its chat-connection
+  // manager is off, each path's precheck answers the `/api` 404 first (DOR-4978).
+  domains.push(...RELAY_BUS_DOMAINS);
   if (deps.roomDeps) domains.push(roomsDomain);
   if (deps.sessionCompactionDeps) domains.push(sessionDomain);
   if (deps.chatMessageDeps) domains.push(chatDomainWithStops);
@@ -512,6 +516,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     sessionRelayDomain,
     relaySetupReadDomain,
     claimFeedDomain,
+    ...RELAY_BUS_DOMAINS,
     roomsDomain,
     sessionDomain,
     chatDomainWithStops,

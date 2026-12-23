@@ -92,7 +92,7 @@ export function createAccountMethods(baseUrl: string) {
     },
 
     async getLimitHistory(sessionId: string): Promise<{ entries: LimitHistoryEntry[] }> {
-      return (await api.call('sessions.getLimitHistory', { path: { sessionId } })) as {
+      return (await api.call('sessions.get_limit_history', { path: { sessionId } })) as {
         entries: LimitHistoryEntry[];
       };
     },

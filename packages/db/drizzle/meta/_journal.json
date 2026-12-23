@@ -1783,8 +1783,22 @@
     {
       "idx": 254,
       "version": "6",
-      "when": 1797993059138,
-      "tag": "20261223023059_dor5171_kept_beat_fires",
+      "when": 1797986634953,
+      "tag": "20261223004354_chat_turn_teammates",
+      "breakpoints": true
+    },
+    {
+      "idx": 255,
+      "version": "6",
+      "when": 1797996256148,
+      "tag": "20261223032416_dor5614_drop_legacy_mcp_key",
+      "breakpoints": true
+    },
+    {
+      "idx": 256,
+      "version": "6",
+      "when": 1798003832783,
+      "tag": "20261223053032_dor5171_kept_beat_fires",
       "breakpoints": true
     }
   ]

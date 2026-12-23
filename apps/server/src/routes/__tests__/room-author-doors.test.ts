@@ -271,13 +271,8 @@ describe('the room author agrees with context.caller', () => {
     });
 
     /** A key on the request, as the gate verified it. */
-    const key = (legacy: boolean) =>
-      ({
-        userId: install.ownerId(),
-        credential: 'api-key',
-        credentialId: 'k',
-        ...(legacy ? { legacyMcpKey: true } : {}),
-      }) as never;
+    const key = () =>
+      ({ userId: install.ownerId(), credential: 'api-key', credentialId: 'k' }) as never;
     const APPROVAL = { 'x-dorkos-approval': 'any' };
     const AGENT = { 'x-dorkos-agent': 'does-not-verify' };
 
@@ -285,14 +280,7 @@ describe('the room author agrees with context.caller', () => {
     // cases, gets no author (`callerOfRequest` names the caller from the same facts).
     it.each([
       ['no credential', () => facts({ headers: { ...PERSON_REQUEST.headers, ...APPROVAL } })],
-      [
-        'a key',
-        () => facts({ headers: { ...PERSON_REQUEST.headers, ...APPROVAL }, user: key(false) }),
-      ],
-      [
-        'a shared key',
-        () => facts({ headers: { ...PERSON_REQUEST.headers, ...APPROVAL }, user: key(true) }),
-      ],
+      ['a key', () => facts({ headers: { ...PERSON_REQUEST.headers, ...APPROVAL }, user: key() })],
       [
         'a signed-in account',
         () =>
@@ -359,11 +347,6 @@ describe('the room author agrees with context.caller', () => {
       const go = async (req: ReturnType<typeof install.as>) => (body ? req.send(body) : req);
       const path = () => url.replace('EXT', install.externalAuthorId());
       it.each([
-        ['a peer', () => install.asSharedKey(method, path())],
-        [
-          'an unnamed caller with a shared key',
-          () => install.asSharedKey(method, path()).set(APPROVAL_HEADER, 'any'),
-        ],
         [
           'an unnamed caller with a key',
           () => install.as('program key', method, path()).set(APPROVAL_HEADER, 'any'),
