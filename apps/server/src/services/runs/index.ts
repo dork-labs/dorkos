@@ -118,7 +118,7 @@ export interface RunRecord {
   /** The space face of the turn port (§3.1). */
   port: SpaceTurnPort;
   /** The computer face the record hands its runs to: what a chat's stop and answer ask (W9). */
-  computer: () => ComputerTurnPort | undefined;
+  readonly computer: () => ComputerTurnPort | undefined;
   /** What a run's moves do to its `start_turn` (§6.2). */
   starts: StartTurns;
   /** A chat's runs as every device reads them (§4.6), by any id the chat answers to. */
