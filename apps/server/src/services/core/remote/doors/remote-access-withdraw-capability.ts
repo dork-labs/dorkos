@@ -46,7 +46,7 @@ export function createRemoteAccessWithdraw(
     description:
       'Turns DorkOS managed remote access off on this computer and asks DorkOS Cloud to forget ' +
       'it, then answers with where remote access stands. Works with login or Cloud down. Only ' +
-      'the owner, at this computer or on an encrypted connection, using the app.',
+      'the owner, at this computer or over an encrypted link, using the app.',
     tier: 'act',
     area: null,
     areaNote: 'the owner’s own remote access; agents never change it',

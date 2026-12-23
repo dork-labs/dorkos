@@ -13691,7 +13691,7 @@ export interface paths {
         put?: never;
         /**
          * Withdraw managed remote access
-         * @description Turns DorkOS managed remote access off on this computer and asks DorkOS Cloud to forget it, then answers with where remote access stands. Works with login or Cloud down. Only the owner, at this computer or on an encrypted connection, using the app.
+         * @description Turns DorkOS managed remote access off on this computer and asks DorkOS Cloud to forget it, then answers with where remote access stands. Works with login or Cloud down. Only the owner, at this computer or over an encrypted link, using the app.
          */
         post: operations["remote-access.withdraw"];
         delete?: never;
