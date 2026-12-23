@@ -198,7 +198,7 @@ function countClosure(root: string, files: readonly string[]): Counts {
  */
 export function measure(root: string): Counts {
   const roots = ROOTS.map((r) => join(root, r));
-  const missing = ROOTS.filter((_, i) => !isFile(roots[i]));
+  const missing = ROOTS.filter((r) => !isFile(join(root, r)));
   if (missing.length > 0)
     throw new ComputerClosureError(
       `root ${missing.join(', ')} is gone; name its new path in ROOTS`

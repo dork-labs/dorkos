@@ -55,7 +55,7 @@ group('judge', () => {
     const { failures, notes } = judge({ ...HELD, files: 690, space: 299 }, HELD, null);
     expect(failures).toEqual([]);
     expect(notes.map((f) => f.column)).toEqual(['files', 'space']);
-    expect(describe(notes[0])).toContain('pnpm check:computer-closure -- --update');
+    expect(describe(notes[0]!)).toContain('pnpm check:computer-closure -- --update');
     expect(lowered({ ...HELD, files: 690, routes: 1 }, HELD)).toEqual({ ...HELD, files: 690 });
   });
 
@@ -68,7 +68,7 @@ group('judge', () => {
     const raised = { ...HELD, space: 310 };
     const { failures } = judge(raised, raised, HELD);
     expect(failures).toEqual([{ kind: 'raised', column: 'space', count: 310, baseline: 300 }]);
-    expect(describe(failures[0])).toContain('only goes down');
+    expect(describe(failures[0]!)).toContain('only goes down');
   });
 });
 
