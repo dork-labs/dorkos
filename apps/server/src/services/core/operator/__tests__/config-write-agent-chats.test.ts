@@ -160,6 +160,25 @@ describe('agent chats at once at the general settings doors', () => {
     expect(stored()).toBe(8);
   });
 
+  it('refuses a raise from an agent’s shell at the terminal, and lets it lower', () => {
+    // Purpose: fails if an empty agent turn under the terminal's authority, which an agent's
+    // shell sends (DOR-5752), is let raise it.
+    const fromShell = (maxAgentChats: number) =>
+      write.applyGuardedConfigWrite({
+        patch: { runtimes: { maxAgentChats } },
+        authority: write.LOCAL_OPERATOR_AUTHORITY,
+        source: 'dorkos config set',
+        writer: { kind: 'unattributed' },
+        agentTurn: {},
+      });
+    const raise = fromShell(12);
+    if (raise.ok || raise.kind !== 'refused') throw new Error('expected a refusal');
+    expect(raise.refusal).toMatchObject({ status: 403, code: 'MAX_AGENT_CHATS' });
+    expect(stored()).toBe(8);
+    expect(fromShell(3).ok).toBe(true);
+    expect(stored()).toBe(3);
+  });
+
   it('lets the person raise it at the terminal, and the log says it was their own write', () => {
     const result = write.applyGuardedConfigWrite({
       patch: { runtimes: { maxAgentChats: 12 } },

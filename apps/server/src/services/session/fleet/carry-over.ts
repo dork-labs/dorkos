@@ -39,10 +39,10 @@ import { startCarriedTurn, type CarryOverTurns } from './carry-over-launch.js';
 import { carryAccountMoveMarks } from '../../core/turn-power/seat-marks.js';
 import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js';
 import {
-  getStartWorkService,
-  StartWorkInputError,
-  type StartReservation,
-} from '../../extensions/start-work.js';
+  CarriedStarterTaken,
+  reserveCarriedStarter,
+  type CarriedStarterReservation,
+} from '@dorkos/shared/turn-start-hooks';
 import { gatherCarryOverSummary, runGitForSummary } from './carry-over-summary.js';
 import { readChatHistory, transcriptPointer } from './chat-history-source.js';
 import {
@@ -347,7 +347,7 @@ export async function carryOverSession(request: CarryOverRequest): Promise<strin
 /** The launch folder and the provisional ownership held before handover. */
 interface CarriedLaunch {
   cwd: string;
-  reservation: StartReservation | null;
+  reservation: CarriedStarterReservation | null;
   onNotStarted?: () => void;
   forgetCarriedWords?: () => void;
 }
@@ -406,12 +406,10 @@ async function launchCarriedSession(
         claimedBy: source.claimedBy,
       },
       reserveStarter(discardPending) {
-        const claimed = getStartWorkService()?.reserveFromChat({
+        launched.reservation = reserveCarriedStarter({
           sessionId: newId,
           parentSessionId: source.sessionId,
-          carry: true,
         });
-        if (claimed?.ok) launched.reservation = claimed.reservation;
         launched.onNotStarted = () => {
           try {
             if (!discardPending()) return;
@@ -426,7 +424,7 @@ async function launchCarriedSession(
   } catch (err) {
     if (err instanceof Error && 'reason' in err && err.reason === 'write') throw err;
     if (
-      err instanceof StartWorkInputError ||
+      err instanceof CarriedStarterTaken ||
       (err instanceof Error && 'code' in err && err.code === 'SESSION_BIRTH_CONTEXT_UNAVAILABLE')
     )
       throw new CarryOverError(409, 'MOVE_CHANGED', 'This chat changed. Try the move again.');

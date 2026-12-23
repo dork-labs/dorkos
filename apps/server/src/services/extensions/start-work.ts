@@ -34,9 +34,7 @@
  * projector's lifecycle, the starts this process is launching, and, read from
  * saved rows, its chats with a run that has not ended (a start waiting for a
  * launch slot or for a paused agent included), so neither a burst of clicks
- * nor a restart gets past it.
- *
- * The check and the row that claims the slot are written with no await
+ * nor a restart gets past it. The check and the row that claims the slot are written with no await
  * between them, so concurrent starts cannot overshoot either limit.
  *
  * @module services/extensions/start-work
@@ -70,6 +68,7 @@ import type {
   StartedByInsert,
 } from '../conversations/chat-origin/session-started-by-store.js';
 import { checkStartWorkEligibility, type StartWorkEligibility } from './start-work-eligibility.js';
+import './boot/carried-starter.js';
 
 /** The source kind a start keeps its words under: its `session_started_by` row. */
 const START_SOURCE = 'start-work';

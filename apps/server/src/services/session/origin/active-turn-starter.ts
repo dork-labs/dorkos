@@ -1,6 +1,5 @@
 /** Display-only provenance while one runtime send is in flight. */
 import type { TurnStarter, AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
-import { clearTurnSteering } from '../../conversations/chat-messages/chat-started-turns.js';
 import { primaryOf } from '../resolution/session-key-registry.js';
 
 const LABELS: Record<TurnStarter, string> = {
@@ -15,11 +14,28 @@ const LABELS: Record<TurnStarter, string> = {
   unknown: 'something DorkOS couldn’t identify',
 };
 const active = new Map<string, Set<{ starter: TurnStarter | undefined }>>();
+const idleListeners = new Set<(sessionId: string) => void>();
+
+/**
+ * Hear when a chat has no send in flight, before its first one starts and after its last one
+ * settles. Chat messaging clears the chat's steering then (C19).
+ *
+ * @param listener - Called with the chat's primary id.
+ * @returns A function that stops listening.
+ */
+export function onTurnStartersIdle(listener: (sessionId: string) => void): () => void {
+  idleListeners.add(listener);
+  return () => idleListeners.delete(listener);
+}
+
+function idle(key: string): void {
+  for (const listener of idleListeners) listener(key);
+}
 
 /** Record a send only while it runs; a stale settle cannot erase a newer send. */
 export function beginTurnStarter(sessionId: string, starter: TurnStarter | undefined): () => void {
   const key = primaryOf(sessionId);
-  if (!active.has(key)) clearTurnSteering(key);
+  if (!active.has(key)) idle(key);
   const entry = { starter };
   const entries = active.get(key) ?? new Set();
   entries.add(entry);
@@ -28,7 +44,7 @@ export function beginTurnStarter(sessionId: string, starter: TurnStarter | undef
     entries.delete(entry);
     if (entries.size === 0 && active.get(key) === entries) {
       active.delete(key);
-      clearTurnSteering(key);
+      idle(key);
     }
   };
 }
