@@ -83,6 +83,7 @@ import {
   createBindingListSessionsHandler,
 } from './binding-tools.js';
 import { checkedNotifyTargetLabel } from '../notify-target.js';
+import { checkedCallTarget } from './notify-call-target.js';
 
 const [LIST_ENDPOINTS, NOTIFY_USER] = RELAY_MESSAGE_TOOL_NAMES;
 const [LIST_BINDINGS, CREATE_BINDING, DELETE_BINDING, LIST_BINDING_CHATS] = BINDING_TOOL_NAMES;
@@ -157,7 +158,6 @@ async function runTool(
       const handler = createRelayNotifyUserHandler(tools, {
         ...identity,
         sessionId: () => sessionId,
-        approvedByPerson: context.approval?.via === 'approval',
         ...(context.identity?.agentPath ? { agentPath: context.identity.agentPath } : {}),
       });
       return unwrapMcpEnvelope(await handler(args));
@@ -229,6 +229,18 @@ export const relayMessageAgentToolsDomain: CapabilityDomain = {
         return { ...(input as Record<string, unknown>), ...(chat ? { chat } : {}) };
       },
       approvalDisplayFields: ['channel', 'message', 'chat'],
+      // And the approval is bound to that chat, so a yes for one never sends to another: a retry
+      // whose check finds another chat gets a fresh card (spec `fewer-asks` §8.2.1).
+      approvalSubject: { field: 'chat', kind: 'chat' },
+      describeApprovalSubject: async (deps, input) => {
+        const target = checkedCallTarget(input);
+        if (!target) return undefined;
+        const adapter = deps.operatorDeps?.bindingStore
+          ?.getAll()
+          .find((binding) => binding.id === target.bindingId)?.adapterId;
+        const label = adapter ? `${adapter} chat ${target.chatId}` : `chat ${target.chatId}`;
+        return { label, id: `${target.bindingId}:${target.chatId}` };
+      },
       auditAction: 'mcp.relay_notify_user',
       // It delivers on a bound chat, or the person's DorkOS direct message: both need the two.
       requires: ['relay', 'chat-connections'],

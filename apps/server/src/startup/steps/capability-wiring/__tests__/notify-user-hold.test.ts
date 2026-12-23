@@ -22,6 +22,9 @@ import {
   resolveCallPermission,
 } from '../../../../services/core/capabilities/permission-enforcement.js';
 import { registerNotifyUserHold } from '../notify-user-hold.js';
+import { subjectOfCall } from '../../../../services/core/approvals/approval-subject.js';
+import { approvalBindingInput } from '../../../../services/core/capabilities/declarations/gate-action.js';
+import { hashApprovalInput } from '../../../../services/core/approvals/index.js';
 import {
   checkedNotifyTargetLabel,
   setNotifyTurnMarks,
@@ -209,8 +212,7 @@ describe("the chat a marked turn's note was checked against", () => {
     latest: Chat,
     publish: Publish,
     chat: string | null = 'chat-juno',
-    handlerFor = createRelayNotifyUserHandler,
-    approvedByPerson = false
+    handlerFor = createRelayNotifyUserHandler
   ) => {
     const toolDeps = {
       ...all(latest),
@@ -227,7 +229,6 @@ describe("the chat a marked turn's note was checked against", () => {
       subject: 'relay.agent.juno',
       agentId: 'agent-juno',
       sessionId: () => chat ?? undefined,
-      approvedByPerson,
     };
     const answer = await handlerFor(toolDeps, identity)(note);
     return JSON.parse(answer.content[0]!.text) as { sent: boolean; code?: string };
@@ -266,20 +267,30 @@ describe("the chat a marked turn's note was checked against", () => {
     expect(unchanged).toHaveBeenCalledTimes(1);
   });
 
-  it('sends a yes only on the check its card named, never on one its retry made afresh', async () => {
-    const yes = (latest: Chat, publish: Publish) =>
-      send(latest, publish, 'chat-juno', createRelayNotifyUserHandler, true);
-    // Two identical calls each raise a card on the one check; the first retry takes it and sends.
-    expect(check('group')).toBe('messages');
-    expect(check('group')).toBe('messages');
-    expect(check('group')).toBe('messages');
-    const first = vi.fn<Publish>(async () => ({ deliveredTo: 1 }));
-    expect(await yes('group', first)).toMatchObject({ sent: true });
-    // The second retry finds no check (as after a restart or the cap) and makes one now.
-    expect(check('other')).toBe('messages');
-    const second = vi.fn<Publish>(async () => ({ deliveredTo: 1 }));
-    expect(await yes('other', second)).toMatchObject({ sent: false, code: 'TARGET_CHANGED' });
-    expect(second).not.toHaveBeenCalled();
+  it('binds a yes to the chat its card named: a retry that finds another is a new approval', async () => {
+    const notify = composeCapabilityRegistryForDocs().get('relay.notify_user')!;
+    /** One call (its own parsed input), checked with `latest` the most recent chat. */
+    const boundFor = async (latest: Chat) => {
+      const call = { message: note.message };
+      registerNotifyUserHold(
+        () =>
+          ({
+            ...all(latest),
+            meshCore: deps({ kind: 'private', approver: true }).meshCore,
+          }) as never
+      );
+      markedHoldByInput('relay_notify_user', {
+        input: call,
+        sessionId: 'chat-juno',
+        identity: { agentPath: AGENT },
+      });
+      const { binding } = await subjectOfCall(notify, all(latest) as never, call);
+      return hashApprovalInput(approvalBindingInput(gateViewOf(notify), call, undefined, binding));
+    };
+    // The card's call and its retry, both against the group: one approval fits both.
+    expect(await boundFor('group')).toBe(await boundFor('group'));
+    // The retry finds another chat by then: the card's yes does not fit it.
+    expect(await boundFor('other')).not.toBe(await boundFor('group'));
   });
 
   it('refuses a yes whose retry finds another group by then', async () => {

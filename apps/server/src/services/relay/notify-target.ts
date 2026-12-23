@@ -27,6 +27,7 @@ import type { AdapterBinding } from '@dorkos/shared/relay-schemas';
 import { mayApprove } from '@dorkos/relay/approver-allowlist';
 import { bindingStillBridges } from './chat-bridge/bound-subject.js';
 import { bindingAllowsInitiate } from './initiate-consent.js';
+import { noteCallTarget } from './agent-tools/notify-call-target.js';
 
 /** Minimal binding-store surface the resolver reads. */
 export interface NotifyTargetBindingStore {
@@ -348,15 +349,11 @@ export interface CheckedNotifyTarget {
 /** How many checked targets are kept, oldest dropped first. */
 const MAX_CHECKED = 500;
 
-/**
- * One call's check: the chat, its card's words, whether a later check found another chat, and how
- * many checks it has seen (the card's, then the retry's).
- */
+/** One call's check: the chat, its card's words, and whether a later check found another chat. */
 interface CheckedEntry {
   target: CheckedNotifyTarget | null;
   label: string;
   changed: boolean;
-  checks: number;
 }
 
 /**
@@ -409,10 +406,11 @@ export function noteCheckedNotifyTarget(
   const changed = prior !== undefined && (prior.changed || !sameTarget(prior.target, target));
   const entry: CheckedEntry =
     prior === undefined || target === null
-      ? { target, label, changed: false, checks: 1 }
+      ? { target, label, changed: false }
       : changed
         ? { ...prior, label: 'a chat that changed since it was checked', changed }
-        : { ...prior, checks: prior.checks + 1 };
+        : prior;
+  if (target !== null) noteCallTarget(input, target);
   checkedTargets.delete(key);
   checkedTargets.set(key, entry);
   if (checkedTargets.size > MAX_CHECKED) checkedTargets.delete(checkedTargets.keys().next().value!);
@@ -422,26 +420,19 @@ export function noteCheckedNotifyTarget(
  * Take where a call was checked to land, once: `undefined` when it never was (a clean turn, or an
  * entry gone since), `'changed'` when a later check found another chat.
  *
- * A call a person's yes let through must find the check its card named, from before this call. A
- * check this call made afresh (the card's was lost to a restart, to the cap, or to an identical
- * call that took it) never covered the yes, so it reads as `'changed'` and nothing is sent.
- *
  * @param sessionId - The calling chat.
  * @param input - The call's input: its message and channel.
- * @param approved - A person's yes on a card let this call through.
  */
 export function takeCheckedNotifyTarget(
   sessionId: string | undefined,
-  input: { message?: unknown; channel?: unknown },
-  approved = false
+  input: { message?: unknown; channel?: unknown }
 ): CheckedNotifyTarget | null | 'changed' | undefined {
   if (!sessionId) return undefined;
   const key = checkedKey(sessionId, input);
   const entry = checkedTargets.get(key);
   checkedTargets.delete(key);
   if (entry === undefined) return undefined;
-  if (entry.changed) return 'changed';
-  return approved && entry.target !== null && entry.checks < 2 ? 'changed' : entry.target;
+  return entry.changed ? 'changed' : entry.target;
 }
 
 /** How the send reads a calling chat's mark and records what the mark refused. */
