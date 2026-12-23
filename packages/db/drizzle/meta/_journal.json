@@ -1800,13 +1800,6 @@
       "when": 1798004424928,
       "tag": "20261223054024_same_room_reply",
       "breakpoints": true
-    },
-    {
-      "idx": 257,
-      "version": "6",
-      "when": 1798008791791,
-      "tag": "20261223065311_dor5311_connector_event_app_routes",
-      "breakpoints": true
     }
   ]
 }
