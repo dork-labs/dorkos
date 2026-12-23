@@ -31,7 +31,9 @@
 #      queue-reentry already reports. A `startup_failure` is not a start.
 #      A head that seems to miss a gate is read again, by sha and by branch,
 #      before it is named (Dec 22, #5982: one read came back short), and a
-#      cut-off run list exits 2, never "never ran". A gate still missing after
+#      cut-off run list exits 2, never "never ran". Every such head shares one
+#      wait, after all PRs are read (Dec 23: a wait per head ran the tick past
+#      its 120 s limit), and a heal is judged from one read. A gate still missing after
 #      that counts if the commit has a GitHub Actions check-run of its name, and
 #      a PR whose mergeability GitHub reports as unknown is read again before it
 #      is judged (Dec 22, #5977: "unknown", then "dirty"; ledger 261222-170000).
@@ -44,7 +46,9 @@
 #
 # Usage: bash scripts/ci/gate-start-alarm.sh [owner/repo]
 # Env: WINDOW_MIN (default 60), GRACE_MIN (default 15), RECHECK_SEC (default 30,
-#      the pause before a second read of a head that seems to miss a gate),
+#      the one pause before a second read of the heads that seem to miss a gate),
+#      RETRY_SEC (default 5, the pause before retrying a failed call once),
+#      BUDGET_SEC (default 100: past it the tick stops with exit 2),
 #      NOW (epoch seconds, for fixtures), GH (the gh binary, for fixtures),
 #      MERGEABLE_WAIT (default 3, seconds between re-reads of a PR whose
 #      mergeability GitHub has not worked out yet).
@@ -57,6 +61,11 @@ WINDOW_MIN=${WINDOW_MIN:-60}
 GRACE_MIN=${GRACE_MIN:-15}
 RECHECK_SEC=${RECHECK_SEC:-30}
 MERGEABLE_WAIT=${MERGEABLE_WAIT:-3}
+RETRY_SEC=${RETRY_SEC:-5}
+BUDGET_SEC=${BUDGET_SEC:-100}
+[[ "$RECHECK_SEC" =~ ^[0-9]{1,2}$ ]] || RECHECK_SEC=30
+[[ "$RETRY_SEC" =~ ^[0-9]{1,2}$ ]] || RETRY_SEC=5
+[[ "$BUDGET_SEC" =~ ^[0-9]{1,3}$ ]] || BUDGET_SEC=100
 [[ "$MERGEABLE_WAIT" =~ ^[0-9]{1,2}$ ]] || MERGEABLE_WAIT=3
 NOW=${NOW:-$(date -u +%s)}
 
@@ -76,6 +85,21 @@ push_to=$(ago "$GRACE_MIN")
 prev_from=$(ago $((2 * WINDOW_MIN + GRACE_MIN)))
 cant() { echo "gate-start-alarm: could not $1" >&2; exit 2; }
 
+# One retry of a failed call, after RETRY_SEC (Dec 22: two ticks were lost to a TLS
+# handshake timeout). The output is kept whole and printed only on success, so a
+# retried --paginate never prints a page twice.
+ghr() {
+  local out
+  out=$("$GH" "$@") || { sleep "$RETRY_SEC"; out=$("$GH" "$@") || return 1; }
+  printf '%s\n' "$out"
+}
+# The hourly skill's shell call stops a tick at 120 s, and a tick cut off there says
+# nothing at all (Dec 23). So past BUDGET_SEC (default 100), the tick stops itself
+# with exit 2, "could not read", which never reads as all clear. $2 is time still needed.
+in_budget() {
+  [ $((SECONDS + ${2:-0})) -lt "$BUDGET_SEC" ] || cant "finish within ${BUDGET_SEC}s ($1)"
+}
+
 problems=0 heals=0
 say() { echo "$1"; problems=$((problems + 1)); }
 healed() { echo "$1"; heals=$((heals + 1)); }
@@ -89,14 +113,14 @@ link() {
 stamp() { if [[ "$1" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$ ]]; then printf '%s' "$1"; else printf 'unknown time'; fi; }
 
 # 1. Runs that never started.
-failed=$("$GH" api --paginate "repos/$REPO/actions/runs?created=>=$fail_since&status=startup_failure&per_page=100" \
+failed=$(ghr api --paginate "repos/$REPO/actions/runs?created=>=$fail_since&status=startup_failure&per_page=100" \
   --jq '.workflow_runs[] | [.name, .event, .html_url] | @tsv') || cant "list runs since $fail_since"
 while IFS=$'\t' read -r name event url; do
   [ -n "$name" ] && say "startup_failure: $(clean "$name") on $(clean "$event") did not start ($(link "$url"))"
 done < <(awk -F'\t' 'NF && !seen[$1 FS $2]++' <<<"$failed")
 
 # 2. Runs no runner picked up (three held main's test on Dec 7, ci-steward).
-stuck=$("$GH" api --paginate "repos/$REPO/actions/runs?status=queued&per_page=100" \
+stuck=$(ghr api --paginate "repos/$REPO/actions/runs?status=queued&per_page=100" \
   --jq ".workflow_runs[] | select(.created_at >= \"$stuck_from\" and .created_at < \"$stuck_to\") | [.name, .event, .created_at, .html_url] | @tsv") ||
   cant "list queued runs"
 while IFS=$'\t' read -r name event created url; do
@@ -108,46 +132,54 @@ done <<<"$stuck"
 # read and fails. With a branch: that branch's newest pull_request runs on the sha.
 started_on() {
   if [ -n "${2:-}" ]; then
-    "$GH" api "repos/$REPO/actions/runs?branch=$(jq -rn --arg r "$2" '$r | @uri')&event=pull_request&per_page=100" |
+    ghr api "repos/$REPO/actions/runs?branch=$(jq -rn --arg r "$2" '$r | @uri')&event=pull_request&per_page=100" |
       jq -cs --arg sha "$1" '[.[].workflow_runs[] | select(.head_sha == $sha)]'
   else
-    "$GH" api --paginate "repos/$REPO/actions/runs?head_sha=$1&per_page=100" |
+    ghr api --paginate "repos/$REPO/actions/runs?head_sha=$1&per_page=100" |
       jq -cs '[.[].workflow_runs[]] as $runs
         | if ($runs | length) < ([.[].total_count // 0] | max // 0) then error("cut-off list") else $runs end'
   fi | jq -c '[.[] | select(.conclusion != "startup_failure") | .name]'
 }
 
-# The gates in GATES that started on one sha of branch $2, as a JSON array. A read
-# that misses a gate is asked again after RECHECK_SEC, by sha and by branch, and a
-# gate any read saw counts, since a run that started cannot un-start: at 14:17Z on
-# Dec 22 one read saw no run on #5982's head, whose three gates started at 13:34Z.
-gates_on() {
+# The gates in GATES among a JSON array of started run names, and the ones missing.
+gates_in() { jq -c --argjson gates "$GATES" '. as $ran | [$gates[] | select(. as $g | $ran | index($g))]'; }
+missing_in() { jq -r --argjson gates "$GATES" '$gates - . | join(", ")'; }
+# The gates that started on one sha, from one read. That is enough for a heal, where a
+# wrong answer only adds or drops a `healed:` line; a head it finds short of a gate is
+# not named "never ran" until gates_again agrees.
+gates_on() { started_on "$1" | gates_in; }
+# The second look at a head whose first read ($3, its gates) missed one, after the
+# tick's one shared wait of RECHECK_SEC: again by sha, by branch $2, and then the
+# commit's check-runs from GitHub Actions (a gate's check-run carries its job's name,
+# which is the gate's; ledger 261222-170000). A gate any read saw counts, since a run
+# that started cannot un-start: at 14:17Z on Dec 22 one read saw no run on #5982's
+# head, whose three gates started at 13:34Z.
+gates_again() {
   local ran again branch checks
-  ran=$(started_on "$1") || return 1
-  if [ "$(jq -r --argjson gates "$GATES" '$gates - . | length' <<<"$ran")" -gt 0 ]; then
-    sleep "$RECHECK_SEC"
-    again=$(started_on "$1") || return 1
-    branch=$(started_on "$1" "$2") || return 1
-    ran=$(jq -cn --argjson a "$ran" --argjson b "$again" --argjson c "$branch" '$a + $b + $c') || return 1
-  fi
-  # Still missing a gate after the re-reads: the commit's check-runs from GitHub Actions count
-  # too (a gate's check-run carries its job's name, which is the gate's), so a runs index that
-  # stays short cannot name a gate that ran (ledger 261222-170000).
-  if [ "$(jq -r --argjson gates "$GATES" '$gates - . | length' <<<"$ran")" -gt 0 ]; then
-    checks=$("$GH" api --paginate "repos/$REPO/commits/$1/check-runs?per_page=100" --jq '.check_runs[]' |
+  again=$(started_on "$1") || return 1
+  branch=$(started_on "$1" "$2") || return 1
+  ran=$(jq -cn --argjson a "$3" --argjson b "$again" --argjson c "$branch" '$a + $b + $c') || return 1
+  if [ -n "$(missing_in <<<"$ran")" ]; then
+    checks=$(ghr api --paginate "repos/$REPO/commits/$1/check-runs?per_page=100" --jq '.check_runs[]' |
       jq -cs '[.[] | select(.app.slug == "github-actions" and .conclusion != "startup_failure") | .name]') ||
       return 1
     ran=$(jq -cn --argjson a "$ran" --argjson b "$checks" '$a + $b') || return 1
   fi
-  jq -c --argjson gates "$GATES" '. as $ran | [$gates[] | select(. as $g | $ran | index($g))]' <<<"$ran"
+  gates_in <<<"$ran"
 }
 
 # 3. Gates that never ran on a PR head pushed in the window, and heals.
-prs=$("$GH" api "repos/$REPO/pulls?state=open&base=main&sort=updated&direction=desc&per_page=100" \
-  --jq ".[] | select(.head.repo.full_name == \"$REPO\") | .number") || cant "list pull requests"
+# A PR not updated since the start of the last tick's window has no push in either
+# window, so it is not read at all: each PR read costs about 3 s, and an hour with
+# many open PRs must still fit the budget (Dec 23).
+prs=$(ghr api "repos/$REPO/pulls?state=open&base=main&sort=updated&direction=desc&per_page=100" \
+  --jq ".[] | select(.head.repo.full_name == \"$REPO\" and (.updated_at // \"$prev_from\") >= \"$prev_from\") | .number") ||
+  cant "list pull requests"
+suspects=''
 for number in $prs; do
   [[ "$number" =~ ^[1-9][0-9]*$ ]] || continue
-  pr=$("$GH" api "repos/$REPO/pulls/$number" --jq '[.head.sha, .head.ref, .mergeable_state] | @tsv') ||
+  in_budget "reading PR #$number"
+  pr=$(ghr api "repos/$REPO/pulls/$number" --jq '[.head.sha, .head.ref, .mergeable_state] | @tsv') ||
     cant "read PR #$number"
   IFS=$'\t' read -r sha ref state <<<"$pr"
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || continue
@@ -157,7 +189,7 @@ for number in $prs; do
   for _ in 1 2; do
     [[ -z "$state" || "$state" = unknown ]] || break
     sleep "$MERGEABLE_WAIT"
-    pr=$("$GH" api "repos/$REPO/pulls/$number" --jq '[.head.sha, .head.ref, .mergeable_state] | @tsv') ||
+    pr=$(ghr api "repos/$REPO/pulls/$number" --jq '[.head.sha, .head.ref, .mergeable_state] | @tsv') ||
       cant "read PR #$number"
     IFS=$'\t' read -r sha ref state <<<"$pr"
   done
@@ -166,12 +198,12 @@ for number in $prs; do
   unsure=''
   [[ -z "$state" || "$state" = unknown ]] && unsure=' (GitHub has not said whether it conflicts with main)'
   ref_q=$(jq -rn --arg r "refs/heads/$ref" '$r | @uri')
-  activity=$("$GH" api "repos/$REPO/activity?ref=$ref_q&per_page=10" \
+  activity=$(ghr api "repos/$REPO/activity?ref=$ref_q&per_page=10" \
     --jq '[.[] | {after, timestamp}]') || cant "read pushes to #$number"
   pushed=$(jq -r --arg sha "$sha" '[.[] | select(.after == $sha)][0].timestamp // empty' <<<"$activity") ||
     cant "read pushes to #$number"
   if [ -z "$pushed" ]; then
-    pushed=$("$GH" api "repos/$REPO/commits/$sha" --jq '.commit.committer.date') || cant "read $sha"
+    pushed=$(ghr api "repos/$REPO/commits/$sha" --jq '.commit.committer.date') || cant "read $sha"
   fi
   # The last tick's head: pushed in the window before this tick's, and not the head now.
   previous=$(jq -r --arg sha "$sha" --arg from "$prev_from" --arg to "$push_from" '
@@ -179,18 +211,30 @@ for number in $prs; do
       and (.timestamp | type) == "string" and .timestamp >= $from and .timestamp < $to) | .after]
     | unique[]' <<<"$activity") || cant "read pushes to #$number"
   if [ -n "$previous" ]; then
-    started=$(gates_on "$sha" "$ref" | jq -r 'length') || cant "list runs on $sha"
+    started=$(gates_on "$sha" | jq -r 'length') || cant "list runs on $sha"
     for old in $previous; do
       [ "$started" -gt 0 ] || break
-      old_missing=$(gates_on "$old" "$ref" | jq -r --argjson gates "$GATES" '$gates - . | join(", ")') ||
+      old_missing=$(gates_on "$old" | missing_in) ||
         cant "list runs on $old"
       [ -n "$old_missing" ] && healed "healed: #$number at ${old:0:7} superseded by ${sha:0:7}, gates running"
     done
   fi
   [[ ! "$pushed" < "$push_from" && "$pushed" < "$push_to" ]] || continue
-  missing=$(gates_on "$sha" "$ref" | jq -r --argjson gates "$GATES" '$gates - . | join(", ")') || cant "list runs on $sha"
-  [ -n "$missing" ] && say "never ran: #$number at ${sha:0:7} has no run of $missing$unsure"
+  first=$(gates_on "$sha") || cant "list runs on $sha"
+  [ -n "$(missing_in <<<"$first")" ] && suspects+="$number"$'\t'"$sha"$'\t'"$ref"$'\t'"$first"$'\t'"$unsure"$'\n'
 done
+
+# The heads whose first read missed a gate get one shared wait, then a second look.
+if [ -n "$suspects" ]; then
+  in_budget "the second look at heads that seem to miss a gate" "$RECHECK_SEC"
+  sleep "$RECHECK_SEC"
+  while IFS=$'\t' read -r number sha ref first unsure; do
+    [ -n "$number" ] || continue
+    in_budget "the second look at #$number"
+    missing=$(gates_again "$sha" "$ref" "$first" | missing_in) || cant "list runs on $sha"
+    [ -n "$missing" ] && say "never ran: #$number at ${sha:0:7} has no run of $missing$unsure"
+  done <<<"$suspects"
+fi
 
 if [ "$problems" -gt 0 ]; then exit 1; fi
 if [ "$heals" -gt 0 ]; then exit 3; fi

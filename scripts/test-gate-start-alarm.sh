@@ -30,6 +30,9 @@ while [ $# -gt 0 ]; do
   shift
 done
 [ -s "$fx/broken" ] && [[ "$url" == $(cat "$fx/broken") ]] && exit 1
+if [ -s "$fx/flaky" ] && [ ! -f "$fx/flaky-done" ] && [[ "$url" == $(cat "$fx/flaky") ]]; then
+  touch "$fx/flaky-done"; exit 1
+fi
 case "$url" in
   *status=startup_failure*) [[ "$url" == *"created=>="* ]] || exit 1; f=failed ;;
   *status=queued*) f=queued ;;
@@ -79,7 +82,14 @@ pushed_at() { echo "[{\"after\": \"$SHA\", \"timestamp\": \"$(at "$1")\"}]" >"$t
 ran() { # names json array [, conclusion]
   jq -n --argjson names "$1" --arg c "${2:-success}" '{total_count: ($names | length), workflow_runs: [$names[] | {name: ., conclusion: $c}]}' >"$tmp/fx/head-runs.json"
 }
-run() { out=$(FX=$tmp/fx GH=$tmp/gh NOW=${1:-$T0} RECHECK_SEC=0 MERGEABLE_WAIT=0 bash "$alarm" "$REPO" 2>&1); rc=$?; }
+run() { out=$(FX=$tmp/fx GH=$tmp/gh NOW=${1:-$T0} RECHECK_SEC=0 MERGEABLE_WAIT=0 RETRY_SEC=0 bash "$alarm" "$REPO" 2>&1); rc=$?; }
+# The same, with a `sleep` that only logs its argument to $FX/sleeps.
+mkdir -p "$tmp/bin"
+# shellcheck disable=SC2016 # the $1 and $FX are the fake sleep's own, unexpanded here
+printf '#!/usr/bin/env bash\necho "$1" >>"$FX/sleeps"\n' >"$tmp/bin/sleep"
+chmod +x "$tmp/bin/sleep"
+run_logged() { out=$(PATH="$tmp/bin:$PATH" FX=$tmp/fx GH=$tmp/gh NOW=$T0 RECHECK_SEC=30 MERGEABLE_WAIT=0 RETRY_SEC=0 bash "$alarm" "$REPO" 2>&1); rc=$?; }
+sleeps() { [ -f "$tmp/fx/sleeps" ] && paste -sd, "$tmp/fx/sleeps" || echo none; }
 
 reset
 run
@@ -318,6 +328,61 @@ ran '[]'
 echo '*/check-runs*' >"$tmp/fx/broken"
 run
 check 'check-runs unreadable when needed: exit 2, never all clear' 2 "$rc"
+
+# Time (Dec 23: a 30 s wait per suspect head, and one per superseded head in the heal
+# check, ran a tick past the skill's 120 s limit, and it said nothing). Suspects share
+# one wait after every PR is read; a heal never waits; past BUDGET_SEC it is exit 2.
+reset
+ran '[]'
+echo "[{\"number\": 12, \"head\": {\"repo\": {\"full_name\": \"$REPO\"}}}, {\"number\": 13, \"head\": {\"repo\": {\"full_name\": \"$REPO\"}}}]" >"$tmp/fx/pulls.json"
+run_logged
+check 'two heads missing gates share one wait, and both are named' \
+  "1|30|never ran: #12 at aaaaaaa has no run of pr-gates, not-held, release-window
+never ran: #13 at aaaaaaa has no run of pr-gates, not-held, release-window" "$rc|$(sleeps)|$out"
+
+reset
+superseded 100 '[]'
+run_logged
+check 'a heal is judged from one read, with no wait' "3|none|$HEALED" "$rc|$(sleeps)|$out"
+
+reset
+run_logged
+check 'every gate ran: no wait at all' '0|none|' "$rc|$(sleeps)|$out"
+
+reset
+ran '[]'
+out=$(FX=$tmp/fx GH=$tmp/gh NOW=$T0 RECHECK_SEC=30 MERGEABLE_WAIT=0 RETRY_SEC=0 BUDGET_SEC=20 bash "$alarm" "$REPO" 2>&1); rc=$?
+never=no; [[ "$out" == *"never ran"* ]] && never=yes
+check 'a wait that would pass the budget: exit 2 before it, no never-ran line' '2|no' "$rc|$never"
+
+reset
+out=$(FX=$tmp/fx GH=$tmp/gh NOW=$T0 RECHECK_SEC=0 MERGEABLE_WAIT=0 RETRY_SEC=0 BUDGET_SEC=0 bash "$alarm" "$REPO" 2>&1); rc=$?
+check 'out of budget before the PRs: exit 2, saying so' \
+  '2|gate-start-alarm: could not finish within 0s (reading PR #12)' "$rc|$out"
+
+reset
+ran '[]'
+echo "[{\"number\": 12, \"updated_at\": \"$(at 300)\", \"head\": {\"repo\": {\"full_name\": \"$REPO\"}}}]" >"$tmp/fx/pulls.json"
+run
+check 'a PR not updated since the last window began is not read at all' '0|' "$rc|$out"
+
+reset
+ran '[]'
+echo "[{\"number\": 12, \"updated_at\": \"$(at 100)\", \"head\": {\"repo\": {\"full_name\": \"$REPO\"}}}]" >"$tmp/fx/pulls.json"
+run
+check 'a PR updated inside the last window is read' \
+  '1|never ran: #12 at aaaaaaa has no run of pr-gates, not-held, release-window' "$rc|$out"
+
+# One retry of a failed call (Dec 22: two ticks lost to a TLS handshake timeout).
+reset
+echo '*/pulls\?*' >"$tmp/fx/flaky"
+run_logged
+check 'a call that fails once is retried, and the tick is clean' '0|0|' "$rc|$(sleeps)|$out"
+
+reset
+echo '*/pulls\?*' >"$tmp/fx/broken"
+run
+check 'a call that fails twice: exit 2' 2 "$rc"
 
 # Mergeability is worked out on demand: a first read of "unknown" is asked again (#5977, Dec 22).
 prstate() { echo "{\"head\": {\"sha\": \"$SHA\", \"ref\": \"fix/thing\"}, \"mergeable_state\": $2}" >"$tmp/fx/pr-$1.json"; }
