@@ -89,7 +89,9 @@ describe('the member directory slot is filled by startup, not by the test helper
     // Purpose: fails if the production line that fills the slot were removed or moved after
     // the rooms, which would only show at boot.
     const index = await readFile(path.join(SERVER_SRC, 'index.ts'), 'utf-8');
-    const wired = index.indexOf('wireMemberDirectory();');
+    const space = await readFile(path.join(SERVER_SRC, 'startup/compose/space.ts'), 'utf-8');
+    expect(space).toContain('wireMemberDirectory();');
+    const wired = index.indexOf('space.wireMembers();');
     const rooms = index.indexOf('await wireRooms(');
     expect(wired).toBeGreaterThan(-1);
     expect(rooms).toBeGreaterThan(wired);

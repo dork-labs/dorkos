@@ -47,9 +47,13 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 397 -> 393: four room-caller routes stay hand routes, allowlisted as caller-shape-held (DOR-4978).
 // 393 -> 392: DorkBot's first-run welcome moved onto the capability mount (DOR-4978).
 // 392 -> 390: the docs index and lookup moved onto the capability mount (DOR-4978).
-// 390 -> 388: the spend limit and an app's price moved onto the capability mount (DOR-4978).
-// 388 -> 382: 6 routes moved onto the capability mount (DOR-4978).
-const PENDING_CEILING = 382;
+// 390 -> 388: a chat's sent-messages and limit-history reads moved onto the capability mount (DOR-4978).
+// 388 -> 359: 29 routes the mount can never serve, allowlisted for good (DOR-4978).
+// 359 -> 345: Relay's message reads, mailboxes, dead-letter reads and four connection doors moved onto the capability mount (DOR-4978).
+// 345 -> 344: withdrawing remote access moved onto the mount, behind the front-door bar (DOR-4978).
+// 344 -> 343: Settings → Backups' list moved onto the capability mount, behind its own bar (DOR-4978).
+// 343 -> 341: the spend limit and an app's price moved onto the capability mount (DOR-4978).
+const PENDING_CEILING = 341;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

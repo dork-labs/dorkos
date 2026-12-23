@@ -46,7 +46,7 @@ import {
   type CredentialProvider,
   type CredentialStore,
 } from '../../core/credential-provider.js';
-import { configManager } from '../../core/config-manager.js';
+import { configReadWriter } from '../../core/config-port.js';
 import { ANTHROPIC_PROVIDER_ID } from '../../core/credential-env.js';
 import { resolveCodexBinaryPath } from '../codex/check-dependencies.js';
 import { checkProviderKey, checkRuntimeKey, type FetchFn } from './check-credential.js';
@@ -122,7 +122,7 @@ export async function storeRuntimeCredential(
   }
 
   const store = deps.store ?? credentialStore;
-  const config = deps.config ?? configManager;
+  const config = deps.config ?? configReadWriter();
 
   // Check BEFORE anything is written. A key that the service itself refuses used
   // to save cleanly and then fail on the first turn, where nothing connected the
@@ -384,7 +384,7 @@ function savedKeyAddress(
   providerId: string,
   deps: Pick<ProviderCredentialDeps, 'config'>
 ): string | null {
-  const opencode = (deps.config ?? configManager).get('runtimes').opencode;
+  const opencode = (deps.config ?? configReadWriter()).get('runtimes').opencode;
   return opencode.provider === providerId ? (opencode.baseURL ?? null) : null;
 }
 
@@ -401,7 +401,7 @@ async function readSavedSecret(
   providerId: string,
   deps: Pick<ProviderCredentialDeps, 'config' | 'credentials'>
 ): Promise<string | null> {
-  const config = deps.config ?? configManager;
+  const config = deps.config ?? configReadWriter();
   const ref = config.get('providers')[providerId];
   if (!ref) return null;
   const resolved = await (deps.credentials ?? credentialProvider).resolve(ref);
@@ -440,7 +440,7 @@ function toSavedKeyState(secret: string | null): SavedKeyState {
 export async function readOpenCodeDirectSetup(
   deps: Pick<ProviderCredentialDeps, 'config' | 'credentials'> = {}
 ): Promise<OpenCodeDirectSetup> {
-  const config = deps.config ?? configManager;
+  const config = deps.config ?? configReadWriter();
   const opencode = config.get('runtimes').opencode;
   const providerId = opencode.provider ?? null;
   const baseURL = opencode.baseURL ?? null;

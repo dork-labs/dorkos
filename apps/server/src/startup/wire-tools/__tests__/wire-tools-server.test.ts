@@ -10,6 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ulid } from 'ulidx';
 import { z } from 'zod';
+import type { AgentComputerFeature } from '@dorkos/shared/wire/features';
 import { eq, turnRuns, wireReceipts, type Db } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import { hostRefOf } from '@dorkos/shared/space-computers';
@@ -43,6 +44,29 @@ import {
   setBackgroundCalls,
 } from '../../agent-tool-reach/background-call-reads.js';
 import { createWireToolsServer } from '../wire-tools-server.js';
+import { kitDomain } from '../../../services/core/capabilities/kit/kit-capabilities.js';
+import {
+  KitImageResult,
+  createInProcessKitRunner,
+  defineKitTool,
+  type KitRunner,
+} from '../../../services/core/capability-kit/capability-kit.js';
+import { KitServer } from '../../../services/core/session-relay/wire-clients/kit-server.js';
+import {
+  sendKitCall,
+  type KitSenderDeps,
+} from '../../../services/core/hub-relay/kit-sender/kit-sender.js';
+import { RELAY_COMPUTER_OFFLINE } from '../../../services/core/hub-relay/relay-call-errors.js';
+import { AGENT_COMPUTER_MAX_TOOL_OUTPUT_BYTES } from '@dorkos/shared/session-relay-agent-computer';
+import type { KitCallRequest } from '@dorkos/shared/wire/kit';
+import type { AgentToolDeps } from '../../../services/core/agent-tool-kit/agent-tool-kit.js';
+import { coreAgentToolsDomain } from '../../../services/core/operator/agent-tools/core-agent-capabilities.js';
+import { chatCountKitTool } from '../../../services/session/running-chats/chat-count-kit-tool.js';
+import { createCoreToolReach } from '../../agent-tool-reach/core-tool-reach.js';
+import { isKitTool } from '../../steps/capability-wiring/kit-wiring.js';
+
+/** One live connection, as the kit sender reads it from its deps. */
+type KitCallChannel = NonNullable<ReturnType<KitSenderDeps['connection']>>;
 
 const OWNER = 'acct_made_up_owner';
 const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
@@ -219,5 +243,209 @@ describe('a tools call from an agent computer', () => {
     expect(first).toMatchObject({ ok: true });
     expect(again).toEqual(first);
     expect(ran).toEqual(['read:ledger']);
+  });
+
+  it('lists the kit tools only to a computer that agreed kit.call (§5.1)', async () => {
+    const kit = createWireToolsServer({
+      db,
+      registry: () => registry,
+      meshCore: () => ({ listWithPaths: () => [{ id: AGENT, projectPath: AGENT_PATH }] }) as never,
+      approvals,
+      isKitTool: (name) => name === 'probe_read',
+    });
+    const list: WireToolsCall = { op: 'tools.list', agentId: AGENT, sessionId: CHAT, runId };
+    const names = async (agreed: AgentComputerFeature[]) => {
+      const answer = await kit.serve(list, new AbortController().signal, {
+        ...computer(),
+        agreed,
+      });
+      return (answer as { tools: Array<{ name: string }> }).tools.map((tool) => tool.name);
+    };
+    const withKit = await names(['kit.call']);
+    expect(withKit).toContain('probe_read');
+    expect(await names([])).toEqual(withKit.filter((name) => name !== 'probe_read'));
+  });
+
+  it('sends a computer-side kit tool back as kit.call: it runs there once across a drop, and its picture stays inside the bound (D10, O6)', async () => {
+    let computerRuns = 0;
+    const snap = defineKitTool({
+      id: 'snap.take',
+      title: 'Take a snapshot',
+      description: 'Takes a snapshot on the computer.',
+      tier: 'observe',
+      area: null,
+      input: z.object({}),
+      output: z.object({ taken: z.boolean() }),
+      surfaces: { mcp: { toolName: 'snap_take', servers: ['in-session'] } },
+      run: async () => {
+        computerRuns += 1;
+        return new KitImageResult({ mimeType: 'image/png', data: 'iVBORw0KGgo=' }, { taken: true });
+      },
+    });
+    // The computer's side: its own kit runner behind its kit server, and its own placement.
+    const placedHome = '/data/made-up/agent-computer/agents/prober/home';
+    const kit = new KitServer(
+      createInProcessKitRunner([snap], { logger: noopLogger }),
+      (name) => (name === 'snap_take' ? 'snap.take' : undefined),
+      (agentId) => (agentId === AGENT ? { homePath: placedHome, name: 'Prober' } : undefined)
+    );
+    // The home's in-process runner, which a forwarded call must never reach.
+    const home: KitRunner = {
+      runs: () => true,
+      call: async () => {
+        ran.push('home:snap');
+        return { ok: true, output: { taken: false } };
+      },
+    };
+    const kitRegistry = composeRegistry([kitDomain('snap', [snap], home)], { logger: noopLogger });
+    // The first connection drops once the call is sent; the same boot comes back.
+    const sent: KitCallRequest[] = [];
+    const listeners = new Set<(channel: KitCallChannel) => void>();
+    const channel = (drops: boolean): KitCallChannel => ({
+      computerId: 'box-made-up',
+      bootId: BOOT,
+      kitCall: (request) => {
+        sent.push(request);
+        const outcome = kit.outcomeOf(request);
+        if (!drops) return outcome.then((body) => ({ ok: true, body }));
+        setTimeout(() => [...listeners].forEach((listener) => listener(channel(false))), 0);
+        return Promise.resolve({ ok: false, error: RELAY_COMPUTER_OFFLINE });
+      },
+    });
+    const first = channel(true);
+    const wire = createWireToolsServer({
+      db,
+      registry: () => kitRegistry,
+      meshCore: () => ({ listWithPaths: () => [{ id: AGENT, projectPath: AGENT_PATH }] }) as never,
+      approvals,
+      isKitTool: (name) => name === 'snap_take',
+      sendKitCall: (_hostId, request, signal) =>
+        sendKitCall(
+          {
+            connection: () => first,
+            onPromoted: (listener) => {
+              listeners.add(listener);
+              return () => listeners.delete(listener);
+            },
+            onDrop: () => () => undefined,
+          },
+          'box-made-up',
+          request,
+          signal
+        ),
+    });
+    const answer = await wire.serve(toolCall('snap_take', 'x'), new AbortController().signal, {
+      ...computer(),
+      agreed: ['kit.call', 'tools.call.images'],
+    });
+    expect(answer).toMatchObject({
+      ok: true,
+      images: [{ mimeType: 'image/png', data: 'iVBORw0KGgo=' }],
+    });
+    expect(JSON.stringify(answer).length).toBeLessThanOrEqual(AGENT_COMPUTER_MAX_TOOL_OUTPUT_BYTES);
+    // Sent twice with one callId, run once, on the computer only. No home path crossed (S8).
+    expect(sent).toHaveLength(2);
+    expect(sent[1]!.callId).toBe(sent[0]!.callId);
+    expect(sent[0]).toMatchObject({ tool: 'snap_take', agentId: AGENT, sessionId: CHAT, runId });
+    expect(sent.map((request) => request.callerFacts)).toEqual([
+      { agentLive: true },
+      { agentLive: true },
+    ]);
+    expect(JSON.stringify(sent)).not.toContain(AGENT_PATH);
+    expect(computerRuns).toBe(1);
+    expect(ran).toEqual([]);
+    // A computer that did not agree kit.call, naming the kit tool anyway: refused, run nowhere.
+    const older = await wire.serve(toolCall('snap_take', 'x'), new AbortController().signal, {
+      ...computer(),
+      agreed: ['tools.call.images'],
+    });
+    expect(older).toMatchObject({ ok: false, code: 'needs_update' });
+    expect(sent).toHaveLength(2);
+    expect(computerRuns).toBe(1);
+    expect(ran).toEqual([]);
+  });
+  it('answers get_session_count on the home, as before the kit, whether or not the computer agreed kit.call', async () => {
+    const folder = '/projects/prober';
+    const homeCounts = vi.fn(async () => [{ runtime: 'claude-code', count: 2, complete: true }]);
+    const runner = createInProcessKitRunner([chatCountKitTool], {
+      logger: noopLogger,
+      chatCountDeps: { listSessions: homeCounts },
+    });
+    const operatorDeps = {
+      transcriptReader: { listSessions: homeCounts },
+      defaultCwd: '/made-up/tmp',
+      dorkHome: '/made-up/home',
+      coreReach: createCoreToolReach(),
+    } as unknown as AgentToolDeps;
+    const countRegistry = composeRegistry([coreAgentToolsDomain], {
+      logger: noopLogger,
+      operatorDeps,
+      kit: { runner },
+    });
+    const sent: KitCallRequest[] = [];
+    const wire = createWireToolsServer({
+      db,
+      registry: () => countRegistry,
+      meshCore: () => ({ listWithPaths: () => [{ id: AGENT, projectPath: AGENT_PATH }] }) as never,
+      approvals,
+      // The real list of wire kit tools, as startup wires it.
+      isKitTool,
+      sendKitCall: async (_hostId, request) => {
+        sent.push(request);
+        return { ok: true, body: { ok: false, code: 'kit_failed', message: 'Not here.' } };
+      },
+    });
+    const count: WireToolsCall = {
+      op: 'tools.call',
+      agentId: AGENT,
+      sessionId: CHAT,
+      runId,
+      tool: 'get_session_count',
+      input: { cwd: folder },
+    };
+    for (const agreed of [[], ['kit.call']] as AgentComputerFeature[][]) {
+      const answer = await wire.serve(count, new AbortController().signal, {
+        ...computer(),
+        agreed,
+      });
+      expect(answer).toMatchObject({ ok: true, output: expect.stringContaining('"count": 2') });
+    }
+    // Counted on the home both times; nothing went to the computer, no folder crossed.
+    expect(homeCounts).toHaveBeenCalledTimes(2);
+    expect(homeCounts).toHaveBeenCalledWith(folder);
+    expect(sent).toEqual([]);
+  });
+
+  it('answers a kit tool whose answer is past the output bound kit_answer_too_large, never cut (O6)', async () => {
+    const big = defineKitTool({
+      id: 'big.read',
+      title: 'Read a big thing',
+      description: 'Reads a big thing on the computer.',
+      tier: 'observe',
+      area: null,
+      input: z.object({}),
+      output: z.string(),
+      surfaces: { mcp: { toolName: 'big_read', servers: ['in-session'] } },
+      run: async () => 'x'.repeat(AGENT_COMPUTER_MAX_TOOL_OUTPUT_BYTES + 1),
+    });
+    const kit = new KitServer(
+      createInProcessKitRunner([big], { logger: noopLogger }),
+      (name) => (name === 'big_read' ? 'big.read' : undefined),
+      (agentId) => (agentId === AGENT ? { homePath: '/data/made-up/home' } : undefined)
+    );
+    const home: KitRunner = { runs: () => true, call: async () => ({ ok: true, output: '' }) };
+    const wire = createWireToolsServer({
+      db,
+      registry: () => composeRegistry([kitDomain('big', [big], home)], { logger: noopLogger }),
+      meshCore: () => ({ listWithPaths: () => [{ id: AGENT, projectPath: AGENT_PATH }] }) as never,
+      approvals,
+      isKitTool: (name) => name === 'big_read',
+      sendKitCall: async (_hostId, request) => ({ ok: true, body: await kit.outcomeOf(request) }),
+    });
+    const answer = await wire.serve(toolCall('big_read', 'x'), new AbortController().signal, {
+      ...computer(),
+      agreed: ['kit.call'],
+    });
+    expect(answer).toMatchObject({ ok: false, code: 'kit_answer_too_large' });
   });
 });

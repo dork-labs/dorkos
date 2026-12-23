@@ -1,5 +1,5 @@
 import { USER_CONFIG_DEFAULTS } from '@dorkos/shared/config-schema';
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import {
   handleConfigGet,
   handleConfigSet,
@@ -8,7 +8,7 @@ import {
   handleConfigCommand,
 } from '../config-commands.js';
 import type { ConfigStore } from '../config-commands.js';
-import type { CliConfigWriter } from '../config-write.js';
+import { terminalWriteFields, type CliConfigWriter } from '../config-write.js';
 import type { GuardedConfigWriteResult } from '../../server/services/core/operator/config-write.js';
 import type { UserConfig } from '@dorkos/shared/config-schema';
 
@@ -83,7 +83,8 @@ function createMockWriter(outcome?: {
         };
   return {
     guarded: vi.fn(
-      async (_patch: Record<string, unknown>, _source: string) => result as GuardedConfigWriteResult
+      async (_patch: Record<string, unknown>, _source: string, _fromAgentShell: boolean) =>
+        result as GuardedConfigWriteResult
     ),
   };
 }
@@ -103,6 +104,27 @@ describe('handleConfigGet', () => {
 });
 
 describe('handleConfigSet', () => {
+  // A person's terminal, even when the suite itself runs inside an agent's shell.
+  beforeEach(() => {
+    vi.stubEnv('DORKOS_AGENT_TOKEN', '');
+    vi.stubEnv('DORKOS_SESSION_ID', '');
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('sends a write from an agent’s shell as the agent’s, so it cannot raise the chat cap', async () => {
+    // Purpose: fails if an agent's shell counts as a person and raises runtimes.maxAgentChats.
+    vi.stubEnv('DORKOS_AGENT_TOKEN', 'made-up-agent-token');
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const writer = createMockWriter();
+    await handleConfigSet(createMockStore(), 'server.port', '8080', writer);
+    expect(writer.guarded).toHaveBeenCalledWith(
+      { server: { port: 8080 } },
+      'dorkos config set',
+      true
+    );
+    vi.restoreAllMocks();
+  });
+
   it('sends the write through the guarded step, as a patch, not straight to the store', async () => {
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     const store = createMockStore();
@@ -111,7 +133,11 @@ describe('handleConfigSet', () => {
     // The point of DOR-1247: `setDot` is no longer the write path, because it
     // was the one that ran no policy, no consent door and left no log line.
     expect(store.setDot).not.toHaveBeenCalled();
-    expect(writer.guarded).toHaveBeenCalledWith({ server: { port: 8080 } }, 'dorkos config set');
+    expect(writer.guarded).toHaveBeenCalledWith(
+      { server: { port: 8080 } },
+      'dorkos config set',
+      false
+    );
     expect(logSpy).toHaveBeenCalledWith('Set server.port = 4242');
     logSpy.mockRestore();
   });
@@ -156,7 +182,8 @@ describe('handleConfigSet', () => {
     await handleConfigSet(store, 'providers.my\\.provider', 'ref', writer);
     expect(writer.guarded).toHaveBeenCalledWith(
       { providers: { 'my.provider': 'ref' } },
-      'dorkos config set'
+      'dorkos config set',
+      false
     );
     vi.restoreAllMocks();
   });
@@ -279,6 +306,27 @@ describe('handleConfigReset', () => {
     expect(store.reset).toHaveBeenCalledWith('server.port');
     spy.mockRestore();
   });
+
+  it('refuses an agent’s shell a runtimes reset, which could raise a lowered chat cap', () => {
+    // Purpose: fails if `dorkos config reset runtimes` from an agent puts a lowered cap back up.
+    // A Doe or OpenCode turn's shell: a session id, no agent token.
+    vi.stubEnv('DORKOS_AGENT_TOKEN', '');
+    vi.stubEnv('DORKOS_SESSION_ID', 'made-up-chat');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('exit');
+    });
+    const store = createMockStore();
+    for (const key of ['runtimes', 'runtimes.maxAgentChats']) {
+      expect(() => handleConfigReset(store, key)).toThrow('exit');
+    }
+    expect(store.reset).not.toHaveBeenCalled();
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    handleConfigReset(store, 'server.port');
+    expect(store.reset).toHaveBeenCalledWith('server.port');
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
 });
 
 describe('handleConfigValidate', () => {
@@ -325,12 +373,30 @@ describe('handleConfigValidate', () => {
 });
 
 describe('handleConfigCommand', () => {
+  beforeEach(() => {
+    vi.stubEnv('DORKOS_AGENT_TOKEN', '');
+    vi.stubEnv('DORKOS_SESSION_ID', '');
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
   it('routes set through the guarded writer it was handed', async () => {
     const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
     const store = createMockStore();
     const writer = createMockWriter();
     await handleConfigCommand(store, ['set', 'ui.theme', 'dark'], writer);
-    expect(writer.guarded).toHaveBeenCalledWith({ ui: { theme: 'dark' } }, 'dorkos config set');
+    expect(writer.guarded).toHaveBeenCalledWith(
+      { ui: { theme: 'dark' } },
+      'dorkos config set',
+      false
+    );
     spy.mockRestore();
+  });
+});
+
+describe('terminalWriteFields', () => {
+  it('makes an agent’s shell write the agent’s door, and a person’s terminal not', () => {
+    // Purpose: fails if the production writer stops sending `agentTurn` for an agent's shell.
+    expect(terminalWriteFields(true)).toEqual({ writer: { kind: 'unattributed' }, agentTurn: {} });
+    expect(terminalWriteFields(false)).toEqual({ writer: { kind: 'unattributed' } });
   });
 });

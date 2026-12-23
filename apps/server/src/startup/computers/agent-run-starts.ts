@@ -11,7 +11,7 @@ import {
 import { RunIdSchema, type TurnStartRequest } from '@dorkos/shared/turn-port';
 import type { AgentRunBirth } from '../../services/core/runtime-seam/run-birth-source.js';
 import { assertFreshSessionBirthKey } from '../../services/core/runtime-seam/session-birth-write.js';
-import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
+import { serverRolePolicy } from '../compose/role-policy.js';
 import { beatChatStartKey } from '../../services/heartbeats/beat-birth.js';
 import {
   messageHoldsWords,
@@ -23,7 +23,7 @@ import { getRunRecord } from '../../services/runs/index.js';
 
 /** Only a personal computer owns both the reservation and first binding on this database. */
 export function localBirthGuard() {
-  return isPersonalComputer() ? assertFreshSessionBirthKey : undefined;
+  return serverRolePolicy().isPersonalComputer ? assertFreshSessionBirthKey : undefined;
 }
 
 /**
@@ -65,7 +65,7 @@ export function pendingAgentRunBirth(
   agentPath: string
 ): AgentRunBirth | undefined {
   const { sessionId, agentId, runtime } = request;
-  if (!isPersonalComputer() || !agentId) return;
+  if (!serverRolePolicy().isPersonalComputer || !agentId) return;
   const allocation = db
     .select()
     .from(sessionBirthAllocations)

@@ -20,9 +20,9 @@
  *   A native runtime needs its exact live turn. An operator without a chat
  *   keeps the agent's own stop. Whether the call came through a card is the gate's own view
  *   (`permissionAsked`), never resolved again in the handler.
- * - **Who is offered it.** Claude Code's in-session server and the external
- *   `/mcp` server; the loopback listener hides it from Codex, OpenCode and Doe
- *   ({@link START_SPIN_OFF_TOOL_NAMES}) until C12c.
+ * - **Who is offered it.** Claude Code's in-session server, the external
+ *   `/mcp` server, and Codex, OpenCode and Doe through the loopback tools port
+ *   (C12c), each native call pinned to its live turn.
  *
  * The handler stays with the launch path it drives and is handed in through
  * `AgentToolDeps.coreReach`; with nothing wired the tool refuses.
@@ -55,9 +55,6 @@ declare module '../../capabilities/capability-definition.js' {
   }
 }
 
-/** `session_start`'s MCP name, which the loopback listener hides until C12c. */
-export const START_SPIN_OFF_TOOL_NAMES = ['session_start'] as const;
-
 /** What a call answers when the registry was composed without the tool deps. */
 const NOTHING_WIRED = 'The DorkOS tools are still starting on this server.';
 
@@ -81,9 +78,8 @@ export const START_SPIN_OFF_DESCRIPTION =
   'your chats already holds the ticket or PR it is for, that chat comes back instead ' +
   '(see `claim`). The result ' +
   'has `link`, a ready markdown link to the chat: when you tell a person about it, use ' +
-  'that link, never the id. Idle chat records are reclaimed at the Claude Code record cap. ' +
-  'If all records are busy, the start is refused with session_capacity_reached; ' +
-  'the tool that lists running chats reports capacity and the same wait message. ' +
+  'that link, never the id. A start past a limit waits rather than being refused (up to ' +
+  '45 minutes for a Claude program). The tool that lists running chats reports both limits. ' +
   'Do not restart the server.';
 
 /** Pin the applied level for this decision. A changed or ended turn cannot start the child. */

@@ -20,9 +20,9 @@
  *   (`GUARDED_READ_ONLY_TOOL_NAMES`).
  * - **Results.** `get_agent` keeps its `outputSchema` and `structuredContent`
  *   on the external server (`structuredOutput`), and reads like `agent.current`.
- * - **Who is offered them.** Claude Code's in-session server and the external
- *   `/mcp` server, as before; the loopback listener hides them from Codex,
- *   OpenCode and Doe ({@link CORE_AGENT_TOOL_NAMES}) until C12a.
+ * - **Who is offered them.** Claude Code's in-session server, the external
+ *   `/mcp` server, and Codex, OpenCode and Doe through the loopback tools port
+ *   (C12a).
  *
  * @module services/core/operator/agent-tools/core-agent-capabilities
  */
@@ -45,14 +45,9 @@ import {
   SERVER_INFO_INPUT,
   SESSION_COUNT_DESCRIPTION,
 } from './core-tools.js';
+import { kitReadsOf } from './kit-reads.js';
 
-/** The four tools' MCP names, which the loopback listener hides until C12a. */
-export const CORE_AGENT_TOOL_NAMES = [
-  'ping',
-  'get_server_info',
-  'get_session_count',
-  'get_agent',
-] as const;
+import { CORE_AGENT_TOOL_NAMES } from '../../tool-names/tool-names.js';
 
 /** What a core tool answers when the registry was composed without the tool deps. */
 const NOTHING_WIRED = 'The DorkOS tools are still starting on this server.';
@@ -78,7 +73,7 @@ async function runTool(
     ...(context.identity ? { identity: context.identity } : {}),
     ...(context.agentIdentityPresented ? { agentIdentityPresented: true } : {}),
   };
-  const tool = getCoreTools(tools, caller).find((t) => t.name === name);
+  const tool = getCoreTools(tools, caller, kitReadsOf(deps, context)).find((t) => t.name === name);
   if (!tool) throw new Error(`No core tool named ${name}.`);
   return unwrapMcpEnvelope(await tool.handler(input as never));
 }

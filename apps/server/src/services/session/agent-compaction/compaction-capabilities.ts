@@ -3,8 +3,10 @@
  * conversation to be summarized (DOR-2732).
  *
  * The decision logic lives in {@link AgentCompactionService}; this file is the
- * declaration every surface is generated from. Two choices in it are the whole
- * design and are written down here:
+ * computer tools kit tool every surface is generated from (spec
+ * `computer-side-starts-alone` §5.9): the home lists and gates it, and calls it
+ * back here with the caller's facts. Two choices in it are the whole design and
+ * are written down here:
  *
  * - **No session argument.** The target is the session the call arrived from,
  *   which the in-session server reads off the verified turn. A tool that took a
@@ -23,8 +25,8 @@
  * it would need its own writer, its own guard against the agent editing it, and
  * its own switch; the permission model already has all three.
  *
- * It is the only member of the Own chat area rather than an action filed under
- * a neighbour, because the resolver lets an area entry beat a preset's action
+ * It is in the Own chat area (with the chat's watches, `wakes.*`) rather than
+ * an action filed under a neighbour, because the resolver lets an area entry beat a preset's action
  * entry: filed under Other agents, setting that area to Ask or Blocked would
  * quietly decide this too. In an area of its own only a setting for THIS action
  * (per agent, or the install's default for the area) decides it, and the
@@ -34,16 +36,12 @@
  * @module services/session/agent-compaction/compaction-capabilities
  */
 import { z } from 'zod';
-import {
-  defineCapability,
-  type CapabilityDeps,
-} from '../../core/capabilities/capability-definition.js';
-import type { CapabilityDomain } from '../../core/capabilities/index.js';
+import { defineKitTool, type KitDeps } from '../../core/capability-kit/capability-kit.js';
 import type { AgentCompactionService } from './agent-compaction-service.js';
 
-declare module '../../core/capabilities/capability-definition.js' {
-  interface CapabilityDeps {
-    /** Present when the server can summarize sessions; gates the `session` domain. */
+declare module '../../core/capability-kit/capability-kit.js' {
+  interface KitDeps {
+    /** Present when this computer can summarize sessions; the session domain is listed then. */
     sessionCompactionDeps?: {
       /** Decides and schedules an agent-requested summary. */
       compaction: Pick<AgentCompactionService, 'request'>;
@@ -88,70 +86,67 @@ const CompactionOutcomeSchema = z.object({
 });
 
 /**
- * Narrow the bag to the service, throwing if the registry was composed without
- * it (a wiring bug, caught at boot by `assertDeps`).
+ * Narrow the computer's services to the summarizer, throwing if the kit was
+ * composed without it (a wiring bug, caught at composition by `assertDeps`).
  *
- * @param deps - The capability bag.
+ * @param deps - The computer's services.
  */
-function requireCompactionDeps(deps: CapabilityDeps): Pick<AgentCompactionService, 'request'> {
+function requireCompactionDeps(deps: KitDeps): Pick<AgentCompactionService, 'request'> {
   if (!deps.sessionCompactionDeps) {
-    throw new Error(
-      'Session capability invoked without sessionCompactionDeps in the registry bag.'
-    );
+    throw new Error('The compaction kit tool was composed without sessionCompactionDeps.');
   }
   return deps.sessionCompactionDeps.compaction;
 }
 
-/** The session domain: one capability, present when the server can summarize. */
-export const sessionDomain: CapabilityDomain = {
-  name: 'session',
+/**
+ * The kit tool. The home lists and gates it (`core/capabilities/kit/kit-capabilities.ts`,
+ * the `session` domain) and calls it back on the computer that runs the chat.
+ */
+export const compactionKitTool = defineKitTool({
+  id: SESSION_COMPACT_CAPABILITY_ID,
+  title: 'Summarize its own chat',
+  description:
+    'Ask for THIS conversation to be summarized so it has room again — use it when your ' +
+    'context window is nearly full. It never runs mid-turn: the summary happens after the ' +
+    'current turn ends, and the chat records that you asked. A summary drops detail for ' +
+    'good, so FIRST save what matters to your memory: open work, session ids, pending ' +
+    'decisions, anything you will need afterwards. Optional `note` says what the summary ' +
+    'should keep; it is used as the focus where the runtime supports one. Works on your own ' +
+    'conversation only, at most once an hour; a second call while one is scheduled does ' +
+    'nothing more.',
+  tier: 'act',
+  area: 'own_chat',
+  // What a card shows if the owner sets this to Ask: the note, if any.
+  approvalDisplayFields: ['note'],
+  input: z.object({
+    note: z
+      .string()
+      .min(1)
+      .max(2000)
+      .optional()
+      .describe(
+        'What the summary should keep, e.g. "the open migration and the three failing tests".'
+      ),
+  }),
+  output: CompactionOutcomeSchema,
+  surfaces: {
+    mcp: {
+      toolName: COMPACT_MY_SESSION_TOOL_NAME,
+      servers: ['in-session'],
+      annotations: { idempotentHint: false },
+    },
+  },
   assertDeps: requireCompactionDeps,
-  capabilities: [
-    defineCapability({
-      id: SESSION_COMPACT_CAPABILITY_ID,
-      title: 'Summarize its own chat',
-      description:
-        'Ask for THIS conversation to be summarized so it has room again — use it when your ' +
-        'context window is nearly full. It never runs mid-turn: the summary happens after the ' +
-        'current turn ends, and the chat records that you asked. A summary drops detail for ' +
-        'good, so FIRST save what matters to your memory: open work, session ids, pending ' +
-        'decisions, anything you will need afterwards. Optional `note` says what the summary ' +
-        'should keep; it is used as the focus where the runtime supports one. Works on your own ' +
-        'conversation only, at most once an hour; a second call while one is scheduled does ' +
-        'nothing more.',
-      tier: 'act',
-      area: 'own_chat',
-      // What a card shows if the owner sets this to Ask: the note, if any.
-      approvalDisplayFields: ['note'],
-      input: z.object({
-        note: z
-          .string()
-          .min(1)
-          .max(2000)
-          .optional()
-          .describe(
-            'What the summary should keep, e.g. "the open migration and the three failing tests".'
-          ),
-      }),
-      output: CompactionOutcomeSchema,
-      surfaces: {
-        mcp: {
-          toolName: COMPACT_MY_SESSION_TOOL_NAME,
-          servers: ['in-session'],
-          annotations: { idempotentHint: false },
-        },
-      },
-      invoke: async (deps, input, context) =>
-        requireCompactionDeps(deps).request({
-          // The ONLY source of the target: the verified session the call came
-          // from. There is no input field that could name another.
-          ...(context.sessionId !== undefined ? { sessionId: context.sessionId } : {}),
-          ...(input.note !== undefined ? { note: input.note } : {}),
-          // Whose permission the summary re-checks before it starts.
-          ...(context.identity && !context.identity.inactive
-            ? { agentPath: context.identity.agentPath }
-            : {}),
-        }),
+  run: async (deps, input, context) =>
+    requireCompactionDeps(deps).request({
+      // The ONLY source of the target: the verified session the call came
+      // from. There is no input field that could name another.
+      ...(context.sessionId !== undefined ? { sessionId: context.sessionId } : {}),
+      ...(input.note !== undefined ? { note: input.note } : {}),
+      // Whose permission the summary re-checks before it starts: the home
+      // names the agent only while its identity is live.
+      ...(context.callerFacts.agentPath !== undefined
+        ? { agentPath: context.callerFacts.agentPath }
+        : {}),
     }),
-  ],
-};
+});

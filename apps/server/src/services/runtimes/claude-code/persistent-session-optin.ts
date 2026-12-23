@@ -29,7 +29,7 @@
  */
 import type { UserConfig } from '@dorkos/shared/config-schema';
 import { logger } from '../../../lib/logger.js';
-import { configManager } from '../../core/config-manager.js';
+import { configReader } from '../../core/config-port.js';
 
 /** Minimal read surface of the config manager (injectable for tests). */
 type ConfigReader = { get<K extends keyof UserConfig>(key: K): UserConfig[K] };
@@ -47,7 +47,7 @@ type ConfigReader = { get<K extends keyof UserConfig>(key: K): UserConfig[K] };
  * @param config - Config reader (defaults to the module singleton).
  * @returns `true` only when the operator has turned the setting on.
  */
-export function isPersistentSessionEnabled(config: ConfigReader = configManager): boolean {
+export function isPersistentSessionEnabled(config: ConfigReader = configReader()): boolean {
   try {
     return config.get('runtimes')?.claudeCode?.persistentSession ?? false;
   } catch (err) {

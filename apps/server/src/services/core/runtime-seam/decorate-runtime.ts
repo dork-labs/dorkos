@@ -102,7 +102,8 @@ export function decorateRuntime(runtime: AgentRuntime, sessions: SessionReads): 
               )
             )
           )
-        )
+        ),
+        recordedAgentOf
       ),
       keepAwakeService,
       (sessionId) => isSessionPaused(runtime, sessionId)

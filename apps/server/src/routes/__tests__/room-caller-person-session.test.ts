@@ -160,23 +160,11 @@ describe('V7: every route cell of member-checks §6.3, before and after G4', () 
   });
 });
 
-describe('the room route door and the legacy MCP key or an approval retry (DOR-5597)', () => {
+describe('the room route door and an approval retry (DOR-5597)', () => {
   const CANNOT = expect.objectContaining({ code: 'UNIDENTIFIED_CALLER' });
-  const legacy = {
-    userId: 'user_owner',
-    credential: 'api-key' as const,
-    credentialId: 'key-legacy',
-    legacyMcpKey: true as const,
-  };
   const withRetry = (user?: RequestFacts['user']) => ({
     ...facts(user),
     headers: { 'x-dorkos-approval': 'approval-example' },
-  });
-
-  it('refuses the seeded legacy key a room read, though it is on the owner’s account', () => {
-    expect(() => resolveCaller(facts(legacy), 'read', 'room-route')).toThrow(CANNOT);
-    // A route that borrows the ladder without the room door's name reads it as before.
-    expect(resolveCaller(facts(legacy), 'read', 'search').id).toBe('owner-author');
   });
 
   it('refuses a room read that carries an approval token, with or without a session', () => {
@@ -188,8 +176,7 @@ describe('the room route door and the legacy MCP key or an approval retry (DOR-5
   });
 
   // Security S1 on #4980: the change cells, not only the reads.
-  it('refuses a change by either one, the owner’s session beside it or no owner yet', () => {
-    expect(() => resolveCaller(facts(legacy), 'write', 'room-route')).toThrow(CANNOT);
+  it('refuses a change that carries one, the owner’s session beside it or no owner yet', () => {
     const session = { userId: 'user_owner', credential: 'cookie' as const };
     expect(() => resolveCaller(withRetry(session), 'write', 'room-route')).toThrow(CANNOT);
     state.owner = null;

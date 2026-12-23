@@ -81,6 +81,19 @@ for path in \
   packages/connector-providers/package.json \
   packages/cli/scripts/build.ts \
   apps/server/src/services/runs/recovery/continue-after-restart.ts \
+  apps/server/src/services/rooms/attachments/protected-file-checks.ts \
+  apps/server/src/services/rooms/handoff/seat-stand-in.ts \
+  apps/server/src/services/rooms/limits/own-room-reply.ts \
+  apps/server/src/services/core/capabilities/marked-turn-holds.ts \
+  apps/server/src/services/core/turn-power/marks-from.ts \
+  apps/server/src/services/core/turn-power/mark-record/own-room-words.ts \
+  apps/server/src/services/core/turn-power/live-outsider-turns.ts \
+  apps/server/src/services/core/turn-power/outside-words.ts \
+  apps/server/src/services/core/turn-power/turn-start-marks.ts \
+  apps/server/src/services/rooms/room-trigger/run-turn.ts \
+  apps/server/src/services/rooms/room-turn-runner.ts \
+  apps/server/src/services/rooms/messages/room-entry-writer.ts \
+  packages/db/src/schema/session/session-own-room.ts \
   pnpm-lock.yaml \
   pnpm-workspace.yaml \
   scripts/sweep-ephemeral-docker.sh \
@@ -133,6 +146,10 @@ for path in \
   packages/cli/scripts/build.tsx \
   apps/server/src/services/runs/recoveryx/a.ts \
   apps/server/src/services/runs/turn-port.ts \
+  apps/server/src/services/rooms/handoff/seat-stand-in.tsx \
+  apps/server/src/services/rooms/limits/turn-ceiling.ts \
+  apps/server/src/services/core/capabilities/registry.ts \
+  apps/server/src/services/core/turn-power/turn-levels.ts \
   apps/site/src/app/community/page.tsx \
   docs/guides/community.mdx \
   specs/community-server/02-specification.md \

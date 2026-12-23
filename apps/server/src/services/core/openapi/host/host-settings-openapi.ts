@@ -71,7 +71,7 @@ function registerTunnelOpenApi(registry: OpenAPIRegistry): void {
   // `DELETE /api/tunnel` is `tunnel.close_tunnel` on the capability mount (DOR-4978).
 }
 
-/** DorkOS managed remote access: closing it now, and withdrawing it. */
+/** DorkOS managed remote access: closing it now. Withdrawing is `remote-access.withdraw`. */
 function registerRemoteAccessOpenApi(registry: OpenAPIRegistry): void {
   registry.registerPath({
     method: 'post',
@@ -92,32 +92,6 @@ function registerRemoteAccessOpenApi(registry: OpenAPIRegistry): void {
       },
       401: WRITE_401,
       403: error('From another device on your network over plain `http` (`not_from_network`)'),
-    },
-  });
-  registry.registerPath({
-    method: 'post',
-    path: '/api/remote-access/withdraw',
-    tags: ['Access'],
-    summary: 'Withdraw managed remote access',
-    description:
-      'Turns managed remote access off here and asks DorkOS Cloud to forget this computer. Only ' +
-      'the install’s owner, using the app at this computer or over an encrypted link, may ' +
-      'withdraw it: never an agent, an approval token or an API key. It works with login or ' +
-      'Cloud down. Answers once the local part is done; Cloud’s answer arrives on ' +
-      '`GET /api/events` as `tunnel_status`. ' +
-      NOT_FROM_NETWORK,
-    responses: {
-      200: {
-        description: 'The remote access report after withdrawing',
-        ...json(RemoteAccessReportSchema),
-      },
-      401: WRITE_401,
-      403: error(
-        'Refused: no signed-in person while login is on, or an agent or approval token ' +
-          '(`person_only`); not at this computer and not on an encrypted link, or not the ' +
-          'owner using the app (`operator_only`); or from another device on your network over ' +
-          'plain `http` (`not_from_network`)'
-      ),
     },
   });
 }

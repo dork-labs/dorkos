@@ -132,7 +132,6 @@ describe('auditActorForRequest', () => {
   it.each([
     ['override-key', 'MCP override key'],
     ['local-token', 'Local MCP token'],
-    ['legacy-key', 'Legacy MCP key'],
   ] as const)('names the %s peer for what it is, owner or not', (peer, name) => {
     for (const who of [null, { id: 'u1', name: 'Dorian' }]) {
       owner = who;
@@ -141,24 +140,6 @@ describe('auditActorForRequest', () => {
     }
   });
 
-  it('names the seeded legacy MCP key as a peer, never as a program', () => {
-    owner = { id: 'u1', name: 'Dorian' };
-    const scope = actorFor(request('/mcp'), {
-      locals: {
-        user: {
-          userId: 'u1',
-          credential: 'api-key',
-          credentialId: 'key-legacy',
-          legacyMcpKey: true,
-        },
-      },
-    });
-    expect(scope!.actor).toEqual({
-      accountId: 'peer:legacy-key',
-      kind: 'external',
-      name: 'Legacy MCP key',
-    });
-  });
   afterEach(() => resetAuditTrail());
 
   // DOR-2940: nobody signs in on an agent computer, so nothing there is a person.

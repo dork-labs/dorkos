@@ -15,6 +15,11 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { initBoundary } from '../../lib/boundary.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
+import { noopLogger } from '@dorkos/shared/logger';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { listBackupsCapability } from '../../services/core/config/backups/backup-capabilities.js';
+import { createCapabilityHttpRoutes } from '../capability-http.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 import { createConfigBackupsRoutes } from '../config-backups.js';
 import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 
@@ -51,11 +56,18 @@ beforeEach(async () => {
   initConfigManager(home);
   configManager.set('auth', { enabled: false });
   await initBoundary(path.join(root, 'boundary'));
+  // The list is `config.list_backups` on the capability mount (DOR-4978); Remove and Move stay.
+  const capabilities = [listBackupsCapability];
+  const registry = composeRegistry([{ name: 'config', capabilities }], { logger: noopLogger });
   server.mount(
-    honoGroupListener({
-      path: '/api/config/backups',
-      routes: createConfigBackupsRoutes({ volumesRoot: volumes }),
-    })
+    honoGroupListener([
+      { path: '/', routes: createCapabilityHttpRoutes({ registry: () => registry, capabilities }) },
+      { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
+      {
+        path: '/api/config/backups',
+        routes: createConfigBackupsRoutes({ volumesRoot: volumes }),
+      },
+    ])
   );
   for (const name of [OLDER, OLDER_PRE, MANAGED]) sqliteCopy(path.join(backups, name));
 });
@@ -93,6 +105,40 @@ describe('refuses every caller that is not a person', () => {
     expect(fs.existsSync(path.join(backups, OLDER))).toBe(true);
     expect(fs.readdirSync(inside)).toEqual([]);
   });
+});
+
+describe('another site’s page, behind the real /api chain', () => {
+  it.each([
+    ['another site', 'https://other.example'],
+    ['Origin: null', 'null'],
+  ])(
+    '%s: the same answer on the list’s REST path, on /invoke and on Remove',
+    async (_who, origin) => {
+      const list = await request(server.server).get('/api/config/backups').set({ origin });
+      const invoke = await request(server.server)
+        .post('/api/capabilities/config.list_backups/invoke')
+        .set({ origin })
+        .send({});
+      const removed = await request(server.server)
+        .delete(`/api/config/backups/${OLDER}`)
+        .set({ origin });
+      const answer = (res: typeof list) => ({
+        status: res.status,
+        code: res.body.code,
+        detail: res.body.detail,
+      });
+      expect(answer(list)).toEqual(answer(removed));
+      expect(answer(invoke)).toEqual(answer(removed));
+      expect(answer(removed)).toEqual({
+        status: 403,
+        code: 'origin_not_allowed',
+        detail:
+          'This instance does not answer to pages from this address. If that is how you reach ' +
+          'DorkOS, list it in DORKOS_CORS_ORIGIN, or open DorkOS at its own address.',
+      });
+      expect(fs.existsSync(path.join(backups, OLDER))).toBe(true);
+    }
+  );
 });
 
 describe('a person at this computer', () => {

@@ -58,6 +58,7 @@ import { describe, expect, it } from 'vitest';
 
 import { codeOnly } from '../../../../../../../scripts/lib/code-only.mjs';
 import { IDENTITY_PROTECTED_EFFECTS, type ProtectedEffect } from './bypass-identity.js';
+import { DOE_CREDENTIAL_EFFECTS } from './doe-credential-effects.js';
 
 /** `apps/server/src`, resolved from this file rather than from the cwd. */
 const SERVER_SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
@@ -154,8 +155,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
         'records the agent it just created as the default (logConfigWrite: "the agent creator")',
       'services/core/auth/cloud-link/cloud-link-config.ts':
         'the account link\'s config port, moved out of cloud-link.ts (DOR-4991): stores the token this instance was linked with, behind the link flow; an unlink, and a new key replacing a held one, also narrow `cloud.remote` with `withdrawnRemoteState` (logConfigWrite: "the account link" / "unlinking this instance")',
-      'services/core/auth/seed-legacy-mcp-key.ts':
-        'CLEARS the legacy `mcp.apiKey`, never sets one, at two call sites only: the boot migration (logConfigWrite: "the MCP key migration") and `clearLegacyMcpKey`, called only from a hub signing everyone out at DorkOS Cloud\'s ask (`startup/hub/hub-sessions-end.ts`; logConfigWrite: "a hub signing everyone out"); no request reaches either',
+      'services/core/config-port.ts':
+        "the computer-side narrow config writer (C20, spec `computer-side-starts-alone` §5.4): `configReadWriter().set` refuses at run time any section but `runtimes` and `providers` (the runtimes' own settings and credential references), so no computer file can reach `permissions`, `extensions` or another operator-only section through it, even with a cast. Its callers are the runtime writers that used to call `configManager.set` through a `config` alias the scan did not see (`runtimes/claude-code/claude-config-dir.ts`, `runtimes/connect/credentials.ts`, `persist-provider-credential.ts`, `doe-credentials.ts`); each still sits behind its own route bar and leaves its own logConfigWrite line, as before",
       'services/core/remote/remote-state.ts':
         'the one writer of `cloud.remote` (DOR-2086), behind `updateRemoteState(`, whose callers are pinned in their own entry below. It spreads the stored `cloud` section and replaces only `remote`, validates the whole record (a raw secret fails the reference pattern; `managed` needs an active enrolment), and never reads or writes `tunnel` (logConfigWrite: the caller-named subsystem)',
       'services/shapes/shape-services.ts':
@@ -184,17 +185,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
         'one write into `extensions.roomAccess` (operator-only, DOR-3017): `setAllowedRooms`, reached only from `PUT /api/extensions/:id/room-access` in `routes/extensions-rooms.ts`, which runs `refusedNotAPerson` (the extensions person bar) before it, and only accepts rooms the caller is a member of (logConfigWrite: "choosing the rooms a mini app may use")',
     },
   },
-  {
-    what: 'stores an encrypted endpoint-bound DorkOS API key and updates its providers/runtimes config references',
-    call: 'storeDoeCredential(',
-    allowed: {
-      'routes/runtimes-doe-setup.ts':
-        'POST /api/runtimes/doe/credential runs the same loopback and refuseUnlessAccountOwner bars before the encrypted store is touched; the helper audits both changed config sections without logging the plaintext key. Moved with its routes from services/runtimes/connect/doe-setup-router.ts (DOR-2802)',
-      'services/runtimes/connect/doe-credentials.ts': 'the definition itself',
-      'routes/onboarding.ts':
-        'POST /api/onboarding/first-run saves the key a person typed in the Own AI list, after the same loopback and refuseUnlessAccountOwner bars as POST /doe/credential, and only once the key passed `validateDoeSecret` and the service listed models with it. Its other writes (the default runtime, the DorkOS model setup, the credits record, the onboarding record, whose `firstRunPath`, `priorRuntime`, `welcomeEntryId`, `completedAt` and `dismissedAt` are operator-only) go through `services/core/onboarding/first-run.ts`, one call at a time, each leaving a logConfigWrite line (spec `one-minute-onboarding` §4.1)',
-    },
-  },
+  ...DOE_CREDENTIAL_EFFECTS,
   {
     // The sibling `configManager.set` has, and the more dangerous one: it takes
     // a dotted PATH from its caller, which makes it a general-purpose door in
@@ -572,7 +563,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     call: 'remoteCredentials.delete(',
     allowed: {
       'services/core/remote/managed-remote-coordinator.ts':
-        'local withdrawal (`POST /api/remote-access/withdraw`, behind the cookie, trusted-caller and local-caller bars but never the login bar) and the unlink step the server runs itself, and a setup that went stale or was not confirmed forgetting what it stored: forgetting narrows only',
+        'local withdrawal (`POST /api/remote-access/withdraw`, served by the capability mount behind `callerBar: "front-door"`, which runs the same cookie, trusted-caller, connection and front-door bars (`refuseRemoteAccessChange` in lib/http/front-door-bar.ts) but never the login bar) and the unlink step the server runs itself, and a setup that went stale or was not confirmed forgetting what it stored: forgetting narrows only',
       'services/core/remote/command-dispatcher.ts':
         'a Cloud `revoke` command, the replaced credential after a confirmed `rotate`, or a replacement that was not confirmed, each holding a `CloudAuthority`; forgetting narrows only',
     },
@@ -606,7 +597,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     allowed: {
       'services/core/remote/remote-state.ts': 'the definition itself',
       'services/core/remote/managed-remote-coordinator.ts':
-        'a person selecting a mode (`selectMode(`) or finishing enrolment (`startEnrolment(`) on this computer, both pinned below to the setup route and its cookie, trusted-caller and local-caller bars, with a real login for anything managed; withdrawal (`POST /api/remote-access/withdraw`, behind the cookie, trusted-caller and local-caller bars but never the login bar, so it works with login or Cloud down; and the unlink step the server runs itself): mode off, enrolment and references cleared; and narrowing an enrolment recorded under another link (`withdrawnRemoteState`), which only narrows',
+        'a person selecting a mode (`selectMode(`) or finishing enrolment (`startEnrolment(`) on this computer, both pinned below to the setup route and its cookie, trusted-caller and local-caller bars, with a real login for anything managed; withdrawal (`POST /api/remote-access/withdraw`, served by the capability mount behind `callerBar: "front-door"`, which runs the same cookie, trusted-caller, connection and front-door bars (`refuseRemoteAccessChange` in lib/http/front-door-bar.ts) but never the login bar, so it works with login or Cloud down; and the unlink step the server runs itself): mode off, enrolment and references cleared; and narrowing an enrolment recorded under another link (`withdrawnRemoteState`), which only narrows',
       'services/core/remote/command-dispatcher.ts':
         'a Cloud `rotate` or `revoke` command recording the credential it switched to or forgot, holding a `CloudAuthority` it re-checks immediately before; it writes only the credential fields, never the mode or the enrolment',
     },
@@ -716,8 +707,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
         "two person bars on this router, each for a person in their own app. (1) `POST /claude-code/accounts/:id/probe`: checking an idle Claude account's usage (DOR-2381). Gated: the cookie bar under login, then this one, because the route starts the Claude binary in a registered account's folder; agents check usage with the `accounts_probe` MCP tool, which runs through the tool gate at the act tier. (2) `POST /claude-code/accounts/found/dismiss`: hiding a found Claude account folder, which writes the operator-only `runtimes.claudeCode.dismissedFolders`, so it runs both bars from `PATCH /api/config` for such a leaf, in the same order: the cookie bar under login, then this one. It writes only that fixed leaf (see its `configManager.setDot(` entry) and takes a JSON body, so a plain cross-site form POST cannot reach the write (it is refused at parsing)",
       'routes/tunnel.ts':
         'a person turning Remote Access on in their own cockpit, which publishes this machine and writes `tunnel.enabled` (DOR-1738). Gated: both bars from `PATCH /api/config` for an operator-only setting, in the same order — the cookie bar under login, then this one — because `tunnel.*` IS operator-only in config-write-policy and this route writes the flag straight through `configManager`, around the door that enforces that. `DELETE /api/tunnel` deliberately runs neither bar and reaches no effect on this list: stopping only ever narrows exposure, and gating it stranded a running tunnel once already (DOR-574)',
-      'routes/remote-access.ts':
-        'a person starting DorkOS remote access setup or choosing a remote access mode on this computer (DOR-2086). Gated: the cookie bar under login, then this one, then `isLocalCaller` (a phone over a tunnel or managed access is not at this computer), then `canExpose` for anything managed. `POST /withdraw` runs the cookie, trusted-caller and local-caller bars but never `canExpose`, so it works with login or Cloud down; `POST /closures` runs no bar on purpose: it only narrows',
+      'lib/http/front-door-bar.ts':
+        "a person starting DorkOS remote access setup, choosing a remote access mode or withdrawing it on this computer (DOR-2086), the one bar `routes/remote-access.ts` and the capability mount (`http.callerBar: 'front-door'`, DOR-4978) both run. Gated: the cookie bar under login, then this one, then the at-this-computer-or-encrypted check, then `refuseFrontDoorChange`; `canExpose` for anything managed stays in the setup route. Withdrawal runs these bars but never `canExpose`, so it works with login or Cloud down; `POST /closures` runs no bar on purpose: it only narrows",
       'routes/lan-access.ts':
         'a person turning on "Let devices on my network in", which opens this computer to its network and writes `server.lanAccess` (DOR-2930). Gated like `routes/tunnel.ts`: the cookie bar under login, then this one, because `server.lanAccess` IS operator-only and this route writes it around the door that enforces that, then the environment bar and `canExpose`. Turning it off runs no bar: it only narrows',
       'services/core/capabilities/trusted-caller.ts': 'the definition itself',

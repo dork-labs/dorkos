@@ -438,6 +438,8 @@ describe('catalog blindness: the emitted declarations', () => {
         'how a credit figure is rounded for display: position, charge or rate',
       'display.d.ts: AmountDisplayKind':
         'how any figure is rounded for display: the credit kinds, money or a cap',
+      'route-families.d.ts: RouteServed':
+        'which side calls a route family today: the app, an older client, or nobody yet',
     };
     for (const [key, reason] of Object.entries(MECHANISM_ALIASES)) {
       expect(reason.length, `${key} needs a real reason, not a placeholder`).toBeGreaterThan(15);
@@ -497,6 +499,10 @@ describe('catalog blindness: the emitted declarations', () => {
       ],
       [/^\s*\*\s*\d+\.\s/, 'an ordered-list marker in a doc comment'],
       [/\/v\d+/g, 'the wire version in a route path'],
+      [
+        /\b(V1_ROUTES|V1_ROUTE_FAMILIES|v1Path)\b/g,
+        'the route tables’ own names, which carry the wire version',
+      ],
       [/\d+\^\d+/g, 'an exponent, e.g. the precision limit of a float'],
       [/\b(iso|rfc|utf|http)-?\s?\d+/gi, 'a standards reference'],
       [/base-\d+/gi, 'the base a number is written in, as in base-10'],

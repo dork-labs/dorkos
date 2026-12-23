@@ -73,14 +73,9 @@ import {
 } from './relay-call-errors.js';
 import type { RelayFeaturesFrame } from '@dorkos/shared/session-relay-agent-computer';
 import { wireFeatureRefusal, type AgentComputerFeature } from '@dorkos/shared/wire/features';
-import {
-  AGENTS_SYNC_FEATURES,
-  encodeAgentsSyncFrame,
-  parseAgentsSyncAnswer,
-  type AgentsSyncFactsAnswer,
-  type AgentsSyncRemoveAnswer,
-  type AgentsSyncRequest,
-} from '@dorkos/shared/wire/agents';
+import type { AgentsSyncRequest } from '@dorkos/shared/wire/agents';
+import type { KitCallRequest } from '@dorkos/shared/wire/kit';
+import { kitCallOver, syncAgentOver, type WireRequestPort } from './wire-requests.js';
 import {
   READ_FEATURES,
   REMOTE_MAX_OPEN_READS,
@@ -209,51 +204,46 @@ export class HubComputerConnection {
     >;
   }
 
-  /**
-   * Send one `agents.sync` put or remove (step W11) and wait for its checked
-   * answer. Refused before anything is sent unless both sides agreed
-   * `agents.sync` and `agents.sync.facts`, and when it cannot be carried
-   * whole. Never rejects.
-   *
-   * @param request - The put, built from the allow list, or the remove.
-   */
-  syncAgent(
-    request: AgentsSyncRequest
-  ): Promise<
-    | { ok: true; body: AgentsSyncFactsAnswer | AgentsSyncRemoveAnswer }
-    | { ok: false; error: RelayError }
-  > {
-    const missing = AGENTS_SYNC_FEATURES.find((one) => !this.agreedFeatures.includes(one));
-    const id = this.mintId('r');
-    const encoded = encodeAgentsSyncFrame(id, request);
-    const refused =
-      this.current.state !== 'open'
-        ? RELAY_COMPUTER_OFFLINE
-        : missing
-          ? wireFeatureRefusal(missing)
-          : this.requests.size >= SESSION_RELAY_MAX_INFLIGHT_REQUESTS
-            ? RELAY_HUB_BUSY
-            : encoded.ok && this.sendText(encoded.text)
-              ? null
-              : RELAY_REQUEST_TOO_LARGE;
-    if (refused) return Promise.resolve({ ok: false, error: refused });
-    // Its answer carries the launch facts exactly when this connection agreed them.
-    return this.answerTo(id, (body) =>
-      parseAgentsSyncAnswer(request, body, this.agreedFeatures)
-    ) as Promise<{ ok: true; body: AgentsSyncFactsAnswer } | { ok: false; error: RelayError }>;
+  /** The narrow port `wire-requests.ts` sends `agents.sync` (W11) and `kit.call` (W13) through. */
+  private readonly wire: WireRequestPort = {
+    open: () => this.current.state === 'open',
+    agreed: () => this.agreedFeatures,
+    waiting: () => this.requests.size,
+    mintId: () => this.mintId('r'),
+    sendText: (text) => this.sendText(text),
+    answerTo: (id, parse, timed) => this.answerTo(id, parse, timed),
+  };
+
+  /** The boot this connection's first status named; `null` before one, or on today's path. */
+  get bootId(): string | null {
+    return this.agent?.bootId ?? null;
   }
 
-  /** Wait for the answer to request `id`, checked by `parse`, or its timeout. */
+  /** See {@link syncAgentOver}. @param request - The put, or the remove. */
+  syncAgent(request: AgentsSyncRequest): ReturnType<typeof syncAgentOver> {
+    return syncAgentOver(this.wire, request);
+  }
+
+  /** See {@link kitCallOver}. @param request - The call. @param signal - Give it up. */
+  kitCall(request: KitCallRequest, signal?: AbortSignal): ReturnType<typeof kitCallOver> {
+    return kitCallOver(this.wire, request, signal);
+  }
+
+  /** Wait for the answer to request `id`, checked by `parse`, or its timeout when `timed`. */
   private answerTo(
     id: string,
-    parse: (body: unknown) => unknown
+    parse: (body: unknown) => unknown,
+    timed = true
   ): Promise<{ ok: true; body: unknown } | { ok: false; error: RelayError }> {
     return new Promise((resolve) => {
-      const timer = unref(
-        setTimeout(() => {
-          if (this.requests.delete(id)) resolve({ ok: false, error: RELAY_TIMED_OUT });
-        }, this.options.requestTimeoutMs ?? HUB_RELAY_REQUEST_TIMEOUT_MS)
-      );
+      const timeoutMs = this.options.requestTimeoutMs ?? HUB_RELAY_REQUEST_TIMEOUT_MS;
+      const timer = timed
+        ? unref(
+            setTimeout(() => {
+              if (this.requests.delete(id)) resolve({ ok: false, error: RELAY_TIMED_OUT });
+            }, timeoutMs)
+          )
+        : undefined;
       this.requests.set(id, { parse, resolve, timer });
     });
   }

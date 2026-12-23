@@ -91,6 +91,23 @@ review_head() {
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || die "unexpected head commit '$sha'"
 }
 
+# A review is about REVIEW_HEAD_SHA and nothing else. Once the PR's head is
+# another commit, what `gh` returns (the diff, the PR's fields) describes that
+# commit, and a verdict or summary would carry the old head's name over the new
+# head's content, or the other way round. So, when the workflow set
+# REVIEW_HEAD_SHA, every call that reads the PR or posts about it first checks
+# that the head has not moved, and refuses (exit 2) when it has: the new head
+# gets its own review run. Unset (the helper run by hand), nothing is checked.
+head_unmoved() {
+  [ -n "${REVIEW_HEAD_SHA:-}" ] || return 0
+  review_head
+  local now
+  now=$(gh pr view "$pr" --repo "$repo" --json headRefOid --jq '.headRefOid') ||
+    die "could not resolve the head commit of $repo#$pr"
+  [ "$now" = "$sha" ] ||
+    die "the head of $repo#$pr is now ${now:0:7}, not ${sha:0:7}, the commit this review is about; nothing was read or posted. The new head gets its own review."
+}
+
 # REVIEW_FINDINGS_DIR, when the workflow sets it: absolute, and nothing else.
 findings_dir() {
   fdir=${REVIEW_FINDINGS_DIR:-}
@@ -120,6 +137,7 @@ sub=${1:-}
 case "$sub" in
   diff)
     [ "$#" -eq 0 ] || die "diff takes no arguments (got $#)"
+    head_unmoved
     exec gh pr diff "$pr" --repo "$repo"
     ;;
 
@@ -132,6 +150,7 @@ case "$sub" in
     case "$1" in
       '' | *[!A-Za-z,]*) die "view fields must be comma-separated JSON field names; got '$1'" ;;
     esac
+    head_unmoved
     exec gh pr view "$pr" --repo "$repo" --json "$1"
     ;;
 
@@ -156,6 +175,7 @@ case "$sub" in
     body="$1
 
 <!-- dorkos-review-summary v1 head=$sha mode=$mode -->"
+    head_unmoved
     exec gh pr comment "$pr" --repo "$repo" --body "$body"
     ;;
 
@@ -180,6 +200,10 @@ case "$sub" in
     case "$sha" in
       '' | *[!0-9a-f]*) die "unexpected head commit '$sha'" ;;
     esac
+    # The same rule as head_unmoved, on the commit just read.
+    if [ -n "${REVIEW_HEAD_SHA:-}" ] && [ "$sha" != "$REVIEW_HEAD_SHA" ]; then
+      die "the head of $repo#$pr is now ${sha:0:7}, not ${REVIEW_HEAD_SHA:0:7}, the commit this review is about; nothing was posted. The new head gets its own review."
+    fi
 
     # `-f` (raw-field), never `-F`, for anything the model supplies: `-F` reads
     # `key=@path` from a FILE, so a body or path beginning with `@` would turn
@@ -255,6 +279,7 @@ case "$sub" in
     body="<!-- dorkos-security-verdict v1 head=$sha verdict=$verdict musts=$musts cats=${cats:--} -->
 $line
 _Advisory while the cloud and local Security reviews are compared (DOR-5099)._"
+    head_unmoved
     exec gh pr comment "$pr" --repo "$repo" --body "$body"
     ;;
 

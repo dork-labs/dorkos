@@ -29,6 +29,7 @@ import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import type { SpaceTurnPort, TurnRun } from '../../../runs/index.js';
 import { NO_MARKS, type TurnMarks } from '../../../core/turn-power/turn-marks.js';
 import { logger, logError } from '../../../../lib/logger.js';
+import { setSpinOffStartupObserver } from '@dorkos/shared/turn-start-hooks';
 
 /** A spin-off must open its first turn within five minutes. */
 export const SPIN_OFF_START_TIMEOUT_MS = 5 * 60_000;
@@ -282,6 +283,9 @@ export function setSpinOffStartup(startup: SpinOffStartup | undefined): void {
 export function getSpinOffStartup(): SpinOffStartup | undefined {
   return current;
 }
+
+// The computer's turns tell this module's startup about a spin-off's first turn (C19).
+setSpinOffStartupObserver(() => current);
 
 /** The turn port's parts a spin-off's first turn uses, as startup hands them in. */
 export interface SpinOffTurnPort {

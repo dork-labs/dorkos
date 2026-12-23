@@ -442,7 +442,7 @@ describe('MCP Tool Handlers', () => {
   });
 
   describe('composeDorkOsToolServer', () => {
-    it('registers 69 tools including the five document-channel verbs', () => {
+    it('registers 71 tools including the five document-channel verbs', () => {
       // Regression guard against accidental tool omissions or additions. The
       // count changes on purpose when a tool is added or retired; the history
       // of each step is in this file's git log.
@@ -455,7 +455,8 @@ describe('MCP Tool Handlers', () => {
       // runs, and these deps run none.
       // +1 (DOR-3590): `accounts_usage_breakdown`, who used an account's window.
       // +1 (DOR-3441 follow-up): `set_max_agent_chats`, agent chats at once by access level.
-      expect(server.tools).toHaveLength(69);
+      // +2 (DOR-3563): `wakes_list` and `wakes_cancel`, what this chat waits on and stopping it.
+      expect(server.tools).toHaveLength(71);
       for (const name of [
         'configure_doc_channel',
         'approve_doc_route',

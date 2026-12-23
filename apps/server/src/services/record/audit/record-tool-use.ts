@@ -596,9 +596,14 @@ const MAX_REMEMBERED_PLACES = 10_000;
  * helper's report), which are watched for reads of outside text the same way (DOR-5747).
  *
  * @param runtime - The runtime to wrap.
+ * @param recordedAgentOf - The agent recorded for a session at launch, for a turn the runtime
+ *   starts where no agent is named: no agent the turn was for, and a folder outside every home.
  * @returns A proxy over the runtime that watches its tool events.
  */
-export function recordToolUse(runtime: AgentRuntime): AgentRuntime {
+export function recordToolUse(
+  runtime: AgentRuntime,
+  recordedAgentOf?: (sessionId: string) => Promise<string | null | undefined>
+): AgentRuntime {
   // Where each session's latest sent turn stood, so a turn its agent starts later is recorded as,
   // and marked against, the same agent. Per wrapper: the registry wraps one per runtime type.
   // A turn under an id no sent turn used reads its folder from the runtime instead; the mark
@@ -623,6 +628,41 @@ export function recordToolUse(runtime: AgentRuntime): AgentRuntime {
       return place;
     }
   };
+  /**
+   * Whether a folder is an agent's home by itself. A folder refused an owner, or one whose owner
+   * cannot be looked up, is not.
+   */
+  const namesAnAgent = (cwd: string | undefined): boolean => {
+    try {
+      return homeOf(resolveAgentHome(cwd)) !== undefined;
+    } catch {
+      return false;
+    }
+  };
+  /**
+   * A turn the runtime started, watched where it stands. When that place names no agent (no agent
+   * the turn was for, and a folder that is in no agent's home, is refused one, or cannot be looked
+   * up), the agent recorded for the session names it, so a mark it gets reaches callers that can
+   * name only the agent. A known agent the turn was for is never replaced.
+   */
+  async function* ownTurn(
+    target: AgentRuntime,
+    sessionId: string,
+    events: AsyncIterable<StreamEvent>
+  ): AsyncGenerator<StreamEvent> {
+    let place = placeOf(target, sessionId);
+    // Only a place that names no agent reads the recorded one: a known agent the turn was for, or a
+    // folder that is already an agent's home, names the agent itself.
+    if (!place.forAgent && recordedAgentOf && !namesAnAgent(place.cwd)) {
+      try {
+        const forAgent = await recordedAgentOf(sessionId);
+        if (forAgent) place = { ...place, forAgent };
+      } catch {
+        // No recorded agent: the folder alone names it, as before.
+      }
+    }
+    yield* recordDuring(target, sessionId, place, events);
+  }
   return new Proxy(runtime, {
     get(target, prop) {
       if (prop === 'sendMessage') {
@@ -643,9 +683,7 @@ export function recordToolUse(runtime: AgentRuntime): AgentRuntime {
       if (prop === 'onRuntimeTurn' && typeof target.onRuntimeTurn === 'function') {
         const subscribe = target.onRuntimeTurn.bind(target);
         return (listener: (sessionId: string, events: AsyncIterable<StreamEvent>) => void) =>
-          subscribe((sessionId, events) =>
-            listener(sessionId, recordDuring(target, sessionId, placeOf(target, sessionId), events))
-          );
+          subscribe((sessionId, events) => listener(sessionId, ownTurn(target, sessionId, events)));
       }
       // The real target, not the proxy, so methods touching private fields resolve on their owner.
       const value = Reflect.get(target, prop, target);

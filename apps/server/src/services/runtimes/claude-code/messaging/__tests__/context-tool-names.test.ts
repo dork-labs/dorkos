@@ -550,7 +550,8 @@ describe('the claude-code prompt names tools the way the runtime exposes them', 
     // 170 -> 171 for `todo_run_again` (DOR-5703): no prompt block names it, so it stays deferred.
     // 171 -> 172 for `page_share_link` (DOR-4843), likewise.
     // 172 -> 173 for `page_list_add` (DOR-5714), likewise.
-    expect(advertised.size).toBe(173);
+    // 173 -> 175 for `wakes_list` and `wakes_cancel` (DOR-3563), likewise.
+    expect(advertised.size).toBe(175);
     for (const name of [
       'configure_doc_channel',
       'approve_doc_route',

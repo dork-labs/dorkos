@@ -7,20 +7,20 @@
  * OpenAPI paths, and the `GET /api/capabilities` self-description — is derived
  * from that single declaration (spec `capability-registry`).
  *
- * This module is the SERIALIZABLE half of that contract: the JSON-shaped
- * catalog an agent, the CLI, or (later) the cockpit consumes over the wire,
- * with Zod schemas already converted to JSON Schema and the handler dropped.
- * It carries no runtime dependencies (no Zod, no Node built-ins) so it is safe
- * to import from any surface — server, CLI, or browser. The runtime half —
- * `CapabilityDefinition`, `composeRegistry`, and the JSON-Schema/hash
- * serialization that produces these shapes — lives server-side in
- * `apps/server/src/services/core/capabilities/`.
+ * This module is the SERIALIZABLE half of that contract: the JSON-shaped catalog an agent, the
+ * CLI, or (later) the app consumes over the wire, with Zod schemas already converted to JSON
+ * Schema and the handler dropped. It carries no runtime dependencies (no Zod, no Node built-ins)
+ * so it is safe to import from any surface — server, CLI, or browser. The runtime half —
+ * `CapabilityDefinition`, `composeRegistry`, and the JSON-Schema/hash serialization that
+ * produces these shapes — lives server-side in `apps/server/src/services/core/capabilities/`.
  *
  * @module capabilities
  */
 import type {
   AccountDecisionOwnerOnly,
   AccountOwnerCopy,
+  FrontDoorSubject,
+  PersonAtThisComputerCopy,
   HttpCallerBar,
   HttpInputRefusal,
   HttpStepUp,
@@ -225,8 +225,13 @@ export * from './capability-experiments.js';
  *   gate in front of `/api/cloud/communities` answered every write.
  * - `hub-account-link`: `hub_linked_by_cloud` on a hub, whose DorkOS account
  *   link belongs to DorkOS Cloud, as the link writes answered there.
+ * - `relay`: the bare `/api` 404 while Relay is off or did not start, as a
+ *   path under `/api/relay` answered with its routes unmounted.
+ * - `relay-connections`: the same 404 while Relay or its chat-connection
+ *   manager is not running, as the connection routes answered unmounted.
  */
-export type HttpPrecheck = 'connector-store' | 'hosted-spaces' | 'hub-account-link';
+export type HttpPrecheck =
+  'connector-store' | 'hosted-spaces' | 'hub-account-link' | 'relay' | 'relay-connections';
 
 /**
  * The HTTP projection of a capability: a route the server serves (the generic
@@ -291,13 +296,14 @@ export interface HttpSurface {
    *
    * - `account-decision` (with `audience: 'person'`): the handler reads the
    *   server-owned owner as `context.ownerAuthority`.
-   * - `person` (with `audience: 'person'`): it stands in for the audience's own
-   *   check, so with login off a caller with an API key and no agent identity is
-   *   let through. It never gets a person's authority: the handler reads only
-   *   the bar's own pass, `context.personBar`.
+   * - `person` (with `audience: 'person'`): it stands in for the audience's own check, so with
+   *   login off a caller with an API key and no agent identity is let through. It never gets a
+   *   person's authority: the handler reads only the bar's own pass, `context.personBar`.
    * - `chat-turn` (never with an audience): the handler reads `context.chatTurn`.
    * - `program` (never with an audience): the handler reads `context.caller`, a program.
-   * - `account-owner` (with `audience: 'person'`): the install's owner (`accountOwnerCopy`).
+   * - `account-owner`, `front-door` (`audience: 'person'`): `accountOwnerCopy`, `frontDoorSubject`.
+   * - `person-at-this-computer` (with `audience: 'person'`): a person here or on an encrypted
+   *   connection (`personAtThisComputerCopy`).
    */
   callerBar?: HttpCallerBar;
   /** With `callerBar: 'account-decision'`, its `owner_only` sentence ({@link ACCOUNT_DECISION_OWNER_ONLY}). */
@@ -306,6 +312,10 @@ export interface HttpSurface {
   personCopy?: PersonBarCopy;
   /** With `callerBar: 'account-owner'`, its two whole sentences ({@link AccountOwnerCopy}). */
   accountOwnerCopy?: AccountOwnerCopy;
+  /** With `callerBar: 'person-at-this-computer'`, its two whole sentences ({@link PersonAtThisComputerCopy}). */
+  personAtThisComputerCopy?: PersonAtThisComputerCopy;
+  /** With `callerBar: 'front-door'`, what it guards ({@link FrontDoorSubject}). */
+  frontDoorSubject?: FrontDoorSubject;
   /** "Confirm it's you" through the hand routes' own hold helpers ({@link HttpStepUp}). */
   stepUp?: HttpStepUp;
   /** Its route's own `400` for input that fails its schema ({@link HttpInputRefusal}). */

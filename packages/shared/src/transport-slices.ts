@@ -56,6 +56,7 @@ import type { TelemetryDestinationsTransport } from './transport-telemetry-desti
 import type { TelemetryForgetTransport } from './transport-telemetry-forget.js';
 import type { TelemetryAccountLinkTransport } from './transport-telemetry-account-link.js';
 import type { LoadGateTransport } from './transport-load-gate.js';
+import type { WakesTransport } from './transport-wakes.js';
 import type { QueuedChatTransport } from './transport-queued-chat.js';
 import type { ConnectorSpendingTransport } from './transport-connector-spending.js';
 import type { ConnectorWritesBackTransport } from './transport-connector-writes-back.js';
@@ -130,4 +131,5 @@ export interface TransportSlices
     WorkGraphTransport,
     ChatLinkTransport,
     MemoryTidyTransport,
+    WakesTransport,
     OwnerMadeTransport {}

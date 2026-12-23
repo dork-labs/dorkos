@@ -8,6 +8,7 @@ const MINUTE = 60_000;
 
 const FIGURES: TeamBoardData['figures'] = [
   { key: 'chats', text: '4 of 14 chats running', over: false },
+  { key: 'programs', text: '6 of 24 Claude programs', over: false },
   { key: 'load', text: 'load 7', over: false },
   { key: 'disk', text: '24 GB free', over: false },
 ];
@@ -78,6 +79,7 @@ const OVER: TeamBoardData = {
   atCap: true,
   figures: [
     { key: 'chats', text: '14 of 14 chats running, at the limit', over: true },
+    { key: 'programs', text: '24 of 24 Claude programs, at the limit', over: true },
     { key: 'load', text: 'load 18, limit 16', over: true },
     { key: 'disk', text: '12 GB free, limit 20 GB', over: true },
   ],

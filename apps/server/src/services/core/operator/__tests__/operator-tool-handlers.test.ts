@@ -131,7 +131,7 @@ function secretBearingStore(): Record<string, unknown> {
   return {
     version: 1,
     tunnel: { authtoken: 'ngrok-secret', auth: 'basic-secret', domain: 'my.example.com' },
-    mcp: { apiKey: 'mcp-secret-key', enabled: true },
+    mcp: { enabled: true },
     cloud: {
       instanceToken: 'cloud-secret-token',
       instanceName: 'my-box',
@@ -158,7 +158,7 @@ describe('config_get', () => {
       version: number;
       ui: { theme: string };
       tunnel: { authtoken?: string; auth?: string; domain?: string; authtokenConfigured?: boolean };
-      mcp: { apiKey?: string; enabled?: boolean; apiKeyConfigured?: boolean };
+      mcp: { enabled?: boolean };
       cloud: { instanceToken?: string; instanceName?: string; linkedAccountLabel?: string };
       runtimes: { codex: { credentialRef?: string; credentialRefConfigured?: boolean } };
       providers?: Record<string, string>;
@@ -175,7 +175,6 @@ describe('config_get', () => {
     // Secrets are gone.
     expect(payload.tunnel.authtoken).toBeUndefined();
     expect(payload.tunnel.auth).toBeUndefined();
-    expect(payload.mcp.apiKey).toBeUndefined();
     expect(payload.cloud.instanceToken).toBeUndefined();
     // So are the credential references that locate secrets, and the account label.
     expect(payload.providers).toBeUndefined();
@@ -184,7 +183,6 @@ describe('config_get', () => {
 
     // Presence is still legible without the values.
     expect(payload.tunnel.authtokenConfigured).toBe(true);
-    expect(payload.mcp.apiKeyConfigured).toBe(true);
     expect(payload.runtimes.codex.credentialRefConfigured).toBe(true);
     expect(payload.providersConfigured).toEqual(['anthropic']);
 

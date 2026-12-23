@@ -12,6 +12,7 @@
  */
 import { clampPublishingLimits } from '@dorkos/shared/config-schema';
 import type { MeshCore } from '@dorkos/mesh';
+import type { PublishingDeps } from '../../../services/publishing/publishing-deps.js';
 
 import type { CapabilityDeps } from '../../../services/core/capabilities/capability-definition.js';
 import {
@@ -36,9 +37,11 @@ import {
   createDocRenderThread,
   docRenderWorkerBundle,
 } from '../../../services/publishing/doc-render-thread.js';
+import { setOwnPageResolver } from '../../../services/canvas/index.js';
 import {
   createPageRecordStore,
   createPublishingKeyStore,
+  findOwnPageByOrigin,
 } from '../../../services/publishing/index.js';
 import {
   checkPathsForPublish,
@@ -77,36 +80,37 @@ export function publishingDepsFor(
     if (!(await verifyDevChildBundle(file))) throw new Error('The doc renderer changed on disk.');
     return file;
   });
-  return {
-    publishingDeps: {
-      copy: createLocalCopyPort(
-        dorkHome,
-        { walk: walkFolderForPublish, checkPaths: checkPathsForPublish },
-        docThread
+  const publishingDeps: PublishingDeps = {
+    copy: createLocalCopyPort(
+      dorkHome,
+      { walk: walkFolderForPublish, checkPaths: checkPathsForPublish },
+      docThread
+    ),
+    docThread,
+    records: createPageRecordStore(dorkHome),
+    keys,
+    serviceUrl: () => env.DORKOS_PUBLISH_URL,
+    cloudKey: createCloudPublishKeySource({ keys, captureContext: captureCloudV1Context }),
+    copyLimits: () => readCopyLimits((key) => configManager.getDot(key)),
+    sharingOn: () => configManager.getDot('publishedPages.enabled') === true,
+    agentFolderOf: (agentId) => meshCore()?.agentRegistry.get(agentId)?.projectPath,
+    agentIdOf: (folder) => meshCore()?.getByPath(folder)?.id,
+    turnReadOutsideWords: (context) =>
+      turnReadOutsideWords(context.sessionId, context.identity?.agentPath),
+    recordMarkRefused: (context, action) =>
+      recordMarkRefused(
+        { sessionId: context.sessionId, agentPath: context.identity?.agentPath },
+        action,
+        'page-share'
       ),
-      docThread,
-      records: createPageRecordStore(dorkHome),
-      keys,
-      serviceUrl: () => env.DORKOS_PUBLISH_URL,
-      cloudKey: createCloudPublishKeySource({ keys, captureContext: captureCloudV1Context }),
-      copyLimits: () => readCopyLimits((key) => configManager.getDot(key)),
-      sharingOn: () => configManager.getDot('publishedPages.enabled') === true,
-      agentFolderOf: (agentId) => meshCore()?.agentRegistry.get(agentId)?.projectPath,
-      agentIdOf: (folder) => meshCore()?.getByPath(folder)?.id,
-      turnReadOutsideWords: (context) =>
-        turnReadOutsideWords(context.sessionId, context.identity?.agentPath),
-      recordMarkRefused: (context, action) =>
-        recordMarkRefused(
-          { sessionId: context.sessionId, agentPath: context.identity?.agentPath },
-          action,
-          'page-share'
-        ),
-      markOutside: (context) =>
-        markCallerTurnOutsider(context, { kind: 'dorkos-tool', tool: 'page-read' }),
-      audit: (context, input) =>
-        runAsAgent(context.identity, context.sessionId, () => void recordAudit(input), {
-          inSession: context.mcpServer === 'in-session',
-        }),
-    },
+    markOutside: (context) =>
+      markCallerTurnOutsider(context, { kind: 'dorkos-tool', tool: 'page-read' }),
+    audit: (context, input) =>
+      runAsAgent(context.identity, context.sessionId, () => void recordAudit(input), {
+        inSession: context.mcpServer === 'in-session',
+      }),
   };
+  // A canvas asked to open one of this install's own pages shows the owner a copy of it.
+  setOwnPageResolver((url) => findOwnPageByOrigin(publishingDeps, url));
+  return { publishingDeps };
 }

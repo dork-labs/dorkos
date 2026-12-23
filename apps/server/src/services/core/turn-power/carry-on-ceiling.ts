@@ -16,13 +16,15 @@
  *   started the chain the chat's latest turn ran in (a spin-off started from
  *   it, say), the woken turn stays inside that teammate's limit and meter, as
  *   the turn that set the work going did. Without it the wake would run at the
- *   owner's full level.
+ *   owner's full level. After a restart it is read from the chat's row
+ *   (`chat-turn-record.ts`).
  *
  * @module services/core/turn-power/carry-on-ceiling
  */
 import type { TurnPermissionBound, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { ceilingForContinuation, chatKeys, heldBoundFor } from './continuation-hold.js';
 import { latestTurnLevelAmong } from './turn-levels.js';
+import { storedTeammatesOf, TEAMMATES_UNREADABLE } from './chat-row/chat-turn-record.js';
 import { ceilingCarrying } from './turn-marks.js';
 
 /**
@@ -69,8 +71,16 @@ function withTeammateLimit(
 ): TurnPermissionCeiling | undefined {
   // The latest turn under any id the chat answers to, by when it was sent: a rename leaves an
   // older record under the first id, and only the turn that ran last says whose chain it is.
-  const teammate = latestTurnLevelAmong(chatKeys(sessionId))?.teammate;
-  const carried = teammate !== undefined ? ceilingCarrying({ teammate }) : undefined;
+  // With none in this process (a restart), the chat's row says what that turn carried (DOR-5752).
+  const latest = latestTurnLevelAmong(chatKeys(sessionId));
+  // A row that cannot be read holds the turn to the runtime's default, which marks it too.
+  const teammate = latest !== undefined ? latest.teammate : storedTeammatesOf(sessionId);
+  const carried =
+    teammate === TEAMMATES_UNREADABLE
+      ? 'runtime-default'
+      : teammate !== undefined
+        ? ceilingCarrying({ teammate })
+        : undefined;
   if (carried === undefined) return ceiling;
   const bounds = [ceiling, carried].flatMap((c): TurnPermissionBound[] =>
     c === undefined

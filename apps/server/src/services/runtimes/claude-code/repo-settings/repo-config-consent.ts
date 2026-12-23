@@ -28,7 +28,7 @@
  */
 import type { RecordedBaseline, RepoConfigKind } from '@dorkos/shared/computer-asks';
 import { REPO_CONFIG_ENTRY_MARKER, repoConfigEntry } from '@dorkos/shared/consent-entries';
-import { configManager } from '../../../core/config-manager.js';
+import { configReader } from '../../../core/config-port.js';
 
 // The stored form of a decision is the space side's too: it writes these lists
 // (`core/approvals/computer-asks/repo-decisions.ts`), this module reads them.
@@ -44,7 +44,7 @@ interface Decisions {
 
 /** The leaves as stored now; a missing section reads as nothing decided. */
 function stored(): Decisions {
-  const harness = (configManager.get('harness') ?? {}) as {
+  const harness = (configReader().get('harness') ?? {}) as {
     approvedRepoConfig?: string[];
     refusedRepoConfig?: string[];
     repoBaselines?: Record<string, RecordedBaseline>;
@@ -89,7 +89,7 @@ export function recordedBaseline(commonDir: string): RecordedBaseline | undefine
 /** Whether DorkOS has pinned the repos it already knew (`harness.repoBaselinesPinned`). */
 export function repoBaselinesPinned(): boolean {
   return (
-    (configManager.get('harness') as { repoBaselinesPinned?: boolean } | undefined)
+    (configReader().get('harness') as { repoBaselinesPinned?: boolean } | undefined)
       ?.repoBaselinesPinned === true
   );
 }

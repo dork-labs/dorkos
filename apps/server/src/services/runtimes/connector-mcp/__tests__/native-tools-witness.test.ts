@@ -46,12 +46,13 @@ import {
 import { WITNESS_RELAY_MESSAGE } from './relay-messaging-witness.fixture.js';
 import { openCodeEntry } from './native-tools-entry.fixture.js';
 import { expectRoster } from './agent-directory-witness.fixture.js';
+import { expectOperatorTools, OPERATOR_TOOL_NAMES } from './operator-tools-answers.fixture.js';
 
 const CLIENT_ID = { name: 'runtime-tools-witness', version: '1' };
 const [listEndpoints, notifyUser] = RELAY_MESSAGE_TOOL_NAMES;
 const chatConnectionNames = [...RELAY_SETTINGS_TOOL_NAMES, ...BINDING_TOOL_NAMES];
 const relayNames = [...RELAY_TRACE_TOOL_NAMES, ...RELAY_MESSAGE_TOOL_NAMES, ...chatConnectionNames];
-const sharedNames = [...TASKS_AGENT_TOOL_NAMES, ...MESH_AGENT_TOOL_NAMES];
+const sharedNames = [...TASKS_AGENT_TOOL_NAMES, ...MESH_AGENT_TOOL_NAMES, ...OPERATOR_TOOL_NAMES];
 const promptedNames = [...relayNames, ...sharedNames];
 const note = { message: WITNESS_RELAY_MESSAGE.text };
 const CATALOG_INPUT = { domain: 'capabilities', detail: 'full' };
@@ -104,7 +105,7 @@ function expectExposure(
   expect(names).toContain('list_capabilities');
   for (const name of sharedNames) expect(names).toContain(name);
   if (audience === 'claude') {
-    // A positive reference for the loopback boundary, on the same registry.
+    // The same registry offers Claude Code every group the native runtimes now see.
     expect(names).toContain('session_start');
   } else {
     expect(names.filter((name) => loopbackHiddenToolNames(audience).includes(name))).toEqual([]);
@@ -264,7 +265,7 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
       expectMetrics(await client.callTool({ name: 'relay_get_metrics', arguments: {} }));
       expectEndpoints(await client.callTool({ name: listEndpoints, arguments: {} }));
       expectNote(await client.callTool({ name: notifyUser, arguments: note }), fixture);
-      expect((await client.callTool({ name: 'session_start', arguments: {} })).isError).toBe(true);
+      await expectOperatorTools((name, args) => client.callTool({ name, arguments: args }));
       // Same client and binding, now without a live run to authorize the call.
       fixture.endRun();
       await expectEndedSettings(fixture, settings);
@@ -434,6 +435,7 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
         };
         expect(toolAnswer(await settings('tasks_list', {})).payload).toMatchObject({ count: 0 });
         expectRoster(toolAnswer(await settings('mesh_list', {})).payload);
+        await expectOperatorTools(settings);
         await expectConnectionSettings(fixture, settings);
         const trace = assembly.registry
           .search('relay_get_trace')

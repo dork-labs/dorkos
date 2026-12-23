@@ -34,7 +34,7 @@ import { getRoomService } from '../../services/rooms/index.js';
 import { roomsDomain } from '../../services/rooms/room-capabilities.js';
 import { forcedLimitScenario } from '../../services/rooms/reseat/forced-limit-turn.js';
 import { setTestAccountWorld } from '../../services/rooms/reseat/test-account-world.js';
-import { createLocalBrowserDomain } from '../../services/session/local-browser/capabilities.js';
+import { createLocalBrowserDomain } from '../../services/core/self-description/dorkos-registry.js';
 import type {
   ScenarioInvoke,
   ScenarioWorld,
