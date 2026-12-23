@@ -53,7 +53,7 @@ STUB
 cat >"$tmp/gate" <<'STUB'
 case "$1" in
   facts) echo "gate facts $2 $3" >>"$LOG"; echo "$3" ;;
-  decide) if grep -qxF "$(cat "$2")" <<<"${SHIP:-}"; then echo SHIP; else echo 'REFUSE not green in the merge queue'; fi ;;
+  decide) if grep -qxF "$(cat "$2")" <<<"${SHIP:-}"; then echo SHIP; else echo "REFUSE ${REFUSAL:-not green in the merge queue}"; fi ;;
 esac
 STUB
 chmod +x "$tmp/npm" "$tmp/gh"
@@ -193,6 +193,9 @@ IN_VERSION=0.150.0 go inputs-pin CUT 0.141.0 "$P"
 check "with the dispatch's version, the gate is asked with that version" "gate facts 0.150.0 $P" "$(grep '^gate facts' "$LOG")"
 SHIP=$P go inputs-pin CUT 0.141.0 "$P"
 check 'p the gate ships: P <p>' "0 P $P" "$rc $out"
+REFUSAL="no PM GO for #77 at its merged head $Q (PM text: privacy-telemetry), merged as $Q; the PM posts it" go inputs-pin CUT 0.141.0 "$P"
+check 'p with a merge that has no PM GO (DOR-5741): refused, the gate asked about p alone' "1 gate facts 0.142.0 $P" "$rc $(grep '^gate facts' "$LOG")"
+contains '... with the reason' "the gate refuses 0123456789ab: no PM GO for #77 at its merged head $Q" "$out"
 SHIP=$P go inputs-pin "RESUME 0.142.0 $Q" 0.141.0 "$P"
 check 'p on a RESUME, even one that ships: refused, the gate not asked' '1 0' "$rc $(grep -c . "$LOG")"
 SHIP=$P go inputs-pin "ROLLBACK 0.142.0 0.141.0 $Q" 0.141.0 "$P"

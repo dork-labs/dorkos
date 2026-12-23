@@ -73,6 +73,24 @@
 #      MAX_SECURITY_MERGES (150) is refused unread: RELEASE-OK covers the range,
 #      never the picks. However short the range, one of the two must hold: the
 #      read of every merge in it, or the RELEASE-OK.
+#   6. The PM said GO on every merged PR in the range, and every pick's source
+#      PR, that changes PM-owned text (DOR-5741, PM ruling Dec 23). Checked
+#      after rule 4 and before rule 5, so rule 5 stays last. Main's
+#      ci/pm-go-paths.json and scripts/ci/pm-go-paths.jq, read through the
+#      contents API at the head facts compared (never a checkout's or a
+#      branch's copy), say whether a merge's squash on main (its files and
+#      patches, commits/<sha>) touches a PM case. Such a PR needs, in a comment
+#      on it from the repository's OWNER, MEMBER or COLLABORATOR association
+#      that also carries the PM's agent provenance line (PM_AGENT), a line that
+#      is exactly `dorkos-pm-go v1 repo=<owner/name> pr=<n> head=<merged head>`,
+#      the head in full. A GO for another head, PR or repository, or from
+#      another agent, is no GO. Security's RELEASE-OK never stands in for it:
+#      under a RELEASE-OK the range is still read for this rule alone (each
+#      merge's PR, files and, when it touches a case, comments). The back-merge
+#      is exempt. The refusal names the oldest such merge first, as `no PM GO
+#      for #<n> at its merged head <head> (PM text: <cases>), merged as
+#      <squash>`: scripts/daily-release.sh's pick reads that squash and steps
+#      below it, so the cut never stalls on it.
 #   5. QA said GO on exactly this version and P (DOR-5689: 0.148.0 and 0.149.0
 #      shipped before QA had checked the commit they shipped): a line that is
 #      exactly `dorkos-qa-go v1 repo=<owner/name> version=X.Y.Z p=<P>`, give or
@@ -119,9 +137,11 @@
 #   requiredWorkflows{<name>: {repo, ruleset}}, queueRuns[{id, suite, workflow_id}],
 #   security{previous, base, releaseOk{issue, comment, version, p},
 #   qaGo{issue, comment, version, p}, qaRuns[release-qa runs], tooMany, merges[{sha, pr,
-#   head, backmerge, verdict, review, reviewWhy, conditions, checked, checkedWhy, revert}],
+#   head, backmerge, verdict, review, reviewWhy, conditions, checked, checkedWhy, revert, pm}],
+#   pmMerges[{sha, pr, head, backmerge, pm}] (rule 6's read under a RELEASE-OK, else null),
 #   tip, picks[{pick, source, trailer, ...a merge's fields for the source}]}}
-#   (tip and picks are null when no tip was given.)
+#   (tip and picks are null when no tip was given.) pm is null when the merge
+#   touches no PM case, else {cases[], paths[], gos[{pr, head, comment}]}.
 # `facts` builds it from read-only GitHub reads (GH overrides the binary; REPO
 # defaults to $GITHUB_REPOSITORY, then dork-labs/dorkos). A read that fails is
 # listed in `unreadable`, and `decide` refuses on it. It needs
@@ -143,6 +163,8 @@ FULL_RUN_EVENTS=${FULL_RUN_EVENTS:-push schedule}
 ACTIONS_APP_ID=15368
 # DorkOS QA, whose provenance line a GO comment must carry (rule 5).
 QA_AGENT=dork:agent:01M57RQ2F88MFMBCEQF1CF70DH
+# DorkOS PM, whose provenance line a PM GO comment must carry (rule 6).
+PM_AGENT=dork:agent:01M57KGE3B5S52KHV32HQJK6R8
 # Rule 4: at most this many merges are read; the back-merge is exempt.
 MAX_SECURITY_MERGES=${MAX_SECURITY_MERGES:-150}
 MERGE_TAIL_APP='dorkos-merge-tail[bot]'
@@ -266,6 +288,14 @@ decide() {
       .
     | ($m | map(select((.pr // 0) > 0 and .verdict != "pass" and .review != "pass" and (revert_ok | not)))) as $unreviewed
     | ($m | map(select((.pr // 0) > 0 and .conditions != false and .checked != "pass"))) as $unchecked
+    # 6: the PM GO, on every merge (oldest first) and pick whose change touches
+    # a PM case. A RELEASE-OK never stands in: under one, pmMerges is the read.
+    | def no_pm_go: map(objects | select(.backmerge != true and (.pr // 0) > 0
+          and (.pm | type) == "object" and ((.pm.cases // []) | length) > 0)
+        | select(.head as $h | .pr as $n | ((.pm.gos // []) | any(.[]; objects | .head == $h and .pr == $n)) | not));
+      .
+    | ((if $ok then ($s.pmMerges // []) else ($s.merges // []) end) | arrays | reverse | no_pm_go) as $nopmMerges
+    | ($pk | no_pm_go) as $nopmPicks
     | if ($f.version // "" | test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$") | not) then refuse("bad version")
       elif ($p | sha | not) then refuse("bad P sha")
       elif ($f.unreadable // ["facts"] | length) > 0 then refuse("unreadable: " + ($f.unreadable // ["facts"] | join(", ")))
@@ -321,6 +351,19 @@ decide() {
         refuse("Security has not reviewed \($unreviewed | prs) at the merged head (no passing security-verdict and no verified signed review)\($unreviewed | revert_note)\(overrides($unreviewed))")
       elif ($unchecked | length) > 0 then
         refuse("the Security conditions on \($unchecked | prs) have no verified CHECKED marker for the merge on main\(overrides($unchecked))")
+      # 6. The PM GO on PM-owned text (DOR-5741). The oldest merge first, with
+      # its squash in full: the daily cut steps below it (daily-release.sh).
+      elif ($nopmMerges | length) > 0 then
+        $nopmMerges[0] as $n
+        | refuse("no PM GO for #\($n.pr) at its merged head \($n.head) (PM text: \($n.pm.cases | join(", "))), merged as \($n.sha)"
+            + (if ($nopmMerges | length) > 1 then "; nor for \($nopmMerges[1:] | prs)" else "" end)
+            + (if ($nopmPicks | length) > 0 then "; nor for \($nopmPicks | prs)" else "" end)
+            + "; the PM posts `dorkos-pm-go v1 repo=\($f.repo) pr=\($n.pr) head=\($n.head)` on #\($n.pr) with its provenance line, or the cut takes a P before \($n.sha[0:12])")
+      elif ($nopmPicks | length) > 0 then
+        $nopmPicks[0] as $n
+        | refuse("no PM GO for #\($n.pr) (picked as \($n.pick[0:12])) at its merged head \($n.head) (PM text: \($n.pm.cases | join(", ")))"
+            + (if ($nopmPicks | length) > 1 then "; nor for \($nopmPicks[1:] | prs)" else "" end)
+            + "; the PM posts `dorkos-pm-go v1 repo=\($f.repo) pr=\($n.pr) head=\($n.head)` on #\($n.pr) with its provenance line")
       # 5. QA GO for exactly this version and P, last of all.
       elif ($s.qaGo | go_ok | not) and ($qaRunGo | not) then
         ($s.qaDrift // null) as $d
@@ -355,6 +398,11 @@ decide() {
   jq -r '[(.security.merges // [])[], (.security.picks // [])[] | objects
       | select(.verdict != "pass" and .review != "pass" and (.revert | objects | .exact == true))][]
     | "release-gate: #\(.pr) is an exact revert of \(.revert.of) (#\(.revert.ofPr)), proven by main'"'"'s scripts/ci/exact-revert-check.sh, so it needed no Security sign-off of its own (DOR-5122)"' \
+    "$f" >&2 2>/dev/null || true
+  jq -r '[(.security.merges // [])[], (.security.pmMerges // [])[], (.security.picks // [])[] | objects
+      | select((.pm | type) == "object") | . as $m | {pr, head, go: ([.pm.gos[]? | select(.head == $m.head and .pr == $m.pr)] | first)}
+      | select(.go != null)] | unique_by(.pr)[]
+    | "release-gate: the PM'"'"'s GO (\(.go.comment)) covers the PM text in #\(.pr) at its merged head \(.head)"' \
     "$f" >&2 2>/dev/null || true
 }
 
@@ -429,17 +477,102 @@ revert_facts() {
 # <main head> <P> <previous release's commit, or empty>: prints one merge's
 # rule-4 facts (a line of JSON) for the merged PR whose squash on main is
 # <squash sha>. A failed read is named through `mark`, exit 1.
+# merged_pr <squash sha> <(#N) from its subject, or empty> <any|main>: the
+# merged PR whose squash this is, as one line of JSON ({number: 0} for none);
+# by its subject's (#N) only when GitHub names no PR with this merge commit. A
+# pick's source must be a squash into main itself (base main, no subject
+# fallback). Exit 1 when the read fails.
+merged_pr() {
+  local raw
+  raw=$("$GH" api --hostname github.com "repos/$REPO/commits/$1/pulls" \
+    --jq '[.[] | select(.merged_at != null) | {number, merge: .merge_commit_sha, base: (.base.ref // ""), head: .head.sha, ref: .head.ref, headRepo: (.head.repo.full_name // ""), author: .user.login, authorType: .user.type}]') ||
+    return 1
+  jq -ce --arg sha "$1" --arg n "$2" --arg into "$3" '
+    map(select($into == "any" or .base == $into))
+    | (map(select(.merge == $sha)) + map(select($n != "" and (.number | tostring) == $n))) | first // {number: 0}' <<<"$raw" 2>/dev/null
+}
+
+# is_backmerge <merged_pr JSON>: the merge-tail app's back-merge
+# (release-window.yml proved it at merge).
+is_backmerge() {
+  jq -e --arg app "$MERGE_TAIL_APP" --arg repo "$REPO" --arg re "$BACKMERGE_REF_RE" \
+    '.author == $app and .authorType == "Bot" and .headRepo == $repo and (.ref // "" | test($re))' \
+    <<<"$1" >/dev/null 2>&1
+}
+
+# pm_rule <main head> <workdir>: main's PM path list and matching rule (rule
+# 6), at the head facts compared, into <workdir>/pm/. Exit 1 when either
+# cannot be read or the list names no case.
+pm_rule() {
+  mkdir -p "$2/pm" || return 1
+  "$GH" api --hostname github.com "repos/$REPO/contents/ci/pm-go-paths.json?ref=$1" \
+    --jq '.content | gsub("\n"; "") | @base64d' >"$2/pm/pm-go-paths.json" &&
+    jq -e '.cases | type == "array" and length > 0' "$2/pm/pm-go-paths.json" >/dev/null 2>&1 &&
+    "$GH" api --hostname github.com "repos/$REPO/contents/scripts/ci/pm-go-paths.jq?ref=$1" \
+      --jq '.content | gsub("\n"; "") | @base64d' >"$2/pm/pm-go-paths.jq" &&
+    jq -n -L "$2/pm" 'include "pm-go-paths"; [] | pm_hits({cases: []})' >/dev/null 2>&1
+}
+
+# pm_facts <squash sha> <pr> <workdir>: rule 6's facts for one merged PR, as
+# one line of JSON: null when its squash on main touches no PM case, else
+# {cases, paths, gos}: the cases in list order, the paths, and every PM GO on
+# the PR for this repository and PR number (decide checks the head). Needs
+# pm_rule's files. A failed read is named through `mark`, exit 1.
+pm_facts() {
+  local sha=$1 pr=$2 w=$3 hits
+  if ! "$GH" api --hostname github.com --paginate "repos/$REPO/commits/$sha?per_page=100" \
+    --jq '.files[]? | {filename, previous_filename, patch} | tojson' >"$w/pm-files" ||
+    ! jq -s . "$w/pm-files" >"$w/pm-files.json" 2>/dev/null ||
+    ! hits=$(jq -c -L "$w/pm" --slurpfile cfg "$w/pm/pm-go-paths.json" 'include "pm-go-paths"; pm_hits($cfg[0])' \
+      "$w/pm-files.json" 2>/dev/null) || [ -z "$hits" ]; then
+    mark "PM GO: #$pr files"
+    return 1
+  fi
+  if [ "$hits" = '[]' ]; then
+    echo null
+    return 0
+  fi
+  if ! "$GH" api --hostname github.com --paginate "repos/$REPO/issues/$pr/comments?per_page=100" \
+    --jq '.[] | {id, created_at, author_association, body} | tojson' >"$w/pm-comments" ||
+    ! jq -cs --arg repo "$REPO" --arg pr "$pr" --arg pm "$PM_AGENT" --argjson hits "$hits" "$PM_GO_JQ"'
+      | {cases: (reduce ($hits[] | .case) as $c ([]; if any(.[]; . == $c) then . else . + [$c] end)),
+         paths: ($hits | map(.path) | unique), gos: .}' "$w/pm-comments" 2>/dev/null; then
+    mark "PM GO: #$pr comments"
+    return 1
+  fi
+}
+
+# pm_merge_facts <squash sha> <(#N) from its subject, or empty> <workdir>:
+# rule 6 alone for one merge in the range, for a RELEASE-OK, which stands in
+# for rule 4 but never for this: {sha, pr, head, backmerge, pm}. A commit with
+# no merged PR is {sha, pr: 0} (no PR can carry a GO; Security's RELEASE-OK
+# covered it). A failed read is named through `mark`, exit 1.
+pm_merge_facts() {
+  local sha=$1 w=$3 raw mpr mhead
+  if ! raw=$(merged_pr "$sha" "$2" any); then
+    mark "PM GO: the pull request for ${sha:0:12}"
+    return 1
+  fi
+  mpr=$(jq -r .number <<<"$raw")
+  if ! [[ "$mpr" =~ ^[1-9][0-9]*$ ]]; then
+    jq -c --arg sha "$sha" -n '{sha: $sha, pr: 0}'
+    return 0
+  fi
+  if is_backmerge "$raw"; then
+    jq -c --arg sha "$sha" --argjson pr "$mpr" -n '{sha: $sha, pr: $pr, backmerge: true}'
+    return 0
+  fi
+  mhead=$(jq -r .head <<<"$raw")
+  [[ "$mhead" =~ ^[0-9a-f]{40}$ ]] || { mark "PM GO: #$mpr head"; return 1; }
+  pm_facts "$sha" "$mpr" "$w" >"$w/pm.json" || return 1
+  jq -c --arg sha "$sha" --argjson pr "$mpr" --arg head "$mhead" --slurpfile pm "$w/pm.json" -n \
+    '{sha: $sha, pr: $pr, head: $head, backmerge: false, pm: $pm[0]}'
+}
+
 merge_facts() {
   local sha=$1 n=$2 w=$3 into=$4 hsha=$5 p=$6 base=$7 raw mpr mhead verdict conditions review reviewWhy checked checkedWhy gates
   local revert=null
-  # The merged PR whose squash this is; by its subject's (#N) only when GitHub
-  # names no PR with this merge commit. A pick's source must be a squash into
-  # main itself (base main, no subject fallback).
-  if ! raw=$("$GH" api --hostname github.com "repos/$REPO/commits/$sha/pulls" \
-    --jq '[.[] | select(.merged_at != null) | {number, merge: .merge_commit_sha, base: (.base.ref // ""), head: .head.sha, ref: .head.ref, headRepo: (.head.repo.full_name // ""), author: .user.login, authorType: .user.type}]') ||
-    ! raw=$(jq -c --arg sha "$sha" --arg n "$n" --arg into "$into" '
-      map(select($into == "any" or .base == $into))
-      | (map(select(.merge == $sha)) + map(select($n != "" and (.number | tostring) == $n))) | first // {number: 0}' <<<"$raw" 2>/dev/null); then
+  if ! raw=$(merged_pr "$sha" "$n" "$into"); then
     mark "Security: the pull request for ${sha:0:12}"
     return 1
   fi
@@ -448,10 +581,7 @@ merge_facts() {
     jq -c --arg sha "$sha" -n '{sha: $sha, pr: 0}'
     return 0
   fi
-  # The merge-tail app's back-merge (release-window.yml proved it at merge).
-  if jq -e --arg app "$MERGE_TAIL_APP" --arg repo "$REPO" --arg re "$BACKMERGE_REF_RE" \
-    '.author == $app and .authorType == "Bot" and .headRepo == $repo and (.ref // "" | test($re))' \
-    <<<"$raw" >/dev/null 2>&1; then
+  if is_backmerge "$raw"; then
     jq -c --arg sha "$sha" --argjson pr "$mpr" -n '{sha: $sha, pr: $pr, backmerge: true}'
     return 0
   fi
@@ -513,11 +643,15 @@ merge_facts() {
     revert_facts "$mpr" "$mhead" "$sha" "$w" "$hsha" "$p" "$base" >"$w/revert.json" || return 1
     revert=$(cat "$w/revert.json")
   fi
+  # Rule 6: does its squash touch PM-owned text, and the PM GOs on it.
+  pm_facts "$sha" "$mpr" "$w" >"$w/pm.json" || return 1
   jq -c -n --arg sha "$sha" --argjson pr "$mpr" --arg head "$mhead" --arg verdict "$verdict" \
     --arg review "$review" --arg reviewWhy "$reviewWhy" --argjson conditions "$conditions" \
     --argjson checked "$checked" --arg checkedWhy "$checkedWhy" --arg gates "$gates" --argjson revert "$revert" \
+    --slurpfile pm "$w/pm.json" \
     '{sha: $sha, pr: $pr, head: $head, backmerge: false, gates: $gates, verdict: $verdict, review: $review,
-      reviewWhy: $reviewWhy, conditions: $conditions, checked: $checked, checkedWhy: $checkedWhy, revert: $revert}'
+      reviewWhy: $reviewWhy, conditions: $conditions, checked: $checked, checkedWhy: $checkedWhy, revert: $revert,
+      pm: $pm[0]}'
 }
 
 # QA's GO (rule 5): a comment from the repository's OWNER, MEMBER or
@@ -537,6 +671,23 @@ QA_GO_JQ='[ .[] | select(type == "object" and (.body | type) == "string" and (.b
     | capture("^dorkos-qa-go v1 repo=(?<r>[^ ]+) version=(?<v>(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)) p=(?<p>[^ ]+)$")
     | select(.r == $repo and (.p == $p or .v == $version)) | {v, p, c: $c} ]
   | sort_by(.c.created_at // "", .c.id // 0) | .[] | "\(.v) \(.p) comment \(.c.id // "?")"'
+
+# The PM's GO (rule 6): over one PR's comments, one JSON object per line, every
+# line that is exactly `dorkos-pm-go v1 repo=$repo pr=$pr head=<40 hex>`, give
+# or take surrounding whitespace, in a comment from the repository's OWNER,
+# MEMBER or COLLABORATOR association that has a line of its own that is an
+# agent provenance line (either name readers accept) whose agent is $pm. An
+# array of {pr, head, comment}, oldest first. Not signed, like QA's GO.
+# shellcheck disable=SC2016 # $repo, $pr, $pm and $c are jq variables, not shell ones.
+PM_GO_JQ='[ .[] | select(type == "object" and (.body | type) == "string" and (.body | length) <= 16384
+      and (.author_association as $a | ["OWNER", "MEMBER", "COLLABORATOR"] | any(. == $a))
+      and ([.body | gsub("\r"; "") | split("\n")[] | sub("^\\s+"; "") | sub("\\s+$"; "")
+            | capture("^<!--\\s*(agent|flow):provenance\\s+(?<j>\\{.*\\})\\s*-->$").j
+            | (try fromjson catch null) | objects | .agent] | any(. == $pm))) as $c
+    | $c.body | gsub("\r"; "") | split("\n")[] | sub("^\\s+"; "") | sub("\\s+$"; "")
+    | capture("^dorkos-pm-go v1 repo=(?<r>[^ ]+) pr=(?<n>[1-9][0-9]{0,9}) head=(?<h>[0-9a-f]{40})$")
+    | select(.r == $repo and .n == $pr) | {pr: (.n | tonumber), head: .h, comment: "comment \($c.id // "?")", t: ($c.created_at // "")} ]
+  | sort_by(.t) | map(del(.t))'
 
 # qa_runs_read: release-qa.yml's dispatches on main, one page, newest first,
 # as a JSON array of the fields rule 5 checks on each. Exit 1 when the read
@@ -586,7 +737,7 @@ shipped_from() {
 # facts, as SEC (JSON). A failed read is named through `mark` and leaves SEC null.
 security_facts() {
   local version=$1 p=$2 hsha=$3 w=$4 tip=${5:-} raw n issue why rc prev base type sha merges line
-  local picks src list ok=null go=null found shipped v
+  local picks src list ok=null go=null found shipped v range
   local drift=null qaRuns=null green=false
   : >"$w/qa-go-other"
   : >"$w/qa-go-drift"
@@ -693,44 +844,53 @@ security_facts() {
     fi
   fi
 
-  merges='[]' prev='' base=''
-  if [ "$ok" = null ]; then
-    # The previous release: the newest vX.Y.Z tag below this version, at its commit.
-    if ! raw=$("$GH" api --hostname github.com --paginate "repos/$REPO/git/matching-refs/tags/v" --jq '.[].ref') ||
-      ! prev=$(jq -rRs --arg v "$version" '($v | split(".") | map(tonumber)) as $cur
-        | [split("\n")[] | ltrimstr("refs/tags/v")
-           | select(test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")) | split(".") | map(tonumber)
-           | select(. < $cur)] | sort | last // empty | map(tostring) | join(".")' <<<"$raw") || [ -z "$prev" ]; then
-      mark 'Security: previous release tag'
-      return
-    fi
-    if ! raw=$("$GH" api --hostname github.com "repos/$REPO/git/ref/tags/v$prev" --jq '"\(.object.type) \(.object.sha)"') ||
-      ! read -r type sha <<<"$raw"; then
-      mark 'Security: previous release tag'
-      return
-    fi
-    if [ "$type" = tag ]; then
-      raw=$("$GH" api --hostname github.com "repos/$REPO/git/tags/$sha" --jq '"\(.object.type) \(.object.sha)"') &&
-        read -r type sha <<<"$raw" || type=''
-    fi
-    if [ "$type" != commit ] || ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
-      mark 'Security: previous release tag'
-      return
-    fi
-    base=$sha
-
-    # Main's first-parent history from P back to where that release meets it.
-    if ! raw=$("$GH" api --hostname github.com --paginate "repos/$REPO/compare/$base...$p?per_page=100" \
-      --jq '{ahead_by, commits: [.commits[] | {sha, parents: [.parents[].sha], message: .commit.message}]}') ||
-      ! merges=$(jq -cs --arg p "$p" '(map(.commits) | add // []) as $c
-        | if length == 0 or ($c | length) != .[0].ahead_by then error("short") else
-          ($c | map({key: .sha, value: .}) | from_entries) as $by
-          | def back: if $by[.] == null then empty else ., ($by[.].parents[0] // empty | back) end;
-          [$p | back | {sha: ., subject: ($by[.].message | split("\n")[0])}] end' <<<"$raw" 2>/dev/null); then
-      mark 'Security: merges since the previous release'
-      return
-    fi
+  # Rule 6's list and rule, main's copy at the head it compared.
+  if ! pm_rule "$hsha" "$w"; then
+    mark 'PM GO: main path list'
+    return
   fi
+
+  merges='[]' prev='' base=''
+  # Read under a RELEASE-OK too: it stands in for rule 4, never for rule 6.
+  # The previous release: the newest vX.Y.Z tag below this version, at its commit.
+  if ! raw=$("$GH" api --hostname github.com --paginate "repos/$REPO/git/matching-refs/tags/v" --jq '.[].ref') ||
+    ! prev=$(jq -rRs --arg v "$version" '($v | split(".") | map(tonumber)) as $cur
+      | [split("\n")[] | ltrimstr("refs/tags/v")
+         | select(test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")) | split(".") | map(tonumber)
+         | select(. < $cur)] | sort | last // empty | map(tostring) | join(".")' <<<"$raw") || [ -z "$prev" ]; then
+    mark 'Security: previous release tag'
+    return
+  fi
+  if ! raw=$("$GH" api --hostname github.com "repos/$REPO/git/ref/tags/v$prev" --jq '"\(.object.type) \(.object.sha)"') ||
+    ! read -r type sha <<<"$raw"; then
+    mark 'Security: previous release tag'
+    return
+  fi
+  if [ "$type" = tag ]; then
+    raw=$("$GH" api --hostname github.com "repos/$REPO/git/tags/$sha" --jq '"\(.object.type) \(.object.sha)"') &&
+      read -r type sha <<<"$raw" || type=''
+  fi
+  if [ "$type" != commit ] || ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+    mark 'Security: previous release tag'
+    return
+  fi
+  base=$sha
+
+  # Main's first-parent history from P back to where that release meets it.
+  if ! raw=$("$GH" api --hostname github.com --paginate "repos/$REPO/compare/$base...$p?per_page=100" \
+    --jq '{ahead_by, commits: [.commits[] | {sha, parents: [.parents[].sha], message: .commit.message}]}') ||
+    ! merges=$(jq -cs --arg p "$p" '(map(.commits) | add // []) as $c
+      | if length == 0 or ($c | length) != .[0].ahead_by then error("short") else
+        ($c | map({key: .sha, value: .}) | from_entries) as $by
+        | def back: if $by[.] == null then empty else ., ($by[.].parents[0] // empty | back) end;
+        [$p | back | {sha: ., subject: ($by[.].message | split("\n")[0])}] end' <<<"$raw" 2>/dev/null); then
+    mark 'Security: merges since the previous release'
+    return
+  fi
+  # range: every merge since the previous release; merges: rule 4's read of
+  # it, none under a RELEASE-OK.
+  range=$merges
+  [ "$ok" = null ] || merges='[]'
   # The release branch after P: each commit a pick (its one source on main) or
   # the release commit, which is skipped. Anything else has no source.
   picks='[]'
@@ -755,7 +915,7 @@ security_facts() {
   if [ "$n" -gt "$MAX_SECURITY_MERGES" ]; then
     SEC=$(jq -cn --arg prev "$prev" --arg base "$base" --argjson n "$n" --arg tip "$tip" --argjson ok "$ok" --argjson go "$go" --argjson drift "$drift" --argjson qaRuns "$qaRuns" \
       '{previous: (if $prev == "" then null else $prev end), base: (if $base == "" then null else $base end),
-        releaseOk: $ok, qaGo: $go, qaDrift: $drift, qaRuns: $qaRuns, tooMany: $n, merges: null,
+        releaseOk: $ok, qaGo: $go, qaDrift: $drift, qaRuns: $qaRuns, tooMany: $n, merges: null, pmMerges: null,
         tip: (if $tip == "" then null else $tip end), picks: null}')
     return
   fi
@@ -782,10 +942,19 @@ security_facts() {
       }
     done < <(jq -c '.[]' <<<"$picks")
   fi
+  # Rule 6 under a RELEASE-OK: each merge in the range, for the PM GO alone.
+  : >"$w/pm-merges.jsonl"
+  if [ "$ok" != null ]; then
+    while IFS= read -r line; do
+      pm_merge_facts "$(jq -r .sha <<<"$line")" "$(jq -r '.subject | capture("\\(#(?<n>[0-9]+)\\)$").n // ""' <<<"$line")" \
+        "$w" >>"$w/pm-merges.jsonl" || return
+    done < <(jq -c '.[]' <<<"$range")
+  fi
   SEC=$(jq -cn --arg prev "$prev" --arg base "$base" --arg tip "$tip" --argjson ok "$ok" --argjson go "$go" --argjson drift "$drift" --argjson qaRuns "$qaRuns" \
-    --slurpfile merges "$list" --slurpfile picks "$w/picks.jsonl" \
+    --slurpfile merges "$list" --slurpfile picks "$w/picks.jsonl" --slurpfile pmMerges "$w/pm-merges.jsonl" \
     '{previous: (if $prev == "" then null else $prev end), base: (if $base == "" then null else $base end),
       releaseOk: $ok, qaGo: $go, qaDrift: $drift, qaRuns: $qaRuns, tooMany: 0, merges: (if $ok == null then $merges else null end),
+      pmMerges: (if $ok == null then null else $pmMerges end),
       tip: (if $tip == "" then null else $tip end), picks: (if $tip == "" then null else $picks end)}') || {
     SEC=null
     mark 'Security: merges since the previous release'

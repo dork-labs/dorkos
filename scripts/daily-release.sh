@@ -77,9 +77,14 @@
 #   The cut comes before QA can check P, so a gate answer that refuses only for
 #   QA's GO (rule 5, checked last) still cuts (cuttable). Security's part of the
 #   gate (rule 4) holds at the cut as before. TAG waits for the whole gate.
+#   A refusal for the PM's GO on a merge (rule 6, DOR-5741) names its squash:
+#   the candidates that hold it are passed over unasked (pm_go_below, holds),
+#   so the cut takes the newest P below that merge. A merge that landed before
+#   v<previous>'s back-merge leaves nothing below it to cut (VERSION there is
+#   older than <previous>): `NONE`, naming the PR that waits for the PM.
 # `pin` asks the same gate about one named commit, with no window and no
 #   full-run prefilter (the gate re-reads the full run itself): `P <sha>` when
-#   it can cut, otherwise `NONE <why>`. A rollback names P_prev this way.
+#   it can cut, otherwise `NONE <why>`: it never steps back. A rollback names P_prev this way.
 # `commits` prints release-commit.ts's --commits file: `<sha> <subject>`, then
 #   a tab and the tab-separated paths each commit added, for v<previous>..P.
 # `summary` renders the step summary (scripts/release/daily-release-summary.sh).
@@ -542,12 +547,26 @@ candidates() {
 }
 
 pick() {
-  local version=$1 list c n=0 first=''
+  local version=$1 list c n=0 max=$MAX_CANDIDATES first='' below='' found at
   [ -f "$GATE" ] || { echo "NONE scripts/release-gate.sh is not on main yet (#4209), so no commit can be proved"; return 0; }
   list=$(candidates) || { echo "NONE could not read main's commits or full runs"; return 0; }
   [ -n "$list" ] || { echo "NONE no main commit of the last $WINDOW_HOURS h has a green full run"; return 0; }
   while read -r c; do
-    [ "$n" -lt "$MAX_CANDIDATES" ] || break
+    # Rule 6 named a merge with no PM GO: every candidate that holds it would
+    # refuse the same way, so it is passed over without asking the gate, and
+    # it does not count against MAX_CANDIDATES.
+    if [ -n "$below" ]; then
+      holds "$c" "$below" && continue
+      # Below it, main may read an older VERSION: v<previous> is not
+      # back-merged there (or that commit shipped already), so no release
+      # commit can follow v<previous> from it or from anything older. An
+      # unread VERSION goes on: the plan checks it again.
+      if at=$(version_at "$c") && [ "$at" != "$version" ]; then
+        echo "NONE no commit can be cut below merge ${below:0:12}, which has no PM GO: main reads $at at ${c:0:12}, before v$version was back-merged, so the release waits for the PM's GO (newest, $first)"
+        return 0
+      fi
+    fi
+    [ "$n" -lt "$max" ] || break
     n=$((n + 1))
     local answer
     answer=$(cut_answer "$version" "$c")
@@ -556,8 +575,40 @@ pick() {
       return 0
     fi
     [ -n "$first" ] || first="${c:0:12}: ${answer#REFUSE }"
+    found=$(pm_go_below "$answer")
+    if [ -n "$found" ]; then
+      # The ask that found the merge is not counted either, once: a refusal for
+      # the PM's GO must not use up the last ask and leave the P below untried.
+      [ -n "$below" ] || max=$((max + 1))
+      below=$found
+    fi
   done <<<"$list"
   echo "NONE none of the newest $n main commits with a green full run passed the gate (newest, $first)"
+}
+
+# pm_go_below <gate answer>: for a refusal for the PM's GO alone on a merge in
+# the range (release-gate.sh rule 6), the squash it names, so the cut steps
+# below it (DOR-5741: PM-owned text ships only with the PM's GO, and the rest
+# of main still ships). Empty for any other answer, a pick included.
+pm_go_below() {
+  [[ "$1" =~ ^REFUSE\ no\ PM\ GO\ for\ \#[1-9][0-9]*\ at\ its\ merged\ head\ [0-9a-f]{40}\ \([^\)]*\),\ merged\ as\ ([0-9a-f]{40})[\;\ ] ]] &&
+    echo "${BASH_REMATCH[1]}" || :
+}
+
+# version_at <commit>: VERSION in main's <commit>. Fails when it cannot be read.
+version_at() {
+  local raw
+  raw=$("$GH" api "repos/$REPO/contents/VERSION?ref=$1" --jq '.content | @base64d | gsub("\\s"; "")' 2>/dev/null) &&
+    [[ "$raw" =~ $SEMVER ]] && echo "$raw"
+}
+
+# holds <commit> <squash>: whether main's <commit> has <squash> in its history
+# (GitHub's compare says ahead or identical). A read that fails answers no, so
+# the gate is asked, and the gate decides.
+holds() {
+  local st
+  st=$("$GH" api "repos/$REPO/compare/$2...$1?per_page=1" --jq .status 2>/dev/null) || return 1
+  [ "$st" = ahead ] || [ "$st" = identical ]
 }
 
 # cuttable <gate answer>: whether the cut may take P. SHIP, or a refusal for

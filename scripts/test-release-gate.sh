@@ -453,6 +453,8 @@ case "$*" in
   *"/compare/"*"...$P?"*) f=compare-drift ;;
   *"/compare/"*) f=compare ;;
   *"/contents/ci/security/allowed_signers"*) f=signers ;;
+  *"/contents/ci/pm-go-paths.json"*) f=pm-list ;;
+  *"/contents/scripts/ci/pm-go-paths.jq"*) f=pm-module ;;
   *"/git/matching-refs/tags/v"*) f=tags ;;
   *"/git/ref/tags/"*) f=tagref ;;
   *"/git/tags/"*) f=tagobj ;;
@@ -466,6 +468,8 @@ case "$*" in
   *"/actions/runs?"*) f=qruns ;;
   *"/check-runs"*) f=checkruns ;;
   *"/check-suites"*) f=suites ;;
+  # Rule 6: a squash's files (files-<sha>), none when no fixture names it.
+  *"/commits/"[0-9a-f]*"?per_page=100 "*) f=files-$(sha_after commits) && [ -f "$FX/$f" ] || f=files-none ;;
   *"/commits/"*) f=commit ;;
   *"/pulls?"*) f=open ;;
   *"/actions/workflows/"*) all="$*" && w=${all#*/actions/workflows/} && f=runs-${w%%/*} ;;
@@ -517,6 +521,11 @@ jq -nc --arg c "$(base64 <"$repo_root/.github/scripts/required-workflow-runs.jq"
 jq -nc '{total_count: 1, workflow_runs: [{id: 5, check_suite_id: 7, workflow_id: 321}]}' >"$fx/qruns"
 # No release-qa run yet (rule 5's other way to a GO, DOR-5740).
 echo '{"total_count":0,"workflow_runs":[]}' >"$fx/runs-release-qa.yml"
+# Rule 6 (DOR-5741): main's PM path list and matching rule, read at the head
+# facts compared; a squash with no files fixture touches nothing.
+jq -nc --arg c "$(base64 <"$repo_root/ci/pm-go-paths.json" | tr -d '\n')" '{content: ($c | .[0:60] + "\n" + .[60:])}' >"$fx/pm-list"
+jq -nc --arg c "$(base64 <"$repo_root/scripts/ci/pm-go-paths.jq" | tr -d '\n')" '{content: ($c | .[0:60] + "\n" + .[60:])}' >"$fx/pm-module"
+echo '{"files":[]}' >"$fx/files-none"
 
 # Rule 4's reads. Throwaway keys: `key` is Security's (in the test signers,
 # under the three namespaces main's file has), `other` is not.
@@ -1384,7 +1393,10 @@ sect
 check 'a RELEASE-OK naming this P does not cover a failing pick' "REFUSE Security has not reviewed #47 (picked as $k12) $unreviewed_pick" "$out"
 check '... the picks are read and checked anyway' "$K $M" "$(jq -r '.security.picks[0] | "\(.pick) \(.sha)"' "$tmp/facts.json")"
 check '... the facts still name the RELEASE-OK' 'issue 5, comment 501' "$(jq -r '.security.releaseOk | "issue \(.issue), \(.comment)"' "$tmp/facts.json")"
-check '... and the range since the previous release is not read' no "$(grep -qF "compare/$R..." "$GH_LOG" && echo yes || echo no)"
+# Rule 6 (DOR-5741): a RELEASE-OK never stands in for the PM GO, so the range
+# is read for it alone, never for rule 4 (no merge's statuses).
+check '... the range since the previous release is read for the PM GO alone' "yes no" \
+  "$(grep -qF "compare/$R..." "$GH_LOG" && echo yes || echo no) $(grep -qE "commits/($HP|$HW)/statuses" "$GH_LOG" && echo yes || echo no)"
 st security-verdict success | jq -s . >"$fx/statuses-$HM"
 echo '[]' >"$fx/statuses-$HP"
 sect
@@ -1430,6 +1442,170 @@ sec
 check 'restored fixtures ship again' SHIP "$out"
 check 'rule 4 makes no write call' no "$(grep -qE -- '--method|-X |-f |--field|--input' "$GH_LOG" && echo yes || echo no)"
 check 'rule 4 reads name github.com' 0 "$(grep -cv -- '--hostname github.com ' "$GH_LOG" | tr -d ' ')"
+
+# --- 6. the PM GO on PM-owned text (DOR-5741, decide) ---
+PM=dork:agent:01M57KGE3B5S52KHV32HQJK6R8
+pmtext='{cases: ["privacy-telemetry"], paths: ["apps/site/src/app/(public)/privacy/page.tsx"], gos: []}'
+nopm="REFUSE no PM GO for #42 at its merged head $HP (PM text: privacy-telemetry), merged as $P; the PM posts \`dorkos-pm-go v1 repo=made-up/repo pr=42 head=$HP\` on #42 with its provenance line, or the cut takes a P before $p12"
+# dpm <jq>: the base facts, P's merge (#42) touching PM text with no GO, then <jq>.
+dpm() { d ".repo = \"made-up/repo\" | .security.merges[0].pm = $pmtext | ${1:-.}"; }
+d '.repo = "made-up/repo" | .security.merges[0].pm = null'
+check 'rule 6: a merge that touches no PM text ships' SHIP "$out"
+dpm
+check 'rule 6: PM text with no PM GO refuses, naming the PR, its head and its squash' "$nopm" "$out"
+dpm ".security.merges[0].pm.gos = [{pr: 42, head: \"$HP\", comment: \"comment 4201\"}]"
+check 'rule 6: a PM GO at the merged head ships' SHIP "$out"
+check '... and decide names it' "release-gate: the PM's GO (comment 4201) covers the PM text in #42 at its merged head $HP" \
+  "$("$SCRIPT" decide "$tmp/f.json" 2>&1 >/dev/null | grep -F "PM's GO")"
+dpm ".security.merges[0].pm.gos = [{pr: 42, head: \"$HW\", comment: \"comment 4201\"}]"
+check 'rule 6: a PM GO at another head refuses' "$nopm" "$out"
+dpm ".security.merges[0].pm.gos = [{pr: 41, head: \"$HP\", comment: \"comment 4201\"}]"
+check 'rule 6: a PM GO naming another PR refuses' "$nopm" "$out"
+dpm ".security.merges[0].pm.gos = [{pr: 42, head: \"$HW\"}, {pr: 42, head: \"$HP\", comment: \"comment 4202\"}]"
+check 'rule 6: a later GO at the merged head counts beside an older one' SHIP "$out"
+dpm '.security.merges[0].pm.cases = []'
+check 'rule 6: no case is no PM text' SHIP "$out"
+dpm '.security.merges[0].backmerge = true'
+check 'rule 6: the back-merge needs none' SHIP "$out"
+dpm ".security.merges += [{sha: \"$W\", pr: 41, head: \"$HW\", backmerge: false, gates: \"pass\", verdict: \"pass\",
+  review: \"none\", reviewWhy: \"\", conditions: false, checked: null, checkedWhy: \"\",
+  pm: {cases: [\"roadmap-demo-claims\", \"capability-id-tier\"], paths: [], gos: []}}]"
+check 'rule 6: the oldest merge is named first, with the rest after it' \
+  "REFUSE no PM GO for #41 at its merged head $HW (PM text: roadmap-demo-claims, capability-id-tier), merged as $W; nor for #42; the PM posts \`dorkos-pm-go v1 repo=made-up/repo pr=41 head=$HW\` on #41 with its provenance line, or the cut takes a P before ${W:0:12}" "$out"
+dpm '.security.qaGo = null'
+check 'rule 6 is checked before the QA GO, so rule 5 stays last' "$nopm" "$out"
+dpm '.security.merges[0].verdict = "none"'
+check 'rule 6 comes after Security' \
+  "REFUSE Security has not reviewed #42 at the merged head (no passing security-verdict and no verified signed review); a Security RELEASE-OK for v0.150.0 at P $p12 overrides" "$out"
+okpm=".security.releaseOk = {issue: 7, comment: \"comment 70\", version: \"0.150.0\", p: \$p} | .security.merges = null"
+dpm "$okpm | .security.pmMerges = [{sha: \$p, pr: 42, head: \"$HP\", backmerge: false, pm: $pmtext}]"
+check 'rule 6: a RELEASE-OK never stands in for the PM GO' "$nopm" "$out"
+dpm "$okpm | .security.pmMerges = [{sha: \$p, pr: 42, head: \"$HP\", backmerge: false, pm: ($pmtext | .gos = [{pr: 42, head: \"$HP\", comment: \"c\"}])}]"
+check '... and with the PM GO it ships' SHIP "$out"
+dpm "$okpm | .security.pmMerges = [{sha: \$p, pr: 42, head: \"$HP\", backmerge: false, pm: null}]"
+check '... and with no PM text it ships, as before' SHIP "$out"
+dpm ".security.merges[0].pm = null | .security.tip = \$t | .security.picks = [{pick: \"$K\", source: \"$M\", trailer: \"one\", sha: \"$M\", pr: 47,
+  head: \"$HM\", backmerge: false, gates: \"pass\", verdict: \"pass\", review: \"none\", conditions: false, pm: $pmtext}]"
+check 'rule 6: a pick of PM text with no PM GO refuses, with no squash to cut below' \
+  "REFUSE no PM GO for #47 (picked as ${K:0:12}) at its merged head $HM (PM text: privacy-telemetry); the PM posts \`dorkos-pm-go v1 repo=made-up/repo pr=47 head=$HM\` on #47 with its provenance line" "$out"
+
+# --- 6. the PM GO, through facts ---
+pm_go_text() { echo "dorkos-pm-go v1 repo=${3:-made-up/repo} pr=$1 head=$2"; }
+pm_files() { # <squash> <path> [<patch>]: that squash's one changed file.
+  jq -nc --arg f "$2" --arg p "${3:-@@ -1 +1 @@
+-old
++new}" '{files: [{filename: $f, patch: $p}]}' >"$fx/files-$1"
+}
+sec_reset
+pm_files "$P" 'apps/site/src/app/(public)/privacy/page.tsx'
+: >"$GH_LOG"
+sec
+check 'facts: PM text with no GO refuses' "$nopm" "$out"
+check '... the facts name the case and the path' '["privacy-telemetry"] ["apps/site/src/app/(public)/privacy/page.tsx"]' \
+  "$(jq -c '.security.merges[0].pm | .cases, .paths' "$tmp/facts.json" | paste -sd' ' -)"
+check "... it reads main's list and rule at the head it compared" "yes yes" \
+  "$(grep -qF "contents/ci/pm-go-paths.json?ref=$H" "$GH_LOG" && echo yes || echo no) $(grep -qF "contents/scripts/ci/pm-go-paths.jq?ref=$H" "$GH_LOG" && echo yes || echo no)"
+check "... it reads every page of the squash's files" yes "$(grep -qF -- "--paginate repos/made-up/repo/commits/$P?per_page=100" "$GH_LOG" && echo yes || echo no)"
+check '... a merge with no PM text has none' null "$(jq -c '.security.merges[1].pm' "$tmp/facts.json")"
+comments_on_by 42 MEMBER "$(pm_go_text 42 "$HP")
+$(prov "$PM")"
+sec
+check 'facts: a PM GO at the merged head, with its provenance, ships' SHIP "$out"
+check '... the facts carry it' "[{\"pr\":42,\"head\":\"$HP\",\"comment\":\"comment 4201\"}]" "$(jq -c '.security.merges[0].pm.gos' "$tmp/facts.json")"
+comments_on_by 42 MEMBER "  $(pm_go_text 42 "$HP")
+$(prov "$PM" flow:provenance)"
+sec
+check 'facts: surrounding whitespace and the legacy provenance name count' SHIP "$out"
+comments_on_by 42 MEMBER "$(pm_go_text 42 "$HW")
+$(prov "$PM")"
+sec
+check 'facts: a PM GO at another head refuses' "$nopm" "$out"
+comments_on_by 42 MEMBER "$(pm_go_text 42 "${HP:0:12}")
+$(prov "$PM")"
+sec
+check 'facts: a short head is no GO' "$nopm" "$out"
+comments_on_by 42 MEMBER "$(pm_go_text 41 "$HP")
+$(prov "$PM")"
+sec
+check 'facts: a PM GO naming another PR refuses' "$nopm" "$out"
+comments_on_by 42 MEMBER "$(pm_go_text 42 "$HP" other/repo)
+$(prov "$PM")"
+sec
+check 'facts: a PM GO for another repository refuses' "$nopm" "$out"
+comments_on_by 42 MEMBER "$(pm_go_text 42 "$HP")
+$(prov "$QA")"
+sec
+check "facts: a PM GO with QA's provenance (another agent) refuses" "$nopm" "$out"
+comments_on_by 42 MEMBER "$(pm_go_text 42 "$HP")"
+sec
+check 'facts: a PM GO with no provenance line refuses' "$nopm" "$out"
+comments_on_by 42 MEMBER "$(pm_go_text 42 "$HP") $(prov "$PM")"
+sec
+check 'facts: the provenance must be a line of its own' "$nopm" "$out"
+comments_on_by 42 NONE "$(pm_go_text 42 "$HP")
+$(prov "$PM")"
+sec
+check 'facts: a PM GO from outside the repository (author association NONE) refuses' "$nopm" "$out"
+comments_on_by 42 CONTRIBUTOR "$(pm_go_text 42 "$HP")
+$(prov "$PM")"
+sec
+check 'facts: CONTRIBUTOR is not a member' "$nopm" "$out"
+comments_on_by 42 MEMBER "quoting it: $(pm_go_text 42 "$HP")
+$(prov "$PM")"
+sec
+check 'facts: the GO must be the whole line' "$nopm" "$out"
+rm -f "$fx/comments-42"
+sec
+check 'facts: unreadable PR comments refuse, naming the PR' 'REFUSE unreadable: PM GO: #42 comments' "$out"
+echo '[]' >"$fx/comments-42"
+# The capability case reads the patch, and an instruction file beside it lifts it.
+pm_files "$P" apps/server/src/services/mesh/doors/agent-doors.ts "@@ -1 +1 @@
+-  tier: 'observe',
++  tier: 'act',"
+sec
+check 'facts: a capability tier change with no instruction file refuses' \
+  "REFUSE no PM GO for #42 at its merged head $HP (PM text: capability-id-tier), merged as $P; the PM posts \`dorkos-pm-go v1 repo=made-up/repo pr=42 head=$HP\` on #42 with its provenance line, or the cut takes a P before $p12" "$out"
+jq -c '.files += [{filename: ".claude/skills/mesh/SKILL.md", patch: "@@ -1 +1 @@\n-a\n+b"}]' "$fx/files-$P" >"$fx/files-$P.new" && mv "$fx/files-$P.new" "$fx/files-$P"
+sec
+check '... with an instruction file changed beside it, it ships' SHIP "$out"
+pm_files "$P" README.md
+: >"$GH_LOG"
+sec
+check 'facts: no listed path: unaffected' SHIP "$out"
+check '... and no PR comments are read for it' no "$(grep -qF 'issues/42/comments' "$GH_LOG" && echo yes || echo no)"
+rm "$fx/files-$P"
+mv "$fx/pm-list" "$fx/pm-list.ok"
+sec
+check "facts: main's PM list unreadable refuses" 'REFUSE unreadable: PM GO: main path list' "$out"
+echo '{"content":"e30K"}' >"$fx/pm-list"
+sec
+check "facts: main's PM list with no case refuses" 'REFUSE unreadable: PM GO: main path list' "$out"
+mv "$fx/pm-list.ok" "$fx/pm-list"
+mv "$fx/pm-module" "$fx/pm-module.ok"
+echo '{"content":"bm90IGpxCg=="}' >"$fx/pm-module"
+sec
+check "facts: main's PM rule that does not load refuses" 'REFUSE unreadable: PM GO: main path list' "$out"
+mv "$fx/pm-module.ok" "$fx/pm-module"
+# A RELEASE-OK covers rule 4, never rule 6: the range is read for it alone.
+pm_files "$W" docs/self-hosting/telemetry.mdx
+echo '[{"number":5}]' >"$fx/release-ok-issues"
+comments_on 5 "$(marker dorkos-security-release-ok "$(ok_text 0.150.0 "$P")")"
+qa_go MEMBER "$(go_text 0.150.0 "$P")"
+cp "$fx/comments-3" "$fx/comments-5.qa"
+jq -s 'add' "$fx/comments-5" "$fx/comments-5.qa" >"$fx/comments-5.both" && mv "$fx/comments-5.both" "$fx/comments-5"
+: >"$GH_LOG"
+sec
+check 'facts: under a RELEASE-OK, PM text in the range still refuses' \
+  "REFUSE no PM GO for #41 at its merged head $HW (PM text: privacy-telemetry), merged as $W; the PM posts \`dorkos-pm-go v1 repo=made-up/repo pr=41 head=$HW\` on #41 with its provenance line, or the cut takes a P before ${W:0:12}" "$out"
+check '... read for rule 6 alone: no statuses' no "$(grep -qF '/statuses' "$GH_LOG" && echo yes || echo no)"
+comments_on_by 41 OWNER "$(pm_go_text 41 "$HW")
+$(prov "$PM")"
+sec
+check '... and with the PM GO it ships' SHIP "$out"
+rm -f "$fx/files-$W" "$fx/comments-5.qa"
+sec_reset
+sec
+check 'rule 6 fixtures restored: ship' SHIP "$out"
 
 # --- usage ---
 "$SCRIPT" >/dev/null 2>&1

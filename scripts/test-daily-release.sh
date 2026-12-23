@@ -353,6 +353,10 @@ case "$1" in
     # GATE_SHIP_VERSION: only a RELEASE-OK for that version covers the range.
     if [ -n "${GATE_SHIP_VERSION:-}" ] && [ "$v" != "$GATE_SHIP_VERSION" ]; then
       echo "REFUSE Security has not reviewed #9 at the merged head; a Security RELEASE-OK for v$v at P ${p:0:12} overrides"
+    # $FX/pmgo: a P whose range holds #77, merged as $FX/pmgo-squash with no PM GO.
+    elif [ -f "$FX/pmgo" ] && grep -qxF "$p" "$FX/pmgo"; then
+      s=$(cat "$FX/pmgo-squash")
+      echo "REFUSE no PM GO for #77 at its merged head 1212121212121212121212121212121212121212 (PM text: privacy-telemetry), merged as $s; the PM posts \`dorkos-pm-go v1 repo=made-up/repo pr=77 head=1212121212121212121212121212121212121212\` on #77 with its provenance line, or the cut takes a P before ${s:0:12}"
     elif grep -qxF "$p" "$FX/ship"; then echo SHIP
     elif [ -f "$FX/signoffs" ] && grep -qxF "$p" "$FX/signoffs"; then echo "REFUSE ${SIGNOFF_REFUSAL:-no QA GO} for v${GATE_GO_VERSION:-0.141.0} at P $p; QA must post it for this exact version and full P on a release-ok issue, with its provenance line"
     else echo "REFUSE required check typecheck has no merge-queue run on P ${p:0:12}"; fi ;;
@@ -692,6 +696,68 @@ check 'another refusal that names the QA GO later does not cut' \
 out=$("$SCRIPT" pin 0.142.1 "$B")
 check 'pin: a gate missing only the QA GO still cuts' "P $B" "$out"
 rm "$tmp/fx/signoffs"
+# A merge with no PM GO (release-gate.sh rule 6, DOR-5741): the cut steps below
+# it. Main D, C, B, A, every full run green; #77 merged as C, so D and C hold it.
+cp "$tmp/fx/fullruns" "$tmp/fx/fullruns.kept"
+echo "{\"workflow_runs\":[
+  {\"head_sha\":\"$D\",\"event\":\"push\",\"conclusion\":\"success\",\"created_at\":\"2026-11-24T14:00:00Z\",\"id\":4},
+  {\"head_sha\":\"$C\",\"event\":\"push\",\"conclusion\":\"success\",\"created_at\":\"2026-11-24T12:00:00Z\",\"id\":3},
+  {\"head_sha\":\"$B\",\"event\":\"push\",\"conclusion\":\"success\",\"created_at\":\"2026-11-24T11:00:00Z\",\"id\":2},
+  {\"head_sha\":\"$A\",\"event\":\"push\",\"conclusion\":\"success\",\"created_at\":\"2026-11-24T10:00:00Z\",\"id\":0}]}" >"$tmp/fx/fullruns"
+printf '%s\n' "$D" "$C" >"$tmp/fx/pmgo"
+echo "$C" >"$tmp/fx/pmgo-squash"
+printf '%s\n' "$C" "$B" "$A" >"$tmp/fx/ship"
+echo '{"status":"identical"}' >"$tmp/fx/comparebr_$C...$C"
+echo '{"status":"behind"}' >"$tmp/fx/comparebr_$C...$B"
+echo '{"status":"behind"}' >"$tmp/fx/comparebr_$C...$A"
+: >"$GH_LOG"
+out=$("$SCRIPT" pick 0.141.0)
+check 'no PM GO on a merge: the cut takes the newest P below it' "P $B" "$out"
+check '... the commits that hold it are passed over, never asked' "no yes" \
+  "$(grep -qF "gate facts 0.142.0 $C" "$GH_LOG" && echo yes || echo no) $(grep -qF "compare/$C...$C?per_page=1" "$GH_LOG" && echo yes || echo no)"
+out=$(MAX_CANDIDATES=2 "$SCRIPT" pick 0.141.0)
+check '... and do not count against MAX_CANDIDATES' "P $B" "$out"
+out=$(MAX_CANDIDATES=1 "$SCRIPT" pick 0.141.0)
+check '... nor does the ask that found the merge' "P $B" "$out"
+# A named commit (the dispatch's p, a rollback, a resume) is never stepped below.
+pmwhy="no PM GO for #77 at its merged head 1212121212121212121212121212121212121212 (PM text: privacy-telemetry), merged as $C; the PM posts \`dorkos-pm-go v1 repo=made-up/repo pr=77 head=1212121212121212121212121212121212121212\` on #77 with its provenance line, or the cut takes a P before ${C:0:12}"
+out=$("$SCRIPT" pin 0.142.0 "$D")
+check 'pin: a P that holds the merge refuses with the reason, and never steps back' "NONE the gate refuses ${D:0:12}: $pmwhy" "$out"
+# v0.141.0 back-merged at C, after #77: below it main still reads 0.140.0.
+printf '{"content":"%s"}' "$(b64 $'0.140.0\n')" >"$tmp/fx/version_$B"
+: >"$GH_LOG"
+out=$("$SCRIPT" pick 0.141.0)
+check 'nothing below it was back-merged: no cut, the PR named, the older commit never asked' \
+  "NONE no commit can be cut below merge ${C:0:12}, which has no PM GO: main reads 0.140.0 at ${B:0:12}, before v0.141.0 was back-merged, so the release waits for the PM's GO (newest, ${D:0:12}: $pmwhy) 1" \
+  "$out $(grep -c '^gate facts' "$GH_LOG" | tr -d ' ')"
+printf '{"content":"%s"}' "$(b64 $'0.141.0\n')" >"$tmp/fx/version_$B"
+out=$("$SCRIPT" pick 0.141.0)
+check '... and back-merged there, it is cut' "P $B" "$out"
+rm "$tmp/fx/version_$B"
+rm "$tmp/fx/comparebr_$C...$C"
+echo '{"status":"behind"}' >"$tmp/fx/comparebr"
+: >"$GH_LOG"
+out=$("$SCRIPT" pick 0.141.0)
+check 'a compare that cannot tell: the gate is asked, and decides' "P $B yes" "$out $(grep -qF "gate facts 0.142.0 $C" "$GH_LOG" && echo yes || echo no)"
+rm "$tmp/fx/comparebr"
+echo '{"status":"identical"}' >"$tmp/fx/comparebr_$C...$C"
+printf '%s\n' "$D" >"$tmp/fx/pmgo"
+echo "$D" >"$tmp/fx/pmgo-squash"
+echo '{"status":"behind"}' >"$tmp/fx/comparebr_$D...$C"
+out=$("$SCRIPT" pick 0.141.0)
+check 'the PR is the newest commit: the cut takes the one below it' "P $C" "$out"
+printf '%s\n' "$D" "$C" "$B" "$A" >"$tmp/fx/pmgo"
+echo "$A" >"$tmp/fx/pmgo-squash"
+for x in "$D" "$C" "$B"; do echo '{"status":"ahead"}' >"$tmp/fx/comparebr_$A...$x"; done
+echo '{"status":"identical"}' >"$tmp/fx/comparebr_$A...$A"
+: >"$GH_LOG"
+out=$("$SCRIPT" pick 0.141.0)
+check 'every candidate holds it: no cut, naming the PR, after one gate read' \
+  "NONE none of the newest 1 main commits with a green full run passed the gate (newest, ${D:0:12}: no PM GO for #77 at its merged head 1212121212121212121212121212121212121212 (PM text: privacy-telemetry), merged as $A; the PM posts \`dorkos-pm-go v1 repo=made-up/repo pr=77 head=1212121212121212121212121212121212121212\` on #77 with its provenance line, or the cut takes a P before ${A:0:12}) 1" \
+  "$out $(grep -c '^gate facts' "$GH_LOG" | tr -d ' ')"
+check 'the step-back makes no write call' no "$(grep -qE -- '--method|-X ' "$GH_LOG" && echo yes || echo no)"
+rm -f "$tmp/fx/pmgo" "$tmp/fx/pmgo-squash" "$tmp/fx"/comparebr_*
+mv "$tmp/fx/fullruns.kept" "$tmp/fx/fullruns"
 printf '%s\n' "$B" >"$tmp/fx/ship"
 echo '{"workflow_runs":[]}' >"$tmp/fx/fullruns"
 out=$("$SCRIPT" pick 0.141.0)
