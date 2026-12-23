@@ -450,7 +450,7 @@ export function goOnAccount(
 }
 
 /**
- * A run that may not wait for a busy chat (`endIfBusy`, a room's aside) ends
+ * A run that may not wait for a busy chat (`endIfBusy`: a room's aside, a command intent) ends
  * `refused_busy`; a room's run that meets a pause is cancelled, since a room
  * run never waits `paused` and the room writes its line (§3.5); any other wait
  * is written and waited out.

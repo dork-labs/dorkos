@@ -162,7 +162,7 @@ async function letGoNow(
   if (account && 'wait' in account)
     waitForAccount(deps.runs, deps.starts, run, account, deps.now());
   const verdict = account ?? opened;
-  // A run that may not wait for a busy chat (a room's turn) is refused at once.
+  // A run that may not wait for a busy chat (a room's turn, a command intent) is refused at once.
   const refusedBusy = (): HandOverNowAnswer => {
     deps.starts.cancel(runId, 'refused_busy');
     return { kind: 'refused', runId, reason: 'chat_busy' };
