@@ -649,6 +649,10 @@
       "types": "./src/tools-port.ts",
       "default": "./dist/tools-port.js"
     },
+    "./computer-kit": {
+      "types": "./src/computer-kit.ts",
+      "default": "./dist/computer-kit.js"
+    },
     "./computer-records": {
       "types": "./src/computer-records.ts",
       "default": "./dist/computer-records.js"

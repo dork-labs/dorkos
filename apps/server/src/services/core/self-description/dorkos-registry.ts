@@ -11,7 +11,7 @@
  *
  * A domain is included only when its service handles are present in `deps`:
  * `operatorDeps` gates the operator domain, `marketplaceDeps` the marketplace
- * domain, `roomDeps` the rooms domain, `sessionCompactionDeps` the session
+ * domain, `roomDeps` the rooms domain, a kit runner that runs it the session
  * domain, `chatMessageDeps` the chat domain, `auditDeps` the audit domain, `agentPauseDeps` the agent pause domain, `linkDeps` the link domain, `localBrowserDeps` the local browser domain, and the memory, `ui` and self-description
  * domains are always present. Every included domain's `assertDeps` runs inside
  * `composeRegistry`, so a domain admitted without its deps fails fast at boot.
@@ -41,7 +41,8 @@ import { connectorHoldDomain } from '../../connectors/execution/hold-capabilitie
 import { mcpDomain } from '../../mesh/mcp-capabilities.js';
 import { roomsDomain } from '../../rooms/room-capabilities.js';
 import { memoryDomain } from '../../memory/memory-capabilities.js';
-import { sessionDomain } from '../../session/agent-compaction/compaction-capabilities.js';
+import { kitDomain, kitRuns } from '../capabilities/kit/kit-capabilities.js';
+import { compactionKitTool } from '../../session/agent-compaction/compaction-capabilities.js';
 import { chatDomain } from '../../conversations/chat-messages/chat-capabilities.js';
 import { todoPromisesDomain } from '../../todos/todo-promise-capabilities.js';
 import { todosDomain } from '../../todos/todo-capabilities.js';
@@ -145,6 +146,9 @@ import { shapeListDomain } from '../../shapes/shape-list-capability.js';
 import { sessionRelayDomain } from '../session-relay-doors/session-relay-capabilities.js';
 import { createLanAccessReadDomain } from '../lan-access/lan-access-capabilities.js';
 import { createRemoteAccessReadDomain } from '../remote/reads/remote-access-report-capability.js';
+
+/** `compact_my_session`, a computer tools kit tool, listed where a kit runner runs it (§5.9). */
+const sessionDomain = kitDomain('session', [compactionKitTool]);
 
 /**
  * The chat family with a person's "Stop all background work" beside
@@ -300,7 +304,7 @@ export function composeDorkOsCapabilityRegistry(
   // The claim feed on `/api/relay/unclaimed-chats`, where its hand routes were (DOR-4978).
   if (deps.claimFeedDeps) domains.push(claimFeedDomain);
   if (deps.roomDeps) domains.push(roomsDomain);
-  if (deps.sessionCompactionDeps) domains.push(sessionDomain);
+  if (kitRuns(deps, sessionDomain)) domains.push(sessionDomain);
   if (deps.chatMessageDeps) domains.push(chatDomainWithStops);
   if (deps.todoPromiseDeps) domains.push(todoPromisesDomain);
   // The promise list and a person's "add a promise", on their REST paths (DOR-4978).
@@ -603,7 +607,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     relaySetupReadDeps: {} as CapabilityDeps['relaySetupReadDeps'],
     claimFeedDeps: {} as CapabilityDeps['claimFeedDeps'],
     roomDeps: {} as CapabilityDeps['roomDeps'],
-    sessionCompactionDeps: {} as CapabilityDeps['sessionCompactionDeps'],
+    kit: { runner: { runs: () => true } } as unknown as CapabilityDeps['kit'],
     chatMessageDeps: {} as CapabilityDeps['chatMessageDeps'],
     todoPromiseDeps: {} as CapabilityDeps['todoPromiseDeps'],
     todoDeps: {} as CapabilityDeps['todoDeps'],

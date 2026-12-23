@@ -431,11 +431,6 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/session/agent-compaction/compaction-capabilities.ts": {
-      "space": 3,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/session/agent-compaction/compaction-permission.ts": {
       "space": 1,
       "frontDoor": 0,
