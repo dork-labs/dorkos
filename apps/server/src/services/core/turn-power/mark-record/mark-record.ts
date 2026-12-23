@@ -6,19 +6,12 @@
  * Record only. Nothing here decides anything: no gate reads these rows, and a row that cannot be
  * written changes nothing about the mark, which is placed first and stands either way.
  *
- * ## One row per distinct source per turn
+ * **One row per distinct source per turn**, at most {@link MAX_SOURCES_PER_TURN}: `gh` run forty
+ * times against one host is one row. Distinct by kind and every field ({@link recordKey}). A turn
+ * is `<session>#<serial>` (`turn-serials.ts`); with no serial, `turnId: null`.
  *
- * A turn that runs `gh` forty times against one host writes one row, not forty, and no turn
- * writes more than {@link MAX_SOURCES_PER_TURN}. A source is
- * distinct by its kind and every field it names ({@link recordKey}). A turn is `<session>#<serial>`
- * (`turn-serials.ts`); a session this process sent no turn on still gets its rows, with
- * `turnId: null`, under the session alone.
- *
- * ## What a row never holds
- *
- * Message text, tool arguments, file names, full addresses. Every field is a name checked against a
- * narrow pattern ({@link FIELD_PATTERNS}) and dropped when it does not fit, so free text can never
- * reach a row through it, whatever a caller passes.
+ * **What a row never holds**: message text, tool arguments, file names, full addresses. Each field
+ * is a name that must fit a narrow pattern ({@link FIELD_PATTERNS}) or is dropped.
  *
  * @module services/core/turn-power/mark-record/mark-record
  */
@@ -27,7 +20,14 @@ import { outsideTextWord, type TrustedSource } from '@dorkos/shared/permissions'
 import { logger } from '../../../../lib/logger.js';
 import { turnSerialOf } from '../turn-serials.js';
 import type { MarkRecordSource, MarkStartKind } from './mark-source.js';
-import { resetSpinOffLaunches, START_WORDS, startKindOf, takeSpinOffLaunch } from './start-kind.js';
+import {
+  resetBeatStartSources,
+  resetSpinOffLaunches,
+  START_WORDS,
+  startKindOf,
+  takeBeatStartSources,
+  takeSpinOffLaunch,
+} from './start-kind.js';
 
 /**
  * What a mark did: `gates` holds what the turn does next; `trusted` is a read from a source the
@@ -90,6 +90,7 @@ const FIELD_PATTERNS = {
   repo: /^[\w.-]{1,100}\/[\w.-]{1,100}$/,
   place: /^(?:temp|downloads|room-attachments|own-folder-in-temp)$/,
   startKind: /^(?:stranger|room-turn|relayed|task|heartbeat|handoff|spin-off|restart|unknown)$/,
+  reason: /^pre-upgrade-beat-record$/,
 } as const satisfies Record<string, RegExp>;
 
 type FieldName = keyof typeof FIELD_PATTERNS;
@@ -269,7 +270,9 @@ function summaryOf(fields: MarkSourceFields, effect: MarkEffect = 'gates'): stri
       case 'previous-turn':
         return 'kept the mark its previous turn left';
       default:
-        return 'read words from a source DorkOS could not name';
+        return fields.reason
+          ? 'read what an earlier heartbeat raised, from before DorkOS kept its mark'
+          : 'read words from a source DorkOS could not name';
     }
   })();
   if (effect === 'trusted') return `A turn ${what}, a source you trust, so it stays unmarked.`;
@@ -436,9 +439,11 @@ export function recordTurnStartMarks(
       const startKind = startKindOf(opts, spinOff);
       writeRow(sessionId, agent, { kind: 'start', startKind }, 'gates');
     }
-    const inherited = pendingAtStart.get(sessionId);
+    const inherited = pendingAtStart.get(sessionId) ?? [];
     pendingAtStart.delete(sessionId);
-    for (const source of inherited ?? []) writeRow(sessionId, agent, source, 'gates');
+    const markedBeat = level.outsider === true && opts?.contextPlace === 'heartbeat';
+    if (markedBeat) inherited.push(...takeBeatStartSources(sessionId)); // why, from earlier beats
+    for (const source of inherited) writeRow(sessionId, agent, source, 'gates');
   } catch (err) {
     // The record never costs the turn.
     logger.debug('[mark-record] could not record how a turn started', { err: String(err) });
@@ -498,5 +503,6 @@ export function resetMarkRecord(): void {
   written.clear();
   sessionOfSerial.clear();
   pendingAtStart.clear();
+  resetBeatStartSources();
   resetSpinOffLaunches();
 }

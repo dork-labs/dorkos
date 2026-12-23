@@ -105,6 +105,11 @@ export interface ChatCaller {
   marksAtTurnEnd?: TurnMarks;
   /** Server report snapshot: outside words read before a restart remain outside words. */
   outsideWordsAtTurnEnd?: boolean;
+  /**
+   * Set by the server alone: the words came from a turn whose sources can't be named here (a
+   * heartbeat's lines from a marked beat), so the message holds its receiver with an unknown source.
+   */
+  carriesUnknown?: true;
 }
 
 /** What `chat_send` takes. */

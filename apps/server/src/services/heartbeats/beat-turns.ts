@@ -38,6 +38,8 @@ export interface BeatTurn {
   kind: BeatKind;
   /** What `end_beat` handed over, once called. */
   ended: EndBeatInput | null;
+  /** Whether the turn read outside words when it ended (spec `fewer-asks` §8.2.1). */
+  marked: boolean;
   /** Room posts and notes the turn sent directly, skipping `end_beat`. */
   bypass: number;
   /** Chat messages the turn sent to other agents, for the loop watcher (§11). */
@@ -63,6 +65,7 @@ export function registerBeatTurn(
     ...turn,
     kind: turn.kind ?? 'pulse',
     ended: null,
+    marked: false,
     bypass: 0,
     chatSends: 0,
     settled: false,
@@ -100,11 +103,13 @@ export type EndBeatRefusal = 'NOT_A_BEAT' | 'ALREADY_ENDED' | 'NOT_A_REPORT_BEAT
  *
  * @param sessionId - The calling chat.
  * @param input - The validated `end_beat` input.
+ * @param marked - Whether the turn read outside words, so what it raised keeps the mark.
  * @returns The beat it ended, or why it was refused.
  */
 export function endBeatTurn(
   sessionId: string | undefined,
-  input: EndBeatInput
+  input: EndBeatInput,
+  marked = false
 ): { ok: true; turn: BeatTurn } | { ok: false; code: EndBeatRefusal } {
   const turn = liveBeatTurn(sessionId);
   if (!turn) return { ok: false, code: 'NOT_A_BEAT' };
@@ -114,6 +119,7 @@ export function endBeatTurn(
     return { ok: false, code: 'NOT_A_REPORT_BEAT' };
   }
   turn.ended = input;
+  turn.marked = marked;
   return { ok: true, turn };
 }
 

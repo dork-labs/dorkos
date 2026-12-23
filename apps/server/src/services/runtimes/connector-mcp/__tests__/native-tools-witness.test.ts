@@ -2,7 +2,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import {
   DeliveryMetricsSchema,
@@ -47,6 +47,7 @@ import { WITNESS_RELAY_MESSAGE } from './relay-messaging-witness.fixture.js';
 import { openCodeEntry } from './native-tools-entry.fixture.js';
 import { expectRoster } from './agent-directory-witness.fixture.js';
 import { expectOperatorTools, OPERATOR_TOOL_NAMES } from './operator-tools-answers.fixture.js';
+import { setNotifyTurnMarks } from '../../../relay/notify-target.js';
 
 const CLIENT_ID = { name: 'runtime-tools-witness', version: '1' };
 const [listEndpoints, notifyUser] = RELAY_MESSAGE_TOOL_NAMES;
@@ -181,6 +182,10 @@ async function codexEntry(fixture: NativeToolsWitness): Promise<WitnessEntry> {
 }
 
 describe('the available DorkOS tool surface through the four runtime adapters', () => {
+  // A clean chat, as startup wires the send's mark reader (`notify-user-hold.ts`). Unwired, every
+  // chat counts as marked and a send with no check goes nowhere.
+  beforeEach(() => setNotifyTurnMarks({ marked: () => false, refused: () => {} }));
+
   it('Claude Code lists and calls through the in-process SDK MCP server', async () => {
     const fixture = await nativeToolsWitness('claude-code');
     const client = new Client(CLIENT_ID);
