@@ -53,7 +53,7 @@ function stepsOf(part: string): Step[] {
  * @param pattern - One part of the pattern.
  * @param name - One name on disk.
  */
-export function partMatches(pattern: string, name: string): boolean {
+function partMatches(pattern: string, name: string): boolean {
   return partMatcher(pattern)(name);
 }
 
