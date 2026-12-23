@@ -9,6 +9,7 @@ import {
   type ConnectorEventsRouterDeps,
 } from '../connector-events.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
+import { peekHeldStepUp } from '../../services/core/auth/step-up/step-up-holds.js';
 
 const OWNER = { kind: 'local_install', installationId: 'northwind-install' } as const;
 const ORIGIN = `http://localhost:${env.DORKOS_PORT}`;
@@ -42,9 +43,10 @@ describe('notification confirmation', () => {
   const store = {
     get: vi.fn(() => SUBSCRIPTION),
     list: vi.fn(),
-    connection: vi.fn(() => ({ providerInstanceId: 'provider-a', mode: 'byo' })),
+    connection: vi.fn(() => ({ providerInstanceId: 'provider-a', mode: 'byo', toolkit: 'github' })),
   };
   const grants = {
+    describe: vi.fn(() => [{ eventType: 'GITHUB_PULL_REQUEST_EVENT' }]),
     approve: vi.fn(async () => ({
       state: 'ready',
       selections: [{ subscriptionId: 'subscription-a' }],
@@ -69,6 +71,11 @@ describe('notification confirmation', () => {
         grants,
         settings,
         managed: { reconcile: vi.fn(async () => false) },
+        miniApps: {
+          mayReceive: () => true,
+          dorkBotId: () => 'agent-dorkbot',
+          nameOf: (id: string) => ({ 'pr-lookout': 'PR Lookout' })[id],
+        },
         resolveOwner: () => OWNER,
         loginEnabled: () => true,
         trustedOrigins: () => [ORIGIN],
@@ -93,6 +100,28 @@ describe('notification confirmation', () => {
       result: { id: 'subscription-a', state: 'active' },
     });
     expect(grants.approve).toHaveBeenCalledOnce();
+  });
+
+  it('binds a held mini app subscribe to that mini app, and names it on the card', async () => {
+    const hold = async (extensionId: string) => {
+      const res = await owner
+        .call('post', `${PREFIX}/subscriptions`, 'own-tunnel')
+        .send({ ...CREATE, extensionId });
+      expect(res.status).toBe(428);
+      return { id: res.body.heldActionId as string, held: peekHeldStepUp(res.body.heldActionId)! };
+    };
+    const other = await hold('issue-lookout');
+    const named = await hold('pr-lookout');
+    // The mini app is in the input the commit compares, so the two holds differ.
+    expect(named.held.canonicalHash).not.toBe(other.held.canonicalHash);
+    expect(named.held.reason).toBe('Send updates from this app to the mini app PR Lookout.');
+    expect(named.held.reason).not.toContain('one of your agents');
+    expect((await owner.confirm(named.id, 'own-tunnel')).body).toMatchObject({ ok: true });
+    expect(grants.approve).toHaveBeenCalledExactlyOnceWith(
+      OWNER,
+      expect.objectContaining({ extensionId: 'pr-lookout' }),
+      expect.anything()
+    );
   });
 
   it('answers a held one that no longer fits in its own words', async () => {
