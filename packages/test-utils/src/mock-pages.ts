@@ -18,6 +18,7 @@ type PageMethods = Pick<
   | 'takeDownPage'
   | 'sharePagePassword'
   | 'sharePageLink'
+  | 'addToPageList'
   | 'newPagePassword'
   | 'unsharePage'
 >;
@@ -56,6 +57,7 @@ export function pagesTransportMocks(): PageMethods {
     takeDownPage: vi.fn().mockRejectedValue(new Error('takeDownPage not mocked')),
     sharePagePassword: vi.fn().mockRejectedValue(new Error('sharePagePassword not mocked')),
     sharePageLink: vi.fn().mockRejectedValue(new Error('sharePageLink not mocked')),
+    addToPageList: vi.fn().mockRejectedValue(new Error('addToPageList not mocked')),
     newPagePassword: vi.fn().mockRejectedValue(new Error('newPagePassword not mocked')),
     unsharePage: vi.fn().mockRejectedValue(new Error('unsharePage not mocked')),
   };

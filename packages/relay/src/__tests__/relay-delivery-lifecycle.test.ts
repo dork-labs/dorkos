@@ -172,7 +172,13 @@ it('prunes exactly one ordered 500-row batch then one, preserving unrelated stor
   const inbox = 'relay.inbox.persistent-proof';
   const endpoint = await value.relay.registerEndpoint(inbox);
   const mail = await value.relay.publish(inbox, { sentinel: 'payload' }, { from: 'local-client' });
-  const payloadPath = join(value.dir, 'mailboxes', endpoint.hash, 'new', mail.messageId + '.json');
+  const payloadPath = join(
+    value.dir,
+    'mailboxes',
+    endpoint.subject,
+    'new',
+    mail.messageId + '.json'
+  );
   const payload = readFileSync(payloadPath);
   value.db.$client
     .prepare(

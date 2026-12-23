@@ -133,21 +133,7 @@ describe('portable control contract', () => {
     }
   });
 
-  // The old names stay until Cloud has moved, and report the one vocabulary tests read.
-  it('resolves the deprecated names to the same classes and the new data-variant', () => {
-    const pairs = [
-      ['default', 'primary'],
-      ['outline', 'secondary'],
-    ] as const;
-    for (const [alias, name] of pairs) {
-      const { getByRole, unmount } = render(<Button variant={alias}>Old</Button>);
-      const button = getByRole('button');
-      expect(button).toHaveAttribute('data-variant', name);
-      const { getByText, unmount: unmountNew } = render(<Button variant={name}>New</Button>);
-      expect(button.className).toBe(getByText('New').className);
-      unmountNew();
-      unmount();
-    }
+  it('defaults to the primary variant', () => {
     const { getByRole } = render(<Button>Plain</Button>);
     expect(getByRole('button')).toHaveAttribute('data-variant', 'primary');
   });

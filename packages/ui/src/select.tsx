@@ -54,21 +54,10 @@ export interface SelectTriggerProps extends React.ComponentProps<typeof SelectPr
    * @default 'default'
    */
   density?: 'default' | 'compact';
-  /**
-   * @deprecated since 0.135, remove in 0.160. Use `density="compact"`. `false` holds 36px on a phone, under the
-   * touch floor; it goes once its last callers have moved.
-   */
-  responsive?: boolean;
 }
 
 /** The closed control: the chosen value, and the chevron that opens the list. */
-function SelectTrigger({
-  className,
-  children,
-  density = 'default',
-  responsive = true,
-  ...props
-}: SelectTriggerProps) {
+function SelectTrigger({ className, children, density = 'default', ...props }: SelectTriggerProps) {
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
@@ -78,9 +67,7 @@ function SelectTrigger({
         'data-[placeholder]:text-dui-muted-foreground data-[state=open]:border-dui-control-edge-hover flex items-center justify-between py-2 whitespace-nowrap [&>span]:line-clamp-1',
         density === 'compact'
           ? 'relative h-10 after:absolute after:inset-x-0 after:-inset-y-0.5 md:h-8 md:after:hidden'
-          : responsive
-            ? TOUCH_TARGET_RESPONSIVE_H
-            : 'h-9',
+          : TOUCH_TARGET_RESPONSIVE_H,
         className
       )}
       {...props}

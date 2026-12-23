@@ -49,6 +49,7 @@ export const HELD_IN_A_MARKED_TURN: ReadonlySet<string> = new Set([
   // change its password or stop sharing it unasked.
   'page.share_password',
   'page.share_link',
+  'page.list_add',
   'page.new_password',
   'page.unshare',
 ]);

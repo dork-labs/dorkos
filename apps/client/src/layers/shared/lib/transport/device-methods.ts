@@ -20,7 +20,6 @@ import {
   type NetworkSignInRequestList,
 } from '@dorkos/shared/signed-in-devices';
 import { createTransportApiClient } from './api-client';
-import { fetchJSON, fetchNoContent } from './http-client';
 import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
 
 const SESSIONS = '/devices/sessions';
@@ -107,17 +106,11 @@ export function createDeviceMethods(baseUrl: string) {
     async listOwnerFactors(): Promise<OwnerFactorList> {
       return (await api.call('ownerFactors.list', {})) as OwnerFactorList;
     },
-    // Stays hand-written: the API document leaves out its `passkey` field (DOR-5473).
     async startAddingPasskey(label: string, passkey?: unknown): Promise<PasskeyStartStep> {
       try {
-        const { options } = await fetchJSON<{ options: unknown }>(
-          baseUrl,
-          '/owner-factors/passkeys/options',
-          {
-            method: 'POST',
-            body: JSON.stringify(passkey === undefined ? { label } : { label, passkey }),
-          }
-        );
+        const { options } = (await api.call('ownerFactors.createPasskeysOptions', {
+          body: passkey === undefined ? { label } : { label, passkey },
+        })) as { options: unknown };
         return { kind: 'options', options };
       } catch (error) {
         const step = passkeyStepOf(error);
@@ -131,20 +124,14 @@ export function createDeviceMethods(baseUrl: string) {
         host: string;
       };
     },
-    // Stays hand-written: the API document leaves out its `passkey` field (DOR-5473).
     async startAddingAuthenticator(
       label: string,
       passkey?: unknown
     ): Promise<AuthenticatorStartStep> {
       try {
-        const pending = await fetchJSON<PendingAuthenticator>(
-          baseUrl,
-          '/owner-factors/authenticator-setups',
-          {
-            method: 'POST',
-            body: JSON.stringify(passkey === undefined ? { label } : { label, passkey }),
-          }
-        );
+        const pending = (await api.call('ownerFactors.start_authenticator_setup', {
+          body: passkey === undefined ? { label } : { label, passkey },
+        })) as PendingAuthenticator;
         return { kind: 'started', pending };
       } catch (error) {
         const step = passkeyStepOf(error);
@@ -159,12 +146,11 @@ export function createDeviceMethods(baseUrl: string) {
         id: string;
       };
     },
-    // Stays hand-written: the API document gives this delete no body, and it sends one (DOR-5473).
     async removeOwnerFactor(id: string, passkey?: unknown): Promise<PasskeyCheckedStep> {
       try {
-        await fetchNoContent(baseUrl, `/owner-factors/${encodeURIComponent(id)}`, {
-          method: 'DELETE',
-          body: JSON.stringify(passkey === undefined ? {} : { passkey }),
+        await api.call('ownerFactors.delete', {
+          path: { id },
+          body: passkey === undefined ? {} : { passkey },
         });
         return { kind: 'done' };
       } catch (error) {
