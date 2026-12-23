@@ -77,3 +77,20 @@ export function problemResponse(description: string): {
 export const INTERNAL_ERROR_RESPONSE = {
   $ref: '#/components/responses/InternalErrorProblem',
 } as const;
+
+/** The refusals every mutating permission route shares. */
+export const PERMISSION_WRITE_REFUSALS = {
+  400: problemResponse(
+    '`invalid_request`: an unknown area or action, an action with no area, or Allowed on a ' +
+      'floor area'
+  ),
+  401: problemResponse('`unauthenticated`: login is enabled and the caller is not signed in'),
+  403: problemResponse(
+    '`person_only`: only a person can change permissions; an agent, the caller holding an ' +
+      'approval token, and with login on a per-user API key are refused. `not_from_network`: a ' +
+      'raise from your network'
+  ),
+  412: problemResponse(
+    '`precondition_failed`: permissions changed while the person was choosing; look again'
+  ),
+} as const;
