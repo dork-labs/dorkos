@@ -291,6 +291,8 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
     );
     const h = createRoomHarness({
       db,
+      // The owner made this agent, so the room is team-only and a marked post may land (fewer asks).
+      isOwnerMadeAgent: () => true,
       agents: agentLookupFor({
         [home]: {
           id: 'registered-agent',
@@ -300,7 +302,6 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
         },
       }),
       runner,
-      turnLimitsEnabled: true,
       maxAutomaticTurnsTotalPerHour: 100,
       seatMover: () => mover,
     });

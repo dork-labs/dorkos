@@ -78,6 +78,7 @@ export { noteCarryJoinedTurn, noteWordsWithoutSource } from './turn-start-marks.
 export { noteRoomTurnWords } from './outside-words.js';
 export { turnSerialOf } from './turn-serials.js';
 export { chainOriginOf, noteRoomChainOrigin } from './turn-start-marks.js';
+export { noteRoomOwnWords } from './mark-record/own-room-words.js';
 import { aliasChosenTurn, noteChosenTurn, ownLevelBounds } from './full-autonomy.js';
 import {
   ceilingHoldsForOutsider,
