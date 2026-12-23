@@ -15,7 +15,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry } from '../../../../core/capabilities/index.js';
 import { peekCanvasService, setCanvasService } from '../../../../canvas/index.js';
-import { uiDomain } from '../../../../session/browser-seat/ui-capabilities.js';
+import { uiDomain } from '../../../../core/self-description/dorkos-registry.js';
+import { docChannelDomain } from '../../../../canvas/doc-channel/grant-capabilities.js';
 import { uiActionRefusalMessage } from '../../../../session/browser-seat/ui-surface-consent.js';
 import {
   runtimeDocMcpFixture,
@@ -48,7 +49,7 @@ async function connect(source: TurnSource) {
   const prior = peekCanvasService();
   setCanvasService(f.canvas);
   if (prior) cleanups.push(async () => setCanvasService(prior));
-  const registry = composeRegistry([uiDomain], {
+  const registry = composeRegistry([uiDomain, docChannelDomain], {
     logger: noopLogger,
     docChannelGrantDeps: { service: f.http.grants, authorization: f.http.authorization },
     docChannelDownstream: f.http.downstream,
