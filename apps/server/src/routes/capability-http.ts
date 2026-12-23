@@ -52,6 +52,7 @@ import { dispatchCapability, type CapabilityDoorPorts } from './capability-dispa
 import { problem, readJsonBody, sendProblem } from '@dorkos/http-kit';
 import { experimentOffProblem } from './capability-prechecks.js';
 import { readQuery } from '../http/request-query.js';
+import { httpReadsBody } from '../services/core/capabilities/declarations/http-reads-body.js';
 
 /**
  * Capabilities whose declared path a hand route still serves, each with the
@@ -342,14 +343,14 @@ export interface CapabilityHttpDeps {
 
 /**
  * The capability's input from one request: the query fields the surface reads,
- * then the JSON body for a write, then the path's segments, which win.
+ * then the JSON body for a write (or a `delete` that declares `deleteBody`),
+ * then the path's segments, which win.
  *
  * A write's body that is not an object is passed on as it is, so the
  * capability's schema refuses it as it would on the invoke endpoint.
  */
 function requestInput(c: Context<ApiEnv>, surface: HttpSurface): unknown {
-  const isWrite =
-    surface.method === 'post' || surface.method === 'put' || surface.method === 'patch';
+  const isWrite = httpReadsBody(surface);
   const fromPath: Record<string, string> = {};
   for (const segment of pathSegments(surface.path)) {
     fromPath[surface.params?.[segment] ?? segment] = c.req.param(segment)!;
@@ -375,9 +376,7 @@ function requestInput(c: Context<ApiEnv>, surface: HttpSurface): unknown {
  */
 function bodyDisagreesWithPath(c: Context<ApiEnv>, surface: HttpSurface): string | undefined {
   if (!surface.bodyMustMatchPath) return undefined;
-  if (surface.method !== 'post' && surface.method !== 'put' && surface.method !== 'patch') {
-    return undefined;
-  }
+  if (!httpReadsBody(surface)) return undefined;
   const body = readJsonBody(c, { emptyAs: {} });
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined;
   const fields = body as Record<string, unknown>;
