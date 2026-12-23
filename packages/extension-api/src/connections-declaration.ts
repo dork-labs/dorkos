@@ -17,6 +17,9 @@ export const CONNECTIONS_MAX_SERVICES = 8;
 /** The most operations one service declaration may list. */
 export const CONNECTION_OPERATIONS_MAX = 32;
 
+/** The most event types one service declaration may list (spec `one-wake-and-watchers` §10.3). */
+export const CONNECTION_EVENTS_MAX = 16;
+
 /** The longest `why` line, shown on the person's card. */
 export const CONNECTION_WHY_MAX = 120;
 
@@ -31,6 +34,13 @@ const OperationSlugSchema = z
   .max(200)
   .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*$/, 'an operation is a slug like LINEAR_LIST_LINEAR_PROJECTS');
 
+/** An event type as the connected app names it, e.g. `pull_request.opened`. */
+const EventTypeSchema = z
+  .string()
+  .min(1)
+  .max(256)
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]*$/, 'an event type is a slug like pull_request.opened');
+
 /** One service an extension reads, and the operations it wants there. */
 const ConnectionDeclarationSchema = z
   .object({
@@ -44,6 +54,12 @@ const ConnectionDeclarationSchema = z
     access: z.literal('read'),
     /** The exact read operations, each once. */
     operations: z.array(OperationSlugSchema).min(1).max(CONNECTION_OPERATIONS_MAX),
+    /**
+     * The connected app's event types the extension may receive through
+     * `ctx.connections.onEvent`, each once. The owner still subscribes; the
+     * approval covers exactly these, so adding one asks again.
+     */
+    events: z.array(EventTypeSchema).min(1).max(CONNECTION_EVENTS_MAX).optional(),
     /** One line for the person's card: what the extension does with it. */
     why: z.string().min(1).max(CONNECTION_WHY_MAX).optional(),
   })
@@ -52,7 +68,7 @@ const ConnectionDeclarationSchema = z
 /** One service an extension reads. */
 export type ConnectionDeclaration = z.infer<typeof ConnectionDeclarationSchema>;
 
-/** `serverCapabilities.connections`: each service once, each operation once. */
+/** `serverCapabilities.connections`: each service once, each operation and event type once. */
 export const ConnectionDeclarationsSchema = z
   .array(ConnectionDeclarationSchema)
   .min(1)
@@ -78,6 +94,17 @@ export const ConnectionDeclarationsSchema = z
           });
         }
         operations.add(operation);
+      });
+      const events = new Set<string>();
+      declaration.events?.forEach((eventType, at) => {
+        if (events.has(eventType)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [index, 'events', at],
+            message: `"${eventType}" is listed more than once`,
+          });
+        }
+        events.add(eventType);
       });
     });
   });

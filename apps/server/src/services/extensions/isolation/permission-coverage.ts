@@ -59,7 +59,8 @@
  * (`registersWatches`, spec `one-wake-and-watchers` §7.3) sit beside those,
  * whatever the runtime: an approved set that lacks either does not cover it,
  * an `in-process` one and a missing entry included, so a copy that adds
- * either waits for a person.
+ * either waits for a person. The connected apps' event types it may receive
+ * (`connections[].events`, §10.3) follow the same rule.
  *
  * `limits.memoryMb` is not part of the set: it bounds the extension rather
  * than granting it anything.
@@ -123,6 +124,8 @@ export interface PermissionSetAdditions {
   wakes?: boolean;
   /** Tools newly marked `registersWatches`. Absent when none are new. */
   watchTools?: string[];
+  /** Connected apps' event types newly declared, by service. Absent when none are new. */
+  connectionEvents?: Record<string, string[]>;
 }
 
 /**
@@ -216,6 +219,7 @@ export function declaredSet(manifest: ExtensionManifest): ApprovedPermissionSet 
     // before places were, which covers only the two its card named.
     slots,
     ...wakeGrantsOf(manifest),
+    ...connectionEventsOf(manifest),
   };
   if (caps?.runtime !== 'subprocess') {
     return { runtime: 'in-process', net: [], run: [], agents: false, ...withApps };
@@ -275,7 +279,10 @@ export function addedSince(
   // An approval that records its places never reads text (DOR-4282).
   const approvedSlots = approved?.slots ?? legacyApprovedSlots(storedCardText);
   const newSlots = (declared.slots ?? []).filter((key) => !approvedSlots.includes(key));
-  const wakes = newWakeGrants(declared, approved);
+  const wakes = {
+    ...newWakeGrants(declared, approved),
+    ...newConnectionEvents(declared, approved),
+  };
   const apps = {
     ...(newApps.length > 0 ? { apps: newApps } : {}),
     ...(newSlots.length > 0 ? { slots: newSlots } : {}),
@@ -359,6 +366,7 @@ export function isSamePermissionSet(
     sameList(a.slots ?? [], b.slots ?? []) &&
     (a.wakes ?? false) === (b.wakes ?? false) &&
     sameList(a.watchTools ?? [], b.watchTools ?? []) &&
+    sameEvents(a.connectionEvents, b.connectionEvents) &&
     JSON.stringify(Object.entries(a.appAccess ?? {}).sort()) ===
       JSON.stringify(Object.entries(b.appAccess ?? {}).sort())
   );
@@ -402,4 +410,52 @@ function newWakeGrants(
     ...(declared.wakes === true && approved?.wakes !== true ? { wakes: true } : {}),
     ...(newTools.length > 0 ? { watchTools: newTools } : {}),
   };
+}
+
+/**
+ * The connected apps' event types a manifest declares (spec
+ * `one-wake-and-watchers` §10.3), by service, each list sorted, and only when
+ * there is one, so a set that declares none is the set it was before.
+ *
+ * @param manifest - The parsed `extension.json`.
+ */
+function connectionEventsOf(
+  manifest: ExtensionManifest
+): Pick<ApprovedPermissionSet, 'connectionEvents'> {
+  const entries = (manifest.serverCapabilities?.connections ?? []).flatMap((declaration) =>
+    declaration.events?.length ? [[declaration.service, [...declaration.events].sort()]] : []
+  );
+  return entries.length > 0 ? { connectionEvents: Object.fromEntries(entries) } : {};
+}
+
+/**
+ * The event types `declared` asks for that `approved` lacks, by service.
+ * Nothing else covers them: not an `in-process` set, and not a missing one.
+ */
+function newConnectionEvents(
+  declared: ApprovedPermissionSet,
+  approved: ApprovedPermissionSet | undefined
+): Pick<PermissionSetAdditions, 'connectionEvents'> {
+  const entries = Object.entries(declared.connectionEvents ?? {}).flatMap(([service, types]) => {
+    const had = Object.hasOwn(approved?.connectionEvents ?? {}, service)
+      ? approved!.connectionEvents![service]!
+      : [];
+    const added = types.filter((type) => !had.includes(type));
+    return added.length > 0 ? [[service, added] as const] : [];
+  });
+  return entries.length > 0 ? { connectionEvents: Object.fromEntries(entries) } : {};
+}
+
+/** Whether two recorded event maps name the same event types for the same services. */
+function sameEvents(
+  a: Record<string, string[]> | undefined,
+  b: Record<string, string[]> | undefined
+): boolean {
+  const flat = (map: Record<string, string[]> | undefined): string =>
+    JSON.stringify(
+      Object.entries(map ?? {})
+        .map(([service, types]) => [service, [...types].sort()] as const)
+        .sort(([x], [y]) => x.localeCompare(y))
+    );
+  return flat(a) === flat(b);
 }
