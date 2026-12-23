@@ -476,6 +476,12 @@ for (const [match, miss, deep] of [
   [`${S}/core/person-gate/person-gate.ts`, `${S}/core/person-gates/person-gate.ts`, true],
   // C15 (§5.11): the browser seat's room writes left ui-control.ts for the rooms' inner calls.
   [`${S}/rooms/seat/seat-room-caller.ts`, `${S}/rooms/seats/x.ts`, false],
+  // C15 kit (W13): get_session_count's kit tool, which a kit runner runs on the computer.
+  [
+    `${S}/session/running-chats/chat-count-kit-tool.ts`,
+    `${S}/session/running-chats/chat-count-kit-tools.ts`,
+    false,
+  ],
 ]) {
   test(`${match.slice(S.length + 1)} is on the main list${deep ? ' and the deep list' : ' only'}`, () => {
     assert.ok(existsSync(resolve(root, match)), `${match} no longer exists`);

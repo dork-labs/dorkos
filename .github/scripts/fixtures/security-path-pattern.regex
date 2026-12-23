@@ -133,6 +133,7 @@
 ^apps/server/src/services/canvas/doc-channel/writes/authority-policy\.ts$
 ^apps/server/src/services/session/browser-seat/ui-control\.ts$
 ^apps/server/src/services/rooms/seat/
+^apps/server/src/services/session/running-chats/chat-count-kit-tool\.ts$
 ^apps/server/src/startup/steps/rooms\.ts$
 ^apps/server/src/startup/steps/connector-services\.ts$
 ^apps/server/src/services/rooms/manage/room-turn-control\.ts$
