@@ -82,6 +82,9 @@ import {
   decideEarlierBoots,
 } from '../services/runs/remote-runs/status-handler.js';
 import { endLostContact } from '../services/runs/remote-runs/lost-contact.js';
+import { RemoteChatQueue } from '../services/runs/remote-runs/remote-chat-queue.js';
+import { ChatComputerBindings } from '../services/runs/remote-runs/chat-bindings.js';
+import { setRemoteQueueSeat } from '../services/session/remote-queue/remote-queue-seat.js';
 
 /** How often the home looks for remote runs it lost contact with (well under a lease). */
 const LOST_CONTACT_PASS_MS = 30_000;
@@ -296,6 +299,24 @@ function reconcileRemoteRuns(recordId: string | null, computerId: string): void 
   }
 }
 
+/**
+ * Serve a chat bound to another computer from the home's remote queue,
+ * through the same queue API as this Mac's (W15, `remote-chat-queue.ts`).
+ *
+ * @param db - The machine store.
+ */
+function seatRemoteQueue(db: Db): void {
+  const queue = new RemoteChatQueue(db);
+  const bindings = new ChatComputerBindings(db);
+  setRemoteQueueSeat({
+    owns: (sessionId) => bindings.get(sessionId) !== undefined,
+    list: (sessionId) => queue.list(sessionId),
+    edit: (sessionId, messageId, edit) => queue.edit(sessionId, messageId, edit),
+    remove: (sessionId, messageId) => queue.remove(sessionId, messageId),
+    clear: (sessionId) => queue.clear(sessionId),
+  });
+}
+
 /** End every remote run whose lease on the home ran out with no contact (W15, `lost-contact.ts`). */
 function endRemoteRunsOutOfContact(): void {
   const record = getRunRecord();
@@ -364,6 +385,7 @@ export async function startSpaceComputers(input: {
     reconcileRemoteRuns(ports.hostOf(computerId), computerId);
   });
   setInterval(endRemoteRunsOutOfContact, LOST_CONTACT_PASS_MS).unref();
+  seatRemoteQueue(input.db);
   readComputerPresenceFrom({
     present: (computerId) => homeComputers.present(computerId),
     lastHeardAt: (computerId) => homeComputers.presence.lastHeardAt(computerId),
