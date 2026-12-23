@@ -53,6 +53,23 @@ declare module '../capabilities/capability-definition.js' {
   }
 }
 
+/**
+ * The doors' deps as the composition root spreads them in: none until the profiles started,
+ * where the hand routes did not run either.
+ *
+ * @param browser - The browser service, for its modes.
+ * @param profiles - The profile routes' deps, once the profile store started.
+ */
+export function localBrowserDoorDepsOf(
+  browser: { capabilities(): LocalBrowserCapabilities },
+  profiles: { profiles: LocalBrowserDoorDeps['profiles'] } | undefined
+): Pick<CapabilityDeps, 'localBrowserDoorDeps'> {
+  if (!profiles) return {};
+  return {
+    localBrowserDoorDeps: { modes: () => browser.capabilities(), profiles: profiles.profiles },
+  };
+}
+
 /** The list's name, bound into its cursors, as the hand route named it. */
 const PROFILES_LIST = 'local-browser-profiles';
 
