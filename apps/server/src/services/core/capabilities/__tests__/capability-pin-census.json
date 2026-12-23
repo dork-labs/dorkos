@@ -164,6 +164,7 @@
   "marketplace.check_updates tier=observe area=- audience=- mcp=-",
   "marketplace.clear_cache tier=act area=- audience=- mcp=-",
   "marketplace.create_package tier=act area=packages audience=- mcp=in-session,external",
+  "marketplace.create_source_refresh tier=act area=- audience=- mcp=-",
   "marketplace.get tier=observe area=- audience=- mcp=in-session,external",
   "marketplace.install tier=act area=packages audience=- mcp=in-session,external",
   "marketplace.link tier=destructive area=- audience=- mcp=in-session,external",

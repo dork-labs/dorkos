@@ -234,7 +234,6 @@
     "POST /api/marketplace/packages/:name/uninstall",
     "POST /api/marketplace/packages/:name/update-checks",
     "POST /api/marketplace/sources",
-    "POST /api/marketplace/sources/refreshes",
     "POST /api/marketplace/updates",
     "POST /api/onboarding/first-run",
     "POST /api/permissions/history/:eventId/reversal",
