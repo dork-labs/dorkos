@@ -1,7 +1,45 @@
-# Changelog archive: v0.1.0 – v0.153.0
+# Changelog archive: v0.1.0 – v0.153.1
 
 Released versions aged out of the top-level [CHANGELOG.md](../../CHANGELOG.md).
 See [changelog/README.md](../README.md) for the fragment workflow.
+
+## [0.153.1] - 2026-12-13
+
+### Added
+
+- See progress while DorkOS updates your data after an upgrade. The first start after an update can take a few minutes on a large data folder. The desktop app now shows which step it is on and how long it has been running, and `dorkos` in a terminal prints a line for each step.
+- The desktop app now shows a small "Starting DorkOS" window whenever starting takes more than a moment, so a slow start no longer looks frozen.
+- In a terminal, `dorkos` now prints its address only once DorkOS is ready to open.
+- The privacy notice for DorkOS Cloud is now on the website at dorkos.ai/cloud/privacy. It says what DorkOS Cloud keeps about you, why, for how long, who else handles it, and how to download or delete it. The site footer, the Privacy Policy and the Terms for DorkOS Cloud link to it.
+- The DorkOS Cloud contract now names one more answer for Publish: "Sharing pages is off." It is groundwork only. Nothing in the app sends it or shows it yet. When it arrives, it can stop new sharing (turning on a password or the link, making a new password, adding someone to a page's list) and changes to what a shared page shows, including an agent's update through DorkOS Publish's MCP server. Updating a page only you can open, unsharing a page and taking it down will always work.
+
+### Changed
+
+- Quitting during that update is safe. Nothing is lost, and the update starts over at the next start.
+- DorkOS now checks for free disk space before it updates your data. If there is not enough, it changes nothing and tells you how much to free up.
+- DorkOS starts faster after an update on big installs. Two startup checks no longer read your whole history first, and clearing old turn text now happens after DorkOS opens.
+- The approval card for a Marketplace install or update now says, for each npm library a package downloads, whether the package pins its exact version or npm picks one in the range at install. When DorkOS can't tell, the card says nothing either way (DOR-2394)
+- The waiting line of heavy jobs, its three actions, and going on without the shell check now go through the same door as DorkOS's other actions. Nothing changes for you: the addresses, the answers and who may use them are the same. Only a person at the computer running DorkOS can use them.
+- In the API document, these five have new operation names: `system.getLoadGateWaiting` is now `system.load_gate_waiting`, `system.letThroughLoadGateJob` is now `system.let_load_gate_job_through`, `system.markLoadGateJobUrgent` is now `system.mark_load_gate_job_urgent`, `system.moveLoadGateJobToFront` is now `system.move_load_gate_job_to_front`, and `system.continueWithoutShellCheck` is now `system.continue_without_shell_check`. A generated client needs regenerating.
+- DorkBot's first-run welcome now goes through the same door as DorkOS's other actions. Nothing changes for you: the address, the answers and who may use it are the same. Only the person who owns this DorkOS can post it.
+- In the API document, the welcome has a new operation name: `onboarding.createWelcome` is now `onboarding.post_welcome`. A generated client needs regenerating.
+
+### Fixed
+
+- Updating a package from its row now asks you first when the new version changes which exact library versions npm fetches, even if its list of libraries looks the same. The update confirm and `dorkos update --apply` say so in one line (DOR-2393).
+- `dorkos harness sync --allow-hooks` no longer says it allowed a package whose hooks can't be approved. On Full, it used to record your yes and print "Allowed 1 package" for a package DorkOS can't check, though its hooks still didn't run. It now records nothing, says why, and says how to run them: install the package through DorkOS, or, if it's your own package, link its folder as a dev link (DOR-3448).
+- When a package's hooks can't be approved, DorkOS now says to install it through DorkOS, and offers linking its folder only if it's a package you're developing. This covers `dorkos harness sync`, the sync status and the Activity line. And when `--allow-hooks` refuses a package, it now names it in "Run it again without …", so it can't be read as the other packages (DOR-3448).
+- In a terminal, `dorkos` now prints "Still updating" every 30 seconds through the whole data update, including the backup, so a long update no longer looks stuck.
+- With Published pages off, sharing a page now says "Sharing pages is off."
+- Stopping sharing a page now works even with Published pages off.
+- If DorkOS Publish turns sharing off, sharing a page now says "Sharing pages is off." instead of saying DorkOS Publish didn't answer. You can still unshare or take down a page.
+
+### Security
+
+- In a chat that read words from someone other than you, a Claude Code agent can no longer change a folder you linked for development, or your mini apps folder, from its shell. Its file editing tools were already blocked there. Each block now shows in Activity.
+- Hardened the checks that keep agents out of protected files and folders.
+- In a chat that read words from someone other than you, an OpenCode agent can no longer change a folder you linked for development, or your mini apps folder, with its file editing tools or its shell. Each block shows in Activity.
+- In a chat that read words from someone other than you, a Codex agent can no longer change a folder you linked for development, or your mini apps folder, with its file edits or its shell. File edits DorkOS declines there show in Activity.
 
 ## [0.153.0] - 2026-12-12
 
@@ -10155,6 +10193,7 @@ save also made DorkOS reload that file. Now it writes only when something actual
 - Keyboard shortcuts for navigation
 - Directory picker for working directory selection
 
+[0.153.1]: https://github.com/dork-labs/dorkos/compare/v0.153.0...v0.153.1
 [0.153.0]: https://github.com/dork-labs/dorkos/compare/v0.152.0...v0.153.0
 [0.152.0]: https://github.com/dork-labs/dorkos/compare/v0.151.0...v0.152.0
 [0.151.0]: https://github.com/dork-labs/dorkos/compare/v0.150.0...v0.151.0
