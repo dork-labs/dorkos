@@ -79,3 +79,6 @@ export class RemoteLeases {
     this.ends.delete(runId);
   }
 }
+
+/** This home's leases of remote runs: the status handler renews them, the hand-over takes them. */
+export const remoteRunLeases = new RemoteLeases();

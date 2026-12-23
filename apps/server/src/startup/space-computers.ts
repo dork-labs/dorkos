@@ -75,6 +75,9 @@ import { handComputerRecordRule } from '../services/core/capabilities/wire/wire-
 import { hostIdOfRef, hostRefOf } from '@dorkos/shared/space-computers';
 import { auditTrail, recordAudit } from '../services/record/audit/audit-trail.js';
 import { notify } from '../services/notifications/notification-service.js';
+import { getRunRecord } from '../services/runs/index.js';
+import { remoteRunLeases } from '../services/runs/remote-runs/remote-lease.js';
+import { applyRemoteStatus } from '../services/runs/remote-runs/status-handler.js';
 
 /**
  * The home's own record's name, until a person renames it.
@@ -262,6 +265,32 @@ export function watchPlacedAgentChanges(mesh: Pick<MeshCore, 'onAgentsChanged'> 
   });
 }
 
+/**
+ * Reconcile the runs this home sent a computer with the status it just
+ * applied (step W15, `status-handler.ts`): only runs this home sent to that
+ * very boot are acted on.
+ *
+ * @param recordId - The computer's record, by the join rule; `null` when none.
+ * @param computerId - The computer's channel id.
+ */
+function reconcileRemoteRuns(recordId: string | null, computerId: string): void {
+  const record = getRunRecord();
+  const report = homeComputers.reports.latest(computerId);
+  if (!record || !report || recordId === null) return;
+  try {
+    applyRemoteStatus(
+      { runs: record.store, leases: remoteRunLeases },
+      hostRefOf(recordId),
+      report.runs
+    );
+  } catch (error) {
+    // The next status reconciles again; nothing here is lost by waiting for it.
+    logger.warn('[SpaceComputers] could not reconcile a computer’s runs', {
+      error: (error as Error).name,
+    });
+  }
+}
+
 /** One audit entry and one notice for a second copy turned away. */
 function tellDuplicate(record: SpaceComputerRecord): void {
   const hostId = hostRefOf(record.id);
@@ -311,7 +340,10 @@ export async function startSpaceComputers(input: {
   installLaunchFacts(launch);
   const sync = new AgentSync({ ...ports, launch });
   installAgentSync(sync);
-  homeComputers.onReport((computerId) => sync.reportApplied(computerId));
+  homeComputers.onReport((computerId) => {
+    sync.reportApplied(computerId);
+    reconcileRemoteRuns(ports.hostOf(computerId), computerId);
+  });
   readComputerPresenceFrom({
     present: (computerId) => homeComputers.present(computerId),
     lastHeardAt: (computerId) => homeComputers.presence.lastHeardAt(computerId),

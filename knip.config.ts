@@ -230,11 +230,10 @@ const config: KnipConfig = {
         'src/services/core/hub-relay/rules-copy/home-rules.ts!',
         'src/services/runs/rules-version/run-rules-version.ts!',
         // W15 (DOR-5163), built and tested over their ports: the remote computer face, the
-        // registry of faces and the prompt blocks a remote start carries, which the start_turn
-        // handler uses from piece 7 of the W15 plan, and same-boot reconciliation, which the
-        // status handler applies from piece 8. Remove each then.
+        // registry of faces and the prompt blocks a remote start carries. The start_turn handler
+        // takes them once startup composes its remote hand-over, which waits on step 6's C16
+        // rules builder (spec space-computer-contract §16, W15 as built). Remove then.
         'src/services/core/hub-relay/remote-face/{remote-face,computer-faces,prompt-blocks}.ts!',
-        'src/services/runs/remote-runs/same-boot.ts!',
       ],
       ignoreDependencies: [
         '@openai/codex', // check-dependencies.ts resolves the CLI's package.json and native binary.

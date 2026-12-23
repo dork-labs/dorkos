@@ -46,7 +46,7 @@ export interface HomeRunRow {
 }
 
 /** One decision about one run this home sent. See the module comment. */
-export type SameBootDecision =
+type SameBootDecision =
   | { readonly runId: string; readonly kind: 'held' | 'owed' | 'not_live' | 'unknown' }
   | { readonly runId: string; readonly kind: 'resend' };
 
