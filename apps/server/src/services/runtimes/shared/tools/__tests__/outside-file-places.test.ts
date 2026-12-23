@@ -21,7 +21,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { outsideFileTests } from '../outside-file-places.js';
 import { toolReadsOutsideText } from '../outside-text-tools.js';
 import { commandReadsOutsideText } from '../shell-outside-text.js';
-import { madeUpHome } from './made-up-home.js';
+import { madeUpHome, madeUpProject } from './made-up-home.js';
 
 const AGENT = '/agents/wren';
 const PLACE = { cwd: AGENT, agentHome: AGENT };
@@ -119,7 +119,7 @@ describe('a search rooted at or above a folder of outside files marks', () => {
   );
 
   it('a folder of outside files reached only through a hidden folder does not', () => {
-    const project = mkdtempSync(path.join(os.tmpdir(), 'made-up-project-'));
+    const project = madeUpProject('made-up-project-');
     try {
       mkdirSync(path.join(project, '.dork', 'rooms'), { recursive: true });
       mkdirSync(path.join(project, 'dork-home', 'rooms'), { recursive: true });
@@ -134,8 +134,15 @@ describe('a search rooted at or above a folder of outside files marks', () => {
 });
 
 describe("the agent's own working folder is not a source by itself (fewer-asks §8.2.1)", () => {
-  it('a file in a working folder under the temp folder does not mark; the temp folder beside it does', () => {
-    const project = mkdtempSync(path.join(os.tmpdir(), 'made-up-workdir-'));
+  it('a file in a working folder under Downloads does not mark; one under a temp folder does', () => {
+    const inTemp = mkdtempSync(path.join(os.tmpdir(), 'made-up-workdir-'));
+    writeFileSync(path.join(inTemp, 'notes.md'), 'own words');
+    const tempPlace = { cwd: inTemp, agentHome: inTemp };
+    expect(
+      toolReadsOutsideText('claude-code', 'Read', { file_path: `${inTemp}/notes.md` }, tempPlace)
+    ).toBe(true);
+    rmSync(inTemp, { recursive: true, force: true });
+    const project = mkdtempSync(path.join(HOME, 'Downloads', 'made-up-workdir-'));
     try {
       writeFileSync(path.join(project, 'notes.md'), 'own words');
       const place = { cwd: project, agentHome: project };

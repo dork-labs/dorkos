@@ -297,6 +297,23 @@ tracked:
       with `scripts/queue-reentry.sh sweep --dry-run` and the PR timelines (an
       `ENQUEUE` line, or `SKIP already-nudged` while it is still out of the
       queue, is one); not computed by the daily collector. Lower is better.
+  - id: tracked.dependabot-unarmed
+    unit: count
+    definition: >-
+      Open Dependabot pull requests into main from a branch of this
+      repository, not a draft and not held, never queued and never disarmed
+      by a person, that have had auto-merge off for more than 20 minutes at
+      the reading. Read by hand with `scripts/queue-reentry.sh sweep
+      --dry-run` (an `ARM` line for a pull request opened that long ago is
+      one); not computed by the daily collector. Lower is better.
+  - id: tracked.review-head-resolve-failures
+    unit: count
+    definition: >-
+      claude-code-review runs in the window that failed at "Resolve target
+      PR" for a same-repository pull request whose head GitHub reports
+      normally (a fork refusal or a non-numeric dispatch input is not one).
+      Read by hand from the workflow's failed runs; not computed by the
+      daily collector. Lower is better.
   - id: tracked.desktop-release-wall-clock
     unit: minutes
     definition: >-

@@ -15,6 +15,9 @@ export const PAGE_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The open log answers only how each opener got in and the owner's own list addresses, and
   // only to the app's screen: no agent tool reads it.
   'page.opens': 'local',
+  // The owner's view answers only an address and whether the copy matches; the page's own words
+  // stay behind the address, for the owner's screen. It is the owner's alone: no agent tool reads it.
+  'page.view_token': 'local',
   // A preview names files in a folder the caller may already read, and the writes answer the
   // page the caller just saved. The key doors are a person's alone and never answer the key.
   'page.preview': 'local',

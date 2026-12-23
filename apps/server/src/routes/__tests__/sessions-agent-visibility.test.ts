@@ -89,7 +89,7 @@ import { resetMessageDispatcher } from '../../services/session/message-dispatche
 import { recordDispatchStart } from '../../services/telemetry/dispatch-buffers.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
-import { diffDomain } from '../../services/diff/diff-capabilities.js';
+import { diffDomain } from '../../services/core/self-description/dorkos-registry.js';
 import { computerReadsDomains } from '../../services/core/runtime-doors/computer-read-capabilities.js';
 import {
   COMPUTER_READS_PORTS,

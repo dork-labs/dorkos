@@ -1,5 +1,8 @@
 /** The frame (or the sentence that replaces it) for the browser view's current navigation. */
 import { useEffect, useState } from 'react';
+import { FileX, Lock, WifiOff } from 'lucide-react';
+import { EmptyState } from '@/layers/shared/ui';
+import { cn } from '@/layers/shared/lib';
 import type { ResolveError, ResolvedFrame } from '../model/use-resolved-frame';
 import type { classifyBrowserTarget } from '../lib/browser-url';
 
@@ -62,7 +65,11 @@ function explainResolveError(
       // A page an agent put on a room's canvas, whose copy is no longer there.
       return `${title || 'This page'} isn’t in the room’s files. Ask whoever shared it to share it again.`;
     case 'unreachable':
-      return 'Couldn’t open this page. Check your connection, then reload.';
+      return 'Couldn’t open this page. Check your network, then reload.';
+    case 'private-page':
+      return 'This page is private. Only its owner can see it here.';
+    case 'page-gone':
+      return 'This page’s files can’t be found on this computer.';
     case 'tunnel':
       return 'Dev server previews don’t work remotely. Open DorkOS on the computer running it.';
     case 'no-port':
@@ -100,6 +107,19 @@ export function BrowserBody({
   }
   // A new empty page is nothing to frame, so nothing is.
   if (target.mode === 'blank') return <div data-slot="blank-page" className="flex-1" />;
+  if (resolveError?.kind === 'file-gone' || resolveError?.kind === 'unreachable') {
+    return (
+      <RoomPageProblem
+        kind={resolveError.kind}
+        title={title}
+        onReload={onReload}
+        onOpenExternally={onOpenExternally}
+      />
+    );
+  }
+  if (resolveError?.kind === 'private-page' || resolveError?.kind === 'page-gone') {
+    return <OwnPageProblem kind={resolveError.kind} onReload={onReload} />;
+  }
   if (resolveError !== null) {
     return (
       <BrowserMessage>
@@ -113,7 +133,7 @@ export function BrowserBody({
     );
   }
   if (resolved === null || frameSource === null) {
-    return <BrowserMessage>Loading…</BrowserMessage>;
+    return <OpeningLine title={title} />;
   }
 
   const external = target.mode === 'external';
@@ -137,6 +157,7 @@ export function BrowserBody({
       watchLoadDeadline={!external}
       resourceErrorCount={resourceErrorCount}
       showEmbedFallback={external}
+      copyDiffers={resolved.copyDiffers === true}
       onOpenExternally={onOpenExternally}
       onReload={onReload}
     />
@@ -155,6 +176,8 @@ interface PreviewFrameProps {
   resourceErrorCount: number;
   /** Whether to show the always-on "this site may refuse framing" footer. */
   showEmbedFallback: boolean;
+  /** Whether this frame shows a local copy of a published page that differs from what is published. */
+  copyDiffers: boolean;
   onOpenExternally: () => void;
   onReload: () => void;
 }
@@ -174,6 +197,7 @@ function PreviewFrame({
   watchLoadDeadline,
   resourceErrorCount,
   showEmbedFallback,
+  copyDiffers,
   onOpenExternally,
   onReload,
 }: PreviewFrameProps) {
@@ -197,6 +221,14 @@ function PreviewFrame({
         <FrameBanner onOpenExternally={onOpenExternally}>
           If this stays blank, its site doesn’t allow showing it here.
         </FrameBanner>
+      )}
+      {copyDiffers && (
+        <p
+          role="status"
+          className="text-muted-foreground border-border/60 border-b px-3 py-1.5 text-xs"
+        >
+          Your local copy. It differs from the published page.
+        </p>
       )}
       {pastDeadline && !loaded && (
         <FrameBanner onOpenExternally={onOpenExternally} onReload={onReload}>
@@ -251,6 +283,106 @@ function FrameBanner({
           Open in your browser
         </button>
       </span>
+    </div>
+  );
+}
+
+/** How long a page may take before "Opening…" shows, so a quick one never flashes it. */
+const OPENING_LINE_DELAY_MS = 400;
+
+/** Classes that fade a state in over 150 ms, and not at all under reduced motion. */
+const STATE_FADE = 'animate-in fade-in duration-150 ease-out motion-reduce:animate-none';
+
+/** "Opening <title>…", shown only once a page has taken a moment. */
+function OpeningLine({ title }: { title: string }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setShown(true), OPENING_LINE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!shown) return <div data-slot="opening" className="flex-1" />;
+  return (
+    <BrowserMessage>
+      <p role="status" className={STATE_FADE}>
+        Opening {title || 'page'}…
+      </p>
+    </BrowserMessage>
+  );
+}
+
+/**
+ * A page an agent put on a room's canvas that can't show: its copy is gone, or
+ * the room's route didn't answer (DOR-5748). Drawn as the shared empty state,
+ * per the canvas error-state design.
+ */
+function RoomPageProblem({
+  kind,
+  title,
+  onReload,
+  onOpenExternally,
+}: {
+  kind: 'file-gone' | 'unreachable';
+  title: string;
+  onReload: () => void;
+  onOpenExternally: () => void;
+}) {
+  const reload = { label: 'Reload', onClick: onReload };
+  return (
+    <div
+      role="status"
+      className={cn('flex min-h-0 flex-1 items-center justify-center', STATE_FADE)}
+    >
+      {kind === 'file-gone' ? (
+        <EmptyState
+          icon={FileX}
+          headline={`${title || 'This page'} isn’t in the room’s files`}
+          description="It was moved or deleted. Ask whoever shared it to share it again."
+          action={reload}
+        />
+      ) : (
+        <EmptyState
+          icon={WifiOff}
+          headline="Couldn’t open this page"
+          description="DorkOS couldn’t reach it. Check your network, then reload."
+          action={reload}
+          secondaryAction={{ label: 'Open in your browser', onClick: onOpenExternally }}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * One of this install's published pages that can't show here: the viewer is
+ * not its owner, so the page stays private to them, or its files are no
+ * longer on this computer.
+ */
+function OwnPageProblem({
+  kind,
+  onReload,
+}: {
+  kind: 'private-page' | 'page-gone';
+  onReload: () => void;
+}) {
+  return (
+    <div
+      role="status"
+      className={cn('flex min-h-0 flex-1 items-center justify-center', STATE_FADE)}
+    >
+      {kind === 'private-page' ? (
+        <EmptyState
+          icon={Lock}
+          headline="This page is private"
+          description="Only its owner can see it here."
+        />
+      ) : (
+        <EmptyState
+          icon={FileX}
+          headline="This page’s files aren’t here"
+          description="Its source folder was moved or deleted on this computer."
+          action={{ label: 'Reload', onClick: onReload }}
+        />
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 /**
- * Settings and the database: load the config, wire the account usage store and
+ * Settings and the database: read the config, wire the account usage store and
  * keep-awake, start observability, and open the database. The data update (the
  * pre-migration snapshot and the migrations) runs in `index.ts`, right after this
  * (`boot-watch/migration-phase.ts`).
@@ -9,16 +9,10 @@
  *
  * @module startup/steps/config-and-database
  */
-import {
-  initConfigManager,
-  ConfigBootError,
-  configManager,
-} from '../../services/core/config-manager.js';
+import { configManager } from '../../services/core/config-manager.js';
 import { logger, initLogger } from '../../lib/logger.js';
 import { warnMalformedAccountRules } from '../../services/core/usage/account-eligibility.js';
 import { initCredentialProvider } from '../../services/core/credential-provider.js';
-import { initClaudeAccountApplier } from '../../services/core/operator/config-patch.js';
-import { applyClaudeAccountChange } from '../../services/runtimes/claude-code/account-switch.js';
 import { wireNeverUseFlush } from '../never-use-flush.js';
 import { AccountUsageStore } from '../../services/core/usage/account-usage-store.js';
 import { readConfigFile } from '../../services/core/usage/account-usage-reconcile.js';
@@ -27,10 +21,6 @@ import { machineDefaultCodexHome } from '../../services/runtimes/codex/codex-hom
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { setAccountUsageStore } from '../../services/core/usage/current-usage-store.js';
 import { keepAwakeService } from '../../services/core/keep-awake/index.js';
-import { wireComputerAsks } from '../computer-asks.js';
-import { wireAgentFacts } from '../agent-facts.js';
-import { wirePersonGate } from '../person-gate.js';
-import { wireComputerOwner } from './computer-owner.js';
 import path from 'path';
 import { initObservability, isOtlpExporting } from '../../services/telemetry/index.js';
 import { env } from '../../env.js';
@@ -39,7 +29,7 @@ import { createDb, databaseHoldsUserData, type Db } from '@dorkos/db';
 import { bootProgress } from '../boot-watch/boot-progress.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
 import type { ServerRefs } from '../server-refs.js';
-import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
+import { serverRolePolicy } from '../compose/role-policy.js';
 import { seedAccountSigninPolicy } from '../../services/runtimes/claude-code/accounts/seed-signin-policy.js';
 
 /** What {@link openConfigAndDatabase} reads from the startup steps before it. */
@@ -49,7 +39,7 @@ export interface OpenConfigAndDatabaseInput {
 }
 
 /**
- * Load the settings and open the database.
+ * Wire what reads the open settings, then open the database.
  *
  * @param refs - The server's live references, which shutdown reads.
  * @param built - What the steps before this one built.
@@ -59,30 +49,9 @@ export async function openConfigAndDatabase(
   built: OpenConfigAndDatabaseInput
 ): Promise<{ dbPath: string; backupsDir: string; db: Db; firstBoot: boolean }> {
   const { dorkHome, logLevel } = built;
-  try {
-    initConfigManager(dorkHome);
-  } catch (error) {
-    if (!(error instanceof ConfigBootError)) throw error;
-    // The settings file is intact and DorkOS cannot use it, so stopping is the
-    // honest outcome: booting on defaults would quietly run with someone else's
-    // security posture. Same stderr reasoning as the instance lock above — an
-    // operator starting from a terminal has to see this.
-    logger.error(error.message);
-    console.error(`\n${error.message}\n`);
-    process.exit(1);
-  }
-  // With the config open, the computer side's consent cards and standing
-  // decisions go through the space side, before any turn launches or any folder
-  // is pinned (spec `computer-side-starts-alone` §5.7); so do the agent facts
-  // it reads (§5.3).
-  wireComputerAsks();
-  wireAgentFacts();
-  // The computer side's checks about a person (the socket gate, the network
-  // level, sign-out closing what a sign-in held open) are the front door's,
-  // handed in before anything is served (§7.5). So is who owns this computer,
-  // for this computer's own things (spec `member-checks` §9.1).
-  wirePersonGate();
-  wireComputerOwner();
+  // The settings are open and the space side's ports wired by now (`compose/infra.ts`,
+  // `compose/space.ts`), as is what a Claude account change re-derives.
+
   // The Claude sign-ins this computer already uses are kept, once, before any
   // turn can launch, so an upgrade pauses nothing (DOR-3245).
   seedAccountSigninPolicy();
@@ -93,15 +62,8 @@ export async function openConfigAndDatabase(
   // secrets at each runtime's env-injection seam. Must precede any runtime spawn.
   initCredentialProvider(dorkHome);
 
-  // A Claude account change re-derives its caches live, and ONLY in a server
-  // process (spec `claude-code-accounts` D5, seam added by DOR-1247). The same
-  // config write happens from `dorkos config set`, where there is no registry to
-  // re-derive and no client to tell — so the applier is wired here rather than
-  // imported by the write path, and an unwired write says so instead of claiming
-  // an apply that never happened.
-  initClaudeAccountApplier(() => void applyClaudeAccountChange());
-  // A folder marked never-use (or taken off the list) flushes the same caches
-  // and closes the warm processes on it (DOR-3418), for the same reason.
+  // A folder marked never-use (or taken off the list) flushes the caches an account
+  // change does and closes the warm processes on it (DOR-3418), server-only too.
   wireNeverUseFlush();
 
   // Per-account usage for every runtime (spec `claude-account-fleet` D2, §6 R):
@@ -138,7 +100,7 @@ export async function openConfigAndDatabase(
   // setting is read live, so a toggle needs no restart. A hub runs no agents
   // and has no computer of its own to keep awake, and an agent computer is a
   // cloud machine nobody sits at, so it starts only on a person's own computer.
-  if (isPersonalComputer()) {
+  if (serverRolePolicy().isPersonalComputer) {
     keepAwakeService.start({
       readSettings: () => configManager.get('keepAwake'),
       onSettingsChange: (listener) => configManager.onChange((change) => listener(change.sections)),

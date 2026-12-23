@@ -104,7 +104,7 @@ import {
   hookEntryPackageName,
   sameHookCommands,
 } from '@dorkos/shared/consent-entries';
-import { configManager } from '../core/config-manager.js';
+import { configReader } from '../core/config-port.js';
 
 // The stored form of a decision is the space side's too: it writes these lists
 // (`core/approvals/computer-asks/hook-decisions.ts`), this module reads them.
@@ -233,7 +233,7 @@ export function isWorkspaceHooksEntry(entry: string): boolean {
  * @returns The approved and refused entries.
  */
 export function storedHookDecisions(): HookDecisions {
-  const harness = configManager.get('harness');
+  const harness = configReader().get('harness');
   return {
     approved: harness.approvedHooks,
     refused: harness.refusedHooks,
@@ -252,7 +252,7 @@ export function storedHookDecisions(): HookDecisions {
  * @returns True on Full.
  */
 export function storedPresetIsFull(): boolean {
-  return configManager.get('permissions')?.preset === 'full';
+  return configReader().get('permissions')?.preset === 'full';
 }
 
 /**

@@ -1,8 +1,9 @@
 /**
  * The caller bars the capability mount runs with a surface's person copy (`http.personCopy`,
- * DOR-4978): `person` and `this-computer`; and the `account-owner` and `person-at-this-computer`
+ * DOR-4978): `person` and `this-computer`; the `account-owner` and `person-at-this-computer`
  * bars, each with the surface's own two sentences (`http.accountOwnerCopy`,
- * `http.personAtThisComputerCopy`). Each runs on the real inbound request the dispatcher
+ * `http.personAtThisComputerCopy`); and the `front-door` bar, for the surface's declared
+ * subject (`http.frontDoorSubject`). Each runs on the real inbound request the dispatcher
  * hands it (`capability-dispatch.ts`), on the REST path and on `/invoke` alike, and on a pass mints
  * that bar's own pass, never a person proof.
  *
@@ -17,8 +18,10 @@ import { assessPerson } from '../lib/http/person-bar.js';
 import { assessThisComputer } from '../lib/http/this-computer-bar.js';
 import { assessAccountOwner } from '../lib/http/account-owner-bar.js';
 import { assessPersonAtThisComputer } from '../lib/http/person-at-this-computer-bar.js';
+import { assessFrontDoor } from '../lib/http/front-door-bar.js';
 import {
   accountOwnerPassed,
+  frontDoorPassed,
   personAtThisComputerPassed,
   personBarPassed,
   thisComputerPassed,
@@ -91,8 +94,27 @@ function personAtThisComputerCheck(http: HttpSurface): CallerBarCheck {
 }
 
 /**
- * The `person`, `this-computer`, `account-owner` or `person-at-this-computer` bar for a surface
- * that declares one, or `undefined`.
+ * The `front-door` bar: its subject's refusal function, the one its hand routes run, on the real
+ * request (compose requires the subject).
+ *
+ * @param http - The capability's HTTP surface.
+ */
+function frontDoorCheck(http: HttpSurface): CallerBarCheck {
+  return (facts) => {
+    const refused = assessFrontDoor(facts, http.frontDoorSubject!);
+    if (refused) return { ok: false, problem: refused };
+    const caller = callerOf(facts);
+    return {
+      ok: true,
+      tag: `front-door-bar:${caller}`,
+      passes: { personBar: frontDoorPassed(caller) },
+    };
+  };
+}
+
+/**
+ * The `person`, `this-computer`, `account-owner`, `person-at-this-computer` or `front-door` bar
+ * for a surface that declares one, or `undefined`.
  *
  * @param http - The capability's HTTP surface; its copy is the definition's own (compose requires it).
  */
@@ -100,6 +122,7 @@ export function personBarCheck(http: HttpSurface): CallerBarCheck | undefined {
   const bar = http.callerBar;
   if (bar === 'account-owner') return accountOwnerCheck(http);
   if (bar === 'person-at-this-computer') return personAtThisComputerCheck(http);
+  if (bar === 'front-door') return frontDoorCheck(http);
   if (bar !== 'person' && bar !== 'this-computer') return undefined;
   const assess = bar === 'person' ? assessPerson : assessThisComputer;
   return (facts) => {

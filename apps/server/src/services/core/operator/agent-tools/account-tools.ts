@@ -15,6 +15,7 @@ import type { AccountUsage } from '@dorkos/shared/account-usage';
 import type { AgentToolDeps, TaskProvenanceResolver } from '../../agent-tool-kit/agent-tool-kit.js';
 import { jsonContent, structuredJsonContent } from '../../agent-tool-kit/agent-tool-kit.js';
 import type { CoreToolReach } from './core-tool-reach.js';
+import type { KitReads } from './kit-reads.js';
 
 /**
  * Refused in a turn that read words DorkOS cannot vouch for (a network sign-in's
@@ -125,15 +126,21 @@ async function handleAccountsUsage(reach: CoreToolReach, marked = false) {
  * @param args - The tool input.
  * @param args.account - A registry id, or `default`.
  * @param marked - Whether the calling turn is refused for its mark (marked, below Full).
+ * @param read - The kit runner's read of the account, when the call reads there.
  */
 async function handleAccountsProbe(
   reach: CoreToolReach,
   args: { account: string },
-  marked = false
+  marked = false,
+  read?: KitReads['readAccountProbe']
 ) {
   if (marked) return jsonContent(MARKED_TURN_REFUSAL, true);
   try {
-    return jsonContent(await reach.probeAccount(args.account));
+    // The computer reads through the kit runner; the home writes what it read.
+    const result = read
+      ? await reach.probeAccount(args.account, { read })
+      : await reach.probeAccount(args.account);
+    return jsonContent(result);
   } catch (err) {
     const refusal = reach.accountProbeRefusal(err);
     if (refusal !== undefined) return jsonContent({ error: refusal }, true);
@@ -205,11 +212,13 @@ export async function runAccountsUsage(
  * @param deps - Shared MCP tool dependencies.
  * @param args - The tool input.
  * @param resolveProvenance - The calling session and agent, in a session.
+ * @param read - The kit runner's read of the account, when the call reads there.
  */
 export async function runAccountsProbe(
   deps: AgentToolDeps,
   args: { account: string },
-  resolveProvenance?: TaskProvenanceResolver
+  resolveProvenance?: TaskProvenanceResolver,
+  read?: KitReads['readAccountProbe']
 ) {
   const reach = deps.coreReach;
   if (!reach) return jsonContent(UNWIRED, true);
@@ -217,5 +226,5 @@ export async function runAccountsProbe(
     actionId: 'accounts_probe',
     title: 'Check account usage',
   });
-  return handleAccountsProbe(reach, args, marked);
+  return handleAccountsProbe(reach, args, marked, read);
 }

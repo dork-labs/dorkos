@@ -8,34 +8,48 @@
  */
 import { z } from 'zod';
 
-/** An unattended start has no reclaimable session record. */
-export const SESSION_CAPACITY_CODE = 'session_capacity_reached';
-
-/** The same actionable refusal in chat, tools and the capacity read. */
-export function sessionCapacityMessage(limit: number): string {
-  return `All ${limit} chats are busy. Wait for one to finish, then try again.`;
-}
-
-/** Refusal only after every record was checked for idle reclamation. */
-export class SessionCapacityError extends Error {
-  readonly code = SESSION_CAPACITY_CODE;
-  constructor(readonly limit: number) {
-    super(sessionCapacityMessage(limit));
-    this.name = 'SessionCapacityError';
-  }
-}
-
-/** Admission capacity, counting only records with work as unavailable. No chat identities. */
-export const SessionCapacitySchema = z.object({
+/**
+ * One runtime's process limit as the running-chats read reports it (DOR-5754):
+ * how many of its programs run, the ceiling, and where that number came from.
+ * Its session records ride beside it, with the leak alarm they raise. Records
+ * are never a limit: a full ceiling waits, and nothing here refuses a chat.
+ */
+export const ProcessCapacitySchema = z.object({
+  /** The runtime, such as `claude-code`. */
   runtime: z.string(),
-  limit: z.number().int().positive(),
+  /** Programs running or starting now. */
+  used: z.number().int().nonnegative(),
+  /** The most that may run at once; a launch past it waits for one to free. */
+  size: z.number().int().positive(),
+  /** `setting` when a person set `size`, `memory` when it is sized to this computer. */
+  sizedBy: z.enum(['setting', 'memory']),
+  /** The setting that changes `size`. */
+  setting: z.string(),
+  /** Session records held in memory, busy or idle. */
   records: z.number().int().nonnegative(),
-  live: z.number().int().nonnegative(),
-  available: z.number().int().nonnegative(),
-  message: z.string().nullable(),
+  /** Records with work in hand, which are never cleared. */
+  busyRecords: z.number().int().nonnegative(),
+  /** Busy records at or past this count are a likely leak; idle ones are cleared here. */
+  recordAlarmAt: z.number().int().positive(),
+  /** `busyRecords` reached `recordAlarmAt`. Logged and shown, never a refusal. */
+  likelyLeak: z.boolean(),
 });
 
-export type SessionCapacity = z.infer<typeof SessionCapacitySchema>;
+/** One runtime's process limit and its records. */
+export type ProcessCapacity = z.infer<typeof ProcessCapacitySchema>;
+
+/** "Agent chats at once" (`runtimes.maxAgentChats`): the work limit, the same for every runtime. */
+export const AgentChatsCapacitySchema = z.object({
+  /** Chats nobody typed into with a live turn, or holding a slot to start one. */
+  used: z.number().int().nonnegative(),
+  /** The setting's value; a start past it waits in line. */
+  size: z.number().int().positive(),
+  /** The setting that changes `size`. */
+  setting: z.literal('runtimes.maxAgentChats'),
+});
+
+/** The work limit. */
+export type AgentChatsCapacity = z.infer<typeof AgentChatsCapacitySchema>;
 
 /**
  * Where a running chat is: working, holding its turn until someone answers, or
@@ -106,8 +120,10 @@ export type RunningChatsAgent = z.infer<typeof RunningChatsAgentSchema>;
 
 /** The whole read. */
 export const RunningChatsResponseSchema = z.object({
-  /** Capped backends report reclaimable slots and a plain refusal when every record is live. */
-  capacity: z.array(SessionCapacitySchema).optional(),
+  /** Agent chats at once: the work limit every runtime's unattended turns wait on. */
+  agentChats: AgentChatsCapacitySchema.optional(),
+  /** Each runtime's process limit that has one, with its session records. */
+  capacity: z.array(ProcessCapacitySchema).optional(),
   /** Every live chat on this server, background ones included. The sum of the groups' counts. */
   total: z.number().int().nonnegative(),
   /** Every registered agent, busiest first. */

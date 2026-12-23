@@ -20,6 +20,8 @@ import { z } from 'zod';
 import { extendZodWithOpenApiOnce } from './zod-openapi.js';
 // A leaf module (zod only), so this value import forms no load-time cycle.
 import { ChatMessageStampSchema, RoomMessageStampSchema } from './chat-messages.js';
+// A leaf module too (zod only).
+import { ChatWakesSchema } from './wake-schemas.js';
 
 import { PendingApprovalSchema, CapabilityApprovalOutcomeSchema } from './approval-schemas.js';
 import {
@@ -1127,6 +1129,15 @@ export const SessionEventSchema = z
       /** The chat's runs, oldest first. */
       runs: z.array(ChatRunSchema),
     }),
+    // The chat's watches changed (spec `one-wake-and-watchers` §8.2): what it
+    // waits on, the fires it has had no turn for yet, and the watches that
+    // ended with a line to show. The whole set every time, read from the wake
+    // store (`services/runs/wakes`). Labels and app names are plain text.
+    z.object({
+      ...seqShape,
+      type: z.literal('wakes_update'),
+      wakes: ChatWakesSchema,
+    }),
   ])
   .openapi('SessionEvent');
 
@@ -1282,6 +1293,11 @@ export const SessionSnapshotSchema = z
      * runs; a reader treats absent as none.
      */
     runs: z.array(ChatRunSchema).optional(),
+    /**
+     * The chat's watches (spec `one-wake-and-watchers` §8.2): the same set
+     * `wakes_update` carries, decorated beside `runs`. Absent means none.
+     */
+    wakes: ChatWakesSchema.optional(),
     /** Highest `seq` reflected in this snapshot; the resume point for replay. */
     cursor: z.number().int().nonnegative(),
   })

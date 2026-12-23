@@ -353,6 +353,12 @@ describe('Relay routes', () => {
       const res = await request(server).post('/api/relay/endpoints').send({ subject });
 
       expect(res.status).toBe(403);
+      // The mount keeps the hand route's code, sentence and the prefixes beside it (DOR-4978).
+      expect(res.body).toMatchObject({
+        code: 'reserved_subject',
+        detail: 'DorkOS manages that address. Use one outside its own prefixes.',
+        reservedPrefixes: [...SERVER_MANAGED_PREFIXES],
+      });
       expect(vi.mocked(relayCore.registerEndpoint)).not.toHaveBeenCalled();
     });
   });

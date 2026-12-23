@@ -34,7 +34,6 @@ import type { AuthorRegistry } from '../../services/rooms/author-registry.js';
 import { setReadCursorService } from '../../services/core/read-cursor-service.js';
 import { setAgentPathLookup } from '../../services/mesh/agent-path-lookup.js';
 import { setCallerOwnerReader } from '../capability-caller.js';
-import { markLegacyMcpKey } from '../../services/core/auth/programs/credential-marks.js';
 import {
   setAgentHomeRegistry,
   type AgentIdentity,
@@ -84,8 +83,6 @@ export interface RoomAuthorInstall {
   as(kind: CallerKind, method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string): Test;
   /** A request from an agent whose token verified for a folder no agent is registered in. */
   asUnregisteredAgent(method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string): Test;
-  /** A request with the shared (legacy MCP) key, login on: a peer, never a person. */
-  asSharedKey(method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string): Test;
   /** A request with no session, login on and an owner present. */
   asNoSessionLoginOn(method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string): Test;
   /** A request with no session over the network or a tunnel, login off. */
@@ -125,7 +122,6 @@ export function roomAuthorInstall(groups: () => readonly MountedGroup[]): RoomAu
   let cookie = '';
   let networkCookie = '';
   let apiKey = '';
-  let sharedKey = '';
   let external = '';
 
   function serve(list: readonly MountedGroup[]): void {
@@ -198,9 +194,6 @@ export function roomAuthorInstall(groups: () => readonly MountedGroup[]): RoomAu
       .join('; ');
     const owner = readOwnerAccount()!;
     apiKey = (await auth.api.createApiKey({ body: { userId: owner.id, name: 'parity' } })).key;
-    const shared = await auth.api.createApiKey({ body: { userId: owner.id, name: 'shared' } });
-    markLegacyMcpKey(db, shared.id);
-    sharedKey = shared.key;
     networkCookie = await networkSignInCookie(getAuth()!, HOST);
     external = rooms.service.authorRegistry.resolveExternal({
       platformType: 'telegram',
@@ -224,8 +217,6 @@ export function roomAuthorInstall(groups: () => readonly MountedGroup[]): RoomAu
     as,
     asUnregisteredAgent: (method, url) =>
       as('person, login off', method, url).set(AS_AGENT, 'ghost'),
-    asSharedKey: (method, url) =>
-      as('program key', method, url).set('Authorization', `Bearer ${sharedKey}`),
     asNoSessionLoginOn: (method, url) => {
       const req = as('person, login off', method, url);
       configManager.set('auth', { enabled: true });

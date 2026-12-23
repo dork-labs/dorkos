@@ -4,19 +4,27 @@ import { RunningChatsResponseSchema } from '../running-chats.js';
 const empty = { total: 0, agents: [], unassigned: { count: 0, privateCount: 0, chats: [] } };
 
 describe('running-chats capacity contract', () => {
-  it.each([
-    { live: 0, available: 50, message: null },
-    {
-      live: 50,
-      available: 0,
-      message: 'All 50 chats are busy. Wait for one to finish, then try again.',
-    },
-  ])('preserves the admission report even when no chat is visible: %j', (state) => {
-    const capacity = [{ runtime: 'claude-code', limit: 50, records: 50, ...state }];
-    expect(RunningChatsResponseSchema.parse({ ...empty, capacity }).capacity).toEqual(capacity);
+  it('keeps both real limits even when no chat is visible', () => {
+    const capacity = [
+      {
+        runtime: 'claude-code',
+        used: 12,
+        size: 12,
+        sizedBy: 'setting',
+        setting: 'runtimes.claudeCode.maxWarmProcesses',
+        records: 50,
+        busyRecords: 50,
+        recordAlarmAt: 48,
+        likelyLeak: true,
+      },
+    ];
+    const agentChats = { used: 8, size: 8, setting: 'runtimes.maxAgentChats' };
+    const parsed = RunningChatsResponseSchema.parse({ ...empty, capacity, agentChats });
+    expect(parsed.capacity).toEqual(capacity);
+    expect(parsed.agentChats).toEqual(agentChats);
   });
 
-  it('accepts readers and backends that do not report a cap', () => {
+  it('accepts readers and backends that do not report a limit', () => {
     expect(RunningChatsResponseSchema.parse(empty)).toEqual(empty);
   });
 });

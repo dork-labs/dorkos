@@ -1,5 +1,5 @@
 import { readClaudeAccountSettings } from '@dorkos/shared/config-schema';
-import { configManager } from '../../core/config-manager.js';
+import { configReader } from '../../core/config-port.js';
 import {
   expandClaudeAccountHome,
   machineDefaultClaudeRoot,
@@ -9,7 +9,7 @@ import {
 export function signinAccounts(): Array<{ accountId: string; path: string; name: string }> {
   let block: unknown;
   try {
-    block = configManager.get('runtimes')?.claudeCode;
+    block = configReader().get('runtimes')?.claudeCode;
   } catch {
     return [];
   }

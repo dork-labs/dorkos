@@ -1,6 +1,7 @@
 /**
  * Wire the "Outside text" permission (spec `fewer-asks` §7.1): its reads and person-only writes
- * (`outside-text-writes.ts`). Stored only: nothing reads the switch yet.
+ * (`outside-text-writes.ts`). Stored only: nothing reads the switch yet. Also hands the rooms layer
+ * the same-room reply rule (§8.2.1).
  *
  * @module startup/steps/permissions/outside-text-wiring
  */
@@ -20,6 +21,8 @@ import {
 } from '../../../services/core/permissions/index.js';
 import type { CapabilityRegistry } from '../../../services/core/capabilities/index.js';
 import { ownerMadeRecord } from '../../../services/core/owner-made.js';
+import { allowOwnRoomReply, isOwnRoomPost } from '../../../services/core/turn-power/marks-from.js';
+import { setOwnRoomReplyCheck } from '../../../services/rooms/limits/own-room-reply.js';
 
 /** What the Outside text setting reads and writes through. */
 export interface OutsideTextWiring {
@@ -66,4 +69,7 @@ export function wireOutsideText(wiring: OutsideTextWiring): void {
     activity: wiring.activity,
     audit: wiring.audit,
   });
+  // The same-room reply rule (§8.2.1): a marked turn's reply into the one room whose own words
+  // were all it took. The rooms layer asks it here, so it imports no turn-power code.
+  setOwnRoomReplyCheck({ allow: allowOwnRoomReply, isOwnPost: isOwnRoomPost });
 }

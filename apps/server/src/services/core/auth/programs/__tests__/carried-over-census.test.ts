@@ -60,6 +60,7 @@ import { assessPerson } from '../../../../../lib/http/person-bar.js';
 import { assessThisComputer } from '../../../../../lib/http/this-computer-bar.js';
 import { assessAccountOwner } from '../../../../../lib/http/account-owner-bar.js';
 import { assessPersonAtThisComputer } from '../../../../../lib/http/person-at-this-computer-bar.js';
+import { assessFrontDoor } from '../../../../../lib/http/front-door-bar.js';
 import { runsPersonBar } from '@dorkos/shared/capabilities';
 import { thisComputerSwitches } from '../../../runtime-doors/this-computer-switches.js';
 import { configManager, initConfigManager } from '../../../config-manager.js';
@@ -152,6 +153,7 @@ type Verdict =
   | 'account-decision'
   | 'account-owner'
   | 'person-at-this-computer'
+  | 'front-door'
   | 'chat-turn'
   | 'agent-shell'
   | 'held'
@@ -219,6 +221,11 @@ async function verdictOf(
       http.personAtThisComputerCopy!
     );
     return refused ? 'person-at-this-computer' : 'reached';
+  }
+  // The owner-only front door (DOR-4978): its subject's refusal, which never takes a key.
+  if (http.callerBar === 'front-door') {
+    const refused = assessFrontDoor(keyFacts(http.method), http.frontDoorSubject!);
+    return refused ? 'front-door' : 'reached';
   }
   if (!runsPersonBar(http.callerBar)) return 'reached';
   // `this-computer` is the person bar, then the place: the key's request is from this computer.

@@ -60,13 +60,13 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       const { subject, from, cursor, limit } = filters ?? {};
       // The document lists the three statuses the route takes; the caller's own type is a string.
       const status = filters?.status as 'new' | 'cur' | 'failed' | undefined;
-      return await api.call('relay.listMessages', {
+      return (await api.call('relay.list_messages', {
         query: { subject, status, from, cursor, limit },
-      });
+      })) as { messages: unknown[]; nextCursor?: string };
     },
 
     async getRelayMessage(messageId: string): Promise<unknown> {
-      return await api.call('relay.getMessages', { path: { messageId } });
+      return await api.call('relay.get_message', { path: { messageId } });
     },
 
     async sendRelayMessage(opts: {
@@ -88,11 +88,11 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
     },
 
     async listRelayEndpoints(): Promise<unknown[]> {
-      return await api.call('relay.listEndpoints', {});
+      return (await api.call('relay.list_mailboxes', {})) as unknown[];
     },
 
     async registerRelayEndpoint(subject: string): Promise<unknown> {
-      return await api.call('relay.createEndpoints', { body: { subject } });
+      return await api.call('relay.add_mailbox', { body: { subject } });
     },
 
     async unregisterRelayEndpoint(subject: string): Promise<{ success: boolean }> {
@@ -112,17 +112,19 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
     },
 
     async getRelayMetrics(): Promise<unknown> {
-      return await api.call('relay.getMetrics', {});
+      return await api.call('relay.get_bus_metrics', {});
     },
 
     async listRelayDeadLetters(filters?: { endpointHash?: string }): Promise<unknown[]> {
-      return await api.call('relay.getDeadLetters', {
+      return (await api.call('relay.list_dead_letters', {
         query: { endpointHash: filters?.endpointHash },
-      });
+      })) as unknown[];
     },
 
     async listAggregatedDeadLetters(): Promise<{ groups: AggregatedDeadLetter[] }> {
-      return await api.call('relay.getDeadLettersAggregated', {});
+      return (await api.call('relay.group_dead_letters', {})) as {
+        groups: AggregatedDeadLetter[];
+      };
     },
 
     async dismissDeadLetterGroup(source: string, reason: string): Promise<{ removed: number }> {
@@ -130,7 +132,9 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
     },
 
     async listRelayConversations(): Promise<{ conversations: RelayConversation[] }> {
-      return await api.call('relay.getConversations', {});
+      return (await api.call('relay.list_exchanges', {})) as {
+        conversations: RelayConversation[];
+      };
     },
 
     // --- Relay Convergence ---
@@ -160,11 +164,14 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
     },
 
     async getRelayTrace(messageId: string): Promise<{ traceId: string; spans: TraceSpan[] }> {
-      return await api.call('relay.getMessagesTrace', { path: { messageId } });
+      return (await api.call('relay.get_message_trace', { path: { messageId } })) as {
+        traceId: string;
+        spans: TraceSpan[];
+      };
     },
 
     async getRelayDeliveryMetrics(): Promise<DeliveryMetrics> {
-      return await api.call('relay.getTraceMetrics', {});
+      return (await api.call('relay.get_delivery_metrics', {})) as DeliveryMetrics;
     },
 
     // --- Relay Adapters ---
@@ -184,7 +191,7 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
     },
 
     async toggleRelayAdapter(id: string, enabled: boolean): Promise<{ ok: boolean }> {
-      const operation = enabled ? 'relay.enable_adapter' : 'relay.deleteAdaptersEnabled';
+      const operation = enabled ? 'relay.enable_adapter' : 'relay.turn_off_connection';
       return (await api.call(operation, { path: { id } })) as { ok: boolean };
     },
 
@@ -244,15 +251,18 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
 
     /** Fetch adapter lifecycle events by adapter instance ID. */
     async getAdapterEvents(adapterId: string, limit?: number): Promise<{ events: AdapterEvent[] }> {
-      return await api.call('relay.listAdaptersEvents', {
+      return (await api.call('relay.list_connection_events', {
         path: { id: adapterId },
         query: { limit },
-      });
+      })) as { events: AdapterEvent[] };
     },
 
     /** Get observed chats for an adapter (for chatId picker). */
     async getObservedChats(adapterId: string): Promise<ObservedChat[]> {
-      return (await api.call('relay.listAdaptersChats', { path: { id: adapterId } })).chats;
+      const seen = (await api.call('relay.list_connection_chats', { path: { id: adapterId } })) as {
+        chats: ObservedChat[];
+      };
+      return seen.chats;
     },
 
     // --- Relay Bindings ---

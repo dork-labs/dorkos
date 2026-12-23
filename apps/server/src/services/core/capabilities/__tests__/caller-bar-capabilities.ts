@@ -93,4 +93,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   // The spend limit and an app's price, behind the bar their hand routes ran (DOR-4978).
   'connectors.set_spending_limit': 'account-owner',
   'connectors.set_spending_price': 'account-owner',
+  // The owner's own view of one of their published pages, for the canvas frame (canvas-html).
+  'page.view_token': 'account-owner',
+  // The owner at the front door, in the hand route's own bars: withdrawing remote access (DOR-4978).
+  'remote-access.withdraw': 'front-door',
 };

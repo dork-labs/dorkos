@@ -44,6 +44,9 @@
  *   whole sentences ({@link PersonAtThisComputerCopy}). No origin rung of its own, and not the
  *   `this-computer` bar: it admits the owner over an encrypted connection and a container-port
  *   request with a cookie.
+ * - `front-door`: the owner-only front door (`lib/http/front-door-bar.ts`, DOR-4978): the same
+ *   refusal function the hand routes for its subject run ({@link FrontDoorSubject}), ending in
+ *   `refuseFrontDoorChange`, so every caller hears the status, code and sentence it heard there.
  */
 export type HttpCallerBar =
   | 'account-decision'
@@ -53,7 +56,8 @@ export type HttpCallerBar =
   | 'program'
   | 'this-computer'
   | 'account-owner'
-  | 'person-at-this-computer';
+  | 'person-at-this-computer'
+  | 'front-door';
 
 /** The one sentence the `this-computer` bar refuses a caller elsewhere with (`operator_only`). */
 export const THIS_COMPUTER_ONLY = 'Do this at the computer running DorkOS.';
@@ -70,14 +74,32 @@ export function runsPersonBar(bar: HttpCallerBar | undefined): boolean {
 
 /**
  * Whether a caller bar's own pass stands in for the person proof, so the mount mints none and the
- * audience check reads the pass instead: the person bars ({@link runsPersonBar}) and
- * `account-owner` and `person-at-this-computer`.
+ * audience check reads the pass instead: the person bars ({@link runsPersonBar}),
+ * `account-owner`, `person-at-this-computer` and `front-door`.
  *
  * @param bar - A capability's declared bar, if any.
  */
 export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
-  return runsPersonBar(bar) || bar === 'account-owner' || bar === 'person-at-this-computer';
+  return (
+    runsPersonBar(bar) ||
+    bar === 'account-owner' ||
+    bar === 'person-at-this-computer' ||
+    bar === 'front-door'
+  );
 }
+
+/**
+ * What a `front-door` bar guards (`HttpSurface.frontDoorSubject`): a closed list, each one the
+ * subject its hand routes refuse with, and so the one refusal function they share
+ * (`lib/http/front-door-bar.ts`). A new one is an edit here, with its route named.
+ *
+ * - `remote access`: managed remote access (`routes/remote-access.ts`): the cookie bar under
+ *   login, the trusted-caller bar, the connection bar, then `refuseFrontDoorChange`.
+ */
+export const FRONT_DOOR_SUBJECTS = ['remote access'] as const;
+
+/** One of {@link FRONT_DOOR_SUBJECTS}. */
+export type FrontDoorSubject = (typeof FRONT_DOOR_SUBJECTS)[number];
 
 /** The codes the person bar's origin and agent refusals answer with. */
 export type PersonBarCode = 'person_only' | 'operator_only';
@@ -128,6 +150,7 @@ export const ACCOUNT_OWNER_SENTENCES = [
   // The monthly spend limit and an app's price per run (`connectors.set_spending_*`, DOR-4978).
   'Only a person can change spending, in the DorkOS app.',
   'Only the owner of this DorkOS can change spending.',
+  'This page is private. Open it in your browser.',
 ] as const;
 
 /** One of {@link ACCOUNT_OWNER_SENTENCES}. */

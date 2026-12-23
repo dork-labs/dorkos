@@ -15,6 +15,8 @@
  *
  * Not guarded like the audit recording: a mark that cannot be placed ends the turn rather than
  * letting it go on unmarked, and a call that cannot be judged counts as one that reads outside text.
+ * A turn whose home cannot be looked up is marked on its chat, and on the agent it names if any;
+ * every call in it counts as one that reads outside text, and none counts as a trusted read.
  *
  * @module services/record/audit/outside-text-stream
  */
@@ -95,9 +97,22 @@ export function outsideTextMarker(
   const settled = new Set<string>();
   let agentHome: string | undefined;
   let place: CallPlace | undefined;
+  /** Whether the turn's home could not be looked up: every call then counts as reading outside. */
+  let unplaced = false;
+  /**
+   * The agent the turn names, unchecked, when its home could not be looked up: never a resolved
+   * home, so it only says whose running marks to add to, and no read under it counts as trusted.
+   */
+  let unresolvedAgentPath: string | undefined;
   const placeOf = (): CallPlace => {
     if (place) return place;
-    agentHome = homeOf(resolveAgentHome(opts?.cwd, turnAgentOf(opts)));
+    try {
+      agentHome = homeOf(resolveAgentHome(opts?.cwd, turnAgentOf(opts)));
+    } catch {
+      // The mark still lands: on the chat, and on the agent the turn names, if any.
+      unplaced = true;
+      unresolvedAgentPath = turnAgentOf(opts);
+    }
     place = {
       ...(opts?.cwd ? { cwd: opts.cwd } : {}),
       ...(agentHome ? { agentHome } : {}),
@@ -106,7 +121,9 @@ export function outsideTextMarker(
   };
   const mark = (source: ReadMarkSource): void => {
     placeOf();
-    markRunningTurnOutsider(sessionId, agentHome, source);
+    if (unplaced)
+      markRunningTurnOutsider(sessionId, unresolvedAgentPath, source, { mayTrust: false });
+    else markRunningTurnOutsider(sessionId, agentHome, source);
   };
   turnMarkers.delete(sessionId);
   turnMarkers.set(sessionId, mark);
@@ -115,7 +132,10 @@ export function outsideTextMarker(
     outsideTextSourceOf(runtime, name, input === '' ? undefined : input, opts?.cwd);
   const reads = (name: string, input: string | undefined): boolean => {
     try {
-      return toolReadsOutsideText(runtime, name, input === '' ? undefined : input, placeOf());
+      const callPlace = placeOf();
+      return (
+        unplaced || toolReadsOutsideText(runtime, name, input === '' ? undefined : input, callPlace)
+      );
     } catch {
       return true;
     }

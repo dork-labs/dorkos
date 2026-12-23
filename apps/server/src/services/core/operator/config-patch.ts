@@ -302,8 +302,8 @@ function isOperatorOnlyPath(path: string): boolean {
  *
  * ## Why paths and not values
  *
- * Config carries real secrets — `tunnel.authtoken`, `mcp.apiKey`,
- * `cloud.instanceToken` — and logs are read by people, shipped in bug reports,
+ * Config carries real secrets — `tunnel.authtoken`, `cloud.instanceToken` —
+ * and logs are read by people, shipped in bug reports,
  * and pasted into issues. So the value side is never touched. Arrays are leaves,
  * so an array's CONTENTS never reach the line either.
  *

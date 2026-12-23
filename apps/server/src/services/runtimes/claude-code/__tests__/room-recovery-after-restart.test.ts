@@ -160,6 +160,8 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
   const runner = Object.assign(productionRunner, { turns: [], interrupted: [] }, roomVoice());
   const h = createRoomHarness({
     db: database,
+    // The owner made this agent, so the room is team-only and a marked post may land (fewer asks).
+    isOwnerMadeAgent: () => true,
     agents: agentLookupFor({
       [p.home]: {
         id: 'registered-agent',
@@ -169,7 +171,6 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
       },
     }),
     runner,
-    turnLimitsEnabled: true,
     maxAutomaticTurnsTotalPerHour: 100,
     seatMover: () => mover,
   });
@@ -194,7 +195,7 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
       if (options.candidateThrows) throw new Error('fixture fault between claim and move');
       return failedSeatCandidate(seat);
     },
-    requiredLaunches: runtimeRegistry.requiredLaunches(),
+    requiredLaunches: runtimeRegistry.requiredLaunches() as never, // the same store instance
     runtimeOf: async () => 'claude-code',
     newSeatRuntime: async () => 'claude-code',
     rebind: (r, a, s) => h.store.rebindRoomSession(r, a, s),

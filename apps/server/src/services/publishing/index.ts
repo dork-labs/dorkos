@@ -31,9 +31,11 @@ import {
   publishingSetKeyCapability,
 } from './publishing-key-capabilities.js';
 import { publishingDepsOf } from './publishing-deps.js';
+import { pageViewTokenCapability } from './page-view-token-capability.js';
 
 export { createPageRecordStore } from './page-records.js';
 export { createPublishingKeyStore } from './publishing-key.js';
+export { cachedCopyFile, findOwnPageByOrigin, pageViewTokenSigner } from './page-owner-view.js';
 
 /** The page capabilities (§8.1). */
 export const pageDomain: CapabilityDomain = {
@@ -52,6 +54,7 @@ export const pageDomain: CapabilityDomain = {
     pageNewPasswordCapability,
     pageListAddCapability,
     pageUnshareCapability,
+    pageViewTokenCapability,
   ],
 };
 

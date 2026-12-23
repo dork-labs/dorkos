@@ -61,7 +61,7 @@ import { join } from 'node:path';
 import { UserConfigSchema } from '@dorkos/shared/config-schema';
 import { RUNNABLE_HARNESSES } from '@dorkos/shared/harness-schemas';
 import { logger } from '../../lib/logger.js';
-import { configManager } from '../core/config-manager.js';
+import { configReader } from '../core/config-port.js';
 
 /** What one owned workspace's adopt pass found and did. */
 export interface OwnedWorkspaceAdoptOutcome {
@@ -120,7 +120,7 @@ const NOTHING: OwnedWorkspaceAdoptOutcome = {
  * @returns True when `harness.autoAdopt` is on.
  */
 function autoAdoptPermitted(): boolean {
-  return configManager.get('harness').autoAdopt;
+  return configReader().get('harness').autoAdopt;
 }
 
 /**

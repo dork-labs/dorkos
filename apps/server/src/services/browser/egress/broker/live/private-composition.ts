@@ -6,7 +6,7 @@ import {
   type BrowserBinding,
 } from '@dorkos/browser';
 import type { Db } from '@dorkos/db';
-import type { ConfigManager } from '../../../../core/config-manager.js';
+import type { ConfigReader } from '../../../../core/config-port.js';
 import type { createServerInventory } from '../server-inventory.js';
 import type { DestinationResolver } from '../../resolution.js';
 import {
@@ -28,7 +28,7 @@ export function createPrivateLiveBrowserComposition(options: {
   scope: 'private-fixture';
   db: Db;
   person: BrowserPersonChecks;
-  config: Pick<ConfigManager, 'get' | 'onChange'>;
+  config: Pick<ConfigReader, 'get' | 'onChange'>;
   inventory: ReturnType<typeof createServerInventory>;
   engineConfiguration: unknown;
   resolver: DestinationResolver;

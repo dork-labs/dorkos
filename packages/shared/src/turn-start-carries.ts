@@ -15,13 +15,13 @@
  * @module shared/turn-start-carries
  */
 import { z } from 'zod';
-import type { TurnPermissionCeiling } from './agent-runtime.js';
+import type { TurnPermissionBound, TurnPermissionCeiling } from './agent-runtime.js';
 import { CanvasChannelDocEventsContextSchema } from './canvas-channel-schemas.js';
 
 /**
  * A room hand-off's carry, as its claim answered it: what the drafting chat's
  * turn carried, joined into the turn that reports the hand-off's ending. The
- * same fields as the server's `AsideCarry`.
+ * same type as the server's `AsideCarry`, which aliases it.
  */
 export interface ProtectedHandoffCarry {
   /** Whether a stranger's words reached the chat the draft came from. */
@@ -34,6 +34,30 @@ export interface ProtectedHandoffCarry {
   outsider?: true;
   /** Set when that chat had read words from outside the team. */
   outsideWords?: true;
+}
+
+/**
+ * Join the carries one seat turn answers to: every actual bound and flag, unioned. Outside
+ * words themselves create no permission cap. Pure, so the hand-off envelope's decoder and the
+ * computer's dispatch both use it without a runtime import (DOR-3816).
+ *
+ * @param values - The carries to join.
+ */
+export function joinSeatCarry(...values: readonly ProtectedHandoffCarry[]): ProtectedHandoffCarry {
+  const bounds = values.flatMap((v): TurnPermissionBound[] =>
+    v.permissionCeiling === undefined
+      ? []
+      : Array.isArray(v.permissionCeiling)
+        ? [...(v.permissionCeiling as readonly TurnPermissionBound[])]
+        : [v.permissionCeiling as TurnPermissionBound]
+  );
+  return {
+    externalAuthor: values.some((v) => v.externalAuthor),
+    ...(bounds.length ? { permissionCeiling: bounds } : {}),
+    ...(values.some((v) => v.outsider) ? { outsider: true as const } : {}),
+    ...(values.some((v) => v.outsideWords) ? { outsideWords: true as const } : {}),
+    ...(values.some((v) => v.teammate) ? { teammate: true as const } : {}),
+  };
 }
 
 /**
@@ -96,4 +120,34 @@ export function strictestOrigin(origins: Iterable<ChainOrigin>): ChainOrigin {
     seen = true;
   }
   return seen && !unknown ? 'team' : 'unknown';
+}
+
+// A room seat's required launch (spec `computer-side-starts-alone` §5.8, C19): the space side
+// stores it (`rooms/reseat/required-launch-store.ts`, which validates it with its own schema) and
+// the computer reads it at a turn's start and launch.
+
+/** Positively established previous-turn launch authority, without credentials. */
+export interface RecoveryAuthority {
+  runtime: 'claude-code';
+  root: string;
+  accountId: string | null;
+  inference: 'credits' | 'own-account';
+  billing: 'subscription' | 'per-token';
+}
+
+/** Immutable identity used by the common mover's publication transaction. */
+export interface RecoveryLaunchInput extends RecoveryAuthority {
+  id: string;
+  destinationSessionId: string;
+  sourceSessionId: string;
+  sourceDispatchId: string;
+  startSeq: number;
+  endSeq: number;
+  roomId: string;
+  authorId: string;
+}
+
+/** A validated launch restriction, including lifecycle state. */
+export interface RequiredRoomLaunch extends RecoveryLaunchInput {
+  state: 'pending' | 'settled' | 'refused';
 }

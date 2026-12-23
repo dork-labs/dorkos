@@ -6,14 +6,14 @@
  * @vitest-environment node
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commandReadsOutsideText } from '../shell-outside-text.js';
 import { MAX_SCRIPT_BYTES, MAX_SCRIPT_FILES } from '../shell-script-files.js';
+import { madeUpProject } from './made-up-home.js';
 
-const PROJECT = mkdtempSync(path.join(os.tmpdir(), 'made-up-script-limits-'));
+const PROJECT = madeUpProject('made-up-script-limits-');
 const PLACE = { cwd: PROJECT, agentHome: PROJECT };
 const marks = (command: string) => commandReadsOutsideText(command, PLACE);
 

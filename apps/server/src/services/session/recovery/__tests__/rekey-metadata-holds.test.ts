@@ -91,6 +91,19 @@ describe('rekeySessionMetadata on a recovery chat merging into an existing row',
 
     expect(row('sdk-c')).toMatchObject({ lastTurnHeld: true, requiredLaunchId: 'c' });
   });
+
+  it('keeps every teammate either row kept (DOR-5752)', () => {
+    // Purpose: fails if a rename drops a teammate's limit a restart's wake would read.
+    const ops = { roomId: 'room-ops', authorId: 'author-priya' };
+    const sales = { roomId: 'room-sales', authorId: 'author-kim' };
+    renameRecovery(
+      'd',
+      { lastTurnTeammates: JSON.stringify([ops]) },
+      { lastTurnTeammates: JSON.stringify([sales]) }
+    );
+
+    expect(JSON.parse(row('sdk-d')!.lastTurnTeammates!)).toEqual([sales, ops]);
+  });
 });
 
 describe('required lifecycle follows its actual canonical owner', () => {

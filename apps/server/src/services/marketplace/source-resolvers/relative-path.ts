@@ -37,19 +37,20 @@ export async function relativePathResolver(
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   opts: FetchPackageOptions
 ): Promise<FetchedPackage> {
+  // A file:// marketplace's package is read where it is, from the cached
+  // listing, so it is held here to the rule the listing is (DOR-2138). The
+  // marketplace's own folder is checked before anything is looked up in it, so
+  // a folder DorkOS may not read answers the same whatever is inside.
+  await assertLocalSourceAllowed(resolved.marketplaceRoot);
   const fullPath = path.join(resolved.marketplaceRoot, resolved.path);
   // A linked package folder must not lead out of its marketplace (DOR-2642).
   await assertPackageInTree(resolved.marketplaceRoot, fullPath);
   try {
     await access(fullPath);
   } catch {
-    throw new PackageNotFoundError(
-      `Plugin path ${resolved.path} not found in marketplace root ${resolved.marketplaceRoot}`
-    );
+    throw new PackageNotFoundError(`Plugin path ${resolved.path} not found in its marketplace`);
   }
-  // A file:// marketplace's package is read where it is, from the cached
-  // listing, so it is held here to the rule the listing is (DOR-2138), and
-  // read from the real folder that was checked.
+  // Read from the real folder that was checked.
   const real = await assertLocalSourceAllowed(fullPath);
   return { path: real, commitSha: RELATIVE_PATH_SENTINEL_SHA, fromCache: true };
 }

@@ -1,7 +1,7 @@
 /**
  * A program's identity beside its API key (spec `send-to-an-agent` §8.1,
  * DOR-5313): the level, the "words are trusted" switch and the reach its owner
- * set for it, and the one mark a key can carry that makes it no program at all.
+ * set for it.
  *
  * The key itself, with its name, lives in Better Auth's `apikey` table and is
  * written there by Better Auth. These rows have one writer, the owner's own
@@ -21,17 +21,7 @@ export const PROGRAM_REACHES = ['own', 'all'] as const;
 /** One of {@link PROGRAM_REACHES}. */
 export type ProgramReach = (typeof PROGRAM_REACHES)[number];
 
-/**
- * The marks a key can carry. `legacy-mcp`: the old `config.mcp.apiKey`, seeded
- * into the key table, which is a peer and never a program (spec §6.2).
- */
-export const CREDENTIAL_MARKS = ['legacy-mcp'] as const;
-
-/** One of {@link CREDENTIAL_MARKS}. */
-export type CredentialMark = (typeof CREDENTIAL_MARKS)[number];
-
 const reachList = sql.raw(PROGRAM_REACHES.map((reach) => `'${reach}'`).join(', '));
-const markList = sql.raw(CREDENTIAL_MARKS.map((mark) => `'${mark}'`).join(', '));
 
 /**
  * One program: a per-user API key, with what its owner set for it.
@@ -82,22 +72,4 @@ export const programCallers = sqliteTable(
       sql`${table.carriedOver} = 0 OR ${table.reach} = 'all'`
     ),
   ]
-);
-
-/**
- * A mark on one key that changes what kind of caller it is. Today one mark,
- * `legacy-mcp`: the key `seedLegacyMcpApiKey` made from the old
- * `config.mcp.apiKey`, a peer in every posture (spec §6.2).
- */
-export const credentialMarks = sqliteTable(
-  'credential_marks',
-  {
-    /** The `apikey` row's id. */
-    keyId: text('key_id')
-      .primaryKey()
-      .references(() => apikey.id, { onDelete: 'cascade' }),
-    /** See {@link CREDENTIAL_MARKS}. */
-    mark: text('mark', { enum: CREDENTIAL_MARKS }).notNull(),
-  },
-  (table) => [check('credential_marks_mark', sql`${table.mark} IN (${markList})`)]
 );

@@ -23,7 +23,7 @@ import { eventFanOut, type BroadcastAudience } from '../event-fan-out.js';
 import { ownerOnlyAudience } from '../../../lib/caller-principal.js';
 import { SERVER_VERSION } from '../../../lib/version.js';
 import { personGate } from '../person-gate/person-gate.js';
-import { configManager } from '../config-manager.js';
+import { configReader, type ConfigReader } from '../config-port.js';
 import {
   computerSigningKey,
   readRelayPin,
@@ -53,6 +53,8 @@ import type { LinkToHubResult } from './relay-link.js';
 import { currentServerRole } from '../../../lib/server-role.js';
 import { SessionRelayRequestServer } from './relay-request-server.js';
 import { rekeyWithHubOnce } from './dialer/relay-rekey.js';
+import { KitServer } from './wire-clients/kit-server.js';
+import type { KitRunner } from '../capability-kit/capability-kit.js';
 
 export type { SessionRelayWiring } from './live-deps.js';
 
@@ -82,7 +84,7 @@ function remoteAccessOn(): boolean {
  * the next dial and the next viewer report closes an open connection.
  */
 export function sessionRelayEnabled(): boolean {
-  return configManager.get('sessionRelay')?.enabled === true;
+  return configReader().get('sessionRelay')?.enabled === true;
 }
 
 /**
@@ -263,6 +265,7 @@ export function createSessionRelayDialer(
     server: new SessionRelayRequestServer(liveRelayDeps(() => wiring)),
     reads: new AgentComputerReadServer(liveReadDeps()),
     agents: agentSyncServer(),
+    kit: sessionRelayKitServer(),
     onLinkState: (state) => sessionRelayPresence().update(state),
     onDevice: (device) => {
       sessionRelayDevices().seen(device);
@@ -278,6 +281,29 @@ export function createSessionRelayDialer(
     report: () => wiring?.report ?? null,
     connect,
   });
+}
+
+/** The kit runner the wiring handed over, read per call; none runs no tool. */
+const liveKitRunner: KitRunner = {
+  runs: (toolId) => wiring?.kit?.runner.runs(toolId) ?? false,
+  call: (toolId, input, context, signal) => {
+    const runner = wiring?.kit?.runner;
+    if (!runner) throw new Error('The computer tools kit is not wired yet.');
+    return runner.call(toolId, input, context, signal);
+  },
+};
+
+let kitServer: KitServer | null = null;
+
+/** This computer's kit server for the home's `kit.call`s (W13), made on first use. */
+function sessionRelayKitServer(): KitServer {
+  kitServer ??= new KitServer(
+    liveKitRunner,
+    (name) => wiring?.kit?.toolIdOf(name),
+    // The agent's folder is this computer's own placement, never the home's (S8).
+    (agentId) => agentSyncServer().placementOf(agentId)
+  );
+  return kitServer;
 }
 
 let dialer: RelayDialer | null = null;
@@ -324,7 +350,7 @@ let stopWatching: (() => void) | null = null;
  * @param dorkHome - The data folder; the live one by default.
  */
 export function watchSessionRelaySwitch(
-  onChange: typeof configManager.onChange = (listener) => configManager.onChange(listener),
+  onChange: ConfigReader['onChange'] = (listener) => configReader().onChange(listener),
   dorkHome?: string
 ): void {
   stopWatching?.();
