@@ -136,6 +136,8 @@ describe('a page on a room canvas', () => {
       { action: 'browser_navigate', url: 'https://example.test/board' },
       { action: 'browser_navigate', url: 'http://localhost:5173/' },
       { action: 'browser_navigate', url: 'about:blank' },
+      // The owner's own published page: never copied, so other members never get it.
+      { action: 'open_canvas', content: { type: 'browser', url: '/api/pages/pg_own/view' } },
       {
         action: 'open_canvas',
         content: {

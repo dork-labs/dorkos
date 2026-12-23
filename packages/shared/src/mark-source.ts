@@ -93,9 +93,20 @@ export type ReadMarkSource =
  */
 export type CarriedHoldRead = boolean | { readonly sources: readonly ReadMarkSource[] };
 
-/** How a turn that started marked was started. */
+/**
+ * How a turn that started marked was started. `spin-off` is a `session_start` chat whose launcher's
+ * turn held a mark, named from the server's own record of the launch, never from the tool's input.
+ */
 export type MarkStartKind =
-  'stranger' | 'room-turn' | 'relayed' | 'task' | 'heartbeat' | 'handoff' | 'restart' | 'unknown';
+  | 'stranger'
+  | 'room-turn'
+  | 'relayed'
+  | 'task'
+  | 'heartbeat'
+  | 'handoff'
+  | 'spin-off'
+  | 'restart'
+  | 'unknown';
 
 /**
  * Everything the mark record writes a row for: a read, how a turn started marked, a mark carried

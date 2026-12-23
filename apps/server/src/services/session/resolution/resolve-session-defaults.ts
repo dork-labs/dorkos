@@ -94,7 +94,7 @@ import type {
 } from '@dorkos/shared/agent-runtime';
 import { resolveStopMode } from '@dorkos/shared/permission-semantics';
 import { resolveFilesAndCommands } from '@dorkos/shared/permissions';
-import { configManager } from '../../core/config-manager.js';
+import { configReader } from '../../core/config-port.js';
 import {
   agentInheritsLevel,
   readAgentExecutionDefaults,
@@ -234,7 +234,7 @@ export function resolveSessionDefaults(opts: {
   // it — the same tolerance `resolveActiveClaudeRoot` already applies to this
   // singleton, and for the same reason: the declared type
   // does not admit that a boot-wired `let` is undefined before boot.
-  const runtimes = opts.runtimes ?? configManager?.get('runtimes');
+  const runtimes = opts.runtimes ?? configReader()?.get('runtimes');
   const configured = section ? runtimes?.[section] : undefined;
   const settings: SessionSettings = { ...fromAgent };
   if (configured) {
@@ -381,7 +381,7 @@ export function resolveUnattendedDefaultStop(opts?: {
   runtimes?: UserConfig['runtimes'];
   agent?: { filesAndCommands?: PermissionStop };
 }): PermissionStop | null {
-  const runtimes = opts?.runtimes ?? configManager?.get('runtimes');
+  const runtimes = opts?.runtimes ?? configReader()?.get('runtimes');
   const declared = opts?.configSection ?? null;
   const section = isRuntimesConfigSection(declared) ? declared : undefined;
   const configured = section ? runtimes?.[section] : undefined;
@@ -515,7 +515,7 @@ export function describeExecutionDefaults(
   capabilities: Record<string, RuntimeCapabilities>,
   runtimes?: UserConfig['runtimes']
 ): ExecutionDefaults {
-  const stored = runtimes ?? configManager?.get('runtimes');
+  const stored = runtimes ?? configReader()?.get('runtimes');
   return {
     runtime: stored?.default ?? 'claude-code',
     // The global stop, reported beside the per-runtime ones so the card can show

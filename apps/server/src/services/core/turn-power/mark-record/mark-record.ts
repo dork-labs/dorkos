@@ -17,19 +17,21 @@
  */
 import type { MessageOpts, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import type { TrustedSource } from '@dorkos/shared/permissions';
-import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
 import { logger } from '../../../../lib/logger.js';
 import { turnSerialOf } from '../turn-serials.js';
 import type { MarkRecordSource, MarkStartKind } from './mark-source.js';
 import { resetBeatStartSources, takeBeatStartSources } from './beat-start-sources.js';
+import { resetSpinOffLaunches, START_WORDS, startKindOf, takeSpinOffLaunch } from './start-kind.js';
 
 /**
  * What a mark did: `gates` holds what the turn does next; `trusted` is a read from a source the
  * owner trusts (spec `fewer-asks` §7.2), which did not mark the turn; `own-room-reply` is a
  * marked turn's post into the one room whose own words were all it took (§8.2.1), let through
- * without a card. Later phases add `record-only` and `off`.
+ * without a card; `write-back-carried` is a write back to the one connection a turn and every hold
+ * it carried read, which the owner let through unasked (`should-ask.ts`), so no card stood. Later
+ * phases add `record-only` and `off`.
  */
-export type MarkEffect = 'gates' | 'trusted' | 'own-room-reply';
+export type MarkEffect = 'gates' | 'trusted' | 'own-room-reply' | 'write-back-carried';
 
 /**
  * The trusted source a `trusted` row names: its id and kind, and the place it matched by name (a
@@ -79,7 +81,7 @@ const FIELD_PATTERNS = {
   host: /^[a-z0-9.-]{1,253}(?::\d{1,5})?$/i,
   repo: /^[\w.-]{1,100}\/[\w.-]{1,100}$/,
   place: /^(?:temp|downloads|room-attachments|own-folder-in-temp)$/,
-  startKind: /^(?:stranger|room-turn|relayed|task|heartbeat|handoff|restart|unknown)$/,
+  startKind: /^(?:stranger|room-turn|relayed|task|heartbeat|handoff|spin-off|restart|unknown)$/,
   reason: /^pre-upgrade-beat-record$/,
 } as const satisfies Record<string, RegExp>;
 
@@ -148,7 +150,7 @@ export function setTurnMarkedSink(next: TurnMarkedSink | undefined): void {
  */
 const written = new Map<
   string,
-  { turnId: string | null; keys: Set<string>; ids: string[]; trusted: number }
+  { turnId: string | null; keys: Set<string>; ids: string[]; unmarking: number }
 >();
 
 /** A turn's serial → the session (first id) its rows are kept under. */
@@ -217,18 +219,6 @@ export function turnIdOf(sessionId: string): string | null {
   return serial === undefined ? null : `${sessionId}#${serial}`;
 }
 
-/** How a start reads to a person. */
-const START_WORDS: Record<MarkStartKind, string> = {
-  stranger: "started from a message DorkOS can't vouch for",
-  'room-turn': 'started from a room post that carried a mark',
-  relayed: 'started from a message another agent passed on',
-  task: 'started as a schedule that carried a mark',
-  heartbeat: 'started as a heartbeat that carried a mark',
-  handoff: 'started from work handed over with a mark',
-  unknown: 'started marked, in a way DorkOS could not name',
-  restart: 'picked up a turn that was already marked',
-};
-
 /** How a place reads to a person. */
 const PLACE_WORDS: Record<string, string> = {
   temp: 'a temp folder',
@@ -281,6 +271,15 @@ function summaryOf(fields: MarkSourceFields, effect: MarkEffect = 'gates'): stri
   if (effect === 'own-room-reply') {
     return "A turn's reply into the room whose own words were all it read was let through without asking.";
   }
+  if (effect === 'write-back-carried') {
+    const app = fields.toolkit
+      ? `a ${fields.toolkit[0]!.toUpperCase()}${fields.toolkit.slice(1)}`
+      : 'a connected';
+    return (
+      `A turn wrote back to ${app} account without asking: it and every hold it carried read ` +
+      'only that account and sources you trust, and you let agents write back to it.'
+    );
+  }
   return `A turn ${what}, so DorkOS can't vouch for what it says next.`;
 }
 
@@ -297,15 +296,16 @@ function writeRow(
 ): void {
   const turnId = turnIdOf(sessionId);
   const fields = markSourceFields(source);
-  // A trusted read and a marking one from the same place are two rows: what each did differs.
-  const key = `${recordKey(fields)}${effect === 'trusted' ? `|trusted:${trusted?.id ?? ''}` : effect === 'own-room-reply' ? '|own-room-reply' : ''}`;
+  // A row that marked nothing and a marking one from the same place are two: what each did differs.
+  const marks = effect === 'gates';
+  const key = `${recordKey(fields)}${marks ? '' : `|${effect}:${trusted?.id ?? ''}`}`;
   let kept = written.get(sessionId);
-  if (!kept || kept.turnId !== turnId) kept = { turnId, keys: new Set(), ids: [], trusted: 0 };
-  // Trusted reads have their own budget, so many of them never crowd out the row of one that marks.
-  const used = effect === 'trusted' ? kept.trusted : kept.keys.size - kept.trusted;
+  if (!kept || kept.turnId !== turnId) kept = { turnId, keys: new Set(), ids: [], unmarking: 0 };
+  // Rows that mark nothing have their own budget, so many never crowd out the row of one that marks.
+  const used = marks ? kept.keys.size - kept.unmarking : kept.unmarking;
   if (kept.keys.has(key) || used >= MAX_SOURCES_PER_TURN) return;
   kept.keys.add(key);
-  if (effect === 'trusted') kept.trusted += 1;
+  if (!marks) kept.unmarking += 1;
   remember(written, sessionId, kept);
   const serial = turnSerialOf(sessionId);
   if (serial !== undefined) remember(sessionOfSerial, String(serial), sessionId);
@@ -321,8 +321,8 @@ function writeRow(
     },
     summary: summaryOf(fields, effect),
   });
-  // Cards and refusals link to what marked the turn; a trusted read marked nothing.
-  if (id !== undefined && effect === 'gates') kept.ids.push(id);
+  // Cards and refusals link to what marked the turn; a trusted read or a write back marked nothing.
+  if (id !== undefined && marks) kept.ids.push(id);
 }
 
 /**
@@ -405,35 +405,6 @@ export function addInheritedAtStart(sessionId: string, source: MarkRecordSource)
 }
 
 /**
- * How a turn that started marked was started, read from what the seam handed it.
- *
- * @param opts - The options the turn was started with.
- */
-function startKindOf(opts: MessageOpts | undefined): MarkStartKind {
-  const ceiling = opts?.permissionCeiling;
-  const fromOutside =
-    opts?.turnStarter === 'telegram' ||
-    opts?.turnStarter === 'slack' ||
-    opts?.turnStarter === 'webhook' ||
-    opts?.turnStarter === 'outside-message';
-  if (
-    ceiling !== undefined &&
-    ceilingHoldsForOutsider(ceiling) &&
-    opts?.continuationHold !== true
-  ) {
-    return 'stranger';
-  }
-  if (fromOutside) return 'stranger';
-  if (opts?.continuationHold === true) return 'restart';
-  if (opts?.roomTurn !== undefined) return 'room-turn';
-  if (opts?.contextPlace === 'task') return 'task';
-  if (opts?.contextPlace === 'heartbeat') return 'heartbeat';
-  if (opts?.turnStarter === 'agent-message') return 'relayed';
-  // A carried mark with nothing else to say where it came from is not named a hand-off on a guess.
-  return 'unknown';
-}
-
-/**
  * Write the rows for how a turn started, once it has its id: a `start` row when it started marked,
  * and one for each source it inherited ({@link noteInheritedAtStart}); and hand every turn's start,
  * marked or not, to {@link setTurnStartedSink}'s sink. Called by the level seam
@@ -450,8 +421,11 @@ export function recordTurnStartMarks(
 ): void {
   try {
     const agent: RowAgent = { place: placeOf(opts) };
+    // Taken on every start, so a launch's note never outlives the turn it was made for.
+    const spinOff = takeSpinOffLaunch(opts?.messageId);
     if (level.outsider === true || opts?.continuationHold === true) {
-      writeRow(sessionId, agent, { kind: 'start', startKind: startKindOf(opts) }, 'gates');
+      const startKind = startKindOf(opts, spinOff);
+      writeRow(sessionId, agent, { kind: 'start', startKind }, 'gates');
     }
     const inherited = pendingAtStart.get(sessionId) ?? [];
     pendingAtStart.delete(sessionId);
@@ -518,4 +492,5 @@ export function resetMarkRecord(): void {
   sessionOfSerial.clear();
   pendingAtStart.clear();
   resetBeatStartSources();
+  resetSpinOffLaunches();
 }

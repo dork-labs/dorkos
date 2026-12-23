@@ -57,6 +57,8 @@ import { readInstalledSide, type InstalledSide } from './update-baseline.js';
 import { verifyInstall } from '../lib/integrity/verify-install.js';
 import { NpmResolutionCollector, npmResolutionChanged } from '../lib/npm-resolution.js';
 import type { OwnerConfirmedInstallContent } from '../installer/metadata.js';
+import type { AuditActor } from '@dorkos/shared/audit-schemas';
+import { PersonCardYes } from './approval-carry.js';
 import type { InstallationRecord } from '../installed-scanner.js';
 import { Slots } from '../../../lib/concurrency/slots.js';
 import {
@@ -266,12 +268,16 @@ export class UpdateFlow {
    * @param plan - A plan from {@link planInstallations}.
    * @param approved - The approved installations and what each was shown to run.
    * @param confirmed - Content identities from an explicit owner confirmation, by install path.
+   * @param approvedBy - The person who said yes on the update's own card, when
+   *   one did. Only then may an update keep its mini apps approved
+   *   (DOR-5660); otherwise they ask in Activity.
    * @returns One check per installation, each with its `applied` or `applyError`.
    */
   async applyPlan(
     plan: UpdatePlan,
     approved: ReadonlyMap<string, DisclosedEffects | null>,
-    confirmed?: ReadonlyMap<string, OwnerConfirmedInstallContent>
+    confirmed?: ReadonlyMap<string, OwnerConfirmedInstallContent>,
+    approvedBy?: AuditActor
   ): Promise<InstallationUpdatesResult> {
     const checks = plan.checks.map((c) => ({ ...c }));
     try {
@@ -282,9 +288,14 @@ export class UpdateFlow {
         if (!approved.has(path)) continue;
         try {
           const content = confirmed?.get(path);
+          const cardYes = approvedBy && new PersonCardYes(approvedBy, check.installedVersion);
           check.applied = await this.reinstall(
             record,
-            { ...request, approvedDisclosure: approved.get(path) ?? null },
+            {
+              ...request,
+              approvedDisclosure: approved.get(path) ?? null,
+              ...(cardYes && { cardYes }),
+            },
             content?.contentHash === request.approvedContentHash ? content : undefined
           );
         } catch (err) {

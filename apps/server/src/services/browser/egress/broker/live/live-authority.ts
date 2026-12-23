@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { workspaces, eq, type Db } from '@dorkos/db';
 import type { PersonGate } from '../../../../core/person-gate/person-gate.js';
-import type { ConfigManager } from '../../../../core/config-manager.js';
+import type { ConfigReader } from '../../../../core/config-port.js';
 import {
   constructOwnedBrowserEngine,
   type BrowserLifecycleEngine,
@@ -76,7 +76,7 @@ export function createLiveBrowserAuthority(options: {
   scope: 'private-fixture';
   db: Db;
   person: BrowserPersonChecks;
-  config: Pick<ConfigManager, 'get' | 'onChange'>;
+  config: Pick<ConfigReader, 'get' | 'onChange'>;
   inventory: ReturnType<typeof createServerInventory>;
   policyRevision: number;
   now: () => number;

@@ -10,6 +10,8 @@
  *
  * @module services/core/session-relay/live-deps
  */
+import type { KitRunner } from '../capability-kit/capability-kit.js';
+import type { KitToolIdOf } from './wire-clients/kit-server.js';
 import type { MeshCore } from '@dorkos/mesh';
 import type { Session } from '@dorkos/shared/types';
 import type { AuditActor } from '@dorkos/shared/audit-schemas';
@@ -72,6 +74,12 @@ export interface SessionRelayWiring {
    * facts it holds (W11). Until it is handed over no status is sent.
    */
   report?: ComputerReportSource;
+  /**
+   * The computer tools kit this computer runs (C15), for the home's
+   * `kit.call`s (W13): its runner and the kit tool each MCP name stands for.
+   * Until it is handed over a `kit.call` names no tool here.
+   */
+  kit?: { runner: KitRunner; toolIdOf: KitToolIdOf };
 }
 
 /** The name the audit log gives the owner when no trail is set up. */

@@ -16,6 +16,7 @@ import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 import type { CapabilityHandlerContext } from '../../capabilities/registry.js';
 import { jsonContent, structuredJsonContent } from '../../agent-tool-kit/agent-tool-kit.js';
 import { coreReachOf } from './core-tool-reach.js';
+import type { KitReads } from './kit-reads.js';
 
 /**
  * Resolve the agent working directory from either an `agent_id` or `cwd` argument.
@@ -95,14 +96,21 @@ async function handleGetServerInfo(args: { include_uptime?: boolean }) {
  * and how many of its chats still have background work running (DOR-2065).
  * Requires either `agent_id` (ULID) or `cwd` (working directory path) to scope the query.
  */
-function createGetSessionCountHandler(deps: AgentToolDeps) {
+function createGetSessionCountHandler(deps: AgentToolDeps, countChats?: KitReads['countChats']) {
   const countUnavailable = 'Chat count is unavailable.';
   return async function handleGetSessionCount(args: { agent_id?: string; cwd?: string }) {
     let resolvedCwd: string | undefined;
     try {
       const reach = coreReachOf(deps);
       resolvedCwd = resolveAgentCwd(deps, args);
-      const runtimes = await deps.transcriptReader.listSessions(resolvedCwd);
+      const cwd = resolvedCwd;
+      // The computer counts through the kit runner; the external server counts here.
+      const { runtimes, backgroundWork } = countChats
+        ? await countChats(cwd)
+        : {
+            runtimes: await deps.transcriptReader.listSessions(cwd),
+            backgroundWork: await reach.countBackgroundWorkIn(cwd),
+          };
       const warnings = runtimes
         .filter((row) => !row.complete)
         .map(({ runtime }) => ({ runtime, message: 'Some chats could not be counted.' }));
@@ -114,7 +122,7 @@ function createGetSessionCountHandler(deps: AgentToolDeps) {
             type: 'text' as const,
             text: JSON.stringify({
               count: runtimes.reduce((total, row) => total + row.count, 0),
-              backgroundWork: await reach.countBackgroundWorkIn(resolvedCwd),
+              backgroundWork,
               cwd: resolvedCwd,
               ...(args.agent_id && { agent_id: args.agent_id }),
               complete: !unavailable && warnings.length === 0,
@@ -233,10 +241,12 @@ interface CoreToolDefinition {
  *
  * @param deps - Shared MCP tool dependencies.
  * @param caller - Who is calling; none is the person.
+ * @param reads - The reads this call makes through the kit runner.
  */
 export function getCoreTools(
   deps: AgentToolDeps,
-  caller: CoreToolCaller = {}
+  caller: CoreToolCaller = {},
+  reads: KitReads = {}
 ): CoreToolDefinition[] {
   const define = <A>(
     name: string,
@@ -251,7 +261,7 @@ export function getCoreTools(
       'get_session_count',
       SESSION_COUNT_DESCRIPTION,
       AGENT_SCOPE_INPUT,
-      createGetSessionCountHandler(deps)
+      createGetSessionCountHandler(deps, reads.countChats)
     ),
     define(
       'get_agent',

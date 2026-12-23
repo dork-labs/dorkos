@@ -25,7 +25,7 @@ import { auditCapabilityDeps } from '../../services/record/audit/index.js';
 import { createDorkLinkLookups } from '../../services/core/links/link-lookups.js';
 import { callerViewer } from '../../services/rooms/service/room-caller-author.js';
 import { sessionExists } from '../../services/session/launch/session-exists.js';
-import { AgentCompactionService } from '../../services/session/agent-compaction/agent-compaction-service.js';
+import { kitDepsFor } from './capability-wiring/kit-wiring.js';
 import * as heartbeats from '../../services/heartbeats/index.js';
 import {
   createCapabilityAttributionObserver,
@@ -371,11 +371,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // A program's claims on work, behind the program bar (DOR-5463).
       programClaimDeps: programClaims.capabilityDeps,
       ...chatTurnCapabilityDeps(() => refs.meshCore),
-      sessionCompactionDeps: {
-        compaction: new AgentCompactionService({
-          resolveRuntime: (sessionId: string) => runtimeRegistry.resolveForSession(sessionId),
-        }),
-      },
+      ...kitDepsFor(() => refs.meshCore), // the computer tools kit, in process (§5.9)
     },
     // A beat's direct room posts and chat sends are counted (spec `heartbeats` §8).
     heartbeats.withBeatBypassCount(createCapabilityAttributionObserver(activityService))
