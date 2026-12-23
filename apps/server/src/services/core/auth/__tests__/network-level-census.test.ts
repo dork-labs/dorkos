@@ -395,7 +395,6 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
   ],
   'Inbound and signed: a provider’s webhook, never a person on the network': [
     'POST /api/connectors/webhooks/:providerInstanceId',
-    'POST /api/relay/webhooks/:adapterId',
   ],
   'Hub only: a hub has no network route': [
     'POST /api/hub/link',

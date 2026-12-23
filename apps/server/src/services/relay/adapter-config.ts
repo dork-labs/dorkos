@@ -15,6 +15,10 @@ import type { AdapterManifest } from '@dorkos/shared/relay-schemas';
 import { logger } from '../../lib/logger.js';
 import { carryForwardAdapterDefaults, warnOnOpenDmPolicy } from './safe-defaults.js';
 import { AdapterError } from './adapter-error.js';
+import {
+  rewriteOldWebhookEntries,
+  saveWebhookRewrite,
+} from './config-rewrites/webhook-config-rewrite.js';
 import { adapterPrefixesConflict, toIdList } from '@dorkos/relay';
 import {
   AdapterConfigSchema,
@@ -188,7 +192,7 @@ function toJsonObject(key: string, value: unknown): unknown {
 }
 
 /**
- * The manifest field keys a schema refused (`token`, `inbound.subject`), for
+ * The manifest field keys a schema refused (`token`, `subject`), for
  * the form to mark (DOR-4979). Only a key the manifest declares is sent: a
  * path into a list or a free-form map (a header's name, which a person typed)
  * is marked on the field that owns it, and anything else is dropped.
@@ -382,7 +386,8 @@ const AdaptersFileShellSchema = z.object({ adapters: z.array(z.unknown()) });
  * Read and parse the adapter config file.
  *
  * Handles a missing file (empty adapter list) and malformed content. Never
- * throws.
+ * throws. A webhook still saved in the old shape, with an inbound part, is
+ * rewritten and the file saved once (`config-rewrites/webhook-config-rewrite.ts`).
  *
  * **Entries are parsed one at a time.** They used to be parsed as one array, so
  * a single unreadable entry failed the whole file and returned nothing — and
@@ -421,7 +426,9 @@ export async function loadAdapterConfig(configPath: string): Promise<LoadedAdapt
 
     const adapters: AdapterConfig[] = [];
     const unparsed: unknown[] = [];
-    for (const entry of shell.data.adapters) {
+    // A webhook saved with an inbound part is rewritten to `{ subject, outbound }` (§10.6).
+    const { entries, rewrittenIds } = rewriteOldWebhookEntries(shell.data.adapters);
+    for (const entry of entries) {
       // Only webhook loading changes here; other legacy types retain their read semantics.
       const parsed =
         typeof entry === 'object' &&
@@ -453,6 +460,7 @@ export async function loadAdapterConfig(configPath: string): Promise<LoadedAdapt
     }
 
     warnOnOpenDmPolicy(adapters);
+    await saveWebhookRewrite(rewrittenIds, () => saveAdapterConfig(configPath, adapters, unparsed));
     return { adapters, unparsed };
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
@@ -646,7 +654,7 @@ export const SECRET_MASK = '***';
 /**
  * Mask password-type fields in an adapter config using the manifest definition.
  *
- * Supports dot-notation keys (e.g., `inbound.secret`) by traversing nested objects.
+ * Supports dot-notation keys (e.g., `outbound.secret`) by traversing nested objects.
  *
  * A field holding a MAP of secrets (the webhook adapter's `outbound.headers`)
  * is masked value by value, so the response keeps the shape the schema
@@ -755,7 +763,7 @@ function isMaskedValue(value: unknown): boolean {
  *
  * @internal Shared with {@link ../adapter-secrets} for password-field access.
  * @param obj - The object to read from.
- * @param parts - Dot-notation key parts (e.g. `['inbound', 'secret']`).
+ * @param parts - Dot-notation key parts (e.g. `['outbound', 'secret']`).
  */
 export function getNestedValue(obj: Record<string, unknown>, parts: string[]): unknown {
   let current: unknown = obj;
@@ -771,7 +779,7 @@ export function getNestedValue(obj: Record<string, unknown>, parts: string[]): u
  *
  * @internal Shared with {@link ../adapter-secrets} for password-field rewrites.
  * @param obj - The object to mutate.
- * @param parts - Dot-notation key parts (e.g. `['inbound', 'secret']`).
+ * @param parts - Dot-notation key parts (e.g. `['outbound', 'secret']`).
  * @param value - The value to set at the leaf.
  */
 export function setNestedValue(
@@ -881,8 +889,8 @@ export class AdapterConfigWrites {
 }
 
 /**
- * Reserve a webhook connection's inbound address before any config or
- * lifecycle change, refusing one that overlaps another webhook's address.
+ * Reserve a webhook connection's address before any config or lifecycle
+ * change, refusing one that overlaps another webhook's address.
  * Every other adapter type reserves nothing.
  *
  * @param config - The connection being added or edited.
@@ -897,16 +905,16 @@ export function reserveWebhookOwnership(
   registry: Pick<AdapterRegistry, 'reserveOwnership'>
 ): AdapterOwnershipReservation | undefined {
   if (config.type !== 'webhook') return undefined;
-  const subject = (config.config as { inbound: { subject: string } }).inbound.subject;
+  const subject = (config.config as { subject: string }).subject;
   for (const other of configs) {
     if (other.id === config.id || other.type !== 'webhook') continue;
-    const claimed = (other.config as { inbound: { subject: string } }).inbound.subject;
+    const claimed = (other.config as { subject: string }).subject;
     if (adapterPrefixesConflict(subject, claimed)) {
       throw new AdapterError(
         `Address ownership conflicts with connection '${other.id}'. Choose a different webhook address.`,
         'INVALID_CONFIG',
         config.id,
-        ['inbound.subject']
+        ['subject']
       );
     }
   }
@@ -917,7 +925,7 @@ export function reserveWebhookOwnership(
       error instanceof Error ? error.message : 'Address ownership could not be checked.',
       'INVALID_CONFIG',
       config.id,
-      ['inbound.subject']
+      ['subject']
     );
   }
 }

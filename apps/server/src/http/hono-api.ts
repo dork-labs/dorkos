@@ -105,7 +105,6 @@ import { createRuntimesRoutes } from '../routes/runtimes.js';
 import type { PushDoorDeps } from '../services/notifications/doors/push-door-capabilities.js';
 import { createRelayRoutes, type RelayRouteDeps } from '../routes/relay.js';
 import { withRelayPrechecks } from '../routes/relay-prechecks.js';
-import { relayWebhookBodyRule } from '../routes/relay-webhooks.js';
 import roomRoutes from '../routes/rooms.js';
 import { setHandleRenameActivity } from '../services/rooms/handles/rename-author-handle.js';
 import { createDirectChatRoutes } from '../routes/direct-chats.js';
@@ -334,10 +333,9 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   const app = createApiApp({
     admission: options.admission,
     // Feedback carries an opt-in screenshot, so it may be larger than the app-wide
-    // limit; document events are page envelopes, so they may be smaller. A
-    // signed Relay webhook keeps its raw bytes while its receiver is mounted.
+    // limit; document events are page envelopes, so they may be smaller.
     // A hub's link path is open before its code is checked, so it reads 4 KB.
-    bodyRules: [feedbackBodyRule, docEventBodyRule, relayWebhookBodyRule, hubLinkBodyRule].concat(
+    bodyRules: [feedbackBodyRule, docEventBodyRule, hubLinkBodyRule].concat(
       browserViewerBodyRule,
       leaseBodyRule
     ),

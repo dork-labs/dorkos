@@ -267,7 +267,7 @@ describe('persisted webhook namespace validation', () => {
         type: 'webhook',
         enabled: true,
         config: {
-          inbound: { subject, secret: 'fixture-secret-at-least16' },
+          subject,
           outbound: { url: 'https://example.com/hook', secret: 'fixture-secret-at-least16' },
           unknown: { preserve: true },
         },
@@ -332,7 +332,7 @@ describe('parseAdapterConfigForPersist fields', () => {
           type: 'webhook',
           enabled: false,
           config: {
-            inbound: { subject: 'relay.webhook.x', secret: 'secret-16-chars!!' },
+            subject: 'relay.webhook.x',
             outbound: {
               url: 'https://example.com',
               secret: 'secret-16-chars!!',

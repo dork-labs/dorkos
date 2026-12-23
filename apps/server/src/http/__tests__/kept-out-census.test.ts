@@ -32,7 +32,6 @@ const KEPT_OUT: Readonly<Record<string, string>> = {
   'GET /api/runtimes/opencode/openrouter/oauth/callback': "callback: OpenRouter's OAuth redirect.",
   'POST /api/connectors/webhooks/:providerInstanceId':
     "callback: A connected service's signed webhook.",
-  'POST /api/relay/webhooks/:adapterId': "callback: A chat connection's webhook.",
   'POST /api/desktop/sign-in':
     "sign-in-handshake: The desktop app's sign-in, which sets the cookie.",
   'POST /api/network-sign-in/start':

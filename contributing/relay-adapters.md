@@ -210,11 +210,10 @@ Adapters publish inbound messages to subjects following these conventions:
 
 ### Webhooks
 
-- **Generic Webhook**: `relay.webhook.{adapterId}` (subject is the inbound subject from config)
+- **Generic Webhook**: `relay.webhook.{name}` (the `subject` from config, which routes outbound messages to it)
 - **GitHub**: `relay.webhook.github`
-- **Stripe**: `relay.webhook.stripe`
 
-The subject prefix is configurable per adapter instance, allowing multiple webhook adapters to coexist.
+The address is configurable per adapter instance, allowing multiple webhook adapters to coexist; two webhooks may not hold nesting addresses (`adapterPrefixesConflict`). A webhook only sends: it is never an inbound sender (spec `one-wake-and-watchers` §10.6).
 
 ## Adapter Lifecycle
 
@@ -292,10 +291,7 @@ Adapter configurations are persisted in `~/.dork/relay/adapters.json`:
       "type": "webhook",
       "enabled": false,
       "config": {
-        "inbound": {
-          "subject": "relay.webhook.github",
-          "secret": "webhook-secret-min-16-chars"
-        },
+        "subject": "relay.webhook.github",
         "outbound": {
           "url": "https://myserver.com/relay-out",
           "secret": "outbound-secret-min-16",
@@ -327,11 +323,7 @@ interface TelegramAdapterConfig {
 }
 
 interface WebhookAdapterConfig {
-  inbound: {
-    subject: string; // Relay subject to publish to
-    secret: string; // HMAC-SHA256 secret (min 16 chars)
-    previousSecret?: string; // Previous secret for rotation (24h window)
-  };
+  subject: string; // Its own address under relay.webhook., which routes outbound messages to it
   outbound: {
     url: string; // URL to POST outbound messages to
     secret: string; // HMAC-SHA256 secret for signing
@@ -341,6 +333,8 @@ interface WebhookAdapterConfig {
 ```
 
 The config is loaded by `AdapterManager` and watched for changes. When modified, adapters are hot-reloaded via the registry.
+
+A webhook entry saved in the old shape, with an `inbound` part, is rewritten once on load: `inbound.subject` becomes `subject` and the rest of `inbound`, its secret included, is dropped (`services/relay/webhook-config-rewrite.ts`).
 
 ## Built-in Adapters
 
@@ -628,23 +622,16 @@ Uses `@slack/bolt` with `socketMode: true`. No public URL or ngrok required — 
 
 ### WebhookAdapter
 
-Bridges generic HTTP webhooks into the Relay subject hierarchy. Provides both inbound and outbound webhook support with HMAC-SHA256 security.
+Sends Relay messages out as HMAC-SHA256-signed HTTP posts. It takes no incoming posts: outside events come in through a connection's events instead (spec `one-wake-and-watchers` §10.6).
 
-**Inbound:**
+**Outbound:**
 
-Receives HTTP POST requests at `POST /api/relay/webhooks/:adapterId`. Verifies HMAC-SHA256 signature and replay protection, then publishes to the configured subject.
-
-**Security Pipeline:**
-
-1. Timestamp window check (±300 seconds) — prevents replays from expired tokens
-2. Nonce replay check (24h TTL) — prevents replays within the window
-3. HMAC-SHA256 verification — tries current secret, then previous secret (for rotation)
-4. Nonce registration — stores nonce with TTL
+Each message routed to the webhook's `subject` is POSTed to the configured outbound URL, signed with the outbound secret. Redirects are never followed.
 
 **Signature Format (Stripe-style):**
 
 ```
-Message = {timestamp}.{rawBody}
+Message = {timestamp}.{body}
 Signature = HMAC-SHA256(Message, secret)
 ```
 
@@ -656,18 +643,7 @@ X-Signature: {hex_encoded_signature}
 X-Nonce: {uuid}
 ```
 
-**Outbound:**
-
-Sends HTTP POST to the configured outbound URL, signed with outbound secret. Same message and signature format.
-
-**Secret Rotation:**
-
-The adapter supports dual-secret rotation for zero-downtime secret changes:
-
-1. Add the new secret to `config.inbound.previousSecret`
-2. Wait for all in-flight requests with the old secret to be processed (within the 300-second timestamp window)
-3. Update `config.inbound.secret` to the new secret
-4. Wait 24 hours for nonce TTL to expire, then remove `previousSecret`
+Each request also states the hop budget it travels on (`X-Relay-Hop-Count`, `X-Relay-Max-Hops`, `X-Relay-Call-Budget`, `X-Relay-Expires-At`).
 
 **Example Configuration:**
 
@@ -677,10 +653,7 @@ The adapter supports dual-secret rotation for zero-downtime secret changes:
   "type": "webhook",
   "enabled": true,
   "config": {
-    "inbound": {
-      "subject": "relay.webhook.github",
-      "secret": "webhook-secret-from-github-settings"
-    },
+    "subject": "relay.webhook.github",
     "outbound": {
       "url": "https://myserver.com/relay/github",
       "secret": "outbound-webhook-secret",
@@ -954,7 +927,7 @@ Manifests are static constants beside each adapter and are registered automatica
 | ---------------------- | ---------------------------------------------------------------- | ------------ | -------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `TELEGRAM_MANIFEST`    | `packages/relay/src/adapters/telegram/telegram-adapter.ts`       | `messaging`  | No             | `token`, `mode` (polling/webhook), conditional `webhookUrl` and `webhookPort`                                    |
 | `SLACK_MANIFEST`       | `packages/relay/src/adapters/slack/slack-manifest.ts`            | `messaging`  | Yes            | Bot, app and signing secrets, streaming, `typingIndicator`, reply and DM policies, allowlists; multi-step wizard |
-| `WEBHOOK_MANIFEST`     | `packages/relay/src/adapters/webhook/webhook-adapter.ts`         | `automation` | Yes            | Fields grouped into "Inbound" and "Outbound" sections                                                            |
+| `WEBHOOK_MANIFEST`     | `packages/relay/src/adapters/webhook/webhook-adapter.ts`         | `automation` | Yes            | `subject`, then the "Outbound" section                                                                           |
 | `CLAUDE_CODE_MANIFEST` | `packages/relay/src/adapters/claude-code/claude-code-adapter.ts` | `internal`   | No             | Auto-configured: `maxConcurrent` (default 3), `defaultTimeoutMs` (default 300000)                                |
 
 **Claude Code capacity is a waiting line, not a wall** (`capacity-hold.ts`, ADR `260819-034718`). A delivery that finds every `maxConcurrent` slot busy parks and starts when one frees. Bounds: `WAITING_PER_SLOT = 10` waiters per slot (30 by default), a hold ceiling of `min(defaultTimeoutMs, envelope TTL remaining)`, and a `HOLD_ANNOUNCE_AFTER_MS = 10_000` floor before the chat is told anything. The ceiling is **not** the ceiling on the blocking turn, which runs to its own envelope TTL (1 h default), so a hold can expire while the agent is still busy, and the held notice therefore promises no arrival. Only a delivery whose `replyTo` is a bridged human chat (`requiresInitiateConsent`) may be held: the publish pipeline marks these by setting `AdapterContext.onHeld`, and nothing else does. Awaited deliveries (Tasks dispatch, control messages) and detached-but-watched callers (the A2A executor at 120 s) keep the immediate `at_capacity` refusal, because holding one destroys its reply rather than delaying it.
@@ -1432,8 +1405,7 @@ runAdapterComplianceSuite({
 
 The four built-in adapters wire it as: **telegram** (echo, splitting,
 approval-input safety; `startable: false`), **slack** (echo, splitting;
-`startable: false`), **webhook** (`startable: true` + `duplicateInbound` via its
-nonce-replay guard), **test-mode** (`startable: true`, `rendersStreamEvents:
+`startable: false`), **webhook** (`startable: true`), **test-mode** (`startable: true`, `rendersStreamEvents:
 false`). Checks a headless adapter can't run — e.g. Slack's live-connection
 approval flow, or a 429 retry that requires a real platform client — are omitted
 by that adapter rather than faked; the model is designed to light those up as

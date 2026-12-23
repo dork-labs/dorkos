@@ -31,7 +31,7 @@ beforeEach(() => {
 });
 const secret = 'ownership-fixture-secret16';
 const config = (subject: string) => ({
-  inbound: { subject, secret },
+  subject,
   outbound: { url: 'https://example.com/hook', secret },
 });
 function deferred() {
@@ -138,7 +138,7 @@ describe('manager ownership before persistence', () => {
       JSON.parse(await readFile(file, 'utf8')).adapters.find(
         (entry: { id: string }) => entry.id === 'one'
       )
-    ).toMatchObject({ enabled: true, config: { inbound: { subject: 'relay.webhook.new' } } });
+    ).toMatchObject({ enabled: true, config: { subject: 'relay.webhook.new' } });
     const running = registry.get('one');
     expect(running).toBeInstanceOf(WebhookAdapter);
     expect(running?.getStatus().state).toBe('connected');

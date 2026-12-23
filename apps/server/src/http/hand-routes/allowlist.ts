@@ -360,13 +360,6 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     reason: "A connected service's signed webhook.",
     keptOut: 'callback',
   },
-  {
-    method: 'POST',
-    path: '/api/relay/webhooks/:adapterId',
-    category: 'callback',
-    reason: "A chat connection's webhook.",
-    keptOut: 'callback',
-  },
   // A linked computer re-keying with its hub, signed by its pinned key, in the wire's own
   // shape (`@dorkos/shared/wire/rekey`); open on a hub only, documented in the API.
   ...(['/api/hub/relay-challenges', '/api/hub/relay-secrets'] as const).map((path) => ({
