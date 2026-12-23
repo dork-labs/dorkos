@@ -105,6 +105,13 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.set_spending_price': 'account-owner',
   // The owner's own view of one of their published pages, for the canvas frame (canvas-html).
   'page.view_token': 'account-owner',
+  // The DorkOS account's owner writes that take no hold, in their hand routes' words (DOR-4978).
+  'cloud.cancel_link_flow': 'account-owner',
+  'cloud.check_account_link': 'account-owner',
+  'cloud.release_seat': 'account-owner',
+  'cloud.undo_filled_credits': 'account-owner',
+  'cloud.dismiss_credits_notice': 'account-owner',
+  'cloud.cancel_move': 'account-owner',
   // The owner at the front door, in the hand route's own bars: withdrawing remote access (DOR-4978).
   'remote-access.withdraw': 'front-door',
 };

@@ -16,6 +16,13 @@ export const ACCOUNT_READS: Readonly<Record<string, DorkosToolRead>> = {
   'cloud.nudge': 'local',
   'cloud.offers': 'local',
   'cloud.check_community_name': 'local',
+  'cloud.list_orgs': 'local',
+  'cloud.list_org_seats': 'local',
+  'cloud.list_org_members': 'local',
+  'cloud.get_credits': 'local',
+  'cloud.list_hosted_communities': 'local',
+  'cloud.check_move_room': 'local',
+  'cloud.get_move': 'local',
   // Its held writes (DOR-4978): the account's own answers, or the service's refusal.
   'cloud.start_link_flow': 'local',
   'cloud.assign_seat': 'local',
@@ -26,6 +33,13 @@ export const ACCOUNT_READS: Readonly<Record<string, DorkosToolRead>> = {
   'cloud.take_community_claim_link': 'local',
   'cloud.keep_community': 'local',
   'cloud.restore_community': 'local',
+  // Its owner writes that take no hold (DOR-4978): the account's own answers, or a refusal.
+  'cloud.cancel_link_flow': 'local',
+  'cloud.check_account_link': 'local',
+  'cloud.release_seat': 'local',
+  'cloud.undo_filled_credits': 'local',
+  'cloud.dismiss_credits_notice': 'local',
+  'cloud.cancel_move': 'local',
   // DorkBot's first-run welcome (DOR-4978): the #team entry this server posted.
   'onboarding.post_welcome': 'local',
 };

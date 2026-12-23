@@ -203,13 +203,17 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   // The hosted-space gate and the no-store header are folded in (`cloud-read-capabilities.ts`).
   'GET /api/cloud/communities/name-check skips ALL /api/cloud/communities/*':
     '`cloud.check_community_name` answers `spaces_disabled` while spaces are off, and `noStore`.',
-  // The hosted-space account doors fold the same gate in as their `hosted-spaces` precheck.
+  // The hosted-space account doors and reads fold the same gate in as their `hosted-spaces` precheck.
   ...Object.fromEntries(
     [
       'POST /api/cloud/communities',
       'POST /api/cloud/communities/:communityId/claim-link',
       'POST /api/cloud/communities/:communityId/keep',
       'POST /api/cloud/communities/:communityId/restorations',
+      'GET /api/cloud/communities',
+      'GET /api/cloud/communities/moves/room',
+      'GET /api/cloud/communities/moves/:moveId',
+      'POST /api/cloud/communities/moves/:moveId/cancel',
     ].map((door) => [
       `${door} skips ALL /api/cloud/communities/*`,
       'Its `hosted-spaces` precheck answers `spaces_disabled` first while spaces are off, and `noStore`.',

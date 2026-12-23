@@ -330,6 +330,11 @@ export function conformanceSampleInputs(
     'cloud.take_community_claim_link': { communityId: 'conformance-space' },
     'cloud.keep_community': { communityId: 'conformance-space', expectedHeldCommunityIds: [] },
     'cloud.restore_community': { communityId: 'conformance-space' },
+    'cloud.list_org_seats': { orgId: 'conformance-org' },
+    'cloud.list_org_members': { orgId: 'conformance-org' },
+    'cloud.get_move': { moveId: 'conformance-move' },
+    'cloud.release_seat': { seatId: 'conformance-seat' },
+    'cloud.cancel_move': { moveId: 'conformance-move' },
     // The runtime setup reads, each with its required field; the person-only door refuses
     // the anonymous call before it runs.
     'runtimes.account_usage': { runtime: 'claude-code' },

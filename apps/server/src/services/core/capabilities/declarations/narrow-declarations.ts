@@ -112,6 +112,14 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['computers.start_chat', 'handler-rules'],
   ['computers.take_control', 'handler-rules'],
   ['computers.send_input', 'handler-rules'],
+  // The DorkOS account's owner writes that take no hold (DOR-4978): their signed rows keep only
+  // the owner bar, now the declared `account-owner` bar, and no rule.
+  ['cloud.cancel_link_flow', 'handler-rules'],
+  ['cloud.check_account_link', 'handler-rules'],
+  ['cloud.release_seat', 'handler-rules'],
+  ['cloud.undo_filled_credits', 'handler-rules'],
+  ['cloud.dismiss_credits_notice', 'handler-rules'],
+  ['cloud.cancel_move', 'handler-rules'],
 ]);
 
 /**

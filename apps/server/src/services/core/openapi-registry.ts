@@ -2450,12 +2450,6 @@ const CloudLinkStatusSchema = z.object({
   }),
 });
 
-const CloudSummarySchema = z.object({
-  linked: z.boolean(),
-  accountLabel: z.string().nullable(),
-  lastHeartbeatAt: z.string().nullable(),
-});
-
 /** The owner bar's 403 on a DorkOS account write (`routes/cloud-owner-bar.ts`, DOR-2652). */
 const CLOUD_OWNER_ONLY = {
   403: problemResponse(
@@ -2491,26 +2485,6 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'delete',
-  path: '/api/cloud/link-flows/current',
-  operationId: 'cloud.cancel_link_flow',
-  tags: ['Cloud'],
-  summary: 'Stop a link flow in progress, or dismiss the note a finished relink left',
-  description:
-    'Stops polling at once between token requests. A token request already sent finishes ' +
-    'first, and a key it issues is kept. Settles in `linked` while this instance holds a key, ' +
-    'else `idle`, and answers that state.',
-  responses: {
-    200: {
-      description: 'The state the link flow settled in',
-      content: { 'application/json': { schema: CloudLinkStatusSchema } },
-    },
-    ...CLOUD_OWNER_ONLY,
-    ...HUB_LINKED_BY_CLOUD_409,
-  },
-});
-
-registry.registerPath({
-  method: 'delete',
   path: '/api/cloud/account-link',
   operationId: 'cloud.unlink_account',
   tags: ['Cloud'],
@@ -2526,26 +2500,8 @@ registry.registerPath({
   },
 });
 
-// `GET /api/cloud/status` is `cloud.link_summary`, described by the mount (DOR-4978).
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/cloud/account-link/checks',
-  operationId: 'cloud.check_account_link',
-  tags: ['Cloud'],
-  summary: 'Ask the DorkOS account now whether it still accepts this instance',
-  description:
-    'Sends one heartbeat and answers the settled summary. A key the account refuses ' +
-    '(the account was deleted, or this instance was unlinked on the web) is cleared and ' +
-    'the answer reads unlinked; an account that cannot be reached keeps the link.',
-  responses: {
-    200: {
-      description: 'Linked state, account label, and last heartbeat, after the check',
-      content: { 'application/json': { schema: CloudSummarySchema } },
-    },
-    ...CLOUD_OWNER_ONLY,
-  },
-});
+// `GET /api/cloud/status`, `DELETE /api/cloud/link-flows/current` and
+// `POST /api/cloud/account-link/checks` are capabilities the mount describes (DOR-4978).
 
 // The billing page, export and deletion writes are account doors the mount describes
 // (`services/core/cloud/cloud-account-capabilities.ts`, DOR-4978).
