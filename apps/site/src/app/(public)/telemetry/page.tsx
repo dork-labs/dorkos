@@ -58,7 +58,7 @@ export default function TelemetryPage() {
       <article className="space-y-8">
         <header className="space-y-2">
           <h1 className="text-charcoal font-mono text-3xl font-bold">Telemetry</h1>
-          <p className="text-warm-gray text-lg">Last updated: December 18, 2026</p>
+          <p className="text-warm-gray text-lg">Last updated: December 23, 2026</p>
           <p className="text-warm-gray leading-relaxed">
             DorkOS is made by {company.legalName}. From version 0.148.0, the builds we publish share
             a little anonymous data by default, after telling you first, so we can see roughly how
