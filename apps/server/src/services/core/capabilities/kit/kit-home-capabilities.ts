@@ -11,6 +11,8 @@
 import {
   KitImageResult,
   KitToolError,
+  type KitHomeExtras,
+  type KitHomeToolDefinition,
   type KitToolDefinition,
 } from '../../capability-kit/capability-kit.js';
 import {
@@ -34,16 +36,33 @@ export interface KitHomeSteps {
 }
 
 /**
+ * The home's live facts of a call, for a home-only kit tool only: never put on
+ * the plain kit context, never on the wire.
+ *
+ * @param context - The handler context the registry built.
+ */
+export function homeExtrasOf(context: CapabilityHandlerContext): KitHomeExtras {
+  return {
+    ...(context.signal ? { signal: context.signal } : {}),
+    ...(context.identity
+      ? { agent: { name: context.identity.displayName, folder: context.identity.agentPath } }
+      : {}),
+    ...(context.serverPrincipal ? { serverPrincipal: context.serverPrincipal } : {}),
+  };
+}
+
+/**
  * A home-only kit tool as a capability.
  *
  * @param tool - The kit tool.
  * @param steps - The home's check and filter.
  */
 export function kitHomeCapability(
-  tool: KitToolDefinition,
+  tool: KitToolDefinition | KitHomeToolDefinition,
   steps: KitHomeSteps = {}
 ): CapabilityDefinition {
-  const { run, assertDeps: _assertDeps, ...listing } = tool;
+  const { run: _run, assertDeps: _assertDeps, ...rest } = tool;
+  const { homeOnly: _homeOnly, ...listing } = rest as typeof rest & { homeOnly?: true };
   return {
     ...listing,
     ...steps.listing,
@@ -51,12 +70,12 @@ export function kitHomeCapability(
       steps.check?.(deps, input, context);
       let result: unknown;
       try {
-        result = await run(
-          { logger: deps.logger },
-          input,
-          kitCallContext(deps, context),
-          context.signal
-        );
+        const kitDeps = { logger: deps.logger };
+        const kitContext = kitCallContext(deps, context);
+        result =
+          'homeOnly' in tool
+            ? await tool.run(kitDeps, input, kitContext, homeExtrasOf(context))
+            : await tool.run(kitDeps, input, kitContext, context.signal);
       } catch (err) {
         throw err instanceof KitToolError ? new CapabilityToolError(err.payload) : err;
       }
@@ -76,7 +95,7 @@ export function kitHomeCapability(
  */
 export function kitHomeDomain(
   name: string,
-  tools: readonly KitToolDefinition[],
+  tools: readonly (KitToolDefinition | KitHomeToolDefinition)[],
   steps: KitHomeSteps | ((toolId: string) => KitHomeSteps) = {}
 ): CapabilityDomain {
   const stepsOf = typeof steps === 'function' ? steps : () => steps;

@@ -13,7 +13,7 @@ import {
   invokeCapabilityAsMcpResult,
 } from '../../../core/capabilities/mcp-projection.js';
 import type { CapabilityDeps, CapabilityHandlerContext } from '../../../core/capabilities/index.js';
-import { createLocalBrowserDomain } from '../capabilities.js';
+import { createLocalBrowserDomain } from '../../../core/self-description/dorkos-registry.js';
 import { BrowserHandover } from '../handover.js';
 import { SIGNING_IN_REFUSAL } from '../handoff-guards/done-signing-in.js';
 import type { OutsideTurnReason } from '../handoff-guards/outside-turn-reason.js';
@@ -250,8 +250,8 @@ describe('local browser scoped tool projection', () => {
     const { domain, service, deps, context } = setup();
     for (const item of domain.capabilities) {
       const input = inputFor(item.id);
-      expect(() => item.invoke(deps, input, context())).toThrow();
-      expect(() => item.invoke(deps, input, context('chat-two'))).toThrow();
+      await expect(item.invoke(deps, input, context())).rejects.toThrow();
+      await expect(item.invoke(deps, input, context('chat-two'))).rejects.toThrow();
     }
     expect(service.agentState).not.toHaveBeenCalled();
     expect(service.observe).not.toHaveBeenCalled();
@@ -402,7 +402,7 @@ describe('local browser scoped tool projection', () => {
       next: 'Wait.',
     });
     expect(service.handover.ask.mock.calls).toEqual([['chat-one', 'password', null, undefined]]);
-    expect(() => ask.invoke(deps, { reason: 'wall' }, context('chat-two'))).toThrow();
+    await expect(ask.invoke(deps, { reason: 'wall' }, context('chat-two'))).rejects.toThrow();
   });
   it('names the asking agent from its verified identity, never from the call', async () => {
     const { domain, deps, service } = setup();

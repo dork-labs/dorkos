@@ -14,5 +14,10 @@ export {
   type KitToolResult,
 } from './kit-tool.js';
 export { KitImageResult, KitToolError } from './kit-results.js';
+export {
+  defineKitHomeTool,
+  type KitHomeExtras,
+  type KitHomeToolDefinition,
+} from './kit-home-tool.js';
 export { createInProcessKitRunner } from './in-process-runner.js';
 export type { KitCallContext, KitCallerFacts, KitOutcome } from '@dorkos/shared/computer-kit';

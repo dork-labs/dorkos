@@ -132,7 +132,8 @@ import { createWorkGraphReadDomain } from '../../work-graph/reads/work-graph-rea
 import { agentPauseDomain } from '../../mesh/pause/pause-capabilities.js';
 import { approvalsDomain } from '../approvals/approval-withdraw-capability.js';
 import { linkDomain } from '../links/link-capabilities.js';
-import { createLocalBrowserDomain } from '../../session/local-browser/capabilities.js';
+import { createLocalBrowserKitTools } from '../../session/local-browser/capabilities.js';
+import type { LocalBrowserService } from '../../session/local-browser/service.js';
 import { directoryDomain } from '../directory/directory-capabilities.js';
 import { createDocumentsDomain } from '../../docs/doors/doc-link-capabilities.js';
 import { docReads } from '../../docs/doc-reads.js';
@@ -168,6 +169,22 @@ const instructionsDomain = kitDomain(
 export const diffDomain = kitHomeDomain('diff', diffKitTools, {
   check: chatReadCheck('DIFF_SESSION_NOT_FOUND'),
 });
+declare module '../capabilities/capability-definition.js' {
+  interface CapabilityDeps {
+    /** Present when the local browser service can accept an explicit human choice. */
+    localBrowserDeps?: LocalBrowserService;
+  }
+}
+
+/**
+ * The Agent browser's tools: home-only kit tools until W15.
+ *
+ * @param service - The Agent browser service.
+ */
+export function createLocalBrowserDomain(service: LocalBrowserService): CapabilityDomain {
+  return kitHomeDomain('local_browser', createLocalBrowserKitTools(service));
+}
+
 /** The workspace reads and the pin: home-only kit tools; the home filters the list's chats. */
 export const workspacesDomain = kitHomeDomain('workspaces', workspaceKitTools, (id) =>
   id === 'workspaces.list'

@@ -526,11 +526,6 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/session/local-browser/capabilities.ts": {
-      "space": 2,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/session/local-browser/leases/page-session.ts": {
       "space": 0,
       "frontDoor": 1,
