@@ -35,6 +35,7 @@ import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-con
 import { uiDomain } from '../../core/self-description/dorkos-registry.js';
 import { docChannelDomain } from '../doc-channel/grant-capabilities.js';
 import { canvasSeatDomain } from '../seat/session-document-capability.js';
+import { roomsSeatDomain } from '../../rooms/seat/room-canvas-state-capability.js';
 import { roomsDomain } from '../../rooms/room-capabilities.js';
 import { setRoomService } from '../../rooms/index.js';
 import {
@@ -128,7 +129,8 @@ beforeEach(() => {
       channels: { publish: () => {}, viewers: () => 0 },
     })
   );
-  registry = composeRegistry([roomsDomain, uiDomain, docChannelDomain, canvasSeatDomain], {
+  const seat = [canvasSeatDomain, roomsSeatDomain];
+  registry = composeRegistry([roomsDomain, uiDomain, docChannelDomain, ...seat], {
     logger: { debug() {}, info() {}, warn() {}, error() {} },
     roomDeps: { rooms: harness.service },
   });

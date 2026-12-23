@@ -315,10 +315,12 @@ export const browserSeatKitTools: readonly KitHomeToolDefinition[] = [
         annotations: { idempotentHint: true },
       },
     },
-    run: (_deps, input, context) =>
+    run: (_deps, input, context, home) =>
       readSessionCanvasDocument(input.documentId, {
         ...(context.sessionId !== undefined ? { sessionId: context.sessionId } : {}),
         ...(context.callerFacts.cwd !== undefined ? { cwd: context.callerFacts.cwd } : {}),
+        // The tools port's door to the inner canvas read (§5.11).
+        ...(home.subCall ? { subCall: home.subCall } : {}),
       }),
   }),
   defineKitHomeTool({
