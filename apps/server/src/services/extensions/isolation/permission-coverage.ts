@@ -218,8 +218,7 @@ export function declaredSet(manifest: ExtensionManifest): ApprovedPermissionSet 
     // Always recorded, even empty: a set without it is an approval from
     // before places were, which covers only the two its card named.
     slots,
-    ...wakeGrantsOf(manifest),
-    ...connectionEventsOf(manifest),
+    ...cardGrantsOf(manifest),
   };
   if (caps?.runtime !== 'subprocess') {
     return { runtime: 'in-process', net: [], run: [], agents: false, ...withApps };
@@ -393,6 +392,19 @@ export function wakeGrantsOf(
     ...(wakes ? { wakes: true } : {}),
     ...(watchTools.length > 0 ? { watchTools } : {}),
   };
+}
+
+/**
+ * The grants a card shows beside run access: the wake grants
+ * ({@link wakeGrantsOf}) and the connected apps' event types by service.
+ * Absent fields: none declared.
+ *
+ * @param manifest - The parsed `extension.json`.
+ */
+export function cardGrantsOf(
+  manifest: ExtensionManifest
+): Pick<ApprovedPermissionSet, 'wakes' | 'watchTools' | 'connectionEvents'> {
+  return { ...wakeGrantsOf(manifest), ...connectionEventsOf(manifest) };
 }
 
 /**

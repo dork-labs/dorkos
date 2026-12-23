@@ -17,6 +17,7 @@
  */
 import { z } from 'zod';
 import { extendZodWithOpenApiOnce } from './zod-openapi.js';
+import { GrantFields, sortedEvents } from './extension-approval/grant-fields.js';
 export { runsAnyProgram } from './extension-approval/program-risk.js';
 export * from './extension-approval/trusted-sources.js';
 
@@ -130,16 +131,6 @@ export function bridgeWriteAllowed(manifest: CapabilityManifest, method: string)
   );
 }
 
-/**
- * Waking chats (spec `one-wake-and-watchers` §7.3), wherever a card shows a
- * permission set, echoes it, or lists what is new: `wakes` (`allow.wakes`)
- * and `watchTools` (the tools marked `registersWatches`). Absent: neither.
- */
-const WakeGrantFields = {
-  wakes: z.boolean().optional(),
-  watchTools: z.array(z.string()).max(64).optional(),
-};
-
 /** Where an extension runs and what it may reach, as an approval card shows it (DOR-2686). */
 export const ExtensionApprovalPermissionsSchema = z
   .object({
@@ -162,7 +153,7 @@ export const ExtensionApprovalPermissionsSchema = z
     ),
     /** Whether it may message agents and start agent sessions (`allow.agents`). */
     agents: z.boolean(),
-    ...WakeGrantFields,
+    ...GrantFields,
     /** Whether it has screens (a client bundle), which run sealed off in their own frame. */
     hasPage: z.boolean(),
     /**
@@ -216,7 +207,7 @@ export const ExtensionApprovalAdditionsSchema = z
     apps: z.array(z.string()).optional(),
     /** Places it now declares that its last approval did not cover (DOR-4282). */
     slots: z.array(z.string()).optional(),
-    ...WakeGrantFields,
+    ...GrantFields,
   })
   .openapi('ExtensionApprovalAdditions');
 
@@ -426,7 +417,7 @@ export const ApproveExtensionRequestSchema = z
         appOpens: z.array(z.string()).max(20).optional(),
         /** The places the card said it shows in (DOR-4282). */
         slots: z.array(z.string()).max(20).optional(),
-        ...WakeGrantFields,
+        ...GrantFields,
       })
       .optional(),
     /**
@@ -508,7 +499,7 @@ export const ApprovalSetPermissionsSchema = z.object({
   appOpens: z.array(z.string()).max(20).optional(),
   /** The places it shows in (DOR-4282). */
   slots: z.array(z.string()).max(20).optional(),
-  ...WakeGrantFields,
+  ...GrantFields,
 });
 
 /** The permission set one member was shown with. */
@@ -569,6 +560,9 @@ export async function approvalSetHash(
         ...(permissions.wakes ? { wakes: true } : {}),
         ...(permissions.watchTools?.length
           ? { watchTools: [...permissions.watchTools].sort() }
+          : {}),
+        ...(permissions.connectionEvents && Object.keys(permissions.connectionEvents).length > 0
+          ? { connectionEvents: sortedEvents(permissions.connectionEvents) }
           : {}),
       });
       return `${id}:${version}:${expectedDigest}:${await sha256(canonical)}`;
