@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(extensions): PR Watcher wakes a chat when a pull request changes (DOR-5172)'
+  - 'fix(extensions): list pr-watch in the outbound census; drop two test-only exports (DOR-5172)'
 ---
 
 ### Added

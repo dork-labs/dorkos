@@ -29,13 +29,13 @@ const ALL_EVENTS: readonly WatchEvent[] = [
 const DEFAULT_EVENTS: readonly WatchEvent[] = ['merged', 'closed', 'checks_failed', 'review'];
 
 /** The most reads one watch may spend before it stops. */
-export const READ_CAP = 2000;
+const READ_CAP = 2000;
 
 /** The first poll interval, and the one any change resets to. */
 const MIN_INTERVAL_MS = 2 * 60_000;
 
 /** The slowest a quiet watch polls. */
-export const MAX_INTERVAL_MS = 30 * 60_000;
+const MAX_INTERVAL_MS = 30 * 60_000;
 
 /** How many fired event ids a watch remembers. */
 const FIRED_MEMORY = 100;

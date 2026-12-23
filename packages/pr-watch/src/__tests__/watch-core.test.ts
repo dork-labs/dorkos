@@ -2,8 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  MAX_INTERVAL_MS,
-  READ_CAP,
   WatchReadError,
   parseEvents,
   parsePrRef,
@@ -17,6 +15,9 @@ import { fakePr, fakeReader, type FakePr } from './fake-github.ts';
 const REF = { owner: 'acme', repo: 'site', number: 123 };
 const T0 = Date.parse('2026-01-05T10:00:00Z');
 const DAY = 24 * 3_600_000;
+/** Spec §11.3: the slowest pace, and the reads one watch may spend. */
+const MAX_INTERVAL_MS = 30 * 60_000;
+const READ_CAP = 2000;
 
 async function begin(fake: FakePr, events: WatchEvent[]): Promise<WatchState> {
   const started = await startWatch(fakeReader(fake), REF, events, T0 + 7 * DAY, T0);
