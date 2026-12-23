@@ -11,9 +11,13 @@
 #   key: <first 12 hex of sha256("v1\n<check>\n<test>\n<error>")>
 #   class: test|infra|cancelled
 #
-# The key is made from the printed test and error lines, so anyone can recompute
-# it from the output. Two runs of the same failure get the same key; a different
-# test or error on the same job gets a different one. Alerts store it in a marker
+# <check> in the key is the check with a trailing shard suffix ` (N/M)` removed
+# (`test / test-shard (9/10)` keys as `test / test-shard`), so one test that
+# moves between shards stays one key (baseline: secret-writes failed on shard
+# 9/10 on Dec 13 and 4/10 on Dec 16). Other than that, the key is made from the
+# printed test and error lines, so anyone can recompute it from the output. Two
+# runs of the same failure get the same key; a different test or error, or a
+# different job, gets a different one. Alerts store it in a marker
 # (`<!-- ci-failure-key v1 k=<key> -->`) so a repeat edits one issue instead of
 # opening another (later steps of DOR-5648).
 #
@@ -209,5 +213,6 @@ JS
 
 result=$("$NODE" -e "$prog")
 { IFS= read -r test; IFS= read -r error; IFS= read -r class; } <<<"$result"
-key=$(printf 'v1\n%s\n%s\n%s' "$check" "$test" "$error" | hash256 | cut -c1-12)
+key_check=$(printf '%s' "$check" | sed -E 's/ \([0-9]+\/[0-9]+\)$//')
+key=$(printf 'v1\n%s\n%s\n%s' "$key_check" "$test" "$error" | hash256 | cut -c1-12)
 printf 'test: %s\nerror: %s\nkey: %s\nclass: %s\n' "$test" "$error" "$key" "$class"

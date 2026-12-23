@@ -100,11 +100,19 @@ b=$(key_of 'browser-test / browser-shard (2/6)' "$FX/playwright-isolation-run2.l
 check 'same failure on two runs (Dec 9 10:18 and 16:00, shard 2/6): the same key' "$a" "$b"
 check '... and the key is 12 hex characters' yes "$([[ $a =~ ^[0-9a-f]{12}$ ]] && echo yes || echo no)"
 
-a=$(key_of 'test / test-shard (4/10)' "$FX/vitest-timeout-secret-writes-shard9.log")
+a=$(key_of 'test / test-shard (9/10)' "$FX/vitest-timeout-secret-writes-shard9.log")
 b=$(key_of 'test / test-shard (4/10)' "$FX/vitest-timeout-secret-writes-shard4.log")
-check 'the secret-writes timeout on Dec 13 and Dec 16, same check name: the same key' "$a" "$b"
-c=$(key_of 'test / test-shard (9/10)' "$FX/vitest-timeout-secret-writes-shard9.log")
-check '... the check is part of the key: on another shard name it is another key' yes "$([ "$a" != "$c" ] && echo yes || echo no)"
+check 'the secret-writes timeout on shard 9/10 (Dec 13) and 4/10 (Dec 16): the same key' "$a" "$b"
+
+a=$(key_of 'browser-test / browser-shard (2/6)' "$FX/playwright-isolation-run1.log")
+b=$(key_of 'browser-test / browser-shard (6/6)' "$FX/playwright-isolation-run1.log")
+check 'same test and error on browser-shard (2/6) and (6/6): the same key' "$a" "$b"
+a=$(key_of 'test / community-pg' "$FX/vitest-assertion.log")
+b=$(key_of 'test / community-packaged' "$FX/vitest-assertion.log")
+check 'same test and error on two different jobs: different keys' yes "$([ "$a" != "$b" ] && echo yes || echo no)"
+a=$(key_of 'test / test-shard' "$FX/vitest-assertion.log")
+b=$(key_of 'test / test-shard (3/10) extra' "$FX/vitest-assertion.log")
+check 'only a trailing (N/M) is dropped' yes "$([ "$a" != "$b" ] && echo yes || echo no)"
 
 a=$(key_of 'browser-test / browser-shard (6/6)' "$FX/playwright-chat-mock-shard6.log")
 b=$(key_of 'browser-test / browser-shard (6/6)' "$FX/playwright-timeout-ask-parks-shard6.log")
@@ -118,6 +126,9 @@ if command -v sha256sum >/dev/null 2>&1; then sum() { sha256sum; }; else sum() {
 run 'scripts-test / harness' "$FX/shell-suite-load-gate.log"
 want=$(printf 'v1\n%s\n%s\n%s' 'scripts-test / harness' "$(field test)" "$(field error)" | sum | cut -c1-12)
 check 'the key is sha256 of v1, check, test and error, cut to 12' "$want" "$(field key)"
+run 'test / test-shard (3/10)' "$FX/vitest-assertion.log"
+want=$(printf 'v1\n%s\n%s\n%s' 'test / test-shard' "$(field test)" "$(field error)" | sum | cut -c1-12)
+check '... with the shard suffix removed from the check' "$want" "$(field key)"
 check 'exactly four lines, in order' 'test error key class' "$(cut -d: -f1 <<<"$out" | tr '\n' ' ' | sed 's/ $//')"
 
 # --- normalisation: what changes between runs of one failure does not change the key --
