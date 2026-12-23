@@ -8,8 +8,8 @@
 import type { DorkosToolRead } from '../dorkos-tool-reads.js';
 
 /**
- * This computer's own reads (DOR-4978), each with what it returns: counts, statuses and settings
- * DorkOS wrote, so none of them marks.
+ * This computer's own reads and its agent computer's doors (DOR-4978), each with what it returns:
+ * counts, statuses and settings DorkOS wrote, or doors no agent reaches, so none of them marks.
  */
 export const COMPUTER_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The OpenRouter sign-in's error is one of DorkOS's own sentences, never OpenRouter's words.
@@ -30,4 +30,15 @@ export const COMPUTER_READS: Readonly<Record<string, DorkosToolRead>> = {
   'system.shell_check': 'local',
   'keep-awake.status': 'local',
   'git.status': 'local',
+  // The agent computer's doors (DOR-4978): only the install's owner, from the app, reaches them
+  // (the account-owner bar), and no agent does. They answer its state, its screen and receipts.
+  'computers.get_status': 'local',
+  'computers.get_frame': 'local',
+  'computers.create': 'local',
+  'computers.start': 'local',
+  'computers.stop': 'local',
+  'computers.open_sign_in_window': 'local',
+  'computers.start_chat': 'local',
+  'computers.take_control': 'local',
+  'computers.send_input': 'local',
 };

@@ -170,7 +170,8 @@ const movedTo = (entry: string): CapabilityDefinition | undefined => {
 const moved = rows.filter(([entry]) => movedTo(entry) !== undefined);
 
 describe('the network reach baseline', () => {
-  // The 8 agent computer rows (DOR-4978) await Security's signature: the digest below is unchanged.
+  // The 8 new agent computer rows and the 6 DorkOS account rows whose bar is now `account-owner`
+  // (DOR-4978) await Security's signature: the digest below is unchanged until Security signs.
   it('holds its rows: 147, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
