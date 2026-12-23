@@ -32,6 +32,7 @@ const START: RemoteStart = {
     tier: 'owner',
   },
   promptFacts: { tasksEnabled: false, relayEnabled: false, memoryBenched: false },
+  blocks: { unmarkedTurnClause: 'carries no outsider mark' },
   copy: { computerId: 'computer-1', agentId: AGENT, runId: RUN, sessionId: SESSION, phase: 'turn' },
 };
 

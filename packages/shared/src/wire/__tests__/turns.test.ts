@@ -9,18 +9,21 @@ import { AGENT_COMPUTER_MAX_BODY_BYTES } from '../../session-relay-agent-compute
 import { FULL_REQUEST, ROOM_TURN } from '../../__tests__/turn-port-samples.fixture.js';
 import { HomeToAgentComputerFrameSchema } from '../reads.js';
 import {
+  TURN_PROMPT_BLOCK_CAPS,
   TURN_START_FIELD_CAPS,
   TURN_START_MAX_BYTES,
   TurnStartRunSchema,
   encodeTurnStartFrame,
   parseTurnStartAnswer,
   turnStartBudgetBreach,
+  turnStartBudgetReason,
   type TurnStartRun,
 } from '../turns.js';
 
 const ID = '01KJXYKJYW4N8QGQ5W4GB6YT01';
 const FACTS = { tasksEnabled: true, relayEnabled: false, memoryBenched: false };
-const START = { op: 'turn.start', run: FULL_REQUEST, promptFacts: FACTS } as const;
+const BLOCKS = { unmarkedTurnClause: 'carries no outsider mark' };
+const START = { op: 'turn.start', run: FULL_REQUEST, promptFacts: FACTS, blocks: BLOCKS } as const;
 
 /** The start with some of its request's fields replaced. */
 const startWith = (run: Record<string, unknown>) => ({
@@ -77,5 +80,24 @@ describe('the byte budget (O19)', () => {
       turnStartBudgetBreach({ ...FULL_REQUEST, additionalDirectories: folders }, FACTS)
     ).toEqual({ part: 'directoryCount', cap: 32, bytes: 33 });
     expect(turnStartBudgetBreach(FULL_REQUEST, FACTS)).toBeNull();
+  });
+
+  it('refuses a prompt block over its own cap, naming the block and the cap, never cutting it', () => {
+    const blockCaps = Object.values(TURN_PROMPT_BLOCK_CAPS).reduce((sum, cap) => sum + cap, 0);
+    expect(blockCaps).toBeLessThan(TURN_START_FIELD_CAPS.promptFacts);
+    const taskAppend = 'x'.repeat(TURN_PROMPT_BLOCK_CAPS.taskAppend);
+    const breach = turnStartBudgetBreach(FULL_REQUEST, FACTS, { ...BLOCKS, taskAppend });
+    expect(breach).toEqual({ part: { block: 'taskAppend' }, cap: 8_192, bytes: 8_194 });
+    expect(turnStartBudgetReason(breach!)).toBe(
+      'The taskAppend prompt block is 8194 bytes, over its cap of 8192.'
+    );
+    const start = { ...START, blocks: { ...BLOCKS, taskAppend } };
+    expect(TurnStartRunSchema.safeParse(start).success).toBe(false);
+    expect(encodeTurnStartFrame(ID, start as TurnStartRun)).toBeNull();
+    // Just under its cap, the same block goes whole.
+    const fits = { ...BLOCKS, taskAppend: taskAppend.slice(2) };
+    expect(TurnStartRunSchema.parse({ ...START, blocks: fits }).blocks.taskAppend).toBe(
+      fits.taskAppend
+    );
   });
 });

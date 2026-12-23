@@ -3,16 +3,19 @@
  * §5.10). Step W14 brought the first: the run fact a computer reports
  * (`run.fact`, framed in `wire/records.ts`). Step W15 adds `turn.start` under
  * `turn.start.run`: the turn port's whole start request, so a computer face
- * gets exactly what a Mac's gets (N1), and the run's prompt facts. Its rules
- * copy is not inside it; `rules.put` goes first (`wire/rules.ts`).
+ * gets exactly what a Mac's gets (N1), and the run's prompt facts: the
+ * switches and the prompt text blocks the home built (`turn-prompt.ts`). Its
+ * rules copy is not inside it; `rules.put` goes first (`wire/rules.ts`).
  *
  * **The byte budget.** The encoded request fits one frame by construction:
  * every field has a cap on its encoded JSON ({@link TURN_START_FIELD_CAPS}),
  * and the caps add up to {@link TURN_START_MAX_BYTES}, leaving the rest of the
- * frame for keys and framing. The space face sizes a start with
+ * frame for keys and framing. Each prompt block has a cap of its own inside
+ * the prompt facts' cap. The space face sizes a start with
  * {@link turnStartBudgetBreach} and refuses one that passes a cap at
- * `start()`, before anything is saved, naming the cap (O19). The computer
- * holds the same budget on receipt.
+ * `start()`, before anything is saved, with {@link turnStartBudgetReason}
+ * naming the part or block and its cap (O19). The computer holds the same
+ * budget on receipt.
  *
  * @module shared/wire/turns
  */
@@ -22,6 +25,14 @@ import { jsonByteLength } from '../bounded-json.js';
 import { RelayRequestIdSchema, SESSION_RELAY_MAX_INNER_FRAME_BYTES } from '../session-relay.js';
 import { AGENT_COMPUTER_MAX_BODY_BYTES } from '../session-relay-agent-computer.js';
 import { RunFactSchema, TurnStartAnswerSchema, TurnStartRequestSchema } from '../turn-port.js';
+import {
+  TURN_PROMPT_BLOCK_CAPS,
+  TurnPromptBlocksSchema,
+  type TurnPromptBlockName,
+  type TurnPromptBlocks,
+} from './turn-prompt.js';
+
+export * from './turn-prompt.js';
 
 /**
  * A run fact as another computer may report it: any of the turn port's facts
@@ -96,7 +107,12 @@ const OWN_CAP_FIELDS = ['content', 'systemPromptAppend', 'settings', 'seedContex
 
 /** A start that passes its byte budget: which part, its cap, and its size. */
 export interface TurnStartBudgetBreach {
-  readonly part: TurnStartBudgetPart | 'directoryCount' | 'directoryPath';
+  /** The part of the start, or the prompt block, that passed its cap. */
+  readonly part:
+    | TurnStartBudgetPart
+    | 'directoryCount'
+    | 'directoryPath'
+    | { readonly block: TurnPromptBlockName };
   readonly cap: number;
   readonly bytes: number;
 }
@@ -107,11 +123,13 @@ export interface TurnStartBudgetBreach {
  * space face can size it before it builds or saves anything.
  *
  * @param run - The start request's fields, as the computer face would get them.
- * @param promptFacts - The run's prompt facts.
+ * @param promptFacts - The run's prompt switches.
+ * @param blocks - The prompt text blocks the home built for it.
  */
 export function turnStartBudgetBreach(
   run: Readonly<Record<string, unknown>>,
-  promptFacts: unknown
+  promptFacts: unknown,
+  blocks: Partial<TurnPromptBlocks> = {}
 ): TurnStartBudgetBreach | null {
   const over = (part: TurnStartBudgetBreach['part'], cap: number, bytes: number) =>
     bytes > cap ? { part, cap, bytes } : null;
@@ -136,7 +154,15 @@ export function turnStartBudgetBreach(
     sizeOf(directories)
   );
   if (all) return all;
-  const facts = over('promptFacts', TURN_START_FIELD_CAPS.promptFacts, sizeOf(promptFacts));
+  for (const block of Object.keys(TURN_PROMPT_BLOCK_CAPS) as TurnPromptBlockName[]) {
+    const breach = over({ block }, TURN_PROMPT_BLOCK_CAPS[block], sizeOf(blocks[block]));
+    if (breach) return breach;
+  }
+  const facts = over(
+    'promptFacts',
+    TURN_START_FIELD_CAPS.promptFacts,
+    sizeOf({ promptFacts, blocks })
+  );
   if (facts) return facts;
 
   const measured = new Set<string>([...OWN_CAP_FIELDS, 'additionalDirectories']);
@@ -152,6 +178,22 @@ export function turnStartBudgetBreach(
   );
 }
 
+/**
+ * Why a start was refused for its size, naming the part or prompt block and
+ * its cap (O19). The space face's refusal at `start()` carries it.
+ *
+ * @param breach - What {@link turnStartBudgetBreach} found.
+ */
+export function turnStartBudgetReason(breach: TurnStartBudgetBreach): string {
+  if (typeof breach.part === 'object') {
+    return `The ${breach.part.block} prompt block is ${breach.bytes} bytes, over its cap of ${breach.cap}.`;
+  }
+  if (breach.part === 'directoryCount') {
+    return `The start grants ${breach.bytes} extra folders, over the cap of ${breach.cap}.`;
+  }
+  return `The start's ${breach.part} is ${breach.bytes} bytes, over its cap of ${breach.cap}.`;
+}
+
 // === `turn.start` (§5.2) ===
 
 /**
@@ -164,12 +206,13 @@ export const TurnStartRunSchema = z
     op: z.literal('turn.start'),
     run: TurnStartRequestSchema,
     promptFacts: TurnPromptFactsSchema,
+    blocks: TurnPromptBlocksSchema,
   })
   .refine((start) => start.run.agentId !== undefined, {
     message: 'A turn on another computer runs as an agent',
     path: ['run', 'agentId'],
   })
-  .refine((start) => turnStartBudgetBreach(start.run, start.promptFacts) === null, {
+  .refine((start) => turnStartBudgetBreach(start.run, start.promptFacts, start.blocks) === null, {
     message: 'Too large for one turn start',
   })
   .refine((start) => jsonByteLength(start) <= AGENT_COMPUTER_MAX_BODY_BYTES, {

@@ -49,6 +49,7 @@ export function turnStartOf(runId: string): TurnStartRun {
       systemPromptAppend: 'Follow the room conventions.',
     },
     promptFacts: { tasksEnabled: true, relayEnabled: false, memoryBenched: false },
+    blocks: { unmarkedTurnClause: 'carries no outsider mark' },
   };
 }
 

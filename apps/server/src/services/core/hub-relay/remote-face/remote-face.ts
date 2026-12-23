@@ -24,7 +24,6 @@
  * @module services/core/hub-relay/remote-face/remote-face
  */
 import type { TurnStartAnswer, TurnStartRequest } from '@dorkos/shared/turn-port';
-import type { TurnPromptFacts } from '@dorkos/shared/agent-facts';
 import type { RelayError } from '@dorkos/shared/session-relay';
 import {
   encodeTurnStartFrame,
@@ -57,10 +56,14 @@ export interface RemoteFaceDeps {
   readonly rules: Pick<HomeRules, 'putRules'>;
 }
 
-/** What a remote start sends: the request, the run's prompt facts and its copy's fields. */
+/**
+ * What a remote start sends: the request, the run's prompt switches and text
+ * blocks (`prompt-blocks.ts` builds them), and its copy's fields.
+ */
 export interface RemoteStart {
   readonly request: TurnStartRequest;
-  readonly promptFacts: TurnPromptFacts;
+  readonly promptFacts: TurnStartRun['promptFacts'];
+  readonly blocks: TurnStartRun['blocks'];
   readonly copy: RulesCopyRun;
 }
 
@@ -89,6 +92,7 @@ export class RemoteComputerFace {
       op: 'turn.start',
       run: start.request,
       promptFacts: start.promptFacts,
+      blocks: start.blocks,
     };
     // Checked before anything is sent: a start that cannot be encoded never leaves.
     if (encodeTurnStartFrame('0', request) === null) return notSent('too_large');
