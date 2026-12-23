@@ -144,14 +144,20 @@ export async function writeToRoomCanvas(
   if (write.kind === 'refused' && typeof write.reason === 'string') {
     return { kind: 'refused', reason: write.reason };
   }
-  if (write.kind === 'applied' && typeof write.documentId === 'string') {
+  if (
+    write.kind === 'applied' &&
+    typeof write.documentId === 'string' &&
+    typeof write.authorId === 'string' &&
+    typeof write.rev === 'number' &&
+    typeof write.viewers === 'number'
+  ) {
     return {
       kind: 'applied',
       command: write.command as UiCommand,
-      authorId: String(write.authorId),
+      authorId: write.authorId,
       documentId: write.documentId,
-      rev: write.rev as number,
-      viewers: write.viewers as number,
+      rev: write.rev,
+      viewers: write.viewers,
     };
   }
   return { kind: 'answer', answer: write };
