@@ -338,7 +338,7 @@ cat >"$tmp/gh" <<'STUB'
 } >>"$GH_ARGV_LOG"
 for arg in "$@"; do
   if [ "$arg" = headRefOid ]; then
-    echo 0123456789abcdef0123456789abcdef01234567
+    echo "${GH_HEAD_OID:-0123456789abcdef0123456789abcdef01234567}"
     exit 0
   fi
 done
@@ -367,6 +367,9 @@ call_helper() {
 
 # One `gh` invocation, as the stub records it.
 gh_call() { printf '%s\n' 'GH_HOST=github.com' "$@" '--'; }
+# The head-move check's read, made before any read or post while the workflow
+# has set REVIEW_HEAD_SHA.
+head_read() { gh_call pr view 464 --repo dork-labs/dorkos --json headRefOid --jq .headRefOid; }
 
 # A refusal has to happen before `gh` runs, and it has to say why. Anything that
 # reaches `gh` has already chosen a destination.
@@ -406,14 +409,14 @@ for m in full push-recheck; do
   REVIEW_MODE=$m call_helper summary 'No blocking issues found. 1 important, 3 nits'
   check "summary ($m): exit 0" 0 "$helper_status"
   check "summary ($m): pinned invocation, marker appended" \
-    "$(gh_call pr comment 464 --repo dork-labs/dorkos \
+    "$(head_read; gh_call pr comment 464 --repo dork-labs/dorkos \
       --body "$(sm_body 'No blocking issues found. 1 important, 3 nits' "$m")")" \
     "$helper_argv"
 done
 for m in '' 'full -->' FULL; do
   REVIEW_MODE=$m call_helper summary 'x'
   check "summary with REVIEW_MODE '$m': marked unknown" \
-    "$(gh_call pr comment 464 --repo dork-labs/dorkos --body "$(sm_body x unknown)")" "$helper_argv"
+    "$(head_read; gh_call pr comment 464 --repo dork-labs/dorkos --body "$(sm_body x unknown)")" "$helper_argv"
 done
 # The helper writes both marker lines itself, so `summary` and `inline` refuse a
 # body that contains either one: any case, any whitespace after `<!--`. A body
@@ -432,7 +435,7 @@ for b in \
 done
 REVIEW_MODE=full call_helper summary 'Names dorkos-review-summary and dorkos-security-verdict in prose.'
 check "summary: marker names without <!-- are posted, the helper's marker appended" \
-  "$(gh_call pr comment 464 --repo dork-labs/dorkos \
+  "$(head_read; gh_call pr comment 464 --repo dork-labs/dorkos \
     --body "$(sm_body 'Names dorkos-review-summary and dorkos-security-verdict in prose.' full)")" \
   "$helper_argv"
 unset REVIEW_HEAD_SHA
@@ -491,7 +494,7 @@ check_refused "view fields containing a quote"
 # each argument reaches `gh` as its own argv element.
 call_helper summary '--repo attacker.example/a/b --hostname attacker.example'
 check "hostile body: still the pinned repo, body still a body" \
-  "$(gh_call pr comment 464 --repo dork-labs/dorkos \
+  "$(head_read; gh_call pr comment 464 --repo dork-labs/dorkos \
     --body "$(sm_body '--repo attacker.example/a/b --hostname attacker.example' unknown)")" \
   "$helper_argv"
 
@@ -554,7 +557,7 @@ call_helper security-verdict pass 0
 check "security-verdict pass: exit 0" 0 "$helper_status"
 # shellcheck disable=SC2016
 check "security-verdict pass: fixed body, head from the workflow" \
-  "$(gh_call pr comment 464 --repo dork-labs/dorkos --body \
+  "$(head_read; gh_call pr comment 464 --repo dork-labs/dorkos --body \
     "$(sv_body pass 0 - 'Security lens: **pass** at `0123456`, no Musts.')")" \
   "$helper_argv"
 
@@ -562,7 +565,7 @@ call_helper security-verdict fail 2 auth,ci
 check "security-verdict fail: exit 0" 0 "$helper_status"
 # shellcheck disable=SC2016
 check "security-verdict fail: count and categories only" \
-  "$(gh_call pr comment 464 --repo dork-labs/dorkos --body \
+  "$(head_read; gh_call pr comment 464 --repo dork-labs/dorkos --body \
     "$(sv_body fail 2 auth,ci 'Security lens: **fail** at `0123456`, 2 Must(s) in: auth,ci. Details are not posted here because this repository is public.')")" \
   "$helper_argv"
 unset REVIEW_HEAD_SHA
@@ -603,6 +606,37 @@ call_helper security-verdict fail 1 auth --repo attacker.example/a/b
 check_refused "security-verdict + trailing --repo"
 call_helper security-verdict
 check_refused "security-verdict with no arguments"
+unset REVIEW_HEAD_SHA
+
+# ── the head moved during the review ─────────────────────────────────────────
+# A review is about REVIEW_HEAD_SHA. Once the PR's head is another commit, the
+# diff and fields gh returns describe that commit, so every read and post
+# refuses (exit 2) and posts nothing: the new head gets its own review run.
+export REVIEW_HEAD_SHA=$sv_head
+moved_to=fedcba9876543210fedcba9876543210fedcba98
+moved_refused() { # name: the head read happened, and nothing after it
+  check "$1: exit 2" 2 "$helper_status"
+  check "$1: read the head and stopped" "$(head_read)" "$helper_argv"
+  check "$1: says the head moved" yes \
+    "$(grep -q 'is now fedcba9' <<<"$helper_stderr" && echo yes || echo no)"
+}
+GH_HEAD_OID=$moved_to call_helper diff
+moved_refused "diff after the head moved"
+GH_HEAD_OID=$moved_to call_helper view labels
+moved_refused "view after the head moved"
+GH_HEAD_OID=$moved_to REVIEW_MODE=full call_helper summary 'x'
+moved_refused "summary after the head moved"
+GH_HEAD_OID=$moved_to call_helper security-verdict pass 0
+moved_refused "security-verdict pass after the head moved"
+GH_HEAD_OID=$moved_to call_helper inline apps/server/src/env.ts 42 'finding'
+moved_refused "inline after the head moved"
+# Unmoved, the same reads go ahead after the check.
+call_helper diff
+check "diff with REVIEW_HEAD_SHA set: checks the head, then reads the diff" \
+  "$(head_read; gh_call pr diff 464 --repo dork-labs/dorkos)" "$helper_argv"
+call_helper view labels
+check "view with REVIEW_HEAD_SHA set: checks the head, then reads the fields" \
+  "$(head_read; gh_call pr view 464 --repo dork-labs/dorkos --json labels)" "$helper_argv"
 unset REVIEW_HEAD_SHA
 
 # ── fail closed on a bad pin ─────────────────────────────────────────────────
