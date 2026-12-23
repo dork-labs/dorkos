@@ -7,14 +7,14 @@
  * compares {@link CONFIG_DISCLOSURE} against the leaves of the live
  * {@link UserConfigSchema} in **both** directions, so adding, renaming, or
  * removing a config field fails until someone classifies it. A denylist would
- * pass silently in exactly that case, which is how `mcp.apiKey` once reached this
- * surface.
+ * pass silently in exactly that case, which is how a shared MCP key (since
+ * removed) once reached this surface.
  *
  * Membership alone is not enough, so there is a third direction: every `expose`
  * verdict must also **resolve to a scalar**, an array of scalars, or an
  * explicitly allowlisted open record. Without that, a verdict on a subtree
  * (`ui.sidebar.groups`, an array of nine-property objects) silently covers whatever
- * anyone adds inside it, which is the `mcp.apiKey` failure mode one level down.
+ * anyone adds inside it, which is that same failure mode one level down.
  *
  * @vitest-environment node
  */
@@ -90,7 +90,6 @@ describe('CONFIG_DISCLOSURE drift guard', () => {
       'harness.approvedFolderConfigParts',
       // Not a secret: the commit each repo was last compared against (DOR-3298).
       'harness.repoBaselines',
-      'mcp.apiKey',
       // The file whose certificates every connection of the desktop app trusts (DOR-3361).
       'network.extraCaCertsPath',
       // Not a secret: the rules behind each folder allow list yes, which no agent needs (DOR-3039).
@@ -150,7 +149,7 @@ describe('CONFIG_DISCLOSURE drift guard', () => {
     // Direction C, and the reason this file exists a second time: membership in
     // the table says a path was classified, not that the verdict covers a value
     // anybody read. A verdict on a subtree covers every field added inside it
-    // forever, which is `mcp.apiKey` one level down. Exposing a shape whose
+    // forever, which is the denylist leak one level down. Exposing a shape whose
     // contents the schema does not fully name has to be argued, so it fails here.
     const shapes = schemaLeafShapes();
     const offenders = pathsWithVerdict('expose')

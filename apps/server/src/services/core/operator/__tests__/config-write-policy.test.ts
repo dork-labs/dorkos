@@ -143,7 +143,6 @@ describe('CONFIG_WRITE_POLICY drift guard', () => {
       'keepAwake.whileAgentsWork',
       // Turning it down hides security fixes from the person (DOR-3069).
       'marketplace.updateNotices',
-      'mcp.apiKey',
       'mcp.enabled',
       'mcp.rateLimit.enabled',
       'mcp.rateLimit.maxPerWindow',
@@ -368,7 +367,6 @@ describe('CONFIG_WRITE_POLICY drift guard', () => {
     const secretsAndReferences = [
       'tunnel.authtoken',
       'tunnel.auth',
-      'mcp.apiKey',
       'cloud.instanceToken',
       'cloud.linkedAccountLabel',
       'cloud.previousLinkProof',

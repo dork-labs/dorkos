@@ -157,19 +157,6 @@ const asUnknownAgent: MiddlewareHandler<ApiEnv> = async (c, next) => {
   await next();
 };
 
-/** A peer: the seeded legacy MCP key the gate verified. */
-const asPeer: MiddlewareHandler<ApiEnv> = async (c, next) => {
-  c.set('user', {
-    userId: 'acct_owner',
-    credential: 'api-key',
-    credentialId: 'legacy-1',
-    legacyMcpKey: true,
-    sessionId: 's',
-    route: 'local',
-  } as never);
-  await next();
-};
-
 /** A linked computer with one agent placed on it. */
 function seed() {
   const own = store.ensureOwn({ name: 'Home', installHostHash: null });
@@ -277,7 +264,6 @@ describe('callers the server names as no person', () => {
     ['an agent token that does not resolve', asUnknownAgent, {}, 'none'],
     // A retry of a held call: the approval binds to the call, not to who carries it.
     ['an approval token', undefined, { [APPROVAL_TOKEN_HEADER]: 'made-up-approval' }, 'none'],
-    ['a peer credential', asPeer, {}, 'peer'],
   ] as const;
 
   it.each(CALLERS)('reads %s the shared fields only', async (_label, before, headers, kind) => {

@@ -244,7 +244,11 @@ describe('the feedback_draft capability', () => {
       enabled: true,
       authtoken: 'ngrok-secret-token-value',
     });
-    configManager.set('mcp', { ...configManager.get('mcp'), apiKey: 'sk-live-0123456789' });
+    // A key an old file still holds, which the schema no longer names.
+    configManager.set('mcp', {
+      ...configManager.get('mcp'),
+      apiKey: 'sk-live-0123456789',
+    } as never);
     configManager.set('server', {
       ...configManager.get('server'),
       boundary: '/Users/dorian/private-clients',

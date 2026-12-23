@@ -40,7 +40,7 @@ import { retryDelayMs } from './worker.js';
 import { workNotStartedNotice } from './work-not-started.js';
 import { restartNotice } from './restart-notices.js';
 import { cutAtRunEnd, cutWordsAtRow } from './composer-words.js';
-import { RUN_ENDS } from '../run-turn-stream.js';
+import { noteAgentChatCapWait, RUN_ENDS } from '../run-turn-stream.js';
 import { continueRunInChat, followRunToChat, type ContinuedRun } from './move-waiting-run.js';
 import { RUNS } from '../../../config/constants.js';
 
@@ -90,8 +90,12 @@ export class StartTurns implements HandedStarts {
     if (to === 'started' || to === 'superseded' || to === 'cancelled') {
       this.effects.endStartOf(run.id, 'done', { runStatus: to });
     }
-    // Nothing reads a run's kept words or seed context once it has ended (§3.7).
-    if (RUN_ENDS.has(to)) cutAtRunEnd(this.effects, run.id);
+    // Nothing reads a run's kept words or seed context once it has ended (§3.7), and its
+    // agent-chat wait note goes with it, however it ended: a cancel that no stream saw too.
+    if (RUN_ENDS.has(to)) {
+      cutAtRunEnd(this.effects, run.id);
+      noteAgentChatCapWait(run.id, false);
+    }
     // A mini app's start was answered and will never run: its owner hears
     // once, in the same write, with the app's name and why (§3.1).
     if (to === 'cancelled' && run.origin?.kind === 'extension-start') {

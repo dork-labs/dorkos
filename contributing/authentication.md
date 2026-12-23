@@ -13,9 +13,8 @@ DorkOS has one identity core — [Better Auth](https://better-auth.com) — embe
 | Who the owner is                           | `apps/server/src/services/core/auth/accounts.ts`                                                                                                        |
 | Which author id the owner IS               | `apps/server/src/routes/room-caller.ts`                                                                                                                 |
 | Exposure guard (tunnel / bind)             | `apps/server/src/services/core/auth/exposure-guard.ts`                                                                                                  |
-| Legacy MCP key seeding                     | `apps/server/src/services/core/auth/seed-legacy-mcp-key.ts`                                                                                             |
 | One-time reset token (DOR-1707)            | `apps/server/src/services/core/auth/reset-token.ts`                                                                                                     |
-| MCP auth middleware (4-tier)               | `apps/server/src/middleware/mcp-auth.ts`                                                                                                                |
+| MCP auth middleware (3-tier)               | `apps/server/src/middleware/mcp-auth.ts`                                                                                                                |
 | Trusted-origin resolver (CSRF)             | `apps/server/src/lib/trusted-origins.ts`                                                                                                                |
 | Auth SQLite schema                         | `packages/db/src/schema/auth.ts`                                                                                                                        |
 | `auth.enabled` + `cloud.*` config          | `packages/shared/src/config-schema.ts`                                                                                                                  |
@@ -27,18 +26,18 @@ DorkOS has one identity core — [Better Auth](https://better-auth.com) — embe
 
 ## When to Use What
 
-| You need to…                                         | Use                                                                         |
-| ---------------------------------------------------- | --------------------------------------------------------------------------- |
-| Gate a new `/api/*` route behind login               | Nothing — the app-wide `sessionGate` already covers `/api/*`                |
-| Read the authenticated user in a handler             | `c.var.user` (`{ userId }`), set by the gate on success                     |
-| Verify a credential outside the gate                 | `verifyRequestAuth(request)` (cookie → Bearer API key, one path)            |
-| Decide whether an instance may be exposed            | `canExpose()` / `isExposureAllowed(state)`                                  |
-| Check whether an owner account exists                | `hasAnyUser()`                                                              |
-| Read who the owner is (id + name)                    | `readOwnerAccount()`                                                        |
-| Ask whether an AUTHOR is the owner                   | The injected `isOwnerAuthor(authorId)` — never `kind`                       |
-| Accept a machine credential on `/mcp`                | `honoMcpAuth` (env override → user key → legacy → local token; fail-closed) |
-| Create the owner from a machine (no server, no SMTP) | `dorkos auth enable`                                                        |
-| Reset a lost owner password                          | `dorkos auth reset-password`                                                |
+| You need to…                                         | Use                                                                |
+| ---------------------------------------------------- | ------------------------------------------------------------------ |
+| Gate a new `/api/*` route behind login               | Nothing — the app-wide `sessionGate` already covers `/api/*`       |
+| Read the authenticated user in a handler             | `c.var.user` (`{ userId }`), set by the gate on success            |
+| Verify a credential outside the gate                 | `verifyRequestAuth(request)` (cookie → Bearer API key, one path)   |
+| Decide whether an instance may be exposed            | `canExpose()` / `isExposureAllowed(state)`                         |
+| Check whether an owner account exists                | `hasAnyUser()`                                                     |
+| Read who the owner is (id + name)                    | `readOwnerAccount()`                                               |
+| Ask whether an AUTHOR is the owner                   | The injected `isOwnerAuthor(authorId)` — never `kind`              |
+| Accept a machine credential on `/mcp`                | `honoMcpAuth` (env override → user key → local token; fail-closed) |
+| Create the owner from a machine (no server, no SMTP) | `dorkos auth enable`                                               |
+| Reset a lost owner password                          | `dorkos auth reset-password`                                       |
 
 ## Core Patterns
 
@@ -133,14 +132,13 @@ So "the API is behind a `Host` guard" is true only of a login-off, non-container
 
 Do not confuse it with a locality check. `Host` says which name the caller asked for; only the raw TCP peer address says where the caller is. The runtime-provisioning routes need both and use `isLocalRequest` (`lib/trusted-origins.ts`) — **ADR `260726-232222`**, which also records why trusting a forwarded header for either question is a trap.
 
-### MCP: 4-tier resolution + legacy seeding
+### MCP: 3-tier resolution
 
 `honoMcpAuth(surface)` (`middleware/mcp-auth.ts`, over the framework-free `decideMcpAuth`) guards both `/mcp` and `/a2a`. It keeps the JSON-RPC 401 shape those clients expect and resolves credentials in priority order, allowing on the first match:
 
 1. `env.MCP_API_KEY` — static override for headless deployments (exact match, constant-time, un-revocable from the UI).
 2. A per-user Better Auth API key (or session cookie) via `verifyRequestAuth`.
-3. Legacy compat: a not-yet-seeded `config.mcp.apiKey`, accepted until seeding retires it.
-4. The per-instance local MCP token (`getMcpLocalToken()`), **only where the request policy permits it** (an open request on this computer, or a local agent-computer request) — the replacement for the deleted zero-config pass-through (`specs/mcp-local-auth-posture`). It yields to per-user keys once login is on, per ADR-0320.
+3. The per-instance local MCP token (`getMcpLocalToken()`), **only where the request policy permits it** (an open request on this computer, or a local agent-computer request) — the replacement for the deleted zero-config pass-through (`specs/mcp-local-auth-posture`). It yields to per-user keys once login is on, per ADR-0320.
 
 **The request policy decides the tokenless path.** `decideMcpAuth` first refuses callers whose `gateAccessFor` answer is `refused`. Its credential acceptors then run in the priority order above.
 
@@ -150,7 +148,7 @@ Do not confuse it with a locality check. `Host` says which name the caller asked
 
 The earlier app-wide session gate covers `/mcp`. Where that gate requires a person credential, a session cookie or per-user API key must pass it before the MCP acceptors run; the static override alone cannot satisfy that earlier gate. A2A is authorized by its own MCP-auth path. On the network route, `verifyRequestAuth` ignores session cookies for these tool surfaces and requires a bearer key. See `apps/server/src/middleware/mcp-auth.ts`; do not infer any of these rules solely from `auth.enabled`.
 
-The old global `dork_mcp_*` key is folded into a per-user key by `seedLegacyMcpApiKey(db)`, run on the owner-creation seam and at startup. It inserts the exact key value as an owner-owned Better Auth key (via the plugin's `defaultKeyHasher`) and clears `config.mcp.apiKey` in the same operation — idempotent, so existing MCP clients keep working without a restart. The removed `POST /api/config/mcp/generate-key` and `DELETE /api/config/mcp/api-key` endpoints are replaced by the Better Auth `/api/auth/*` API-key endpoints (client UI in `features/auth`). `GET /api/config` reports the MCP `authSource` as `'env' | 'user-keys' | 'local-token' | 'none'` — `'local-token'` being the normal login-off answer, and `'none'` only the degenerate case where no token could be generated. `authConfigured` is `authSource !== 'none'`, so a default install reports the surface as gated, because it is.
+The old global `dork_mcp_*` key from before sign-in is gone (DOR-5614): nothing accepts it, the `0.161.0` config migration deletes `config.mcp.apiKey`, and database migration `dor5614_drop_legacy_mcp_key` deletes the key row it was once seeded as. An outside tool that used it needs a personal key from Settings. The removed `POST /api/config/mcp/generate-key` and `DELETE /api/config/mcp/api-key` endpoints are replaced by the Better Auth `/api/auth/*` API-key endpoints (client UI in `features/auth`). `GET /api/config` reports the MCP `authSource` as `'env' | 'user-keys' | 'local-token' | 'none'` — `'local-token'` being the normal login-off answer, and `'none'` only the degenerate case where no token could be generated. `authConfigured` is `authSource !== 'none'`, so a default install reports the surface as gated, because it is.
 
 ### Cookies, CSRF, and the tunnel hop
 
@@ -171,8 +169,6 @@ The client auth slice (`features/auth`) exposes Better Auth only through hooks (
 | `cloud.previousLinkProof`  | string \| null | `null`  | Relink proof of the last dropped key (**sensitive**)          |
 
 The old `0.45.0` auth, tunnel-passcode and Cloud config migrations have been retired. Current releases require an upgrade through 0.115 before opening older settings; see [Minimum upgrade version](configuration.md#minimum-upgrade-version). Fresh installs use the schema defaults.
-
-`mcp.apiKey` remains in the schema (and in `SENSITIVE_CONFIG_KEYS`) for the seeding compat window; removing it is deferred to a later config-schema cleanup once seeding has shipped in a release.
 
 ## CLI recovery
 

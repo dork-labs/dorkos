@@ -14,6 +14,8 @@ amends: [260812-134510, 261009-171114]
 
 Accepted (2026-11-25). The operator agreed to this rule in principle on 2026-11-24. The turn port's owner confirmed on 2026-11-25 that the shape fits the port's admission step as built, with five notes for the build (see "Notes from the turn port's owner" below). Nothing here is built yet: the work is DOR-5192.
 
+**Amended by** [261223-012246](261223-012246-capacity-limits-wait-name-their-setting-and-guard-only-real-resources.md) (accepted 2026-12-23, DOR-5754): the separate `MAX_SESSIONS` ceiling on session records, which this record kept, is retired. Records are bookkeeping and never refuse a chat.
+
 Proposed by the architect (2026-11-24), from the review of the problems of 2026-11-23 (`research/20261124_architecture-direction-review.md` and Linear DOR-5192).
 
 **Amends** (each stays Accepted; the named clause is retired when the budget is built, and until then the code still does what the clause says):

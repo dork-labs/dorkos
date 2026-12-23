@@ -48,7 +48,11 @@ import {
   writeCanvasDiffReview,
   type CanvasDiffReviewDeps,
 } from '../services/rooms/canvas/canvas-diff-review.js';
-import { findRoomCanvasMedia } from '../services/rooms/canvas/room-canvas-media.js';
+import {
+  findRoomCanvasMedia,
+  roomPageHeaders,
+} from '../services/rooms/canvas/room-canvas-media.js';
+import { resolveAuthTrustedOrigins } from '../lib/trusted-origins.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody } from '@dorkos/http-kit';
 import { resolveDorkHome } from '../lib/dork-home.js';
@@ -163,7 +167,8 @@ router.get('/', (c) =>
  * is checked against that shape before the disk is touched, so it is never a
  * path. Served the way `GET /api/files/raw` serves media: `nosniff`, a
  * script-neutering sandbox on SVG, inline only where this computer serves that
- * type inline, and a single byte range so sound and video can seek.
+ * type inline, and a single byte range so sound and video can seek. An HTML
+ * page is served inline in an opaque-origin sandbox (`roomPageHeaders`).
  */
 router.get('/media/:file', (c) =>
   roomRoute(c, 'GET /:id/canvas/media/:file', async (caller) => {
@@ -194,10 +199,11 @@ router.get('/media/:file', (c) =>
         detail: 'That byte range is outside the file.',
       });
     }
+    const page = media.contentType.startsWith('text/html');
     const headers: Record<string, string> = {
       'Content-Type': media.contentType,
       'X-Content-Type-Options': 'nosniff',
-      'Content-Disposition': servesInlineHere(media.contentType) ? 'inline' : 'attachment',
+      'Content-Disposition': page || servesInlineHere(media.contentType) ? 'inline' : 'attachment',
       // Named by its content, so a name never changes what it holds.
       'Cache-Control': 'private, max-age=31536000, immutable',
       'Accept-Ranges': 'bytes',
@@ -205,6 +211,7 @@ router.get('/media/:file', (c) =>
     if (media.contentType === 'image/svg+xml') {
       headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
     }
+    if (page) Object.assign(headers, roomPageHeaders(resolveAuthTrustedOrigins()));
     const status = range.kind === 'range' ? 206 : 200;
     if (range.kind === 'range') {
       headers['Content-Range'] = `bytes ${range.start}-${range.end}/${size}`;

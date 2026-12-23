@@ -135,6 +135,7 @@ Every environment variable read by the DorkOS server and the dorkos command. A n
 - `DORKOS_REPLAY_RECORDING`: Test mode only: recorded demo file to play back, relative to the data folder.
 - `DORKOS_SEARCH_NO_EXTERNAL_HISTORY`: Makes message search cover only this server's data folder, not other programs' chat history.
 - `DORKOS_SERVER_ROLE`: What this server is: a person's own computer, a DorkOS in the cloud, or an agent computer.
+- `DORKOS_SESSION_ID`: Set by DorkOS in an agent's shell: the chat its turn runs in. Settings changes made there are the agent's.
 - `DORKOS_SKIP_INSTANCE_LOCK`: Lets a second server use the same data folder by skipping the lock that stops it.
 - `DORKOS_STARTUP_RETRY_OF`: Set by DorkOS when it restarts a start that hung. Removed once read.
 - `DORKOS_SYSTEM_LOCALE`: The computer's locale, passed in by the desktop app, read after the usual locale variables.

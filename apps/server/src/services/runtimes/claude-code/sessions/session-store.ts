@@ -56,8 +56,8 @@ import { endTurnTasks } from '../sdk/turn-work-stop.js';
 
 import {
   forgetSessionRecord,
+  processCapacity,
   reclaimSessionRecord,
-  sessionRecordCapacity,
   type SessionRecordPolicy,
 } from './records/capacity.js';
 import { isRunningTurnAlive, isTurnPastLimit } from './records/running-turn.js';
@@ -137,11 +137,11 @@ export class SessionStore {
 
   constructor(private readonly recordPolicy: SessionRecordPolicy = {}) {}
 
-  /** Capacity for a new chat, counting idle records as reclaimable. */
+  /** The warm-process limit and the records beside it. Records never refuse a chat. */
   getCapacity() {
     return {
       runtime: 'claude-code',
-      ...sessionRecordCapacity(this.sessions, this.sdkSessionIndex, this.recordPolicy),
+      ...processCapacity(this.sessions, this.sdkSessionIndex, this.recordPolicy),
     };
   }
 

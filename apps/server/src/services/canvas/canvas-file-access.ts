@@ -33,6 +33,7 @@ import {
 } from '../core/protected-paths/protected-file-guard.js';
 import { contentFor } from './canvas-service.js';
 import { canvasSourcePath } from './document-key.js';
+import { EMBED_REFUSED_MESSAGE, pageRefusesEmbedding } from './embed-check.js';
 
 /**
  * A media document's `src` when it names a local file, or `null` for a web
@@ -162,7 +163,7 @@ async function realFolder(folder: string): Promise<string | null> {
  * @param command - The validated `control_ui` command.
  * @param folders - The chat's folder, and for a room its folders and the rooms directory.
  */
-export async function canvasOutsideFolderRefusal(
+async function canvasOutsideFolderRefusal(
   command: UiCommand,
   folders: CanvasFolders
 ): Promise<OutsideFolderRefusal | null> {
@@ -204,6 +205,39 @@ export async function canvasOutsideFolderRefusal(
     code: 'OUTSIDE_FOLDER',
     message: `The canvas only shows files from ${limit}. You can still read the file yourself and show what's in it, or copy it into your folder and open the copy.`,
   };
+}
+
+/** Why a canvas will not show a web page: its site refuses to be framed (DOR-5749). */
+export interface EmbedRefusal {
+  /** Always `EMBED_REFUSED`. */
+  code: 'EMBED_REFUSED';
+  /** The sentence, with the way that works. */
+  message: string;
+}
+
+/**
+ * Why a canvas will not show what a command names, or `null` when it may: a
+ * local file outside the agent's folders ({@link canvasOutsideFolderRefusal}),
+ * or a web page whose site refuses to be framed, which would only ever draw a
+ * blank frame (`embed-check.ts`).
+ *
+ * @param command - The validated `control_ui` command.
+ * @param folders - The chat's folder, and for a room its folders and the rooms directory.
+ */
+export async function canvasPlacementRefusal(
+  command: UiCommand,
+  folders: CanvasFolders
+): Promise<OutsideFolderRefusal | EmbedRefusal | null> {
+  const outside = await canvasOutsideFolderRefusal(command, folders);
+  if (outside !== null) return outside;
+  // Asked when a page is opened, never on each update of a document already
+  // open: some sites count even a HEAD as using up a single-use link.
+  if (command.action === 'update_canvas') return null;
+  const content = contentFor(command);
+  if (content?.type !== 'browser' && content?.type !== 'url') return null;
+  return (await pageRefusesEmbedding(content.url))
+    ? { code: 'EMBED_REFUSED', message: EMBED_REFUSED_MESSAGE }
+    : null;
 }
 
 /** What a read answers: the text, or `null` and the sentence saying why there is none. */

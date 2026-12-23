@@ -11,8 +11,8 @@ import { checkEnvironmentJobs, isPinned } from '../environment-jobs.ts';
 import { realWorkflows, REPO } from './fixture.ts';
 
 const SHA = '3d3c42e5aac5ba805825da76410c181273ba90b1';
-/** actions/create-github-app-token v3.4.0, the SHA Security checked (DOR-4030 round 3). */
-const APP_TOKEN_SHA = 'f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc';
+/** actions/create-github-app-token v3.5.0, the SHA Security checked (#5946; v3.4.0 in DOR-4030 round 3). */
+const APP_TOKEN_SHA = 'acaece7d8da19e4b5d04e168913c70a76932682e';
 
 /** Every real workflow, with one file's text edited, then checked. */
 function run(edit?: { file: string; change: (text: string) => string }) {
@@ -67,7 +67,7 @@ describe('checkEnvironmentJobs on the real workflows', () => {
       'the App-token action back on its moving v3 tag (there is no exception list)',
       'queue-repeat-guard.yml',
       swap(
-        `actions/create-github-app-token@${APP_TOKEN_SHA} # v3.4.0`,
+        `actions/create-github-app-token@${APP_TOKEN_SHA} # v3.5.0`,
         'actions/create-github-app-token@v3'
       ),
       'door: actions/create-github-app-token@v3',

@@ -70,7 +70,7 @@ import {
 } from '../../services/extensions/person-record/person-record.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { chatFolderById } from '../../services/core/agent-identity/session-agent.js';
-import { setContinuationHoldDb } from '../../services/core/turn-power/continuation-hold.js';
+import { setChatTurnRecordDb } from '../../services/core/turn-power/chat-row/chat-turn-record.js';
 import { ceilingForCarryOn } from '../../services/core/turn-power/carry-on-ceiling.js';
 import { setOutsideWordsDb } from '../../services/core/turn-power/outside-words.js';
 import {
@@ -97,7 +97,6 @@ import { DEFAULT_CWD } from '../../lib/resolve-root.js';
 import { onSessionAccountLaunched } from '../../services/runtimes/claude-code/accounts/account-usage-feed.js';
 import {
   initAuth,
-  seedLegacyMcpApiKey,
   resolveMcpLocalToken,
   readOwnerAccount,
 } from '../../services/core/auth/index.js';
@@ -385,7 +384,7 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // Re-keys move space rows by record; another computer's reports are written once (W14).
   wireSpaceRecords(db);
   // Whether each chat's latest turn was held, for the turns that pick it up on their own (DOR-3037).
-  setContinuationHoldDb(db);
+  setChatTurnRecordDb(db);
   // Whether each chat's latest turn read outside words, so a restart cannot clear it (DOR-4148).
   setOutsideWordsDb(db);
   // Whether each chat may follow its agent's level up at a turn's start (DOR-3175).
@@ -459,13 +458,6 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // Its per-launch sharing-card key, the same way (`services/telemetry/desktop-card-key.ts`).
   exposeDesktopCardKeyMint();
   setRemoteCommunityDb(db);
-
-  // One-time migration: fold a pre-auth global `mcp.apiKey` into an owner-owned
-  // Better Auth API key so existing MCP clients keep working after the rewrite to
-  // per-user keys (task 1.4). No-op when there is no legacy key or no owner yet
-  // (the owner-creation hook in createAuth handles the enable-login-mid-upgrade
-  // case). Idempotent and non-throwing.
-  void seedLegacyMcpApiKey(db);
 
   // Resolve the per-instance local MCP token once (DOR-278) — but only in
   // login-off mode with no MCP_API_KEY override. In that mode this generates and

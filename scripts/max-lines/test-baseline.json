@@ -96,7 +96,7 @@
     "apps/server/src/http/__tests__/contract/session-groups.contract.test.ts": 1602,
     "apps/server/src/http/__tests__/contract/task-groups.contract.test.ts": 1214,
     "apps/server/src/http/__tests__/contract/workspace-groups.contract.test.ts": 1022,
-    "apps/server/src/middleware/__tests__/mcp-auth.test.ts": 880,
+    "apps/server/src/middleware/__tests__/mcp-auth.test.ts": 852,
     "apps/server/src/routes/__tests__/agents.test.ts": 606,
     "apps/server/src/routes/__tests__/approvals-step-up.cases.ts": 555,
     "apps/server/src/routes/__tests__/approvals.test.ts": 718,

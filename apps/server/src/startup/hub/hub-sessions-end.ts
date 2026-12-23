@@ -13,7 +13,6 @@ import { SENSITIVE_CONFIG_KEYS } from '@dorkos/shared/config-schema';
 import type { DbTransaction } from '@dorkos/db';
 
 import { readAuthDb } from '../../services/core/auth/index.js';
-import { clearLegacyMcpKey } from '../../services/core/auth/seed-legacy-mcp-key.js';
 import {
   endSession,
   noteAllSessionsEnded,
@@ -49,7 +48,6 @@ import { recordSecretWrite, type SecretPair } from '../../lib/secret-store/secre
 const CONFIG_SECRETS: Partial<Record<(typeof SENSITIVE_CONFIG_KEYS)[number], SecretPair>> = {
   'tunnel.authtoken': { kind: 'access-token', provider: 'tunnel' },
   'tunnel.auth': { kind: 'access-token', provider: 'tunnel' },
-  'mcp.apiKey': { kind: 'access-token', provider: 'dorkos' },
 };
 
 /** The `config.json` secrets the owner saved, with what each is. */
@@ -124,9 +122,6 @@ export function liveHubSessionsEndSteps(dorkHome: string): HubSessionsEndSteps {
   return {
     ...databaseSessionsEndSteps,
     listSecrets: (since) => secretSettingsWrittenSince(dorkHome, since, liveHeldSecretSources),
-    // A key from before per-user keys, still in `config.json` if it was never
-    // moved into the key table: the gate would take it, so clear it.
-    clearKeptCredentials: () => void clearLegacyMcpKey('a hub signing everyone out'),
     endRelaySecrets: (since) => endRelaySecrets(since, dorkHome),
     closeComputer: (computerId, forgotten) => {
       dropComputerConnection(computerId);

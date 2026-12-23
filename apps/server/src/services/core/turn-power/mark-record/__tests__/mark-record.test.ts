@@ -216,6 +216,17 @@ describe('what a row never holds', () => {
     expect(markedRows().map((row) => row.markSource.kind)).toEqual(['shell-network', 'file-place']);
   });
 
+  it('keeps a read of the own folder in a temp folder as that place, so it can be counted', async () => {
+    const chat = fresh();
+    await turn(chat, { cwd: WREN });
+    markRunningTurnOutsider(chat, WREN, {
+      kind: 'file-place',
+      tool: 'Read',
+      place: 'own-folder-in-temp',
+    });
+    expect(markedRows().at(-1)?.markSource).toMatchObject({ place: 'own-folder-in-temp' });
+  });
+
   it('keeps names that fit, lower-casing a host', () => {
     expect(markSourceFields({ kind: 'web', tool: 'WebFetch', host: 'Docs.Example.COM' })).toEqual({
       kind: 'web',

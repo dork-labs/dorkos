@@ -90,14 +90,6 @@ describe('callerIdentityOf', () => {
       },
     ],
     ['each peer credential alone: local token', PEER, AS_PEER],
-    [
-      'each peer credential alone: legacy key',
-      { peer: 'legacy-key' },
-      {
-        kind: 'peer',
-        credential: 'legacy-key',
-      },
-    ],
     ['the person alone', PERSON, AS_PERSON],
     [
       'the person while no owner exists',

@@ -96,7 +96,7 @@ export interface ApiVariables extends RequestFactsVariables {
   auditScope?: AuditActorContext;
   /**
    * Set by the `/mcp` authorizer when a peer credential admitted the call (the
-   * override key, the legacy key, the local token). The audit actor reads it
+   * override key, the local token). The audit actor reads it
    * lazily, after that authorizer ran.
    */
   mcpPeer?: PeerCredential;

@@ -5,14 +5,14 @@
  *
  * @vitest-environment node
  */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
+import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withoutComments } from '../script-comments.js';
 import { commandReadsOutsideText } from '../shell-outside-text.js';
+import { madeUpProject } from './made-up-home.js';
 
-const PROJECT = mkdtempSync(path.join(os.tmpdir(), 'made-up-script-text-'));
+const PROJECT = madeUpProject('made-up-script-text-');
 /** Whether running a file holding this text, by this interpreter, marks. */
 const runMarks = (name: string, text: string, runner: string): boolean => {
   writeFileSync(path.join(PROJECT, name), text);
