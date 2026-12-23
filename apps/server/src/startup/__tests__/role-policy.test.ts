@@ -10,7 +10,7 @@ import {
   isHub,
   isPersonalComputer,
 } from '../../services/core/server-role/role-checks.js';
-import { readServerRolePolicy, serverRolePolicy } from '../compose/role-policy.js';
+import { serverRolePolicy } from '../compose/role-policy.js';
 
 const ROLES: ServerRole[] = ['computer', 'hub', 'agent-computer'];
 
@@ -21,7 +21,12 @@ afterEach(() => {
 
 describe('the server role policy', () => {
   it('turns on what each role runs, and binds loopback only on an agent computer', () => {
-    const read = (role: ServerRole) => readServerRolePolicy({ role, host: '0.0.0.0' });
+    // The same host per role as the cases below, so the kept policy never carries a stale host.
+    const read = (role: ServerRole) => {
+      env.DORKOS_SERVER_ROLE = role;
+      env.DORKOS_HOST = role === 'agent-computer' ? '127.0.0.1' : 'localhost';
+      return serverRolePolicy();
+    };
     expect(read('computer')).toEqual({
       role: 'computer',
       isHub: false,
@@ -30,7 +35,7 @@ describe('the server role policy', () => {
       runsSchedules: true,
       loopbackOnly: false,
       allowsInsecureBind: true,
-      bindHost: '0.0.0.0',
+      bindHost: 'localhost',
     });
     expect(read('hub')).toMatchObject({
       isHub: true,
@@ -45,6 +50,7 @@ describe('the server role policy', () => {
       runsSchedules: false,
       loopbackOnly: true,
       allowsInsecureBind: false,
+      bindHost: '127.0.0.1',
     });
   });
 

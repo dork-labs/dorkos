@@ -4,13 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { initConfigManager } from '../config-manager.js';
-import {
-  configReader,
-  configReadWriter,
-  configWriter,
-  setConfigPort,
-  type ConfigSectionWriter,
-} from '../config-port.js';
+import { configReader, configReadWriter, type ConfigSectionWriter } from '../config-port.js';
 
 const SERVICES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SIDES = JSON.parse(
@@ -32,11 +26,10 @@ describe('the config port', () => {
     directory = mkdtempSync(path.join(tmpdir(), 'config-port-'));
   });
   afterEach(() => {
-    setConfigPort(null);
     rmSync(directory, { recursive: true, force: true });
   });
 
-  it('reads and writes the configManager singleton while unwired', () => {
+  it('reads and writes the configManager singleton', () => {
     // Purpose: fails if a computer file reading through the port stopped seeing what a Mac holds.
     const manager = initConfigManager(directory);
     expect(configReader().get('runtimes')).toEqual(manager.get('runtimes'));
@@ -55,17 +48,14 @@ describe('the config port', () => {
     expect(writes).toEqual(['providers', 'permissions']);
   });
 
-  it('refuses a cast write to another section at run time, unwired or wired', () => {
+  it('refuses a cast write to another section at run time', () => {
     // Purpose: fails if the write limit is only a type, so a cast could reach permissions.
-    initConfigManager(directory);
-    const sneak = (key: string) => () => configWriter().set(key as 'providers', {} as never);
-    expect(sneak('permissions')).toThrow(/only runtimes and providers/u);
-    const writes: string[] = [];
-    setConfigPort({ reader: configReader(), writer: { set: (key) => void writes.push(key) } });
+    const manager = initConfigManager(directory);
+    const before = manager.get('permissions');
     expect(() => configReadWriter().set('permissions' as 'providers', {} as never)).toThrow(
       /only runtimes and providers/u
     );
-    expect(writes).toEqual([]);
+    expect(configReader().get('permissions')).toEqual(before);
   });
 
   it('is the only way computer-side code reaches config-manager', () => {

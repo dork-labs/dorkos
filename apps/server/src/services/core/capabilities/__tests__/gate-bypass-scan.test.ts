@@ -58,6 +58,7 @@ import { describe, expect, it } from 'vitest';
 
 import { codeOnly } from '../../../../../../../scripts/lib/code-only.mjs';
 import { IDENTITY_PROTECTED_EFFECTS, type ProtectedEffect } from './bypass-identity.js';
+import { DOE_CREDENTIAL_EFFECTS } from './doe-credential-effects.js';
 
 /** `apps/server/src`, resolved from this file rather than from the cwd. */
 const SERVER_SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
@@ -152,6 +153,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
         'records the agent it just created as the default (logConfigWrite: "the agent creator")',
       'services/core/auth/cloud-link/cloud-link-config.ts':
         'the account link\'s config port, moved out of cloud-link.ts (DOR-4991): stores the token this instance was linked with, behind the link flow; an unlink, and a new key replacing a held one, also narrow `cloud.remote` with `withdrawnRemoteState` (logConfigWrite: "the account link" / "unlinking this instance")',
+      'services/core/config-port.ts':
+        "the computer-side narrow config writer (C20, spec `computer-side-starts-alone` §5.4): `configReadWriter().set` refuses at run time any section but `runtimes` and `providers` (the runtimes' own settings and credential references), so no computer file can reach `permissions`, `extensions` or another operator-only section through it, even with a cast. Its callers are the runtime writers that used to call `configManager.set` through a `config` alias the scan did not see (`runtimes/claude-code/claude-config-dir.ts`, `runtimes/connect/credentials.ts`, `persist-provider-credential.ts`, `doe-credentials.ts`); each still sits behind its own route bar and leaves its own logConfigWrite line, as before",
       'services/core/auth/seed-legacy-mcp-key.ts':
         'CLEARS the legacy `mcp.apiKey`, never sets one, at two call sites only: the boot migration (logConfigWrite: "the MCP key migration") and `clearLegacyMcpKey`, called only from a hub signing everyone out at DorkOS Cloud\'s ask (`startup/hub/hub-sessions-end.ts`; logConfigWrite: "a hub signing everyone out"); no request reaches either',
       'services/core/remote/remote-state.ts':
@@ -182,17 +185,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
         'one write into `extensions.roomAccess` (operator-only, DOR-3017): `setAllowedRooms`, reached only from `PUT /api/extensions/:id/room-access` in `routes/extensions-rooms.ts`, which runs `refusedNotAPerson` (the extensions person bar) before it, and only accepts rooms the caller is a member of (logConfigWrite: "choosing the rooms a mini app may use")',
     },
   },
-  {
-    what: 'stores an encrypted endpoint-bound DorkOS API key and updates its providers/runtimes config references',
-    call: 'storeDoeCredential(',
-    allowed: {
-      'routes/runtimes-doe-setup.ts':
-        'POST /api/runtimes/doe/credential runs the same loopback and refuseUnlessAccountOwner bars before the encrypted store is touched; the helper audits both changed config sections without logging the plaintext key. Moved with its routes from services/runtimes/connect/doe-setup-router.ts (DOR-2802)',
-      'services/runtimes/connect/doe-credentials.ts': 'the definition itself',
-      'routes/onboarding.ts':
-        'POST /api/onboarding/first-run saves the key a person typed in the Own AI list, after the same loopback and refuseUnlessAccountOwner bars as POST /doe/credential, and only once the key passed `validateDoeSecret` and the service listed models with it. Its other writes (the default runtime, the DorkOS model setup, the credits record, the onboarding record, whose `firstRunPath`, `priorRuntime`, `welcomeEntryId`, `completedAt` and `dismissedAt` are operator-only) go through `services/core/onboarding/first-run.ts`, one call at a time, each leaving a logConfigWrite line (spec `one-minute-onboarding` §4.1)',
-    },
-  },
+  ...DOE_CREDENTIAL_EFFECTS,
   {
     // The sibling `configManager.set` has, and the more dangerous one: it takes
     // a dotted PATH from its caller, which makes it a general-purpose door in

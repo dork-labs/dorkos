@@ -38,7 +38,7 @@ export interface ServerRolePolicy {
 }
 
 /** What the policy is read from: the role and the bind host `env.ts` settled. */
-export interface ServerRolePolicySource {
+interface ServerRolePolicySource {
   /** The server's role, from `currentServerRole()`. */
   role: ServerRole;
   /** `env.DORKOS_HOST` after `env.ts`'s rewrite. */
@@ -50,7 +50,7 @@ export interface ServerRolePolicySource {
  *
  * @param source - The role and the bind host to read the policy from.
  */
-export function readServerRolePolicy(source: ServerRolePolicySource): ServerRolePolicy {
+function readServerRolePolicy(source: ServerRolePolicySource): ServerRolePolicy {
   const { role, host } = source;
   const isAgentComputer = role === 'agent-computer';
   return Object.freeze({
