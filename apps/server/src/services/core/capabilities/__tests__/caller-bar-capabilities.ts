@@ -91,4 +91,6 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   // The spend limit and an app's price, behind the bar their hand routes ran (DOR-4978).
   'connectors.set_spending_limit': 'account-owner',
   'connectors.set_spending_price': 'account-owner',
+  // Taking back a chat connection's confirmed settings, behind its hand route's bar (DOR-4978).
+  'relay.withdraw_setting_confirmation': 'account-owner',
 };

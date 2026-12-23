@@ -149,6 +149,9 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'relay.list_chat_routes',
   'relay.get_chat_route',
   'relay.remove_connection',
+  // Turning a connection back on and taking back a confirm (DOR-4978).
+  'relay.turn_on_connection',
+  'relay.withdraw_setting_confirmation',
   // Changing and widening a chat route (A1 ruling R6).
   'relay.update_binding',
   'relay.widen_binding',

@@ -184,7 +184,7 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
     },
 
     async toggleRelayAdapter(id: string, enabled: boolean): Promise<{ ok: boolean }> {
-      const operation = enabled ? 'relay.enable_adapter' : 'relay.deleteAdaptersEnabled';
+      const operation = enabled ? 'relay.turn_on_connection' : 'relay.deleteAdaptersEnabled';
       return (await api.call(operation, { path: { id } })) as { ok: boolean };
     },
 
@@ -219,7 +219,7 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
     ): Promise<{ ok: boolean }> {
       const path = { id };
       if (fingerprint === null) {
-        return await api.call('relay.deleteAdaptersConfirmReferences', { path });
+        return (await api.call('relay.withdraw_setting_confirmation', { path })) as { ok: boolean };
       }
       return await api.call('relay.confirmReferencesAdapters', { path, body: { fingerprint } });
     },

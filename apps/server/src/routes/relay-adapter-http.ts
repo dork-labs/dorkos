@@ -12,60 +12,16 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { problem, problemBody, readJsonBody, sendProblem } from '@dorkos/http-kit';
-import type { Problem, ProblemCode } from '@dorkos/shared/problem';
+import type { Problem } from '@dorkos/shared/problem';
 import { logger } from '../lib/logger.js';
 import { problemRefusalUnlessOwner } from './cloud-owner-bar.js';
 import { holdForStepUp } from './step-up-guard.js';
-import { runFrontDoorWrite } from './front-door-step-up.js';
 import { refuseUnlessAccountOwner, requirePersonAtThisComputer } from '../lib/caller-authority.js';
 import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import { readOwnerAccount } from '../services/core/auth/index.js';
 import { AdapterError, type AdapterManager } from '../services/relay/adapter-manager.js';
-import type { AdapterErrorCode } from '../services/relay/adapter-error.js';
+import { ADAPTER_REFUSALS, quotedName } from '../services/relay/setup-reads/relay-setup-words.js';
 import type { SecretWriter } from '../services/relay/adapter-secret-policy.js';
-
-/**
- * The problem each adapter refusal answers with (DOR-4979): one code and one
- * fixed sentence, never the error's own message, which can name a field, a
- * value or another connection. That message goes to the log. Total by type,
- * so a new adapter code cannot reach a response without one.
- */
-const ADAPTER_PROBLEM: Record<AdapterErrorCode, { code: ProblemCode; detail: string }> = {
-  DUPLICATE_ID: {
-    code: 'connection_id_taken',
-    detail: 'A connection with that name already exists. Choose another name.',
-  },
-  NOT_FOUND: { code: 'not_found', detail: 'That connection doesn’t exist.' },
-  UNKNOWN_TYPE: { code: 'invalid_request', detail: 'DorkOS doesn’t know that kind of connection.' },
-  MULTI_INSTANCE_DENIED: {
-    code: 'invalid_request',
-    detail: 'This kind of connection can be added only once.',
-  },
-  REMOVE_BUILTIN_DENIED: {
-    code: 'invalid_request',
-    detail: 'A built-in connection can’t be removed. Turn it off instead.',
-  },
-  // A config its schema refuses — a webhook aimed at a DorkOS address among
-  // them (DOR-2432). The caller's mistake; the log names which rule.
-  INVALID_CONFIG: {
-    code: 'invalid_request',
-    detail: 'Check this connection’s settings, then save again.',
-  },
-  NO_AGENT_RUNTIMES: {
-    code: 'internal_error',
-    detail: 'DorkOS couldn’t start this connection. Restart DorkOS, then try again.',
-  },
-  // Saved, but its start failed: fixing the token and turning it on is the way out.
-  START_FAILED: {
-    code: 'connection_saved_not_started',
-    detail: 'Saved, but couldn’t connect. Check the token, then turn it on.',
-  },
-  // What the owner confirmed no longer matches the connection (DOR-3271).
-  CONFIRMATION_STALE: {
-    code: 'precondition_failed',
-    detail: 'This connection changed since you looked. Check it, then confirm again.',
-  },
-};
 
 /**
  * The problem document for an adapter refusal. Its own message is logged,
@@ -76,7 +32,7 @@ const ADAPTER_PROBLEM: Record<AdapterErrorCode, { code: ProblemCode; detail: str
  */
 function adapterProblem(err: AdapterError): Problem {
   logger.info('[relay] a connection change was refused', { code: err.code, message: err.message });
-  const mapped = ADAPTER_PROBLEM[err.code];
+  const mapped = ADAPTER_REFUSALS[err.code];
   // Which settings were refused, by key, so the form can mark them; never a value.
   const fields = err.code === 'INVALID_CONFIG' && err.fields?.length ? [...err.fields] : undefined;
   return problemBody(mapped.code, {
@@ -147,9 +103,6 @@ export function settingNamesText(names: readonly string[]): string {
   if (names.length === 1) return names[0]!;
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
-
-/** The longest connection name the sheet shows before cutting it. */
-const MAX_SHOWN_NAME = 40;
 
 /**
  * The longest connection name an agent's card quotes whole. Past it the rest is
@@ -225,18 +178,6 @@ export function cardConnection(
   const name = typeof config?.label === 'string' ? inertName(config.label) : '';
   if (!name) return { headline };
   return { headline, note: `${NOTE_LEAD}${name}”` };
-}
-
-/**
- * A connection's name as the sheet shows it: quoted and cut short, since an
- * agent may have chosen it (Security, #3401 Should 2).
- *
- * @param name - The connection's label or type name.
- */
-export function quotedName(name: string): string {
-  const flat = name.replace(/\s+/g, ' ').trim();
-  const cut = flat.length > MAX_SHOWN_NAME ? `${flat.slice(0, MAX_SHOWN_NAME - 1)}…` : flat;
-  return `“${cut}”`;
 }
 
 /**
@@ -327,11 +268,11 @@ const CONFIRM_WORDING = {
  * owner was shown, so a connection that changed since answers 409. It runs
  * only after "Confirm it's you" (DOR-3234): the route holds it and answers
  * `428`, and the step-up runs it once the owner's password passes.
- * `DELETE` on the same path is the toast's Undo: it takes the approval back
- * and pauses the connection again, and asks for nothing, since it only narrows. Both write the record that decides what a
- * connection may send, so both admit only the owner of this install
- * (`person_only` for an agent, `owner_only` for a signed-in person who does not
- * own it); anything else gets a 403.
+ * It writes the record that decides what a connection may send, so it admits
+ * only the owner of this install (`person_only` for an agent, `owner_only` for
+ * a signed-in person who does not own it); anything else gets a 403. `DELETE`
+ * on the same path, the toast's Undo, is `relay.withdraw_setting_confirmation`
+ * on the capability mount (`services/relay/setup-reads/relay-connection-switches.ts`).
  *
  * @param router - The adapter routes' router.
  * @param adapterManager - The adapter manager.
@@ -342,20 +283,16 @@ export function registerConfirmReferencesRoute(
   adapterManager: AdapterManager,
   ownerExists: () => boolean = () => readOwnerAccount() !== null
 ): void {
-  /** Run the confirm (or its Undo), as the answer the route gives. */
-  const run = (id: string, fingerprint: string | null, undo: boolean) =>
+  /** Run the confirm, as the answer the route gives. */
+  const run = (id: string, fingerprint: string) =>
     adapterResult(async () => {
-      await adapterManager.confirmReferences(id, fingerprint, undo);
+      await adapterManager.confirmReferences(id, fingerprint, false);
       return { status: 200, body: { ok: true } };
     }, 'Couldn’t confirm that setting. Try again.');
-  const handle = async (c: Context<ApiEnv>, undo: boolean) => {
+  const handle = async (c: Context<ApiEnv>) => {
     const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), CONFIRM_WORDING);
     if (refusal) return sendProblem(c, refusal);
     const id = c.req.param('id') ?? '';
-    if (undo) {
-      // Undo only narrows (it pauses the connection again), so it asks for nothing.
-      return answer(c, await run(id, null, true));
-    }
     const body = readJsonBody(c) as { fingerprint?: unknown } | undefined;
     if (typeof body?.fingerprint !== 'string') {
       return problem(c, 'invalid_request', { detail: 'Say which settings you confirmed.' });
@@ -368,7 +305,7 @@ export function registerConfirmReferencesRoute(
     if (!ownerExists()) {
       const refused = noOwnerRefusal(c, CONFIRM_WORDING.personOnly);
       if (refused) return refused;
-      return answer(c, await run(id, fingerprint, false));
+      return answer(c, await run(id, fingerprint));
     }
     // "Confirm it's you" (DOR-3234, DOR-3467): held until the owner's step-up
     // passes. The commit re-checks the owner bar on the request that confirmed
@@ -382,45 +319,9 @@ export function registerConfirmReferencesRoute(
       commit: async (confirming) => {
         const stale = problemRefusalUnlessOwner(confirming, CONFIRM_WORDING);
         if (stale) return { status: stale.status, body: stale };
-        return run(id, fingerprint, false);
+        return run(id, fingerprint);
       },
     });
   };
-  router.post('/adapters/:id/confirm-references', (c) => handle(c, false));
-  router.delete('/adapters/:id/confirm-references', (c) => handle(c, true));
-}
-
-/**
- * Register `PUT /adapters/:id/enabled`. Turning a chat connection back on lets
- * its people reach your agents again (Security S7 on DOR-4355 M3): the owner
- * confirms it's them, and no agent turns one on over HTTP. One that is on
- * already answers at once and changes nothing.
- *
- * @param router - The connection routes.
- * @param adapterManager - The connections.
- */
-export function registerEnableRoute(router: Hono<ApiEnv>, adapterManager: AdapterManager): void {
-  router.put('/adapters/:id/enabled', async (c) => {
-    const id = c.req.param('id');
-    const enable = async () => {
-      try {
-        await adapterManager.enable(id);
-        return c.json({ ok: true });
-      } catch (err) {
-        if (err instanceof AdapterError) return sendAdapterError(c, err);
-        return sendProblem(c, failedProblem(err, 'Couldn’t turn that connection on. Try again.'));
-      }
-    };
-    // Already on: nothing to do, and calling enable here could undo a person's switch-off
-    // that landed after this read.
-    if (adapterManager.getAdapter(id)?.config.enabled === true) return c.json({ ok: true });
-    return runFrontDoorWrite(c, {
-      kind: 'relay.binding',
-      target: id,
-      input: { op: 'enable-adapter', id },
-      reason: `Turn ${quotedName(adapterManager.resolveAdapterName(id))} back on, so its people can reach your agents again.`,
-      subject: 'what a chat connection may do',
-      run: enable,
-    });
-  });
+  router.post('/adapters/:id/confirm-references', handle);
 }

@@ -120,6 +120,9 @@ export const ACCOUNT_OWNER_SENTENCES = [
   // The monthly spend limit and an app's price per run (`connectors.set_spending_*`, DOR-4978).
   'Only a person can change spending, in the DorkOS app.',
   'Only the owner of this DorkOS can change spending.',
+  // Taking back a chat connection's confirmed settings (`relay.withdraw_setting_confirmation`).
+  'Only a person can confirm this setting.',
+  'Only the owner of this DorkOS can confirm this setting.',
 ] as const;
 
 /** One of {@link ACCOUNT_OWNER_SENTENCES}. */
@@ -142,8 +145,13 @@ export interface AccountOwnerCopy {
  * - `a runtime's sign-in`: a runtime's key or the address its prompts go to (`holdCredentialSave`,
  *   `routes/runtimes-http.ts`); the only subject a `credential` hold may name.
  * - `remote access`: who can reach this computer from elsewhere (`routes/remote-access.ts`).
+ * - `what a chat connection may do`: turning a chat connection back on (`relay.turn_on_connection`).
  */
-export const STEP_UP_SUBJECTS = ["a runtime's sign-in", 'remote access'] as const;
+export const STEP_UP_SUBJECTS = [
+  "a runtime's sign-in",
+  'remote access',
+  'what a chat connection may do',
+] as const;
 
 /** One of {@link STEP_UP_SUBJECTS}. */
 export type StepUpSubject = (typeof STEP_UP_SUBJECTS)[number];

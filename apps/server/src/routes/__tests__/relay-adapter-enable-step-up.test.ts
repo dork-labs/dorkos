@@ -1,11 +1,14 @@
 /**
  * Security S7 on DOR-4355 M3: turning a chat connection back on lets its people
  * reach your agents again, so the owner confirms it's them first, and no agent
- * turns one on over HTTP. One that is already on answers at once.
+ * turns one on over HTTP. One that is already on answers at once. Served by the
+ * capability mount (`relay.turn_on_connection`, DOR-4978) through the hand route's
+ * own hold helper.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AdapterManager } from '../../services/relay/adapter-manager.js';
-import { createAdapterRoutes } from '../relay-adapters.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { relaySetupReadDomain } from '../../services/relay/setup-reads/relay-setup-read-capabilities.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
 const adapter = vi.hoisted(() => ({ enabled: false }));
@@ -19,10 +22,9 @@ const manager = {
   getManifest: vi.fn(() => undefined),
 };
 const owner = frontDoorStepUpHarness(() => [
-  {
-    path: '/api/relay',
-    routes: createAdapterRoutes({ adapterManager: manager as unknown as AdapterManager }),
-  },
+  capabilityGroup(relaySetupReadDomain, {
+    relaySetupReadDeps: { adapterManager: manager as unknown as AdapterManager },
+  }),
 ]);
 
 beforeEach(() => {

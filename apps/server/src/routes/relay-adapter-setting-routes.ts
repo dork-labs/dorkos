@@ -61,12 +61,12 @@ import {
   adapterResult,
   cardConnection,
   noOwnerRefusal,
-  quotedName,
   secretWriter,
   sendAdapterError,
   settingName,
   settingNamesText,
 } from './relay-adapter-http.js';
+import { quotedName } from '../services/relay/setup-reads/relay-setup-words.js';
 import { holdForStepUp } from './step-up-guard.js';
 import {
   addedListIds,

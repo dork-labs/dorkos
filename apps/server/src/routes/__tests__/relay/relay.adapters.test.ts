@@ -311,17 +311,7 @@ describe('Adapter routes', () => {
         false
       );
 
-      const undoRefused = await request(server)
-        .delete('/api/relay/adapters/wh-1/confirm-references')
-        .set('X-DorkOS-Agent', 'agent-1');
-      expect(undoRefused.status).toBe(403);
-      const undo = await request(server).delete('/api/relay/adapters/wh-1/confirm-references');
-      expect(undo.status).toBe(200);
-      expect(vi.mocked(adapterManager.confirmReferences)).toHaveBeenLastCalledWith(
-        'wh-1',
-        null,
-        true
-      );
+      // Undo is `relay.withdraw_setting_confirmation` on the mount: `relay-confirm-step-up.test.ts`.
     });
 
     it('tells the manager an agent wrote it when the caller names an agent (DOR-3271)', async () => {

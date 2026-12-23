@@ -11,8 +11,9 @@
  * | `relay.get_chat_route`       | `GET /api/relay/bindings/{id}`    |
  *
  * Its domain also carries removing a connection, the person's own door behind
- * "Confirm it's you" (`relay-connection-removal.ts`), and changing and widening
- * a chat route (`../chat-routes/chat-route-capabilities.ts`).
+ * "Confirm it's you" (`relay-connection-removal.ts`), turning one back on and
+ * taking back a confirm of its settings (`relay-connection-switches.ts`), and
+ * changing and widening a chat route (`../chat-routes/chat-route-capabilities.ts`).
  *
  * ## Who may read them: the hand routes' readers
  *
@@ -53,6 +54,10 @@ import { logger } from '../../../lib/logger.js';
 import type { AdapterManager } from '../adapter-manager.js';
 import { removeConnectionCapability } from './relay-connection-removal.js';
 import {
+  enableConnectionCapability,
+  withdrawSettingConfirmationCapability,
+} from './relay-connection-switches.js';
+import {
   updateChatRouteCapability,
   widenChatRouteCapability,
 } from '../chat-routes/chat-route-capabilities.js';
@@ -71,6 +76,8 @@ export interface RelaySetupReadDeps {
     | 'resolveAdapterName'
     | 'getMeshCore'
     | 'getBridgeLifecycle'
+    | 'enable'
+    | 'confirmReferences'
   >;
 }
 
@@ -309,6 +316,9 @@ export const relaySetupReadDomain: CapabilityDomain = {
     listChatRoutesCapability,
     getChatRouteCapability,
     removeConnectionCapability,
+    // Turning a connection back on and taking back a confirm: `relay-connection-switches.ts`.
+    enableConnectionCapability,
+    withdrawSettingConfirmationCapability,
     // Changing and widening a chat route (A1 ruling R6): `../chat-routes/`.
     updateChatRouteCapability,
     widenChatRouteCapability,

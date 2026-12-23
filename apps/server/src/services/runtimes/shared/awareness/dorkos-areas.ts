@@ -191,6 +191,10 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'relay.get_chat_route',
       // Removing a connection: a person's door behind "Confirm it's you"; an agent is refused.
       'relay.remove_connection',
+      // Turning a connection back on (behind "Confirm it's you") and taking back a confirm of
+      // its settings (the owner's only): `relay-connection-switches.ts`.
+      'relay.turn_on_connection',
+      'relay.withdraw_setting_confirmation',
       // Changing a chat route (A1 ruling R6): only a change that lets no more people outside
       // reach the agent; widening one is the person's, an agent's ask going on the owner's card.
       'relay.update_binding',

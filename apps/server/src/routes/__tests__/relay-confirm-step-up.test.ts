@@ -3,8 +3,8 @@
  * (DOR-3467, DOR-3234; designer spec on the DOR-3467 thread): behind the real
  * `/api` chain with the session gate stubbed open, the confirm route holds its
  * write, and only the owner's password through the step-up runs it. A wrong,
- * cancelled or expired step-up leaves the connection paused; Undo asks for
- * nothing; an agent still gets the 403 it always did.
+ * cancelled or expired step-up leaves the connection paused; Undo (on the
+ * capability mount) asks for nothing; an agent still gets the 403 it always did.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -137,6 +137,29 @@ function app(user: RequestUser | null = OWNER) {
   );
 }
 
+/** Undo, on the capability mount, as the owner unless `headers` say otherwise. */
+function undo(headers: Record<string, string> = {}) {
+  const server = target.mount(
+    honoGroupListener(
+      [
+        capabilityGroup(relaySetupReadDomain, {
+          relaySetupReadDeps: { adapterManager: adapterManager as never },
+        }),
+      ],
+      {
+        before: async (c, next) => {
+          c.set('user', OWNER);
+          await next();
+        },
+      }
+    )
+  );
+  return request(server)
+    .delete('/api/relay/adapters/wh/confirm-references')
+    .set('Origin', OWN_ORIGIN)
+    .set(headers);
+}
+
 async function pressConfirm(headers: Record<string, string> = {}) {
   return request(app())
     .post('/api/relay/adapters/wh/confirm-references')
@@ -253,11 +276,31 @@ describe('Confirm this setting, with "Confirm it’s you"', () => {
 
   it('Undo asks for nothing, and pauses it again', async () => {
     connection.paused = false;
-    const res = await request(app())
-      .delete('/api/relay/adapters/wh/confirm-references')
-      .set('Origin', OWN_ORIGIN);
+    const res = await undo();
     expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ok: true });
     expect(connection.paused).toBe(true);
+  });
+
+  // Undo is `relay.withdraw_setting_confirmation` on the mount (DOR-4978): the owner's bar, in
+  // the hand route's two sentences.
+  it('refuses Undo to an agent and to a person who does not own this install', async () => {
+    connection.paused = false;
+    const agent = await undo({ 'X-DorkOS-Agent': 'agent-1' });
+    expect(agent.status).toBe(403);
+    expect(agent.body).toMatchObject({
+      code: 'person_only',
+      detail: 'Only a person can confirm this setting.',
+    });
+    state.notTheOwner = true;
+    const stranger = await undo();
+    expect(stranger.status).toBe(403);
+    expect(stranger.body).toMatchObject({
+      code: 'owner_only',
+      detail: 'Only the owner of this DorkOS can confirm this setting.',
+    });
+    expect(confirmReferences).not.toHaveBeenCalled();
+    expect(connection.paused).toBe(false);
   });
 
   // Security's ruling on DOR-3467: with no owner there is no password to ask

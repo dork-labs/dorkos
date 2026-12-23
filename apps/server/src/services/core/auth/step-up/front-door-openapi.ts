@@ -160,7 +160,6 @@ const HELD_OPERATION_IDS: Readonly<Record<string, string>> = {
   'put /api/extensions/{id}/enabled': 'extensions.enable_extension',
   'post /api/runtimes/opencode/openrouter/oauth-flows': 'runtimes.start_openrouter_sign_in',
   'post /api/relay/adapters/config-tests': 'relay.test_adapter_config',
-  'put /api/relay/adapters/{id}/enabled': 'relay.enable_adapter',
   'put /api/cloud/communities/moves/{moveId}/file': 'cloud.send_move_file',
 };
 

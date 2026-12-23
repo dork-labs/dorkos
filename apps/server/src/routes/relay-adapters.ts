@@ -35,7 +35,6 @@ import { ADAPTER_EVENTS_KEPT, type TraceStore } from '../services/relay/trace-st
 import {
   failedProblem,
   registerConfirmReferencesRoute,
-  registerEnableRoute,
   sendAdapterError,
 } from './relay-adapter-http.js';
 import { BINDING_NOT_FOUND, BINDINGS_STARTING, TRACING_OFF } from './relay-problems.js';
@@ -86,9 +85,10 @@ export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
   // DELETE /adapters/:id is `relay.remove_connection` on the capability mount: the
   // person's door, behind "Confirm it's you" (`services/relay/setup-reads/`, DOR-4978).
 
+  // Confirming a connection's settings stays here; taking the confirm back and turning a
+  // connection back on are `relay.withdraw_setting_confirmation` and `relay.turn_on_connection` on
+  // the capability mount (`services/relay/setup-reads/relay-connection-switches.ts`, DOR-4978).
   registerConfirmReferencesRoute(router, adapterManager);
-
-  registerEnableRoute(router, adapterManager);
 
   router.delete('/adapters/:id/enabled', async (c) => {
     try {

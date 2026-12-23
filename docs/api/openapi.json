@@ -34535,7 +34535,7 @@
           "Relay"
         ],
         "summary": "Turn a chat connection off",
-        "description": "**Preview.** This operation may change in any release.\n\nStops the connection and keeps it saved. Turning it back on is `PUT` on the same path, which asks the owner to confirm.",
+        "description": "**Preview.** This operation may change in any release.\n\nStops the connection and keeps it saved. Turning it back on is `PUT` on the same path (`relay.turn_on_connection`), which asks the owner to confirm.",
         "parameters": [
           {
             "schema": {
@@ -34605,43 +34605,109 @@
         "x-stability": "preview"
       },
       "put": {
-        "operationId": "relay.enable_adapter",
+        "operationId": "relay.turn_on_connection",
         "tags": [
-          "Access"
+          "Relay"
         ],
-        "summary": "Confirm a lasting access or account change",
-        "description": "**Preview.** This operation may change in any release.\n\nThe owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.",
+        "summary": "Turn a chat connection back on",
+        "description": "**Preview.** This operation may change in any release.\n\nTurn a chat connection back on, so its people can reach your agents again. Once an owner exists, the owner confirms it’s them first (`428`), at this computer or over their own encrypted connection. One that is on already answers at once and changes nothing.",
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "description": "The connection’s id."
             },
             "required": true,
+            "description": "The connection’s id.",
             "name": "id",
             "in": "path"
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {}
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
-            "description": "The action completed",
+            "description": "Turn a chat connection back on result",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the connection’s settings no longer pass their checks.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
               }
             }
           },
           "403": {
-            "description": "This caller cannot change access here",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no connection has that id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -34667,6 +34733,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the connection could not be turned on.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -34811,16 +34907,17 @@
         "x-stability": "preview"
       },
       "delete": {
-        "operationId": "relay.deleteAdaptersConfirmReferences",
+        "operationId": "relay.withdraw_setting_confirmation",
         "tags": [
           "Relay"
         ],
         "summary": "Take back a confirmed setting",
-        "description": "**Preview.** This operation may change in any release.\n\nUndoes the confirm: the connection pauses again until its settings are confirmed. It only narrows, so it answers at once, but only to the owner.",
+        "description": "**Preview.** This operation may change in any release.\n\nUndoes the owner’s confirm of the settings a chat connection may send: the connection pauses again until its settings are confirmed. It only narrows, so it answers at once, but only to the owner of this DorkOS.",
         "parameters": [
           {
             "schema": {
               "type": "string",
+              "minLength": 1,
               "description": "The connection’s id."
             },
             "required": true,
@@ -34831,7 +34928,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Done",
+            "description": "Take back a confirmed setting result",
             "content": {
               "application/json": {
                 "schema": {
@@ -34851,8 +34948,38 @@
               }
             }
           },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "403": {
-            "description": "`person_only` (an agent, a program key or another credential sent it), `owner_only` (a signed-in person who does not own this computer), or `not_from_network`: sent from a device on your network. Change who reaches your agents only at this computer.",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -34862,7 +34989,27 @@
             }
           },
           "404": {
-            "description": "`not_found`: no connection with that id.",
+            "description": "`not_found`: no connection has that id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -34873,6 +35020,26 @@
           },
           "500": {
             "description": "`internal_error`: the confirm could not be taken back.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
             "content": {
               "application/problem+json": {
                 "schema": {

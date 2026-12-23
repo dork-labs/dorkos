@@ -71,7 +71,7 @@ function registerConnectionWritesOpenApi(registry: OpenAPIRegistry): void {
     tags: TAGS,
     summary: 'Turn a chat connection off',
     description:
-      'Stops the connection and keeps it saved. Turning it back on is `PUT` on the same path, which asks the owner to confirm.',
+      'Stops the connection and keeps it saved. Turning it back on is `PUT` on the same path (`relay.turn_on_connection`), which asks the owner to confirm.',
     request: { params: connectionParams },
     responses: {
       200: ok,
@@ -125,23 +125,6 @@ function registerConnectionWritesOpenApi(registry: OpenAPIRegistry): void {
         content: { 'application/json': { schema: StepUpRequiredBodySchema } },
       },
       500: problemResponse('`internal_error`: the setting could not be confirmed.'),
-    },
-  });
-  registry.registerPath({
-    method: 'delete',
-    path: '/api/relay/adapters/{id}/confirm-references',
-    // The derived id would be the POST's (`confirm-references` starts with a command word).
-    operationId: 'relay.deleteAdaptersConfirmReferences',
-    tags: TAGS,
-    summary: 'Take back a confirmed setting',
-    description:
-      'Undoes the confirm: the connection pauses again until its settings are confirmed. It only narrows, so it answers at once, but only to the owner.',
-    request: { params: connectionParams },
-    responses: {
-      200: ok,
-      403: problemResponse(ownerOnly),
-      404: noConnection,
-      500: problemResponse('`internal_error`: the confirm could not be taken back.'),
     },
   });
 }

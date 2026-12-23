@@ -71,6 +71,9 @@ export function conformanceRestDeps(): Pick<
         listUnparsedEntryIds: () => [],
         removeAdapter: async () => undefined,
         resolveAdapterName: (id: string) => id,
+        // Turning one back on and taking back a confirm: no connection, so a hold or a 404.
+        enable: async () => undefined,
+        confirmReferences: async () => undefined,
         // The chat route writes (A1 ruling R6): no agent registry, no bridging here.
         getMeshCore: () => undefined,
         getBridgeLifecycle: () => undefined,
@@ -337,6 +340,8 @@ export function conformanceSampleInputs(
     'mcp.remove_global_server': { name: 'conformance-srv' },
     // The chat-connection setup reads (DOR-4978): nothing has these ids.
     'relay.get_connection': { id: 'conformance-connection' },
+    'relay.turn_on_connection': { id: 'conformance-connection' },
+    'relay.withdraw_setting_confirmation': { id: 'conformance-connection' },
     'relay.get_chat_route': { id: 'conformance-route' },
     // Changing and widening a chat route (A1 ruling R6): routes are still starting here.
     'relay.update_binding': { id: 'conformance-route', label: 'Conformance' },
