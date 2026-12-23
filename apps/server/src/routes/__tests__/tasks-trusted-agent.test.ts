@@ -38,6 +38,10 @@ import {
   countWhileRunning,
   resetLiveOutsiderTurns,
 } from '../../services/core/turn-power/live-outsider-turns.js';
+import {
+  noteSwitchRead,
+  resetSwitchReads,
+} from '../../services/core/turn-power/mark-record/switch-reads.js';
 
 import { CLAUDE_CODE_CAPABILITIES } from '../../services/runtimes/claude-code/runtime-constants.js';
 import { CODEX_CAPABILITIES } from '../../services/runtimes/codex/runtime-constants.js';
@@ -288,6 +292,36 @@ describe('tasks routes, one of our agents on a Trusted install', () => {
         .set(...AGENT)
         .send({ enabled: true });
       await stop();
+
+      expect(res.body.status).toBe('pending_approval');
+      expect(res.body.originMarks).toEqual({ outsider: true });
+    });
+  });
+
+  // Fewer asks D9: a schedule is a gate the "Outside text" switch never lifts, over HTTP too.
+  describe('after one of the agent’s chats read outside text the switch let through', () => {
+    beforeEach(() => noteSwitchRead('nb-reading-chat', agentHome, 'off'));
+    afterEach(() => resetSwitchReads());
+
+    it('parks its schedule on Trusted, with the mark kept for the card', async () => {
+      const res = await agentCreates();
+
+      expect(res.body.status).toBe('pending_approval');
+      expect(res.body.originMarks).toEqual({ outsider: true });
+      expect(emit).not.toHaveBeenCalledWith(
+        expect.objectContaining({ eventType: 'schedule.armed_by_agent' })
+      );
+    });
+
+    it('re-parks a live schedule it edits', async () => {
+      resetSwitchReads();
+      const created = (await agentCreates()).body as Task;
+      expect(created.status).toBe('active');
+      noteSwitchRead('nb-reading-chat', agentHome, 'off');
+      const res = await request(fixtureTarget.server)
+        .patch(`/api/tasks/${created.id}`)
+        .set(...AGENT)
+        .send({ enabled: true });
 
       expect(res.body.status).toBe('pending_approval');
       expect(res.body.originMarks).toEqual({ outsider: true });

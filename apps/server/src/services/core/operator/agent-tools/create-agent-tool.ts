@@ -11,10 +11,7 @@ import { z } from 'zod';
 import { HEARTBEAT_TEMPLATE_IDS } from '@dorkos/shared/heartbeat-schemas';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 import { jsonContent } from '../../agent-tool-kit/agent-tool-kit.js';
-import {
-  turnReadOutsideWords,
-  type OutsideWordsTurn,
-} from '../outside-words/outside-words-turn.js';
+import { turnIsClean, type OutsideWordsTurn } from '../outside-words/outside-words-turn.js';
 
 /** `create_agent`'s description, which the model reads. */
 export const CREATE_AGENT_DESCRIPTION =
@@ -61,8 +58,8 @@ export function createCreateAgentHandler(deps: AgentToolDeps) {
     }
     try {
       // A new agent counts as owner-made only when the calling agent's turn read
-      // nothing from outside the team (spec `fewer-asks` §7.3); it is made either way.
-      const clean = turn.agentPath !== undefined && !turnReadOutsideWords(turn);
+      // nothing from outside the team, even unheld (spec `fewer-asks` §7.3); it is made either way.
+      const clean = turn.agentPath !== undefined && turnIsClean(turn);
       const result = await reach.createAgentWorkspace(
         args,
         deps.meshCore,

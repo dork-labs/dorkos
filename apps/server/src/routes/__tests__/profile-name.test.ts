@@ -84,7 +84,7 @@ describe('profile.update', () => {
         sessionActivity: () => Promise.resolve({}),
         ownerAccount: () =>
           hasAccount ? { id: OWNER_USER_ID, name: storedAccountName() ?? '' } : null,
-        ownerEmail: () => (hasAccount ? 'dorian@dorkos.ai' : null),
+        ownerEmail: () => (hasAccount ? 'ikechi@example.com' : null),
         configDisplayName: () => storedProfileName,
         configDisplayNameSource: () => storedNameSource,
         defaultAgentName: () => null,
@@ -119,7 +119,9 @@ describe('profile.update', () => {
 
   beforeEach(() => {
     db = createTestDb();
-    db.insert(user).values({ id: OWNER_USER_ID, name: 'Dorian', email: 'dorian@dorkos.ai' }).run();
+    db.insert(user)
+      .values({ id: OWNER_USER_ID, name: 'Ikechi', email: 'ikechi@example.com' })
+      .run();
     registry = new AuthorRegistry(db);
     ownerAuthor = registry.bindOwner(OWNER_USER_ID);
     storedProfileName = null;
@@ -144,11 +146,11 @@ describe('profile.update', () => {
   describe('what a person sees afterwards', () => {
     it('changes the name on the roster when this install has an account', async () => {
       const server = app(true);
-      expect(await rosterSelfName(server)).toBe('Dorian');
+      expect(await rosterSelfName(server)).toBe('Ikechi');
 
-      expect(await save('Dorian C')).toEqual({ displayName: 'Dorian C' });
+      expect(await save('Ikechi C')).toEqual({ displayName: 'Ikechi C' });
 
-      expect(await rosterSelfName(server)).toBe('Dorian C');
+      expect(await rosterSelfName(server)).toBe('Ikechi C');
     });
 
     it('changes the name on the roster with login off, where there is no account to write', async () => {
@@ -157,18 +159,18 @@ describe('profile.update', () => {
       // person's name, so the roster falls all the way through to the literal.
       expect(await rosterSelfName(server)).toBe('You');
 
-      await save('Dorian');
+      await save('Ikechi');
 
-      expect(await rosterSelfName(server)).toBe('Dorian');
+      expect(await rosterSelfName(server)).toBe('Ikechi');
       // Nothing was written to any account record, because there is none.
       expect(storedAccountName()).toBeNull();
     });
 
     it('writes both rungs at once, so the two cannot disagree', async () => {
       app(true);
-      await save('Dorian C');
-      expect(storedAccountName()).toBe('Dorian C');
-      expect(storedProfileName).toBe('Dorian C');
+      await save('Ikechi C');
+      expect(storedAccountName()).toBe('Ikechi C');
+      expect(storedProfileName).toBe('Ikechi C');
     });
 
     it('marks the name as the person’s own, so the roster stops calling it a suggestion', async () => {
@@ -176,11 +178,11 @@ describe('profile.update', () => {
       // the roster says so, the person saves through this route, and the hint is
       // gone — from the payload the app actually reads, not from a column.
       const server = stageLoginOff();
-      storedProfileName = 'Dorian';
+      storedProfileName = 'Ikechi';
       storedNameSource = { kind: 'agent', agentName: 'DorkBot' };
       expect(await rosterSelfSuggestedBy(server)).toBe('DorkBot');
 
-      await save('Dorian C');
+      await save('Ikechi C');
 
       expect(storedNameSource).toEqual({ kind: 'operator' });
       expect(await rosterSelfSuggestedBy(server)).toBeUndefined();
@@ -191,10 +193,10 @@ describe('profile.update', () => {
       // "yes, that one is mine". Gate the stamp on a value change and this
       // person can never dismiss it.
       const server = stageLoginOff();
-      storedProfileName = 'Dorian';
+      storedProfileName = 'Ikechi';
       storedNameSource = { kind: 'agent', agentName: 'DorkBot' };
 
-      await save('Dorian');
+      await save('Ikechi');
 
       expect(storedNameSource).toEqual({ kind: 'operator' });
       expect(await rosterSelfSuggestedBy(server)).toBeUndefined();
@@ -202,7 +204,7 @@ describe('profile.update', () => {
 
     it('leaves the author record saying "You", so a room still reads as your own seat', async () => {
       app(true);
-      await save('Dorian C');
+      await save('Ikechi C');
 
       // The deliberate divergence (spec §W2.2): a roster has no "you" framing
       // and renders the real name; a room does, and keeps the literal. Writing
@@ -219,7 +221,7 @@ describe('profile.update', () => {
         payload: { code: 'PROFILE_NOT_A_PERSON' },
       });
       // Refused before either write, not after one of them.
-      expect(storedAccountName()).toBe('Dorian');
+      expect(storedAccountName()).toBe('Ikechi');
       expect(storedProfileName).toBeNull();
     });
 
@@ -233,7 +235,7 @@ describe('profile.update', () => {
       await expect(save('Not The Owner', stranger)).rejects.toMatchObject({
         payload: { code: 'PROFILE_NOT_THE_OWNER' },
       });
-      expect(storedAccountName()).toBe('Dorian');
+      expect(storedAccountName()).toBe('Ikechi');
       // The half that would otherwise have leaked: the config write is not
       // behind the account check unless it is put there deliberately.
       expect(storedProfileName).toBeNull();
@@ -242,7 +244,7 @@ describe('profile.update', () => {
     it('refuses a name longer than the column allows', async () => {
       app(true);
       await expect(save('x'.repeat(81))).rejects.toBeInstanceOf(ZodError);
-      expect(storedAccountName()).toBe('Dorian');
+      expect(storedAccountName()).toBe('Ikechi');
     });
   });
 });

@@ -63,7 +63,7 @@ describe('staging files beside a submodule', () => {
   let home: string;
   let repo: string;
   let marker: string;
-  const who = { name: 'Dorian', email: 'operator@dorkos.local' };
+  const who = { name: 'Ikechi', email: 'operator@dorkos.local' };
 
   /** A folder in the room's checkout with its own git and a filter that leaves a marker. */
   async function plantRepo(): Promise<string> {

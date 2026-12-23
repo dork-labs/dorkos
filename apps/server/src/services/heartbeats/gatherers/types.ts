@@ -31,7 +31,8 @@ export interface Change {
    * What kind of fact this is, for the rules rung (§6.1): an unanswered local
    * message, a to-do whose start or check-in wake came (DOR-3034), an overdue to-do, a failed or parked run, a lost connection, a
    * failing check on the agent's own branch, a failure of its own beats, open
-   * work gone quiet (DOR-3674), or something informational.
+   * work gone quiet (DOR-3674), a watch the agent asked for that fired (one-wake
+   * §10.4 gap 4), or something informational.
    */
   signal:
     | 'unanswered'
@@ -46,12 +47,18 @@ export interface Change {
     | 'usage-high'
     | 'commits'
     | 'work-stalled'
+    | 'watch-fired'
     | 'info';
   /**
    * The turn marks the fact was written under, when it was (DOR-3036): another agent's post
    * that a teammate's chain or a stranger's words wrote. A beat that reads it carries them.
    */
   marks?: TurnMarks;
+  /**
+   * Words from outside DorkOS, already fenced, that only the beat prompt quotes byte for byte
+   * (a kept watch fire, `watch-items.ts`). Never read by triage, the report queue or the record.
+   */
+  body?: string;
 }
 
 /** The agent a beat is for, as gatherers read it. */

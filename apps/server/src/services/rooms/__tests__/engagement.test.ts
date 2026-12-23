@@ -20,7 +20,7 @@ import { RoomStore } from '../room-store.js';
 const ROOM = 'room-1';
 const ANA = 'ana';
 const BO = 'bo';
-const HUMAN = 'dorian';
+const HUMAN = 'ikechi';
 
 /** The shipped ceilings, which is what most of these are about. */
 const WINDOW: EngagedWindow = { minutes: 10, posts: 5 };

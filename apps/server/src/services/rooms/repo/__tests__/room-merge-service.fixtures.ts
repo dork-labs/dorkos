@@ -211,7 +211,7 @@ export function useMergeWorld(): void {
       enabled: () => knobs.enabled,
       getRoom: () => knobs.room,
       isOwnerAuthor: (authorId) => authorId === OPERATOR,
-      operatorGitName: () => 'Dorian',
+      operatorGitName: () => 'Ikechi',
       getAuthor: () => null,
       pinRoomMd: () => {},
       caps: () => knobs.caps,

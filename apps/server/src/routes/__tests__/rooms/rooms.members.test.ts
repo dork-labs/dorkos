@@ -42,10 +42,10 @@ describe('/api/rooms members', () => {
 
       const res = await request(testServer)
         .patch(`/api/rooms/authors/${authorId}/handle`)
-        .send({ handle: '  Dorian  ' });
+        .send({ handle: '  Ikechi  ' });
 
       expect(res.status).toBe(200);
-      expect(res.body.handle).toBe('dorian');
+      expect(res.body.handle).toBe('ikechi');
       expect(res.body.id).toBe(authorId);
     });
 

@@ -5,7 +5,7 @@
  * ## The problem this closes
  *
  * `config.profile.displayName` is `agent-writable` on purpose and stays that
- * way: DorkBot saving "call me Dorian" mid-conversation IS the onboarding flow,
+ * way: DorkBot saving "call me Ikechi" mid-conversation IS the onboarding flow,
  * and flipping the field operator-only would break it (the write policy's own
  * entry says so, and DOR-979 adjudicated it twice). What was missing is the
  * other half. Since DOR-979 that name is also the roster's name and the account

@@ -33,8 +33,8 @@ describe('uncertain-create removal', () => {
         machineSize: 'shared-cpu-1x',
       },
       neon: {
-        organizationId: 'org-dorian',
-        organizationName: 'Dorian',
+        organizationId: 'org-ikechi',
+        organizationName: 'Ikechi',
         projectName: 'dorkos-community-test',
         region: 'aws-us-east-2',
       },

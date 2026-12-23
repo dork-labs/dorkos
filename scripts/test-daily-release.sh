@@ -348,9 +348,12 @@ cat >"$tmp/gate" <<'EOF'
 #!/usr/bin/env bash
 printf 'gate %s\n' "$*" >>"$GH_LOG"
 case "$1" in
-  facts) echo "{\"p\":\"$3\"}"; [ "$3" != "${GATE_UNREADABLE:-}" ] || exit 2 ;;
-  decide) p=$(jq -r .p "$2")
-    if grep -qxF "$p" "$FX/ship"; then echo SHIP
+  facts) echo "{\"p\":\"$3\",\"v\":\"$2\"}"; [ "$3" != "${GATE_UNREADABLE:-}" ] || exit 2 ;;
+  decide) p=$(jq -r .p "$2") v=$(jq -r .v "$2")
+    # GATE_SHIP_VERSION: only a RELEASE-OK for that version covers the range.
+    if [ -n "${GATE_SHIP_VERSION:-}" ] && [ "$v" != "$GATE_SHIP_VERSION" ]; then
+      echo "REFUSE Security has not reviewed #9 at the merged head; a Security RELEASE-OK for v$v at P ${p:0:12} overrides"
+    elif grep -qxF "$p" "$FX/ship"; then echo SHIP
     elif [ -f "$FX/signoffs" ] && grep -qxF "$p" "$FX/signoffs"; then echo "REFUSE ${SIGNOFF_REFUSAL:-no QA GO} for v${GATE_GO_VERSION:-0.141.0} at P $p; QA must post it for this exact version and full P on a release-ok issue, with its provenance line"
     else echo "REFUSE required check typecheck has no merge-queue run on P ${p:0:12}"; fi ;;
   # release-qa.yml's newest run for the version and P, from $FX/qarun.
@@ -550,7 +553,7 @@ check 'the back-merge PR lookup is namespaced to this owner' yes "$(grep -qF 'pu
 echo '[{"number":5,"state":"open","merged_at":null,"base":{"ref":"main","repo":{"id":1}},"head":{"ref":"release-backmerge/v0.142.0","repo":{"id":2}}}]' >"$tmp/fx/backmerge"
 NPM_ANSWER=0.142.0 facts
 check 'a back-merge PR from another repository is not the back-merge' none "$(jq -r .inflight.backmerge "$tmp/facts.json")"
-echo '[{"number":5,"state":"closed","merged_at":null,"base":{"ref":"main","repo":{"id":1}},"head":{"ref":"release-backmerge/v0.142.0","repo":{"id":1}}},{"number":6,"state":"open","merged_at":null,"base":{"ref":"main","repo":{"id":1}},"head":{"ref":"release-backmerge/v0.142.0","repo":{"id":1}},"user":{"login":"dorian","type":"User"}}]' >"$tmp/fx/backmerge"
+echo '[{"number":5,"state":"closed","merged_at":null,"base":{"ref":"main","repo":{"id":1}},"head":{"ref":"release-backmerge/v0.142.0","repo":{"id":1}}},{"number":6,"state":"open","merged_at":null,"base":{"ref":"main","repo":{"id":1}},"head":{"ref":"release-backmerge/v0.142.0","repo":{"id":1}},"user":{"login":"ikechi","type":"User"}}]' >"$tmp/fx/backmerge"
 NPM_ANSWER=0.142.0 facts
 check 'an open back-merge is seen' open "$(jq -r .inflight.backmerge "$tmp/facts.json")"
 rm "$tmp/fx/desktopruns"
@@ -629,8 +632,8 @@ printf '%s\n%s\n' "$B" "$A" >"$tmp/fx/ship"
 : >"$GH_LOG"
 out=$("$SCRIPT" pick 0.141.0)
 check 'the newest commit with a green full run that the gate ships' "P $B" "$out"
-check 'a commit whose newest full run failed never reaches the gate' no "$(grep -qF "gate facts 0.141.0 $C" "$GH_LOG" && echo yes || echo no)"
-check 'a cancelled full run never reaches the gate' no "$(grep -qF "gate facts 0.141.0 $D" "$GH_LOG" && echo yes || echo no)"
+check 'a commit whose newest full run failed never reaches the gate' no "$(grep -qF "gate facts 0.142.0 $C" "$GH_LOG" && echo yes || echo no)"
+check 'a cancelled full run never reaches the gate' no "$(grep -qF "gate facts 0.142.0 $D" "$GH_LOG" && echo yes || echo no)"
 check 'the window starts 48 h back' yes "$(grep -qF 'since=2026-11-22T15:00:00Z' "$GH_LOG" && echo yes || echo no)"
 check 'the full runs are read from main, completed, in the window' yes \
   "$(grep -qF 'browser-test.yml/runs?branch=main&status=completed&created=%3E%3D2026-11-22T15:00:00Z' "$GH_LOG" && echo yes || echo no)"
@@ -649,6 +652,32 @@ out=$(GATE_UNREADABLE=$B "$SCRIPT" pick 0.141.0)
 check 'a gate that cannot read its facts is a refusal' "NONE none of the newest 2 main commits with a green full run passed the gate (newest, ${B:0:12}: the gate could not read its facts)" "$out"
 out=$(FULL_RUN_WORKFLOWS='browser-test.yml browser-test.yml' "$SCRIPT" pick 0.141.0)
 check 'every full-run workflow must be green' "P $B" "$out"
+# The gate reads the range since the newest tag below the version it is given,
+# so pick asks with a version the cut makes, never the previous release's.
+: >"$GH_LOG"
+out=$("$SCRIPT" pick 0.141.0)
+check 'pick asks the gate with the next minor, the version a cut that adds something makes' \
+  "P $B yes no" "$out $(grep -qF "gate facts 0.142.0 $B" "$GH_LOG" && echo yes || echo no) $(grep -qF 'gate facts 0.141.0 ' "$GH_LOG" && echo yes || echo no)"
+: >"$GH_LOG"
+out=$(GATE_SHIP_VERSION=0.142.0 "$SCRIPT" pick 0.141.0)
+check 'a RELEASE-OK for the next minor cuts, asked once' "P $B 1" "$out $(grep -c "gate facts .* $B" "$GH_LOG" | tr -d ' ')"
+: >"$GH_LOG"
+out=$(GATE_SHIP_VERSION=0.141.1 "$SCRIPT" pick 0.141.0)
+check 'a RELEASE-OK for the next patch cuts, asked again at the patch' "P $B yes" "$out $(grep -qF "gate facts 0.141.1 $B" "$GH_LOG" && echo yes || echo no)"
+out=$(GATE_SHIP_VERSION=0.141.0 "$SCRIPT" pick 0.141.0)
+check 'a RELEASE-OK for the previous version does not cut, and the refusal names the next minor' \
+  "NONE none of the newest 2 main commits with a green full run passed the gate (newest, ${B:0:12}: Security has not reviewed #9 at the merged head; a Security RELEASE-OK for v0.142.0 at P ${B:0:12} overrides)" "$out"
+: >"$tmp/fx/ship"
+: >"$GH_LOG"
+out=$("$SCRIPT" pick 0.141.0)
+check 'a refusal no RELEASE-OK could lift is not asked again at the patch' no "$(grep -qF 'gate facts 0.141.1 ' "$GH_LOG" && echo yes || echo no)"
+printf '%s\n' "$B" >"$tmp/fx/ship"
+: >"$GH_LOG"
+out=$(IN_VERSION=0.150.0 GATE_SHIP_VERSION=0.150.0 "$SCRIPT" pick 0.141.0)
+check "a dispatch's version is the one the gate is asked with" "P $B no" "$out $(grep -qF 'gate facts 0.142.0 ' "$GH_LOG" && echo yes || echo no)"
+out=$(GATE_SHIP_VERSION=0.142.0 "$SCRIPT" pin 0.141.0 "$B")
+check 'pin keeps the version it is given (a rollback or a resume names its own)' \
+  "NONE the gate refuses ${B:0:12}: Security has not reviewed #9 at the merged head; a Security RELEASE-OK for v0.141.0 at P ${B:0:12} overrides" "$out"
 # The cut comes before QA can check P (DOR-5689); Security's part still holds.
 : >"$tmp/fx/ship"
 printf '%s\n' "$B" >"$tmp/fx/signoffs"

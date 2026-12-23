@@ -65,7 +65,7 @@ describe('traceRuntime — wraps sendMessage without leaking content', () => {
     const traced = traceRuntime(runtime);
 
     const items: unknown[] = [];
-    for await (const ev of traced.sendMessage('sess-42', 'leak me: /Users/dorian/.env SECRET')) {
+    for await (const ev of traced.sendMessage('sess-42', 'leak me: /Users/ikechi/.env SECRET')) {
       items.push(ev);
     }
     expect(items).toHaveLength(2); // pass-through intact
@@ -74,7 +74,7 @@ describe('traceRuntime — wraps sendMessage without leaking content', () => {
     await shutdownObservability();
 
     const raw = fs.readFileSync(file!, 'utf-8');
-    expect(raw).not.toContain('/Users/dorian');
+    expect(raw).not.toContain('/Users/ikechi');
     expect(raw).not.toContain('SECRET');
     const span = raw
       .split('\n')
@@ -109,8 +109,8 @@ describe('traceRelay — records the dispatch shape, never the subject or payloa
     // carries secret-looking content.
     const subject = 'relay.agent.telegram.chat-987654321';
     const payload = {
-      text: 'API key sk-ant-0xdeadbeef, path /Users/dorian/.ssh/id_rsa',
-      recipient: '@dorian',
+      text: 'API key sk-ant-0xdeadbeef, path /Users/ikechi/.ssh/id_rsa',
+      recipient: '@ikechi',
     };
     const result = await traced.publish(subject, payload, { from: 'relay.agent.sender' });
     expect(result.deliveredTo).toBe(2); // pass-through intact
@@ -124,9 +124,9 @@ describe('traceRelay — records the dispatch shape, never the subject or payloa
       'chat-987654321',
       'telegram',
       'sk-ant',
-      '/Users/dorian',
+      '/Users/ikechi',
       'id_rsa',
-      '@dorian',
+      '@ikechi',
     ]) {
       expect(raw).not.toContain(secret);
     }

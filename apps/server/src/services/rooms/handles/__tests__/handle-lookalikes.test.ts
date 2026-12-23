@@ -46,12 +46,12 @@ describe('handleSkeleton', () => {
   });
 
   it.each([
-    ['d0rian', 'dorian'],
+    ['0rion', 'orion'],
     ['rnia', 'mia'],
     ['ana1', 'anal'],
-    ['D0RIAN', 'dorian'],
+    ['0RION', 'orion'],
     // DORKOS_EXTRA_FOLDS: `1`, `i`, `l` and `I` together; `.`, `_`, `-` together.
-    ['dor1an', 'dorian'],
+    ['or1on', 'orion'],
     ['adm1n', 'admin'],
     ['wr1ter-ops', 'writer-ops'],
     ['dorkos_pm', 'dorkos-pm'],
@@ -64,7 +64,7 @@ describe('handleSkeleton', () => {
   it.each([
     ['ana', 'bo'],
     ['ana', 'ana-pm'],
-    ['dorian', 'darian'],
+    ['orion', 'orian'],
   ])('keeps %s and %s apart', (a, b) => {
     expect(handleSkeleton(a)).not.toBe(handleSkeleton(b));
   });
@@ -82,14 +82,14 @@ describe('claiming a look-alike handle', () => {
 
   it('refuses an agent a handle that reads as a person’s, and names whose', () => {
     const person = registry.localHuman();
-    registry.setHandle(person.id, 'dorian');
+    registry.setHandle(person.id, 'orion');
     registerAgent(db, 'ULID_ANA', ANA_PATH, 'ana');
     const ana = registry.resolveAgent(ANA_PATH, 'Ana');
 
-    expect(() => registry.setHandle(ana.id, 'd0rian')).toThrow(
+    expect(() => registry.setHandle(ana.id, '0rion')).toThrow(
       expect.objectContaining({
         code: 'HANDLE_LOOKALIKE',
-        message: '@d0rian looks too much like @dorian. Pick a different one.',
+        message: '@0rion looks too much like @orion. Pick a different one.',
       })
     );
     expect(registry.getById(ana.id)?.handle).toBe('ana');
@@ -98,7 +98,7 @@ describe('claiming a look-alike handle', () => {
   it.each([
     ['writer-ops', ['wr1ter-ops', 'writer_ops', 'writer.ops', 'wrlter-ops']],
     ['dorkos-pm', ['dorkos_pm', 'dorkos.pm']],
-    ['dorian', ['dor1an', 'dorlan']],
+    ['orion', ['or1on', 'orlon']],
     ['admin', ['adm1n']],
   ])('refuses every look-alike of a live @%s', (live, attempts) => {
     registerAgent(db, 'ULID_ANA', ANA_PATH, 'ana');
@@ -169,11 +169,11 @@ describe('claiming a look-alike handle', () => {
 
   it('lets an author take a look-alike of its own handle', () => {
     const person = registry.localHuman();
-    registry.setHandle(person.id, 'dorian');
+    registry.setHandle(person.id, 'orion');
 
-    expect(registry.setHandle(person.id, 'd0rian').handle).toBe('d0rian');
-    // And back again: the released `dorian` is its own lineage's.
-    expect(registry.setHandle(person.id, 'dorian').handle).toBe('dorian');
+    expect(registry.setHandle(person.id, '0rion').handle).toBe('0rion');
+    // And back again: the released `orion` is its own lineage's.
+    expect(registry.setHandle(person.id, 'orion').handle).toBe('orion');
   });
 
   it('still refuses a Cyrillic look-alike as a spelling, before any skeleton', () => {

@@ -13,9 +13,9 @@ import {
   SOUL_MAX_CHARS,
 } from '@dorkos/shared/convention-files';
 import { CapabilityToolError } from '../capabilities/mcp-envelope.js';
-import { marksOf } from '../turn-power/turn-levels.js';
 import { marksHold, recordMarkRefused } from '../turn-power/turn-marks.js';
 import { choseFullAutonomy } from '../turn-power/full-autonomy.js';
+import { keptMarksOf } from '../turn-power/outsider-turn.js';
 
 /** Agent selector shared by capabilities that address one agent by id or directory. */
 export const agentSelectorSchema = {
@@ -210,7 +210,8 @@ export function refuseOutsiderAgentFiles(
   const personSet = namesPersonSetField(input);
   // A person's limits: refused for every agent, marked or not (DOR-3440, Security's Must).
   const fromAgent = context.sessionId !== undefined || context.identity !== undefined;
-  const marks = marksOf(context.sessionId, context.identity?.agentPath);
+  // Setup files: a gate the Outside text switch never lifts (D9).
+  const marks = keptMarksOf(context.sessionId, context.identity?.agentPath);
   if (!(personSet && fromAgent)) {
     if (!marksHold(marks)) return undefined;
     if (choseFullAutonomy(context.sessionId) && !namesBoundaries(input)) return undefined;

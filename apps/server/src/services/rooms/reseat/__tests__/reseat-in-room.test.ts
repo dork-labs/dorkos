@@ -282,7 +282,7 @@ describe('by hand (rooms.reseat)', () => {
     ]);
   });
 
-  // DOR-3145: Dorian's yes, with four limits. Through the real room service.
+  // DOR-3145: the owner's yes, with four limits. Through the real room service.
   it('refuses an agent another agent’s seat, and its own below 80% of its account', async () => {
     const w = open({
       accounts: [{ id: 'claude4', fiveHour: 79 }, { id: 'claude3' }],
@@ -303,7 +303,7 @@ describe('by hand (rooms.reseat)', () => {
     expect(w.notices()).toEqual([]);
   });
 
-  // Red when: the room line stops being written for an agent's own move. Dorian's second limit.
+  // Red when: the room line stops being written for an agent's own move. The owner's second limit.
   it('lets an agent move its own seat at 80%, with the room’s line and one Activity entry', async () => {
     const w = open({
       accounts: [{ id: 'claude4', fiveHour: 80 }, { id: 'claude3' }],

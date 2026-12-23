@@ -128,6 +128,8 @@ A third event type, `O`, is a **note**: something the exit status cannot carry. 
 
 **If the data branch is missing.** The collector never recreates it once a backup tag exists; `data-prepare` fails and the job summary prints the restore command, which pushes the newest tag's commit back to the branch: `git fetch origin tag ci-steward-data/<YYYY-Www> && git push origin 'ci-steward-data/<YYYY-Www>^{commit}:refs/heads/ci-steward-data'`. It creates the branch only on the very first run, when neither the branch nor any tag exists. Worktree sweeps (`scripts/worktree-janitor.sh`) treat the branch as protected.
 
+**Alarm health (DOR-5647).** `node packages/ci-steward/src/cli.ts alarm-health [--schedules <file>]` prints one line per alarm that is `OFF`, `PENDING` (approval) or `STALE`, with its age, then `alarm-health: N off, N pending, N stale, N unknown of M alarms`. It judges every workflow with `on.schedule` (read from the files; state and newest schedule run through `gh`) and every DorkOS schedule in `ci/alarms.yaml` (from `--schedules`, DorkOS `tasks_list` saved as JSON). Stale means past one cron interval after the next slot and at least 6 h past it, so a weekday cron is not stale on Monday morning. An unreadable source, a missing export or a listed name not in it counts as unknown and exits 1, never an all-clear.
+
 ## The census and the deadlock invariant
 
 `node packages/ci-steward/src/cli.ts census` generates the facts that live in YAML (triggers, events reported on, required, timeout, retries, shards, invoked scripts) and fails when:

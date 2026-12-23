@@ -22,7 +22,6 @@ vi.mock('../../services/core/config-manager.js', () => ({
 vi.mock('../../services/telemetry/reporters/feedback-reporter.js', () => ({
   sendFeedback: vi.fn(),
   resolveFeedbackIdentity: vi.fn(),
-  listMyFeedback: vi.fn(),
 }));
 vi.mock('../../lib/log-excerpt.js', () => ({ getRecentLogExcerpt: vi.fn() }));
 vi.mock('../../lib/transcript-excerpt.js', () => ({
@@ -44,7 +43,6 @@ vi.mock('../../lib/version.js', () => ({ SERVER_VERSION: '0.47.0', IS_DEV_BUILD:
 import {
   sendFeedback,
   resolveFeedbackIdentity,
-  listMyFeedback,
 } from '../../services/telemetry/reporters/feedback-reporter.js';
 import { getRecentLogExcerpt } from '../../lib/log-excerpt.js';
 import { getSessionTranscriptExcerpt } from '../../lib/transcript-excerpt.js';
@@ -59,7 +57,6 @@ const fixtureTarget = swappableServer();
 const mockSend = vi.mocked(sendFeedback);
 const mockResolveIdentity = vi.mocked(resolveFeedbackIdentity);
 const mockGetLogExcerpt = vi.mocked(getRecentLogExcerpt);
-const mockListMyFeedback = vi.mocked(listMyFeedback);
 const mockGetTranscript = vi.mocked(getSessionTranscriptExcerpt);
 const mockGetRoomTranscript = vi.mocked(getRoomTranscriptExcerpt);
 const mockResolveCaller = vi.mocked(resolveCallerViewer);
@@ -221,8 +218,8 @@ describe('feedback route', () => {
       mockSend.mockResolvedValue({ ok: true });
       mockResolveIdentity.mockResolvedValue({
         userId: 'user_1',
-        email: 'dorian@example.com',
-        name: 'Dorian',
+        email: 'ikechi@example.com',
+        name: 'Ikechi',
       });
 
       const res = await request(
@@ -234,7 +231,7 @@ describe('feedback route', () => {
       expect(res.status).toBe(200);
       expect(mockResolveIdentity).toHaveBeenCalledWith('user_1');
       expect(mockSend.mock.calls[0][0]).toMatchObject({
-        identity: { userId: 'user_1', email: 'dorian@example.com', name: 'Dorian' },
+        identity: { userId: 'user_1', email: 'ikechi@example.com', name: 'Ikechi' },
       });
     });
 
@@ -257,8 +254,8 @@ describe('feedback route', () => {
       mockSend.mockResolvedValue({ ok: true });
       mockResolveIdentity.mockResolvedValue({
         userId: 'user_1',
-        email: 'dorian@example.com',
-        name: 'Dorian',
+        email: 'ikechi@example.com',
+        name: 'Ikechi',
       });
 
       const res = await request(
@@ -350,10 +347,10 @@ describe('feedback route', () => {
           sessionId: 'sess_123',
           includeTranscript: true,
           includeServerLogs: true,
-          transcriptExcerpt: 'CLIENT unscrubbed /Users/dorian/secret sk-deadbeef00000000',
+          transcriptExcerpt: 'CLIENT unscrubbed /Users/ikechi/secret sk-deadbeef00000000',
           diagnostics: {
             clientReport: { version: '0.47.0', platform: 'darwin-arm64', runtimes: [], flags: {} },
-            serverLogExcerpt: 'CLIENT log leak /Users/dorian/.env',
+            serverLogExcerpt: 'CLIENT log leak /Users/ikechi/.env',
           },
         });
 
@@ -382,7 +379,7 @@ describe('feedback route', () => {
           includeServerLogs: true,
           diagnostics: {
             clientReport: { version: '0.75.0', platform: 'darwin-arm64', runtimes: [], flags: {} },
-            serverLogExcerpt: 'CLIENT log leak /Users/dorian/.env',
+            serverLogExcerpt: 'CLIENT log leak /Users/ikechi/.env',
             shellLogExcerpt: '2026-09-14 15:25:25.123 info [renderer] Reloading the window.',
           },
         });
@@ -406,14 +403,14 @@ describe('feedback route', () => {
         message: 'it crashed',
         sessionId: 'sess_123',
         includeTranscript: true,
-        transcriptExcerpt: 'CLIENT unscrubbed /Users/dorian/secret',
+        transcriptExcerpt: 'CLIENT unscrubbed /Users/ikechi/secret',
       });
 
       const submitted = mockSend.mock.calls[0][0] as {
         submission: { transcriptExcerpt?: string };
       };
       expect(submitted.submission.transcriptExcerpt).toBe('user: it broke\nassistant: looking');
-      expect(submitted.submission.transcriptExcerpt).not.toContain('/Users/dorian');
+      expect(submitted.submission.transcriptExcerpt).not.toContain('/Users/ikechi');
     });
   });
 
@@ -591,41 +588,6 @@ describe('feedback route', () => {
         submission: { diagnostics?: { serverLogExcerpt?: string } };
       };
       expect(submitted.submission.diagnostics?.serverLogExcerpt).toBeUndefined();
-    });
-  });
-
-  describe('GET /api/feedback/mine (feedback-pipeline Part 4)', () => {
-    it('returns the items resolved by listMyFeedback', async () => {
-      const items = [
-        {
-          id: 'row-1',
-          kind: 'bug' as const,
-          message: 'it broke',
-          status: 'in_progress' as const,
-          createdAt: '2026-08-01T00:00:00.000Z',
-          hasScreenshot: false,
-          hasTranscript: false,
-        },
-      ];
-      mockListMyFeedback.mockResolvedValue(items);
-
-      const res = await request(fixtureTarget.mount(buildApp())).get('/api/feedback/mine');
-
-      expect(res.status).toBe(200);
-      expect(res.body).toEqual(items);
-      expect(mockListMyFeedback).toHaveBeenCalledWith({ dorkHome: '/tmp/dork-test' });
-    });
-
-    it('returns 502 when listMyFeedback throws (site unreachable or non-OK)', async () => {
-      mockListMyFeedback.mockRejectedValue(new Error('Feedback tracking read failed: HTTP 500'));
-
-      const res = await request(fixtureTarget.mount(buildApp())).get('/api/feedback/mine');
-
-      expect(res.status).toBe(502);
-      expect(res.body).toMatchObject({
-        code: 'upstream_unavailable',
-        detail: 'Couldn’t reach the feedback service.',
-      });
     });
   });
 

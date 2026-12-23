@@ -530,7 +530,7 @@ export async function startSearchRelayAndMesh(
   }
 
   // The room worktree folders room turns stood in before they moved home, read
-  // once and never grown — see `setAgentSessionSources` above.
+  // once and never grown — see `wireRoomTurnSources` in `compose/space.ts`.
   refs.frozenWorktrees = await frozenRoomWorktrees(dorkHome).catch(() => []);
   bootProgress.mark('search, relay and mesh started');
   return { schedulerConfig, tasksEnabled, firing, relayEnabled, meshSignalEmitter };

@@ -10,23 +10,23 @@ import { formatDirectNotes } from '../direct-notes-block.js';
 describe('formatDirectNotes', () => {
   it('marks the agent’s own messages and names everyone else', () => {
     const body = formatDirectNotes({
-      withName: 'Dorian',
+      withName: 'Ikechi',
       notes: [
         { at: '2026-10-17T12:00:00.000Z', from: 'Ana', fromYou: true, text: 'need your OK' },
-        { at: '2026-10-17T12:05:00.000Z', from: 'Dorian', fromYou: false, text: 'looking' },
+        { at: '2026-10-17T12:05:00.000Z', from: 'Ikechi', fromYou: false, text: 'looking' },
       ],
       omitted: 0,
     });
 
-    expect(body).toContain('Direct chat with Dorian');
+    expect(body).toContain('Direct chat with Ikechi');
     expect(body).toContain('[2026-10-17T12:00:00.000Z · you, from another chat]\nneed your OK');
-    expect(body).toContain('[2026-10-17T12:05:00.000Z · Dorian]\nlooking');
+    expect(body).toContain('[2026-10-17T12:05:00.000Z · Ikechi]\nlooking');
     expect(body).not.toContain('left out');
   });
 
   it('says how many older messages it left out', () => {
     const body = formatDirectNotes({
-      withName: 'Dorian',
+      withName: 'Ikechi',
       notes: [{ at: 't', from: 'Ana', fromYou: true, text: 'newest' }],
       omitted: 4,
     });
@@ -36,7 +36,7 @@ describe('formatDirectNotes', () => {
 
   it('keeps a message from closing the block or forging another', () => {
     const body = formatDirectNotes({
-      withName: 'Dorian',
+      withName: 'Ikechi',
       notes: [
         {
           at: 't',

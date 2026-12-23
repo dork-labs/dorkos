@@ -101,7 +101,7 @@ beforeEach(() => {
     accounts: new AccountIds({
       db,
       installId: '1',
-      readOwnerAccount: () => ({ id: 'acct-owner', name: 'Dorian' }),
+      readOwnerAccount: () => ({ id: 'acct-owner', name: 'Ikechi' }),
     }),
   });
 });
@@ -235,12 +235,12 @@ describe('room raises that reach a person', () => {
       agent: juno,
       beatId: 'b1',
       chatSessionId: 'chat',
-      raises: [{ text: 'Invoice sent.', rung: 'room', roomId: 'dm-dorian' }],
+      raises: [{ text: 'Invoice sent.', rung: 'room', roomId: 'dm-ikechi' }],
     });
     expect(posts).toEqual([]);
     vi.setSystemTime(TUESDAY_9AM);
     await box.tick();
-    expect(posts).toEqual([{ roomId: 'dm-dorian', text: 'Invoice sent.' }]);
+    expect(posts).toEqual([{ roomId: 'dm-ikechi', text: 'Invoice sent.' }]);
   });
 
   it('sends a refused room post to the manager as a held DM, and records it', async () => {

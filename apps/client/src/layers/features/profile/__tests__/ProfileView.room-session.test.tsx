@@ -51,7 +51,7 @@ import { profileStack } from '../model/profile-stack';
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 
 const ROOM_ID = 'room-general';
-const OWNER = MOCK_TEAM_ROSTER.find((m) => m.id === 'person-dorian')!;
+const OWNER = MOCK_TEAM_ROSTER.find((m) => m.id === 'person-ikechi')!;
 const WARDEN = MOCK_TEAM_ROSTER.find((m) => m.id === 'agent-warden')!;
 const SCOUT = MOCK_TEAM_ROSTER.find((m) => m.id === 'agent-scout')!;
 const WARDEN_PATH = WARDEN.agent!.projectPath!;
@@ -87,7 +87,7 @@ const ROOM = {
     agentMember('author-warden', WARDEN_PATH, 'Warden'),
     agentMember('author-scout', SCOUT_PATH, 'Scout'),
   ],
-  viewerAuthorId: 'author-dorian',
+  viewerAuthorId: 'author-ikechi',
   reactionFrequents: [],
 } as unknown as RoomWithRoster;
 

@@ -307,7 +307,7 @@ describe('AuditLog', () => {
   });
 
   it('leaves ordinary flags and set commands alone', () => {
-    const text = 'git config set user.name Dorian && tar -p -cf a.tar . && curl -u admin https://x';
+    const text = 'git config set user.name Ikechi && tar -p -cf a.tar . && curl -u admin https://x';
     expect(log.record(input({ summary: text }))!.summary).toBe(text);
   });
 
@@ -319,8 +319,8 @@ describe('AuditLog', () => {
   });
 
   it('leaves ordinary words that only look close alone', () => {
-    const event = log.record(input({ summary: 'author=Dorian changed the tokenizer docs' }))!;
-    expect(event.summary).toBe('author=Dorian changed the tokenizer docs');
+    const event = log.record(input({ summary: 'author=Ikechi changed the tokenizer docs' }))!;
+    expect(event.summary).toBe('author=Ikechi changed the tokenizer docs');
   });
 
   it('hands a gap at a page boundary to the next page, which reports it', () => {

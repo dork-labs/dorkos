@@ -200,7 +200,7 @@ describe('the card for tasks.approve', () => {
       'a per-user key on /mcp',
       () => external(undefined),
       {
-        actor: { accountId: 'user:u1', kind: 'person' as const, name: 'Dorian' },
+        actor: { accountId: 'user:u1', kind: 'person' as const, name: 'Ikechi' },
         surface: 'mcp' as const,
         credential: { kind: 'api-key', idHash: 'k1' },
       },
@@ -295,7 +295,7 @@ describe('where the two actions are reachable', () => {
   });
 });
 
-describe('tasks.set_mode on the agent’s own task (Dorian’s rule)', () => {
+describe('tasks.set_mode on the agent’s own task (the owner’s rule)', () => {
   it('is allowed without a card at the default, in the agent’s own chat', async () => {
     const id = waitingTask();
     store.updateTask(id, { status: 'active' });

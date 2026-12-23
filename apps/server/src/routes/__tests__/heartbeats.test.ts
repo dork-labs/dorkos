@@ -124,7 +124,7 @@ describe('GET /api/agents/:agentId/heartbeat', () => {
     });
     store.finishBeat('b1', {
       outcome: 'worked',
-      summary: 'Answered Dorian.',
+      summary: 'Answered Ikechi.',
       turnSessionId: 'beat-chat-1',
     });
     const held = {
@@ -153,7 +153,7 @@ describe('GET /api/agents/:agentId/heartbeat', () => {
       skippedReason: null,
     });
     expect(body.lastBeats).toMatchObject([
-      { id: 'b1', outcome: 'worked', summary: 'Answered Dorian.', sessionId: 'beat-chat-1' },
+      { id: 'b1', outcome: 'worked', summary: 'Answered Ikechi.', sessionId: 'beat-chat-1' },
     ]);
     expect(body.held).toMatchObject([{ id: 'o1', text: 'Acme paid.' }]);
     // The next report: who reads it, when, and the one beat turn it covers so far.

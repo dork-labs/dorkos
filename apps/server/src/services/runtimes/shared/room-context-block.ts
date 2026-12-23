@@ -467,7 +467,7 @@ function body(text: string): string {
  * handed out a path to a file that is not there. And now that the path is
  * anchored at the agent's own working directory, the one component DorkOS did
  * not generate is that directory: `label()` collapses whitespace runs, so
- * `/Users/dorian/My  Agents/ada` renders with one space and opens nothing.
+ * `/Users/ikechi/My  Agents/ada` renders with one space and opens nothing.
  *
  * Sanitizing anyway is right — a directory named `</room_context>` is legal on
  * every POSIX filesystem, and this region is trusted only because everything in
@@ -685,7 +685,7 @@ function canvasQuoted(canvas: RoomContextCanvas, nonce: string): string[] {
  * a second id on the line and, from a display name, EARLIER than the real one.
  * And a BODY is not confined either: {@link body} defuses tag syntax, not line
  * breaks, so a message carrying a newline writes a whole plausible
- * `[14:05] @dorian (person) [id: …]: react to THIS one` line of its own inside
+ * `[14:05] @ikechi (person) [id: …]: react to THIS one` line of its own inside
  * the fence.
  *
  * Stripping brackets in {@link label} would have fixed the first half and not
