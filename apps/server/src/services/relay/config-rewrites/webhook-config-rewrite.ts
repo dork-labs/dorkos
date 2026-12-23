@@ -56,21 +56,25 @@ export function rewriteOldWebhookEntries(entries: readonly unknown[]): WebhookRe
 }
 
 /**
- * Finish a rewrite once its save was queued: wait for the save, then delete
- * each rewritten webhook's stored inbound secret, under its current and its
- * pre-DOR-3271 name, and name each webhook in the log, never a secret. A
- * failed save is logged, not thrown, and deletes nothing: the connections still
- * run from what was read, and the next load tries the rewrite again.
+ * Finish a rewrite: queue the save at once, in the caller's tick, wait for it,
+ * then delete each rewritten webhook's stored inbound secret, under its current
+ * and its pre-DOR-3271 name, and name each webhook in the log, never a secret.
+ * Nothing rewritten saves nothing. A failed save is logged, not thrown, and
+ * deletes nothing: the connections still run from what was read, and the next
+ * load tries the rewrite again.
  *
  * @param rewrittenIds - The webhooks {@link rewriteOldWebhookEntries} changed.
- * @param saved - The queued save of the rewritten file.
+ * @param save - Queues the save of the rewritten file.
  * @param store - The credential store an older install moved the secret into.
  */
 export async function finishWebhookRewrite(
   rewrittenIds: readonly string[],
-  saved: Promise<void>,
+  save: () => Promise<void>,
   store: CredentialStore
 ): Promise<void> {
+  if (rewrittenIds.length === 0) return;
+  // Called before any await, so the save is queued in the same tick as the edit.
+  const saved = save();
   try {
     await saved;
   } catch (err) {

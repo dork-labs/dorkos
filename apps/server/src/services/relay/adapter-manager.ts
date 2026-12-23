@@ -33,7 +33,6 @@ import { logger } from '../../lib/logger.js';
 import { AdapterError } from './adapter-error.js';
 import {
   loadAdapterConfig,
-  saveAdapterConfig,
   unparsedEntryId,
   ensureDefaultAdapterConfig,
   watchAdapterConfig,
@@ -354,11 +353,10 @@ export class AdapterManager {
    * is saved in the same tick, through the queued save, and its old inbound
    * secret is deleted once that save lands.
    */
-  private applyLoaded(loaded: LoadedAdapterConfigs): Promise<void> | undefined {
+  private applyLoaded(loaded: LoadedAdapterConfigs): Promise<void> {
     ({ adapters: this.configs, unparsed: this.unparsedConfigEntries } = loaded);
     const ids = loaded.rewrittenWebhookIds;
-    if (ids.length === 0) return undefined;
-    return finishWebhookRewrite(ids, this.persistConfigs(), this.secretsCtx.store);
+    return finishWebhookRewrite(ids, () => this.persistConfigs(), this.secretsCtx.store);
   }
 
   /** Load config, start enabled adapters, begin watching for changes. */
@@ -371,9 +369,7 @@ export class AdapterManager {
     // Migrate any legacy cleartext bot tokens into the encrypted credential
     // store, rewriting adapters.json to hold references (DOR-280). An
     // already-bound bot keeps working: its token is moved, not invalidated.
-    if (await materializeAdapterSecrets(this.configs, this.secretsCtx)) {
-      await saveAdapterConfig(this.configPath, this.configs, this.unparsedConfigEntries);
-    }
+    if (await materializeAdapterSecrets(this.configs, this.secretsCtx)) await this.persistConfigs();
 
     // Correct builtin flag on user-created adapters.
     // Only the built-in claude-code adapter should have builtin: true.
@@ -385,7 +381,7 @@ export class AdapterManager {
       }
     }
     if (needsSave) {
-      await saveAdapterConfig(this.configPath, this.configs, this.unparsedConfigEntries);
+      await this.persistConfigs();
       logger.info('[AdapterManager] Corrected builtin flag on user-created adapter(s)');
     }
 

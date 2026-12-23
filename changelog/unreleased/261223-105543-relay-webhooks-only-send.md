@@ -3,6 +3,7 @@ covers:
   - 'feat(relay): Relay webhooks only send; the inbound route is gone (DOR-5171)'
   - 'feat(extensions): a rebuilt mini app asks a person again before it reads a connection, in plain words (DOR-5171)'
   - 'fix(relay): the webhook rewrite saves through the queue and deletes the stored inbound secret (DOR-5171)'
+  - "refactor(relay): the manager's loads and saves all go through the queued save (DOR-5171)"
 ---
 
 ### Changed
