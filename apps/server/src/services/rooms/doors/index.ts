@@ -7,6 +7,7 @@
  * @module services/rooms/doors
  */
 import type { CapabilityDomain } from '../../core/capabilities/capability-definition.js';
+import { roomsDomain } from '../room-capabilities.js';
 import { roomReadDoors } from './room-read-doors.js';
 import { roomFileReadDoors } from './room-file-read-doors.js';
 import { roomCanvasReadDoors } from './room-canvas-read-doors.js';
@@ -16,3 +17,6 @@ export const roomReadDoorsDomain: CapabilityDomain = {
   name: 'rooms',
   capabilities: [...roomReadDoors, ...roomFileReadDoors, ...roomCanvasReadDoors],
 };
+
+/** The room tools and the room reads on their REST paths: what the registry composes together. */
+export const ROOM_DOMAINS: readonly CapabilityDomain[] = [roomsDomain, roomReadDoorsDomain];

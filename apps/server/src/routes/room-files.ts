@@ -110,8 +110,9 @@ router.post('/:id/repo', (c) =>
  */
 router.get('/:id/files/raw', (c) =>
   roomRoute(c, 'GET /:id/files/raw', async (caller) => {
-    // Caller first, for the reason `GET /:id/files` above writes down.
-    const viewer = caller();
+    // Caller first, as `rooms.read_file` on the mount: an unverifiable agent
+    // token answers 401 before a malformed query answers 400.
+    caller();
     const query = parseOrRefuse(c, RoomFileContentQuerySchema, readQuery(c));
     if (query instanceof Response) return query;
     getRoomService().assertCanReadFiles(c.req.param('id'), caller.viewer());
