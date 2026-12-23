@@ -421,22 +421,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_PR: ${{ github.event.pull_request.number }}
-          EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
           DISPATCH_PR: ${{ github.event.inputs.pr }}
           REPO: ${{ github.repository }}
-        # `head` is the one commit this run reviews: the event's head on
-        # `pull_request`, and on a dispatch the PR's head read once, here. The
-        # checkout below and REVIEW_HEAD_SHA both use it, so a push during the
-        # review cannot change what is read or what the verdict names
-        # (scripts/review-gh.sh refuses once the PR's head is another commit).
         run: |
           if [ "$EVENT_NAME" != 'workflow_dispatch' ]; then
-            [[ "$EVENT_HEAD" =~ ^[0-9a-f]{40}$ ]] || {
-              echo "::error::unexpected head commit '$EVENT_HEAD'"
-              exit 1
-            }
             echo "number=$EVENT_PR" >> "$GITHUB_OUTPUT"
-            echo "head=$EVENT_HEAD" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -447,10 +436,9 @@ jobs:
               ;;
           esac
 
-          pr_info=$(gh pr view "$DISPATCH_PR" --repo "$REPO" \
-            --json headRepositoryOwner,headRepository,headRefOid \
-            --jq '"\(.headRepositoryOwner.login)/\(.headRepository.name) \(.headRefOid)"')
-          read -r head_repo head_sha <<<"$pr_info"
+          head_repo=$(gh pr view "$DISPATCH_PR" --repo "$REPO" \
+            --json headRepositoryOwner,headRepository \
+            --jq '"\(.headRepositoryOwner.login)/\(.headRepository.name)"')
           if [ "$head_repo" != "$REPO" ]; then
             # Written BEFORE the exit, so "Report the outcome class" below can
             # tell a fork refusal apart from an infrastructure failure. An
@@ -461,12 +449,7 @@ jobs:
             exit 1
           fi
 
-          [[ "$head_sha" =~ ^[0-9a-f]{40}$ ]] || {
-            echo "::error::could not read the head commit of #$DISPATCH_PR; got '$head_sha'"
-            exit 1
-          }
           echo "number=$DISPATCH_PR" >> "$GITHUB_OUTPUT"
-          echo "head=$head_sha" >> "$GITHUB_OUTPUT"
 
       # DEPENDABOT, HONESTLY (report 07 §6: 5 of 52 failures in 30 days, every
       # one of them a Dependabot PR). `allowed_bots` below lets the action start
@@ -529,9 +512,8 @@ jobs:
           # the PR's test-merge ref — leave that path exactly as it was. A
           # workflow_dispatch run would otherwise check out the dispatched branch
           # (main) and review the PR against the wrong files, so point it at the
-          # target PR's head instead: the exact commit "Resolve target PR" read,
-          # never the moving refs/pull/N/head.
-          ref: ${{ github.event_name == 'workflow_dispatch' && steps.target.outputs.head || '' }}
+          # target PR's head instead.
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/pull/{0}/head', steps.target.outputs.number) || '' }}
 
       # SECURITY (DOR-457). On `pull_request` the action neutralizes the PR head's
       # agent config for us. On `workflow_dispatch` it does not, so do it here.
@@ -1009,11 +991,10 @@ jobs:
           REVIEW_REPO: ${{ github.repository }}
           REVIEW_PR: ${{ steps.target.outputs.number }}
           # The head this review is about, stamped into the Security verdict by
-          # the helper (DOR-5099): the commit "Resolve target PR" chose, on both
-          # triggers. A validated 40-hex SHA, never a path, so it cannot point
-          # anything into the workspace. The helper refuses to read or post once
-          # the PR's head is another commit.
-          REVIEW_HEAD_SHA: ${{ steps.target.outputs.head }}
+          # the helper (DOR-5099). Empty on a dispatch, where the helper resolves
+          # the PR's current head itself. A SHA from the event payload, never a
+          # path, so it cannot point anything into the workspace.
+          REVIEW_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           # The mode decided above, stamped by the helper into the summary's
           # marker, which is what the next push's mode is decided from.
           REVIEW_MODE: ${{ steps.review-mode.outputs.mode || 'full' }}
