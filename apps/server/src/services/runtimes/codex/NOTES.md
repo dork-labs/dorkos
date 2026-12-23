@@ -207,6 +207,16 @@ catalog and marked `gpt-6-astra` as the default. The same probe on `0.147.0` log
 model-cache schema error and omitted Astra, which is why the two packages must remain
 on the same current version.
 
+**2026-12-23 update:** the pin moved to `0.180.0` across the whole family. The SDK's
+`ThreadItem` union gained `tool_call`, `collab_tool_call`, `function_call_output`,
+`hook_prompt` and `sub_agent_activity`; the exec mapper shows none of them. The app-server
+protocol dropped the `currentTime/read` server request and added three notifications
+(`thread/section/changed`, `thread/sample/textDelta`, `thread/search/partial`), all
+`ignored`. `ThreadItem` now carries shared `startedAtMs`/`completedAtMs` beside its
+`oneOf`. On Linux, 0.168.0 replaced the `rg` deny-glob scan with an in-process walk that
+reads a leading `!` literally, so `policy/hidden-folder-scans.ts` no longer writes skip
+keys. See `research/runtime-upgrades/codex-sdk/0.163.0-to-0.180.0/`.
+
 **2026-10-20 update:** the pin moved to `0.163.0` across the whole family (SDK, bundled
 CLI, desktop per-platform aliases, `CODEX_PACKAGE_VERSION`, `PINNED_CODEX_APP_SERVER_VERSION`).
 The SDK's `index.d.ts` gained only `CyberAccessProgram` and an optional

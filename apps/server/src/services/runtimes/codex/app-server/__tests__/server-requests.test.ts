@@ -339,7 +339,6 @@ describe('mapServerRequest (spec §10)', () => {
       ],
       ['account/chatgptAuthTokens/refresh', undefined],
       ['attestation/generate', undefined],
-      ['currentTime/read', undefined],
     ] as const) {
       expect(mapServerRequest({ id: 9, method, params: {} }, noTurn)).toMatchObject({
         refuse: refusal,

@@ -30,7 +30,9 @@ import { projectSlug } from './sessions/project-slug.js';
 export function hasUnmovedClaudeMemory(accountRoot: string, agentPath: string): boolean {
   let files: string[];
   try {
-    files = readdirSync(path.join(accountRoot, 'projects', projectSlug(agentPath), 'memory'));
+    files = readdirSync(
+      path.join(accountRoot, 'projects', projectSlug(agentPath, accountRoot), 'memory')
+    );
   } catch {
     return false;
   }

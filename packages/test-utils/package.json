@@ -70,10 +70,10 @@
     "vitest": "^4.1.11"
   },
   "optionalDependencies": {
-    "opencode-darwin-arm64": "1.19.3",
-    "opencode-linux-x64": "1.19.3",
-    "opencode-windows-arm64": "1.19.3",
-    "opencode-windows-x64": "1.19.3",
-    "opencode-windows-x64-baseline": "1.19.3"
+    "opencode-darwin-arm64": "1.19.6",
+    "opencode-linux-x64": "1.19.6",
+    "opencode-windows-arm64": "1.19.6",
+    "opencode-windows-x64": "1.19.6",
+    "opencode-windows-x64-baseline": "1.19.6"
   }
 }
