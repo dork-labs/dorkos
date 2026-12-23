@@ -47,6 +47,7 @@ import {
 import { copyPageSource } from './page-copy.js';
 import { forgetOwnPageOrigins } from './page-owner-view.js';
 import { pageDoor, pageTool, pageVerb, recordedPage } from './page-read-capabilities.js';
+import { attributionOf, pageRowFor } from './page-attribution.js';
 import { pageRowOf } from './page-view.js';
 import { PublishServiceRefusal, type PublishClient } from './publish-client.js';
 import { publishingDepsOf, type PublishingDeps } from './publishing-deps.js';
@@ -102,11 +103,13 @@ async function afterCommit(
  * Run a change against a page as last read; a stale read answers
  * `page_changed` carrying the page as it is now (§8.3).
  *
+ * @param publishing - The page deps, for the refusal's row.
  * @param client - The client for this install's key.
  * @param pageId - The page.
  * @param run - The change.
  */
 export async function againstLivePage<T>(
+  publishing: PublishingDeps,
   client: PublishClient,
   pageId: string,
   run: () => Promise<T>
@@ -119,7 +122,7 @@ export async function againstLivePage<T>(
     }
     let live: PageRow | undefined;
     try {
-      live = pageRowOf((await client.getPage(pageId)).page);
+      live = await pageRowFor(publishing, (await client.getPage(pageId)).page);
     } catch {
       live = undefined;
     }
@@ -163,24 +166,26 @@ export const pagePublishCapability = defineCapability({
     // A new link may be the first on its origin: the canvas asks Publish again.
     forgetOwnPageOrigins();
     const title = copy.preview.title;
-    const page = pageRowOf(done.page);
+    const pageId = done.page.id;
     const provenance = provenanceOf(publishing, context);
     const facts: PageAuditFacts = {
       action: 'page.published',
       operation: 'create',
-      pageId: page.pageId,
+      pageId,
       title,
       change: [{ field: 'version', after: done.version.version }],
       summary: `Published “${title}”, private to its owner`,
     };
     await afterCommit(publishing, context, facts, () =>
-      publishing.records.saveVersion(page.pageId, {
+      publishing.records.saveVersion(pageId, {
         source: copy.source,
         version: done.version.version,
         provenance,
         deleted: done.deletedVersions,
       })
     );
+    // Read after the record is kept, so the row names who published it.
+    const page = await pageRowFor(publishing, done.page);
     return {
       page,
       pageId: page.pageId,
@@ -257,7 +262,7 @@ export const pageUpdateCapability = defineCapability({
           if (outside) publishing.recordMarkRefused(context, 'page.update');
           if (context.mcpServer === 'external' || outside) throw sharedUpdateHeld();
         }
-        const done = await againstLivePage(client, input.pageId, () =>
+        const done = await againstLivePage(publishing, client, input.pageId, () =>
           client.publish(copy.files, { pageId: input.pageId, expect: input.expect })
         );
         return { detail, record, done };
@@ -286,7 +291,7 @@ export const pageUpdateCapability = defineCapability({
       })
     );
     return {
-      page: pageRowOf(done.page),
+      page: await pageRowFor(publishing, done.page),
       version,
       shown: done.page.shownVersion === version,
       versionsDeleted: done.deletedVersions,
@@ -320,7 +325,7 @@ export const pageTakeDownCapability = defineCapability({
     const publishing = publishingDepsOf(deps);
     const detail = await withPublishClient(publishing, async (client) => {
       const detail = await onService(() => client.getPage(pageId));
-      await againstLivePage(client, pageId, () =>
+      await againstLivePage(publishing, client, pageId, () =>
         client.takeDown(pageId, publishExpectOf(detail.page))
       );
       return detail;
@@ -347,6 +352,9 @@ export const pageTakeDownCapability = defineCapability({
       refs: others,
     };
     await afterCommit(publishing, context, facts, () => publishing.records.forget(pageId));
-    return { page: pageRowOf(detail.page), takenDown: true as const };
+    return {
+      page: pageRowOf(detail.page, attributionOf(publishing, record)),
+      takenDown: true as const,
+    };
   },
 });

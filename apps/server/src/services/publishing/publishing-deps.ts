@@ -45,6 +45,10 @@ export interface PublishingDeps {
   readonly agentFolderOf: (agentId: string) => string | undefined;
   /** An agent's id, by its folder; `undefined` for none registered there. */
   readonly agentIdOf: (agentFolder: string) => string | undefined;
+  /** An agent's name, by its id; `undefined` for no such agent. */
+  readonly agentNameOf: (agentId: string) => string | undefined;
+  /** The room a chat is a seat of, with the name a person calls it; `undefined` for none. */
+  readonly roomOfChat: (chatId: string) => { roomId: string; name: string } | undefined;
   /** Whether the calling turn has read words from outside the team. */
   readonly turnReadOutsideWords: (context: CapabilityHandlerContext) => boolean;
   /** Record an action the calling turn's mark refused (spec `fewer-asks` §5.3). */

@@ -19666,6 +19666,21 @@ export interface components {
             passwordGeneration: number;
             createdAt: string;
             lastChangedAt: string;
+            /** @description The agent that published it. Null for a person, or when no agent is known. */
+            publisher: {
+                agentId: string;
+                name: string;
+            } | null;
+            /** @description The room whose chat published it: `#slug` for a channel. Null for a direct chat. */
+            room: {
+                roomId: string;
+                name: string;
+            } | null;
+            /**
+             * @description A doc, or a site (web files or a mini app). Null when the app has no record.
+             * @enum {string|null}
+             */
+            kind: "doc" | "site" | null;
         };
         ConnectorGrantExclusionChange: {
             connectionId: string;
@@ -54531,6 +54546,10 @@ export interface operations {
                 cursor?: string;
                 /** @description How many this page holds, 1 to 200. */
                 limit?: number;
+                /** @description Only pages published from this room`s chats. A page may hold more or fewer rows. */
+                roomId?: string;
+                /** @description Only pages this agent published. A page may hold more or fewer rows. */
+                agentId?: string;
             };
             header?: never;
             path?: never;
