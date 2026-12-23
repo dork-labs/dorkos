@@ -2,6 +2,7 @@
 covers:
   - 'feat(extensions): the approval card lists the connection events a mini app accepts (DOR-5311)'
   - "feat(connectors): Settings lists a mini app's notifications under its name (DOR-5311)"
+  - 'feat(extensions): name connection events wherever wakes are named (DOR-5311)'
 ---
 
 ### Added

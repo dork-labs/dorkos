@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { extendZodWithOpenApiOnce } from './zod-openapi.js';
 import { GrantFields, sortedEvents } from './extension-approval/grant-fields.js';
 export { runsAnyProgram } from './extension-approval/program-risk.js';
+export { eventTypeWords } from './extension-approval/event-type-words.js';
 export * from './extension-approval/trusted-sources.js';
 
 extendZodWithOpenApiOnce();
@@ -611,6 +612,11 @@ export const ApprovalSetGrantSchema = z.object({
   agents: z.array(z.string()),
   /** Names of members that may wake a chat that asks them to watch (`allow.wakes`). */
   wakes: z.array(z.string()).optional(),
+  /**
+   * The connected apps' event types members accept, by service: every member's
+   * together, each list A–Z without repeats. Absent: none declares any.
+   */
+  connectionEvents: z.record(z.string(), z.array(z.string())).optional(),
   /** What they may reach: anything (a full-access member), or these hosts. */
   network: z.object({ anything: z.boolean(), hosts: z.array(z.string()) }),
 });

@@ -5,26 +5,11 @@
  *
  * @module entities/extension/lib/connection-event-lines
  */
+import { eventTypeWords } from '@dorkos/shared/extension-approval-schemas';
 import type { ExtensionPermissionLine } from './permission-lines';
 
 /** Event types by service, as the server records them. */
 export type ConnectionEvents = Readonly<Record<string, readonly string[]>>;
-
-/**
- * An event type slug as a person reads it: `pull_request.review_submitted`
- * reads "Pull request review submitted". A slug with no letters stays as it is.
- *
- * @param eventType - The event type as the connected app names it.
- */
-function eventTypeWords(eventType: string): string {
-  const words = eventType
-    .replaceAll(/([a-z0-9])([A-Z])/gu, '$1 $2')
-    .replaceAll(/[._:-]+/gu, ' ')
-    .replaceAll(/\s+/gu, ' ')
-    .trim()
-    .toLowerCase();
-  return words ? `${words.charAt(0).toUpperCase()}${words.slice(1)}` : eventType;
-}
 
 /**
  * One line per service: "Can receive these events from <service>:" with a row
