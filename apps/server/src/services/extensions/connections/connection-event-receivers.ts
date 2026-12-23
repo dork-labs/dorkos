@@ -5,6 +5,7 @@
  *
  * @module services/extensions/connections/connection-event-receivers
  */
+import type { Db } from '@dorkos/db';
 import type { ExtensionRecord } from '@dorkos/extension-api';
 import type { ExtensionApprovals } from '../extension-load-policy.js';
 import { originOf } from './extension-connections-ctx.js';
@@ -48,4 +49,24 @@ export function mayReceiveConnectionEvent(
   const record = records.find((candidate) => candidate.id === extensionId);
   if (!record || !declaresEvent(record, service, eventType)) return false;
   return originOf(record, approvals).origin !== null;
+}
+
+/**
+ * Whether the mini app `extensionId` still holds a live (not revoked) read
+ * grant on `connectionId`. A routed event is delivered only while it does.
+ *
+ * @param db - The machine store.
+ * @param extensionId - The mini app.
+ * @param connectionId - The connection the event came from.
+ */
+export function holdsLiveReadGrant(db: Db, extensionId: string, connectionId: string): boolean {
+  const row = db.$client
+    .prepare(
+      `SELECT 1 FROM connection_operation_grants g
+       JOIN connector_operation_revisions r ON r.id = g.operation_revision_id
+       WHERE g.subject_type = 'extension' AND g.extension_id = ? AND g.connection_id = ?
+       AND g.revoked_at IS NULL AND r.capability_classification = 'read' LIMIT 1`
+    )
+    .get(extensionId, connectionId);
+  return row !== undefined;
 }

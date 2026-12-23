@@ -424,7 +424,7 @@ export class ConnectorEventSessionSourceAdapter implements PrivateSessionMessage
       scope.providerInstanceId !== row.providerInstanceId ||
       scope.destinationKind !== 'agent' ||
       scope.destinationId !== scope.agentId ||
-      this.appRoutes.extensionFor(scope.subscriptionId) !== undefined ||
+      this.appRoutes.routeOf(scope.subscriptionId).kind !== 'agent' ||
       (scope.mode === 'managed' &&
         !this.managed.ready(scope.subscriptionId, scope.subscriptionVersion))
     )

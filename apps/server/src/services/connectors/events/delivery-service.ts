@@ -13,7 +13,7 @@ import type { ManagedEventConsentAuthority } from './grant-port.js';
 import type { ConnectorEventSessionSourceAdapter } from './session-source-adapter.js';
 import type { ExtensionConnectionEvents } from '../../extensions/connections/extension-connection-events.js';
 import { ConnectorEventAppRoutes } from './app-routes.js';
-import { AppEventNotDeliveredError, deliverToApp } from './app-delivery.js';
+import { AppEventNotDeliveredError, deliverToApp, type AppEventDelivery } from './app-delivery.js';
 
 /** No mini app receives: a routed event is kept for a later delivery. */
 const NO_APPS: Pick<ExtensionConnectionEvents, 'deliver'> = { deliver: async () => 'no_handler' };
@@ -51,7 +51,7 @@ export interface ConnectorEventDeliveryOptions {
   /** Current owner/agent/destination permission; synchronous for the final transaction. */
   authorize(owner: ConnectorOwnerAuthority, scope: ActiveEventSubscription): boolean;
   /** Where routed events meet their mini app (the server wires its one registry). Left out, a routed event waits as for a mini app that is off. */
-  apps?: Pick<ExtensionConnectionEvents, 'deliver'>;
+  apps?: AppEventDelivery;
   now?: () => string;
 }
 
@@ -114,8 +114,14 @@ export class ConnectorEventDeliveryService {
       return;
     }
     // A routed subscription goes only to its mini app, never an agent's chat (§10.3).
-    const extensionId = this.appRoutes.extensionFor(row.subscriptionId);
-    if (extensionId) return this.deliverRouted(row, scope, extensionId, signal);
+    // Routed is the subscription's own immutable column; a routed one whose
+    // route row is missing or disagrees is refused, never sent to an agent.
+    const route = this.appRoutes.routeOf(row.subscriptionId);
+    if (route.kind === 'refused') {
+      this.options.inbox.fail(row.id, row.leaseOwner, this.now(), 'event_authority_changed');
+      return;
+    }
+    if (route.kind === 'app') return this.deliverRouted(row, scope, route.extensionId, signal);
     if (scope.destinationKind === 'agent') {
       const ref = {
         kind: 'connector_event' as const,
@@ -195,7 +201,19 @@ export class ConnectorEventDeliveryService {
       throw new Error('Event content unavailable.');
     const content = protector.reveal(row.normalizedPayload, row, Date.parse(this.now()));
     const expected = stableStringify(scope);
-    const authorize = () => !signal.aborted && stableStringify(this.current(row)) === expected;
+    const apps = this.options.apps;
+    const check = {
+      extensionId,
+      connectionId: scope.id,
+      service: scope.toolkit,
+      eventType: scope.definition.eventType,
+    };
+    // The copy as it is now, not just its id (§10.3): checked here and again
+    // after the handler resolves, inside the same final authority check.
+    const copyMay = () => !apps || apps.mayDeliver(check);
+    const authorize = () =>
+      !signal.aborted && stableStringify(this.current(row)) === expected && copyMay();
+    if (!copyMay()) return this.lapse(row.subscriptionId);
     if (!authorize()) {
       this.options.inbox.fail(row.id, row.leaseOwner, this.now(), 'event_authority_changed');
       return;
@@ -207,9 +225,18 @@ export class ConnectorEventDeliveryService {
       content,
       inbox: this.options.inbox,
       db: this.options.subscriptions.db,
-      apps: this.options.apps ?? NO_APPS,
+      apps: apps?.events ?? NO_APPS,
       authorize,
       now: this.now,
+    });
+  }
+
+  /** A mini app that may no longer receive loses the subscription: revoked locally and on the hosted side. */
+  private lapse(subscriptionId: string): void {
+    const db = this.options.subscriptions.db;
+    db.transaction(() => {
+      for (const ended of this.appRoutes.endSubscription(subscriptionId, this.now()))
+        if (ended.managed) this.options.apps?.stage(ended.subscriptionId, ended.scopeVersion);
     });
   }
 

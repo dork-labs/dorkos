@@ -241,7 +241,8 @@ export class ConnectorEventGrantService implements ConnectorEventGrantPort {
         review.reviewId,
         review.scopes,
         review.manageExistingTriggers ?? false,
-        this.now()
+        this.now(),
+        review.extensionId ?? ''
       );
       if (review.extensionId) this.appRoutes.claim(prepared, review.extensionId, this.now());
       return prepared;

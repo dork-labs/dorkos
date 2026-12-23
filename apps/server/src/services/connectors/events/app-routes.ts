@@ -5,10 +5,12 @@
  * this table, read and written from `services/connectors/events/` alone, knows
  * a mini app receives it.
  *
+ * - Whether a subscription is routed is decided by its own immutable
+ *   `routed_extension_id` column, set when the row is created. The route row
+ *   must agree with it; a routed subscription whose route row is missing or
+ *   names another app is refused, never handed to an agent's chat.
  * - A route row is never moved to another mini app and never taken off a
- *   subscription, so a routed subscription can't fall back into DorkBot's chat.
- * - The delivery worker and the session source both read it, and both refuse
- *   to hand a routed subscription to an agent's chat.
+ *   live subscription; every end revokes the subscription and keeps the row.
  *
  * @module services/connectors/events/app-routes
  */
@@ -19,10 +21,6 @@ import { ConnectorSubscriptionError } from './subscription-store.js';
 /** One subscription a review selected, as {@link ConnectorEventAppRoutes.claim} reads it. */
 interface RoutedSelection {
   selection: { subscriptionId: string };
-  /** A live subscription the review used as it was. */
-  adopted?: true;
-  /** The row as it was before the review took it over. */
-  prior?: unknown;
 }
 
 /** A subscription a removed mini app held, now revoked at `scopeVersion`. */
@@ -33,12 +31,38 @@ interface EndedAppSubscription {
   managed: boolean;
 }
 
+/** Where one subscription's events go, read from its own column and its route row. */
+type SubscriptionRoute =
+  | { kind: 'agent' }
+  | { kind: 'app'; extensionId: string }
+  /** Routed, but the route row is missing or disagrees: deliver nothing. */
+  | { kind: 'refused' };
+
 /** Read and write the route rows. Every method is synchronous, so it joins the caller's transaction. */
 export class ConnectorEventAppRoutes {
   constructor(private readonly db: Db) {}
 
-  /** The mini app a subscription's events go to, or `undefined` for an ordinary subscription. */
-  extensionFor(subscriptionId: string): string | undefined {
+  /**
+   * Where a subscription's events go. The subscription's own column decides
+   * whether it is routed; the route row must name the same mini app. A route
+   * row under an ordinary subscription is refused too, never trusted.
+   */
+  routeOf(subscriptionId: string): SubscriptionRoute {
+    const row = this.db.$client
+      .prepare(
+        `SELECT s.routed_extension_id AS routed, r.extension_id AS route
+         FROM connector_event_subscriptions s
+         LEFT JOIN connector_event_app_routes r ON r.subscription_id = s.id WHERE s.id = ?`
+      )
+      .get(subscriptionId) as { routed: string; route: string | null } | undefined;
+    if (!row) return { kind: 'refused' };
+    if (row.routed === '') return row.route === null ? { kind: 'agent' } : { kind: 'refused' };
+    return row.route === row.routed
+      ? { kind: 'app', extensionId: row.routed }
+      : { kind: 'refused' };
+  }
+
+  private extensionFor(subscriptionId: string): string | undefined {
     const row = this.db.$client
       .prepare('SELECT extension_id FROM connector_event_app_routes WHERE subscription_id = ?')
       .get(subscriptionId) as { extension_id: string } | undefined;
@@ -47,9 +71,9 @@ export class ConnectorEventAppRoutes {
 
   /**
    * Route each selected subscription to `extensionId`. Run it in the same
-   * transaction that selected them. Refuses a subscription already routed to
-   * another mini app, and one that existed before as an agent's own (it would
-   * move that agent's events into the mini app).
+   * transaction that selected them. Refuses a subscription whose own column
+   * doesn't name `extensionId` (an agent's own, or another app's), and one
+   * already routed to another mini app.
    *
    * @throws ConnectorSubscriptionError `destination_unavailable` on either refusal.
    */
@@ -57,11 +81,16 @@ export class ConnectorEventAppRoutes {
     const insert = this.db.$client.prepare(
       'INSERT INTO connector_event_app_routes (subscription_id, extension_id, created_at) VALUES (?, ?, ?)'
     );
+    const column = this.db.$client.prepare(
+      'SELECT routed_extension_id AS routed FROM connector_event_subscriptions WHERE id = ?'
+    );
     for (const item of selected) {
+      const own = column.get(item.selection.subscriptionId) as { routed: string } | undefined;
+      if (own?.routed !== extensionId)
+        throw new ConnectorSubscriptionError('destination_unavailable');
       const current = this.extensionFor(item.selection.subscriptionId);
       if (current === extensionId) continue;
-      if (current !== undefined || item.adopted || item.prior !== undefined)
-        throw new ConnectorSubscriptionError('destination_unavailable');
+      if (current !== undefined) throw new ConnectorSubscriptionError('destination_unavailable');
       insert.run(item.selection.subscriptionId, extensionId, now);
     }
   }
@@ -74,6 +103,26 @@ export class ConnectorEventAppRoutes {
    * @returns What was revoked, so the caller can tell the hosted side about managed ones.
    */
   endFor(extensionId: string, now: string): EndedAppSubscription[] {
+    return this.end('r.extension_id = ?', extensionId, now, 'event_app_removed');
+  }
+
+  /**
+   * End one routed subscription whose mini app may no longer receive it (its
+   * copy changed, its declaration dropped the event, or its read grant went):
+   * revoked at a new generation, its waiting rows expired, the route row kept.
+   *
+   * @returns What was revoked: empty when it was already revoked.
+   */
+  endSubscription(subscriptionId: string, now: string): EndedAppSubscription[] {
+    return this.end('r.subscription_id = ?', subscriptionId, now, 'event_app_lapsed');
+  }
+
+  private end(
+    where: 'r.extension_id = ?' | 'r.subscription_id = ?',
+    key: string,
+    now: string,
+    failureCode: 'event_app_removed' | 'event_app_lapsed'
+  ): EndedAppSubscription[] {
     return this.db.transaction(() => {
       const live = this.db.$client
         .prepare(
@@ -81,9 +130,9 @@ export class ConnectorEventAppRoutes {
            JOIN connector_event_subscriptions s ON s.id = r.subscription_id
            JOIN connections c ON c.id = s.connection_id
            JOIN connector_provider_instances p ON p.id = c.provider_instance_id
-           WHERE r.extension_id = ? AND s.revoked_at IS NULL`
+           WHERE ${where} AND s.revoked_at IS NULL`
         )
-        .all(extensionId) as Array<{ id: string; mode: string }>;
+        .all(key) as Array<{ id: string; mode: string }>;
       const revoke = this.db.$client.prepare(
         `UPDATE connector_event_subscriptions SET enabled = 0, revoked_at = ?, updated_at = ?,
          scope_version = scope_version + 1 WHERE id = ? AND revoked_at IS NULL RETURNING scope_version`
@@ -101,25 +150,32 @@ export class ConnectorEventAppRoutes {
           : [];
       });
       const waiting = `FROM connector_event_inbox WHERE state IN ('received', 'leased')
-        AND subscription_id IN (SELECT subscription_id FROM connector_event_app_routes WHERE extension_id = ?)`;
+        AND subscription_id IN (SELECT r.subscription_id FROM connector_event_app_routes r WHERE ${where})`;
       const rows = this.db.$client
         .prepare(`SELECT id, subscription_id, provider_event_id ${waiting}`)
-        .all(extensionId) as Array<{
+        .all(key) as Array<{
         id: string;
         subscription_id: string;
         provider_event_id: string;
       }>;
       const expire = this.db.$client.prepare(
         `UPDATE connector_event_inbox SET state = 'expired', normalized_payload = '', lease_owner = NULL,
-         leased_until = NULL, next_attempt_at = NULL, failure_code = 'event_app_removed' WHERE id = ?`
+         leased_until = NULL, next_attempt_at = NULL, failure_code = ? WHERE id = ?`
       );
       const receipt = this.db.$client.prepare(
         `INSERT INTO connector_event_receipts (id, inbox_id, subscription_id, provider_event_id, state, recorded_at, failure_code)
-         VALUES (?, ?, ?, ?, 'expired', ?, 'event_app_removed')`
+         VALUES (?, ?, ?, ?, 'expired', ?, ?)`
       );
       for (const row of rows) {
-        expire.run(row.id);
-        receipt.run(randomUUID(), row.id, row.subscription_id, row.provider_event_id, now);
+        expire.run(failureCode, row.id);
+        receipt.run(
+          randomUUID(),
+          row.id,
+          row.subscription_id,
+          row.provider_event_id,
+          now,
+          failureCode
+        );
       }
       return ended;
     });

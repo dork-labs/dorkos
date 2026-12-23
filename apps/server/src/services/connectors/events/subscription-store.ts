@@ -22,6 +22,7 @@ import {
 } from '@dorkos/shared/connector-event-schemas';
 import { prepareEventReview, approvedEventSelections } from './subscription-review.js';
 import { readLastDelivery } from './subscription-delivery.js';
+import { matchingSubscription } from './subscription-match.js';
 import type { ConnectorOwnerAuthority } from '../../core/connections-lease/index.js';
 
 /** Payload-free refusal at the explicit receive-consent boundary. */
@@ -189,8 +190,16 @@ export class ConnectorSubscriptionStore {
     return { definitionId: row.id, eventType: definition.eventType };
   }
 
-  /** Prepare a new disabled subscription; only a matching completed binding may open it. */
-  propose(owner: ConnectorOwnerAuthority, value: ConnectorReceiveScope, now: string) {
+  /**
+   * Prepare a new disabled subscription; only a matching completed binding may open it.
+   * `routedTo` names the mini app that receives its events (§10.3), or `''`.
+   */
+  propose(
+    owner: ConnectorOwnerAuthority,
+    value: ConnectorReceiveScope,
+    now: string,
+    routedTo = ''
+  ) {
     const request = ConnectorReceiveScopeSchema.parse(value);
     return this.db.transaction(() => {
       const connection = this.connection(owner, request.connectionId);
@@ -240,7 +249,14 @@ export class ConnectorSubscriptionStore {
             now,
             now
           );
-      const existing = this.matching(connection.id, parsed.eventType, request, filterHash);
+      const existing = matchingSubscription(
+        this.db,
+        connection.id,
+        parsed.eventType,
+        request,
+        filterHash,
+        routedTo
+      );
       const subscriptionId = existing?.id ?? randomUUID();
       const scopeVersion = (existing?.scope_version ?? 0) + 1;
       if (existing)
@@ -266,6 +282,7 @@ export class ConnectorSubscriptionStore {
             filterJson,
             deliveryMode: parsed.deliveryMode,
             enabled: false,
+            routedExtensionId: routedTo,
             createdBy: connection.ownerId!,
             createdAt: now,
             updatedAt: now,
@@ -303,7 +320,8 @@ export class ConnectorSubscriptionStore {
    */
   liveMatch(
     owner: ConnectorOwnerAuthority,
-    value: ConnectorReceiveScope
+    value: ConnectorReceiveScope,
+    routedTo = ''
   ):
     { subscriptionId: string; scopeVersion: number; connection: EventConnectionScope } | undefined {
     const request = ConnectorReceiveScopeSchema.parse(value);
@@ -329,43 +347,17 @@ export class ConnectorSubscriptionStore {
       return undefined;
     }
     const filterHash = createHash('sha256').update(filterJson).digest('hex');
-    const existing = this.matching(connection.id, parsed.eventType, request, filterHash);
+    const existing = matchingSubscription(
+      this.db,
+      connection.id,
+      parsed.eventType,
+      request,
+      filterHash,
+      routedTo
+    );
     if (!existing || existing.definition_id !== definition.id) return undefined;
     if (!this.active(existing.id, existing.scope_version)) return undefined;
     return { subscriptionId: existing.id, scopeVersion: existing.scope_version, connection };
-  }
-
-  /** The one subscription row a scope maps onto: same account, update, agent, destination and filter. */
-  private matching(
-    connectionId: string,
-    eventType: string,
-    request: ConnectorReceiveScope,
-    filterHash: string
-  ) {
-    return this.db.$client
-      .prepare(
-        `SELECT id, scope_version, enabled, revoked_at, removed_at, definition_id, binding_id
-        FROM connector_event_subscriptions WHERE connection_id = ? AND event_type = ?
-        AND agent_id = ? AND destination_kind = ? AND destination_id = ? AND filter_hash = ?`
-      )
-      .get(
-        connectionId,
-        eventType,
-        request.agentId,
-        request.destination.kind,
-        request.destination.id,
-        filterHash
-      ) as
-      | {
-          id: string;
-          scope_version: number;
-          enabled: number;
-          revoked_at: string | null;
-          removed_at: string | null;
-          definition_id: string | null;
-          binding_id: string | null;
-        }
-      | undefined;
   }
 
   /** Atomically select generations once for a server-owned review identity. */
@@ -374,9 +366,10 @@ export class ConnectorSubscriptionStore {
     reviewId: string,
     scopes: ConnectorReceiveScope[],
     manageExistingTriggers: boolean,
-    now: string
+    now: string,
+    routedTo = ''
   ) {
-    return prepareEventReview(this, owner, reviewId, scopes, manageExistingTriggers, now);
+    return prepareEventReview(this, owner, reviewId, scopes, manageExistingTriggers, now, routedTo);
   }
 
   /** Read a complete same-owner immutable approval receipt. */

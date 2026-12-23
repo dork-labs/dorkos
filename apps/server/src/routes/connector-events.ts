@@ -52,6 +52,8 @@ export interface ConnectorEventMiniApps {
   mayReceive(extensionId: string, service: string, eventType: string): boolean;
   /** The owner's DorkBot, the agent a mini app's subscription is made for, or `undefined`. */
   dorkBotId(): string | undefined;
+  /** The mini app's name from its manifest, for the words the owner reads on a held card. */
+  nameOf(extensionId: string): string | undefined;
 }
 
 /**
@@ -121,8 +123,10 @@ export function createConnectorEventsRoutes(deps: ConnectorEventsRouterDeps): Ho
         scope,
         ...(extensionId && { extensionId }),
       },
+      // The input carries `extensionId`, so a held subscribe commits only for
+      // the mini app the card named.
       reason: extensionId
-        ? 'Send updates from this app to one of your mini apps.'
+        ? `Send updates from this app to the mini app ${deps.miniApps?.nameOf(extensionId) ?? extensionId}.`
         : 'Send updates from this app to one of your agents.',
       subject: CONNECTED_APPS,
       run: async () => {

@@ -352,7 +352,11 @@ describe('owner notification HTTP boundary', () => {
 describe('the owner subscribes a mini app (one-wake §10.3)', () => {
   const declared = (extensionId: string, service: string, eventType: string) =>
     extensionId === 'pr-lookout' && service === 'gmail' && eventType === 'GMAIL_NEW_MESSAGE';
-  const miniApps = { mayReceive: vi.fn(declared), dorkBotId: () => 'agent-dorkbot' };
+  const miniApps = {
+    mayReceive: vi.fn(declared),
+    dorkBotId: () => 'agent-dorkbot',
+    nameOf: () => 'PR Lookout',
+  };
 
   it('makes the subscription for DorkBot and routes it to a mini app that declared the event', async () => {
     const f = fixture({ miniApps });
