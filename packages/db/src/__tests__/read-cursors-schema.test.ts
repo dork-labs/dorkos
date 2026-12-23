@@ -21,7 +21,7 @@ const NOW = '2026-08-08T09:00:00.000Z';
 /** One cursor row, ready to insert. */
 function cursor(overrides: Partial<typeof readCursors.$inferInsert> = {}) {
   return {
-    userId: 'user-ikechi',
+    userId: 'user-dalton',
     threadKind: 'room' as const,
     threadId: 'room-team',
     lastReadSeq: 12,

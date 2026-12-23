@@ -23,7 +23,7 @@ function waker(overrides: Partial<WakerOff> = {}): WakerOff {
     agentId: 'agent-1',
     state: 'off',
     offSince: null,
-    waitingOn: { accountId: 'owner', name: 'Ikechi' },
+    waitingOn: { accountId: 'owner', name: 'Dalton' },
     ...overrides,
   };
 }
@@ -53,7 +53,7 @@ describe('WakersOffList', () => {
     );
 
     const lines = within(screen.getByRole('list')).getAllByRole('listitem');
-    expect(lines[0]).toHaveTextContent('Nightly sweepOff since Nov 2, 9:00 am, waiting on Ikechi.');
+    expect(lines[0]).toHaveTextContent('Nightly sweepOff since Nov 2, 9:00 am, waiting on Dalton.');
     expect(lines[1]).toHaveTextContent('Scout’s heartbeatOff, waiting on a person.');
     expect(screen.getByRole('heading', { name: 'Off or waiting' })).toBeInTheDocument();
   });
@@ -67,7 +67,7 @@ describe('WakersOffList', () => {
       />
     );
     expect(screen.getByRole('listitem')).toHaveTextContent(
-      'Atlas (agent)Paused, waiting on Ikechi.'
+      'Atlas (agent)Paused, waiting on Dalton.'
     );
   });
 
@@ -75,13 +75,13 @@ describe('WakersOffList', () => {
     // Switched off Nov 2, parked for approval Nov 9: off_since keeps Nov 2.
     const since = new Date(2026, 10, 2, 9, 0).toISOString();
     expect(wakerStatus(waker({ state: 'waiting', offSince: since }))).toBe(
-      'Off since Nov 2, 9:00 am, needs approval from Ikechi.'
+      'Off since Nov 2, 9:00 am, needs approval from Dalton.'
     );
     expect(wakerStatus(waker({ state: 'paused' }))).toBe(
-      'Off, its file is missing, waiting on Ikechi.'
+      'Off, its file is missing, waiting on Dalton.'
     );
     expect(wakerStatus(waker({ kind: 'heartbeat', state: 'paused', offSince: since }))).toBe(
-      'Paused since Nov 2, 9:00 am, waiting on Ikechi.'
+      'Paused since Nov 2, 9:00 am, waiting on Dalton.'
     );
   });
 

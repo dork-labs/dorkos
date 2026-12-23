@@ -180,7 +180,7 @@ describe('a hand-off from a chat started with only its folder (DOR-5035)', () =>
         [otherHome]: { name: 'rio', displayName: 'Rio', responseMode: 'mention-only' },
       }),
       runner: seatRunner(roomVoice()),
-      operatorName: () => 'Ikechi',
+      operatorName: () => 'Dalton',
     });
     state.durableHarness = harness;
     ({ service, store, db } = harness);

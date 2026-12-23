@@ -42,7 +42,7 @@ function renderRows(transport: Transport = createMockTransport()) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockSelf = { id: 'me', displayName: 'Ikechi', isSelf: true };
+  mockSelf = { id: 'me', displayName: 'Dalton', isSelf: true };
 });
 afterEach(() => cleanup());
 
@@ -51,7 +51,7 @@ describe('YouRows', () => {
     renderRows();
     const rows = screen.getAllByRole('button');
     expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringMatching(/Ikechi\s*View profile$/),
+      expect.stringMatching(/Dalton\s*View profile$/),
       expect.stringMatching(/^DorkOS account/),
     ]);
     expect(await screen.findByText('Not signed in')).toBeInTheDocument();
@@ -59,7 +59,7 @@ describe('YouRows', () => {
 
   it('opens your profile, and the DorkOS account tab', () => {
     renderRows();
-    fireEvent.click(screen.getByRole('button', { name: /Ikechi/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Dalton/ }));
     expect(mockOpenProfile).toHaveBeenCalledWith('me');
     fireEvent.click(screen.getByRole('button', { name: /DorkOS account/ }));
     expect(mockOpenSettings).toHaveBeenCalledWith('account');

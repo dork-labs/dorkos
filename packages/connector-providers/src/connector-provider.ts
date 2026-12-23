@@ -161,7 +161,7 @@ export const ConnectedAccountSchema = z.object({
   provider: z.string(),
   /** Service slug this account belongs to, e.g. `'gmail'`. */
   toolkit: z.string(),
-  /** User-facing disambiguator, e.g. `'ikechi@personal'` (Composio alias / Nango tag). */
+  /** User-facing disambiguator, e.g. `'dalton@personal'` (Composio alias / Nango tag). */
   label: z.string(),
   /** Lifecycle status. */
   status: ConnectedAccountStatusSchema,

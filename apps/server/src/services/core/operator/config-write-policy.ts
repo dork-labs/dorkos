@@ -589,7 +589,7 @@ export const CONFIG_WRITE_POLICY = {
   'tours.declined': 'agent-writable',
 
   // The user profile (spec user-profile-onboarding). Agent-writability is
-  // deliberate: DorkBot saves "call me Ikechi" or "I also use Figma" via
+  // deliberate: DorkBot saves "call me Dalton" or "I also use Figma" via
   // config_patch mid-conversation — that is how tools and displayName get
   // populated after onboarding. Changing a profile field removes or widens no
   // security control; the profile never leaves the machine (tested invariant).
@@ -611,7 +611,7 @@ export const CONFIG_WRITE_POLICY = {
 
   // The one leaf of the profile a person keeps, and the reason it is not a
   // contradiction of the line above (DOR-1022). `displayName` stays writable
-  // because DorkBot saving "call me Ikechi" IS the onboarding flow. What it
+  // because DorkBot saving "call me Dalton" IS the onboarding flow. What it
   // seeds is the name on the roster, in the account menu and in the Settings
   // field, and none of those used to say the suggestion was not the person's
   // own. `displayNameSource` is that signal — the RECORD of who wrote the name,

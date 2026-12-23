@@ -50,7 +50,7 @@ vi.mock('@/layers/entities/attention', async (importOriginal) => ({
 
 const byId = (id: string): TeamMember => MOCK_TEAM_ROSTER.find((member) => member.id === id)!;
 
-const SELF = byId('person-ikechi');
+const SELF = byId('person-dalton');
 const MANAGED = byId('agent-warden');
 const DORKBOT = byId('agent-dorkbot');
 const ROSTER: TeamMember[] = [SELF, MANAGED, byId('agent-scout'), DORKBOT];

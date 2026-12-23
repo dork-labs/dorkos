@@ -229,7 +229,7 @@ const SAMPLES: Record<ContextKind, AdditionalContextEntry> = {
     kind: 'direct_notes',
     scope: 'per-turn',
     data: {
-      withName: 'Ikechi',
+      withName: 'Dalton',
       notes: [
         { at: '2026-10-17T12:00:00.000Z', from: 'Ana', fromYou: true, text: `ping ${BREAKOUT}` },
       ],
@@ -243,7 +243,7 @@ const SAMPLES: Record<ContextKind, AdditionalContextEntry> = {
       room: { id: 'room-1', kind: 'channel', name: '#build', topic: 'shipping v1', bridged: false },
       thread: null,
       members: [
-        { handle: 'ikechi', displayName: 'You', isPerson: true, isSelf: false, origin: 'local' },
+        { handle: 'dalton', displayName: 'You', isPerson: true, isSelf: false, origin: 'local' },
         {
           handle: 'ana',
           displayName: 'Ana',
@@ -257,7 +257,7 @@ const SAMPLES: Record<ContextKind, AdditionalContextEntry> = {
       pending: [
         {
           id: 'entry-pending',
-          authorHandle: 'ikechi',
+          authorHandle: 'dalton',
           authorDisplayName: 'You',
           authorIsPerson: true,
           authorOrigin: 'local',

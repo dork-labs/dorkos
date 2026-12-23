@@ -176,7 +176,7 @@ describe('room files routes', () => {
       enabled: () => filesOn,
       getRoom: (roomId, viewer) => rooms.service.getRoom(roomId, viewer),
       isOwnerAuthor: (authorId) => rooms.authors.isOwner(authorId, readOwnerAccount()?.id ?? null),
-      operatorGitName: () => 'Ikechi',
+      operatorGitName: () => 'Dalton',
       getAuthor: () => null,
       pinRoomMd: () => {},
       caps: () => ({ ...ROOM_REPO_CAP_DEFAULTS }),
@@ -196,7 +196,7 @@ describe('room files routes', () => {
         enabled: () => true,
         queueWaitMs: () => 5000,
         assertCanWriteFiles: (id, author) => rooms.service.assertCanWriteFiles(id, author),
-        operatorGitName: () => 'Ikechi',
+        operatorGitName: () => 'Dalton',
         personName: () => null,
         announce: (roomId, input) => rooms.service.postFileChangeEvent(roomId, input),
         uploadStagingRoot: () => path.join(dorkHome, '.temp', 'room-uploads'),
@@ -552,7 +552,7 @@ describe('room files routes', () => {
       expect(saved.status).toBe(200);
       expect(saved.body).toMatchObject({ path: 'docs/plan.md', committed: true });
       expect(saved.body.commit).not.toBe(opened.commit);
-      expect(saved.body.lastCommit).toMatchObject({ author: 'Ikechi' });
+      expect(saved.body.lastCommit).toMatchObject({ author: 'Dalton' });
       // The read path is the proof: it answers out of the commit, so seeing the
       // new text there means the save really was committed.
       expect((await readFileAt(roomId, 'docs/plan.md')).text).toBe('# Plan\n\nShip it.\n');
@@ -744,12 +744,12 @@ describe('room files routes', () => {
       }
       expect(res.body.paths).toEqual(['designs/notes.md', 'designs/résumé.png']);
       expect(await git(roomId, ['log', '--format=%an <%ae>%n%s', '-n', '1'])).toBe(
-        'Ikechi <operator@dorkos.local>\nUpload 2 files to designs/'
+        'Dalton <operator@dorkos.local>\nUpload 2 files to designs/'
       );
       expect(await stagingLeft()).toEqual([]);
       expect(await fileChanges(roomId)).toEqual([
         {
-          text: 'Ikechi uploaded 2 files to `designs/`',
+          text: 'Dalton uploaded 2 files to `designs/`',
           mentions: [],
           fileChange: expect.objectContaining({ kind: 'upload', pathCount: 2 }),
         },
@@ -848,8 +848,8 @@ describe('room files routes', () => {
       expect(deleted.body.lastCommit).toMatchObject({ subject: 'Delete archive/' });
 
       expect((await fileChanges(roomId)).map((entry) => entry.text)).toEqual([
-        'Ikechi renamed `docs/` to `archive/docs/`',
-        'Ikechi deleted `archive/`',
+        'Dalton renamed `docs/` to `archive/docs/`',
+        'Dalton deleted `archive/`',
       ]);
     });
 
@@ -880,7 +880,7 @@ describe('room files routes', () => {
       expect(saved.status).toBe(200);
       expect(await fileChanges(roomId)).toEqual([
         {
-          text: 'Ikechi edited `ROOM.md`',
+          text: 'Dalton edited `ROOM.md`',
           mentions: [],
           fileChange: expect.objectContaining({ kind: 'edit', paths: ['ROOM.md'] }),
         },
@@ -1106,7 +1106,7 @@ describe('room files routes', () => {
           subject: 'Add designs/screenshot.png from the chat',
         });
         expect((await fileChanges(roomId)).map((entry) => entry.text)).toEqual([
-          'Ikechi saved `screenshot.png` from the chat to `designs/`',
+          'Dalton saved `screenshot.png` from the chat to `designs/`',
         ]);
       });
 

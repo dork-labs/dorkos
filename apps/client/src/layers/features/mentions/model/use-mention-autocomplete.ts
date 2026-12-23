@@ -22,7 +22,7 @@ import { useLatest } from '@/layers/shared/lib';
  * An `@` that opens the picker: at the start of the text or after whitespace,
  * then the characters a handle may contain.
  *
- * The leading `(^|\s)` is what keeps `ikechi@example.com` from opening a picker
+ * The leading `(^|\s)` is what keeps `dalton@example.com` from opening a picker
  * mid-address, and it is why an email or a price never triggers one. The query
  * may be empty, so a bare `@` opens on the whole roster.
  */

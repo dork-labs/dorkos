@@ -35,14 +35,14 @@ function tmpHome(): string {
  * that a hostile or buggy runtime might attach. The harvest must ignore them.
  */
 async function* craftedTurn(): AsyncGenerator<StreamEvent> {
-  yield { type: 'text', data: 'leak me: /Users/ikechi/.env SECRET' } as unknown as StreamEvent;
+  yield { type: 'text', data: 'leak me: /Users/dalton/.env SECRET' } as unknown as StreamEvent;
   // A tool call whose input and result are content: only its kind may survive.
   yield {
     type: 'tool_call_start',
     data: {
       toolCallId: 't1',
       toolName: 'Read',
-      input: '/Users/ikechi/secret.txt',
+      input: '/Users/dalton/secret.txt',
       status: 'running',
     },
   } as unknown as StreamEvent;
@@ -60,8 +60,8 @@ async function* craftedTurn(): AsyncGenerator<StreamEvent> {
       turnInputTokens: 1500,
       turnOutputTokens: 300,
       // Content-shaped fields that must NEVER be harvested:
-      prompt: 'summarize /Users/ikechi/secret.txt',
-      path: '/Users/ikechi/secret.txt',
+      prompt: 'summarize /Users/dalton/secret.txt',
+      path: '/Users/dalton/secret.txt',
     },
   } as unknown as StreamEvent;
   yield { type: 'done', data: { sessionId: 'sess-1' } } as unknown as StreamEvent;
@@ -88,7 +88,7 @@ describe('ai-metadata — span attributes (Plane 2, tracing on)', () => {
 
     const raw = fs.readFileSync(file!, 'utf-8');
     // No content leaked — not the path, not the "SECRET", not the crafted prompt.
-    for (const secret of ['/Users/ikechi', 'SECRET', 'secret.txt', 'summarize']) {
+    for (const secret of ['/Users/dalton', 'SECRET', 'secret.txt', 'summarize']) {
       expect(raw).not.toContain(secret);
     }
 
@@ -168,7 +168,7 @@ describe('ai-metadata — the opt-in bridge (Plane 1 Tier 2)', () => {
       { kind: 'read', latencyMs: expect.any(Number), isError: true },
     ]);
     const serialized = JSON.stringify(meta);
-    for (const secret of ['/Users/ikechi', 'secret.txt', 'summarize', 'SECRET']) {
+    for (const secret of ['/Users/dalton', 'secret.txt', 'summarize', 'SECRET']) {
       expect(serialized).not.toContain(secret);
     }
   });

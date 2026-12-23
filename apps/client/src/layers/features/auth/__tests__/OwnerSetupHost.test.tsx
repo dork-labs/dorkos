@@ -89,19 +89,19 @@ describe('OwnerSetupHost — exposure flow', () => {
       const user = userEvent.setup();
       const signInEmail = vi.fn().mockResolvedValue({ data: null, error: null });
       const onComplete = vi.fn();
-      const { transport } = setup(createFakeAuthClient({ signInEmail }), 'ikechi@example.com');
+      const { transport } = setup(createFakeAuthClient({ signInEmail }), 'dalton@example.com');
 
       raise(onComplete);
 
       const dialog = await screen.findByRole('dialog', { name: /^sign in$/i });
-      expect(dialog).toHaveTextContent('Sign in as ikechi@example.com');
+      expect(dialog).toHaveTextContent('Sign in as dalton@example.com');
       await user.type(screen.getByLabelText('Password'), 'sup3rsecret');
       await user.click(screen.getByRole('button', { name: /sign in & continue/i }));
 
       await waitFor(() => expect(onComplete).toHaveBeenCalled());
       expect(transport.updateConfig).not.toHaveBeenCalled();
       expect(signInEmail).toHaveBeenCalledWith({
-        email: 'ikechi@example.com',
+        email: 'dalton@example.com',
         password: 'sup3rsecret',
       });
       await waitFor(() => expect(onComplete).toHaveBeenCalled());
@@ -123,13 +123,13 @@ describe('OwnerSetupHost — exposure flow', () => {
       raise(onComplete);
 
       await screen.findByRole('dialog', { name: /create an owner account/i });
-      await user.type(screen.getByLabelText('Email'), 'ikechi@example.com');
+      await user.type(screen.getByLabelText('Email'), 'dalton@example.com');
       await user.type(screen.getByLabelText('Password'), 'sup3rsecret');
       await user.type(screen.getByLabelText('Confirm password'), 'sup3rsecret');
       await user.click(screen.getByRole('button', { name: /create account & continue/i }));
 
       const dialog = await screen.findByRole('dialog', { name: /^sign in$/i });
-      expect(dialog).toHaveTextContent('Sign in as ikechi@example.com');
+      expect(dialog).toHaveTextContent('Sign in as dalton@example.com');
       expect(transport.updateConfig).not.toHaveBeenCalled();
       expect(onComplete).not.toHaveBeenCalled();
     });

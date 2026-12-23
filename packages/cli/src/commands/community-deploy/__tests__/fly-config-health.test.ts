@@ -15,8 +15,8 @@ const plan = createLaunchPlan({
     machineSize: 'shared-cpu-1x',
   },
   neon: {
-    organizationId: 'org-ikechi',
-    organizationName: 'Ikechi',
+    organizationId: 'org-dalton',
+    organizationName: 'Dalton',
     projectName: 'dorkos-community-test',
     region: 'aws-us-east-2',
   },

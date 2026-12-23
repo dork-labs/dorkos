@@ -100,7 +100,7 @@ describe('an agent’s copy of the room’s files is brought up to date at turn 
       runner: launchingRunner(scriptedRunner(() => null)),
       worktrees: () => manager,
       // What the operator likes to be called, as their profile says (DOR-2458).
-      operatorName: () => 'Ikechi',
+      operatorName: () => 'Dalton',
     });
     repoStore = new RoomRepoStore(harness.db, dorkHome);
     repos = new RoomRepoService({
@@ -110,7 +110,7 @@ describe('an agent’s copy of the room’s files is brought up to date at turn 
       enabled: () => true,
       getRoom: (roomId) => harness.store.getRoom(roomId),
       isOwnerAuthor: (authorId) => authorId === harness.human,
-      operatorGitName: () => 'Ikechi',
+      operatorGitName: () => 'Dalton',
       getAuthor: () => null,
       pinRoomMd: () => {},
       caps: () => ({ ...ROOM_REPO_CAP_DEFAULTS }),
@@ -141,7 +141,7 @@ describe('an agent’s copy of the room’s files is brought up to date at turn 
       queueWaitMs: () => 5000,
       assertCanWriteFiles: (roomId, authorId) =>
         harness.service.assertCanWriteFiles(roomId, authorId),
-      operatorGitName: () => 'Ikechi',
+      operatorGitName: () => 'Dalton',
       personName: () => null,
       announce: (roomId, input) => harness.service.postFileChangeEvent(roomId, input),
       uploadStagingRoot: () => path.join(scratch, 'staging'),
@@ -280,7 +280,7 @@ describe('an agent’s copy of the room’s files is brought up to date at turn 
     await ask(room.id, '@bo anything else?');
     const named = lastFor(boPath);
     // The operator by their profile name, never the registry's 'You' (DOR-2458).
-    const person = 'Ikechi';
+    const person = 'Dalton';
     expect(named.files?.refresh).toMatchObject({ kind: 'held', reason: 'changes' });
     const moved = named.files?.refresh?.kind === 'held' ? named.files.refresh.moved : null;
     // Newest first: the person's edit, then Ana's merge still waiting for Bo.

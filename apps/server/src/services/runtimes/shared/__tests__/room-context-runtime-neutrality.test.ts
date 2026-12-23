@@ -44,7 +44,7 @@ const ENTRY: AdditionalContextEntry = {
     room: { id: 'room-1', kind: 'channel', name: '#build', bridged: false },
     thread: null,
     members: [
-      { handle: 'ikechi', displayName: 'You', isPerson: true, isSelf: false, origin: 'local' },
+      { handle: 'dalton', displayName: 'You', isPerson: true, isSelf: false, origin: 'local' },
       {
         handle: 'ana',
         displayName: 'Ana',
@@ -58,7 +58,7 @@ const ENTRY: AdditionalContextEntry = {
     pending: [
       {
         id: 'entry-pending',
-        authorHandle: 'ikechi',
+        authorHandle: 'dalton',
         authorDisplayName: 'You',
         authorIsPerson: true,
         authorOrigin: 'local',
@@ -102,7 +102,7 @@ function expectFencedRoomContext(rendered: string): void {
   // The id label carries the turn's nonce, which every runtime mints fresh, so
   // this matches the SHAPE and pins the ulid rather than the marker (DOR-1263).
   expect(rendered).toMatch(
-    /@ikechi \(person\) \[id · [0-9a-f]{8}: entry-pending\]: can someone check the deploy/
+    /@dalton \(person\) \[id · [0-9a-f]{8}: entry-pending\]: can someone check the deploy/
   );
   // A JSON dump would carry the field names. Nothing here should.
   expect(rendered).not.toContain('"authorIsPerson"');
@@ -141,7 +141,7 @@ const DM_CONTEXT: AdditionalContextEntry = {
   ...ENTRY,
   data: {
     ...ENTRY.data,
-    room: { id: 'room-1', kind: 'dm', name: 'Ikechi', bridged: false },
+    room: { id: 'room-1', kind: 'dm', name: 'Dalton', bridged: false },
   },
 };
 

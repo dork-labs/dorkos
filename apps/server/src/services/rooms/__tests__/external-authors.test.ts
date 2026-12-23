@@ -221,7 +221,7 @@ describe('external authors in a bridged room', () => {
      * from `agents.name`, the operator from nothing at all (theirs is unset
      * until they choose one). An external person deriving a BARE name lands in
      * that same namespace — so somebody on Telegram who renames themselves
-     * `Ikechi` and posts once would take `@ikechi` permanently. The operator
+     * `Dalton` and posts once would take `@dalton` permanently. The operator
      * could not have it (their row's handle is null by design), the tombstone
      * makes it unrecoverable, and D12 means nothing re-derives it later.
      *
@@ -237,19 +237,19 @@ describe('external authors in a bridged room', () => {
     });
 
     it('cannot take a local name, however the stranger renames themselves', () => {
-      // The attack, spelled out: the operator's own handle is unset, so `ikechi`
-      // is free — and one message from a stranger calling themselves `Ikechi`
+      // The attack, spelled out: the operator's own handle is unset, so `dalton`
+      // is free — and one message from a stranger calling themselves `Dalton`
       // used to be enough to hold it forever.
       const room = service.createBridgedRoom(bridgeRequest(), viewer);
       const stranger = service.postExternal(room.id, {
-        identity: miguel({ displayName: 'Ikechi' }),
+        identity: miguel({ displayName: 'Dalton' }),
         text: 'hi',
       });
 
-      expect(stranger.author.handle).not.toBe('ikechi');
-      expect(stranger.author.handle).toBe('ikechi.telegram');
+      expect(stranger.author.handle).not.toBe('dalton');
+      expect(stranger.author.handle).toBe('dalton.telegram');
       // And the name is still there for the person it belongs to.
-      expect(authors.setHandle(human, 'ikechi').handle).toBe('ikechi');
+      expect(authors.setHandle(human, 'dalton').handle).toBe('dalton');
     });
 
     it('de-collides inside the platform namespace like anything else', () => {
@@ -658,9 +658,9 @@ describe('claiming an external identity as the operator (DOR-1778)', () => {
     const miguel = external();
     authors.linkToOwner(miguel.id, null);
 
-    setOwner('user-ikechi');
+    setOwner('user-dalton');
 
-    expect(authors.isOwnerVoice(miguel.id, 'user-ikechi')).toBe(true);
+    expect(authors.isOwnerVoice(miguel.id, 'user-dalton')).toBe(true);
   });
 
   it('claims one identity and not the next', () => {
@@ -737,7 +737,7 @@ describe('claiming an external identity as the operator (DOR-1778)', () => {
           platformType: 'telegram',
           instanceId: 'tg-main',
           platformUserId: '900900',
-          displayName: 'Ikechi',
+          displayName: 'Dalton',
         },
         text: 'here from my phone',
       }).author;
@@ -819,7 +819,7 @@ describe('the natural key itself', () => {
 
   it('reads the platform back off it, and nothing else back as external', () => {
     expect(authorOrigin(externalNaturalKey(base))).toEqual({ platform: 'telegram' });
-    expect(authorOrigin('/Users/ikechi/agents/ana')).toBe('local');
+    expect(authorOrigin('/Users/dalton/agents/ana')).toBe('local');
     expect(authorOrigin('user:abc')).toBe('local');
     expect(authorOrigin('local')).toBe('local');
     expect(authorOrigin('system')).toBe('local');

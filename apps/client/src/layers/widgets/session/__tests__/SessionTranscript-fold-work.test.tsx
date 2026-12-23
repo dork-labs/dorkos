@@ -98,7 +98,7 @@ const MESSAGES: ChatMessage[] = [
 ];
 
 const SCOUT = { id: 'scout-manifest', displayName: 'Scout', emoji: '🦊', color: 'hsl(20 80% 50%)' };
-const DM = { agent: SCOUT, humanName: 'Ikechi', settled: true };
+const DM = { agent: SCOUT, humanName: 'Dalton', settled: true };
 
 function draw(messages: ChatMessage[], directMessage: typeof DM | null = DM) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

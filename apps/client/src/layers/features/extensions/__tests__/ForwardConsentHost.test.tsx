@@ -24,12 +24,12 @@ describe('ForwardConsentHost', () => {
     let answer: Promise<boolean> | undefined;
     act(() => {
       answer = requestForwardConsent({
-        appName: 'Ikechi Desk',
+        appName: 'Dalton Desk',
         agentName: 'DorkOS PM',
         agentHandle: 'dorkos-pm',
       });
     });
-    expect(screen.getByText('Send Ikechi Desk comments to DorkOS PM?')).toBeInTheDocument();
+    expect(screen.getByText('Send Dalton Desk comments to DorkOS PM?')).toBeInTheDocument();
     expect(
       screen.getByText('They arrive in your chat as your own words, so it can act without asking.')
     ).toBeInTheDocument();

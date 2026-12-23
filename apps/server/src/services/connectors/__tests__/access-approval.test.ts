@@ -270,7 +270,7 @@ describe('agents approving read requests', () => {
 
     it('keeps the approver as it looked then, through a rename', async () => {
       await approval.approve(caller('pm'), { requestId: 'request-newbie' });
-      names.set('pm', { displayName: 'Definitely Ikechi' });
+      names.set('pm', { displayName: 'Definitely Dalton' });
 
       expect(agentApprovalOf(db, 'request-newbie')).toEqual({
         agentId: 'pm',

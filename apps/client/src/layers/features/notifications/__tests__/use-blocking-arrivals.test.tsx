@@ -207,7 +207,7 @@ describe('useBlockingArrivals', () => {
         id: 'a',
         kind: 'permission-prompt',
         primary: 'Repo',
-        deepLink: '/session?session=a&cmd=rm -rf /Users/ikechi/Keep',
+        deepLink: '/session?session=a&cmd=rm -rf /Users/dalton/Keep',
       },
     ];
     rerender();

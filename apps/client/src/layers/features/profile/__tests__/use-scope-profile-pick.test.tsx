@@ -40,7 +40,7 @@ afterEach(cleanup);
 describe('the docked profile in a 1:1 chat (FB-60)', () => {
   it('shows the chat’s own agent, not a profile opened earlier somewhere else', () => {
     const { result, rerender } = renderHook(useShellAndDock);
-    // Ikechi opens DorkOS Cloud's profile from the team page…
+    // Dalton opens DorkOS Cloud's profile from the team page…
     useAppStore.setState({ explicitAgentPath: CLOUD });
     rerender();
     expect(result.current).toBe(CLOUD);

@@ -36,7 +36,7 @@ beforeEach(() => {
     accounts: new AccountIds({
       db,
       installId: '1',
-      readOwnerAccount: () => ({ id: OWNER, name: 'Ikechi' }),
+      readOwnerAccount: () => ({ id: OWNER, name: 'Dalton' }),
     }),
   });
 });
@@ -199,7 +199,7 @@ describe('createReportsToChain', () => {
 
 describe('creator attribution', () => {
   it('names the person or agent of the current scope, and nobody else', () => {
-    expect(creatorFromActor({ accountId: OWNER, kind: 'person', name: 'Ikechi' })).toBe(OWNER);
+    expect(creatorFromActor({ accountId: OWNER, kind: 'person', name: 'Dalton' })).toBe(OWNER);
     expect(creatorFromActor({ accountId: '01AGENT', kind: 'agent', name: 'Atlas' })).toBe(
       '01AGENT'
     );

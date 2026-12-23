@@ -255,7 +255,7 @@ export function IdentityMotionShowcases() {
       </ShowcaseLabel>
       <ShowcaseDemo>
         <div className="flex flex-wrap items-center gap-3">
-          <MarkTierLockup memberId="person-ikechi" label="Ikechi" />
+          <MarkTierLockup memberId="person-dalton" label="Dalton" />
           <MarkTierLockup memberId="agent-warden" label="Warden" />
         </div>
       </ShowcaseDemo>
@@ -274,7 +274,7 @@ export function IdentityMotionShowcases() {
             resolved
             interactive
           />
-          <MentionPill kind="human" label="Ikechi" handle="ikechi" resolved interactive />
+          <MentionPill kind="human" label="Dalton" handle="dalton" resolved interactive />
         </div>
       </ShowcaseDemo>
 
@@ -289,7 +289,7 @@ export function IdentityMotionShowcases() {
       </ShowcaseDemo>
 
       <ShowcaseLabel>
-        Signature 2 — the owner echo. Point at (or Tab to) “by @ikechi” and it says how many agents
+        Signature 2 — the owner echo. Point at (or Tab to) “by @dalton” and it says how many agents
         that person has. The suffix sits outside the layout, so it costs the row nothing at rest and
         revealing it never shoves the name out from under the cursor that asked for it. Watch the
         card stand down at the same time: pointing here is a different verb from opening the

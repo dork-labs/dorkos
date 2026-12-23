@@ -53,14 +53,14 @@ describe('getRecentLogExcerpt', () => {
   it('scrubs a home directory and a secret-shaped token before returning (poison test)', async () => {
     loggerModule.initLogger({ logDir, level: 5 });
     loggerModule.logger.warn(
-      'config at /Users/ikechi/.dork/config.json failed, token sk-live-abcdefgh12345678'
+      'config at /Users/dalton/.dork/config.json failed, token sk-live-abcdefgh12345678'
     );
 
     const result = await logExcerptModule.getRecentLogExcerpt();
 
     expect(result).toBeDefined();
-    expect(result).not.toContain('/Users/ikechi');
-    expect(result).not.toContain('ikechi');
+    expect(result).not.toContain('/Users/dalton');
+    expect(result).not.toContain('dalton');
     expect(result).not.toContain('sk-live-abcdefgh12345678');
   });
 

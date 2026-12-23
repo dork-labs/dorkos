@@ -56,13 +56,13 @@ const byId = (id: string): TeamMember => FIXTURE_ROSTER.find((member) => member.
 
 /** The six relationships, in the order `design/05-states-final.html` draws them. */
 const STATES: { id: string; label: string; page?: ProfilePageId }[] = [
-  { id: 'person-ikechi', label: 'You' },
+  { id: 'person-dalton', label: 'You' },
   { id: 'person-priya', label: 'Another person' },
   { id: 'person-miguel', label: 'Someone via Telegram' },
   { id: 'agent-warden', label: 'Your agent' },
   { id: 'agent-cartographer', label: 'Someone else’s agent' },
   { id: 'agent-dorkbot', label: 'DorkBot' },
-  { id: 'person-ikechi', label: 'Pushed page: Manages', page: 'manages' },
+  { id: 'person-dalton', label: 'Pushed page: Manages', page: 'manages' },
   { id: 'agent-warden', label: 'Pushed page: Sessions', page: 'sessions' },
   { id: 'agent-warden', label: 'Pushed page: Instructions', page: 'instructions' },
   { id: 'agent-warden', label: 'Pushed page: Memory', page: 'memory' },
@@ -92,7 +92,7 @@ const FIXTURE_MANIFEST = {
     '<!-- TRAITS:START -->\ntraits\n<!-- TRAITS:END -->\nSay what broke before you say how to fix it.',
   nopeContent: 'Never force-push to a shared branch.',
   memoryContent:
-    '- The build is deployed on Tuesdays. (noted in #product, 2026-08-24)\n- Ikechi prefers the failure before the fix. (noted in a direct chat, 2026-08-24)',
+    '- The build is deployed on Tuesdays. (noted in #product, 2026-08-24)\n- Dalton prefers the failure before the fix. (noted in a direct chat, 2026-08-24)',
   heartbeatContent:
     '---\nname: heartbeat\nwake: timed\nreport: daily\n---\n\n- A red build on main comes first.\n- Never retry a deploy unasked.',
 } as unknown as AgentManifest;
