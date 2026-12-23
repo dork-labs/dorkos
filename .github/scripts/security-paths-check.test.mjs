@@ -3,6 +3,11 @@ import test from 'node:test';
 import { checkPaths } from '../../scripts/security-paths-check.mjs';
 import { securityPathPattern, touchesSecurity } from './security-gate.mjs';
 const pairs = [
+  [
+    'apps/server/src/startup/compose/role-policy.ts',
+    'apps/server/src/startup/composex/role-policy.ts',
+  ],
+  ['apps/server/src/harness-boot.ts', 'apps/server/src/harness-bootx.ts'],
   ['apps/server/src/services/core/config-port.ts', 'apps/server/src/services/core/config-portx.ts'],
   [
     'apps/server/src/services/core/config-manager.ts',
