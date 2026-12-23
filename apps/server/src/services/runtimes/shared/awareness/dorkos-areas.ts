@@ -127,7 +127,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     name: 'Agent browser',
     // Distinguish browser sign-ins without teaching named profiles (DOR-3219, DOR-4633).
     can: 'own signed-out Chrome; person shares: Browser (+). Stop sharing revokes. Other tools: own sign-ins; never send them to a terminal.',
-    covers: ['local_browser.', 'mcp.browser_preset'],
+    // `local-browser.`: the person's own controls (DOR-4978), closed to agents.
+    covers: ['local_browser.', 'local-browser.', 'mcp.browser_preset'],
     areas: [],
     gate: 'a person shares it',
   },

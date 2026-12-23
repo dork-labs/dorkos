@@ -92,4 +92,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'page.view_token': 'account-owner',
   // The owner at the front door, in the hand route's own bars: withdrawing remote access (DOR-4978).
   'remote-access.withdraw': 'front-door',
+  // The Agent browser's human controls, in their hand routes' own decision (DOR-4978).
+  'local-browser.get_modes': 'local-browser',
+  'local-browser.list_profiles': 'local-browser',
+  'local-browser.stop_profile_share': 'local-browser',
 };

@@ -40,6 +40,11 @@
  * - `front-door`: the owner-only front door (`lib/http/front-door-bar.ts`, DOR-4978): the same
  *   refusal function the hand routes for its subject run ({@link FrontDoorSubject}), ending in
  *   `refuseFrontDoorChange`, so every caller hears the status, code and sentence it heard there.
+ * - `local-browser`: the Agent browser's human controls (`lib/http/local-browser-bar.ts`, DOR-4978):
+ *   the decision its hand routes run, never the `this-computer` bar's: at this computer
+ *   (`operator_only`), then the agent bar and, where a session is asked for, this computer's owner
+ *   (`owner_only`), in {@link LOCAL_BROWSER_BAR_SENTENCES}; then, for a surface that names one of
+ *   {@link LOCAL_BROWSER_PERSON_ONLY}, the person here (`person_only`) in that sentence.
  */
 export type HttpCallerBar =
   | 'account-decision'
@@ -49,7 +54,8 @@ export type HttpCallerBar =
   | 'program'
   | 'this-computer'
   | 'account-owner'
-  | 'front-door';
+  | 'front-door'
+  | 'local-browser';
 
 /** The one sentence the `this-computer` bar refuses a caller elsewhere with (`operator_only`). */
 export const THIS_COMPUTER_ONLY = 'Do this at the computer running DorkOS.';
@@ -67,12 +73,14 @@ export function runsPersonBar(bar: HttpCallerBar | undefined): boolean {
 /**
  * Whether a caller bar's own pass stands in for the person proof, so the mount mints none and the
  * audience check reads the pass instead: the person bars ({@link runsPersonBar}),
- * `account-owner` and `front-door`.
+ * `account-owner`, `front-door` and `local-browser`.
  *
  * @param bar - A capability's declared bar, if any.
  */
 export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
-  return runsPersonBar(bar) || bar === 'account-owner' || bar === 'front-door';
+  return (
+    runsPersonBar(bar) || bar === 'account-owner' || bar === 'front-door' || bar === 'local-browser'
+  );
 }
 
 /**
@@ -87,6 +95,30 @@ export const FRONT_DOOR_SUBJECTS = ['remote access'] as const;
 
 /** One of {@link FRONT_DOOR_SUBJECTS}. */
 export type FrontDoorSubject = (typeof FRONT_DOOR_SUBJECTS)[number];
+
+/**
+ * The two sentences the `local-browser` bar refuses with before any person check, as the Agent
+ * browser's hand routes say them (`routes/local-browser.ts`): a caller not at this computer
+ * (`operator_only`), and one the agent bar or this computer's owner refuses (`owner_only`).
+ */
+export const LOCAL_BROWSER_BAR_SENTENCES = {
+  elsewhere: 'Use DorkOS on this computer to control its browser.',
+  notOwner: 'Only this DorkOS owner can choose its browser.',
+} as const;
+
+/**
+ * The sentences the `local-browser` bar's person check may refuse with
+ * (`HttpSurface.localBrowserPersonOnly`, `person_only`), each the one a hand route says. Only these
+ * are ever sent, so a new one is an edit here.
+ */
+export const LOCAL_BROWSER_PERSON_ONLY = [
+  'Only you can do this, from DorkOS.',
+  'Only you can share a browser.',
+  'Only you can change browser sharing.',
+] as const;
+
+/** One of {@link LOCAL_BROWSER_PERSON_ONLY}. */
+export type LocalBrowserPersonOnly = (typeof LOCAL_BROWSER_PERSON_ONLY)[number];
 
 /** The codes the person bar's origin and agent refusals answer with. */
 export type PersonBarCode = 'person_only' | 'operator_only';

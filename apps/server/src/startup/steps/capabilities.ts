@@ -262,6 +262,13 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         ...(refs.adapterManager && { relay: refs.adapterManager }),
       },
       localBrowserDeps: localBrowserService,
+      // The Agent browser's human controls on the mount (DOR-4978), where its hand routes ran.
+      ...(deps.localBrowserProfiles && {
+        localBrowserDoorDeps: {
+          modes: () => localBrowserService.capabilities(),
+          profiles: deps.localBrowserProfiles.profiles,
+        },
+      }),
       connectorExecutionDeps: {
         authorization: connectorAuthorization,
         broker: connectorBroker,

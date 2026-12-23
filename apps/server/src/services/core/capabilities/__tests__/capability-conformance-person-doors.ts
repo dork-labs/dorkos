@@ -12,7 +12,7 @@ import type { CapabilityDeps } from '../capability-definition.js';
  * crash-report intake, the port check, closing a terminal, a project's
  * agent-file status, an empty claim feed, the profile and read-state doors,
  * which refuse any call with no room author before these run, no chat
- * that ran out of usage, and no document channel for a canvas document's reads.
+ * that ran out of usage, no document channel for a canvas document's reads, and no Agent browser.
  */
 export const conformancePersonDoorDeps: Pick<
   CapabilityDeps,
@@ -38,7 +38,16 @@ export const conformancePersonDoorDeps: Pick<
   | 'canvasDocReadDeps'
   | 'telemetryDestinationDeps'
   | 'publishingDeps'
+  | 'localBrowserDoorDeps'
 > = {
+  // `/api/local-browser`: behind the `local-browser` bar, so a call with no mount pass is refused
+  // before any of these run (DOR-4978).
+  localBrowserDoorDeps: {
+    modes: () => {
+      throw new Error('no Agent browser runs in conformance');
+    },
+    profiles: { list: () => [], get: () => undefined, unbind: () => undefined },
+  },
   // `/api/programs`: behind the person bar, so a call with no mount pass is refused
   // before any of these run (DOR-5313).
   programDeps: {

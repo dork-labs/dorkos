@@ -73,28 +73,6 @@ describe('browser profile routes', () => {
     t = setup();
   });
 
-  it('lists the profiles a page at a time, oldest first as the store keeps them', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    for (const minute of [1, 2, 3]) {
-      vi.setSystemTime(new Date(Date.UTC(2026, 0, 1, 0, minute)));
-      t.profiles.ensure(minute === 1 ? 'default' : `agent-${minute}`, `Browser ${minute}`);
-    }
-    vi.useRealTimers();
-    const ids: string[] = [];
-    let cursor = '';
-    do {
-      const page = (await (await t.app.request(`/profiles?limit=1${cursor}`)).json()) as {
-        profiles: { id: string }[];
-        nextCursor: string | null;
-      };
-      ids.push(...page.profiles.map((profile) => profile.id));
-      cursor = page.nextCursor ? `&cursor=${page.nextCursor}` : '';
-    } while (cursor);
-    expect(ids).toEqual(['default', 'agent-2', 'agent-3']);
-    expect(ids).toEqual(t.profiles.list().map((profile) => profile.id));
-    expect((await t.app.request('/profiles?cursor=nope')).status).toBe(400);
-  });
-
   it('re-checks the owner on the confirming request, and binds nothing for anyone else', async () => {
     for (const confirmer of [
       { atThisComputer: true, owner: false },
@@ -190,16 +168,6 @@ describe('browser profile routes', () => {
     );
   });
 
-  it('removes an agent with no step-up', async () => {
-    const profile = t.profiles.create('Work');
-    t.profiles.bind(profile.id, 'atlas', '/agents/atlas');
-    const res = await t.app.request(`/profiles/${profile.id}/agents/atlas?sessionId=chat-atlas`, {
-      method: 'DELETE',
-    });
-    expect(res.status).toBe(200);
-    expect(t.profiles.isBound(profile.id, 'atlas', '/agents/atlas')).toBe(false);
-  });
-
   it('refuses to create a profile, for everyone, and stores nothing (DOR-4105)', async () => {
     const before = t.profiles.list().length;
     const res = await t.post('/profiles', { label: 'Work' });
@@ -212,7 +180,7 @@ describe('browser profile routes', () => {
   });
 });
 
-it('refuses sharing without a chat selector; unshare explicitly names the profile and agent', async () => {
+it('refuses sharing without a chat selector', async () => {
   const t = setup();
   const profile = t.profiles.create('Example');
   const response = await t.app.request(`/profiles/${profile.id}/agents`, {
@@ -220,10 +188,6 @@ it('refuses sharing without a chat selector; unshare explicitly names the profil
     body: JSON.stringify({ agentId: 'atlas' }),
   });
   expect(response.status).toBe(403);
-  t.profiles.bind(profile.id, 'atlas', '/agents/atlas');
-  const unshare = await t.app.request(`/profiles/${profile.id}/agents/atlas`, { method: 'DELETE' });
-  expect(unshare.status).toBe(200);
-  expect(t.profiles.isBound(profile.id, 'atlas', '/agents/atlas')).toBe(false);
 });
 
 it('with two real agent pages open, sharing for chat A binds only agent A', async () => {
@@ -259,37 +223,3 @@ it('with two real agent pages open, sharing for chat A binds only agent A', asyn
     await f.cleanup();
   }
 });
-
-it.each(['stranger_chat', 'read_outside_text'] as const)(
-  'unshares a %s marked chat and revokes its captured lease synchronously',
-  async (marked) => {
-    const f = await profileLeaseFixture();
-    try {
-      await f.personOpen('atlas');
-      f.profiles.bind('default', 'atlas', '/agents/atlas');
-      await f.personOpen('atlas', 'default');
-      const lease = f.service.leaseFor('atlas');
-      const mayShare = vi.fn(
-        createBrowserSharePolicy({
-          state: (id) => f.service.personState(id),
-          agentForSession: async () => 'atlas',
-          resolveSessionRuntime: async () => ({ type: 'test', bound: true }),
-          outsideTurn: async () => marked,
-          runtime: () => ({ getLockInfo: () => ({ clientId: 'agent', acquiredAt: 1 }) }),
-        })
-      );
-      expect(await mayShare('atlas', 'atlas')).toBe(false);
-      mayShare.mockClear();
-      const t = setup({ profiles: f.profiles, mayShare });
-      const response = await t.app.request('/profiles/default/agents/atlas?sessionId=atlas', {
-        method: 'DELETE',
-      });
-      expect(response.status).toBe(200);
-      expect(mayShare).not.toHaveBeenCalled();
-      expect(f.profiles.isBound('default', 'atlas', '/agents/atlas')).toBe(false);
-      expect(() => lease.assertCurrent()).toThrow();
-    } finally {
-      await f.cleanup();
-    }
-  }
-);

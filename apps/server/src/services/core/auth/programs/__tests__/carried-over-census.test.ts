@@ -60,6 +60,7 @@ import { assessPerson } from '../../../../../lib/http/person-bar.js';
 import { assessThisComputer } from '../../../../../lib/http/this-computer-bar.js';
 import { assessAccountOwner } from '../../../../../lib/http/account-owner-bar.js';
 import { assessFrontDoor } from '../../../../../lib/http/front-door-bar.js';
+import { assessLocalBrowser } from '../../../../../lib/http/local-browser-bar.js';
 import { runsPersonBar } from '@dorkos/shared/capabilities';
 import { thisComputerSwitches } from '../../../runtime-doors/this-computer-switches.js';
 import { configManager, initConfigManager } from '../../../config-manager.js';
@@ -152,6 +153,7 @@ type Verdict =
   | 'account-decision'
   | 'account-owner'
   | 'front-door'
+  | 'local-browser'
   | 'chat-turn'
   | 'agent-shell'
   | 'held'
@@ -216,6 +218,11 @@ async function verdictOf(
   if (http.callerBar === 'front-door') {
     const refused = assessFrontDoor(keyFacts(http.method), http.frontDoorSubject!);
     return refused ? 'front-door' : 'reached';
+  }
+  // The Agent browser's human controls (DOR-4978): its own decision, whose agent bar never takes a key.
+  if (http.callerBar === 'local-browser') {
+    const refused = assessLocalBrowser(keyFacts(http.method), http.localBrowserPersonOnly);
+    return refused ? 'local-browser' : 'reached';
   }
   if (!runsPersonBar(http.callerBar)) return 'reached';
   // `this-computer` is the person bar, then the place: the key's request is from this computer.

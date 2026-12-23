@@ -21,6 +21,7 @@ import type {
   AccountOwnerCopy,
   FrontDoorSubject,
   HttpCallerBar,
+  LocalBrowserPersonOnly,
   PersonBarCopy,
 } from './capability-caller-bars.js';
 import type { HttpExperiment } from './capability-experiments.js';
@@ -305,6 +306,8 @@ export interface HttpSurface {
    * - `chat-turn` (never with an audience): the handler reads `context.chatTurn`.
    * - `program` (never with an audience): the handler reads `context.caller`, a program.
    * - `account-owner`, `front-door` (`audience: 'person'`): `accountOwnerCopy`, `frontDoorSubject`.
+   * - `local-browser` (`audience: 'person'`): the Agent browser's own decision, and
+   *   `localBrowserPersonOnly` where its hand route also asked for the person.
    */
   callerBar?: HttpCallerBar;
   /** With `callerBar: 'account-decision'`, its `owner_only` sentence ({@link ACCOUNT_DECISION_OWNER_ONLY}). */
@@ -315,6 +318,11 @@ export interface HttpSurface {
   accountOwnerCopy?: AccountOwnerCopy;
   /** With `callerBar: 'front-door'`, what it guards ({@link FrontDoorSubject}). */
   frontDoorSubject?: FrontDoorSubject;
+  /**
+   * With `callerBar: 'local-browser'`, the person check after the bar and its sentence
+   * ({@link LocalBrowserPersonOnly}); absent, only the bar runs.
+   */
+  localBrowserPersonOnly?: LocalBrowserPersonOnly;
   /** A check that answers first, before any bar. See {@link HttpPrecheck}. */
   precheck?: HttpPrecheck;
   /**
