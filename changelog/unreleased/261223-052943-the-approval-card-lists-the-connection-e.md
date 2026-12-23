@@ -14,7 +14,6 @@ covers:
   - 'fix(connectors): harden the program notification list (DOR-5311)'
   - 'fix(connectors): harden the audit trail for ended mini app routes (DOR-5311)'
   - 'fix(connections): harden mini app event delivery (DOR-5311)'
-  - 'feat(extensions): a rebuilt mini app asks a person again before it reads a connection, in plain words (DOR-5171)'
 ---
 
 ### Added

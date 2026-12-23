@@ -1,8 +1,12 @@
 ---
 covers:
-  - 'feat(relay): a Relay webhook only sends; its inbound route is removed (DOR-5171)'
   - 'feat(relay): Relay webhooks only send; the inbound route is gone (DOR-5171)'
+  - 'feat(extensions): a rebuilt mini app asks a person again before it reads a connection, in plain words (DOR-5171)'
 ---
+
+### Changed
+
+- A mini app that is rebuilt asks you again before it reads a connection. Until you approve it, the agent hears "<App> changed. Approve it again in Settings to keep watching." (DOR-5171).
 
 ### Removed
 
