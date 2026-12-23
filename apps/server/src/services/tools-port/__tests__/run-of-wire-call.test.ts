@@ -50,6 +50,7 @@ function readsFor(run: RunRuleView | undefined, placedOn: string | null = HOST):
   return {
     runOfBinding: () => undefined,
     liveRunOf: () => (run && run.status === 'running' ? run : undefined),
+    agentPaused: () => false,
     background: backgroundFor(run),
     wire: { runById: () => run, placementHostOf: () => placedOn ?? undefined, isOwnedBy },
   };

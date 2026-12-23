@@ -122,6 +122,7 @@ const port = () =>
     runs: {
       runOfBinding: createRunBindings(db, store).runOf,
       liveRunOf: (c) => store.liveRunOf(c),
+      agentPaused: () => false,
     },
     tellLeftOut: () => {},
   });
@@ -280,7 +281,7 @@ describe('an agent file whose id is not a ULID (DOR-5604)', () => {
     } as unknown as TurnRun;
     return createToolsPort({
       source: source(),
-      runs: { runOfBinding: () => runOf, liveRunOf: () => runOf },
+      runs: { runOfBinding: () => runOf, liveRunOf: () => runOf, agentPaused: () => false },
       tellLeftOut: () => {},
     });
   };
@@ -341,6 +342,7 @@ describe('a call never throws (S4)', () => {
           throw new Error('the machine store is closed');
         },
         liveRunOf: () => undefined,
+        agentPaused: () => false,
       },
       tellLeftOut: () => {},
     });

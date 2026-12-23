@@ -34,6 +34,7 @@ export function liveRunReads(principal: ServerPrincipalProof): RunReads {
   return {
     runOfBinding: (bindingId) => (bindingId === claims.bindingId ? run : undefined),
     liveRunOf: (chatId) => (chatId === claims.canonicalSessionId ? run : undefined),
+    agentPaused: () => false,
   };
 }
 

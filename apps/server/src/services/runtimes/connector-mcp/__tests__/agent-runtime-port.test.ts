@@ -97,6 +97,7 @@ describe('the run rule answers through the listener', () => {
     const server = await agentToolsTestServer(registry, principal, identity, hidden, {
       runOfBinding: () => undefined,
       liveRunOf: () => undefined,
+      agentPaused: () => false,
     });
     const client = await connect(server);
     const [first] = (await client.listTools()).tools;

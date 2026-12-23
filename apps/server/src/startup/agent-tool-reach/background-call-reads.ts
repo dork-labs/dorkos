@@ -58,13 +58,23 @@ function storeNow(): RunStore {
 }
 
 /**
+ * Whether the space's own pause service holds the agent paused now: the run
+ * rule's pause read for every call, live or background (Security M1b).
+ *
+ * @param agentId - The agent's mesh id.
+ */
+export function agentPausedOnSpace(agentId: string): boolean {
+  return agentPause()?.isPaused(agentId) !== undefined;
+}
+
+/**
  * Compose the reads.
  *
  * @param deps - The machine store, where agents live, and in tests the pause and level reads.
  */
 export function createBackgroundCalls(deps: BackgroundCallsDeps): BackgroundCalls {
   const { db } = deps;
-  const paused = deps.paused ?? ((agentId) => agentPause()?.isPaused(agentId) !== undefined);
+  const paused = deps.paused ?? agentPausedOnSpace;
   /** The agent's level now: the level a new chat of it starts at, held to what a person set. */
   const levelOf =
     deps.levelOf ??
