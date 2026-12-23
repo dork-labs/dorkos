@@ -28,8 +28,13 @@ import type { ServerRefs } from '../../server-refs.js';
  *
  * @param refs - The server's live references, read per call (the mesh and extensions start later).
  * @param dorkHome - DorkOS's data directory, where DorkBot's folder is.
+ * @param db - The machine store, where a mini app's read grants are.
  */
-export function connectorEventMiniApps(refs: ServerRefs, dorkHome: string): ConnectorEventMiniApps {
+export function connectorEventMiniApps(
+  refs: ServerRefs,
+  dorkHome: string,
+  db: Db
+): ConnectorEventMiniApps {
   const dorkBotFolder = path.join(dorkHome, 'agents', DORKBOT_AGENT_NAME);
   return {
     mayReceive: (extensionId, service, eventType) =>
@@ -47,6 +52,8 @@ export function connectorEventMiniApps(refs: ServerRefs, dorkHome: string): Conn
         configManager.get('extensions'),
         service
       ),
+    holdsReadGrant: (extensionId, connectionId) =>
+      holdsLiveReadGrant(db, extensionId, connectionId),
     // Both: the registry's flag comes from the manifest, the folder is DorkOS's own.
     dorkBotId: () => {
       const agent = refs.meshCore?.getByPath(dorkBotFolder);

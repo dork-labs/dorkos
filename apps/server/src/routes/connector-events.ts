@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { stableStringify } from '@dorkos/shared/capabilities';
+import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import {
   ConfigureConnectionEventSourceSchema,
   ConnectionEventDefinitionPageSchema,
@@ -59,7 +60,15 @@ export interface ConnectorEventMiniApps {
   nameOf(extensionId: string): string | undefined;
   /** The running mini apps that may receive `service`'s events, for the Settings form. */
   receiversFor(service: string): ConnectionEventSourceStatus['miniApps'];
+  /** Whether the mini app holds a live read grant on this one connection. */
+  holdsReadGrant(extensionId: string, connectionId: string): boolean;
 }
+
+/** The longest mini app name a response or a held card shows; the schemas allow 512. */
+const MINI_APP_NAME_MAX = 80;
+
+/** A mini app that can't read the connection it would get updates from. */
+const NO_READ_GRANT = 'That mini app can’t read this app yet. Give it access first.';
 
 const CursorSchema = z.object({ cursor: z.string().min(1).max(512).optional() }).strict();
 
@@ -109,6 +118,8 @@ export function createConnectorEventsRoutes(deps: ConnectorEventsRouterDeps): Ho
       CreateConnectionEventSubscriptionSchema.parse(readJsonBody(c));
     const connectionId = c.req.param('connectionId');
     const scope = extensionId ? miniAppScope(deps, owner, connectionId, extensionId, asked) : asked;
+    if (scope === 'no_read_grant')
+      return problem(c, 'destination_unavailable', { detail: NO_READ_GRANT });
     if (scope instanceof Error) return answerEventsError(scope, c);
     const reviewId = `owner-event:${createHash('sha256').update(stableStringify(owner)).digest('hex')}:${requestId}`;
     // Sending an app's updates to an agent waits for the owner (DOR-4355). A
@@ -127,7 +138,7 @@ export function createConnectorEventsRoutes(deps: ConnectorEventsRouterDeps): Ho
       // The input carries `extensionId`, so a held subscribe commits only for
       // the mini app the card named.
       reason: extensionId
-        ? `Send updates from this app to the mini app ${deps.miniApps?.nameOf(extensionId) ?? extensionId}.`
+        ? `Send updates from this app to the mini app ${miniAppName(deps, extensionId)}.`
         : 'Send updates from this app to one of your agents.',
       subject: CONNECTED_APPS,
       run: async () => {
@@ -187,7 +198,7 @@ export function createConnectorEventsRoutes(deps: ConnectorEventsRouterDeps): Ho
     return c.json(
       ConnectionEventSourceStatusSchema.parse({
         ...deps.settings.describe(owner, connection.providerInstanceId),
-        ...receiversOf(deps, connection.toolkit),
+        ...receiversOf(deps, connection.toolkit, c.req.param('connectionId')),
       })
     );
   });
@@ -213,7 +224,7 @@ export function createConnectorEventsRoutes(deps: ConnectorEventsRouterDeps): Ho
           return c.json(
             ConnectionEventSourceStatusSchema.parse({
               ...(await deps.settings.configure(owner, connection.providerInstanceId, input)),
-              ...receiversOf(deps, connection.toolkit),
+              ...receiversOf(deps, connection.toolkit, connectionId),
             })
           );
         } catch (error) {
@@ -246,28 +257,53 @@ function receiverNames(
   return (subscription) => {
     const id = routes.routedExtensionOf(subscription.id);
     if (!id) return subscription;
-    return { ...subscription, miniApp: { id, name: deps.miniApps?.nameOf(id) ?? id } };
+    return { ...subscription, miniApp: { id, name: miniAppName(deps, id) } };
   };
 }
 
 /**
+ * A mini app's manifest name, cleaned and capped, for the words the owner
+ * reads. Its id stands in when the name is gone or cleans to nothing.
+ */
+function miniAppName(deps: ConnectorEventsRouterDeps, extensionId: string): string {
+  return cleanName(deps.miniApps?.nameOf(extensionId), extensionId);
+}
+
+function cleanName(name: string | undefined, extensionId: string): string {
+  return sanitizeIdentity(name ?? '', MINI_APP_NAME_MAX) ?? extensionId;
+}
+
+/** Plain code-unit order, the same on every machine whatever its locale. */
+function byText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
  * The mini apps Settings may offer for `service`'s events (§10.3), only where a
- * subscribe naming one could pass: the check is wired and DorkBot is here.
+ * subscribe naming one could pass: the check is wired, DorkBot is here, and the
+ * mini app holds a live read grant on this connection. Sorted by name, then
+ * id, so the same apps always come back in the same order.
  */
 function receiversOf(
   deps: ConnectorEventsRouterDeps,
-  service: string
+  service: string,
+  connectionId: string
 ): Pick<ConnectionEventSourceStatus, 'miniApps'> {
-  if (!deps.miniApps?.dorkBotId()) return {};
-  const miniApps = deps.miniApps.receiversFor(service);
-  return miniApps?.length ? { miniApps } : {};
+  const check = deps.miniApps;
+  if (!check?.dorkBotId()) return {};
+  const miniApps = (check.receiversFor(service) ?? [])
+    .filter((app) => check.holdsReadGrant(app.id, connectionId))
+    .map((app) => ({ ...app, name: cleanName(app.name, app.id) }))
+    .sort((a, b) => byText(a.name, b.name) || byText(a.id, b.id));
+  return miniApps.length ? { miniApps } : {};
 }
 
 /**
  * The scope a mini app's subscription is made with: the owner's DorkBot as its
  * agent and destination, since it acts for no agent (§10.3). Refused unless the
- * mini app declares the event type for this connection's service and may hold
- * a grant.
+ * mini app declares the event type for this connection's service, may hold a
+ * grant, and holds a live read grant on this connection (`no_read_grant`), so
+ * nothing is made that would end on its first event.
  */
 function miniAppScope<T extends { definitionId: string; filter: Record<string, unknown> }>(
   deps: ConnectorEventsRouterDeps,
@@ -275,7 +311,7 @@ function miniAppScope<T extends { definitionId: string; filter: Record<string, u
   connectionId: string,
   extensionId: string,
   asked: T
-): (T & { agentId: string; destination: { kind: 'agent'; id: string } }) | Error {
+): (T & { agentId: string; destination: { kind: 'agent'; id: string } }) | 'no_read_grant' | Error {
   const dorkBot = deps.miniApps?.dorkBotId();
   if (!deps.miniApps || !dorkBot) return new ConnectorSubscriptionError('destination_unavailable');
   const scope = {
@@ -296,7 +332,7 @@ function miniAppScope<T extends { definitionId: string; filter: Record<string, u
   } catch (error) {
     return error as Error;
   }
-  return scope;
+  return deps.miniApps.holdsReadGrant(extensionId, connectionId) ? scope : 'no_read_grant';
 }
 
 /** The one answer for every error a notification route throws. */

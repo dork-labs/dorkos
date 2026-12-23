@@ -360,6 +360,7 @@ describe('the owner subscribes a mini app (one-wake §10.3)', () => {
       service === 'gmail'
         ? [{ id: 'pr-lookout', name: 'PR Lookout', eventTypes: ['GMAIL_NEW_MESSAGE'] }]
         : [],
+    holdsReadGrant: vi.fn(() => true),
   };
 
   it('offers Settings the mini apps that may receive this service, only while the check is wired', async () => {
@@ -415,5 +416,59 @@ describe('the owner subscribes a mini app (one-wake §10.3)', () => {
     expect(
       f.db.$client.prepare('SELECT count(*) AS n FROM connector_event_subscriptions').get()
     ).toEqual({ n: 0 });
+  });
+
+  it('lists the mini apps Settings offers by name, then id', async () => {
+    const app = (id: string, name: string) => ({ id, name, eventTypes: ['GMAIL_NEW_MESSAGE'] });
+    const offered = [app('b-app', 'Lookout'), app('c-app', 'Alpha'), app('a-app', 'Lookout')];
+    fixture({ miniApps: { ...miniApps, receiversFor: () => offered } });
+    const source = await request(target.server).get(`${prefix}/source`);
+    expect(source.body.miniApps.map((m: { id: string }) => m.id)).toEqual([
+      'c-app',
+      'a-app',
+      'b-app',
+    ]);
+  });
+
+  it('neither offers nor subscribes a mini app without a live read grant on this account', async () => {
+    const holdsReadGrant = vi.fn(() => false);
+    const f = fixture({ miniApps: { ...miniApps, holdsReadGrant } });
+    expect((await request(target.server).get(`${prefix}/source`)).body).not.toHaveProperty(
+      'miniApps'
+    );
+    const body = { ...(await creation()), extensionId: 'pr-lookout' };
+    const refused = await request(target.server).post(`${prefix}/subscriptions`).send(body);
+    expect(refused.status).toBe(409);
+    expect(refused.body.detail).toBe(
+      'That mini app can’t read this app yet. Give it access first.'
+    );
+    expect(holdsReadGrant).toHaveBeenCalledWith('pr-lookout', 'account-a');
+    expect(
+      f.db.$client.prepare('SELECT count(*) AS n FROM connector_event_subscriptions').get()
+    ).toEqual({ n: 0 });
+  });
+
+  it('cleans and caps a long mini app name everywhere the owner reads it', async () => {
+    const raw = `\u0007Look${'o'.repeat(2_000)}ut\n<b>`;
+    fixture({
+      miniApps: {
+        ...miniApps,
+        nameOf: () => raw,
+        receiversFor: () => [{ id: 'pr-lookout', name: raw, eventTypes: ['GMAIL_NEW_MESSAGE'] }],
+      },
+    });
+    const body = { ...(await creation()), extensionId: 'pr-lookout' };
+    const created = await request(target.server).post(`${prefix}/subscriptions`).send(body);
+    const listed = await request(target.server).get(`${prefix}/subscriptions`);
+    const source = await request(target.server).get(`${prefix}/source`);
+    expect([created.status, listed.status, source.status]).toEqual([201, 200, 200]);
+    for (const name of [
+      created.body.miniApp.name,
+      listed.body.subscriptions[0].miniApp.name,
+      source.body.miniApps[0].name,
+    ]) {
+      expect(name).toMatch(/^Lookooo+$/);
+      expect(name.length).toBeLessThanOrEqual(80);
+    }
   });
 });

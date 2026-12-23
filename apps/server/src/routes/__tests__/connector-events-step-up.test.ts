@@ -2,7 +2,8 @@
  * Sending an app's updates to an agent and saving a signing secret wait for the
  * owner to confirm it's them (DOR-4355). Removing a notification stays immediate.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createDb, runMigrations } from '@dorkos/db';
 import { env } from '../../env.js';
 import {
   createConnectorEventsRoutes,
@@ -40,7 +41,12 @@ const CREATE = {
 };
 
 describe('notification confirmation', () => {
+  // A real, empty store: no subscription here is routed to a mini app.
+  const db = createDb(':memory:');
+  runMigrations(db);
+  afterAll(() => db.$client.close());
   const store = {
+    db,
     get: vi.fn(() => SUBSCRIPTION),
     list: vi.fn(),
     connection: vi.fn(() => ({ providerInstanceId: 'provider-a', mode: 'byo', toolkit: 'github' })),
@@ -75,6 +81,8 @@ describe('notification confirmation', () => {
           mayReceive: () => true,
           dorkBotId: () => 'agent-dorkbot',
           nameOf: (id: string) => ({ 'pr-lookout': 'PR Lookout' })[id],
+          receiversFor: () => [],
+          holdsReadGrant: () => true,
         },
         resolveOwner: () => OWNER,
         loginEnabled: () => true,
@@ -116,7 +124,11 @@ describe('notification confirmation', () => {
     expect(named.held.canonicalHash).not.toBe(other.held.canonicalHash);
     expect(named.held.reason).toBe('Send updates from this app to the mini app PR Lookout.');
     expect(named.held.reason).not.toContain('one of your agents');
-    expect((await owner.confirm(named.id, 'own-tunnel')).body).toMatchObject({ ok: true });
+    expect((await owner.confirm(named.id, 'own-tunnel')).body).toMatchObject({
+      ok: true,
+      status: 201,
+      result: { id: 'subscription-a', state: 'active' },
+    });
     expect(grants.approve).toHaveBeenCalledExactlyOnceWith(
       OWNER,
       expect.objectContaining({ extensionId: 'pr-lookout' }),

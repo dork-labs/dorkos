@@ -216,7 +216,7 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
       grants: connectorEventGrants,
       settings: connectorEventSettings,
       managed: managedEventConsent,
-      miniApps: connectorEventMiniApps(refs, dorkHome),
+      miniApps: connectorEventMiniApps(refs, dorkHome, db),
       ...connectorOwnerBoundary,
     },
     management: {
