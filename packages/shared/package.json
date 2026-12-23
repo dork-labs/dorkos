@@ -1025,7 +1025,7 @@
   "devDependencies": {
     "@dorkos/eslint-config": "workspace:*",
     "@dorkos/typescript-config": "workspace:*",
-    "@types/node": "^24.19.4",
+    "@types/node": "^24",
     "@types/semver": "^7.8.0",
     "@vitest/coverage-v8": "^4.1.12",
     "ajv": "^8.20.0",

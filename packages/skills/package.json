@@ -78,7 +78,7 @@
     "@dorkos/eslint-config": "workspace:*",
     "@dorkos/typescript-config": "workspace:*",
     "@types/js-yaml": "^4.0.9",
-    "@types/node": "^24.19.4",
+    "@types/node": "^24",
     "vitest": "^4.1.12"
   }
 }

@@ -23,7 +23,7 @@
   "devDependencies": {
     "@dorkos/eslint-config": "workspace:*",
     "@dorkos/typescript-config": "workspace:*",
-    "@types/node": "^24.19.4",
+    "@types/node": "^24",
     "openapi-typescript": "7.13.0",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12"
