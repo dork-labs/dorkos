@@ -21,6 +21,7 @@ import {
   parseRulesAnswer,
   readRulesCopy,
   type RulesCopy,
+  type RulesCopyRules,
 } from '../rules.js';
 import {
   COMPUTER_STATUS_MAX_RENEWALS,
@@ -29,15 +30,39 @@ import {
 } from '../status.js';
 
 const RUN = '01KJXYKJYW4N8QGQ5W4GB6YR01';
+const AGENT = '01KJXYKJYW4N8QGQ5W4GB6YA01';
+/** The rules a new owner's turn starts with: every list empty, no bound. */
+const RULES: RulesCopyRules = {
+  agentId: AGENT,
+  level: null,
+  ownBounds: null,
+  tier: 'owner',
+  marks: { outsider: false, teammate: [] },
+  chosenFull: false,
+  unattended: false,
+  areas: {},
+  protectedPaths: [],
+  roots: [],
+  readFolders: [],
+  heldFolders: [],
+  nativeAllow: [],
+  repoConsent: { allowed: [], refused: [] },
+  toolsVersion: null,
+  mayRunGit: false,
+  desk: null,
+  devLinks: [],
+  trustedPackagePaths: [],
+  enabledExtensions: [],
+};
 const COPY: RulesCopy = {
   version: 2,
   computerId: 'cmp-otter',
-  agentId: '01KJXYKJYW4N8QGQ5W4GB6YA01',
+  agentId: AGENT,
   runId: RUN,
   sessionId: '0b4b1a2c-3d4e-4f50-8a6b-7c8d9e0f1a2b',
   lifeMs: 300_000,
   phase: 'turn',
-  rules: {},
+  rules: RULES,
 };
 const BACKGROUND: RulesCopy = {
   ...COPY,
@@ -64,7 +89,8 @@ describe('the copy', () => {
     for (const body of [
       { ...COPY, notAfter: '2026-12-22T00:00:00Z' },
       { ...COPY, hostId: 'host-1' },
-      { ...COPY, rules: { level: 'full' } },
+      { ...COPY, rules: { ...RULES, hostId: 'host-1' } },
+      { ...COPY, rules: { ...RULES, label: 'dorkos-agent-rules/v1' } },
     ]) {
       expect(RulesCopySchema.safeParse(body).success).toBe(false);
       expect(encodeRulesCopyBody(body as RulesCopy)).toEqual({ ok: false, reason: 'shape' });
@@ -76,13 +102,125 @@ describe('the copy', () => {
     const notAfter = '2026-12-22T00:00:00Z';
     for (const body of [
       { ...COPY, notAfter },
-      { ...COPY, rules: { notAfter } },
-      { ...COPY, rules: { grants: { notAfter } } },
+      // The rules object's own epoch-ms notAfter stays home too.
+      { ...COPY, rules: { ...RULES, notAfter: 1_766_400_000_000 } },
+      { ...COPY, rules: { ...RULES, marks: { ...RULES.marks, notAfter } } },
       { ...BACKGROUND, notAfter: 0 },
     ]) {
       expect(RulesCopySchema.safeParse(body).success, JSON.stringify(body)).toBe(false);
       expect(readRulesCopy(encodeRulesCopy(body as never))).toEqual({ ok: false, reason: 'shape' });
     }
+  });
+
+  it('carries a full set of real rules, well under its cap', () => {
+    const home = '/Users/sam-rivera';
+    const data = `${home}/.dork`;
+    const agentHome = `${home}/Keep/acme/agents/wren`;
+    // About as many protected globs as protected-paths.ts lists, each spelled out under its root.
+    const names = [
+      'host.key',
+      '.host.key.*.tmp',
+      'config.json*',
+      'config-*.json.bak',
+      'backups/**',
+      'mcp-local-token',
+      '.mcp-local-token.*.tmp',
+      'better-auth-secret',
+      'api-key',
+      'setup-code',
+      'hub-signing-key.pem*',
+      'session-relay/**',
+      'agent-computer/rules/**',
+      'dork*.db*',
+      'step-up/page-stamp.key*',
+      'relay/adapters.json',
+      'mcp/global-servers.json*',
+      'push/**',
+      'extension-secrets/**',
+      'secrets/**',
+      'browser/storage-state.json',
+      'browser/profile/**',
+      'browser-profiles/**',
+      'local-browser/saved-logins/**',
+      '.credentials*',
+      '.claude.json*',
+      '.codex/auth.json',
+      '.config/opencode/auth.json',
+      '.ssh/**',
+      '.aws/**',
+      '.gnupg/**',
+      '.netrc',
+      '.npmrc',
+      '.docker/config.json',
+      '.kube/config',
+      '.config/gh/hosts.yml',
+      '.dork/agent.json',
+      '.claude/settings.json',
+      '.claude/settings.local.json',
+      '.mcp.json',
+    ];
+    const roots = [data, home, `${home}/.claude`];
+    const full: RulesCopyRules = {
+      agentId: AGENT,
+      level: [
+        { asks: 'when-risky', reach: 'workspace' },
+        {
+          asks: 'always',
+          reach: 'edit',
+          outsider: true,
+          teammate: [{ roomId: '01KJXYKJYW4N8QGQ5W4GB6RM01', authorId: 'user-jordan-lee' }],
+        },
+      ],
+      ownBounds: { asks: 'when-risky', reach: 'workspace' },
+      tier: 'teammate',
+      marks: {
+        outsider: true,
+        teammate: [{ roomId: '01KJXYKJYW4N8QGQ5W4GB6RM01', authorId: 'user-jordan-lee' }],
+      },
+      chosenFull: false,
+      unattended: true,
+      areas: {
+        shell: 'ask',
+        files: 'allowed',
+        git: 'allowed',
+        network: 'ask',
+        packages: 'blocked',
+        browser: 'ask',
+        connections: 'ask',
+        schedules: 'allowed',
+      },
+      protectedPaths: roots.flatMap((root) => names.map((name) => `${root}/${name}`)),
+      roots: [data, agentHome, `${home}/.claude`, `${home}/.claude-work`],
+      readFolders: [`${home}/Keep/acme/site`, `${home}/Keep/acme/docs`, `${home}/Downloads`],
+      heldFolders: [`${home}/Keep/acme/billing`, `${home}/Documents/Taxes`],
+      nativeAllow: [
+        'Bash(pnpm test:*)',
+        'Bash(pnpm lint)',
+        'Bash(git status)',
+        'Bash(git diff:*)',
+        'Read(//Users/sam-rivera/Keep/acme/**)',
+        'Edit(//Users/sam-rivera/Keep/acme/site/**)',
+        'WebFetch(domain:docs.acme.test)',
+        'mcp__dorkos__post_to_room',
+      ],
+      repoConsent: {
+        allowed: ['sha256:' + 'a1'.repeat(32), 'sha256:' + 'b2'.repeat(32)],
+        refused: ['sha256:' + 'c3'.repeat(32)],
+      },
+      toolsVersion: 'tools-2026-12-22T17:04:11Z-7f3a9c',
+      mayRunGit: true,
+      desk: `${agentHome}/desk`,
+      devLinks: [`${home}/Keep/acme/site`, `${home}/Keep/acme/api`],
+      trustedPackagePaths: [`${data}/plugins/flow`, `${data}/plugins/people`],
+      enabledExtensions: ['pr-watcher', 'people', 'video-studio', 'mkt-core'],
+      paused: false,
+    };
+    const copy: RulesCopy = { ...BACKGROUND, rules: full };
+    const encoded = encodeRulesCopyBody(copy);
+    if (!encoded.ok) throw new Error(encoded.reason);
+    expect(readRulesCopy(encoded.bytes)).toEqual({ ok: true, copy });
+    // About 7 KiB when written; the 120 protected globs are most of it.
+    expect(encoded.bytes.length).toBeLessThan(RULES_COPY_MAX_BYTES);
   });
 
   it('keeps background fields to a background copy, and a life to 5 minutes', () => {

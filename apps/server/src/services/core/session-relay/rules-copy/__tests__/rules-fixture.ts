@@ -6,6 +6,7 @@ import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
 import {
   encodeRulesCopyBody,
   type RulesCopy,
+  type RulesCopyRules,
   type SignedRulesCopy,
 } from '@dorkos/shared/wire/rules';
 
@@ -20,6 +21,30 @@ export const COMPUTER = 'cmp-otter';
 export const AGENT = '01KJXYKJYW4N8QGQ5W4GB6YA01';
 export const RUN = '01KJXYKJYW4N8QGQ5W4GB6YR01';
 
+/** The rules a new owner's turn starts with: every list empty, no bound. */
+export const RULES: RulesCopyRules = {
+  agentId: AGENT,
+  level: null,
+  ownBounds: null,
+  tier: 'owner',
+  marks: { outsider: false, teammate: [] },
+  chosenFull: false,
+  unattended: false,
+  areas: {},
+  protectedPaths: [],
+  roots: [],
+  readFolders: [],
+  heldFolders: [],
+  nativeAllow: [],
+  repoConsent: { allowed: [], refused: [] },
+  toolsVersion: null,
+  mayRunGit: false,
+  desk: null,
+  devLinks: [],
+  trustedPackagePaths: [],
+  enabledExtensions: [],
+};
+
 /** A turn copy for {@link RUN}. */
 export function copyOf(over: Partial<RulesCopy> = {}): RulesCopy {
   return {
@@ -30,7 +55,7 @@ export function copyOf(over: Partial<RulesCopy> = {}): RulesCopy {
     sessionId: '0b4b1a2c-3d4e-4f50-8a6b-7c8d9e0f1a2b',
     lifeMs: 60_000,
     phase: 'turn',
-    rules: {},
+    rules: RULES,
     ...over,
   } as RulesCopy;
 }

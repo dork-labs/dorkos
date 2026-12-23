@@ -26,6 +26,7 @@ import { RELAY_HUB_COMPUTER_LINK, readRelayPin, type RelayPin } from '../pin-sto
 import { RELAY_SERVED_FEATURES } from '../relay-request-server.js';
 import { HubFeatureLink } from '../wire-clients/hub-features.js';
 import { ComputerRules } from '../rules-copy/computer-rules.js';
+import { RULES } from '../rules-copy/__tests__/rules-fixture.js';
 import { encodeRulesCopyBody } from '@dorkos/shared/wire/rules';
 import { EMPTY_REPORT, type ComputerReportSource } from '../wire-clients/status-reporter.js';
 
@@ -249,7 +250,7 @@ describe('the computer’s half of the hello', () => {
       sessionId: SESSION,
       lifeMs: 60_000,
       phase: 'turn',
-      rules: {},
+      rules: RULES,
     });
     if (!encoded.ok) throw new Error(encoded.reason);
     const put = (id: string, key: KeyObject) =>

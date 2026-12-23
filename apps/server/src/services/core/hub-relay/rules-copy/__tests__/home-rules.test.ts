@@ -18,6 +18,7 @@ import {
   type RulesCopy,
 } from '@dorkos/shared/wire/rules';
 import { COMPUTER_STATUS_MAX_RENEWALS } from '@dorkos/shared/wire/status';
+import { RULES } from '../../../session-relay/rules-copy/__tests__/rules-fixture.js';
 import { HomeRules, type RulesChannel, type UnacknowledgedPut } from '../home-rules.js';
 import type { RulesCopyRun, RulesSignerPorts } from '../rules-signer.js';
 import { signRulesCopy } from '../rules-signer.js';
@@ -38,7 +39,7 @@ function ports(over: Partial<RulesSignerPorts> = {}) {
   const rows = new Map<string, number>();
   return {
     rows,
-    builder: { rules: () => ({}) },
+    builder: { rules: () => RULES },
     versions: {
       next: (id: string) => {
         const version = (rows.get(id) ?? 0) + 1;

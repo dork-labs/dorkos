@@ -40,7 +40,7 @@ import {
   type RelayError,
 } from '../session-relay.js';
 import { AGENT_COMPUTER_MAX_INFLIGHT_CALLS, AGENT_COMPUTER_MAX_TURNS } from './limits.js';
-import { SignedRulesCopySchema } from './rules.js';
+import { SignedRulesCopySchema } from './rules-signed.js';
 
 /** How often a computer reports, while connected. */
 export const COMPUTER_STATUS_INTERVAL_MS = 30_000;

@@ -105,6 +105,7 @@ const pairs = [
     'packages/shared/src/extension-approval-schemasx.ts',
   ],
   ['packages/shared/src/cloud-origin.ts', 'packages/shared/src/cloud-originx.ts'],
+  ['packages/shared/src/turn-rules.ts', 'packages/shared/src/turn-rulesx.ts'],
   ['apps/desktop/src/preload/index.ts', 'apps/desktopx/src/preload/index.ts'],
   ['apps/server/src/services/core/approvals/x.ts', 'apps/server/src/services/core/approvalsx/x.ts'],
   [

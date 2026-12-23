@@ -231,7 +231,7 @@ const EpochMsSchema = z.number().int().nonnegative();
 // === Turn options ===
 
 /** A teammate whose words started the chain (`TeammateOrigin`). */
-const TeammateOriginSchema = z.strictObject({
+export const TeammateOriginSchema = z.strictObject({
   roomId: z.string().min(1),
   authorId: z.string().min(1),
 });
@@ -252,7 +252,7 @@ const TurnPermissionBoundSchema = z.union([
 ]);
 
 /** The loosest level a turn may run at (`TurnPermissionCeiling`). */
-const TurnPermissionCeilingSchema = z.union([
+export const TurnPermissionCeilingSchema = z.union([
   TurnPermissionBoundSchema,
   z.array(TurnPermissionBoundSchema).readonly(),
 ]);

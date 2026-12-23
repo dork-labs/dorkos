@@ -42,7 +42,7 @@ import {
 import { AgentComputerWebFrameSchema } from '../session-relay-agent-computer.js';
 import { RuntimeTypeSchema } from './status.js';
 import { AgentsSyncRequestFrameSchema } from './agents.js';
-import { RulesRequestFrameSchema } from './rules.js';
+import { RulesRequestFrameSchema } from './rules-signed.js';
 import type { AgentComputerFeature } from './features.js';
 
 /** Every read the home sends, by op, and the feature each is agreed under. */
