@@ -12,13 +12,13 @@
  */
 
 /** The most refusal rows one computer writes in one window. */
-export const REFUSAL_ROWS_PER_WINDOW = 10;
+const REFUSAL_ROWS_PER_WINDOW = 10;
 
 /** One window, in milliseconds. */
-export const REFUSAL_WINDOW_MS = 60_000;
+const REFUSAL_WINDOW_MS = 60_000;
 
 /** What one refusal may write. */
-export interface RefusalTake {
+interface RefusalTake {
   /** Whether this refusal writes its own row. */
   readonly record: boolean;
   /** Computers whose passed window left refusals unwritten, with how many. */
