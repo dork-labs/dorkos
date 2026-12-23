@@ -60,6 +60,20 @@ describe('a package from a file:// marketplace and the directory boundary', () =
     await expect(installer.install(req)).rejects.toBeInstanceOf(BoundaryError);
   });
 
+  it('answers a cached source outside the boundary the same way when the package is gone', async () => {
+    const far = path.join(tmp, 'elsewhere');
+    await marketplaceAt(far, 'far');
+    await rm(path.join(far, 'plugins', 'valid-plugin'), { recursive: true });
+    const { installer } = buildInstallerForTests(dorkHome);
+
+    const refusal = await installer
+      .preview({ name: 'valid-plugin', marketplace: 'far' })
+      .catch((err: unknown) => err);
+
+    expect(refusal).toBeInstanceOf(BoundaryError);
+    expect(String((refusal as Error).message)).not.toContain(far);
+  });
+
   it('refuses a package folder inside the boundary that is a link out of it', async () => {
     await marketplaceAt(path.join(boundary, 'mp'), 'near');
     const elsewhere = path.join(tmp, 'elsewhere-plugin');

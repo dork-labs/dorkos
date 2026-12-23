@@ -53,7 +53,7 @@ import {
   LocalSessionAttachmentStore,
   setSessionAttachmentStore,
 } from '../services/session/attachments/index.js';
-import { currentServerRole } from '../lib/server-role.js';
+import { serverRolePolicy } from './compose/role-policy.js';
 
 /** What registering the runtimes needs from the startup that came before it. */
 export interface RuntimeStartupDeps {
@@ -152,7 +152,7 @@ export async function registerRuntimes(deps: RuntimeStartupDeps): Promise<Regist
   // computers it asks Cloud to start. It registers nothing, so nothing on it
   // can start a turn, and a route that needs a runtime refuses as it does for
   // any runtime that is not registered. It still talks to DorkOS Cloud.
-  if (currentServerRole() === 'hub') {
+  if (serverRolePolicy().isHub) {
     initCloudLinkManager();
     logger.info('[DorkOS] Hub mode: no agent runtimes on this server');
     return { claudeRuntime: null, doeRuntime: null, relayAgentRuntime: null, creditsRelay: null };
@@ -162,7 +162,7 @@ export async function registerRuntimes(deps: RuntimeStartupDeps): Promise<Regist
   await reconcileMountTargets(deps.dorkHome).catch((err: unknown) =>
     logger.warn('[CodexAppServer] startup cleanup refused', logError(err))
   );
-  if (currentServerRole() === 'agent-computer') return registerAgentComputerRuntimes(deps);
+  if (serverRolePolicy().isAgentComputer) return registerAgentComputerRuntimes(deps);
   const { db, dorkHome } = deps;
   let claudeRuntime: ClaudeCodeRuntime | null = null;
   let doeRuntime: DoeRuntime | null = null;
@@ -244,14 +244,18 @@ export async function registerRuntimes(deps: RuntimeStartupDeps): Promise<Regist
     // page and a fake inference stream, all in-process, plus the DorkOS runtime
     // under DORKOS_TEST_RUNTIME_DOE (DOR-2783). Dynamic import keeps all of it
     // out of the production module graph — same pattern as TestModeRuntime above.
-    const [{ addTestControlGroup }, { createTestHeartbeatRoutes }] = await Promise.all([
-      import('../routes/test-control.js'),
-      import('../routes/test-heartbeat.js'),
-    ]);
+    const [{ addTestControlGroup }, { createTestHeartbeatRoutes }, { createTestWakeRoutes }] =
+      await Promise.all([
+        import('../routes/test-control.js'),
+        import('../routes/test-heartbeat.js'),
+        import('../routes/test-wakes.js'),
+      ]);
     const { composeTestModeCloud } = await import('./test-composition/compose-test-cloud.js');
     doeRuntime = composeTestModeCloud(runtimeRegistry, addTestControlGroup);
     // A beat on demand for seeded installs (`routes/test-heartbeat.ts`).
     addTestControlGroup('/heartbeat', createTestHeartbeatRoutes());
+    // A watcher's watch, fired or ended on demand (`routes/test-wakes.ts`, one-wake §8).
+    addTestControlGroup('/wakes', createTestWakeRoutes());
   } else {
     // Where images a turn produces live is chosen HERE and nowhere else: the
     // adapters and the serving route depend on the `SessionAttachmentStore`

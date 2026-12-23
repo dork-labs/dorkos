@@ -22,6 +22,7 @@ import { Conversation, useConversation } from '@/layers/features/conversation';
 import { SessionAsks } from './SessionAsks';
 import { SessionPausedQueueNotice } from './SessionPausedQueueNotice';
 import { RestoredDraftNotice } from './RestoredDraftNotice';
+import { ComposerChatLines } from './ComposerChatLines';
 import { useSessionPausedComposer } from '../model/use-session-paused-composer';
 import {
   BackgroundTaskBar,
@@ -46,7 +47,6 @@ import {
 } from '@/layers/features/chat';
 import { SlashCommandList } from '@/layers/features/slash-commands';
 import { FilePalette } from '@/layers/features/files';
-import { BrowserHandoffCard } from '@/layers/features/browser-handoff';
 import { useLimitComposer } from '@/layers/features/continue-on-account';
 import { ScanLine } from '@/layers/shared/ui';
 import { useAppStore, useTransport } from '@/layers/shared/model';
@@ -718,7 +718,8 @@ export function SessionComposer({
               agentName={agentName}
             />
           )}
-          <BrowserHandoffCard sessionId={sessionId} />
+          {/* A browser handed back, and what the chat waits on (one-wake §8.2). */}
+          <ComposerChatLines sessionId={sessionId} />
           <BackgroundTaskBar
             tasks={backgroundTasks}
             onStopTask={handleStopTask}

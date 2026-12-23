@@ -29,6 +29,7 @@ We read ADR `261124-150519` this way:
 1. **A mini app's own conversation with an agent is a message, not a wake.** `ctx.agent.send` keeps its path and its rules. Its words stay marked as words from outside and inside the fence, as they are today.
 2. **The words of an outside event reach a chat only through the one wake.** A chat asks a watcher to tell it about something. That makes a stored registration. When the thing happens, the watcher fires the wake for that registration, and the core delivers it as one turn. A mini app that receives a connected app's event does not start a turn for it any other way.
 3. **A watcher's words are marked as words from outside unless a person has said otherwise for that watcher.** Nothing built so far gives a person a way to say otherwise, so today they are always marked and fenced. A way to say otherwise is its own decision, with Security's read.
+4. **The standalone `pr-watch` command is outside this rule.** It runs on its own (`packages/pr-watch`), holds no DorkOS credentials, and wakes nothing. It starts no turn, so it needs no registration.
 
 ## Consequences
 

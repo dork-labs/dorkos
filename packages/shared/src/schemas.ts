@@ -5026,11 +5026,19 @@ export const ServerConfigSchema = z
         maxAgentChats: z.number().int(),
         loadAverage: z.number().nullable(),
         freeDiskBytes: z.number().nullable(),
+        warmProcesses: z
+          .object({
+            used: z.number().int(),
+            size: z.number().int(),
+            sizedBy: z.enum(['setting', 'memory']),
+          })
+          .nullable()
+          .optional(),
       })
       .optional()
       .openapi({
         description:
-          'How much room this computer has right now, for the Team view: the cap on chats agents may run at once, the one-minute load average (null where the system reports none) and the free bytes on the DorkOS data disk (null when it cannot be read). Absent from an older server',
+          'How much room this computer has right now, for the Team view: the cap on chats agents may run at once, the one-minute load average (null where the system reports none), the free bytes on the DorkOS data disk (null when it cannot be read) and the Claude programs running against their ceiling, with whether a person set it or it is sized to memory (null when no runtime keeps them). Absent from an older server',
       }),
     agentsUseMainSignIn: z.boolean().optional().openapi({
       description:

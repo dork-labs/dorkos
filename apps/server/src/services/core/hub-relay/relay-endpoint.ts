@@ -202,6 +202,7 @@ export const HOME_CALLS: HomeCallServer = {
     'run.fact',
     'asks.raise',
     ...WIRE_TOOLS_FEATURES,
+    'kit.call',
   ],
   serve: async (call, signal, caller) => {
     if (call.op === 'records.put' || call.op === 'run.fact') return serveReport(call, caller);

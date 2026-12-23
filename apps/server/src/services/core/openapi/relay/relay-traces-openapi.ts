@@ -1,72 +1,25 @@
 /**
- * OpenAPI entries for Relay's message views that stay by hand
- * (`routes/relay.ts`): the grouped exchanges, the grouped dead letters and
- * their removal, one message's trace and the delivery metrics. These entries
- * describe what the routes answer; they validate nothing. DOR-5519 removes these
- * views with their callers when Relay's messages join the one message system.
+ * The OpenAPI entry for removing a group of dead letters, which stays by hand
+ * (`routes/relay.ts`): the capability mount reads a `DELETE`'s input from the
+ * query, and this route takes a JSON body. The message views it sat beside are
+ * capabilities the mount serves (`services/relay/bus-doors/`, DOR-4978). This
+ * entry describes what the route answers; it validates nothing. DOR-5519
+ * removes it with its caller when Relay's messages join the one message system.
  *
  * @module services/core/openapi/relay/relay-traces-openapi
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
-import {
-  DeliveryMetricsSchema,
-  RelayConversationSchema,
-  TraceSpanSchema,
-} from '@dorkos/shared/relay-schemas';
 import { INTERNAL_ERROR_RESPONSE, problemResponse } from '../problem-openapi.js';
 
 const TAGS = ['Relay'];
 
-const tracingOff = '`not_found`: delivery tracing is off here.';
-
-/** Dead letters grouped by sender and reason, as `GET /api/relay/dead-letters/aggregated` answers. */
-const DeadLetterGroupSchema = z.object({
-  source: z.string().describe('The sender, or `unknown` when the envelope could not be read.'),
-  reason: z.string().describe('Why the messages were not delivered.'),
-  count: z.number().int(),
-  firstSeen: z.string().describe('When the first of them failed (ISO 8601).'),
-  lastSeen: z.string().describe('When the latest of them failed (ISO 8601).'),
-  sample: z.unknown().describe('One of the group’s envelopes; null when it could not be read.'),
-});
-
-/** The grouped exchanges and the dead letters. */
-function registerRelayViewsOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'get',
-    path: '/api/relay/conversations',
-    tags: TAGS,
-    summary: 'List message exchanges',
-    description:
-      'The latest 50 Relay messages, each request grouped with its replies and labelled with readable names. Every exchange listed today is `outbound`.',
-    responses: {
-      200: {
-        description: 'The exchanges, newest first',
-        content: {
-          'application/json': {
-            schema: z.object({ conversations: z.array(RelayConversationSchema) }),
-          },
-        },
-      },
-      500: problemResponse('`internal_error`: the exchanges could not be listed.'),
-    },
-  });
-  registry.registerPath({
-    method: 'get',
-    path: '/api/relay/dead-letters/aggregated',
-    tags: TAGS,
-    summary: 'List dead letters grouped by sender and reason',
-    description: 'Every dead letter, grouped by sender and reason, with a count and one sample.',
-    responses: {
-      200: {
-        description: 'The groups',
-        content: {
-          'application/json': { schema: z.object({ groups: z.array(DeadLetterGroupSchema) }) },
-        },
-      },
-      500: INTERNAL_ERROR_RESPONSE,
-    },
-  });
+/**
+ * Register removing a group of dead letters.
+ *
+ * @param registry - The server's OpenAPI registry.
+ */
+export function registerRelayTracesOpenApi(registry: OpenAPIRegistry): void {
   registry.registerPath({
     method: 'delete',
     path: '/api/relay/dead-letters',
@@ -97,52 +50,4 @@ function registerRelayViewsOpenApi(registry: OpenAPIRegistry): void {
       500: INTERNAL_ERROR_RESPONSE,
     },
   });
-}
-
-/** One message's trace and the delivery metrics. The operator's trace read is `debug.relay_trace`. */
-function registerRelayTraceReadsOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'get',
-    path: '/api/relay/messages/{messageId}/trace',
-    tags: TAGS,
-    summary: 'Read a message’s delivery trace',
-    description: 'Every step of the delivery the message belongs to.',
-    request: { params: z.object({ messageId: z.string() }) },
-    responses: {
-      200: {
-        description: 'The trace',
-        content: {
-          'application/json': {
-            schema: z.object({ traceId: z.string(), spans: z.array(TraceSpanSchema) }),
-          },
-        },
-      },
-      404: problemResponse(`${tracingOff} Or no trace for that message.`),
-    },
-  });
-  registry.registerPath({
-    method: 'get',
-    path: '/api/relay/trace/metrics',
-    tags: TAGS,
-    summary: 'Read delivery metrics',
-    description:
-      'Delivery counts and times for the last 24 hours. Connections starting and stopping are not counted.',
-    responses: {
-      200: {
-        description: 'The metrics',
-        content: { 'application/json': { schema: DeliveryMetricsSchema } },
-      },
-      404: problemResponse(tracingOff),
-    },
-  });
-}
-
-/**
- * Register Relay's message views that stay by hand.
- *
- * @param registry - The server's OpenAPI registry.
- */
-export function registerRelayTracesOpenApi(registry: OpenAPIRegistry): void {
-  registerRelayViewsOpenApi(registry);
-  registerRelayTraceReadsOpenApi(registry);
 }

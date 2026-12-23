@@ -69,7 +69,14 @@ export type ReadMarkSource =
       readonly path?: string;
     }
   /** One of DorkOS's own tools that returned outside text. */
-  | { readonly kind: 'room' | 'chat' | 'memory' | 'dorkos-tool'; readonly tool?: string }
+  | { readonly kind: 'chat' | 'memory' | 'dorkos-tool'; readonly tool?: string }
+  /**
+   * Room messages: read through a tool, which names no room, or, with `roomId`, the words a room
+   * turn was started with, all posted in that one room by its own authors (spec `fewer-asks`
+   * §8.2.1, set server-side only). A stored row drops the room, so it reads back as a room read
+   * that names none; in memory, a DorkOS read of the chat passes it on as itself.
+   */
+  | { readonly kind: 'room'; readonly tool?: string; readonly roomId?: string }
   /** A read nobody could name. */
   | { readonly kind: 'unknown'; readonly tool?: string };
 

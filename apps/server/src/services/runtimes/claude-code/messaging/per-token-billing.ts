@@ -14,7 +14,7 @@
  *
  * @module services/runtimes/claude-code/messaging/per-token-billing
  */
-import { configManager } from '../../../core/config-manager.js';
+import { configReader } from '../../../core/config-port.js';
 
 /** Variables whose presence makes the binary bill a key or a gateway token, not a sign-in. */
 const PER_TOKEN_ENV_VARS = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'] as const;
@@ -69,7 +69,7 @@ export interface PerTokenSignals {
 export function readPerTokenSignals(onCredits = false): PerTokenSignals {
   let keyReferenceConfigured = true;
   try {
-    const ref = (configManager.get('providers') as Record<string, unknown> | undefined)?.[
+    const ref = (configReader().get('providers') as Record<string, unknown> | undefined)?.[
       ANTHROPIC_PROVIDER
     ];
     keyReferenceConfigured = typeof ref === 'string' ? ref.trim() !== '' : ref != null;

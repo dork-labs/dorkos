@@ -157,7 +157,6 @@
   "marketplace": "object (default)",
   "marketplace.updateNotices": "\"all\" | \"off\" | \"security-only\" (default)",
   "mcp": "object (default)",
-  "mcp.apiKey": "null | string (default)",
   "mcp.enabled": "boolean (default)",
   "mcp.rateLimit": "object (default)",
   "mcp.rateLimit.enabled": "boolean (default)",

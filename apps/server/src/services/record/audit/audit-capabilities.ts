@@ -321,9 +321,11 @@ export const auditDomain: CapabilityDomain = {
         'Accept edits, which leaves every title out because anyone in a bridged chat can set ' +
         'one; the link still opens the chat. ' +
         'Use the link, never the id, when you ' +
-        'tell a person about a chat. `capacity` reports each capped backend’s live records ' +
-        'and available starts, including reclaimable idle records. When every record is busy, ' +
-        'its message says to wait for a chat to finish; restarting is not needed.',
+        'tell a person about a chat. `agentChats` reports "Agent chats at once" ' +
+        '(runtimes.maxAgentChats): how many are used and the size. `capacity` reports each ' +
+        'backend’s program limit: programs used, the size, whether a setting or memory set it, ' +
+        'and the setting. A full limit means new work waits; restarting is not needed. Its ' +
+        '`likelyLeak` flags busy chat records far past that limit; it never refuses a chat.',
       tier: 'observe',
       area: null,
       areaNote: 'reading',

@@ -8,7 +8,7 @@
  *   the code the channel's hand route ran, so this is the hand route's answer
  *   beside the mount's.
  * - **S-2:** a signed-in account that isn't the owner is never the owner; the
- *   stream refuses the legacy MCP key and an approval retry; an agent with no
+ *   stream refuses an approval retry; an agent with no
  *   binding is refused (on `/invoke`, and in the channel's own mapping).
  * - **Amendment 16's rows for the channel:** the binding is compared only, and
  *   never decides who calls; it is never written to a log or an answer.
@@ -43,7 +43,6 @@ import { getAuth, initAuth, readOwnerAccount } from '../../services/core/auth/in
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
-import { markLegacyMcpKey } from '../../services/core/auth/programs/credential-marks.js';
 import { networkSignInCookie } from '../../services/core/auth/__tests__/network-test-sign-in.js';
 import {
   initAgentIdentityService,
@@ -81,7 +80,7 @@ let documentId: string;
 let ownerId: string;
 const tokens: Record<'own' | 'other' | 'revoked', string> = { own: '', other: '', revoked: '' };
 const cookies = { owner: '', lan: '', other: '' };
-const keys = { owner: '', other: '', legacy: '' };
+const keys = { owner: '', other: '' };
 
 /** Mark a request that came from the network, as the network listener does. */
 function marked(listener: RequestListener): RequestListener {
@@ -176,9 +175,6 @@ beforeAll(async () => {
   const owner = readOwnerAccount()!;
   ownerId = owner.id;
   keys.owner = (await auth.api.createApiKey({ body: { userId: owner.id, name: 'owner' } })).key;
-  const shared = await auth.api.createApiKey({ body: { userId: owner.id, name: 'shared' } });
-  markLegacyMcpKey(db, shared.id);
-  keys.legacy = shared.key;
   // A second account, signed in with its own session; later than the owner's, so not the owner.
   const later = new Date(Date.now() + 60_000);
   db.insert(user)
@@ -258,11 +254,7 @@ describe('the document stream and the moved channel read name the same caller (S
     });
   });
 
-  it('refuses the legacy MCP key and an approval retry on the stream as on the read (S-2)', async () => {
-    expect(await both({ loginOn: true, bearer: keys.legacy })).toEqual({
-      stream: NOT_OWNER,
-      channel: 404,
-    });
+  it('refuses an approval retry on the stream as on the read (S-2)', async () => {
     expect(await both({ approval: MADE_UP_APPROVAL })).toEqual({ stream: NOT_OWNER, channel: 404 });
     expect(
       await both({ loginOn: true, cookie: cookies.owner, approval: MADE_UP_APPROVAL })
@@ -289,10 +281,9 @@ describe('an agent’s binding on the moved reads (amendment 16)', () => {
       status: 404,
       code: 'not_found',
     });
-    // The person and the owner's key read there as on the REST path; the legacy key never.
+    // The person and the owner's key read there as on the REST path.
     expect((await invoke({ loginOn: true, cookie: cookies.owner })).status).toBe(200);
     expect((await invoke({ loginOn: true, bearer: keys.owner })).status).toBe(200);
-    expect((await invoke({ loginOn: true, bearer: keys.legacy })).status).toBe(404);
     expect((await invoke({ approval: MADE_UP_APPROVAL })).status).toBe(404);
   });
 

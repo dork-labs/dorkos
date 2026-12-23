@@ -5,9 +5,11 @@ import {
   defineCapability,
   type CapabilityDefinition,
   type CapabilityDeps,
+  type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
 import { isServerPrincipal } from '../../connectors/principal/server-principal.js';
+import { createDocChannelDownstreamCapabilities } from './downstream/capabilities.js';
 import {
   DocRouteGrantError,
   DocRouteGrantRequestSchema,
@@ -47,6 +49,9 @@ function actorOf(context: CapabilityHandlerContext): DocGrantActor {
 /**
  * Build implementations for the existing UI domain. The route's independent
  * approval is consumed by the service, never inferred from a registry permission.
+ *
+ * @param service - A grant service to use in place of the bag's.
+ * @internal Exported for tests, which pass their own `service`; production uses {@link docChannelDomain}.
  */
 export function createDocChannelGrantCapabilities(
   service?: DocChannelGrants
@@ -141,3 +146,16 @@ export function createDocChannelGrantCapabilities(
     }),
   ];
 }
+
+/**
+ * The canvas doc-channel capabilities as their own domain, space-side: configure,
+ * approve and revoke a route; send and patch. Their ids share the `ui.` prefix
+ * with the browser seat's tools, so the domain is named `ui` too.
+ */
+export const docChannelDomain: CapabilityDomain = {
+  name: 'ui',
+  capabilities: [
+    ...createDocChannelGrantCapabilities(),
+    ...createDocChannelDownstreamCapabilities(),
+  ],
+};

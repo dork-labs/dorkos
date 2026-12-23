@@ -52,6 +52,8 @@ const KEPT_OUT: Readonly<Record<string, string>> = {
   'GET /api/extension-frame': "html-page: The empty, sandboxed document an app's screens run in.",
   'GET /api/workbench/serve/:token': 'html-page: A served workbench page.',
   'GET /api/workbench/serve/:token/:splat{.+}': "html-page: A served workbench page's files.",
+  'GET /api/page-views/:token': "html-page: A fresh copy of the owner's own published page.",
+  'GET /api/page-views/:token/:splat{.+}': "html-page: The files of the owner's own page copy.",
   'GET /api/openapi.json': 'health-docs: The OpenAPI document itself.',
 };
 

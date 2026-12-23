@@ -44,7 +44,7 @@ import type {
 import { readClaudeAccountSettings } from '@dorkos/shared/config-schema';
 import type { ServerConfig } from '@dorkos/shared/schemas';
 import { logger } from '../../../lib/logger.js';
-import { configManager } from '../../core/config-manager.js';
+import { configReader, type ConfigSectionWriter } from '../../core/config-port.js';
 import {
   CREDITS_ACCOUNT_ID,
   IMPLICIT_ACCOUNT_ID,
@@ -327,7 +327,7 @@ export function isClaudeAccountRoot(dir: string): boolean {
  * @param config - Config reader (defaults to the module singleton).
  * @returns The absolute Claude config directory to run in, `~` expanded.
  */
-export function resolveActiveClaudeRoot(config: ConfigReader = configManager): string {
+export function resolveActiveClaudeRoot(config: ConfigReader = configReader()): string {
   return readClaudeCodeConfig(config).defaultAccount ?? inheritedClaudeRoot();
 }
 
@@ -364,7 +364,7 @@ export function claudeDefaultAccountFolder(config: unknown): {
  * @param config - Config reader (defaults to the module singleton).
  * @returns The absolute folder an explicit `default` launch runs in.
  */
-export function machineDefaultClaudeRoot(config: ConfigReader = configManager): string {
+export function machineDefaultClaudeRoot(config: ConfigReader = configReader()): string {
   let claudeCode: unknown;
   try {
     claudeCode = config.get('runtimes')?.claudeCode;
@@ -427,7 +427,7 @@ export function resolveLaunchAccountRoot(opts: {
   project: ProjectRef | null;
   config?: ConfigReader;
 }): LaunchAccountResolution {
-  const config = opts.config ?? configManager;
+  const config = opts.config ?? configReader();
   const { project } = opts;
   const { accounts } = readClaudeCodeConfig(config);
 
@@ -544,7 +544,7 @@ export function resolveLaunchAccountRoot(opts: {
  * @param root - A Claude config directory.
  * @param config - Config reader.
  */
-export function accountIdForRoot(root: string, config: ConfigReader = configManager): string {
+export function accountIdForRoot(root: string, config: ConfigReader = configReader()): string {
   // Before the registry: the credits folder is no row, and reading it as Main
   // would name the person's own sign-in as what paid for a credits session.
   if (isCreditsClaudeRoot(root)) return CREDITS_ACCOUNT_ID;
@@ -606,7 +606,7 @@ function findRegisteredAccount(
  * @param ids - The registry ids whose marker to drop.
  */
 export function dropClaudeAccountRenameMarkers(
-  config: ConfigReader & { set<K extends keyof UserConfig>(key: K, value: UserConfig[K]): void },
+  config: ConfigReader & ConfigSectionWriter,
   ids: readonly string[]
 ): void {
   const runtimes = config.get('runtimes') as unknown as Record<string, unknown> | undefined;
@@ -643,7 +643,7 @@ export function dropClaudeAccountRenameMarkers(
  */
 export function isRegisteredClaudeAccount(
   id: string,
-  config: ConfigReader = configManager
+  config: ConfigReader = configReader()
 ): boolean | undefined {
   // DorkOS credits are no registry row, but the ladder never falls through
   // them: a named credits pick is honoured, or refused at launch.
@@ -678,7 +678,7 @@ export function isRegisteredClaudeAccount(
  * @returns Qualifying Claude roots, active first, each named once. Possibly empty
  *   on a machine where Claude Code has never run.
  */
-export function resolveClaudeRootSet(config: ConfigReader = configManager): string[] {
+export function resolveClaudeRootSet(config: ConfigReader = configReader()): string[] {
   const { accounts } = readClaudeCodeConfig(config);
   const inherited = ambientClaudeConfigDir();
   const candidates = [
@@ -895,7 +895,7 @@ function launchOverride(
  * @returns The `claudeCode` block of the server config response.
  */
 export function describeClaudeCodeAccounts(
-  config: ConfigReader = configManager,
+  config: ConfigReader = configReader(),
   opts: { creditsAvailable?: boolean } = {}
 ): NonNullable<ServerConfig['claudeCode']> {
   const { defaultAccount, accounts, defaultAccountColor, unavailable } =

@@ -113,6 +113,15 @@ export function wireComputerReads(db: Db) {
       if (!record || record.unlinkedAt !== null) return undefined;
       return linkedByOwner(record, owner);
     },
+    /**
+     * The channel id of the computer a host reference names, for a `kit.call` to it (W13):
+     * `null` when the home has no record of it, it was unlinked, or it has no channel.
+     */
+    channelOf(hostRef: string): string | null {
+      const id = hostIdOfRef(hostRef);
+      const record = id === null ? undefined : spaceComputerStore()?.get(id);
+      return record && record.unlinkedAt === null ? record.channelComputerId : null;
+    },
     /** The computer an agent is placed on, as a host reference, or `undefined`. */
     placementHostOf(agentId: string): string | undefined {
       const placed = placements.placement(agentId);

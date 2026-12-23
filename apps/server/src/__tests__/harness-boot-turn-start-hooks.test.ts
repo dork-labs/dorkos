@@ -1,0 +1,51 @@
+/**
+ * The normal server hands the computer every turn-start hook (C19): the spin-off watch's
+ * observer, a moved chat's starter reservation, the required room launches, the space rows a
+ * chat's birth reads, and the listener that clears a chat's steering.
+ * Each is registered by the space module that owns it when that module loads, so a boot that
+ * stops loading one would leave its hook silent; this pins that it does not.
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+const sandbox = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-boot-hooks-')));
+
+// A throwaway home: nothing here reads the real data folder or Claude folders.
+beforeAll(() => {
+  vi.stubEnv('HOME', sandbox);
+  vi.stubEnv('DORK_HOME', path.join(sandbox, '.dork'));
+  vi.stubEnv('CLAUDE_CONFIG_DIR', path.join(sandbox, '.claude'));
+});
+
+afterAll(() => {
+  vi.unstubAllEnvs();
+  fs.rmSync(sandbox, { recursive: true, force: true });
+});
+
+describe('bootInProcessTestServer', () => {
+  it('registers every turn-start hook', async () => {
+    // The test setup file loads the required-launch store for every test file; start from a
+    // fresh module graph so only what boot itself loads can register a hook.
+    vi.resetModules();
+    const { registeredTurnStartHooks } = await import('@dorkos/shared/turn-start-hooks');
+    expect([...registeredTurnStartHooks()]).toEqual([]);
+    const { bootInProcessTestServer } = await import('../harness-boot.js');
+    const { turnStartersIdleListenerCount } =
+      await import('../services/session/origin/active-turn-starter.js');
+    const server = await bootInProcessTestServer(path.join(sandbox, '.dork'));
+    try {
+      expect([...registeredTurnStartHooks()].sort()).toEqual([
+        'carried-starter',
+        'chat-birth-sources',
+        'required-launches',
+        'spin-off-observer',
+      ]);
+      expect(turnStartersIdleListenerCount()).toBeGreaterThan(0);
+    } finally {
+      server.dispose();
+    }
+    // A fresh module graph is loaded inside the test, not at collection.
+  }, 60_000);
+});

@@ -174,7 +174,7 @@ export type RelayCallFeature = (typeof RELAY_CALL_FEATURES)[number];
 // === Shared pieces ===
 
 /** A DorkOS tool, by the name its capability registers. Never a path. */
-const ToolNameSchema = z
+export const ToolNameSchema = z
   .string()
   .min(1)
   .max(128)
@@ -201,7 +201,7 @@ const PackageRefSchema = z.strictObject({
 });
 
 /** A JSON value, measured in bytes and depth before it is parsed. */
-const boundedJsonValue = (maxBytes: number) =>
+export const boundedJsonValue = (maxBytes: number) =>
   withJsonBounds(JsonValueSchema, { maxBytes, maxDepth: AGENT_COMPUTER_MAX_JSON_DEPTH });
 
 /** A JSON object, measured in bytes and depth before it is parsed. */

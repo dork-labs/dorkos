@@ -105,7 +105,6 @@
     "updateNotices": "all"
   },
   "mcp": {
-    "apiKey": null,
     "enabled": true,
     "rateLimit": {
       "enabled": true,

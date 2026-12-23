@@ -42,18 +42,29 @@ import { isDeepStrictEqual } from 'node:util';
 import type { ExtensionRecord } from '@dorkos/extension-api';
 import type { ExtensionApprovedSource } from '@dorkos/shared/config-schema';
 import type {
+  CarryContext,
   LandedCarry,
   PlannedApproval,
   UpdateApprovalsPort,
 } from '../../marketplace/flows/approval-carry.js';
 import { sharesApprovedOrigin, type ExtensionApprovals } from '../extension-load-policy.js';
-import { isPathWithin } from './approval-heir.js';
+import { isRealPathWithin } from './approval-heir.js';
 import { writePinMoves } from './pin-moves.js';
 import { logger } from '../../../lib/logger.js';
 import { waitForExtensions } from '../boot/extension-readiness.js';
 
-/** The fixed audit line a pin moved by an approved update leaves. */
-const PIN_MOVED_BY_UPDATE_SUMMARY = 'pin moved by an approved update';
+/** The package's display name, else its name. */
+const packageTitle = (update: CarryContext) => update.packageDisplayName || update.packageName;
+
+/**
+ * The audit summary of a pin an update moved: which app, who approved which
+ * update, and its versions. The approved content hash is in the row's changes.
+ */
+function pinMovedSummary(app: string, update: CarryContext): string {
+  const to = `v${update.toVersion}`;
+  const versions = update.fromVersion ? `, v${update.fromVersion} → ${to}` : ` to ${to}`;
+  return `Kept ${app} approved after ${update.approvedBy.name} approved the ${packageTitle(update)} update${versions}`;
+}
 
 /**
  * Which ids an approved update of the plugin at `installRoot` may carry: each
@@ -90,7 +101,8 @@ export function plannedApprovals(input: {
         copy.currentDigest === source.digest
     )?.manifest.version;
     const versioned = approvedVersion ? { approvedVersion } : {};
-    if (isPathWithin(source.path, installRoot) && source.plugin === plugin) {
+    // Real paths: a copy whose folder links outside the plugin is not in it.
+    if (isRealPathWithin(source.path, installRoot) && source.plugin === plugin) {
       planned.set(id, { source, copyPath: path.resolve(source.path), ...versioned });
       continue;
     }
@@ -98,7 +110,7 @@ export function plannedApprovals(input: {
       (copy) =>
         copy.id === id &&
         copy.sourcePlugin === plugin &&
-        isPathWithin(copy.path, installRoot) &&
+        isRealPathWithin(copy.path, installRoot) &&
         sharesApprovedOrigin(copy, approvals)
     );
     if (sibling) planned.set(id, { source, copyPath: path.resolve(sibling.path), ...versioned });
@@ -138,19 +150,31 @@ export function carriedSources(
       // A person's own yes stands for the new files only when it named the
       // old pin exactly; their OK on the update card is to these files.
       ...(personApprovedDigest === source.digest ? { personApprovedDigest: landedDigest } : {}),
-      // An approval from before versions were kept learns the version the
-      // person allowed, so the next update that asks for more says it is
-      // one (DOR-4984). Only for a person's own yes; display only.
-      ...(personApprovedDigest === source.digest && !rest.personApprovedVersion && approvedVersion
-        ? { personApprovedVersion: approvedVersion }
+      // The version allowed before this update, so the next update that asks
+      // for more says it is one (DOR-4984): the one on record, else the
+      // version of the pinned files, else none. Display only.
+      ...((rest.personApprovedVersion ?? approvedVersion)
+        ? { personApprovedVersion: rest.personApprovedVersion ?? approvedVersion }
         : {}),
     };
   }
   return sources;
 }
 
-/** The fixed audit line an approval put back after a failed update leaves. */
-const PIN_RESTORED_SUMMARY = 'pin restored after an update rolled back';
+/** The audit summary of an approval put back after a failed update. */
+function pinRestoredSummary(app: string, update: CarryContext): string {
+  return `${app} is back to its earlier approval: the ${packageTitle(update)} update to v${update.toVersion} was rolled back`;
+}
+
+/** The update a carry belongs to, as its audit line records it. */
+function updateChange(update: CarryContext | undefined) {
+  if (!update) return [];
+  return [
+    { field: 'package', after: update.packageName },
+    { field: 'version', before: update.fromVersion, after: update.toVersion },
+    { field: 'approvedContentHash', after: update.contentHash },
+  ];
+}
 
 /** One approval's change, as the audit line records it. */
 function changeOf(from: ExtensionApprovedSource | undefined, to: ExtensionApprovedSource) {
@@ -178,7 +202,12 @@ function changeOf(from: ExtensionApprovedSource | undefined, to: ExtensionApprov
  */
 function writeSources(
   pick: (before: ExtensionApprovals) => Record<string, ExtensionApprovedSource>,
-  how: { subsystem: string; action: string; summary: string }
+  how: {
+    subsystem: string;
+    action: string;
+    summary: (id: string) => string;
+    update?: CarryContext;
+  }
 ): Record<string, ExtensionApprovedSource | undefined> {
   let written: Record<string, ExtensionApprovedSource> = {};
   let replaced: Record<string, ExtensionApprovedSource | undefined> = {};
@@ -191,10 +220,16 @@ function writeSources(
       );
       return { ...before, approvedSources: { ...(before.approvedSources ?? {}), ...written } };
     },
-    ...how,
+    subsystem: how.subsystem,
+    action: how.action,
+    summary: how.summary,
+    ...(how.update && { actor: how.update.approvedBy }),
     failed: `[Extensions] Could not write: ${how.subsystem}`,
     audits: () =>
-      Object.entries(written).map(([id, to]) => ({ id, change: changeOf(replaced[id], to) })),
+      Object.entries(written).map(([id, to]) => ({
+        id,
+        change: [...changeOf(replaced[id], to), ...updateChange(how.update)],
+      })),
   });
   return after ? replaced : {};
 }
@@ -215,6 +250,9 @@ export function createUpdateApprovals(
   approvals: () => ExtensionApprovals
 ): UpdateApprovalsPort {
   const nothing: LandedCarry = { moved: 0, revert: async () => undefined };
+  // An app's display name, as the last scan read it, else its id.
+  const appName = (id: string) =>
+    manager.listCopies().find((copy) => copy.id === id)?.manifest?.name || id;
   return {
     // The copies come from the first scan, which runs behind the open port.
     ready: async () => {
@@ -228,7 +266,7 @@ export function createUpdateApprovals(
         approvals: approvals(),
         copies: manager.listCopies(),
       }),
-    land: (planned, installRoot, landedDigest, step) =>
+    land: (planned, installRoot, landedDigest, step, update) =>
       manager.betweenScans(async () => {
         // A failed move rejects; the files half refusing moves no pin.
         if (!(await step())) return nothing;
@@ -240,7 +278,8 @@ export function createUpdateApprovals(
             {
               subsystem: 'keeping an app approved through an update a person approved',
               action: 'extension.pin_moved_by_update',
-              summary: PIN_MOVED_BY_UPDATE_SUMMARY,
+              summary: (id) => pinMovedSummary(appName(id), update),
+              update,
             }
           );
         } catch (err) {
@@ -267,7 +306,7 @@ export function createUpdateApprovals(
                 {
                   subsystem: 'putting an app approval back after its update rolled back',
                   action: 'extension.pin_restored',
-                  summary: PIN_RESTORED_SUMMARY,
+                  summary: (id) => pinRestoredSummary(appName(id), update),
                 }
               );
             }),

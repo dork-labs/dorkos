@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AppWindow, ArrowUp, CornerDownLeft, X } from 'lucide-react';
 import { cn, COLLAPSE_TRANSITION, COLLAPSE_VARIANTS, SPRING } from '@/layers/shared/lib';
+import { queuedWakeLine } from '@/layers/entities/session';
 import type { QueueItem } from '../../model/use-message-queue';
 import type { AgentQueueActions } from '../../model/messaging/use-agent-queue-actions';
 import { queueHeaderCount } from '../../lib/queue-sender';
@@ -250,7 +251,11 @@ export function QueuePanel({
                 >
                   <button
                     type="button"
-                    onClick={() => onEdit(item.id)}
+                    // A wake's words are the app's, never the person's to reword (one-wake §8.4).
+                    onClick={() => {
+                      if (item.wakeFrom === undefined) onEdit(item.id);
+                    }}
+                    aria-disabled={item.wakeFrom !== undefined ? true : undefined}
                     aria-current={editingId === item.id ? true : undefined}
                     className="focus-ring flex min-w-0 flex-1 items-center gap-2 rounded-md py-1.5 pl-3 text-left"
                   >
@@ -259,7 +264,7 @@ export function QueuePanel({
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="text-muted-foreground line-clamp-1 text-sm">
-                        {item.content}
+                        {item.wakeFrom !== undefined ? queuedWakeLine(item.wakeFrom) : item.content}
                       </span>
                       {item.notice !== null && (
                         <span className="text-muted-foreground/70 line-clamp-1 text-xs">

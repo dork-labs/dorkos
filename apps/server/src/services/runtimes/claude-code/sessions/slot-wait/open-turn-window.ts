@@ -33,6 +33,22 @@ import type { TurnWindow } from '../session-turn-windows.js';
 /** What a person reads while their turn waits for a slot. */
 export const SLOT_WAIT_MESSAGE = SLOT_WAIT_TEXT;
 
+/**
+ * How a turn that waited the whole `SESSIONS.WARM_SLOT_WAIT_MS` for a Claude
+ * program ends, warm or cold: it says how this ended, not "close one".
+ *
+ * @param sessionId - The chat whose turn did not start
+ * @param details - The raw cause, for logs
+ */
+export function* warmCeilingNotStarted(sessionId: string, details: string): Generator<StreamEvent> {
+  yield* turnNotStarted(
+    sessionId,
+    'warm-ceiling',
+    'Every agent here stayed busy too long, so this didn’t start. Send it again.',
+    details
+  );
+}
+
 /** The `system_status` a turn yields while it waits for a slot. */
 export function slotWaitEvent(): StreamEvent {
   return {
@@ -211,12 +227,7 @@ export function* explainRefusedDispatch(
   if (err instanceof PumpRefusedError && err.reason === 'warm-ceiling') {
     // Reached only after the turn waited `SESSIONS.WARM_SLOT_WAIT_MS` for a slot
     // and none came free (DOR-3012), so it says how this ended, not "close one".
-    yield* turnNotStarted(
-      sessionId,
-      'warm-ceiling',
-      'Every agent here stayed busy too long, so this didn’t start. Send it again.',
-      err.message
-    );
+    yield* warmCeilingNotStarted(sessionId, err.message);
     return;
   }
   if (err instanceof PumpRefusedError && err.reason === 'pending-interaction') {

@@ -41,7 +41,8 @@ import { noopLogger } from '@dorkos/shared/logger';
 import { READ_CONSOLE_INPUT, READ_NETWORK_INPUT } from '../devtools-reads.js';
 import { CLICK_INPUT } from '../driving-contract.js';
 import { composeRegistry } from '../../../core/capabilities/index.js';
-import { uiDomain } from '../ui-capabilities.js';
+import { uiDomain } from '../../../core/self-description/dorkos-registry.js';
+import { docChannelDomain } from '../../../canvas/doc-channel/grant-capabilities.js';
 
 /** Every `ui` verb: its tool name, its tier, and the arguments it takes. */
 const EXPECTED: Record<string, { tool: string; tier: string; args: string[] }> = {
@@ -138,7 +139,7 @@ const EXPECTED: Record<string, { tool: string; tier: string; args: string[] }> =
   'ui.record_stop': { tool: 'browser_record_stop', tier: 'act', args: [] },
 };
 
-const registry = composeRegistry([uiDomain], { logger: noopLogger });
+const registry = composeRegistry([uiDomain, docChannelDomain], { logger: noopLogger });
 
 describe('the `ui` capability domain', () => {
   it('declares exactly these verbs, and no others', () => {

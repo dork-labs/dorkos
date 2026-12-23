@@ -4,6 +4,9 @@
  * behind a fake `ctx.connections`; `ctx.wakes` keeps fires by event id the way
  * the wake store does, so a repeat is one wake.
  */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   DataProviderContext,
@@ -35,6 +38,7 @@ type GitHub = ReturnType<typeof github>;
 /** The wake store as the mini app sees it: register once per call, fires kept by event id. */
 function wakeStore() {
   const regs = new Map<string, WakeRegistration & { fired: Map<string, string> }>();
+  const firedAt = new Map<string, number[]>();
   return {
     regs,
     api: {
@@ -69,6 +73,16 @@ function wakeStore() {
           if (reg.fired.has(input.eventId))
             return { status: 'repeat' as const, fireId: input.eventId };
           if (reg.state !== 'active') throw Object.assign(new Error('Ended.'), { code: 'ended' });
+          // The wake store's limit: 30 fires an hour for one watch.
+          const now = Date.now();
+          firedAt.set(
+            reg.id,
+            [...(firedAt.get(reg.id) ?? []), now].filter((t) => t > now - 3_600_000)
+          );
+          if (firedAt.get(reg.id)!.length > 30) {
+            firedAt.get(reg.id)!.pop();
+            throw Object.assign(new Error('Too often.'), { code: 'rate_limited' });
+          }
           reg.fired.set(input.eventId, input.text);
           reg.fireCount += 1;
           if (input.final) Object.assign(reg, { state: 'fired', endedBy: 'fire' });
@@ -91,7 +105,7 @@ async function boot(gh: GitHub, wakes: ReturnType<typeof wakeStore>, saved: { da
   let tool: ((input: unknown, call: ExtensionToolCall) => unknown) | null = null;
   const connections = {
     status: async () => [{ service: 'github', granted: gh.granted }],
-    read: async (op: string) => {
+    read: async (op: string, params?: Record<string, unknown>) => {
       if (gh.spendRefused) {
         throw Object.assign(new Error('Refused.'), { code: 'EXTENSION_CONNECTION_SPEND_REFUSED' });
       }
@@ -102,7 +116,11 @@ async function boot(gh: GitHub, wakes: ReturnType<typeof wakeStore>, saved: { da
           : op === 'GITHUB_LIST_CHECK_RUNS_FOR_A_REF'
             ? { check_runs: gh.checks }
             : op === 'GITHUB_LIST_REVIEWS_FOR_A_PULL_REQUEST'
-              ? { details: gh.reviews }
+              ? {
+                  details: [...gh.reviews]
+                    .sort((a, b) => a.id - b.id)
+                    .slice((Number(params?.page ?? 1) - 1) * 100, Number(params?.page ?? 1) * 100),
+                }
               : [];
       return { status: 'success' as const, data: structuredClone(data) };
     },
@@ -224,6 +242,50 @@ describe('PR Watcher', () => {
       'PR Watcher stopped watching PR #123 in acme/site: a spending limit refused its reads.',
     ]);
     expect(reg.state).toBe('fired');
+  });
+
+  // Purpose: strangers' reviews on a public PR, past the store's 30 fires an hour, never
+  // keep the merge wake from the chat.
+  it('still wakes the chat for the merge after an hour of review floods', async () => {
+    const gh = github();
+    const wakes = wakeStore();
+    const app = await boot(gh, wakes, { data: null });
+    await app.call({ pr: 'acme/site#123' });
+    let id = 500;
+    let now = T0;
+    for (let poll = 0; poll < 30; poll++) {
+      for (let k = 0; k < 40; k++) {
+        gh.reviews.push({
+          id: id++,
+          user: { login: 'stranger-test' },
+          state: 'COMMENTED',
+          body: 'spam',
+        });
+      }
+      now += 2 * 60_000;
+      vi.setSystemTime(now);
+      await app.tick();
+    }
+    gh.pr = { ...gh.pr, state: 'closed', merged: true, merged_by: { login: 'robin-test' } };
+    now += 31 * 60_000;
+    vi.setSystemTime(now);
+    await app.tick();
+    const reg = wakes.regs.get('wake-1')!;
+    expect(reg.fired.get('merged')).toBe('PR #123 in acme/site was merged by robin-test.');
+    expect(reg.state).toBe('fired');
+  });
+
+  // Purpose: the mini app may not import a package, so it carries a copy of the package's
+  // core; any change to the watch has to land in both, byte for byte.
+  it('carries an exact copy of the pr-watch package core', () => {
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    const copy = fs.readFileSync(
+      path.resolve(here, '../../../core-extensions/pr-watcher/watch-core.ts')
+    );
+    const source = fs.readFileSync(
+      path.resolve(here, '../../../../../../packages/pr-watch/src/watch-core.ts')
+    );
+    expect(copy.equals(source), 'Run `pnpm --filter @dorkos/pr-watch sync`.').toBe(true);
   });
 
   // Purpose: a watch a person stopped is dropped before it costs a read.

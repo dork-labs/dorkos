@@ -11,6 +11,7 @@
  *
  * @module startup/space-views
  */
+import { computerKitRunner, kitToolIdOf } from './steps/capability-wiring/kit-wiring.js';
 import { isPersonPrincipal } from '../lib/caller-principal.js';
 import { operatorAudience } from '../services/notifications/notification-entitlement.js';
 import { projectRegistry } from '../services/projects/project-registry.js';
@@ -188,6 +189,8 @@ export function wireSessionRelayStep(
       runtimeTypes,
       facts: () => agentSyncServer().facts(),
     }),
+    // The home's `kit.call`s run on the same kit runner its in-process calls use (W13).
+    kit: { runner: computerKitRunner(), toolIdOf: kitToolIdOf },
   });
   watchSessionRelaySwitch();
 }

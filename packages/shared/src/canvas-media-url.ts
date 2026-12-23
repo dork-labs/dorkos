@@ -43,3 +43,26 @@ export function isRoomCanvasMediaUrl(src: string, roomId?: string): boolean {
   if (!match) return false;
   return roomId === undefined || match[1] === roomId;
 }
+
+/** The stable canvas address of one of this install's own published pages. */
+const OWN_PAGE_VIEW_URL = /^\/api\/pages\/([A-Za-z0-9_-]{1,64})\/view$/;
+
+/**
+ * The address a canvas document stores for one of this install's own published
+ * pages. It carries no credential and no bytes: only the install's owner can
+ * turn it into a frame, by asking the server for a short-lived copy.
+ *
+ * @param pageId - The page's id on DorkOS Publish.
+ */
+export function ownPageViewUrl(pageId: string): string {
+  return `/api/pages/${encodeURIComponent(pageId)}/view`;
+}
+
+/**
+ * The page id an own-page canvas address names, or `null` when it names none.
+ *
+ * @param src - A canvas document's address.
+ */
+export function ownPageIdOf(src: string): string | null {
+  return OWN_PAGE_VIEW_URL.exec(src.trim())?.[1] ?? null;
+}

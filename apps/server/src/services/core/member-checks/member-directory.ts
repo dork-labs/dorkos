@@ -51,7 +51,7 @@ export interface MemberCaller {
   readonly account?: MemberAccount;
   /**
    * Which door asked, by name, with no default: a rule that holds only at some doors reads
-   * it ({@link LEGACY_KEY_REFUSED_AT}), so a caller built without one cannot get an old
+   * it ({@link APPROVAL_RETRY_REFUSED_AT}), so a caller built without one cannot get an old
    * answer by saying nothing.
    */
   readonly named: NamedDoor;
@@ -91,16 +91,6 @@ export type NamedDoor =
   | 'profile';
 
 /**
- * Where the seeded legacy MCP key is refused: it is not the owner (Security, DOR-5594 row 6).
- * Closed. DOR-5614 widens it to every door, with an upgrade path for outside MCP clients that
- * still use the key; until then every other door reads it as its account, as before.
- */
-export const LEGACY_KEY_REFUSED_AT: ReadonlySet<NamedDoor> = new Set([
-  'room-route',
-  'room-capability',
-]);
-
-/**
  * Where a call that carries an approval token is refused: a retry's token is never the
  * operator (Security, DOR-5594 row 7). Closed. The doors that borrow the room ladder keep their
  * own checks for it (`clearsTheAgentBar` and the like), as before.
@@ -114,8 +104,6 @@ export interface MemberAccount {
   readonly browserSession: boolean;
   /** The key's id, when the proof was a per-user key. Route door only. */
   readonly keyId?: string;
-  /** The proof was the seeded legacy MCP key, as the session gate marked it. */
-  readonly legacyMcpKey?: true;
 }
 
 /**
@@ -126,7 +114,6 @@ export interface SessionAnswer {
   readonly userId?: string;
   readonly credential?: string;
   readonly credentialId?: string;
-  readonly legacyMcpKey?: true;
 }
 
 /**
@@ -148,26 +135,22 @@ export function memberAccount(
     userId: session.userId,
     browserSession: route && session.credential === 'cookie',
     ...(route && session.credentialId !== undefined ? { keyId: session.credentialId } : {}),
-    ...(session.legacyMcpKey ? { legacyMcpKey: true as const } : {}),
   };
   return { account };
 }
 
 /**
  * The one carrier of the session gate's answer into a capability context, and from one
- * context to the next: every door and every hop spreads this, never a bare `userId`, so the
- * legacy key's mark travels with the account it came with.
+ * context to the next: every door and every hop spreads this, so the account it proved travels
+ * with the call.
  *
  * @param session - The request's `user`, or the context being handed on.
  */
-export function sessionAccountFacts(
-  session: Pick<SessionAnswer, 'userId' | 'legacyMcpKey'> | undefined
-): { readonly userId?: string; readonly legacyMcpKey?: true } {
+export function sessionAccountFacts(session: Pick<SessionAnswer, 'userId'> | undefined): {
+  readonly userId?: string;
+} {
   if (session?.userId === undefined) return {};
-  return {
-    userId: session.userId,
-    ...(session.legacyMcpKey ? { legacyMcpKey: true as const } : {}),
-  };
+  return { userId: session.userId };
 }
 
 /** "Not a member", with today's refusal code where today's resolution refuses (§6.3). */
@@ -194,7 +177,6 @@ export type RefusalReason =
   | 'named-nobody'
   | 'key-writes'
   | 'no-session-write'
-  | 'legacy-key'
   | 'approval-retry'
   | 'directory-unwired';
 

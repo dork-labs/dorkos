@@ -81,6 +81,24 @@ The closed-address browser surface — the page an address serves while the mach
 and the authorized reopen path on it — is excluded on the same grounds. The omission is a
 decision, not a gap.
 
+### Who calls each route today: `served`
+
+A route here is not a promise that the DorkOS app calls it. `V1_ROUTE_FAMILIES`
+(`src/route-families.ts`) groups every key of `V1_ROUTES` and `v1Path` into a family, and each
+family says who calls it with `served`:
+
+| `served`        | Means                                                                                                                        |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `app`           | App code (not a test) calls at least one route in the family. An `app` family can still hold a route nobody calls yet.       |
+| `legacy-client` | The app reaches the same service only through its older client under pre-`/v1` paths. `via` names that client and the paths. |
+| `planned`       | Nothing calls the family yet. `ticket` names the DorkOS ticket whose code will.                                              |
+
+Two tests keep the table true. In this package, every route belongs to exactly one family. In the
+app (`apps/server/src/services/core/cloud/__tests__/cloud-api-served.census.test.ts`), every `app`
+family has a caller and every `planned` or `legacy-client` family has none. When the app starts
+calling a family, change its flag to `app` in the same change. A new route joins a family when it
+is added.
+
 ## The rules this package holds itself to
 
 ### Additive within a major

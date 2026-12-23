@@ -39,6 +39,7 @@ Options:
   --api-url <url>    GitHub API address (default https://api.github.com)
 
 Reads GitHub with GH_TOKEN or GITHUB_TOKEN, else your gh sign-in.
+The --exec program runs with your environment, GH_TOKEN included.
 Exits 0 when the pull request is merged or closed, or the time runs out.`;
 
 /** One change, as `--json`, `--exec` and `--webhook` send it. */
@@ -181,6 +182,12 @@ export async function run(argv: string[], deps: RunDeps): Promise<number> {
   if (!events) {
     deps.err('--events takes merged, closed, checks_failed, checks_passed, review and comment.');
     return 2;
+  }
+  if (
+    options.webhook?.startsWith('http://') &&
+    !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(options.webhook)
+  ) {
+    deps.err('--webhook is plain http: review and comment text will travel unencrypted.');
   }
   const token = deps.env.GH_TOKEN || deps.env.GITHUB_TOKEN || deps.ghToken();
   if (!token)
