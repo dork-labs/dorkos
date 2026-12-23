@@ -73,6 +73,8 @@ export interface InstallerTestSpies {
 /** Everything {@link buildInstallerForTests} hands back. */
 export interface InstallerTestHarness {
   installer: MarketplaceInstaller;
+  /** The plugin flow the installer uses. */
+  pluginFlow: PluginInstallFlow;
   uninstallFlow: UninstallFlow;
   dorkHome: string;
   spies: InstallerTestSpies;
@@ -234,6 +236,7 @@ export function buildInstallerForTests(
 
   return {
     installer,
+    pluginFlow,
     uninstallFlow,
     dorkHome,
     logger,

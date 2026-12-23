@@ -61,7 +61,8 @@ export function changedFilesList(files: readonly string[], id: string): string {
 /**
  * The version a person last allowed for this very copy, when the copy on disk
  * now is a newer one: read from the stored approval (`personApprovedVersion`).
- * Null on a first ask, for another copy that only shares the approved origin
+ * After an update a person approved on its card, that is the version from
+ * before the update (DOR-5660). Null on a first ask, for another copy that only shares the approved origin
  * (it asks in its own words, DOR-4895), for an approval given before versions
  * were recorded, and when the version did not go up: the same version, a
  * downgrade, or one that is not a version at all.
