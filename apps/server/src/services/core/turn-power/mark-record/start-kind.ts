@@ -12,33 +12,52 @@ import type { MarkStartKind } from './mark-source.js';
 /** How many spin-off launches are remembered; the oldest is forgotten first. */
 const MEMORY = 10_000;
 
-/** The message ids of `session_start` launches whose launcher held a mark. */
-const spinOffLaunches = new Set<string>();
+/**
+ * What a person's card about a spin-off's start came to (`spin-off-clearing.ts`): a yes that
+ * cleared the launcher's carried mark, or no yes. Told the id of the spin-off's first
+ * `turn.marked` row once it is written, so the card's one audit row links it.
+ */
+export interface SpinOffCardNote {
+  /** Whether the launcher's carried mark was cleared, so the start runs unmarked. */
+  readonly cleared: boolean;
+  /** Hand over the id of the start's row (`undefined` when none was stored). Never throws. */
+  readonly onStartRow: (rowId: string | undefined) => void;
+}
+
+/** The message ids of `session_start` launches whose launcher held a mark, and their cards. */
+const spinOffLaunches = new Map<string, SpinOffCardNote | null>();
 
 /**
  * Note that the turn about to be sent with this id is a `session_start` spin-off that carries its
- * launcher's mark. Called only by the spin-off's own launch code, with the run id the server
- * minted for it, which the turn is sent with. No tool input reaches it, so a caller cannot name
- * its start a spin-off. A restart forgets every note, and that start reads `unknown`.
+ * launcher's mark, or one a person cleared it for. Called only by the spin-off's own launch code,
+ * with the run id the server minted for it, which the turn is sent with. No tool input reaches it,
+ * so a caller cannot name its start a spin-off, or a cleared one. A restart forgets every note, and
+ * that start reads `unknown`.
  *
  * @param messageId - The id the spin-off's first turn is sent with.
+ * @param card - What a person's card about the start came to, when one was raised.
  */
-export function noteSpinOffLaunch(messageId: string): void {
+export function noteSpinOffLaunch(messageId: string, card?: SpinOffCardNote): void {
   spinOffLaunches.delete(messageId);
-  spinOffLaunches.add(messageId);
+  spinOffLaunches.set(messageId, card ?? null);
   while (spinOffLaunches.size > MEMORY) {
-    spinOffLaunches.delete(spinOffLaunches.values().next().value!);
+    spinOffLaunches.delete(spinOffLaunches.keys().next().value!);
   }
 }
 
 /**
- * Whether the turn sent with this id was noted as a spin-off's launch, forgetting the note: each
- * launch names one start.
+ * The note for the turn sent with this id, forgetting it: each launch names one start. `null` for
+ * a spin-off with no card, `undefined` for a turn that was not noted.
  *
  * @param messageId - The id the turn was sent with.
  */
-export function takeSpinOffLaunch(messageId: string | undefined): boolean {
-  return messageId !== undefined && spinOffLaunches.delete(messageId);
+export function takeSpinOffLaunch(
+  messageId: string | undefined
+): SpinOffCardNote | null | undefined {
+  if (messageId === undefined || !spinOffLaunches.has(messageId)) return undefined;
+  const note = spinOffLaunches.get(messageId)!;
+  spinOffLaunches.delete(messageId);
+  return note;
 }
 
 /** How a start reads to a person. */
@@ -50,6 +69,8 @@ export const START_WORDS: Record<MarkStartKind, string> = {
   heartbeat: 'started as a heartbeat that carried a mark',
   handoff: 'started from work handed over with a mark',
   'spin-off': 'started as a chat another chat started while it held a mark',
+  'spin-off-cleared':
+    'started unmarked: a person said yes to the brief another chat started it with',
   unknown: 'started marked, in a way DorkOS could not name',
   restart: 'picked up a turn that was already marked',
 };

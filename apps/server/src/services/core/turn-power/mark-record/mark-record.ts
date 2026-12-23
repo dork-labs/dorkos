@@ -34,10 +34,11 @@ import { resetSpinOffLaunches, START_WORDS, startKindOf, takeSpinOffLaunch } fro
  * owner trusts (spec `fewer-asks` §7.2), which did not mark the turn; `own-room-reply` is a
  * marked turn's post into the one room whose own words were all it took (§8.2.1), let through
  * without a card; `write-back-carried` is a write back to the one connection a turn and every hold
- * it carried read, which the owner let through unasked (`should-ask.ts`), so no card stood. Later
- * phases add `record-only` and `off`.
+ * it carried read, which the owner let through unasked (`should-ask.ts`), so no card stood;
+ * `cleared` is a spin-off's start a person cleared its launcher's carried mark for, so it started
+ * unmarked. Later phases add `record-only` and `off`.
  */
-export type MarkEffect = 'gates' | 'trusted' | 'own-room-reply' | 'write-back-carried';
+export type MarkEffect = 'gates' | 'trusted' | 'own-room-reply' | 'write-back-carried' | 'cleared';
 
 /**
  * The trusted source a `trusted` row names: its id and kind, and the place it matched by name (a
@@ -87,7 +88,8 @@ const FIELD_PATTERNS = {
   host: /^[a-z0-9.-]{1,253}(?::\d{1,5})?$/i,
   repo: /^[\w.-]{1,100}\/[\w.-]{1,100}$/,
   place: /^(?:temp|downloads|room-attachments|own-folder-in-temp)$/,
-  startKind: /^(?:stranger|room-turn|relayed|task|heartbeat|handoff|spin-off|restart|unknown)$/,
+  startKind:
+    /^(?:stranger|room-turn|relayed|task|heartbeat|handoff|spin-off|spin-off-cleared|restart|unknown)$/,
 } as const satisfies Record<string, RegExp>;
 
 type FieldName = keyof typeof FIELD_PATTERNS;
@@ -271,6 +273,7 @@ function summaryOf(fields: MarkSourceFields, effect: MarkEffect = 'gates'): stri
     }
   })();
   if (effect === 'trusted') return `A turn ${what}, a source you trust, so it stays unmarked.`;
+  if (effect === 'cleared') return `A turn ${what}.`;
   if (effect === 'own-room-reply') {
     return "A turn's reply into the room whose own words were all it read was let through without asking.";
   }
@@ -289,14 +292,14 @@ function summaryOf(fields: MarkSourceFields, effect: MarkEffect = 'gates'): stri
 /** Who a row names: the agent by its home, or, for a turn's start, where the turn stands. */
 type RowAgent = Pick<TurnMarkedRow, 'agentPath' | 'place'>;
 
-/** Write one row for a source this turn has not recorded yet. */
+/** Write one row for a source this turn has not recorded yet; the stored row's id, if any. */
 function writeRow(
   sessionId: string,
   agent: RowAgent,
   source: MarkRecordSource,
   effect: MarkEffect,
   trusted?: TrustedSource
-): void {
+): string | undefined {
   const turnId = turnIdOf(sessionId);
   const fields = markSourceFields(source);
   // A row that marked nothing and a marking one from the same place are two: what each did differs.
@@ -306,7 +309,7 @@ function writeRow(
   if (!kept || kept.turnId !== turnId) kept = { turnId, keys: new Set(), ids: [], unmarking: 0 };
   // Rows that mark nothing have their own budget, so many never crowd out the row of one that marks.
   const used = marks ? kept.keys.size - kept.unmarking : kept.unmarking;
-  if (kept.keys.has(key) || used >= MAX_SOURCES_PER_TURN) return;
+  if (kept.keys.has(key) || used >= MAX_SOURCES_PER_TURN) return undefined;
   kept.keys.add(key);
   if (!marks) kept.unmarking += 1;
   remember(written, sessionId, kept);
@@ -326,6 +329,7 @@ function writeRow(
   });
   // Cards and refusals link to what marked the turn; a trusted read or a write back marked nothing.
   if (id !== undefined && marks) kept.ids.push(id);
+  return id;
 }
 
 /**
@@ -426,10 +430,16 @@ export function recordTurnStartMarks(
     const agent: RowAgent = { place: placeOf(opts) };
     // Taken on every start, so a launch's note never outlives the turn it was made for.
     const spinOff = takeSpinOffLaunch(opts?.messageId);
+    let startRow: string | undefined;
     if (level.outsider === true || opts?.continuationHold === true) {
-      const startKind = startKindOf(opts, spinOff);
-      writeRow(sessionId, agent, { kind: 'start', startKind }, 'gates');
+      const startKind = startKindOf(opts, spinOff !== undefined);
+      startRow = writeRow(sessionId, agent, { kind: 'start', startKind }, 'gates');
+    } else if (spinOff?.cleared === true) {
+      // A start a person's yes left unmarked: a row that marks nothing, for its card to link.
+      const start = { kind: 'start', startKind: 'spin-off-cleared' } as const;
+      startRow = writeRow(sessionId, agent, start, 'cleared');
     }
+    spinOff?.onStartRow(startRow);
     const inherited = pendingAtStart.get(sessionId);
     pendingAtStart.delete(sessionId);
     for (const source of inherited ?? []) writeRow(sessionId, agent, source, 'gates');

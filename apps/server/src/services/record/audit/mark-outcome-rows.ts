@@ -2,7 +2,8 @@
  * Writes what a mark cost to the audit log (spec `fewer-asks` §5.2–§5.5, §8.3): a
  * `turn.mark_refused` row for each refusal, reroute or decline a mark caused, `turn.mark_card` rows
  * for each card a mark raised, asked and answered, and `turn.mark_pending_edit` rows for a memory
- * edit that waits for a clean turn, queued and then applied or dropped.
+ * edit that waits for a clean turn, queued and then applied or dropped, and a
+ * `turn.mark_spin_off_clear` row for each card asking to start a spin-off unmarked.
  * `core/turn-power/mark-record/mark-outcomes.ts` decides them and hands them here through its
  * sink, set at startup (`startup/records/record-ports.ts`).
  *
@@ -20,6 +21,17 @@ const MARK_CARD_ACTION = 'turn.mark_card';
 
 /** The audit action a pending memory edit writes, when queued and when applied or dropped. */
 const MARK_PENDING_EDIT_ACTION = 'turn.mark_pending_edit';
+
+/** The audit action a card asking to start a spin-off unmarked writes, once its start is known. */
+const MARK_SPIN_OFF_CLEAR_ACTION = 'turn.mark_spin_off_clear';
+
+/** How each spin-off card outcome reads to a person. */
+const SPIN_OFF_CLEAR_WORDS = {
+  cleared: 'A person said yes, so a new chat started without the outside-text mark.',
+  denied: 'A person said no, so a new chat started with the outside-text mark.',
+  'no-answer': 'Nobody answered in time, so a new chat started with the outside-text mark.',
+  voided: 'The start changed after the yes, so a new chat started with the outside-text mark.',
+} as const;
 
 /** How each refusal outcome reads to a person. */
 const REFUSAL_WORDS = {
@@ -78,6 +90,14 @@ function rowShape(row: MarkOutcomeRow): {
         },
         links: { markEvents: row.markEvents, pendingEdit: row.pendingEdit },
         summary: `${PENDING_EDIT_WORDS[row.outcome]}: ${row.action}.`,
+      };
+    case 'spin-off-clear':
+      return {
+        action: MARK_SPIN_OFF_CLEAR_ACTION,
+        outcome: 'ok',
+        change: { field: 'markSpinOffClear', after: { ...turn, outcome: row.outcome } },
+        links: { markEvents: row.markEvents, approvalId: row.approvalId },
+        summary: SPIN_OFF_CLEAR_WORDS[row.outcome],
       };
     default:
       return {
