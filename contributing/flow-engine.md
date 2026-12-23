@@ -206,8 +206,8 @@ pre-arm guard first (the plugin's `config/CONFIG.md`, "Before every arm"):
   that worked the item, so an agent cannot approve as you.
 - **The reviewer agent (`flow review --approve --by reviewer-agent`).** It needs a
   clean review recorded at the head and, by default, Security's
-  `security-reviewed` label on every PR first.
-- **`flow pr --arm` and the drain's re-arm**, only with `drain.armAutoMerge`
+  `security-reviewed` label on every PR first. <!-- merge-wording-allow: a /flow setting, not the merge gate -->
+- **`flow pr --arm` and the drain's re-arm**, only with `drain.armAutoMerge` <!-- merge-wording-allow: a /flow setting -->
   (default `false`).
 
 The guard refuses when, among others, a required check failed, the PR's head is
@@ -224,8 +224,7 @@ Security's sign-off is a signed review marker or a passing cloud
 `security-verdict`; a `security-reviewed` label alone is only a note. The
 plugin's own guard, described above, still asks for the label, so in this repo
 `pr-gates` is the gate that decides. QA's and
-the designer's labels are notes, not gates. `arm.sh`, `arm-door.yml` and
-merge-tail's arming are retired (DOR-5124). See
+the designer's labels are notes, not gates. See
 [CI Pipeline Guide → Merging](ci.md#merging-auto-merge-at-open-the-pr-side-gates-and-the-door).
 
 ## The backlog groom (`/flow:groom`)

@@ -26,7 +26,6 @@
  */
 import { documentFrontDoorStepUps } from './auth/step-up/front-door-openapi.js';
 import { registerSessionApprovalOpenApi } from '../session/asks/session-approval-openapi.js';
-import { ChatActivityResponseSchema } from '@dorkos/shared/chat-messages';
 import { CreateAgentOptionsSchema } from '@dorkos/shared/mesh-schemas';
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { env } from '../../env.js';
@@ -223,17 +222,17 @@ import {
   UndoPermissionChangeResponseSchema,
   PermissionsResponseSchema,
   SetPermissionPresetBodySchema,
-  AnswerOwnerMadePromptBodySchema,
-  OwnerMadeWriteResponseSchema,
-  SetOwnerMadeBodySchema,
   TrustedSourcesChangeResponseSchema,
 } from '@dorkos/shared/permissions';
 import { z } from 'zod';
-import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
 import { AccountUsageSchema, DismissFoundFolderRequestSchema } from '@dorkos/shared/account-usage';
 import { PackageTypeSchema } from '@dorkos/marketplace';
 import { DisclosedEffectsSchema } from '../marketplace/preview/disclosed-effects.js';
-import { INTERNAL_ERROR_RESPONSE, problemResponse } from './openapi/problem-openapi.js';
+import {
+  INTERNAL_ERROR_RESPONSE,
+  PERMISSION_WRITE_REFUSALS,
+  problemResponse,
+} from './openapi/problem-openapi.js';
 import { documentSpacesGate } from './openapi/spaces-gate-openapi.js';
 import { PROBLEM_CONTENT_TYPE, ProblemSchema } from '@dorkos/shared/problem';
 
@@ -663,7 +662,7 @@ registry.registerPath({
   tags: ['Sessions'],
   summary: 'List all sessions',
   description:
-    'One page of the chats in a folder, aggregated across every registered runtime (ADR-0310), latest activity first (`updatedAt`, then id); pass `nextCursor` as `cursor` for the next page. A chat updated while paging can repeat or be missed. A caller presenting `X-DorkOS-Agent` lists agent work only, filtered before the page is cut, and its cursor works only for it; a cursor another caller got, or one from before a restart, is refused 400. Runtimes that fail or time out degrade to `warnings[]` entries with partial results. Each session carries its `accountId`, its live `status` (lifecycle and any usage limit; absent when the session is not live and has no stored limit, read as idle), and its flow `trackerItems` (every item it works on, newest first, including work it started in chats of their own) beside the deprecated `trackerItem` (the newest); the envelope carries `accountUsage` for the distinct accounts on the page, omitted when there are none.',
+    'One page of the chats in a folder, aggregated across every registered runtime (ADR-0310), latest activity first (`updatedAt`, then id); pass `nextCursor` as `cursor` for the next page. A chat updated while paging can repeat or be missed. A caller presenting `X-DorkOS-Agent` lists agent work only, filtered before the page is cut, and its cursor works only for it; a cursor another caller got, or one from before a restart, is refused 400. Runtimes that fail or time out degrade to `warnings[]` entries with partial results. Each session carries its `accountId`, its live `status` (lifecycle and any usage limit; absent when the session is not live and has no stored limit, read as idle), and its flow `trackerItems` (every item it works on, newest first, including work it started in chats of their own); the envelope carries `accountUsage` for the distinct accounts on the page, omitted when there are none.',
   request: {
     query: ListSessionsQuerySchema,
   },
@@ -1044,25 +1043,8 @@ registry.registerPath({
 // `POST /api/sessions/{sessionId}/stream-health` is `sessions.report_stream_health`, described
 // by the mount (DOR-4978).
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/sessions/{sessionId}/chat-messages',
-  tags: ['Sessions'],
-  summary: 'What a chat sent other chats, and who stopped it',
-  description:
-    'The messages this chat sent other chats with `chat_send` or `session_start`, with ' +
-    'where each one is now (queued, working, delivered, replied, failed), and the times ' +
-    'another chat stopped this one with `chat_stop`. The app re-reads it whenever the ' +
-    "session's event stream carries a `chat_activity` event.",
-  request: { params: z.object({ sessionId: z.string().uuid() }) },
-  responses: {
-    200: {
-      description: "The chat's messaging",
-      content: { 'application/json': { schema: ChatActivityResponseSchema } },
-    },
-    400: problemResponse('Invalid session id'),
-  },
-});
+// `GET /api/sessions/{sessionId}/chat-messages` is `sessions.get_chat_activity`, described by
+// the mount (DOR-4978).
 
 registry.registerPath({
   method: 'patch',
@@ -1761,7 +1743,6 @@ registry.registerPath({
         'application/json': {
           schema: z.object({
             subject: z.string(),
-            hash: z.string().describe('The same value as `subject`, kept for older callers.'),
             maildirPath: z.string(),
             registeredAt: z.string(),
             owner: z.string().optional(),
@@ -3334,23 +3315,6 @@ const PermissionWriteResponseSchema = (view: z.ZodTypeAny) =>
     permissions: view,
   });
 
-/** The refusals every mutating permission route shares. */
-const PERMISSION_WRITE_REFUSALS = {
-  400: problemResponse(
-    '`invalid_request`: an unknown area or action, an action with no area, or Allowed on a ' +
-      'floor area'
-  ),
-  401: problemResponse('`unauthenticated`: login is enabled and the caller is not signed in'),
-  403: problemResponse(
-    '`person_only`: only a person can change permissions; an agent, the caller holding an ' +
-      'approval token, and with login on a per-user API key are refused. `not_from_network`: a ' +
-      'raise from your network'
-  ),
-  412: problemResponse(
-    '`precondition_failed`: permissions changed while the person was choosing; look again'
-  ),
-} as const;
-
 registry.registerPath({
   method: 'put',
   path: '/api/permissions/preset',
@@ -3545,62 +3509,7 @@ registry.registerPath({
   },
 });
 
-// Agents you made (spec `fewer-asks` §7.3): the list is `permissions.list_owner_made` on the
-// capability mount. An Undo of a mark goes through `POST /api/permissions/history/{eventId}/reversal`.
-registry.registerPath({
-  method: 'put',
-  path: '/api/agents/{agentId}/owner-made',
-  operationId: 'agents.set_owner_made',
-  tags: ['Permissions'],
-  summary: 'Mark an agent as one you made, or not',
-  description:
-    '`made: true` marks the agent as one the owner made, tied to the folder it is in now: it ' +
-    'takes the owner’s global Outside text choice and trusted sources until it moves. ' +
-    '`made: false` stops it counting, and the agents it made with it. DorkBot can’t be ' +
-    'unmarked. Records one `permission.changed` event with an Undo, and one audit row. Marking is ' +
-    "refused from your network; elsewhere the owner confirms it's them first. Unmarking answers at " +
-    'once. Person-only; there is no MCP tool for it.',
-  request: {
-    params: z.object({ agentId: z.string() }),
-    body: { content: { 'application/json': { schema: SetOwnerMadeBodySchema } } },
-  },
-  responses: {
-    200: {
-      description: 'The change, and the agent after it',
-      content: { 'application/json': { schema: OwnerMadeWriteResponseSchema } },
-    },
-    404: problemResponse('`agent_not_found`: no such agent'),
-    409: problemResponse('`conflict`: DorkBot can’t be unmarked'),
-    503: problemResponse('`temporarily_unavailable`: the record can’t be written now'),
-    ...PERMISSION_WRITE_REFUSALS,
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/permissions/owner-made/answer',
-  operationId: 'permissions.answer_owner_made',
-  tags: ['Permissions'],
-  summary: 'Answer which agents you made',
-  description:
-    'Answers the one-time question after the update. `confirmed` marks each agent in `agentIds` ' +
-    'as one history line with one Undo, one audit row per agent, and one ' +
-    '`agent.owner_made_confirmed` audit row. `dismissed` marks nothing. Either stops the question. ' +
-    'A confirm that marks agents is refused from your network and confirmed first elsewhere. ' +
-    'Person-only.',
-  request: {
-    body: { content: { 'application/json': { schema: AnswerOwnerMadePromptBodySchema } } },
-  },
-  responses: {
-    200: {
-      description: 'The changes, and the ticked agents after them',
-      content: { 'application/json': { schema: OwnerMadeWriteResponseSchema } },
-    },
-    404: problemResponse('`agent_not_found`: a ticked agent isn’t registered'),
-    503: problemResponse('`temporarily_unavailable`: the record can’t be written now'),
-    ...PERMISSION_WRITE_REFUSALS,
-  },
-});
+// Agents you made (spec `fewer-asks` §7.3): `openapi/owner-made-openapi.ts`.
 
 // The owner's trusted sources (spec `fewer-asks` §7.2). An Undo of either goes through
 // `POST /api/permissions/history/{eventId}/reversal`.

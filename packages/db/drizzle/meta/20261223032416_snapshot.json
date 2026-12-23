@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "37201c23-5b99-415a-bc29-92ae83b9fe32",
-  "prevId": "9906084f-65a7-4135-82d9-08bf59847c81",
+  "id": "bed69acf-208b-4228-bd63-7bc76e313f03",
+  "prevId": "27d81153-0239-4ebd-9df0-014af1511ae5",
   "tables": {
     "a2a_tasks": {
       "name": "a2a_tasks",
@@ -3052,6 +3052,13 @@
         },
         "bridged_sender": {
           "name": "bridged_sender",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_turn_teammates": {
+          "name": "last_turn_teammates",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

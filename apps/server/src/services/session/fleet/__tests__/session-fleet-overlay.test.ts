@@ -267,18 +267,27 @@ describe('applySessionFleetOverlay: status', () => {
   });
 });
 
-describe('applySessionFleetOverlay: trackerItem', () => {
+describe('applySessionFleetOverlay: trackerItems', () => {
+  const TRACKER_ITEM = {
+    id: 'DOR-1',
+    stage: 'execute',
+    runStatus: 'running',
+    startedAt: '2026-09-26T16:00:00.000Z',
+    via: 'this-chat' as const,
+    ownChatSessionId: null,
+  };
+
   it('lets the flow link set the work item on the page', async () => {
     const page = [session({ id: 'flow-run', cwd: '/repo' })];
     await applySessionFleetOverlay(
       page,
       deps({
         applyTrackerItems: async (p) => {
-          p[0]!.trackerItem = { id: 'DOR-1', stage: 'execute', runStatus: 'running' };
+          p[0]!.trackerItems = [TRACKER_ITEM];
         },
       })
     );
-    expect(page[0]!.trackerItem).toEqual({ id: 'DOR-1', stage: 'execute', runStatus: 'running' });
+    expect(page[0]!.trackerItems).toEqual([TRACKER_ITEM]);
   });
 
   it('still returns the page when the flow file cannot be read', async () => {
@@ -292,7 +301,7 @@ describe('applySessionFleetOverlay: trackerItem', () => {
       })
     );
     expect(page[0]!.accountId).toBe('claude3');
-    expect(page[0]!.trackerItem).toBeUndefined();
+    expect(page[0]!.trackerItems).toBeUndefined();
     expect(usage?.map((u) => u.accountId)).toEqual(['claude3']);
   });
 });

@@ -82,9 +82,10 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
         // the other to-do writes; it has no default.
         // +1 relevant/ordinary/inSession for `page_share_link` (DOR-4843), in session only like
         // the other share tools; it has no default.
-        relevant: 186,
-        ordinary: 174,
-        inSession: 173,
+        // +1 relevant/ordinary/inSession for `page_list_add` (DOR-5714), likewise.
+        relevant: 187,
+        ordinary: 175,
+        inSession: 174,
         external: 133,
         private: 12,
         defaultNodes: 39,

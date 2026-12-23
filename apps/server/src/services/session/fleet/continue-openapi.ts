@@ -1,14 +1,12 @@
 /**
  * OpenAPI entries for the out-of-usage routes (spec `claude-account-fleet` D9):
- * `continue` (POST and DELETE) and `wait`, plus the
- * `limit-history` read (spec `claude-account-ui` §7.1), projected from the same
- * schemas the routes parse and answer with.
+ * `continue` (POST and DELETE) and `wait`, projected from the same schemas the
+ * routes parse and answer with.
  *
  * @module services/session/fleet/continue-openapi
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
-import { LimitHistoryResponseSchema } from '@dorkos/shared/account-usage';
 import {
   ContinueSessionRequestSchema,
   ContinueSessionResponseSchema,
@@ -25,8 +23,9 @@ const flowUnreachable = error(
 );
 
 /**
- * Register the three out-of-usage routes and the limit history on the OpenAPI registry.
- * `continue-options` is the mount's (`sessions.get_continue_options`).
+ * Register the three out-of-usage routes on the OpenAPI registry. `continue-options` is
+ * the mount's (`sessions.get_continue_options`), and so is `limit-history`
+ * (`sessions.get_limit_history`).
  *
  * @param registry - The server's OpenAPI registry.
  */
@@ -100,22 +99,6 @@ export function registerSessionContinueOpenApi(registry: OpenAPIRegistry): void 
       503: flowUnreachable,
     },
   });
-  registry.registerPath({
-    method: 'get',
-    path: '/api/sessions/{sessionId}/limit-history',
-    tags: ['Sessions'],
-    summary: 'List how the session got past its recent usage limits',
-    description:
-      'The most recent usage-limit episodes that ended, at most 20, oldest first: what ran out and when, and whether the work moved to another session (`moved`, with where it went) or the session resumed after the reset, on another model, or before the reset. A limit still in effect is not listed; the session status carries it.',
-    request: { params, query: z.object({ cwd: z.string().optional() }) },
-    responses: {
-      200: {
-        description: 'The episodes, oldest first.',
-        content: { 'application/json': { schema: LimitHistoryResponseSchema } },
-      },
-      400: error('The session id is not valid.'),
-      403: error("The session's directory is outside the configured boundary."),
-      404: error('No session with this id is known here.'),
-    },
-  });
+  // `GET /api/sessions/{sessionId}/limit-history` is `sessions.get_limit_history`, described by
+  // the mount (DOR-4978).
 }

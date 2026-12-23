@@ -23,8 +23,6 @@ import type { SessionLocationStore } from '../services/core/runtime-seam/session
 import { openedChatToolWarnings } from '../services/session/launch/session-tool-warnings.js';
 import { ForkSessionRequestSchema } from '@dorkos/shared/schemas';
 import type { MeshCore } from '@dorkos/mesh';
-import { getChatMessageService } from '../services/conversations/chat-messages/chat-message-current.js';
-import type { ChatActivityResponse } from '@dorkos/shared/chat-messages';
 import { stampHistory } from '../services/conversations/chat-messages/chat-message-stamps.js';
 import * as historyWindow from '../services/conversations/chat-messages/screen/history-window.js';
 import { filterKickoffHistory } from '@dorkos/shared/kickoff';
@@ -95,9 +93,10 @@ import { errorRefusalUnlessOwner } from './cloud-owner-bar.js';
 import {
   cancelContinueHandler,
   continueSessionHandler,
-  limitHistoryHandler,
   waitForResetHandler,
 } from './session-continue.js';
+import { setChatDetailControl } from '../services/core/runtime-doors/chat-detail-capabilities.js';
+import { sessionDetailControl } from './session-detail-control.js';
 import type { RoomSessionPlacePort } from '../services/workspace/room-session-place.js';
 // A control request that outlived its bound is not a claude-code-only idea, but
 // claude-code is the only runtime with one today, so the class still lives with
@@ -264,6 +263,10 @@ export function createSessionRoutes(
   // POST /api/sessions/:id/stream-health are capabilities the mount serves
   // (`runtime-doors/chat-window-capabilities.ts`, DOR-4978); they act here.
   setChatWindowControl(chatWindowControl(deps));
+  // GET /api/sessions/:id/chat-messages and GET /api/sessions/:id/limit-history are
+  // capabilities the mount serves (`runtime-doors/chat-detail-capabilities.ts`,
+  // DOR-4978); they read here.
+  setChatDetailControl(sessionDetailControl(sessionTurnControl.mayReadChat));
 
   // GET /api/sessions/:id/runtime-type and GET /api/sessions/:id/settings are
   // capabilities the mount serves (`services/session/reads/session-read-capabilities.ts`,
@@ -512,26 +515,6 @@ export function createSessionRoutes(
   // `session-touch-handler.ts`.
   mountWindowSignalRoutes(router);
 
-  // GET /api/sessions/:id/chat-messages - What this chat sent other chats, and
-  // when another chat stopped it (spec `spin-off-chats` §6): the Sent cards and
-  // the "Stopped by" lines. Re-read on every `chat_activity` stream nudge.
-  router.get('/:id/chat-messages', async (c) => {
-    const sessionId = parseSessionId(c.req.param('id'));
-    if (!sessionId) return invalidSessionId(c);
-    const service = getChatMessageService();
-    if (!service) {
-      const empty: ChatActivityResponse = { sent: [], stops: [] };
-      return c.json(empty);
-    }
-    // An id no runtime knows has sent nothing and been stopped by nobody.
-    const canonical = await runtimeRegistry
-      .resolveForSession(sessionId)
-      .then((runtime) => runtime.getInternalSessionId(sessionId) ?? sessionId)
-      .catch(() => sessionId);
-    const body: ChatActivityResponse = await service.activityOf(canonical);
-    return c.json(body);
-  });
-
   // GET|PATCH|DELETE|POST /api/sessions/:id/queue — the messages waiting on a session.
   // Handlers live in `session-queue-handler.ts` so this file stays under the size
   // rule. The queue is per SESSION: any window may edit or remove any message on
@@ -576,8 +559,6 @@ export function createSessionRoutes(
   router.post('/:id/continue', continueSessionHandler(deps));
   router.delete('/:id/continue', cancelContinueHandler);
   router.post('/:id/wait', waitForResetHandler);
-  // How past limits ended, for the transcript (spec claude-account-ui §7.1).
-  router.get('/:id/limit-history', limitHistoryHandler);
 
   // POST /api/sessions/:id/devtools/ingest — DevTools bridge capture sink (DOR-213).
   // Session-gated (credentialed same-origin client call), Zod-validated, batch-capped.

@@ -36,8 +36,56 @@ export interface CliConfigWriter {
    *
    * @param patch - The partial config to merge.
    * @param source - How this write should read in the audit line.
+   * @param fromAgentShell - Whether an agent's shell runs the command ({@link runsInAgentShell}).
    */
-  guarded(patch: Record<string, unknown>, source: string): Promise<GuardedConfigWriteResult>;
+  guarded(
+    patch: Record<string, unknown>,
+    source: string,
+    fromAgentShell: boolean
+  ): Promise<GuardedConfigWriteResult>;
+}
+
+/**
+ * Whether this command runs in an agent's shell. Every runtime's turn puts
+ * `DORKOS_SESSION_ID` in its shell, and Claude Code and Codex add
+ * `DORKOS_AGENT_TOKEN` (`runtime-environment.ts`, the Doe and OpenCode turn
+ * environments); a person's own terminal has neither. Such a write is the
+ * agent's, not the person's: a raise of how many agent chats run at once is
+ * refused and sent to its own action, so a turn that read outside words cannot
+ * raise it through its shell (DOR-5752).
+ *
+ * It stops an agent that runs the command as given. One that strips its own
+ * environment, or writes the file, is the login-off residual every local door
+ * shares, which Require login closes (`lib/http/person-bar.ts`).
+ */
+export function runsInAgentShell(): boolean {
+  // eslint-disable-next-line no-restricted-syntax -- both are injected into the spawned agent's env by the server, not CLI config
+  const { DORKOS_AGENT_TOKEN, DORKOS_SESSION_ID } = process.env;
+  return Boolean(DORKOS_AGENT_TOKEN?.trim() || DORKOS_SESSION_ID?.trim());
+}
+
+/**
+ * What a terminal write adds to the guarded write: who wrote it, and, from an
+ * agent's shell, the agent's door. That door lowers agent chats at once and
+ * never raises it. This process holds no turn record, so the change's row
+ * cannot say the turn was marked.
+ *
+ * @param fromAgentShell - Whether an agent's shell runs the command ({@link runsInAgentShell}).
+ * @internal Exported for testing.
+ */
+export function terminalWriteFields(fromAgentShell: boolean): {
+  writer: { kind: 'unattributed' };
+  agentTurn?: Record<string, never>;
+} {
+  return {
+    // The terminal clears every AUTHORITY bar (see `createServerConfigWriter`),
+    // and still cannot say who typed the command — a script an agent wrote
+    // runs in the same shell. Authority and attribution are different
+    // questions, and only the first one the terminal can answer. See
+    // `display-name-provenance.ts`.
+    writer: { kind: 'unattributed' },
+    ...(fromAgentShell ? { agentTurn: {} } : {}),
+  };
 }
 
 /**
@@ -98,7 +146,7 @@ async function openAuditLog(dorkHome: string, level: number): Promise<void> {
  */
 export function createServerConfigWriter(dorkHome: string, logLevel: number): CliConfigWriter {
   return {
-    async guarded(patch, source) {
+    async guarded(patch, source, fromAgentShell) {
       await openAuditLog(dorkHome, logLevel);
       const { applyGuardedConfigWrite, LOCAL_OPERATOR_AUTHORITY } =
         await import('../server/services/core/operator/config-write.js');
@@ -106,12 +154,7 @@ export function createServerConfigWriter(dorkHome: string, logLevel: number): Cl
         patch,
         authority: LOCAL_OPERATOR_AUTHORITY,
         source,
-        // The terminal clears every AUTHORITY bar (that is the argument above),
-        // and still cannot say who typed the command — a script an agent wrote
-        // runs in the same shell. Authority and attribution are different
-        // questions, and only the first one the terminal can answer. See
-        // `display-name-provenance.ts`.
-        writer: { kind: 'unattributed' },
+        ...terminalWriteFields(fromAgentShell),
       });
     },
   };
@@ -143,7 +186,7 @@ export async function writeOrExplain(
   source: string
 ): Promise<GuardedConfigWriteResult> {
   try {
-    return await writer.guarded(patch, source);
+    return await writer.guarded(patch, source, runsInAgentShell());
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
     console.error(`DorkOS could not save your settings: ${reason}`);

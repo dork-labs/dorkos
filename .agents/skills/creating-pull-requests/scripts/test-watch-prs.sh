@@ -53,7 +53,7 @@ check ejected_over_stuck "$(jq -c '.queued=true | .queueState="UNMERGEABLE" | .e
 check fail_over_stuck    "$(jq -c '.queued=true | .queueState="UNMERGEABLE" | .failing=["test"]' <<<"$base")" "FAILING(test)"
 # but a stuck entry outranks a stall: UNMERGEABLE is a definite dead entry, not merely slow
 check stuck_over_stalled "$(jq -c '.queued=true | .queueState="UNMERGEABLE" | .queuedMinutes=120' <<<"$base")" "STUCK_UNMERGEABLE"
-# a cancelled check stalls merge-tail forever (should-arm: cancelled-checks)
+# a cancelled check is not a pass, so the PR cannot merge while it stands
 check cancelled         "$(jq -c '.cancelled=["review"]' <<<"$unarmed")"                            "CANCELLED(review)"
 check fail_over_cancel  "$(jq -c '.cancelled=["review"] | .failing=["lint"]' <<<"$base")"           "FAILING(lint)"
 # threads: an armed or queued PR merges with them open, so the token says so
@@ -71,7 +71,7 @@ check not_a_hold_label  "$(jq -c '.mergeState="CLEAN" | .labels=["holdout","skip
 # green with auto-merge off: nothing will merge it (the token was UNARMED_CLEAN
 # while agents armed PRs by hand; DOR-2558 renamed it for auto-merge at open)
 check auto_merge_off    "$(jq -c '.mergeState="CLEAN"' <<<"$unarmed")"                              "AUTO_MERGE_OFF"
-# after a failed-checks ejection of this head, re-arming is the ejection's call
+# after a failed-checks ejection of this head, re-arming is the ejection's call # merge-wording-allow: the watcher test describes queue mechanics
 check auto_merge_off_ejected "$(jq -c '.mergeState="CLEAN" | .failedEjectionsSinceChange=1' <<<"$unarmed")" "AUTO_MERGE_OFF(ejected,1)"
 check auto_merge_off_repeat  "$(jq -c '.mergeState="CLEAN" | .failedEjectionsSinceChange=2' <<<"$unarmed")" "AUTO_MERGE_OFF(ejected,2)"
 check auto_merge_off_ejected_reason "$(jq -c '.mergeState="CLEAN" | .failedEjectionsSinceChange=1 | .lastRemovalReasonSinceChange="failed_checks"' <<<"$unarmed")" "AUTO_MERGE_OFF(ejected,1)"
@@ -131,8 +131,8 @@ for token in "${ACTIONABLE[@]}"; do
   remedy_lacks no_squash_flag "$token" '--squash'
   remedy_lacks no_direct_merge "$token" 'gh pr merge [0-9<]'
   remedy_lacks no_empty_commit_advice "$token" '(^|[^r] )push an empty commit|allow-empty'
-  # merge-tail, arm-door and arm.sh are gone from main (DOR-5124)
-  remedy_lacks no_retired_arming "$token" 'merge-tail|arm-door|arm\.sh'
+  # merge-tail, arm-door and arm.sh are gone from main (DOR-5124) # merge-wording-allow: asserts the retired script is gone
+  remedy_lacks no_retired_arming "$token" 'merge-tail|arm-door|arm\.sh' # merge-wording-allow: asserts no remedy names them
   # every hand arm pins the head it checked (--match-head-commit)
   remedy_lacks no_unpinned_arm "$token" 'gh pr merge --auto [0-9<]'
 done
@@ -142,13 +142,22 @@ for token in MERGED CLOSED 'QUEUED(2)' PENDING; do
 done
 # The first failed-checks ejection is a WAIT, never an action on the branch.
 remedy_has wait_on_first_ejection 'EJECTED(failed_checks)' 'Do not push and do not rerun'
-remedy_has rearm_after_flake 'EJECTED(failed_checks)' 'gh pr merge --auto --match-head-commit <head-sha> 1931'
+# queue-reentry.yml re-queues an ejected head; the remedy never hands out the command.
+remedy_has reentry_after_flake 'EJECTED(failed_checks)' 'queue-reentry.yml turns auto-merge back on'
+remedy_lacks first_ejection_no_rearm 'EJECTED(failed_checks)' 'gh pr merge'
 remedy_has first_ejection_cites_rate 'EJECTED(failed_checks)' '85%'
 remedy_has repeat_is_real 'EJECTED_REPEAT(failed_checks,2)' 'treat it as real'
 # The same check failing twice on one head is a regression only the queue sees
-# (#1964: re-armed unchanged four times, 17 queue builds). Never re-arm it.
+# (#1964: re-armed unchanged four times, 17 queue builds). Never re-arm it. # merge-wording-allow: past incident
 remedy_has repeat_not_requeued 'EJECTED_REPEAT(failed_checks,2)' 'do not re-queue it'
 remedy_has repeat_names_pr 'EJECTED_REPEAT(failed_checks,2)' 'pr-1931-'
+remedy_has repeat_guard_keeps_out 'EJECTED_REPEAT(failed_checks,2)' 'queue-repeat-guard.yml keeps this head out'
+remedy_lacks repeat_no_rearm 'EJECTED_REPEAT(failed_checks,2)' 'gh pr merge'
+# A conflict, in the queue or out of it, is fixed by merging main, never a rebase.
+remedy_has conflict_ejection_merges_main 'EJECTED(merge_conflict)' 'Merge main into the branch (a merge, not a rebase)'
+remedy_has conflicting_merges_main 'CONFLICTING' 'Merge main into the branch (a merge, not a rebase)'
+remedy_lacks conflict_ejection_no_rearm 'EJECTED(merge_conflict)' 'gh pr merge'
+remedy_lacks timed_out_ejection_no_rearm 'EJECTED(checks_timed_out)' 'gh pr merge'
 remedy_has timeout_is_not_yours 'EJECTED(checks_timed_out)' 'Do not push and do not rerun'
 remedy_has stall_is_not_yours 'STALLED_IN_QUEUE(120)' 'Do not push, rerun or re-queue'
 # FAILING: rerun one job for a failure that is not yours; never an empty commit.
@@ -158,8 +167,9 @@ remedy_has failing_never_empty 'FAILING(test)' 'Never push an empty commit'
 # the same job failing twice must not be re-armed (#1964).
 remedy_lacks ejected_off_no_rearm 'AUTO_MERGE_OFF(ejected,2)' 'gh pr merge'
 remedy_has ejected_off_fix 'AUTO_MERGE_OFF(ejected,2)' 'fix it and push'
-# one ejection: read the job, then re-queue once if it is plainly not yours
-remedy_has ejected_once_requeue 'AUTO_MERGE_OFF(ejected,1)' 'gh pr merge --auto --match-head-commit <head-sha> 1931'
+# one ejection: read the job; queue-reentry.yml re-queues the head
+remedy_has ejected_once_reentry 'AUTO_MERGE_OFF(ejected,1)' 'queue-reentry.yml turns it back on'
+remedy_lacks ejected_once_no_rearm 'AUTO_MERGE_OFF(ejected,1)' 'gh pr merge'
 remedy_has ejected_once_reads_job 'AUTO_MERGE_OFF(ejected,1)' 'Read the failing merge-group job first'
 # a manual or timed-out removal never comes with a command to re-queue
 remedy_lacks manual_no_rearm 'AUTO_MERGE_OFF(dequeued,manual)' 'gh pr merge'
@@ -174,8 +184,8 @@ remedy_lacks hold_armed_no_disarm 'HELD_BY_LABEL(hold,armed)' 'disable-auto'
 remedy_has held_armed_disarm 'HELD_BY_LABEL(blocked,armed)' 'gh pr merge --disable-auto 1931'
 remedy_has blind_names_checks 'WATCHER BLIND(3 cycles)' 'gh auth status'
 # Without a PR the placeholder stays readable.
-case "$("$SCRIPT" --remedy 'EJECTED(merge_conflict)')" in
-  *'gh pr merge --auto --match-head-commit <head-sha> <n>'*) : ;;
+case "$("$SCRIPT" --remedy 'EJECTED_REPEAT(failed_checks,2)')" in
+  *'pr-<n>-'*) : ;;
   *) echo "FAIL remedy_placeholder: expected '<n>' without a PR" >&2; fail=1 ;;
 esac
 
@@ -540,9 +550,9 @@ STUB_GH_API_SEQ="$SEQ_DIR" STUB_GH_CHECKS_OUTPUT="$CHECKS_PASS" STUB_GH_CHECKS_E
 NEEDS ACTION: PR #42 EJECTED(failed_checks)$SUMMARY_TAIL" --interval 1 --max-cycles 4 42
 
 # A relaunch after an ejection sees a green PR with auto-merge off. It wakes
-# you with the ejection's own advice (read the job, re-queue once if it is not
-# yours), never a bare "turn it back on"; if you chose to wait, you leave the
-# PR out of the relaunch.
+# you with the ejection's own advice (read the job; queue-reentry.yml
+# re-queues the head), never a bare "turn it back on"; if you chose to wait,
+# you leave the PR out of the relaunch.
 EJECTED_GREEN='{"data":{"repository":{"pullRequest":{"state":"OPEN","mergeStateStatus":"CLEAN","labels":{"nodes":[]},"autoMergeRequest":null,"mergeQueueEntry":null,"reviewThreads":{"nodes":[]},"timelineItems":{"nodes":[{"__typename":"PullRequestCommit"},{"__typename":"RemovedFromMergeQueueEvent","createdAt":"2026-08-25T04:00:00Z","reason":"failed_checks"}]}}}}}'
 STUB_GH_API_JSON="$EJECTED_GREEN" STUB_GH_CHECKS_OUTPUT="$CHECKS_PASS" STUB_GH_CHECKS_EXIT=0 \
   action_check relaunch_after_ejection 10 "$(line_for 42 'AUTO_MERGE_OFF(ejected,1)')
@@ -641,10 +651,9 @@ lacks() { # $1 name, $2 text, $3 fixed string that must NOT appear
   case "$2" in *"$3"*) echo "FAIL $1: has '$3': $2" >&2; fail=1 ;; *) : ;; esac
 }
 has live_turns_it_on "$live" 'gh pr merge --auto --match-head-commit <head-sha> 1931'
-# Only the three sanctioned uses of `gh pr merge --auto` (contributing/ci.md).
-has live_after_ejection "$live" 'ejected for a failure plainly not yours'
-has live_pre_nov24 "$live" 'opened before Nov 24'
-has live_draft_or_hold "$live" 'a draft you marked ready or a hold you lifted'
+# The hand arm's cases ("The hand arm" in SKILL.md); an ejection is queue-reentry.yml's.
+has live_after_ejection "$live" 'queue-reentry.yml turns auto-merge back on'
+has live_draft_or_hold "$live" 'a draft you marked ready, a hold you lifted, or a push that turned it off'
 has live_never_direct "$live" 'Never merge it directly'
 has not_live_names_gate "$not_live" 'pr-gates'
 has not_live_maintainer "$not_live" 'the maintainer merges it'
@@ -653,7 +662,7 @@ has unreadable_maintainer "$unreadable" 'the maintainer merges it'
 lacks unreadable_no_arm_command "$unreadable" 'gh pr merge'
 
 # --- `gh repo view` death tier -----------------------------------------------
-# SKILL.md's rule for this script: "a watcher that dies must say so." This is
+# A watcher that dies must say so, not go quiet. This is
 # the one call with no {"state":"ERR"}-and-retry path below it, so its
 # failure has to be its own announced exit rather than a wall of silence.
 repo_view_guard_check() {

@@ -155,7 +155,7 @@ describe('program_callers holds its own rules', () => {
 
 describe('the shared MCP key from before sign-in goes (DOR-5614)', () => {
   /** The journal index of the migration that removes it. */
-  const DROP_IDX = 254;
+  const DROP_IDX = 255;
 
   it('deletes the marked key and its mark table, and keeps every other key', () => {
     const db = createDb(':memory:');

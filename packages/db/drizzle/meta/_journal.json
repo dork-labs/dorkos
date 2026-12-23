@@ -1783,8 +1783,15 @@
     {
       "idx": 254,
       "version": "6",
-      "when": 1797979434215,
-      "tag": "20261222224354_dor5614_drop_legacy_mcp_key",
+      "when": 1797986634953,
+      "tag": "20261223004354_chat_turn_teammates",
+      "breakpoints": true
+    },
+    {
+      "idx": 255,
+      "version": "6",
+      "when": 1797996256148,
+      "tag": "20261223032416_dor5614_drop_legacy_mcp_key",
       "breakpoints": true
     }
   ]

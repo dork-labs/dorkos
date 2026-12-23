@@ -138,6 +138,7 @@ export function conformanceSampleInputs(
     'page.take_down': { pageId: 'conformance-page' },
     'page.share_password': { pageId: 'conformance-page' },
     'page.share_link': { pageId: 'conformance-page' },
+    'page.list_add': { pageId: 'conformance-page', add: { kind: 'domain', value: 'example.com' } },
     'page.opens': { pageId: 'conformance-page' },
     'page.new_password': { pageId: 'conformance-page' },
     'page.unshare': { pageId: 'conformance-page' },
@@ -246,6 +247,8 @@ export function conformanceSampleInputs(
     'chat.stop_background_work': { id: 'conformance-not-a-chat-id' },
     'sessions.queue': { id: 'conformance-not-a-chat-id' },
     'sessions.report_stream_health': { id: 'conformance-not-a-chat-id' },
+    'sessions.get_chat_activity': { id: 'conformance-not-a-chat-id' },
+    'sessions.get_limit_history': { id: 'conformance-not-a-chat-id' },
     'sessions.get_continue_options': { sessionId: 'conformance-not-a-chat-id' },
     // No Tasks running in conformance, so the handler answers its own `TASKS_UNAVAILABLE`.
     'tasks.view_run': { id: 'conformance-no-such-run' },

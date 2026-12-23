@@ -82,10 +82,8 @@ name: check-site-build
 #
 # THIS IS NOT A REQUIRED CHECK YET. Branch protection is the operator's, not an
 # agent's (the DOR-1519 precedent). Until the ruleset lists `site-build`, a red
-# here blocks `merge-tail.yml` from ARMING auto-merge — scripts/should-arm-
-# automerge.sh requires every check settled green — but it does not block the
-# queue, so a human can still merge past it. That is the same half-gate `lint`
-# lived in until 2026-09-02.
+# here blocks no merge: auto-merge and the queue wait only on required checks.
+# It is a signal for the PR's author, not a gate.
 #
 # A `paths:` FILTER ON `pull_request` ONLY, added on top of the scope step
 # (ledger 261030-193801), because this check is advisory and the runner pool is

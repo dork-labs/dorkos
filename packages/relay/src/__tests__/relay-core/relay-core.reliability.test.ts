@@ -90,7 +90,7 @@ describe('reliability pipeline integration', () => {
     expect(files.length).toBe(3);
 
     // Reliability rejections are back-off, not failures: they skip the DLQ.
-    expect(await rRelay.getDeadLetters({ endpointHash: info.hash })).toHaveLength(0);
+    expect(await rRelay.getDeadLetters({ endpointHash: info.subject })).toHaveLength(0);
   });
 
   it('circuit breaker rejection skips Maildir delivery', async () => {
