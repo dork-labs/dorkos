@@ -410,7 +410,15 @@ describe('the one button', () => {
 });
 
 /** The Work fold's rows, the same for an agent you manage and for DorkBot. */
-const WORK_FOLD_ROWS = ['sessions', 'pull-requests', 'tasks', 'todos', 'heartbeat', 'activity'];
+const WORK_FOLD_ROWS = [
+  'sessions',
+  'pull-requests',
+  'published-pages',
+  'tasks',
+  'todos',
+  'heartbeat',
+  'activity',
+];
 
 describe('the rows', () => {
   it('draws your four fields and what you belong to, as controls', async () => {

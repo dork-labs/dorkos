@@ -22,6 +22,7 @@ export type ProfilePageId =
   | 'about'
   | 'sessions'
   | 'pull-requests'
+  | 'published-pages'
   | 'tasks'
   | 'todos'
   | 'heartbeat'
@@ -47,6 +48,7 @@ const PROFILE_PAGE_IDS: readonly ProfilePageId[] = [
   'about',
   'sessions',
   'pull-requests',
+  'published-pages',
   'tasks',
   'todos',
   'heartbeat',

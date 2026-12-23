@@ -105,6 +105,14 @@ export function workFold(ctx: ProfileRowsContext): ProfileRowGroup {
       value: null,
       page: 'pull-requests',
     },
+    // The pages it published (DOR-5780). No count, for the same reason.
+    {
+      id: 'published-pages',
+      kind: 'nav',
+      label: 'Published pages',
+      value: null,
+      page: 'published-pages',
+    },
   ];
   // Not "0 scheduled" and not a locked row: an install with the tasks tool off
   // has no such thing as a schedule, so there is nothing here to name (§1.4).

@@ -1,6 +1,7 @@
 import { lazy } from 'react';
 import {
   Activity,
+  FileText,
   FolderTree,
   Gauge,
   Globe,
@@ -166,6 +167,20 @@ export function registerRightPanelTabs(register: RegisterFn): void {
     visibleWhen: ({ pathname, isRemoteCommunityRoom }) =>
       routeShowsRoom(pathname) && !isRemoteCommunityRoom,
     priority: 8,
+  });
+
+  // A room's published pages (DOR-5779). After Room and Canvas, so a room
+  // route still opens on its Room tab.
+  register('right-panel', {
+    id: 'pages',
+    title: 'Pages',
+    icon: FileText,
+    component: lazy(() =>
+      import('@/layers/features/published-pages').then((m) => ({ default: m.RoomPagesTab }))
+    ),
+    visibleWhen: ({ pathname, isRemoteCommunityRoom }) =>
+      routeShowsRoom(pathname) && !isRemoteCommunityRoom,
+    priority: 21,
   });
 
   register('right-panel', {
