@@ -136,16 +136,19 @@ describe.each(adapters)('%s native file protection', (adapter) => {
     expect(await refused(adapter, target, 'write', true)).toBe(true);
   });
 
-  // Which agent answers each chat app conversation, and its temp files: only
-  // the server writes them.
-  it.each(['relay/bindings.json', 'relay/.bindings.json.4242.0a1b.tmp'])(
-    'refuses a write of %s below Full and at Full',
-    async (file) => {
-      const target = path.join(roots.data, file);
-      expect(await refused(adapter, target, 'write')).toBe(true);
-      expect(await refused(adapter, target, 'write', true)).toBe(true);
-    }
-  );
+  // Which agent answers each chat app conversation, the session each agent's relay messages
+  // resume, and their temp files (`writeFileAtomic`'s `.<name>.<pid>.<uuid>.tmp`): only the
+  // server writes them.
+  it.each([
+    'relay/bindings.json',
+    'relay/.bindings.json.4242.0a1b.tmp',
+    'relay/agent-sessions.json',
+    'relay/.agent-sessions.json.4242.made-up-uuid.tmp',
+  ])('refuses a write of %s below Full and at Full', async (file) => {
+    const target = path.join(roots.data, file);
+    expect(await refused(adapter, target, 'write')).toBe(true);
+    expect(await refused(adapter, target, 'write', true)).toBe(true);
+  });
 
   // DOR-3613: an agent that reads the person's DorkOS sign-in, or the agent
   // browser's cookies, can act as the person (and press Resume on a paused

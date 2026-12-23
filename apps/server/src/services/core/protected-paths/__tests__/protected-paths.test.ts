@@ -184,6 +184,8 @@ describe('protected paths', () => {
       'dork*.db*',
       'relay/bindings.json*',
       'relay/.bindings.json.*.tmp',
+      'relay/agent-sessions.json*',
+      'relay/.agent-sessions.json.*.tmp',
       'browser-profiles/**',
       'local-browser/saved-logins/**',
       'browser/storage-state.json',

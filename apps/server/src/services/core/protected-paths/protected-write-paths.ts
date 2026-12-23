@@ -62,6 +62,9 @@ import {
  *   each chat app conversation, and at what level (`relay/binding-store.ts`).
  *   The server reloads it when it changes; only the server writes it, from the
  *   binding routes and tools.
+ * - `relay/agent-sessions.json` (and its temp files beside it) maps each agent to
+ *   the session its relay messages resume (`relay/agent-session-store.ts`). Only
+ *   the server writes it.
  * - `browser/storage-state.json` (and its temp file) is the signed-in session
  *   every agent browser starts from, and `browser/profile/` the profile
  *   `dorkos browser login` saves it from. An agent that could write either could
@@ -99,6 +102,8 @@ export const PERSON_ONLY_DATA_PATHS: readonly ProtectedPath[] = [
     ['dork*.db*', 'file'],
     ['relay/bindings.json*', 'file'],
     ['relay/.bindings.json.*.tmp', 'file'],
+    ['relay/agent-sessions.json*', 'file'],
+    ['relay/.agent-sessions.json.*.tmp', 'file'],
   ]),
   ...belowFull(
     group('data', 'write', [

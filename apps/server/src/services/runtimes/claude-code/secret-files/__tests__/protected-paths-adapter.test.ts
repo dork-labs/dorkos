@@ -161,6 +161,8 @@ describe('Claude Code protected-path adapter', () => {
       'dork*.db*',
       'relay/bindings.json*',
       'relay/.bindings.json.*.tmp',
+      'relay/agent-sessions.json*',
+      'relay/.agent-sessions.json.*.tmp',
       'browser/storage-state.json',
       'browser/.storage-state.json.*.tmp',
       'browser/agent-browser-guard.json*',
