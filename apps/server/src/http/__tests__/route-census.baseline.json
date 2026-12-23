@@ -35,7 +35,6 @@
     "ALL /api/owner-factors/*",
     "ALL /api/person-session/*",
     "ALL /api/runtime-control/starts/*",
-    "ALL /api/runtimes/claude-code/signins/*",
     "ALL /api/session-locations/*",
     "ALL /api/sessions/:id/*",
     "ALL /api/sign-in-landings/*",

@@ -48,7 +48,8 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 393 -> 392: DorkBot's first-run welcome moved onto the capability mount (DOR-4978).
 // 392 -> 390: the docs index and lookup moved onto the capability mount (DOR-4978).
 // 390 -> 388: the spend limit and an app's price moved onto the capability mount (DOR-4978).
-const PENDING_CEILING = 388;
+// 388 -> 382: the Claude sign-in list moved onto the capability mount (DOR-4978).
+const PENDING_CEILING = 382;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';
@@ -99,7 +100,6 @@ const KNOWN_ALL: Readonly<Record<string, string>> = {
   'ALL /api/owner-factors/*': 'middleware (`use`) in front of the group',
   'ALL /api/person-session/*': 'middleware (`use`) in front of the group',
   'ALL /api/runtime-control/starts/*': 'middleware: the lease id must come from the path',
-  'ALL /api/runtimes/claude-code/signins/*': 'middleware (`use`) in front of the group',
   'ALL /api/session-locations/*': 'middleware (`use`) in front of the group',
   'ALL /api/sessions/:id/*': 'middleware (`use`) in front of the group',
   'ALL /api/sign-in-landings/*': 'middleware (`use`) in front of the group',

@@ -91,4 +91,11 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   // The spend limit and an app's price, behind the bar their hand routes ran (DOR-4978).
   'connectors.set_spending_limit': 'account-owner',
   'connectors.set_spending_price': 'account-owner',
+  // The person's Claude sign-in list (DOR-4978).
+  'runtimes.claude_signins': 'account-owner',
+  'runtimes.add_never_use_organization': 'account-owner',
+  'runtimes.remove_never_use_organization': 'account-owner',
+  'runtimes.add_never_use_folder': 'account-owner',
+  'runtimes.remove_never_use_folder': 'account-owner',
+  'runtimes.confirm_signin': 'account-owner',
 };
