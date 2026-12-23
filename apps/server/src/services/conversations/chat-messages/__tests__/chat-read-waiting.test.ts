@@ -17,11 +17,12 @@ import {
   disposeProjector,
   getOrCreateProjector,
   listProjectorStatuses,
+  peekProjector,
 } from '../../../session/session-state-projector.js';
+import { waitingMessagesOf } from '../../../session/message-dispatcher.js';
 import { OWNER_READER } from '../../../record/audit/visibility.js';
 import { ChatMessageStore } from '../chat-message-store.js';
-import { liveChatStatus, waitingMessagesOf } from '../screen/chat-live-status.js';
-import { chatStateOf, readChat } from '../chat-read.js';
+import { chatStateOf, readChat, type LiveChatStatus } from '../chat-read.js';
 import { listRunningChats } from '../screen/running-chats.js';
 
 const CHAT = 'builder-chat';
@@ -38,6 +39,14 @@ function queueFromLead(content: string) {
     disposition: 'queue',
     context: null,
   });
+}
+
+/** The builder's live status, read the way the `chat_read` wiring reads it. */
+function liveChatStatus(sessionId: string): LiveChatStatus | null {
+  const projector = peekProjector(sessionId);
+  if (!projector) return null;
+  const needsYou = projector.hasPendingInteractions();
+  return { status: projector.getStatus(), needsYou, waiting: waitingMessagesOf(sessionId) };
 }
 
 /** What `chat_read` says the builder's state is. */

@@ -29,6 +29,7 @@ import {
   setQueuedChatCeilingResolver,
   setQueuedChatHoldResolver,
   setQueuedChatWordsResolver,
+  waitingMessagesOf,
 } from '../../session/message-dispatcher.js';
 import {
   setCarriedLaunchNote,
@@ -77,7 +78,6 @@ import { ChatReportBack, type RoomSeatReport } from './chat-report-back.js';
 import { stoppedOnPurposeSince, type HeldWatchHooks } from './report-back/held-work-watch.js';
 import { waitReporter } from './report-back/wait-asks.js';
 import type { ChatReadDeps } from './chat-read.js';
-import { liveChatStatus } from './screen/chat-live-status.js';
 import { notifyUndeliveredReport } from './report-undelivered.js';
 import { resolveAgentIdForPath } from '../../mesh/agent-path-lookup.js';
 import { notify } from '../../notifications/notification-service.js';
@@ -337,7 +337,12 @@ export function wireChatMessaging(deps: WireChatMessagingDeps): {
     history: chatHistoryOf,
     currentId: followChatRekey,
     startupFailure: (sessionId) => getSpinOffStartup()?.failureOf(sessionId) ?? null,
-    status: liveChatStatus,
+    status: (sessionId) => {
+      const projector = peekProjector(sessionId);
+      if (!projector) return null;
+      const needsYou = projector.hasPendingInteractions();
+      return { status: projector.getStatus(), needsYou, waiting: waitingMessagesOf(sessionId) };
+    },
     describe: async (sessionId) => {
       const title = await chatTitleOf(sessionId);
       // The chat's agent by `session-agent`, so a chat started with only its

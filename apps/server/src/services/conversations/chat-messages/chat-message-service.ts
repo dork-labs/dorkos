@@ -64,6 +64,9 @@ import {
   type DispatchLifecycleEvent,
 } from '../../session/message-dispatcher.js';
 import { dropQueuedChatMessages } from './stops/drop-queued-chat-messages.js';
+import { getMessageQueueStore } from '../../session/message-queue-store.js';
+import { queueKeyOf } from '../../session/resolution/session-key-registry.js';
+import { cancelQueuedMessage } from '../../session/queued-message-edits.js';
 import {
   noteChatTurnSettled,
   noteChatTurnStarted,
@@ -539,9 +542,15 @@ export class ChatMessageService {
     // Other chats' queued messages go first, so the turn ending below cannot
     // release one of them. Only while a turn runs: a stop that stops nothing
     // changes nothing.
-    const running = await this.deps.isBusy(input.chat).catch(() => false);
-    const why = `${byLine} before it ran.`;
-    const dropped = running ? dropQueuedChatMessages(this.deps, input.chat, why) : 0;
+    const dropped = await dropQueuedChatMessages(
+      {
+        ...this.deps,
+        queued: (chat) => getMessageQueueStore()?.list(queueKeyOf(chat)) ?? [],
+        cancel: (chat, rowId) => cancelQueuedMessage(chat, rowId) !== undefined,
+      },
+      input.chat,
+      `${byLine} before it ran.`
+    );
 
     // The id it is known by now, where its windows and its "Stopped by" line read.
     const chatId = await this.deps.canonicalId(input.chat).catch(() => input.chat);

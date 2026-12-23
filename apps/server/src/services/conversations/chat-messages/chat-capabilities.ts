@@ -360,7 +360,7 @@ export const chatDomain: CapabilityDomain = {
         'Stop another chat’s running turn, as its Stop button does. Messages other chats queued ' +
         'there are dropped; the person’s own queued messages stay and run next. The stopped chat ' +
         'shows "Stopped by <you> · <this chat>: <reason>", and the stop is in the audit trail. ' +
-        'A chat with no turn running is left as it is. ' +
+        'With no turn running, queued messages stay; ones not handed over yet are taken back. ' +
         'Give a short `reason`. You cannot stop your own chat: end your turn instead.',
       tier: 'act',
       area: 'messages',

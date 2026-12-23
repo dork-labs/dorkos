@@ -14,6 +14,9 @@ import type { SessionStatus } from '@dorkos/shared/session-stream';
 import { agentLaunchMaxLive, agentLaunchSlotsInUse } from '../launch/launch-cap.js';
 import { listProjectorStatuses } from '../session-state-projector.js';
 
+/** Queued messages still to start, for the running-chats read (it lists such a chat). */
+export { waitingMessagesOf } from '../message-dispatcher/turn-probes.js';
+
 /**
  * "Agent chats at once" as this computer has it now (DOR-5754): the slots
  * taken and the setting's size, for the running-chats read.

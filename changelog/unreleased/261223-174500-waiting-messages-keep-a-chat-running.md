@@ -3,6 +3,7 @@ covers:
   - 'fix(chats): a chat with messages still waiting no longer reads as done'
   - 'fix(chats): stopping a chat with nothing running no longer throws away its waiting messages'
   - 'fix(chats): waiting messages keep a chat running, and an idle stop drops nothing'
+  - "fix(chats): keep a stop's withdraw of unstarted hand-overs; fit the ratchets"
 ---
 
 ### Fixed

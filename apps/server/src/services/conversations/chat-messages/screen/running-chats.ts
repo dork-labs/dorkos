@@ -39,12 +39,12 @@ import type { AuditReader } from '../../../record/audit/visibility.js';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { chatTitleOf } from '../chat-message-wiring.js';
 import { chatStateOf } from '../chat-read.js';
-import { waitingMessagesOf } from './chat-live-status.js';
 import { getSessionStartedByStore } from '../../chat-origin/session-started-by-store.js';
 import { listProjectorStatuses, peekProjector } from '../../../session/session-state-projector.js';
 import {
   agentChatsCapacity,
   backgroundWorkOf,
+  waitingMessagesOf,
   type LiveProjector,
 } from '../../../session/running-chats/background-work.js';
 import { chatReadSources } from '../../../core/turn-power/chat-outside-words.js';

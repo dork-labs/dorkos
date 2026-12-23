@@ -19,7 +19,7 @@ import type { ChatCaller } from './chat-message-service.js';
 import { ChatMessageError } from './chat-message-service.js';
 import type { ChatMessageStore } from './chat-message-store.js';
 import { yourMessagesTo, type YourMessage } from './chat-queue-standing.js';
-import type { LiveChatStatus } from './screen/chat-live-status.js';
+import type { SessionStatus } from '@dorkos/shared/session-stream';
 
 /** The default number of messages a read returns. */
 export const CHAT_READ_DEFAULT_LAST = 10;
@@ -101,6 +101,20 @@ export interface ChatReadResult {
    * sent none.
    */
   yourMessages?: YourMessage[];
+}
+
+/** What a reader is told about a chat with a live projector. */
+export interface LiveChatStatus {
+  /** The projector's status. */
+  status: SessionStatus;
+  /** Whether a prompt there waits on someone. */
+  needsYou: boolean;
+  /**
+   * Queued messages that have not started a turn yet. A chat whose turn ended
+   * with some still waiting is not done: they can wait hours on its background
+   * work, and a reader told "done" all that time may stop it.
+   */
+  waiting?: number;
 }
 
 /** What `chat_read` needs. */
