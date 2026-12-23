@@ -383,7 +383,7 @@ When an agent starts working on your message, Slack shows it: your message gets 
 
 ### Webhook adapter
 
-The webhook adapter sends Relay messages out as HTTP requests, each signed with HMAC-SHA256 (a signature that proves the request came from your DorkOS and wasn't changed on the way). Messages sent to the webhook's own address go to the URL you set.
+A webhook connection sends Relay messages out as HTTP requests, each signed with HMAC-SHA256 (a signature that proves the request came from your DorkOS and wasn't changed on the way). Messages sent to the webhook's own address go to the URL you set.
 
 ```json
 {
