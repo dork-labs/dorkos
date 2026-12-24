@@ -303,8 +303,9 @@ export function watchPlacedAgentChanges(mesh: Pick<MeshCore, 'onAgentsChanged'> 
  *
  * @param recordId - The computer's record, by the join rule; `null` when none.
  * @param computerId - The computer's channel id.
+ * @internal Exported for testing.
  */
-function reconcileRemoteRuns(recordId: string | null, computerId: string): void {
+export function reconcileRemoteRuns(recordId: string | null, computerId: string): void {
   const record = getRunRecord();
   const report = homeComputers.reports.latest(computerId);
   if (!record || !report || recordId === null) return;

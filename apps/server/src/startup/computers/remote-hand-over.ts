@@ -17,9 +17,11 @@ import type { Db } from '@dorkos/db';
 import type { RuntimeCapabilities, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { READ_ONLY_LEVEL, levelOfMode } from '@dorkos/shared/permission-semantics';
 import { parseDorkReference } from '@dorkos/shared/dork-ref';
+import type { AgentFactsPort } from '@dorkos/shared/agent-facts';
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 import type { Task, TaskRun } from '@dorkos/shared/types';
 import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
+import type { TurnPromptBlocks } from '@dorkos/shared/wire/turns';
 import type { ServerRole } from '../../lib/server-role.js';
 import { serverRolePolicy } from '../compose/role-policy.js';
 import { computerConnection, homeComputers } from '../../services/core/hub-relay/index.js';
@@ -27,7 +29,11 @@ import {
   ComputerFaces,
   installComputerFaces,
 } from '../../services/core/hub-relay/remote-face/computer-faces.js';
-import { buildPromptBlocks } from '../../services/core/hub-relay/remote-face/prompt-blocks.js';
+import {
+  buildPromptBlocks,
+  type PromptBlockFacts,
+  type PromptBlocksFor,
+} from '../../services/core/hub-relay/remote-face/prompt-blocks.js';
 import {
   HomeRules,
   type RulesChannel,
@@ -209,6 +215,32 @@ export function remoteRunInputsOf(request: TurnStartRequest, computerId: string)
   };
 }
 
+/**
+ * A remote start's prompt blocks, built when it is sent: the agent's home and
+ * manifest as the home's facts port reads them now, so a manifest that turns
+ * memory off (`conventions.memory: false`) sends none, as a Mac's turn renders
+ * none; an agent the port cannot read sends no memory either.
+ *
+ * @param facts - The home's agent facts port.
+ * @param turn - The start, the computer it goes to, the placement read and its task.
+ * @internal Exported for testing.
+ */
+export async function remoteStartBlocks(
+  facts: Pick<AgentFactsPort, 'get'> & PromptBlockFacts,
+  turn: Omit<PromptBlocksFor, 'agentHome' | 'manifest' | 'task'> & {
+    readonly task?: PromptBlocksFor['task'];
+  }
+): Promise<TurnPromptBlocks> {
+  const agentId = turn.request.agentId;
+  const agent = agentId === undefined ? null : await facts.get(agentId).catch(() => null);
+  const { task, ...rest } = turn;
+  return buildPromptBlocks(facts, {
+    ...rest,
+    ...(agent ? { agentHome: agent.home, manifest: agent.manifest } : {}),
+    ...(task ? { task } : {}),
+  });
+}
+
 /** The computer's live connection while it is present, or `null`. */
 function liveChannel(computerId: string): RulesChannel | null {
   return homeComputers.present(computerId) ? computerConnection(computerId) : null;
@@ -330,12 +362,11 @@ function remoteHandOver(
         // Built when the start is sent: the agent's level read then, before its copy is signed.
         blocks: async () => {
           await rules.kept.readLevel(run.id);
-          const agent = await facts.get(agentId).catch(() => null);
-          return buildPromptBlocks(facts, {
+          const placement = (id: string) => placementOf(id)?.computerId ?? null;
+          return remoteStartBlocks(facts, {
             request: sent,
             computerId,
-            placement: (id) => placementOf(id)?.computerId ?? null,
-            ...(agent ? { agentHome: agent.home, manifest: agent.manifest } : {}),
+            placement,
             ...(task ? { task } : {}),
           });
         },

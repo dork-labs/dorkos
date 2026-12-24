@@ -316,7 +316,8 @@ export type WireTurnAnswer = z.infer<typeof WireTurnAnswerSchema>;
 export const TurnAnswerRequestSchema = z.strictObject({
   op: z.literal('turn.answer'),
   runId: RunIdSchema,
-  askId: z.string().min(1).max(256),
+  /** The ask's id, as the computer's status lists it under the run. */
+  askId: RelayRequestIdSchema,
   inputDigest: z.string().regex(/^[0-9a-f]{64}$/),
   response: WireTurnAnswerSchema,
 });
