@@ -24,7 +24,8 @@ import { isChatClientId } from '@dorkos/shared/chat-client-id';
 import type { QueuedMessage } from '@dorkos/shared/schemas';
 import { getMessageQueueStore, toQueuedMessage } from './message-queue-store.js';
 import type { MoveTarget } from './message-queue-store.js';
-import { queueKeyOf, remoteQueueFor } from './resolution/session-key-registry.js';
+import { queueKeyOf } from './resolution/session-key-registry.js';
+import { remoteQueueFor } from './remote-queue/remote-queue-seat.js';
 import {
   cancelPendingDispatch,
   emitQueueUpdate,

@@ -3,7 +3,7 @@
  * `space-computer-contract` §6.4; step W15): `remote_chat_queue`. The home
  * keeps the queue; the computer is sent one run at a time and queues
  * nothing. Served through the same queue API and `queue_update` stream as a
- * Mac's `session_message_queue` (`session/resolution/session-key-registry.ts`), so a person
+ * Mac's `session_message_queue` (`session/remote-queue/remote-queue-seat.ts`), so a person
  * sees, edits, moves and removes these rows as on a Mac.
  *
  * A row is `queued` while it waits, `in_turn` once its run has `started`

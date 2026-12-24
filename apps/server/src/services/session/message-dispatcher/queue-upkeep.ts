@@ -5,6 +5,7 @@
  *
  * @module services/session/message-dispatcher/queue-upkeep
  */
+import { remoteQueueFor } from '../remote-queue/remote-queue-seat.js';
 import { isExtensionClientId } from '@dorkos/shared/extension-id';
 import type { QueuedMessage } from '@dorkos/shared/schemas';
 import {
@@ -17,7 +18,6 @@ import {
   primaryOf,
   projectorFor,
   queueKeyOf,
-  remoteQueueFor,
 } from '../resolution/session-key-registry.js';
 import { getStagedContextStore } from '../staged-context-store.js';
 import { deleteTurnContextForSessions } from '../turn-context/record-turn-context.js';
