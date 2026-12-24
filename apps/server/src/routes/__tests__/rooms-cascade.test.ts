@@ -84,7 +84,7 @@ vi.mock('../../services/core/config-manager.js', () => ({
   },
 }));
 
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withRoomDoors } from '../../http/__tests__/composed-listener.js';
 import {
   createRoomSubsystem,
   getRoomService,
@@ -98,7 +98,7 @@ import {
 } from '../../services/core/agent-identity/agent-identity-service.js';
 
 const admission = new MainRequestAdmission();
-const testServer = listeningServer(composedListener(admission));
+const testServer = listeningServer(composedListener(admission, withRoomDoors()));
 
 const ANA_PATH = '/agents/ana';
 

@@ -69,7 +69,7 @@ vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: vi.fn().mockReturnValue(null), set: vi.fn() },
 }));
 
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import * as composed from '../../http/__tests__/composed-listener.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import roomsRouter from '../rooms.js';
 import {
@@ -104,7 +104,7 @@ import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 const execFileAsync = promisify(execFile);
 
 const admission = new MainRequestAdmission();
-const testServer = listeningServer(composedListener(admission));
+const testServer = listeningServer(composed.composedListener(admission, composed.withRoomDoors()));
 
 /**
  * The rooms routes behind a stand-in for the session gate: it sets `user`
@@ -113,15 +113,12 @@ const testServer = listeningServer(composedListener(admission));
  */
 let signedInUserId = '';
 const signedInServer = listeningServer(
-  honoGroupListener(
-    { path: '/api/rooms', routes: roomsRouter },
-    {
-      before: async (c, next) => {
-        c.set('user', { userId: signedInUserId, credential: 'cookie' });
-        await next();
-      },
-    }
-  )
+  honoGroupListener([composed.roomDoorGroup(), { path: '/api/rooms', routes: roomsRouter }], {
+    before: async (c, next) => {
+      c.set('user', { userId: signedInUserId, credential: 'cookie' });
+      await next();
+    },
+  })
 );
 
 const ANA_PATH = '/agents/ana';

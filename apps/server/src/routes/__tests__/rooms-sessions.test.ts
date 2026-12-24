@@ -65,7 +65,7 @@ vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: vi.fn().mockReturnValue(null), set: vi.fn() },
 }));
 
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withRoomDoors } from '../../http/__tests__/composed-listener.js';
 import { createRoomSubsystem, getRoomService, setRoomService } from '../../services/rooms/index.js';
 import { setReadCursorService } from '../../services/core/read-cursor-service.js';
 import {
@@ -75,7 +75,7 @@ import {
 import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 
 const admission = new MainRequestAdmission();
-const server = listeningServer(composedListener(admission));
+const server = listeningServer(composedListener(admission, withRoomDoors()));
 
 const ANA_PATH = '/agents/ana';
 const BO_PATH = '/agents/bo';

@@ -24,6 +24,10 @@ import { readStateDoorDomain } from '../../services/identity/doors/read-state-ca
 import { repoStatusCapability } from '../../services/rooms/repo/repo-status-capability.js';
 import { roomControlCapabilities } from '../../services/rooms/manage/room-control-capabilities.js';
 import { getRoomMergeService, getRoomService } from '../../services/rooms/index.js';
+import { createCapabilityHttpRoutes } from '../../routes/capability-http.js';
+import type { MountedGroup } from './hono-group-listener.js';
+import { roomReadDoorsDomain } from '../../services/rooms/doors/index.js';
+import { roomDomainDeps } from '../../services/communities/index.js';
 import { readStateDoorDeps } from '../../routes/read-cursors.js';
 import { canvasDocReadDomain } from '../../services/canvas/doc-channel/doors/doc-read-capabilities.js';
 import { setCallerOwnerReader } from '../../routes/capability-caller.js';
@@ -71,7 +75,8 @@ export function withTurnControls(deps: HonoApiDeps = {}): HonoApiDeps {
 /**
  * Route-group deps with a registry holding the room doors the capability mount
  * serves (DOR-4978): `rooms.repo_status` on `GET /api/rooms/{id}/repo/status`, and
- * a person's room controls (removing a member, the stops, promoting a hold), over
+ * a person's room controls (removing a member, the stops, promoting a hold) and a
+ * room's JSON reads (the list, one room, its entries, files and canvas), over
  * the rooms and merge services the server's singletons hold when it is called,
  * so a test may set them afresh before each case.
  *
@@ -88,15 +93,43 @@ export function withRoomDoors(deps: HonoApiDeps = {}, readState = false): HonoAp
       return getRoomMergeService();
     },
   };
+  // The room list, over whichever room service the test set, with no other community.
+  const roomListDeps = {
+    list: (...args: Parameters<ReturnType<typeof roomDomainDeps>['roomListDeps']['list']>) =>
+      roomDomainDeps(getRoomService(), null, null).roomListDeps.list(...args),
+  };
   return {
     ...deps,
     capabilities: composeRegistry(
       [
         { name: 'rooms', capabilities: [repoStatusCapability, ...roomControlCapabilities] },
+        roomReadDoorsDomain,
         ...(readState ? [readStateDoorDomain] : []),
       ],
-      { logger: noopLogger, roomDeps: roomDeps as never, ...(readState && { readStateDoorDeps }) }
+      {
+        logger: noopLogger,
+        roomDeps: roomDeps as never,
+        roomListDeps,
+        ...(readState && { readStateDoorDeps }),
+      }
     ),
+  };
+}
+
+/**
+ * The room doors of {@link withRoomDoors} as one route group, for a test that mounts the rooms
+ * router on its own (`honoGroupListener`) and still reads a room through its moved reads.
+ *
+ * @returns The capability mount's routes for the room doors, at the root.
+ */
+export function roomDoorGroup(): MountedGroup {
+  const registry = withRoomDoors().capabilities!;
+  return {
+    path: '/',
+    routes: createCapabilityHttpRoutes({
+      registry: () => registry,
+      capabilities: roomReadDoorsDomain.capabilities,
+    }),
   };
 }
 

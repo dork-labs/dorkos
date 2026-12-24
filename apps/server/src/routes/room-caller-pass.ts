@@ -11,6 +11,7 @@
  *
  * @module routes/room-caller-pass
  */
+import type { z } from 'zod';
 import type { HttpSurface } from '@dorkos/shared/capabilities';
 import type { RequestFacts } from '../http/request-facts.js';
 import type { RoomViewer } from '../services/core/member-checks/member-gate.js';
@@ -21,10 +22,14 @@ import {
 import { callerAccessOf } from './caller-access.js';
 import { resolveCallerViewer } from './room-caller.js';
 
-/** The resolver's answer for one call: the pass and its viewer, or what it threw. */
+/**
+ * The resolver's answer for one call: the pass and its viewer, or what it threw, or, for
+ * `roomCaller: 'after-input'`, the input's own failure, found before the caller was asked.
+ */
 export type RoomCallerAnswer =
   | { readonly pass: RoomCallerPass; readonly viewer: () => RoomViewer }
-  | { readonly refusal: unknown };
+  | { readonly refusal: unknown }
+  | { readonly invalid: z.ZodError };
 
 /**
  * Resolve the room routes' caller for a capability that declares
@@ -32,16 +37,24 @@ export type RoomCallerAnswer =
  *
  * Run once per call, before the handler, as a hand room route resolves its
  * caller before it touches the room. The access is the declared method's, so
- * `/invoke` (always a POST) reads where the REST path reads.
+ * `/invoke` (always a POST) reads where the REST path reads. With
+ * `'after-input'` the input is checked first, as a hand room route that parsed
+ * its query before it asked who was calling did.
  *
  * @param http - The capability's HTTP surface, if any.
  * @param facts - The request's facts: the confirming request's when a held call commits.
+ * @param input - The call's input and the capability's schema, for `'after-input'`.
  */
 export function roomCallerFor(
   http: HttpSurface | undefined,
-  facts: RequestFacts
+  facts: RequestFacts,
+  input?: { readonly value: unknown; readonly schema: z.ZodType }
 ): RoomCallerAnswer | undefined {
-  if (http?.roomCaller !== true) return undefined;
+  if (http?.roomCaller === undefined) return undefined;
+  if (http.roomCaller === 'after-input' && input) {
+    const checked = input.schema.safeParse(input.value);
+    if (!checked.success) return { invalid: checked.error };
+  }
   try {
     const { author, viewer } = resolveCallerViewer(
       facts,

@@ -36,7 +36,7 @@ export function assertRoomCaller(
   capability: Pick<CapabilityDefinition, 'id' | 'surfaces' | 'roomAuthorAccess'>
 ): void {
   const { id, surfaces } = capability;
-  if (surfaces.http?.roomCaller !== true) return;
+  if (surfaces.http?.roomCaller === undefined) return;
   if (surfaces.mcp !== undefined && !ROOM_CALLER_MCP_IDS.has(id)) {
     throw new Error(
       `Capability registry: "${id}" takes the room routes' caller, which an MCP call has none of.`

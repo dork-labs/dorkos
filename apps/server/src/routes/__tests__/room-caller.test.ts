@@ -36,6 +36,7 @@ import { readStateDoorDeps } from '../read-cursors.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { readStateDoorDomain } from '../../services/identity/doors/read-state-capability.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { roomDoorGroup } from '../../http/__tests__/composed-listener.js';
 import { getAuth, initAuth } from '../../services/core/auth/index.js';
 import { mountBetterAuth } from '../../http/better-auth.js';
 import { createRoomSubsystem, setRoomService } from '../../services/rooms/index.js';
@@ -54,6 +55,8 @@ const fixtureServer = fixtureTarget.server;
 function buildApp(): RequestListener {
   return honoGroupListener(
     [
+      // The room reads are capabilities on the mount (DOR-4978).
+      roomDoorGroup(),
       { path: '/api/rooms', routes: roomRoutes },
       // Mounted because a read cursor is not a room route: `/api/read-cursors`
       // is the one path onto read state, and this test's whole subject is that

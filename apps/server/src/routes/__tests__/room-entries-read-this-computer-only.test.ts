@@ -28,6 +28,7 @@ import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { createRoomSubsystem, getRoomService, setRoomService } from '../../services/rooms/index.js';
 import { env } from '../../env.js';
 import roomsRouter from '../rooms.js';
+import { roomDoorGroup } from '../../http/__tests__/composed-listener.js';
 import '../../__tests__/wire-member-directory.js';
 import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 
@@ -57,6 +58,8 @@ beforeAll(async () => {
     admission: new MainRequestAdmission(),
     beforeBodyParsing: (early) => mountBetterAuth(early, { auth: getAuth()!, maxAttempts: 1000 }),
   });
+  // The room reads are capabilities on the mount (DOR-4978), mounted where boot mounts them.
+  app.route('/', roomDoorGroup().routes);
   app.route('/api/rooms', roomsRouter);
   const chain = frontDoorListener(app);
   const listener: RequestListener = (req, res) => {

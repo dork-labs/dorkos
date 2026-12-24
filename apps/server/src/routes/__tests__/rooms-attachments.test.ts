@@ -21,6 +21,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { RequestListener } from 'node:http';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { roomDoorGroup } from '../../http/__tests__/composed-listener.js';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { mkdtemp, rm, readdir } from 'fs/promises';
@@ -139,7 +140,7 @@ describe('/api/rooms/:id/attachments', () => {
     );
     roomId = room.id;
 
-    app = honoGroupListener({ path: '/api/rooms', routes: roomsRouter });
+    app = honoGroupListener([roomDoorGroup(), { path: '/api/rooms', routes: roomsRouter }]);
 
     fixtureTarget.mount(app);
   });
