@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { READ_ONLY_LEVEL, levelOfMode } from '@dorkos/shared/permission-semantics';
 import { RulesRequestFrameSchema, readRulesCopy, type RulesCopy } from '@dorkos/shared/wire/rules';
+import { SESSIONS } from '../../../../../config/constants.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../../runtimes/claude-code/runtime-constants.js';
 import { buildTurnRules } from '../../../turn-power/turn-rules/builder.js';
 import { HomeRules, type RulesChannel } from '../home-rules.js';
@@ -38,8 +39,11 @@ let puts: RulesCopy[];
 let channel: RulesChannel;
 let home: HomeRules;
 let kept: RemoteRunRules;
+/** The home's steady clock. */
+let now: number;
 
 beforeEach(() => {
+  now = 0;
   levels = new Map([
     [AGENT, FULL],
     [OTHER, FULL],
@@ -80,7 +84,7 @@ beforeEach(() => {
       },
       sign: (data) => sign(null, data, homeKey.privateKey),
     },
-    () => 0
+    () => now
   );
 });
 
@@ -173,6 +177,39 @@ describe('G9: two live turns of one agent, then a lowered level', () => {
     if (!renewed.ok) throw new Error(renewed.reason);
     expect(renewed.copy.rules.level).toEqual(FULL);
     expect(renewed.copy.version).toBeGreaterThan(putsFor(1)[0]!.version);
+  });
+});
+
+describe('G9 on a background copy', () => {
+  const CEILING = SESSIONS.BACKGROUND_WORK_PARK_CEILING_MS;
+
+  it('re-puts it with the time left, never past the deadline, and not at all once it passed', async () => {
+    await startRun(1);
+    const turn = home.views.live(runId(1))!.run;
+    await home.endTurn(channel, turn, { backgroundWorkIds: ['task-1'], endedAt: 0 });
+    expect(putsFor(1).at(-1)).toMatchObject({ phase: 'background', deadlineMs: CEILING });
+
+    // A status every 4 minutes kept it renewed until two minutes before the deadline.
+    for (now = 240_000; now < CEILING - 120_000; now += 240_000) home.renewalsFor(COMPUTER);
+    now = CEILING - 120_000;
+    expect(home.renewalsFor(COMPUTER)).toHaveLength(1);
+    now = CEILING - 60_000;
+    levels.set(AGENT, ASK);
+    expect(await kept.agentChanged(AGENT)).toEqual([runId(1)]);
+    expect(putsFor(1).at(-1)).toMatchObject({
+      phase: 'background',
+      deadlineMs: 60_000,
+      lifeMs: 60_000,
+      rules: { level: ASK },
+    });
+
+    // Past the deadline a lowered level is not re-signed: the copy ends with its life.
+    now = CEILING + 1;
+    const sent = puts.length;
+    levels.set(AGENT, READ_ONLY_LEVEL);
+    expect(await kept.agentChanged(AGENT)).toEqual([]);
+    expect(puts).toHaveLength(sent);
+    expect(home.views.live(runId(1))).toBeNull();
   });
 });
 

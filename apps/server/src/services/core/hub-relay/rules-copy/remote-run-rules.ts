@@ -152,6 +152,7 @@ export class RemoteRunRules {
       if (JSON.stringify(this.rulesOf(view.run)) === JSON.stringify(before)) continue;
       const channel = this.deps.channel(view.run.computerId);
       if (channel === null) continue;
+      // A background copy is re-signed as a renewal is: never past its deadline, none once it passed.
       const put = await this.deps.rules().putRules(channel, view.run);
       if (put.ok) pushed.push(runId);
     }

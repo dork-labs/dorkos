@@ -27,6 +27,9 @@
  *   no {@link HomeRules.endTurn} made is refused (`no_turn_end`) and nothing
  *   is sent; a background view the home holds no turn end for is never
  *   renewed, and is forgotten. W16 owns calling `endTurn` for a remote run.
+ *   Every background put, a change's re-put included, is signed as a renewal
+ *   is: the time left now, for no longer than that, and refused
+ *   (`deadline_passed`) once the deadline has passed.
  * - **Unacknowledged** ({@link HomeRules.onUnacknowledged}): a put refused,
  *   timed out or answered wrongly is told to each listener. W16 wires the
  *   5-second `turn.stop` to it.
@@ -80,8 +83,11 @@ export interface TurnEndWork {
   readonly endedAt?: number;
 }
 
-/** Why a put was refused before it was sent: the signer's reasons, or a background copy no turn end made. */
-export type RulesPutRefusal = RulesSignRefusal | 'no_turn_end';
+/**
+ * Why a put was refused before it was sent: the signer's reasons, a background
+ * copy no turn end made, or a background copy whose deadline has passed.
+ */
+export type RulesPutRefusal = RulesSignRefusal | 'no_turn_end' | 'deadline_passed';
 
 /** What a put or a drop came to. */
 export type RulesSendResult =
@@ -115,7 +121,7 @@ export class HomeRules {
    *
    * @param channel - The computer's live connection.
    * @param run - What the copy is for.
-   * @param lifeMs - The copy's life; 5 minutes by default.
+   * @param lifeMs - The copy's life; 5 minutes by default, and a background copy's never past its deadline.
    */
   async putRules(
     channel: RulesChannel,
@@ -126,7 +132,10 @@ export class HomeRules {
     if (run.phase === 'background' && !this.turnEnds.has(run.runId)) {
       return { ok: false, reason: 'no_turn_end' };
     }
-    const signed = signRulesCopy(run, this.ports, lifeMs);
+    // Any background put (a G9 re-put too) carries the time left now and lives no longer than it.
+    const sent = run.phase === 'background' ? this.renewalOf(run) : { run, lifeMs };
+    if (sent === null) return { ok: false, reason: 'deadline_passed' };
+    const signed = signRulesCopy(sent.run, this.ports, Math.min(lifeMs, sent.lifeMs));
     if (!signed.ok) return signed;
     const { copy } = signed.value;
     const request: RulesPut = { op: 'rules.put', ...signed.value.signed };
@@ -233,7 +242,7 @@ export class HomeRules {
   }
 
   /**
-   * What a renewal signs: a turn copy as it was; a background copy with the
+   * What a renewal or a put signs: a turn copy as it was; a background copy with the
    * time left now, for no longer than that, or nothing once the deadline has
    * passed or when no turn end signed it (its view is forgotten, so its copy
    * ends with its life).
