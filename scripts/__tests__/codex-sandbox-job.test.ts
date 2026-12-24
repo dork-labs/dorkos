@@ -18,6 +18,19 @@ const probes = ['app-server', 'exec'].map((kind) => ({
   title: `protects fake secrets through ${kind} despite a loaded legacy Full setting`,
   status: 'passed',
 }));
+/** The rows of `full-start-hidden-paths.binary.test.ts`, as vitest titles them. */
+const heldRows = [
+  ...[
+    'the home .claude',
+    'the Claude account',
+    'the data folder',
+    'the home .dork',
+    'the Codex home',
+  ].map((place) => `Full starts, and every folder above '${place}' stays in place`),
+  'Full keeps a hidden file, a path not there yet, a glob match and a read-only file in place',
+  'Full keeps a hidden folder hidden from mount changes, in a new namespace too',
+  'below Full, every folder above a glob match in the working folder stays in place',
+].map((title) => ({ title, status: 'passed' }));
 const binaryRoot = 'apps/server/src/services/runtimes/codex';
 const files = readdirSync(path.resolve(import.meta.dirname, '../..', binaryRoot), {
   recursive: true,
@@ -27,7 +40,7 @@ const files = readdirSync(path.resolve(import.meta.dirname, '../..', binaryRoot)
   .filter((file) => file.endsWith('.binary.test.ts'))
   .sort();
 
-function receiptPasses(tests: typeof probes, omitFile?: string): boolean {
+function receiptPasses(tests: typeof probes, omitFile?: string, rows = heldRows): boolean {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'codex-proof-receipt-'));
   try {
     writeFileSync(
@@ -39,7 +52,9 @@ function receiptPasses(tests: typeof probes, omitFile?: string): boolean {
             name: '/repo/' + binaryRoot + '/' + file,
             assertionResults: file.endsWith('/app-server.binary.test.ts')
               ? tests
-              : [{ title: 'native suite control', status: 'passed' }],
+              : file.endsWith('/full-start-hidden-paths.binary.test.ts')
+                ? rows
+                : [{ title: 'native suite control', status: 'passed' }],
           })),
       })
     );
@@ -72,6 +87,9 @@ describe('the hosted Codex proof receipt', () => {
   it('refuses empty collection and a missing legacy-setting probe', () => {
     expect(receiptPasses([])).toBe(false);
     expect(receiptPasses([probes[0]!])).toBe(false);
+  });
+  it('refuses when a protected row is missing by name', () => {
+    expect(receiptPasses(probes, undefined, heldRows.slice(1))).toBe(false);
   });
   it('refuses an absent credits suite even when both protected probes pass', () => {
     expect(receiptPasses(probes, '__tests__/credits-provider.binary.test.ts')).toBe(false);

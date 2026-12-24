@@ -45,7 +45,10 @@ import type { ServerRefs } from '../server-refs.js';
 import { spendTapRefusal } from '../../services/connectors/spending/spend-gate.js';
 import { searchAnswerer } from '../../services/search/index.js';
 import { sessionLocationStore } from '../../services/core/runtime-seam/session-location-store.js';
-import { describeApprovalCapability } from '../describe-approval-capability.js';
+import {
+  describeApprovalCapability,
+  wireSettableActionLookup,
+} from '../describe-approval-capability.js';
 import {
   setSpendCardLookup,
   spendCardLookupFrom,
@@ -209,6 +212,8 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
   };
   // Only a yes on a paid-run card lets a paid run spend (DOR-4204 PR 2, Security Must 2).
   setSpendCardLookup(spendCardLookupFrom(approvalService));
+  // A card offers Always allow only for an action the Always allow write accepts.
+  wireSettableActionLookup(() => refs.capabilityRegistry);
 
   // Activity feed — always available, not behind a feature flag.
   deps.activity = activityService;

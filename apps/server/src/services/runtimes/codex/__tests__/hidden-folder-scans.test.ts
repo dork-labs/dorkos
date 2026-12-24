@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { codexVendoredRg } from '../policy/deep-glob-rg.js';
 import { codexScanRoot, keepScansOutOfHiddenFolders } from '../policy/hidden-folder-scans.js';
 import { codexPermissionProfile, codexProtectedConfig } from '../policy/protected-profile.js';
 import { completeHostFixture } from '../app-server/__tests__/fixtures/complete-protected-home.js';
@@ -147,6 +148,8 @@ describe('keepScansOutOfHiddenFolders', () => {
 describe('the rendered Linux profile', () => {
   /** Render the Linux profile for a made-up home, account and project. */
   async function renderLinux(permissionMode: string, account: string) {
+    // Find this host's `rg` first: the Linux one is looked for once Linux is faked.
+    codexVendoredRg();
     const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
     Object.defineProperty(process, 'platform', { value: 'linux' });
     try {

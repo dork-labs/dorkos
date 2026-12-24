@@ -25,6 +25,7 @@ import { CodexWritableMissingTargetsError } from '../policy/writable-missing-tar
 import { CodexHiddenPathsUnheldError } from '../policy/full-start-hidden-paths.js';
 import { ProtectedPathNotDirectoryError } from '../policy/collapse-protected-paths.js';
 import { CodexGitMetadataPolicyError } from '../policy/git-metadata.js';
+import type { CodexTurnRequest } from './codex-transport.js';
 
 /** The machine refused Linux isolation; retrying the reply cannot repair it. */
 const SANDBOX_UNAVAILABLE_COPY =
@@ -89,20 +90,68 @@ const CODEX_FULL_START_REFUSED_ACTION = 'codex.full_start.refused';
 /** A refused Full start's audit row: the computer's own `tool_use` record. */
 const auditFullStart = auditProducer('codex-full-start', (line, data) => logger.warn(line, data));
 
+/** What a failed start reads from its turn. */
+type FailedTurn = Pick<CodexTurnRequest, 'sessionId' | 'settings' | 'tools'>;
+
+/**
+ * Codex's own start errors for a protected path it can't hold: a link on the
+ * way to one, or a Linux helper it could not build from the profile.
+ */
+const UNHELD_START_ERROR = /\bcrosses writable symlink\s+\S|error building bubblewrap command/i;
+/** A folder that went away during the start: the next start renders without it. */
+const GONE_DURING_START = /No such file or directory/i;
+
+/**
+ * At Full, Codex's own error for a protected path it can't hold, as the same
+ * refusal DorkOS's start check gives; any other error as it is.
+ *
+ * @param err - Why the start failed.
+ * @param turn - The turn, when known.
+ */
+function asHiddenPathsRefusal(err: unknown, turn?: FailedTurn): unknown {
+  if (turn?.settings.permissionMode !== 'bypassPermissions' || !isCodexRpcError(err, 'other'))
+    return err;
+  if (!UNHELD_START_ERROR.test(err.message) || GONE_DURING_START.test(err.message)) return err;
+  return new CodexHiddenPathsUnheldError([err.message.replace(/^Codex rejected \S+: /, '')]);
+}
+
+/**
+ * A refused start's error, written once to the audit log naming the chat, its
+ * agent and the level it was refused at.
+ */
+function hiddenPathsRefused(
+  sessionId: string,
+  err: CodexHiddenPathsUnheldError,
+  agentId?: string
+): { message: string; code: string; details: string } {
+  const code = err.atFull ? 'codex_full_hidden_paths_unheld' : 'codex_hidden_paths_unheld';
+  auditFullStart({
+    action: CODEX_FULL_START_REFUSED_ACTION,
+    operation: 'execute',
+    target: { type: 'session', id: sessionId, ...(agentId ? { containerId: agentId } : {}) },
+    outcome: 'refused',
+    error: code,
+    summary: err.atFull ? 'Codex Full start refused on Linux' : 'Codex start refused on Linux',
+  });
+  return { message: err.message, code, details: err.paths.join('\n') };
+}
+
 /**
  * The events a turn that could not be opened ends with: a credits refusal,
  * the crash-loop notice, or a plain could-not-start error, then `done`. A
- * refused Full start also writes one audit row naming the chat and its agent.
+ * start refused for protected paths also writes one audit row naming the chat
+ * and its agent.
  *
  * @param sessionId - The session.
- * @param err - Why the turn could not open.
- * @param agentId - The chat's agent, when it has one.
+ * @param failure - Why the turn could not open.
+ * @param turn - The turn, when known: its level and its agent.
  */
 export function* failedSetup(
   sessionId: string,
-  err: unknown,
-  agentId?: string
+  failure: unknown,
+  turn?: FailedTurn
 ): Generator<StreamEvent> {
+  const err = asHiddenPathsRefusal(failure, turn);
   const refusal = creditsRefusalEvent(err);
   if (refusal) {
     yield refusal;
@@ -130,22 +179,8 @@ export function* failedSetup(
       },
     };
   } else if (err instanceof CodexHiddenPathsUnheldError) {
-    auditFullStart({
-      action: CODEX_FULL_START_REFUSED_ACTION,
-      operation: 'execute',
-      target: { type: 'session', id: sessionId, ...(agentId ? { containerId: agentId } : {}) },
-      outcome: 'refused',
-      error: 'codex_full_hidden_paths_unheld',
-      summary: 'Codex Full start refused on Linux',
-    });
-    yield {
-      type: 'error',
-      data: {
-        message: err.message,
-        code: 'codex_full_hidden_paths_unheld',
-        details: err.folders.join('\n'),
-      },
-    };
+    const agentId = turn?.tools.referenceEnv?.DORKOS_AGENT_ID;
+    yield { type: 'error', data: hiddenPathsRefused(sessionId, err, agentId) };
   } else if (err instanceof ProtectedPathNotDirectoryError) {
     yield {
       type: 'error',
@@ -201,9 +236,19 @@ export function failedCompaction(mapper: AppServerTurnMapper, err: unknown): Str
  * The events that close a turn Codex refused to start.
  *
  * @param mapper - The turn's mapper.
- * @param err - Why `turn/start` failed.
+ * @param failure - Why `turn/start` failed.
+ * @param turn - The turn, when known: its level and its agent.
  */
-export function failedStart(mapper: AppServerTurnMapper, err: unknown): StreamEvent[] {
+export function failedStart(
+  mapper: AppServerTurnMapper,
+  failure: unknown,
+  turn?: FailedTurn
+): StreamEvent[] {
+  const err = asHiddenPathsRefusal(failure, turn);
+  if (err instanceof CodexHiddenPathsUnheldError && turn !== undefined) {
+    const agentId = turn.tools.referenceEnv?.DORKOS_AGENT_ID;
+    return mapper.closeQuietly(hiddenPathsRefused(turn.sessionId, err, agentId));
+  }
   if (err instanceof CodexProcessExitedError) return mapper.closeOnCrash(err.detail);
   if (err instanceof Error) {
     const copy = codexErrorCopy(err.message, { code: 'codex_model_unavailable' });

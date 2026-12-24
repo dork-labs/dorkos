@@ -494,8 +494,13 @@ describe('PUT /api/runtimes/claude-code/accounts/:id/no-auto-move', () => {
   });
 });
 
-describe('POST /api/runtimes/claude-code/project-accounts/without-credits', () => {
+// `runtimes.keep_credits_out_of_project` on the mount (DOR-4978): the same on REST and `/invoke`.
+describe.each([
+  ['rest', '/api/runtimes/claude-code/project-accounts/without-credits'],
+  ['invoke', '/api/capabilities/runtimes.keep_credits_out_of_project/invoke'],
+])('keeping credits out of a chat’s project (%s)', (_door, url) => {
   afterEach(() => vi.restoreAllMocks());
+  const keep = () => request(server).post(url);
 
   /** A session the runtime places in `folder`. */
   function sessionIn(folder: string | undefined): void {
@@ -506,26 +511,18 @@ describe('POST /api/runtimes/claude-code/project-accounts/without-credits', () =
     vi.spyOn(runtimeRegistry, 'getSessionAgentPath').mockResolvedValue(null);
   }
 
-  const onCreditsByDefault = () => {
-    state.cloud = {
-      credits: { defaults: { 'claude-code': { runsOn: 'credits', chosenBy: 'user' } } },
-    };
-  };
-
   // Purpose: the refusal card's way on for a folder with its own sign-in. A
   // project rule without credits, so the default stops picking credits there.
   it('gives the project every account it may use today, without credits, and says what runs now', async () => {
-    onCreditsByDefault();
+    state.cloud = {
+      credits: { defaults: { 'claude-code': { runsOn: 'credits', chosenBy: 'user' } } },
+    };
     sessionIn(path.join(dotted, 'src'));
     const before = await request(server)
       .get('/api/runtimes/claude-code/account-eligibility')
       .query({ project: dotted });
     expect(before.body.launch).toMatchObject({ ok: true, accountId: 'dorkos-credits' });
-
-    const res = await request(server)
-      .post('/api/runtimes/claude-code/project-accounts/without-credits')
-      .send({ sessionId: 's-1' });
-
+    const res = await keep().send({ sessionId: 's-1' });
     expect(res.status).toBe(200);
     expect(claudeCode().projectAccounts).toEqual({
       [dotted]: { allow: ['work', 'personal', 'default'] },
@@ -534,6 +531,7 @@ describe('POST /api/runtimes/claude-code/project-accounts/without-credits', () =
     expect(res.body.launch.accountId).not.toBe('dorkos-credits');
     expect(emit).toHaveBeenCalledWith(
       expect.objectContaining({
+        actorType: 'user',
         resourceId: dotted,
         summary: expect.stringContaining('no longer uses DorkOS credits'),
       })
@@ -543,39 +541,31 @@ describe('POST /api/runtimes/claude-code/project-accounts/without-credits', () =
   it('keeps a project’s own list as it is', async () => {
     sessionIn(dotted);
     claudeCode().projectAccounts = { [dotted]: { allow: ['work'] } };
-    const res = await request(server)
-      .post('/api/runtimes/claude-code/project-accounts/without-credits')
-      .send({ sessionId: 's-1' });
-    expect(res.status).toBe(200);
+    expect((await keep().send({ sessionId: 's-1' })).status).toBe(200);
     expect(claudeCode().projectAccounts).toEqual({ [dotted]: { allow: ['work'] } });
   });
 
-  it('answers 409 for a folder in no project and writes nothing', async () => {
-    sessionIn(loose);
-    const res = await request(server)
-      .post('/api/runtimes/claude-code/project-accounts/without-credits')
-      .send({ sessionId: 's-1' });
-    expect(res.status).toBe(409);
-    expect(res.body.code).toBe('conflict');
-    expect(state.sets).toBe(0);
-  });
+  it.each([
+    ['a folder in no project', true, 409, 'conflict', /^This folder isn’t in a project/],
+    ['a session with no folder', false, 404, 'session_not_found', /^DorkOS couldn’t find/],
+  ])(
+    'answers %s as the hand route did, and writes nothing',
+    async (_l, inLoose, status, code, says) => {
+      sessionIn(inLoose ? loose : undefined);
+      const res = await keep().send({ sessionId: 's-1' });
+      expect([res.status, res.body.code]).toEqual([status, code]);
+      expect(res.body.detail).toMatch(says);
+      expect(state.sets).toBe(0);
+    }
+  );
 
-  it('answers 404 for a session with no folder', async () => {
-    sessionIn(undefined);
-    const res = await request(server)
-      .post('/api/runtimes/claude-code/project-accounts/without-credits')
-      .send({ sessionId: 's-1' });
-    expect(res.status).toBe(404);
-    expect(state.sets).toBe(0);
-  });
-
-  it('refuses an agent with 403 and writes nothing', async () => {
+  it('refuses an agent with 403, and a body without a chat with 400, writing nothing', async () => {
     sessionIn(dotted);
-    const res = await request(server)
-      .post('/api/runtimes/claude-code/project-accounts/without-credits')
-      .set('x-dorkos-agent', 'agent-token-abc')
-      .send({ sessionId: 's-1' });
-    expect(res.status).toBe(403);
+    const agent = await keep().set('x-dorkos-agent', 'agent-token-abc').send({ sessionId: 's-1' });
+    expect([agent.status, agent.body.code]).toEqual([403, 'person_only']);
+    expect(agent.body.detail).toMatch(/^DorkOS changed nothing\. Which projects/);
+    const empty = await keep().send({});
+    expect([empty.status, empty.body.detail]).toEqual([400, 'Send the chat as `sessionId`.']);
     expect(state.sets).toBe(0);
   });
 });

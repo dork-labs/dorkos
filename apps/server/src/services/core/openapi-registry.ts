@@ -128,8 +128,6 @@ import {
 import { ROOM_EXPORT_CONTENT_TYPE, RoomExportLineSchema } from '@dorkos/shared/room-export-schemas';
 import { RoomMergeResultSchema as SharedRoomMergeResultSchema } from '@dorkos/shared/room-repo';
 import {
-  RoomCanvasDiffWriteRequestSchema,
-  RoomCanvasDiffWriteResultSchema,
   RoomFileChangeResponseSchema,
   RoomFileConflictResponseSchema,
   RoomFileContentQuerySchema,
@@ -3905,27 +3903,6 @@ const followPeopleOnly = problemResponse(
   'The caller is an agent, which cannot follow or be followed (`person_only`)'
 );
 
-/**
- * 403 on both review routes: reading or changing somebody ELSE's working copy is
- * a person's, on the same instrument `PUT /:id/files/content` uses.
- */
-const canvasDiffPeopleOnly = problemResponse(
-  'The caller is an agent; only people review somebody else’s working copy (`person_only`)'
-);
-
-/**
- * 404 on both: a room the caller may not see, a room that is not there, and a
- * document this canvas does not hold all answer alike.
- *
- * The last of those is why this is its own helper rather than
- * `canvasDocumentNotFound`: the review can also answer 404 because the FILE is
- * not in the working copy any more (`ROOM_FILE_NOT_FOUND`), which a client
- * drawing "this file has moved on" needs named.
- */
-const canvasDiffNotFound = problemResponse(
-  'No such room, or the caller is not a member of it (`room_not_found`) — the same answer for both — no such document on this room’s canvas (`not_found`), or the file is not in that working copy any more (`room_file_not_found`)'
-);
-
 registry.registerPath({
   method: 'put',
   path: '/api/rooms/{id}/follow',
@@ -3985,34 +3962,6 @@ registry.registerPath({
     401: roomAgentUnverified,
     403: followPeopleOnly,
     404: roomNotFound,
-  },
-});
-
-registry.registerPath({
-  method: 'put',
-  path: '/api/rooms/{id}/canvas/{documentId}/diff',
-  tags: ['Rooms'],
-  summary: 'Put a reviewed file back in the member’s working copy',
-  description:
-    'How turning a hunk down lands: the whole file, conditional on the hash the diff was computed against. A file the agent changed in between answers `ok: false` carrying what it holds now — a conflict is control flow, and the screen recomputes rather than clobbering work that carried on. **People only** (403 `person_only`), on the same instrument `PUT /:id/files/content` uses: this writes into a colleague’s checkout, and an agent doing that leaves that colleague dirty — the state their own merge then refuses. Membership is asked first, so a non-member still gets 404. Any member who is a person may send a hunk back; only the owner may merge. Archived rooms refuse it 409, like every other canvas write.',
-  request: {
-    params: RoomCanvasParams,
-    body: { content: { 'application/json': { schema: RoomCanvasDiffWriteRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'What was written, or what the file holds now',
-      content: { 'application/json': { schema: RoomCanvasDiffWriteResultSchema } },
-    },
-    400: problemResponse(
-      'The body is not a valid request, or the document is not a review of a working copy this room keeps (`invalid_request`)'
-    ),
-    401: roomAgentUnverified,
-    403: canvasDiffPeopleOnly,
-    404: canvasDiffNotFound,
-    409: problemResponse(
-      'The room is archived (`room_archived`), or it has no files of its own (`conflict`)'
-    ),
   },
 });
 

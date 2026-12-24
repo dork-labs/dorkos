@@ -113,7 +113,7 @@ export const REFUSED: readonly [NetworkRefusedSurface, string, string][] = [
   ['front-door', 'POST', '/api/connectors/agent-requests/r1/decision'],
   ['front-door', 'POST', '/api/shell/connector-writes'],
   ['file-writes', 'POST', '/api/rooms/r1/repo/merge'],
-  ['file-writes', 'PUT', '/api/rooms/r1/canvas/d1/diff'],
+  ['file-writes', 'PUT', '/api/rooms/r1/canvas/documents/d1/diff'],
   ['file-writes', 'POST', '/api/diff/revert'],
   ['api-keys', 'POST', '/api/config/mcp/reveal-token'],
   ['api-keys', 'POST', '/api/config/mcp/rotate-token'],

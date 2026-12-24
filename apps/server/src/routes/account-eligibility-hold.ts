@@ -17,15 +17,7 @@ import type { RequestFacts } from '../http/request-facts.js';
 import { logger } from '../lib/logger.js';
 import type { PersonBarCopy } from '../lib/http/person-bar.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
-
-/** What the person bar says when anything but a person tries to change a rule. */
-export const ACCOUNT_RULES_BAR: PersonBarCopy = {
-  code: 'person_only',
-  subject: 'where each Claude account may be used',
-  agent:
-    'DorkOS changed nothing. Which projects a Claude account may work in is a decision ' +
-    'only a person makes. Ask them to change it in Settings → Runtimes.',
-};
+import { ACCOUNT_RULES_BAR } from '../services/core/runtime-doors/account-rules/project-credits-capability.js';
 
 /** What the person bar says when anything but a person flips an account's automatic-move switch. */
 export const NO_AUTO_MOVE_BAR: PersonBarCopy = {
