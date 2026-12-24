@@ -22,7 +22,7 @@ function member(authorId: string, kind: 'human' | 'agent', displayName: string):
   } as RoomRosterEntry;
 }
 
-const MEMBERS = [member('author-me', 'human', 'Dorian'), member('author-kai', 'agent', 'Kai')];
+const MEMBERS = [member('author-me', 'human', 'Dalton'), member('author-kai', 'agent', 'Kai')];
 
 function renderChip(room: Parameters<typeof RoomLeadChip>[0]['room']) {
   render(

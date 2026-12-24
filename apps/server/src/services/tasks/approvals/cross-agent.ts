@@ -28,7 +28,7 @@ import {
   READ_ONLY_LEVEL,
 } from '@dorkos/shared/permission-semantics';
 import { lastTurnLevelOf, marksOf } from '../../core/turn-power/turn-levels.js';
-import { recordMarkRefused, turnReadOutsideWords } from '../../core/turn-power/outsider-turn.js';
+import { recordMarkRefused, keptGateHolds } from '../../core/turn-power/outsider-turn.js';
 import {
   ceilingCarrying,
   hasMarks,
@@ -111,7 +111,9 @@ export function turnMarksOf(caller: CrossAgentCaller): TurnMarks {
     .reduce(mergeMarks, marksOf(caller.sessionId, caller.agentPath));
   // A turn noted as having read outside words is held as one carrying the mark (DOR-4587): a hop
   // from a chat that read them.
-  const noted = turnIdsOf(caller).some((id) => turnReadOutsideWords(id, caller.agentPath));
+  // So is one the Outside text switch let a read through: other agents' schedules are a gate it
+  // never lifts (D9).
+  const noted = turnIdsOf(caller).some((id) => keptGateHolds(id, caller.agentPath));
   return noted ? mergeMarks(marks, { outsider: true }) : marks;
 }
 

@@ -190,6 +190,13 @@ describe('program-scoped notification subscription reads', () => {
       .run(pending.subscriptionId);
     const revoked = f.seed('revoked');
     f.store.revoke(owner, revoked.subscriptionId, now);
+    // A mini app's, made for the same agent, is never listed as the agent's own.
+    const routed = f.seed('routed-to-mini-app');
+    f.db.$client
+      .prepare(
+        "UPDATE connector_event_subscriptions SET routed_extension_id = 'pr-lookout' WHERE id = ?"
+      )
+      .run(routed.subscriptionId);
     const response = await f.get().expect(200);
     expect(response.body.agentId).toBe('agent-a');
     expect(response.body.subscriptions).toHaveLength(1);
@@ -204,7 +211,7 @@ describe('program-scoped notification subscription reads', () => {
       deliveryMode: 'unknown',
     });
     expect(JSON.stringify(response.body)).not.toMatch(
-      /private-account|private-trigger|providerInstanceId|payload|webhookSecret|foreign-owner|other-agent/
+      /private-account|private-trigger|providerInstanceId|payload|webhookSecret|foreign-owner|other-agent|routed-to-mini-app/
     );
     expect(f.db.select().from(connectionOperationGrants).all()).toHaveLength(0);
   });

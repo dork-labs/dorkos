@@ -696,7 +696,7 @@ export function composeRegistry(
         // an action that can raise a card and declares its subject gets a card
         // that says WHICH thing it is about.
         // An action that names its own subject is bound to it too (DOR-5626).
-        const { subject, binding: subjectBinding } = await subjectOfCall(capability, deps, parsed);
+        const named = await subjectOfCall(capability, deps, parsed, supplied);
         // A call that ended across the awaits above spends no token and runs nothing (C10-5d).
         supplied.signal?.throwIfAborted();
         const { decision, remember } = packageReviews.gate({
@@ -707,8 +707,8 @@ export function composeRegistry(
               : escalated.action,
           input: parsed,
           permission,
-          ...(subject ? { subject } : {}),
-          ...(subjectBinding !== undefined ? { subjectBinding } : {}),
+          ...(named.subject ? { subject: named.subject } : {}),
+          ...(named.binding !== undefined ? { subjectBinding: named.binding } : {}),
           ...(change !== undefined ? { change } : {}),
           ...(supplied.identity ? { identity: supplied.identity } : {}),
           ...(supplied.approvalToken ? { approvalToken: supplied.approvalToken } : {}),
@@ -765,7 +765,7 @@ export function composeRegistry(
         if (!permission || permission.state !== 'allowed' || stoodCard) {
           invocationContext.permissionAsked = true;
         }
-        if (subject) invocationContext.subject = subject;
+        if (named.subject) invocationContext.subject = named.subject;
         rememberPackageReview = remember;
         if (change !== undefined) invocationContext.approvedChange = change;
       }

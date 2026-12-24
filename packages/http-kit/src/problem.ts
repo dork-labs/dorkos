@@ -145,7 +145,12 @@ export function validationDetail(issues: ProblemIssues): string | undefined {
   const more = lines.length - 1;
   const suffix = more > 0 ? ` (and ${more} more)` : '';
   const budget = VALIDATION_DETAIL_MAX_WORDS - (more > 0 ? 3 : 0);
-  const words = lines[0]!.trim().replace(/[.]+$/, '').split(/\s+/);
+  const line = lines[0]!.trim();
+  // Trailing full stops dropped by a loop: a regex would rescan a long run of
+  // dots once per dot.
+  let end = line.length;
+  while (end > 0 && line[end - 1] === '.') end -= 1;
+  const words = line.slice(0, end).split(/\s+/);
   const first = words.length > budget ? `${words.slice(0, budget).join(' ')}…` : words.join(' ');
   return `${first}${suffix}.`;
 }

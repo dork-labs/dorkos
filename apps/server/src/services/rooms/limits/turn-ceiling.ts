@@ -1,6 +1,6 @@
 /**
  * What a room turn's triggering messages mean for it. A turn runs at its agent's set level, whoever
- * wrote what it answers (Dorian 2026-10-30, DOR-3440). One thing still bounds one: a post held to
+ * wrote what it answers (the owner 2026-10-30, DOR-3440). One thing still bounds one: a post held to
  * the runtime's default because of who was calling (a network sign-in, DOR-3037). A teammate in a
  * shared space (DOR-2955) adds a record for the space's monthly limit, which lowers nothing.
  *

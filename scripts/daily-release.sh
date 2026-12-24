@@ -3,7 +3,7 @@
 #
 #   scripts/daily-release.sh facts
 #   scripts/daily-release.sh decide <facts.json>
-#   scripts/daily-release.sh pick <version>
+#   scripts/daily-release.sh pick <previous>
 #   scripts/daily-release.sh pin <version> <P-sha>
 #   scripts/daily-release.sh commits <checkout> <previous> <P-sha>
 #   scripts/daily-release.sh summary <state.json> | step-outputs
@@ -72,7 +72,8 @@
 #   is green and that scripts/release-gate.sh (GATE) can cut: on main's first
 #   parent, not reverted, every required check green in the merge queue.
 #   Otherwise `NONE <why>`. At most MAX_CANDIDATES commits go to the gate.
-#   <version> only satisfies the gate's version format; P has no version yet.
+#   <previous> is the release before; the gate is asked with a version the cut
+#   makes from it (cut_answer), so it reads the range since v<previous>.
 #   The cut comes before QA can check P, so a gate answer that refuses only for
 #   QA's GO (rule 5, checked last) still cuts (cuttable). Security's part of the
 #   gate (rule 4) holds at the cut as before. TAG waits for the whole gate.
@@ -549,7 +550,7 @@ pick() {
     [ "$n" -lt "$MAX_CANDIDATES" ] || break
     n=$((n + 1))
     local answer
-    answer=$(gate_answer "$version" "$c")
+    answer=$(cut_answer "$version" "$c")
     if cuttable "$answer"; then
       echo "P $c"
       return 0
@@ -582,11 +583,48 @@ gate_answer() {
   echo "$answer"
 }
 
+# cut_answer <previous X.Y.Z> <sha>: the gate's one line for a new cut at
+# <sha> after release v<previous>, asked with a version that cut makes, never
+# <previous> itself: the gate reads the range since the newest tag below the
+# version it is given, so <previous> would read two releases (seen Dec 23, at v0.160.0).
+# A dispatch's version (IN_VERSION) is the cut's. Otherwise the plan picks it
+# after this, from P's fragments (fragments.ts decideBump): the next minor when
+# one adds something, else the next patch; a major needs a person. So the gate
+# is asked at the next minor, and again at the next patch only when the first
+# answer is a refusal a Security RELEASE-OK for that version could lift. The
+# range, and so the PR set read, is the same for both; only RELEASE-OK and the
+# QA GO name a version, and TAG and Release Publish ask with the planned one.
+cut_answer() {
+  local major minor patch answer
+  if [[ "${IN_VERSION:-}" =~ $SEMVER ]]; then
+    gate_answer "$IN_VERSION" "$2"
+    return
+  fi
+  IFS=. read -r major minor patch <<<"$1"
+  answer=$(gate_answer "$major.$((minor + 1)).0" "$2")
+  if [[ "$answer" == "REFUSE "*"Security RELEASE-OK for v$major.$((minor + 1)).0 at P "* ]]; then
+    local again
+    again=$(gate_answer "$major.$minor.$((patch + 1))" "$2")
+    cuttable "$again" && answer=$again
+  fi
+  echo "$answer"
+}
+
+# pinned <P> <gate answer>: `P <P>` when a cut may take it, else why not.
+pinned() {
+  if cuttable "$2"; then echo "P $1"; else echo "NONE the gate refuses ${1:0:12}: ${2#REFUSE }"; fi
+}
+
 pin() {
-  local version=$1 p=$2 answer
   [ -f "$GATE" ] || { echo "NONE scripts/release-gate.sh is not on main, so no commit can be proved"; return 0; }
-  answer=$(gate_answer "$version" "$p")
-  if cuttable "$answer"; then echo "P $p"; else echo "NONE the gate refuses ${p:0:12}: ${answer#REFUSE }"; fi
+  pinned "$2" "$(gate_answer "$1" "$2")"
+}
+
+# pin_cut <previous X.Y.Z> <P>: pin, for a dispatch's p on a new cut after
+# v<previous>, asked as cut_answer asks.
+pin_cut() {
+  [ -f "$GATE" ] || { echo "NONE scripts/release-gate.sh is not on main, so no commit can be proved"; return 0; }
+  pinned "$2" "$(cut_answer "$1" "$2")"
 }
 
 commits() {

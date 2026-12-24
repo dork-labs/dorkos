@@ -50,7 +50,7 @@ function landedIn(change: RoomFileChangeEvent): string {
 }
 
 /**
- * The plain sentence for one file change — "Dorian renamed a.md to b.md".
+ * The plain sentence for one file change — "Dalton renamed a.md to b.md".
  *
  * **Where a rename went and what a delete removed come from the entry's
  * `target`, never from the depths of `paths`.** `paths` lists files, and a

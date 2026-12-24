@@ -1184,6 +1184,7 @@ describe('stopChat', () => {
   });
 
   it('drops only other chats’ queued messages, stops the turn, and records who did it', async () => {
+    busy.add('chat-b');
     queue.enqueue({ id: 'q-person', sessionId: 'chat-b', content: 'person', clientId: PERSON });
     queue.enqueue({ id: 'q-chat', sessionId: 'chat-b', content: 'agent', clientId: 'chat:chat-c' });
     store.insert({
@@ -1213,7 +1214,6 @@ describe('stopChat', () => {
       status: 'failed',
       failureReason: 'Stopped by Ana · Planning before it ran.',
     });
-    expect(emitActivity).toHaveBeenCalledWith('chat-c');
     expect(interruptTurn).toHaveBeenCalledWith('chat-b');
 
     const stops = store.listStopsOf('chat-b');

@@ -60,6 +60,9 @@ describe('relayTurnOrigin', () => {
     'relay.system.tasks',
     'relay.agentx.default.agent-01',
     'relay.humans.telegram.4242',
+    // A webhook only sends (spec `one-wake-and-watchers` §10.6), so an envelope
+    // naming one is an outside sender, never a chat binding.
+    'relay.webhook.hook-1',
     '',
   ])('calls a message from %o an outside sender', (from) => {
     expect(relayTurnOrigin(from)).toEqual({ kind: 'outside-sender' });
@@ -68,7 +71,7 @@ describe('relayTurnOrigin', () => {
   // A chat binding's adapter stamps these. If the binding's own first write
   // failed, this is the session's first origin, and it must keep a person's
   // chat from Telegram private (spec `audit-trail` §3.4).
-  it.each(['relay.human.telegram.4242.bot', 'relay.human.slack.T1.bot', 'relay.webhook.hook-1'])(
+  it.each(['relay.human.telegram.4242.bot', 'relay.human.slack.T1.bot'])(
     'calls a message from %o a chat binding',
     (from) => {
       expect(relayTurnOrigin(from)).toEqual({ kind: 'relay-binding' });

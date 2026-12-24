@@ -102,7 +102,7 @@ export function reportsToOptions(
 
 /** What the Reports to row says, and which option it amounts to. */
 export interface ReportsToSummary {
-  /** The row's value: "You", "Juno", "You (default)", "Dorian (default)". */
+  /** The row's value: "You", "Juno", "You (default)", "Dalton (default)". */
   label: string;
   /** The account id the agent actually reports to, when the roster can name it. */
   accountId: string | null;

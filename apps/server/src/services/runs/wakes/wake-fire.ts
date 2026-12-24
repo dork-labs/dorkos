@@ -80,7 +80,8 @@ export interface WakeFire {
   content: string;
   fenceNonce: string;
   runId: string | null;
-  outcome: 'dropped' | 'expired' | null;
+  /** Why it has no run: `kept` waits for a beat's next tick (§10.4 gap 4). */
+  outcome: 'dropped' | 'expired' | 'kept' | null;
   firedAt: string;
 }
 

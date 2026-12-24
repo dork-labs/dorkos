@@ -240,7 +240,7 @@ for reason in 'waiting on Security for the token change' 'waits on Security' 'Se
   check "--hold '$reason' runs no gh" '' "$(cat "$GH_LOG")"
 done
 for reason in 'ships with the release on Friday' 'after #5701; Security reviewed it already' \
-  'external: waiting on the npm org transfer' 'freeze until Dorian decides' 'security fix not ready yet, upstream patch pending' \
+  'external: waiting on the npm org transfer' 'freeze until the owner decides' 'security fix not ready yet, upstream patch pending' \
   'waiting on QA' 'stacked on DOR-5098 work, lands after DOR-5099'; do
   open --hold "$reason"
   check "--hold '$reason' (a reason no gate sees) opens" 0 "$rc"

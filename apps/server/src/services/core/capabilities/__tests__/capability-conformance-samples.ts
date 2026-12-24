@@ -309,6 +309,8 @@ export function conformanceSampleInputs(
     'workspaces.pin': { id: 'conformance-workspace', pinned: true },
     'marketplace.review_held_back': { name: 'nonexistent-conformance-pkg' },
     'marketplace.check_files': { name: 'nonexistent-conformance-pkg' },
+    // No source by that name, so the refresh answers its own `MARKETPLACE_SOURCE_NOT_FOUND`.
+    'marketplace.create_source_refresh': { name: 'nonexistent-conformance-source' },
     // Outside a beat, so the handler answers its own `NOT_A_BEAT` refusal.
     'heartbeat.end_beat': { summary: 'A conformance beat.' },
     // A valid answer; the person-only door refuses the anonymous call before it runs.
@@ -349,6 +351,7 @@ export function conformanceSampleInputs(
     'permissions.list_owner_made': {},
     'permissions.view_outside_text': {},
     'permissions.view_agent_outside_text': { id: 'conformance-agent' },
+    'permissions.view_trusted_sources': {},
     // Valid input; each person-only door refuses the anonymous call before it runs.
     'mcp.check_global_args': { args: ['--verbose'] },
     'mcp.add_global_server': {

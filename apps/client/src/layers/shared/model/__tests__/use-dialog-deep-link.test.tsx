@@ -278,11 +278,11 @@ describe('useProfileDeepLink', () => {
     harness.actions.length = 0;
 
     await act(async () => {
-      result.current.open('person-dorian');
+      result.current.open('person-dalton');
     });
 
     await waitFor(() => {
-      expect(harness.readSearch().profile).toBe('person-dorian');
+      expect(harness.readSearch().profile).toBe('person-dalton');
     });
     // A REPLACE here would leave nothing to go back to — the back gesture would leave the page
     // instead of closing the drawer, which is the whole reason this state lives in the URL.

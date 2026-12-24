@@ -47,7 +47,7 @@ vi.mock('@/layers/shared/model', async () => {
 const byId = (id: string): TeamMember => MOCK_TEAM_ROSTER.find((member) => member.id === id)!;
 
 const MANAGED = byId('agent-warden');
-const ROSTER: TeamMember[] = [byId('person-dorian'), MANAGED];
+const ROSTER: TeamMember[] = [byId('person-dalton'), MANAGED];
 const PROJECT_PATH = MANAGED.agent!.projectPath!;
 
 /** An agent the roster knows nothing about the folder of. */

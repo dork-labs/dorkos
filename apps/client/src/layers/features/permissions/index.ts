@@ -4,7 +4,7 @@
  * renders both the default layer and one agent's layer (with its exceptions chip
  * and apply-to-overrides dialog), the Files & commands rows, the history with
  * its Undo, the "why?" behind every state, and the read-only list of what one
- * agent can do; and the agents the owner made (spec `fewer-asks`).
+ * agent can do; and the agents the owner made and the trusted sources (spec `fewer-asks`).
  *
  * @module features/permissions
  */
@@ -16,9 +16,11 @@ export {
   DefaultFilesAndCommandsRow,
   type DefaultFilesAndCommandsRowProps,
 } from './ui/FilesAndCommandsRow';
+export { DefaultOutsideTextRow } from './ui/OutsideTextRow';
 export { PermissionWhy } from './ui/PermissionWhy';
 export { OwnerMadeRow } from './ui/OwnerMadeRow';
 export { OwnerMadeList } from './ui/OwnerMadeList';
+export { TrustedSourcesSection } from './ui/TrustedSourcesSection';
 export { OwnerMadePromptDialog, type OwnerMadePromptMode } from './ui/OwnerMadePromptDialog';
 export { OwnerMadeFolderLine } from './ui/OwnerMadeLabels';
 export { useAnswerMovedNotice } from './model/use-answer-moved-notice';

@@ -14,6 +14,7 @@ const KIND_LABEL: Record<ApprovalSubjectValue['kind'], string> = {
   agent_request: 'Read request',
   page: 'Published page',
   wake: 'Watch',
+  chat: 'Chat',
 };
 
 export interface ApprovalSubjectProps {
@@ -44,14 +45,16 @@ export interface ApprovalSubjectProps {
  * the name sits beside that agent's own avatar and Bot badge, which is what
  * tells two same-named agents apart, and the request's id moves behind ⓘ: it
  * names a request, not the agent, so it checks nothing a person would read
- * (design ruling on #3572, S6).
+ * (design ruling on #3572, S6). A chat a message would go to (`chat`) keeps its id there too: it
+ * is a connection's and a chat's ids, which a person checks by the words above it, not by reading.
  *
  * A card renders this ABOVE the summary and never INSTEAD of it: the summary is
  * still the full sentence, and on a `destructive` card it is deliberately never
  * clamped.
  */
 export function ApprovalSubject({ subject, className }: ApprovalSubjectProps) {
-  const idBehindInfo = subject.kind === 'agent_request';
+  const isRequest = subject.kind === 'agent_request';
+  const idBehindInfo = isRequest || subject.kind === 'chat';
   const [showId, setShowId] = useState(false);
   const idSlot = useId();
   return (
@@ -62,24 +65,25 @@ export function ApprovalSubject({ subject, className }: ApprovalSubjectProps) {
           'flex min-w-0 gap-1.5',
           // On a phone a request's kind takes its own line, so the name beside
           // the avatar gets the full width and wraps between words.
-          idBehindInfo ? 'items-center max-sm:flex-wrap max-sm:gap-y-1' : 'items-baseline'
+          idBehindInfo ? 'items-center' : 'items-baseline',
+          isRequest && 'max-sm:flex-wrap max-sm:gap-y-1'
         )}
       >
         <span
           className={cn(
             'text-muted-foreground text-2xs shrink-0 uppercase',
-            idBehindInfo && 'max-sm:basis-full'
+            isRequest && 'max-sm:basis-full'
           )}
         >
           {KIND_LABEL[subject.kind]}
         </span>
-        {idBehindInfo && <RequesterAvatar requestId={subject.id} />}
+        {isRequest && <RequesterAvatar requestId={subject.id} />}
         {/* A request's label is who asked and the app, so on a phone it wraps
             rather than cutting off the app; other names keep one line. */}
         <span
           className={cn(
             'text-foreground min-w-0 text-sm font-medium',
-            idBehindInfo ? 'break-words max-sm:flex-1 max-sm:basis-0' : 'truncate'
+            isRequest ? 'break-words max-sm:flex-1 max-sm:basis-0' : 'truncate'
           )}
         >
           {subject.label}

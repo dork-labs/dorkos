@@ -947,12 +947,12 @@ Outbound: RelayCore.publish() → AdapterRegistry.deliver() → Adapter.deliver(
 
 **Built-in adapters:**
 
-| Adapter             | Library                  | Transport               | Subject Prefix                          |
-| ------------------- | ------------------------ | ----------------------- | --------------------------------------- |
-| `TelegramAdapter`   | grammY                   | Long polling / webhook  | `relay.human.telegram.*`                |
-| `SlackAdapter`      | Slack Bolt               | Socket Mode             | `relay.human.slack.*`                   |
-| `WebhookAdapter`    | Native HTTP              | HTTP POST + HMAC-SHA256 | `relay.webhook.*`                       |
-| `ClaudeCodeAdapter` | Every registered runtime | In-process              | `relay.agent.>`, `relay.system.tasks.>` |
+| Adapter             | Library                  | Transport                               | Subject Prefix                          |
+| ------------------- | ------------------------ | --------------------------------------- | --------------------------------------- |
+| `TelegramAdapter`   | grammY                   | Long polling / webhook                  | `relay.human.telegram.*`                |
+| `SlackAdapter`      | Slack Bolt               | Socket Mode                             | `relay.human.slack.*`                   |
+| `WebhookAdapter`    | Native HTTP              | HTTP POST + HMAC-SHA256 (outbound only) | `relay.webhook.*`                       |
+| `ClaudeCodeAdapter` | Every registered runtime | In-process                              | `relay.agent.>`, `relay.system.tasks.>` |
 
 ### ClaudeCodeAdapter
 

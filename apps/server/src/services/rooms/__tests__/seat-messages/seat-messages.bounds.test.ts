@@ -442,7 +442,7 @@ it('M9: production messaging cleanup settles live receipts while the database is
   });
   setChatMessageService(chats);
   try {
-    stopAgentMessageServices();
+    stopAgentMessageServices(() => {});
     await seatInbox?.idle();
     expect(receipts.get(receipt.messageId)?.status).toBe('failed');
     await expect(

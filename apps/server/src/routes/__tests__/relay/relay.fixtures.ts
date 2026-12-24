@@ -81,7 +81,7 @@ const WEBHOOK = {
     type: 'webhook',
     enabled: true,
     config: {
-      inbound: { subject: 'relay.webhook.github', secret: 'a-very-long-secret-16' },
+      subject: 'relay.webhook.github',
       outbound: { url: 'https://example.com/hook', secret: 'another-long-secret-16' },
     },
   },
@@ -89,7 +89,7 @@ const WEBHOOK = {
 };
 
 /** A mock AdapterManager holding one Telegram and one webhook connection. */
-export type MockAdapterManager = AdapterManager & { _mockWebhookAdapter: WebhookAdapter };
+export type MockAdapterManager = AdapterManager;
 
 /** Create a mock AdapterManager for route testing. */
 export function createMockAdapterManager(): MockAdapterManager {
@@ -101,7 +101,6 @@ export function createMockAdapterManager(): MockAdapterManager {
     stop: vi.fn(),
     deliver: vi.fn(),
     getStatus: vi.fn().mockReturnValue(WEBHOOK.status),
-    handleInbound: vi.fn().mockResolvedValue({ ok: true }),
   } as unknown as WebhookAdapter;
 
   const mockRegistry = {
@@ -140,6 +139,5 @@ export function createMockAdapterManager(): MockAdapterManager {
     getBindingStore: vi.fn().mockReturnValue(undefined),
     getBindingRouter: vi.fn().mockReturnValue(undefined),
     getMeshCore: vi.fn().mockReturnValue(undefined),
-    _mockWebhookAdapter: mockWebhookAdapter,
   } as unknown as MockAdapterManager;
 }

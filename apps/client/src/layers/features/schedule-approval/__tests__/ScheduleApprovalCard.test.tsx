@@ -792,7 +792,7 @@ describe('ScheduleApprovalCard — answering it', () => {
     renderCard(proposal(), {
       // The owner's saved name is not who approved: with login on, a signed-in
       // teammate's yes is recorded by id alone.
-      getConfig: vi.fn().mockResolvedValue({ profile: { displayName: 'Dorian' } }),
+      getConfig: vi.fn().mockResolvedValue({ profile: { displayName: 'Dalton' } }),
       updateTask: vi.fn().mockResolvedValue(
         proposal({
           status: 'active',
@@ -806,7 +806,7 @@ describe('ScheduleApprovalCard — answering it', () => {
 
     const receipt = await findSlot('schedule-receipt');
     await waitFor(() => expect(receipt).toHaveTextContent('Approved by you at 2:30 PM, in Home.'));
-    expect(receipt).not.toHaveTextContent('Dorian');
+    expect(receipt).not.toHaveTextContent('Dalton');
   });
 
   it('sends enabled: true with "Approve and turn on" (DOR-3309)', async () => {

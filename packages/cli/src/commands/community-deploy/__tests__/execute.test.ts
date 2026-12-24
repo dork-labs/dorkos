@@ -20,8 +20,8 @@ const plan = createLaunchPlan({
     machineSize: 'shared-cpu-1x',
   },
   neon: {
-    organizationId: 'org-dorian',
-    organizationName: 'Dorian',
+    organizationId: 'org-dalton',
+    organizationName: 'Dalton',
     projectName: 'dorkos-community-test',
     region: 'aws-us-east-2',
   },
@@ -76,7 +76,7 @@ function dependencies() {
       persisted = LaunchJournalSchema.parse(next);
     }),
     fly,
-    neon: boundary('project-id', 'org-dorian', 'dorkos-community-test'),
+    neon: boundary('project-id', 'org-dalton', 'dorkos-community-test'),
     tigris: boundary('bucket-id', 'dork-labs', 'dorkos-community-test', 'app-id'),
     now: () => '2026-09-21T00:00:01.000Z',
     createProvenanceMarker: () => markers[nextMarker++ % markers.length]!,
@@ -254,7 +254,7 @@ describe('Community creation executor', () => {
     // A resume re-checks the finished Neon step, which needs its whole topology.
     const neonProject = {
       id: 'project-id',
-      organizationId: 'org-dorian',
+      organizationId: 'org-dalton',
       name: 'dorkos-community-test',
       relatedResources: {
         neonBranchId: 'br-1',
@@ -352,7 +352,7 @@ describe('Community creation executor', () => {
     });
     vi.mocked(harness.value.neon.inspect).mockResolvedValue({
       id: 'project-id',
-      organizationId: 'org-dorian',
+      organizationId: 'org-dalton',
       name: 'dorkos-community-test',
       relatedResources: {
         neonBranchId: 'branch-id',

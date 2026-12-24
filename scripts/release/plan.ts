@@ -34,7 +34,7 @@ import {
 } from './fragments.ts';
 import { findMentions } from './markdown.ts';
 import { MIGRATIONS_FILE } from './migration-table.ts';
-import { applyMigrationFloor, newestPendingKey } from './migration-floor.ts';
+import { applyMigrationFloor, pendingMigrationKeys } from './migration-floor.ts';
 import {
   parseCommitList,
   renderNotes,
@@ -176,7 +176,7 @@ export function buildReleasePlan(input: PlanInput): ReleasePlan {
           reason: `rolls back ${rollback}: the next patch after it, from the release point of the release before it`,
         },
     previous,
-    newestPendingKey(migrations, previous)
+    pendingMigrationKeys(migrations, previous)
   );
   const { version } = decision;
   const changes: PlannedChange[] = [];

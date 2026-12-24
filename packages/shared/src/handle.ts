@@ -14,7 +14,7 @@
  * `.` and `_` to `-` and prefixes `a-` for a leading digit — right there, wrong
  * here, and measurably so: over the 52 agents registered on the machine this was
  * written against it changes four addresses that work today (`144mono`,
- * `144x.co`, `doriancollier.com`, `next_starter`). {@link deriveHandle} changes
+ * `144x.co`, `daltonpryce.example`, `next_starter`). {@link deriveHandle} changes
  * none of them.
  *
  * @module shared/handle

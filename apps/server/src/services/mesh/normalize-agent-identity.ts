@@ -20,7 +20,7 @@
  *   by it. Widening the test to "not already kebab-case" would rewrite names
  *   that work: `slugifyAgentName` flattens `.` and `_` and prefixes a leading
  *   digit, which `packages/shared/src/handle.ts` measured against a real
- *   fleet — `144mono`, `144x.co`, `doriancollier.com` and `next_starter` all
+ *   fleet — `144mono`, `144x.co`, `daltonpryce.example` and `next_starter` all
  *   change under it, and `mintHandle` derives from `name` FIRST, so changing
  *   one moves an address somebody already types. A name written entirely
  *   outside the Latin charset (`日本語`, `проект`) is likewise left exactly as

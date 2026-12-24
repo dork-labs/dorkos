@@ -274,9 +274,10 @@ export interface CapabilityDefinition<
    * For an action whose input is one nested object a card cannot show usefully
    * (`operator.config_patch`'s `patch` renders as "details"), so it can list the
    * settings a call changes. The view must leave out anything secret: it reaches
-   * the same broadcast card every other display field does.
+   * the same broadcast card every other display field does. It gets the calling
+   * chat, when there is one, for a card that names what that chat's call found.
    */
-  approvalView?: (input: unknown) => Record<string, unknown>;
+  approvalView?: (input: unknown, sessionId?: string) => Record<string, unknown>;
   /**
    * The card's detail, drawn from the input, for a card whose sentence can only
    * hold a count (DOR-4775). Used only when the call has no other detail
@@ -320,7 +321,8 @@ export interface CapabilityDefinition<
    */
   describeApprovalSubject?: (
     deps: CapabilityDeps,
-    input: z.infer<In>
+    input: z.infer<In>,
+    context: CapabilityInvocationContext
   ) => Promise<{ label: string; id: string; place?: string } | undefined>;
   /**
    * Describe the change this call would make, from the state it would change,

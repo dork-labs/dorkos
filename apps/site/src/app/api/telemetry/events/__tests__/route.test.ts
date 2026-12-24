@@ -401,8 +401,8 @@ describe('POST /api/telemetry/events', () => {
               ...VALID_FEEDBACK_SUBMITTED,
               properties: {
                 ...VALID_FEEDBACK_SUBMITTED.properties,
-                reporterEmail: 'dorian@example.com',
-                reporterName: 'Dorian',
+                reporterEmail: 'dalton@example.com',
+                reporterName: 'Dalton',
               },
             },
           ],
@@ -419,8 +419,8 @@ describe('POST /api/telemetry/events', () => {
               ...VALID_FEATURE_REQUESTED,
               properties: {
                 ...VALID_FEATURE_REQUESTED.properties,
-                reporterEmail: 'dorian@example.com',
-                reporterName: 'Dorian',
+                reporterEmail: 'dalton@example.com',
+                reporterName: 'Dalton',
               },
             },
           ],
@@ -438,8 +438,8 @@ describe('POST /api/telemetry/events', () => {
               ...VALID_FEEDBACK_SUBMITTED,
               properties: {
                 ...VALID_FEEDBACK_SUBMITTED.properties,
-                reporterEmail: 'dorian@example.com',
-                reporterName: 'Dorian',
+                reporterEmail: 'dalton@example.com',
+                reporterName: 'Dalton',
               },
             },
           ],
@@ -449,8 +449,8 @@ describe('POST /api/telemetry/events', () => {
       const sent = JSON.parse(init.body as string) as {
         batch: Array<{ properties: Record<string, unknown> }>;
       };
-      expect(sent.batch[0].properties.reporterEmail).toBe('dorian@example.com');
-      expect(sent.batch[0].properties.reporterName).toBe('Dorian');
+      expect(sent.batch[0].properties.reporterEmail).toBe('dalton@example.com');
+      expect(sent.batch[0].properties.reporterName).toBe('Dalton');
     });
 
     it('an event omitting reporterEmail/reporterName still validates (optional fields)', async () => {

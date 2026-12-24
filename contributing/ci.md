@@ -230,7 +230,7 @@ A run still going waits. **A failed `release-qa` run means REFUSE.** It is never
 **After publish.**
 
 - `publish-community.yml` builds on the `vX.Y.Z` tag push. Its `attach-to-release` job runs apart from the build and waits up to two hours (120 checks, a minute apart) for the draft release that `surfaces` creates, then attaches the signed manifest. It never creates a release.
-- `release-postpub.yml` runs QA's `scripts/release-qa/postpub.sh` when the release is published, when each of the five publish workflows finishes, and on an hourly net at :43. It comments one PASS, or one FAIL per distinct set of failing rows, on the `QA GO needed` issue. A release with no verdict 24 hours after publish turns the next run red.
+- `release-postpub.yml` runs QA's `scripts/release-qa/postpub.sh` when the release is published, when each of the five publish workflows finishes, and on an hourly net at :43. The daily release dispatches the publish workflows with `GITHUB_TOKEN`, so their finish starts no `workflow_run` there, and the net drops ticks. So on each live wake `daily-release` asks `release-postpub.sh wake` and dispatches `release-postpub.yml` on `main` itself: only while a check is due, Homebrew has been dispatched, no publish run is going, and no `release-postpub` run started since the last publish run finished. It comments one PASS, or one FAIL per distinct set of failing rows, on the `QA GO needed` issue. A release with no verdict 24 hours after publish turns the next run red.
 - `release-watch.yml` still checks the release where people install it, hourly for 24 hours.
 
 **Known limits.**
@@ -283,6 +283,14 @@ Dork Labs team agents: the team's `landing-prs` skill says who acts on a PR and 
 **Security's gate.** The cloud Security lens runs inside the Claude review on every push; `security-verdict.yml` posts its verdict and re-runs `pr-gates`. That is the gate.
 
 **Where Security signs by hand.** Only where the lens cannot settle a PR: Dependabot and fork PRs, outside PRs changing workflows, scripts, manifests or lockfiles (`OUTSIDE_REVIEW_PATHS` in `scripts/pr-gates-check.sh`), edits to the review's own workflow, lens outages, and a lens false alarm Security confirms. Those PRs wait for Security's signed review. A Dependabot PR has auto-merge turned on by `queue-reentry.yml` soon after it opens, so it merges by itself once Security signs its head. Only Security's `label-pr.sh` adds or removes `security-*` labels and posts the signed marker; a label alone is never a sign-off. `pr-gates` prints QA's `qa-real-data` and the designer's `design-ok` as notes only.
+
+**The PM's GO** (DOR-5741, PM ruling Dec 23). A PR that changes PM-owned text needs the PM's GO for its merged head. The PM's cases, and only those, are in `ci/pm-go-paths.json`: the privacy and telemetry notices and Settings › Privacy, `meta/ROADMAP.md` (the whole file, for its demo-claim gate), the public pricing page, and a capability id or tier added or removed in server source with no agent instruction file changed beside it. Migrations, auth and permissions are Security's and QA's, not listed. `queue-pm-go-label.yml` runs main's `scripts/ci/pm-go-paths.sh` on each push and adds the `pm-go-needed` label when a case applies. The label is a note: it blocks no merge, adds no hold and is not a required check, and it is never taken off by the workflow. The GO is a PR comment from an OWNER, MEMBER or COLLABORATOR with a line that is exactly
+
+```
+dorkos-pm-go v1 repo=<owner/name> pr=<n> head=<full 40-character head sha>
+```
+
+and, on a line of its own, the PM agent's provenance line (`agent` `dork:agent:01M57KGE3B5S52KHV32HQJK6R8`, built with `scripts/provenance/provenance-line.ts`), like QA's GO line. A GO names one head: a push after it needs a new one. Like QA's, it is not signed, so it catches a process mistake, not a forgery.
 
 **Holds.** `hold` is a maintainer's brake. `not-held` is required, so the label stops auto-merge and fails a queue entry by itself. A hold carries a comment starting `hold:` saying why, who lifts it, and by when (`scripts/open-pr.sh --hold "<reason>"` posts it); the advisory `queue-hold-reason` workflow flags a held PR with no `hold:` comment. Turning auto-merge on never clears a hold (`not-held` keeps failing a held PR).
 

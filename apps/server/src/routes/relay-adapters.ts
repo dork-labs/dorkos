@@ -46,8 +46,7 @@ export interface AdapterRouteDeps {
 /**
  * The connection routes that stay by hand: test, add and save a connection,
  * confirm its settings, turn it back on, and test a chat route. Mounted under the Relay routes when an
- * {@link AdapterManager} is available, beside the webhook receiver
- * (`routes/relay-webhooks.ts`).
+ * {@link AdapterManager} is available.
  *
  * @param deps - See {@link AdapterRouteDeps}.
  * @returns The routes.

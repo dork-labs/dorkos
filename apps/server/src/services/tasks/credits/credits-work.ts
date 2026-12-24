@@ -15,6 +15,7 @@ import { changesApprovedWork } from '../task-file-update.js';
 import {
   chatReadOutsideWords,
   recordMarkRefused,
+  turnLetOutsideTextThrough,
 } from '../../core/turn-power/chat-outside-words.js';
 import { escalatedGrantFor } from '../../core/capabilities/tool-call-escalation.js';
 
@@ -73,7 +74,12 @@ export function readOutside(caller: {
   sessionId?: string;
   agentPath?: string;
 }): boolean {
-  return caller.marked || chatReadOutsideWords(caller.sessionId, caller.agentPath);
+  // Spending: a gate the Outside text switch never lifts (D9).
+  return (
+    caller.marked ||
+    chatReadOutsideWords(caller.sessionId, caller.agentPath) ||
+    turnLetOutsideTextThrough(caller.sessionId, caller.agentPath)
+  );
 }
 
 /** The longest prompt the credits sheet quotes before it cuts the rest. */

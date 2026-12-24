@@ -231,29 +231,6 @@ import { documentSpacesGate } from './openapi/spaces-gate-openapi.js';
 import { PROBLEM_CONTENT_TYPE, ProblemSchema } from '@dorkos/shared/problem';
 
 /**
- * Simplified documentation mirror of `@dorkos/marketplace`'s
- * `MarketplaceJsonSchema` shape.
- * Only the fields surfaced by the API are modelled — the `passthrough()`
- * behaviour of the source schema is approximated with `.catchall(z.unknown())`
- * so unknown fields still round-trip through OpenAPI.
- */
-const LocalMarketplaceJsonSchema = z
-  .object({
-    name: z.string(),
-    plugins: z.array(
-      z
-        .object({
-          name: z.string(),
-          source: z.string(),
-          description: z.string().optional(),
-          version: z.string().optional(),
-        })
-        .catchall(z.unknown())
-    ),
-  })
-  .catchall(z.unknown());
-
-/**
  * Simplified documentation mirror of the server-side `InstallRequest` minus `name`
  * (the package name is taken from the URL `:name` parameter). Keep in sync
  * with `apps/server/src/services/marketplace/types.ts`.
@@ -1821,51 +1798,7 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/sources/refreshes',
-  operationId: 'marketplace.create_source_refresh',
-  tags: ['Marketplace'],
-  summary: 'Force refetch of a source marketplace.json',
-  description:
-    'Checks the source now. The name rides in the body, so a name saved by an older DorkOS ' +
-    'that holds a `/` needs no special spelling. When the source cannot be reached but a copy ' +
-    'is cached, answers 200 with that copy, `stale: true`, the `reason`, and `fetchedAt` set to ' +
-    'when the copy was fetched. With nothing cached, answers 502.',
-  request: {
-    body: {
-      content: {
-        'application/json': {
-          schema: z.object({ name: z.string().min(1).describe('The source name') }).strict(),
-        },
-      },
-    },
-  },
-  responses: {
-    200: {
-      description: 'The listing, fetched now or (when `stale`) the last cached copy',
-      content: {
-        'application/json': {
-          schema: z.object({
-            marketplace: LocalMarketplaceJsonSchema,
-            fetchedAt: z.string().describe('When this copy of the listing was fetched'),
-            stale: z.boolean().describe('True when the source could not be reached'),
-            reason: z
-              .string()
-              .optional()
-              .describe('Why the source could not be reached; present only when `stale`'),
-          }),
-        },
-      },
-    },
-    400: problemResponse('`invalid_request`: the body does not name one source'),
-    404: problemResponse('`not_found`: source not found'),
-    502: problemResponse(
-      '`upstream_unavailable`: the source could not be fetched and nothing is cached'
-    ),
-  },
-});
-
+// `POST /api/marketplace/sources/refreshes` is `marketplace.create_source_refresh`, and
 // `DELETE /api/marketplace/cache` and `POST /api/marketplace/cache/prune` are
 // `marketplace.clear_cache` and `marketplace.prune_cache`, described by the mount (DOR-4978).
 

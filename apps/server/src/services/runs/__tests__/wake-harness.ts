@@ -64,6 +64,8 @@ export interface WakeHarness {
   readonly home: string;
   /** What each turn the runtime ran was given: what the agent really read. */
   readonly answered: string[];
+  /** Every hand-over the computer face made to the launch path, as it made it. */
+  readonly launches: DispatchSessionMessageOpts[];
   /** The record this process built. */
   record(): RunRecord;
   /** The injected clock, epoch ms. */
@@ -105,6 +107,7 @@ export function wakeHarness(opts: {
   const home = '/demo/agents/waker';
   const sessionId = crypto.randomUUID();
   const answered: string[] = [];
+  const launches: DispatchSessionMessageOpts[] = [];
   let clock = Date.now();
   let gate: Promise<void> | undefined;
   const runtime = new FakeAgentRuntime('wake-demo').withScenarios(
@@ -128,6 +131,7 @@ export function wakeHarness(opts: {
     .onConflictDoNothing()
     .run();
   const launchPath = async (launch: DispatchSessionMessageOpts) => {
+    launches.push(launch);
     if (gate) await gate;
     return dispatchSessionMessage(launch);
   };
@@ -148,6 +152,7 @@ export function wakeHarness(opts: {
     sessionId,
     home,
     answered,
+    launches,
     record: () => getRunRecord()!,
     now: () => clock,
     advance: (ms) => {

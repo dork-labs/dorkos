@@ -25,6 +25,7 @@ import { homeOf, readHomeManifest, turnAgentOf } from '@dorkos/shared/agent-fact
 import { runtimeFacts } from '../agent-facts.js';
 import { agentRunsOnCredits } from '../../core/cloud/credits-model-gate.js';
 import { chosenModeWithinOwnBounds } from '../../core/turn-power/full-autonomy.js';
+import { chosenModeOfTurn } from '../shared/policy/turn-chosen-mode.js';
 import { creditsRefusalEvent } from '../../core/cloud/credits-protocols.js';
 import { childEnvironment } from '../shared/runtime-environment-config.js';
 import { CREDITS_PROVIDER_ID } from '../shared/credits/environment.js';
@@ -405,11 +406,11 @@ export async function executeDoeTurn(
     if (binding) {
       toolTurn = new DoeToolTurnContext(queue, controller.signal, isCurrent, {
         effectiveMode: mode,
-        chosenMode: chosenModeWithinOwnBounds(
-          DOE_CAPABILITIES.permissionModes,
-          modeChoice,
-          opts?.permissionCeiling
-        ),
+        chosenMode: chosenModeOfTurn(DOE_CAPABILITIES.permissionModes, modeChoice, {
+          sessionId: id,
+          ceiling: opts?.permissionCeiling,
+          fallback: chosenModeWithinOwnBounds,
+        }),
         // Nobody to answer: the same two options Doe's own asks read (C10-5b).
         unattended: opts?.unattended === true || opts?.unattendedApprovals === true,
       });

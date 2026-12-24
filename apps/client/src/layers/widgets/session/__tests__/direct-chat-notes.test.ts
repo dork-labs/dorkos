@@ -12,7 +12,7 @@ import type { ChatMessage } from '@/layers/shared/model';
 import { withDirectNotes, type DirectChatLog } from '../model/use-direct-chat-notes';
 
 const AGENT = 'author-ana';
-const PERSON = 'author-dorian';
+const PERSON = 'author-dalton';
 
 function entry(seq: number, at: string, over: Partial<RoomEntry> = {}): RoomEntry {
   return {

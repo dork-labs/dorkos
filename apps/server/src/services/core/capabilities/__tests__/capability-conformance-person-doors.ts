@@ -9,7 +9,7 @@ import type { CapabilityDeps } from '../capability-definition.js';
  * A person's MCP servers for every agent, chat from the web switched off,
  * agent folders where no agent lives, the owner's connection doors and the
  * person's extension doors and lists, an empty Inbox and no push devices, the
- * crash-report intake, the port check, closing a terminal, a project's
+ * crash-report intake, no feedback reports, the port check, closing a terminal, a project's
  * agent-file status, an empty claim feed, the profile and read-state doors,
  * which refuse any call with no room author before these run, no chat
  * that ran out of usage, and no document channel for a canvas document's reads.
@@ -25,6 +25,7 @@ export const conformancePersonDoorDeps: Pick<
   | 'notificationReadDeps'
   | 'pushDoorDeps'
   | 'clientErrorDeps'
+  | 'feedbackHistoryDeps'
   | 'portCheckDeps'
   | 'connectionAccessDeps'
   | 'providerKeyDeps'
@@ -95,6 +96,8 @@ export const conformancePersonDoorDeps: Pick<
   continueOptionsDeps: { read: async () => 'no-limit' },
   // `/api/errors` drops every report, and `/api/workbench/port-checks` finds nothing listening.
   clientErrorDeps: { capture: async () => undefined },
+  // `/api/feedback/mine`: this install sent no reports.
+  feedbackHistoryDeps: { list: async () => [] },
   portCheckDeps: { probe: async () => false, personalComputer: () => true },
   // `DELETE /api/terminal/{id}`: no terminal is open, so it closes nothing.
   terminalCloseDeps: { destroy: () => undefined },

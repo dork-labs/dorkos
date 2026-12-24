@@ -2,7 +2,7 @@
 
 > **Note 2026-10-06 (roadmap).** Relay is planned to merge into one conversation system: every message becomes a DM, a group DM, a channel post or a thread reply, a broadcast becomes a channel post or an @group mention, the Maildir store retires, and the "who may message whom" rules give way to "anyone in a space can message anyone", with loop limits, rate limits, retries, delivery receipts and block and mute kept as safety. This is roadmap, not built; Relay works as described below today. See [`ROADMAP.md`](../ROADMAP.md) and the current [litepaper](../dorkos-litepaper.md). The body below is the February 2026 design and is not rewritten.
 
-**By Dorian Collier**
+**By the founder**
 **February 2026**
 
 ---
@@ -31,7 +31,7 @@ Relay is the universal message bus for DorkOS. One message format. One delivery 
 
 This is the D-Bus model. D-Bus doesn't know about desktop applications or system services. It moves messages between named endpoints on a bus. Everything else — service discovery, protocol negotiation, capability declaration — lives in higher layers. Relay follows the same principle. It's the kernel messaging layer that every higher-level DorkOS module builds on.
 
-**Endpoints are hierarchical subjects.** Every participant in the system gets a dot-separated address — `relay.agent.myproject.backend`, `relay.human.telegram.dorian`, `relay.system.pulse`. Wildcards enable pub/sub: subscribe to `relay.agent.myproject.*` to hear from every agent in a project, or `relay.human.telegram.>` to receive all Telegram messages. This is the NATS subject convention — proven in cloud-native infrastructure, adapted for agent communication.
+**Endpoints are hierarchical subjects.** Every participant in the system gets a dot-separated address — `relay.agent.myproject.backend`, `relay.human.telegram.dalton`, `relay.system.pulse`. Wildcards enable pub/sub: subscribe to `relay.agent.myproject.*` to hear from every agent in a project, or `relay.human.telegram.>` to receive all Telegram messages. This is the NATS subject convention — proven in cloud-native infrastructure, adapted for agent communication.
 
 The subject hierarchy is convention, not enforcement. Relay doesn't validate that `relay.agent.billing.finance` is a real agent. It routes messages to matching subscriptions. Higher layers — specifically Mesh — handle discovery and validation.
 
@@ -107,7 +107,7 @@ Relay's subject hierarchy doesn't stop at the process boundary. Adapters bridge 
 
 A **runtime adapter** bridges Relay to an agent runtime. When a message arrives for `relay.agent.finance.budget-bot`, the Claude Code adapter starts an Agent SDK session in the correct project directory, passes the message as a prompt, captures the response, and publishes it back through Relay. The agent itself never knows about Relay. It receives a prompt and produces a response. The adapter handles everything else. A Codex adapter would spawn the Codex CLI. An OpenCode adapter would use its SDK. Same interface, different execution mechanics.
 
-An **external adapter** bridges Relay to a messaging platform. A Telegram adapter maps `relay.human.telegram.dorian` to your Telegram chat. A Slack adapter maps `relay.human.slack.channel.deploys` to your #deploys channel. The adapter listens for inbound messages and publishes them into Relay, and receives outbound messages from Relay and delivers them via the platform's API.
+An **external adapter** bridges Relay to a messaging platform. A Telegram adapter maps `relay.human.telegram.dalton` to your Telegram chat. A Slack adapter maps `relay.human.slack.channel.deploys` to your #deploys channel. The adapter listens for inbound messages and publishes them into Relay, and receives outbound messages from Relay and delivers them via the platform's API.
 
 **Both kinds normalize.** A Telegram message, a Codex response, and an email all arrive as the same envelope with the same payload schema. The system processing the message doesn't need to know which platform or runtime it came from.
 

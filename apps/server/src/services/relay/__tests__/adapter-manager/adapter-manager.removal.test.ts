@@ -256,7 +256,7 @@ describe('AdapterManager removal', () => {
     });
 
     const NEW_HOOK = {
-      inbound: { subject: 'relay.webhook.racing', secret: 'secret-16-chars!!' },
+      subject: 'relay.webhook.racing',
       outbound: { url: 'https://example.com', secret: 'secret-16-chars!!' },
     };
 

@@ -53,7 +53,7 @@ This matches the SDK's `getProjectSlug()` in `apps/server/src/services/runtimes/
 Full example:
 
 ```
-/Users/doriancollier/.claude/projects/-Users-jane-My-Project/05da5015-ed83-491c-a07b-10b21379c3e4.jsonl
+/Users/jane/.claude/projects/-Users-jane-My-Project/05da5015-ed83-491c-a07b-10b21379c3e4.jsonl
 ```
 
 ### Step 4: Read the File

@@ -90,7 +90,7 @@ beforeEach(async () => {
     accounts: new AccountIds({
       db,
       installId: '1',
-      readOwnerAccount: () => ({ id: OWNER, name: 'Dorian' }),
+      readOwnerAccount: () => ({ id: OWNER, name: 'Dalton' }),
     }),
   });
 });
