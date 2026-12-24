@@ -1,0 +1,38 @@
+/**
+ * Conformance sample inputs for the doors DOR-4978 moved onto the capability mount: the agent
+ * computer's desktop action, the DorkOS account's organization and move doors, and a person's
+ * room controls. Kept beside `capability-conformance-samples.ts`, which spreads them in.
+ */
+
+/**
+ * Each door's sample input. Below the mount, with no agent computer, account or room caller,
+ * each answers or refuses on its own, structured, as the suite asks of a wired capability.
+ *
+ * @param roomId - The conformance channel's id.
+ */
+export function conformanceMountMoveSamples(
+  roomId: string
+): Record<string, Record<string, unknown>> {
+  return {
+    // One desktop action: no agent computer is mounted here, so it answers unavailable.
+    'computers.send_input': {
+      kind: 'pointer',
+      action: 'move',
+      x: 1,
+      y: 1,
+      leaseId: 'conformance-lease',
+      generation: 1,
+    },
+    'cloud.list_org_seats': { orgId: 'conformance-org' },
+    'cloud.list_org_members': { orgId: 'conformance-org' },
+    'cloud.get_move': { moveId: 'conformance-move' },
+    'cloud.release_seat': { seatId: 'conformance-seat' },
+    'cloud.cancel_move': { moveId: 'conformance-move' },
+    // A person's room controls: HTTP only, so below the mount each refuses, structured.
+    'rooms.remove_member': { roomId, authorId: 'conformance-agent' },
+    'rooms.halt': { roomId },
+    'rooms.halt_agent': { roomId, authorId: 'conformance-agent' },
+    'rooms.promote_hold': { roomId, authorId: 'conformance-agent' },
+    'relay.remove_dead_letters': { source: 'conformance', reason: 'no route' },
+  };
+}

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Fixture suite for scripts/flake-rerun.sh, which re-runs a pull request's
-# failed test shards once when every failure is on ci/known-flakes.txt
-# (.github/workflows/queue-flake-rerun.yml).
+# failed test shards once when every failure is on ci/known-flakes.txt, and a
+# failed codex-sandbox job once when its log holds a signature on
+# ci/known-job-flakes.txt (.github/workflows/queue-flake-rerun.yml).
 #
 # Both ways it can be wrong are pinned. Re-running when it should not hides a
 # real break behind a second roll of the dice, or re-runs a head twice.
@@ -256,6 +257,129 @@ d=$(case_dir jobs-truncated)
 edit "$d/jobs.json" '.total_count = 140'
 check 'a job list with more jobs than it holds: skip' 'SKIP unreadable-jobs' "$(verdict "$d")"
 
+# --- job flakes: codex-sandbox on a listed log signature ---------------------
+#
+# Shaped on run 51513155209 (#6177, 2026-12-24): codex-sandbox failed at its
+# binary-suite step on the /tmp/.git race, and the fan-in at its Codex roll-up.
+
+SIG="ENOENT: no such file or directory, stat '/tmp/.git'"
+codex_jobs_json() {
+  jq -n '{total_count: 5, jobs: [
+    {id: 1, name: "test-shard-count", conclusion: "success", steps: []},
+    {id: 2, name: "test-shard (4/6)", conclusion: "success", steps: []},
+    {id: 3, name: "test-shard (5/6)", conclusion: "success", steps: []},
+    {id: 20, name: "codex-sandbox", conclusion: "failure", steps: [
+      {name: "Build the server'"'"'s workspace dependencies", conclusion: "success"},
+      {name: "Run the real Codex binary and protected-file controls", conclusion: "failure"}]},
+    {id: 9, name: "test", conclusion: "failure", steps: [
+      {name: "Require all shards green", conclusion: "success"},
+      {name: "Require the real Codex sandbox proof green", conclusion: "failure"}]}
+  ]}'
+}
+codex_log() {
+  printf '%s%s[2m{ level: 50, msg: "codex policy check failed",\n' "$(ts)" "$E"
+  printf '%s  err: "Error: %s" }%s[22m\n' "$(ts)" "$SIG" "$E"
+  printf '%s FAIL   server  src/services/runtimes/codex/app-server/__tests__/background-endings.binary.test.ts > ends at Stop\n' "$(ts)"
+  printf '%s Test Files  1 failed | 4 passed (5)\n' "$(ts)"
+}
+codex_dir() {
+  local d
+  d=$(case_dir "$1")
+  codex_jobs_json >"$d/jobs.json"
+  rm -f "$d/logs/3.log"
+  codex_log >"$d/logs/20.log"
+  printf '# a comment\ncodex-sandbox\t%s\towner=ci-steward ticket=DOR-5098 since=2026-12-24\n' "$SIG" >"$d/known-job-flakes.txt"
+  echo "$d"
+}
+
+d=$(codex_dir codex-rerun)
+check 'codex-sandbox failed on a listed signature: re-run' 'RERUN known-job-flake' "$(verdict "$d")"
+
+d=$(codex_dir codex-caret)
+codex_log | sed "s/$E/^[/g" >"$d/logs/20.log"
+check 'codex-sandbox: colour codes as gh prints them are stripped' 'RERUN known-job-flake' "$(verdict "$d")"
+
+d=$(codex_dir codex-and-flake-shard)
+edit "$d/jobs.json" '(.jobs[] | select(.id == 3)) |= (.conclusion = "failure" | .steps = [
+    {name: "Run the affected packages'"'"' test suites (shard 5/6)", conclusion: "failure"}])
+  | (.jobs[] | select(.id == 9) | .steps) = [{name: "Require all shards green", conclusion: "failure"}]'
+flake_log >"$d/logs/3.log"
+check 'codex-sandbox signature plus a listed shard flake: re-run' 'RERUN known-job-flake' "$(verdict "$d")"
+
+d=$(codex_dir codex-and-unlisted-shard)
+edit "$d/jobs.json" '(.jobs[] | select(.id == 3)) |= (.conclusion = "failure" | .steps = [
+    {name: "Run the affected packages'"'"' test suites (shard 5/6)", conclusion: "failure"}])
+  | (.jobs[] | select(.id == 9) | .steps) = [{name: "Require all shards green", conclusion: "failure"}]'
+{ vitest_run apps/server server src/routes/__tests__/rooms.test.ts; printf 'Failed:    @dorkos/server#test\n'; } >"$d/logs/3.log"
+check 'codex-sandbox signature plus an unlisted shard failure: skip' 'SKIP unlisted-failure' "$(verdict "$d")"
+
+d=$(codex_dir codex-no-signature)
+codex_log | grep -vF "$SIG" >"$d/logs/20.log"
+check 'codex-sandbox failed without a listed signature: skip' 'SKIP unlisted-job-failure' "$(verdict "$d")"
+
+d=$(codex_dir codex-near-signature)
+codex_log | sed "s|/tmp/\\.git'|/tmp/.gitx'|" >"$d/logs/20.log"
+check 'codex-sandbox: a near miss of the signature is no match' 'SKIP unlisted-job-failure' "$(verdict "$d")"
+
+d=$(codex_dir codex-regex-entry)
+printf 'codex-sandbox\tENOENT: .* stat .*/tmp/.git.*\towner=ci-steward ticket=DOR-5098\n' >"$d/known-job-flakes.txt"
+check 'codex-sandbox: a list signature is a fixed string, never a pattern' 'SKIP unlisted-job-failure' "$(verdict "$d")"
+
+d=$(codex_dir codex-plus-other-job)
+edit "$d/jobs.json" '.total_count = 6 | .jobs += [{id: 6, name: "test-binary", conclusion: "failure",
+  steps: [{name: "Run the binary CLI suites", conclusion: "failure"}]}]'
+check 'codex-sandbox signature plus an unrelated failed job: skip' 'SKIP other-job-failed' "$(verdict "$d")"
+
+d=$(codex_dir codex-no-log)
+rm -f "$d/logs/20.log"
+check 'codex-sandbox: an unreadable log: skip' 'SKIP unreadable-log' "$(verdict "$d")"
+
+d=$(codex_dir codex-empty-log)
+: >"$d/logs/20.log"
+check 'codex-sandbox: an empty log: skip' 'SKIP unreadable-log' "$(verdict "$d")"
+
+d=$(codex_dir codex-no-list)
+rm -f "$d/known-job-flakes.txt"
+check 'codex-sandbox: no job list at all: skip' 'SKIP unlisted-job-failure' "$(verdict "$d")"
+
+d=$(codex_dir codex-entry-no-ticket)
+printf 'codex-sandbox\t%s\towner=ci-steward\n' "$SIG" >"$d/known-job-flakes.txt"
+check 'codex-sandbox: a list entry with no ticket counts for nothing' 'SKIP unlisted-job-failure' "$(verdict "$d")"
+
+d=$(codex_dir codex-entry-other-job)
+printf 'test-binary\t%s\towner=ci-steward ticket=DOR-5098\n' "$SIG" >"$d/known-job-flakes.txt"
+check 'codex-sandbox: a signature listed for another job does not cover it' 'SKIP unlisted-job-failure' "$(verdict "$d")"
+
+d=$(codex_dir codex-list-cannot-add-a-job)
+edit "$d/jobs.json" '(.jobs[] | select(.id == 20) | .name) = "test-binary"'
+printf 'test-binary\t%s\towner=ci-steward ticket=DOR-5098\n' "$SIG" >"$d/known-job-flakes.txt"
+check 'a job the script does not name is never covered by the list' 'SKIP other-job-failed' "$(verdict "$d")"
+
+d=$(codex_dir codex-other-step)
+edit "$d/jobs.json" '(.jobs[] | select(.id == 20) | .steps[0].conclusion) = "failure"'
+check 'codex-sandbox failed at another step too: skip' 'SKIP other-step-failed' "$(verdict "$d")"
+
+d=$(codex_dir codex-proof-step)
+edit "$d/jobs.json" '(.jobs[] | select(.id == 20) | .steps) = [
+  {name: "Require both protected probes and reject missing binaries or skipped tests", conclusion: "failure"}]'
+check 'codex-sandbox failed at its proof step, not its suite: skip' 'SKIP other-step-failed' "$(verdict "$d")"
+
+d=$(codex_dir codex-fanin-shards-step)
+edit "$d/jobs.json" '(.jobs[] | select(.id == 9) | .steps) = [{name: "Require all shards green", conclusion: "failure"}]'
+check 'the fan-in red on the shards when no shard failed: skip' 'SKIP other-step-failed' "$(verdict "$d")"
+
+d=$(codex_dir codex-fanin-other-step)
+edit "$d/jobs.json" '(.jobs[] | select(.id == 9) | .steps) = [{name: "Require packaged community proof green", conclusion: "failure"}]'
+check 'the fan-in red at a roll-up other than codex-sandbox'"'"'s: skip' 'SKIP other-step-failed' "$(verdict "$d")"
+
+d=$(codex_dir codex-attempt-2)
+edit "$d/run.json" '.run_attempt = 2'
+check 'codex-sandbox signature on a second attempt: skip' 'SKIP already-rerun' "$(verdict "$d")"
+
+d=$(codex_dir codex-head-rerun)
+edit "$d/head-runs.json" '.workflow_runs += [{id: 99, workflow_id: 55, head_sha: "'"$HEAD"'", run_attempt: 2}]'
+check 'codex-sandbox signature at a head already re-run: skip' 'SKIP head-already-rerun' "$(verdict "$d")"
+
 # --- the run, the head and the pull request ----------------------------------
 
 d=$(case_dir attempt-2)
@@ -325,6 +449,23 @@ printf 'apps/x/src/a.ts  # owner=x ticket=DOR-1\n' >"$tmp/bad-list.txt"
 out=$(bash "$SCRIPT" check-list "$tmp/bad-list.txt" 2>&1)
 check 'check-list refuses a path that is not a test file' 1 "$?"
 
+out=$(bash "$SCRIPT" check-job-list "$repo_root/ci/known-job-flakes.txt" 2>&1)
+check 'every entry in ci/known-job-flakes.txt has a known job, an owner and a ticket' 0 "$?"
+check 'ci/known-job-flakes.txt lists the /tmp/.git race for codex-sandbox' yes \
+  "$(has "$(cat "$repo_root/ci/known-job-flakes.txt")" "codex-sandbox"$'\t'"$SIG"$'\t')"
+printf 'codex-sandbox\t%s\towner=ci-steward\n' "$SIG" >"$tmp/bad-list.txt"
+out=$(bash "$SCRIPT" check-job-list "$tmp/bad-list.txt" 2>&1)
+check 'check-job-list refuses an entry with no ticket' 1 "$?"
+printf 'test-binary\t%s\towner=x ticket=DOR-1\n' "$SIG" >"$tmp/bad-list.txt"
+out=$(bash "$SCRIPT" check-job-list "$tmp/bad-list.txt" 2>&1)
+check 'check-job-list refuses a job the script does not name' 1 "$?"
+printf 'codex-sandbox\tENOENT\towner=x ticket=DOR-1\n' >"$tmp/bad-list.txt"
+out=$(bash "$SCRIPT" check-job-list "$tmp/bad-list.txt" 2>&1)
+check 'check-job-list refuses a signature under 20 characters' 1 "$?"
+printf 'codex-sandbox  %s  owner=x ticket=DOR-1\n' "$SIG" >"$tmp/bad-list.txt"
+out=$(bash "$SCRIPT" check-job-list "$tmp/bad-list.txt" 2>&1)
+check 'check-job-list refuses fields not separated by tabs' 1 "$?"
+
 # --- the live path, against a stubbed gh -------------------------------------
 
 stub=$tmp/gh-stub.sh
@@ -369,7 +510,8 @@ live() { # dir, args...
   local d=$1
   shift
   : >"$d/calls"
-  out=$(env GH="$stub" GH_FIX="$d" REPO=acme/widgets FLAKES="$d/known-flakes.txt" bash "$SCRIPT" run "$@" 2>&1)
+  out=$(env GH="$stub" GH_FIX="$d" REPO=acme/widgets FLAKES="$d/known-flakes.txt" \
+    JOB_FLAKES="$d/known-job-flakes.txt" bash "$SCRIPT" run "$@" 2>&1)
 }
 posts() { grep -c '^api -X POST' "$1/calls" | tr -d ' '; }
 
@@ -418,6 +560,17 @@ jq --arg h "$HEAD" '.workflow_runs += [{id: 102, workflow_id: 55, head_sha: $h, 
 live "$d" 101
 check 'live: another run for the head was re-run since the reads: left alone' 0 "$(posts "$d")"
 check 'live: and says why' yes "$(has "$out" 'reason=head-changed')"
+
+d=$(codex_dir live-codex)
+live "$d" 101
+check 'live: a listed codex-sandbox signature is re-run' 1 "$(posts "$d")"
+check 'live: its log is read' yes "$(has "$(cat "$d/calls")" 'api --allow-escape-sequences repos/acme/widgets/actions/jobs/20/logs')"
+check 'live: and it says why' yes "$(has "$out" 'verdict=RERUN reason=known-job-flake')"
+
+d=$(codex_dir live-codex-unlisted)
+codex_log | grep -vF "$SIG" >"$d/logs/20.log"
+live "$d" 101
+check 'live: codex-sandbox with no listed signature is not re-run' 0 "$(posts "$d")"
 
 d=$(case_dir live-down)
 rm -f "$d/run.json" "$d/jobs.json"

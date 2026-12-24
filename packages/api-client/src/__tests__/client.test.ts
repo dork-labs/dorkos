@@ -61,7 +61,7 @@ describe('createApiClient', () => {
         new Headers({ [name]: 'secret' }),
         [[name, 'secret']],
       ]) {
-        const call = api.call('computers.get', { headers: shape as Record<string, string> });
+        const call = api.call('computers.get_status', { headers: shape as Record<string, string> });
         const error = await call.catch((e: unknown) => e);
         expect(error).toBeInstanceOf(TypeError);
         expect((error as Error).message).toContain(name.toLowerCase());

@@ -74,6 +74,7 @@ import { mountWindowSignalRoutes } from './session-touch-handler.js';
 import { mountSessionListRoutes } from './session-lists.js';
 import { sessionCommandIntentHandler } from './session-command-intent-handler.js';
 import { interruptSessionChat } from './session-interrupt.js';
+import { stopChatTask } from '../services/runs/intents/stop-chat-task.js';
 import { sessionDevtoolsActionHandler, sessionDevtoolsIngestHandler } from './session-devtools.js';
 import { createSessionCanvasRoutes, type SessionCanvasDeps } from './session-canvas.js';
 import { sessionDevtoolsRecordingHandler } from './session-recording.js';
@@ -122,10 +123,7 @@ export interface SessionRouteDeps extends SessionOriginResolvers, SessionCanvasD
   roomSessionBindings?: RoomBindingsPort;
   /** Where a room conversation runs, for a message that starts a turn in one (DOR-1624). */
   roomSessionPlace?: RoomSessionPlacePort;
-  /**
-   * The turn port a message is handed over through (T6c). Absent on a bare
-   * test server, whose messages take the launch path directly.
-   */
+  /** The turn port a message is handed over through (T6c); absent on a bare test server. */
   turns?: SessionTurns;
 }
 
@@ -158,10 +156,11 @@ const sessionTurnControl: TurnControl = {
       chatId,
       requestId
     ),
-  async stopTask(sessionId, taskId) {
+  // Through the turn port to the task's own run; a task it did not start, at the runtime (W9).
+  async stopChatTask(sessionId, taskId) {
     const runtime = await runtimeRegistry.resolveForSession(sessionId);
     try {
-      const receipt = await runtime.stopTask(sessionId, taskId);
+      const receipt = await stopChatTask(sessionId, taskId, runtime);
       if (receipt.outcome !== 'not-running') return { kind: 'stopped', receipt };
       return { kind: 'not-running', sessionKnown: runtime.hasSession(sessionId) };
     } catch {

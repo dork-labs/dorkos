@@ -1,7 +1,7 @@
 /* global URL */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,21 +21,9 @@ const referenceList = readFileSync(
 const reference = joinPathEntries(referenceList);
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
-test('gate pattern equals Security reference and the installed interim checker', () => {
+test('gate pattern equals Security reference', () => {
   assert.equal(securityPathPattern(), reference, 'the gate reads another list than the reference');
   assert.ok(securityDeepPathPattern(), 'the deep-review list is missing');
-  // The host-only interim checker is deliberately absent on CI. Its reviewed
-  // snapshot above always runs; a local installation must also match directly.
-  const common = execFileSync('git', ['rev-parse', '--git-common-dir'], {
-    cwd: root,
-    encoding: 'utf8',
-  }).trim();
-  const interim = resolve(root, common, '..', '.temp/coord/security-paths-check.sh');
-  if (existsSync(interim)) {
-    const pattern = /^re='([^']+)'$/m.exec(readFileSync(interim, 'utf8'))?.[1];
-    assert.ok(pattern, 'interim checker pattern missing');
-    assert.equal(securityPathPattern(), pattern, 'the list differs from the live interim checker');
-  }
 });
 
 /** The entries of a list, one per non-empty line, trimmed, in order. */

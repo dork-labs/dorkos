@@ -458,7 +458,8 @@ contractSuite(
     {
       name: 'GET /api/cloud/communities refuses while spaces are off',
       path: '/api/cloud/communities',
-      expect: { status: 404, headers: { 'cache-control': null }, body: SPACES_DISABLED },
+      // `cloud.list_hosted_communities` sends `no-store` on its precheck's refusal too (DOR-4978).
+      expect: { status: 404, headers: NO_STORE, body: SPACES_DISABLED },
     },
     {
       name: 'POST /api/cloud/communities refuses while spaces are off',

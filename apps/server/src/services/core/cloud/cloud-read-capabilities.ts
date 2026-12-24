@@ -133,7 +133,11 @@ const Unavailable = z.object({ available: z.literal(false) });
  * @param what - What was being read, for the log line.
  * @param sentence - The sentence the hand route said.
  */
-function readFailed(error: unknown, what: string, sentence: string = SAYS.unreachable): never {
+export function readFailed(
+  error: unknown,
+  what: string,
+  sentence: string = SAYS.unreachable
+): never {
   const cause = problemOf(error);
   logger.warn(`[Cloud] Could not read ${what}`, {
     ...logError(error),

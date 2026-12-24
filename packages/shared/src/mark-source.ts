@@ -122,6 +122,8 @@ export type CarriedHoldRead = boolean | { readonly sources: readonly ReadMarkSou
 /**
  * How a turn that started marked was started. `spin-off` is a `session_start` chat whose launcher's
  * turn held a mark, named from the server's own record of the launch, never from the tool's input.
+ * `spin-off-cleared` is such a chat that started unmarked, because a person said yes to the brief
+ * it was started with: its row marks nothing and names the approval.
  */
 export type MarkStartKind =
   | 'stranger'
@@ -131,6 +133,7 @@ export type MarkStartKind =
   | 'heartbeat'
   | 'handoff'
   | 'spin-off'
+  | 'spin-off-cleared'
   | 'restart'
   | 'unknown';
 
@@ -145,10 +148,31 @@ export type MarkStartKind =
  */
 export type MarkRecordSource =
   | ReadMarkSource
-  | { readonly kind: 'start'; readonly startKind: MarkStartKind }
+  | {
+      readonly kind: 'start';
+      readonly startKind: MarkStartKind;
+      /** For a spin-off's start a card was raised for: the card's approval id. */
+      readonly approvalId?: string;
+    }
   | {
       readonly kind: 'carried';
       readonly sources?: readonly string[];
       readonly trusted?: readonly string[];
     }
   | { readonly kind: 'previous-turn' };
+
+/**
+ * What a chat a person cleared of its launcher's carried mark still owes the launcher on a file
+ * read (spec `fewer-asks` item 12): when the launcher first took outside words, and its sources.
+ */
+export interface ClearedReadOwed {
+  /** When the launcher first took outside words (epoch ms); `undefined` when that is not known. */
+  since: number | undefined;
+  /** The launcher's sources, as a read of its words passes them on; never empty. */
+  sources: readonly ReadMarkSource[];
+  /**
+   * The Claude config folder the chat was launched on (its account's own `CLAUDE.md`, skills and
+   * plugins), when it runs on Claude Code; absent for another runtime.
+   */
+  claudeRoot?: string;
+}

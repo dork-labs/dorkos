@@ -75,6 +75,12 @@ const NOT_READING_INSTALLS: Record<string, string> = {
   // skill from the pin by naming it like a backup (DOR-3068).
   'apps/server/src/services/runtimes/claude-code/folder-settings/folder-config-scripts.ts':
     "fingerprints an agent home's own .claude folders for the pin, where skipping a name would hide it",
+  // A cleared spin-off's change detector (fewer asks item 12): it walks the folders a runtime
+  // loads on its own, skills included, to see whether anything changed since the launcher read
+  // outside words. A sibling-named entry a runtime still loads would be an unchecked place to plant
+  // text, so it never skips a name.
+  'apps/server/src/services/runtimes/shared/tools/cleared-file-reads.ts':
+    'a change detector must see every entry; skipping a sibling name would leave a place to plant text unchecked',
   'apps/server/src/services/marketplace/lib/schedules/validate-package-schedules.ts':
     'reads the contents of the package being installed, not an install root',
   'apps/server/src/services/marketplace/flows/install-skill-pack.ts':
