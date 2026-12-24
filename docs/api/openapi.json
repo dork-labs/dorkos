@@ -4397,6 +4397,9 @@
           "activity": {
             "$ref": "#/components/schemas/SessionActivity"
           },
+          "phase": {
+            "$ref": "#/components/schemas/SessionPhase"
+          },
           "steerable": {
             "type": "boolean"
           }
@@ -4625,6 +4628,14 @@
         },
         "required": [
           "toolName"
+        ]
+      },
+      "SessionPhase": {
+        "type": "string",
+        "enum": [
+          "reasoning",
+          "tool",
+          "text"
         ]
       },
       "InteractionPendingEvent": {
@@ -20985,36 +20996,17 @@
       "WebhookAdapterConfig": {
         "type": "object",
         "properties": {
-          "inbound": {
-            "$ref": "#/components/schemas/WebhookInboundConfig"
+          "subject": {
+            "type": "string",
+            "minLength": 1
           },
           "outbound": {
             "$ref": "#/components/schemas/WebhookOutboundConfig"
           }
         },
         "required": [
-          "inbound",
-          "outbound"
-        ]
-      },
-      "WebhookInboundConfig": {
-        "type": "object",
-        "properties": {
-          "subject": {
-            "type": "string",
-            "minLength": 1
-          },
-          "secret": {
-            "type": "string",
-            "minLength": 16
-          },
-          "previousSecret": {
-            "type": "string"
-          }
-        },
-        "required": [
           "subject",
-          "secret"
+          "outbound"
         ]
       },
       "WebhookOutboundConfig": {
@@ -34401,7 +34393,7 @@
             }
           },
           "400": {
-            "description": "`invalid_request`: the body or a setting failed its checks. `fields` lists the refused settings by key (`token`, `inbound.subject`), never their values.",
+            "description": "`invalid_request`: the body or a setting failed its checks. `fields` lists the refused settings by key (`token`, `subject`), never their values.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -34725,7 +34717,7 @@
             }
           },
           "400": {
-            "description": "`invalid_request`: the body or a setting failed its checks. `fields` lists the refused settings by key (`token`, `inbound.subject`), never their values.",
+            "description": "`invalid_request`: the body or a setting failed its checks. `fields` lists the refused settings by key (`token`, `subject`), never their values.",
             "content": {
               "application/problem+json": {
                 "schema": {

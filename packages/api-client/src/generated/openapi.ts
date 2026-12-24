@@ -15711,6 +15711,7 @@ export interface components {
             lastError?: components["schemas"]["ErrorEvent"];
             limit?: components["schemas"]["SessionLimit"];
             activity?: components["schemas"]["SessionActivity"];
+            phase?: components["schemas"]["SessionPhase"];
             steerable?: boolean;
         };
         SessionContextUsage: {
@@ -15769,6 +15770,8 @@ export interface components {
             toolName: string;
             target?: string;
         };
+        /** @enum {string} */
+        SessionPhase: "reasoning" | "tool" | "text";
         InteractionPendingEvent: {
             sessionId: string;
             cwd: string;
@@ -19855,13 +19858,8 @@ export interface components {
             approverAllowlist: string[];
         };
         WebhookAdapterConfig: {
-            inbound: components["schemas"]["WebhookInboundConfig"];
-            outbound: components["schemas"]["WebhookOutboundConfig"];
-        };
-        WebhookInboundConfig: {
             subject: string;
-            secret: string;
-            previousSecret?: string;
+            outbound: components["schemas"]["WebhookOutboundConfig"];
         };
         WebhookOutboundConfig: {
             /** Format: uri */
@@ -26439,7 +26437,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description `invalid_request`: the body or a setting failed its checks. `fields` lists the refused settings by key (`token`, `inbound.subject`), never their values. */
+            /** @description `invalid_request`: the body or a setting failed its checks. `fields` lists the refused settings by key (`token`, `subject`), never their values. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -26518,7 +26516,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description `invalid_request`: the body or a setting failed its checks. `fields` lists the refused settings by key (`token`, `inbound.subject`), never their values. */
+            /** @description `invalid_request`: the body or a setting failed its checks. `fields` lists the refused settings by key (`token`, `subject`), never their values. */
             400: {
                 headers: {
                     [name: string]: unknown;

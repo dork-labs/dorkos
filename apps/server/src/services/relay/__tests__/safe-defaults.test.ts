@@ -81,9 +81,7 @@ describe('carryForwardAdapterDefaults', () => {
       carriedConfig('telegram', { ...TELEGRAM, dmPolicy: 'allowlist', dmAllowlist: ['42'] })
         .dmPolicy
     ).toBe('allowlist');
-    expect(
-      carriedConfig('webhook', { inbound: { subject: 's', secret: 'x'.repeat(16) } })
-    ).not.toHaveProperty('dmPolicy');
+    expect(carriedConfig('webhook', { subject: 's' })).not.toHaveProperty('dmPolicy');
   });
 
   it('closes an unreadable stored value rather than letting it through', () => {

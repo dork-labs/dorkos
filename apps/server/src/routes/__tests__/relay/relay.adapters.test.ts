@@ -152,119 +152,20 @@ describe('Adapter routes', () => {
     });
   });
 
-  describe('POST /api/relay/webhooks/:adapterId', () => {
-    it('routes a valid webhook to the adapter and returns 200', async () => {
+  // P19 (spec `one-wake-and-watchers` §10.6): a webhook only sends now, so the
+  // path that took its incoming posts is gone, for a webhook and anything else.
+  it.each(['wh-github', 'tg-main', 'wh-nobody'])(
+    'answers a post to the old inbound webhook path for %s as not found',
+    async (id) => {
       const res = await request(server)
-        .post('/api/relay/webhooks/wh-github')
-        .set('Content-Type', 'application/json')
-        .set('X-Signature', 'test-sig')
-        .set('X-Timestamp', String(Math.floor(Date.now() / 1000)))
-        .set('X-Nonce', 'test-nonce')
-        .send(JSON.stringify({ event: 'push', repo: 'test' }));
-
-      expect(res.status).toBe(200);
-      expect(adapterManager._mockWebhookAdapter.handleInbound).toHaveBeenCalled();
-    });
-
-    // DOR-3650: a non-webhook connection answers exactly as a missing one, so
-    // the route never says which ids exist.
-    it('answers a non-webhook adapter with the flat 401 (DOR-3650)', async () => {
-      const res = await request(server)
-        .post('/api/relay/webhooks/tg-main')
+        .post(`/api/relay/webhooks/${id}`)
         .set('Content-Type', 'application/json')
         .send('{}');
 
-      expect(res.status).toBe(401);
-      expect(res.body.code).toBe('invalid_signature');
-    });
-
-    it('returns 401 when signature verification fails', async () => {
-      vi.mocked(adapterManager._mockWebhookAdapter.handleInbound).mockResolvedValue({
-        ok: false,
-        error: 'Invalid signature',
-      });
-
-      const res = await request(server)
-        .post('/api/relay/webhooks/wh-github')
-        .set('Content-Type', 'application/json')
-        .send('{}');
-
-      expect(res.status).toBe(401);
-      expect(res.body.code).toBe('invalid_signature');
-    });
-
-    // A refusal that runs before the signature (an address DorkOS keeps) must
-    // look like every other unverified refusal, so it tells a stranger nothing.
-    it('answers a refused address with the same flat 401, before any signature check', async () => {
-      vi.mocked(adapterManager._mockWebhookAdapter.handleInbound).mockResolvedValue({
-        ok: false,
-        error: 'reserved',
-        status: 403,
-      });
-
-      const res = await request(server)
-        .post('/api/relay/webhooks/wh-github')
-        .set('Content-Type', 'application/json')
-        .send('{}');
-
-      expect(res.status).toBe(401);
-      expect(res.body.code).toBe('invalid_signature');
-    });
-
-    // DOR-3650 / DOR-4979 review: everything before a verified signature looks
-    // the same, so an unsigned caller can't tell which ids exist or run.
-    it('answers every unverified refusal with the same status and body', async () => {
-      const unknown = await request(server)
-        .post('/api/relay/webhooks/wh-nobody')
-        .set('Content-Type', 'application/json')
-        .send('{}');
-
-      const registry = adapterManager.getRegistry();
-      vi.mocked(registry.get).mockReturnValueOnce(undefined);
-      const stopped = await request(server)
-        .post('/api/relay/webhooks/wh-github')
-        .set('Content-Type', 'application/json')
-        .send('{}');
-
-      const untyped = await request(server).post('/api/relay/webhooks/wh-github');
-
-      vi.mocked(adapterManager._mockWebhookAdapter.handleInbound).mockResolvedValue({
-        ok: false,
-        error: 'Invalid signature',
-      });
-      const badSignature = await request(server)
-        .post('/api/relay/webhooks/wh-github')
-        .set('Content-Type', 'application/json')
-        .send('{}');
-
-      for (const res of [stopped, untyped, badSignature]) {
-        expect(res.status).toBe(unknown.status);
-        expect(res.body).toEqual(unknown.body);
-      }
-      expect(unknown.status).toBe(401);
-      expect(unknown.body.code).toBe('invalid_signature');
-    });
-
-    it.each([
-      [503, 'temporarily_unavailable'],
-      [500, 'internal_error'],
-    ] as const)('answers a delivery failure after the signature as %i %s', async (status, code) => {
-      vi.mocked(adapterManager._mockWebhookAdapter.handleInbound).mockResolvedValue({
-        ok: false,
-        error: 'Publish failed',
-        status,
-      });
-
-      const res = await request(server)
-        .post('/api/relay/webhooks/wh-github')
-        .set('Content-Type', 'application/json')
-        .send('{}');
-
-      expect(res.status).toBe(status);
-      expect(res.body.code).toBe(code);
-      expect(JSON.stringify(res.body)).not.toContain('Publish failed');
-    });
-  });
+      expect(res.status).toBe(404);
+      expect(res.body.code).toBe('not_found');
+    }
+  );
 
   describe('POST /api/relay/adapters', () => {
     it('returns 201 on success, written by a person', async () => {
@@ -273,7 +174,7 @@ describe('Adapter routes', () => {
         .send({
           type: 'webhook',
           id: 'wh-new',
-          config: { inbound: { subject: 'relay.webhook.new', secret: 'secret-long-enough' } },
+          config: { subject: 'relay.webhook.new' },
         });
 
       expect(res.status).toBe(201);
@@ -335,7 +236,7 @@ describe('Adapter routes', () => {
           .send({
             type: 'webhook',
             id: 'wh-agent',
-            config: { inbound: { subject: 'relay.webhook.agent', secret: 'secret-long-enough' } },
+            config: { subject: 'relay.webhook.agent' },
           });
         await request(server)
           .patch('/api/relay/adapters/wh-agent/config')

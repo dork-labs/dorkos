@@ -403,6 +403,14 @@ tracked:
       but, when it was queued, lacked a `qa-real-data` label added after it.
       Read by hand from each PR's file list and label events, arm-door.yml's
       verdict lines and the arm log; not computed by the daily collector.
+  - id: tracked.pm-text-merges-unlabelled
+    unit: count
+    definition: >-
+      Pull requests merged to main per 7 days whose change touches a PM case
+      in ci/pm-go-paths.json (scripts/ci/pm-go-paths.sh hits on the squash's
+      files and patches) and that did not carry the `pm-go-needed` label when
+      they merged. Read by hand from main's first-parent history and each PR's
+      labels; not computed by the daily collector.
   - id: tracked.merge-tail-unknown-skips
     unit: count
     definition: >-

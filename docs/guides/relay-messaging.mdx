@@ -383,23 +383,24 @@ When an agent starts working on your message, Slack shows it: your message gets 
 
 ### Webhook adapter
 
-The webhook adapter is a generic HTTP bridge. It can receive messages from other services and forward Relay messages out as HTTP requests, both directions signed with HMAC-SHA256 (a signature that proves the request wasn't tampered with).
+A webhook connection sends Relay messages out as HTTP requests, each signed with HMAC-SHA256 (a signature that proves the request came from your DorkOS and wasn't changed on the way). Messages sent to the webhook's own address go to the URL you set.
 
 ```json
 {
   "id": "my-webhook",
   "type": "webhook",
-  "builtin": true,
   "enabled": true,
   "config": {
-    "url": "https://example.com/hook",
-    "secret": "your-hmac-secret",
-    "subjectPrefix": "relay.webhook.incoming"
+    "subject": "relay.webhook.my-service",
+    "outbound": {
+      "url": "https://example.com/hook",
+      "secret": "your-hmac-secret"
+    }
   }
 }
 ```
 
-Inbound requests arrive at `POST /api/relay/webhooks/{adapterId}`. DorkOS checks the signature, reads the payload, and publishes it under the configured subject prefix. You can rotate your secret with a 24-hour overlap window so nothing breaks mid-rotation.
+A webhook doesn't take incoming posts. To let an outside service reach DorkOS, connect it under Connections and use its events.
 
 ### Hot reload
 
@@ -543,7 +544,6 @@ The `config.json` file controls rate limiting, circuit breakers, and backpressur
 | `GET`    | `/api/relay/bindings`                  | List bridge-to-agent bindings                    |
 | `POST`   | `/api/relay/bindings`                  | Create a bridge-to-agent binding                 |
 | `DELETE` | `/api/relay/bindings/:id`              | Remove a binding                                 |
-| `POST`   | `/api/relay/webhooks/:adapterId`       | Inbound webhook receiver                         |
 
 ## Next steps
 

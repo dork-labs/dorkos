@@ -522,7 +522,7 @@ describe('UninstallFlow', () => {
         type: 'webhook',
         enabled: false,
         config: {
-          inbound: { subject: `relay.webhook.${id}`, secret: 'a-very-long-secret-16' },
+          subject: `relay.webhook.${id}`,
           outbound: { url: 'https://example.com/hook', secret: 'another-long-secret-16' },
         },
       };
