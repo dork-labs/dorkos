@@ -78,6 +78,11 @@ export interface DirectSendDeps {
    * to which agent home. A chat that is gone answers unbound.
    */
   readonly describeChat: (sessionId: string) => Promise<{ bound: boolean; agentPath?: string }>;
+  /**
+   * The words the agent has written so far in a chat's turn now running, for a
+   * run stream first opened mid-reply (§9.2); empty when no turn runs there.
+   */
+  readonly replySoFar: (sessionId: string) => string;
   // runs.get / runs.halt: the reply's read, fence and mark, handed in at boot the same way.
   /** A chat's history as the app reads it (`chatHistoryOf`): the runtime's own, senders stamped. */
   readonly chatHistory: (sessionId: string) => Promise<readonly HistoryMessage[]>;

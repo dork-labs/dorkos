@@ -45,7 +45,7 @@ import { registerExtensionRoomsOpenApi } from './extensions/extension-rooms-open
 import { registerCloudOpenApi } from './host/cloud-openapi.js';
 import { registerAdminSystemOpenApi } from './host/admin-system-openapi.js';
 import { registerProblemOpenApi } from './problem-openapi.js';
-import { registerEventsOpenApi } from './events-openapi.js';
+import { registerEventsOpenApi, registerRunStreamOpenApi } from './events-openapi.js';
 import { registerServedStreamsOpenApi } from './served-streams-openapi.js';
 import { RelayedSessionStreamFrameSchema } from './stream-frames-openapi.js';
 import { registerAgentsOpenApi } from './agents-openapi.js';
@@ -100,6 +100,7 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerCloudOpenApi(registry);
   registerAdminSystemOpenApi(registry);
   registerEventsOpenApi(registry);
+  registerRunStreamOpenApi(registry);
   // B12 of DOR-4978: hand routes described as they answer today.
   registerAgentsOpenApi(registry);
   registerMeshAgentsOpenApi(registry);

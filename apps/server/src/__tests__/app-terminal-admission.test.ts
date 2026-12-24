@@ -358,7 +358,9 @@ describe('main HTTP admission through the real app', () => {
     // 68 -> 69: the owner's own view of a published page, read-only (canvas-html).
     expect(mounts).toContain('/api/page-views');
     // 68 -> 67: remote access's last actions moved there too (DOR-4978).
-    expect(mounts).toHaveLength(67);
+    // 67 -> 68: one run's stream, `/api/runs` (spec `send-to-an-agent` §9.2).
+    expect(mounts).toContain('/api/runs');
+    expect(mounts).toHaveLength(68);
     const byHand = [
       '/',
       '/x/fixture',

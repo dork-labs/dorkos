@@ -395,6 +395,7 @@
     "GET /api/rooms/:id/sessions",
     "GET /api/rooms/threads",
     "GET /api/runs/:runId",
+    "GET /api/runs/:runId/events",
     "GET /api/runs/account-waits",
     "GET /api/runs/turn-usage",
     "GET /api/runtime-control/capabilities",

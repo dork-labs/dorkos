@@ -1368,6 +1368,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{runId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One run’s status and reply, as it happens (SSE)
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     A narrow view of one run, for a caller that may read it: the caller that started it, the person, or a key with all-chats reach. Anyone else, and a run that does not exist, get the same `404 not_found`. Each frame’s `data:` is one event, `{ seq, at, type, payload }`, of four types: `run.status` (first, and on every change), `run.text` (words of the reply as they are written), `run.held` (an action waits for a person; nothing of it is sent) and `run.ended` (last, with how it ended and its reply; the stream then closes). No tool call, tool result or thinking is ever sent. `id:` is an opaque cursor: reconnect with it as `Last-Event-ID` to get what you missed. A cursor the server no longer holds gets a snapshot instead: one `run.status`, then, once the reply has begun, one `run.text` with `snapshot: true` holding it so far (replace what you have). An agent gets no `run.text`: it reads the reply once, in `run.ended`. Snapshot frames have `seq: null` and no `id:`. Comment lines keep an idle stream open; the server never ends one for time.
+         */
+        get: operations["runs.getEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agents/current": {
         parameters: {
             query?: never;
@@ -7234,7 +7256,7 @@ export interface paths {
          * Stop a run
          * @description **Preview.** This operation may change in any release.
          *
-         *     Stop a run you started that has not started yet: it is cancelled and leaves its chat’s queue, and the chat’s other waiting messages stay. A run already running is not stopped here yet (`stopped: false`, with a note); an ended run answers its status. Whoever may read a run may stop it.
+         *     Stop a run you started. One still waiting is cancelled and leaves its chat’s queue; one running is stopped. Either way only that run: the chat’s other waiting messages stay, in order. An ended run answers its status. Whoever may read a run may stop it.
          */
         post: operations["runs.halt"];
         delete?: never;
@@ -15808,6 +15830,38 @@ export interface components {
             seq: number | null;
             /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
             at: string;
+            /** @enum {string} */
+            type: "run.status";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "run.text";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "run.held";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
+            /** @enum {string} */
+            type: "run.ended";
+            payload?: unknown;
+        } | {
+            /** @description Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame. */
+            seq: number | null;
+            /** @description When the server emitted the event, ISO 8601. A replayed event keeps its first one. */
+            at: string;
             /** @description `ext:<extensionId>:<event>`, an event an extension emits. */
             type: string;
             payload?: unknown;
@@ -16014,6 +16068,70 @@ export interface components {
             domain: string | null;
             /** @enum {string} */
             mode?: "off" | "byo" | "managed";
+        };
+        RunStreamEvent: {
+            /** @description Place in this run’s stream; `null` on a snapshot frame, which has no `id:`. */
+            seq: number | null;
+            /** @description When the server emitted it, ISO 8601. */
+            at: string;
+            /** @enum {string} */
+            type: "run.status";
+            payload: {
+                status: components["schemas"]["RunStatus"];
+                waiting?: components["schemas"]["RunWaitReason"];
+            };
+        } | {
+            /** @description Place in this run’s stream; `null` on a snapshot frame, which has no `id:`. */
+            seq: number | null;
+            /** @description When the server emitted it, ISO 8601. */
+            at: string;
+            /** @enum {string} */
+            type: "run.text";
+            payload: {
+                delta: string;
+                /** @enum {boolean} */
+                snapshot?: true;
+            };
+        } | {
+            /** @description Place in this run’s stream; `null` on a snapshot frame, which has no `id:`. */
+            seq: number | null;
+            /** @description When the server emitted it, ISO 8601. */
+            at: string;
+            /** @enum {string} */
+            type: "run.held";
+            payload: Record<string, never>;
+        } | {
+            /** @description Place in this run’s stream; `null` on a snapshot frame, which has no `id:`. */
+            seq: number | null;
+            /** @description When the server emitted it, ISO 8601. */
+            at: string;
+            /** @enum {string} */
+            type: "run.ended";
+            payload: {
+                ending?: components["schemas"]["RunEnding"];
+                reply?: components["schemas"]["RunReply"];
+            };
+        };
+        /** @enum {string} */
+        RunStatus: "queued" | "starting" | "started" | "running" | "ended" | "settled" | "cancelled" | "superseded";
+        /** @enum {string} */
+        RunWaitReason: "chat_busy" | "agent_busy" | "machine_full" | "paused" | "held_after_restart" | "source_deferred" | "account_out" | "computer_not_ready" | "computer_away" | "computer_busy" | "moving" | "bound_elsewhere";
+        /** @enum {string} */
+        RunEnding: "completed" | "failed" | "stopped" | "limited" | "refused" | "shutdown" | "process_died" | "lost_contact";
+        RunReply: {
+            /** @description The last message the agent wrote in the run; null when it wrote none. */
+            text: string | null;
+            /** @description When that message was written, else when the run ended. ISO 8601. */
+            at: string;
+            /** @description True when the agent wrote more than one message in the run. The chat has the rest. */
+            moreInChat: boolean;
+            /** @description Whether the run’s chat ever held words from outside your team, so the reply may carry them. */
+            outsideWords: boolean;
+            /**
+             * @description Present when the message was longer than 200,000 characters and was cut.
+             * @enum {boolean}
+             */
+            truncated?: true;
         };
         AgentManifest: {
             /** @description ULID assigned at registration (DOR-5604) */
@@ -17771,11 +17889,11 @@ export interface components {
             /** @enum {string} */
             openedBy: "caller" | "runtime" | "recovery";
             attempt: number;
-            waitReason: components["schemas"]["RunWaitReason"];
+            waitReason: components["schemas"]["RunWaitReason"] | null;
             queueMessageId: string | null;
             queuePosition: number | null;
             waitingOnPerson: boolean;
-            ending: components["schemas"]["RunEnding"];
+            ending: components["schemas"]["RunEnding"] | null;
             notice: components["schemas"]["RunNotice"];
             runtimeTurnRef: number | null;
             warnings: components["schemas"]["SessionLaunchWarning"][];
@@ -17783,12 +17901,6 @@ export interface components {
             startedAt: string | null;
             endedAt: string | null;
         };
-        /** @enum {string} */
-        RunStatus: "queued" | "starting" | "started" | "running" | "ended" | "settled" | "cancelled" | "superseded";
-        /** @enum {string|null} */
-        RunWaitReason: "chat_busy" | "agent_busy" | "machine_full" | "paused" | "held_after_restart" | "source_deferred" | "account_out" | "computer_not_ready" | "computer_away" | "computer_busy" | "moving" | "bound_elsewhere" | null;
-        /** @enum {string|null} */
-        RunEnding: "completed" | "failed" | "stopped" | "limited" | "refused" | "shutdown" | "process_died" | "lost_contact" | null;
         /** @enum {string|null} */
         RunNotice: "restart_stopped" | "restart_continued" | "restart_waited_on_you" | "restart_chain_cap" | "extension_stop_pending" | null;
         ChatWakes: {
@@ -20726,7 +20838,7 @@ export interface components {
             caller: components["schemas"]["SendCaller"];
             /** @description The run’s stream, where `run.ended` reports the outcome. */
             stream: string;
-            reply?: components["schemas"]["RunReply"];
+            reply?: components["schemas"]["RunReply"] & unknown;
         };
         SendCaller: {
             /** @enum {string} */
@@ -20740,22 +20852,6 @@ export interface components {
                 /** @enum {string} */
                 reach: "read" | "edit" | "workspace" | "everything";
             } | null;
-        };
-        /** @description Present only when `waitSeconds` was above 0 and the run ended in time. */
-        RunReply: {
-            /** @description The last message the agent wrote in the run; null when it wrote none. */
-            text: string | null;
-            /** @description When that message was written, else when the run ended. ISO 8601. */
-            at: string;
-            /** @description True when the agent wrote more than one message in the run. The chat has the rest. */
-            moreInChat: boolean;
-            /** @description Whether the run’s chat ever held words from outside your team, so the reply may carry them. */
-            outsideWords: boolean;
-            /**
-             * @description Present when the message was longer than 200,000 characters and was cut.
-             * @enum {boolean}
-             */
-            truncated?: true;
         };
         AgentSendInput: {
             /** @description The agent: its id, its `dork:agent:` reference, or its address `dork:<space>/<handle>[/<name>]`. */
@@ -30398,6 +30494,50 @@ export interface operations {
             };
             /** @description `temporarily_unavailable`: too many live connections are open. Try again soon. */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runs.getEvents": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The `id:` of the last frame you received, whole and unchanged (it is opaque). Sends the events after it that you may read, then live ones. A cursor older than the window the server keeps, from before a restart, or for another stream starts a fresh connect instead, which is the snapshot to rebuild from. */
+                "Last-Event-ID"?: string;
+            };
+            path: {
+                /** @description The run id. */
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An SSE stream; each frame's `data:` is one run event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["RunStreamEvent"];
+                };
+            };
+            /** @description `not_found`: no run you can read has that id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited`: too many reads; wait and try again. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

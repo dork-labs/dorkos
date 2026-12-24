@@ -143,6 +143,7 @@ import { createLanAccessRoutes } from '../routes/lan-access.js';
 import type { GlobalMcpStore } from '../services/mesh/global-mcp/global-mcp-store.js';
 import type { GlobalMcpToolLedger } from '../services/mesh/global-mcp/global-mcp-tools.js';
 import eventsRoutes from '../routes/events.js';
+import runEventsRoutes from '../routes/run-events.js';
 import uploadRoutes from '../routes/uploads.js';
 import pageOwnerViewRoutes from '../routes/page-owner-view.js';
 import workbenchServeRoutes from '../routes/workbench-serve.js';
@@ -381,12 +382,11 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   app.route('/api/health', createHealthRoutes(deps));
   app.route('/api/your-browser', createYourBrowserRoutes());
   // Sessions, their messages and the per-session stream. Its WebSocket twin on
-  // `/:id/events` is an upgrade, answered before any route
-  // (`routes/session-events-socket.ts`).
+  // `/:id/events` is an upgrade, answered before any route (`session-events-socket.ts`).
   app.route('/api/sessions', createSessionRoutes(deps.sessions, deps.sessionLocations));
-  // The global event stream over SSE. Its WebSocket twin on the same path is an
-  // upgrade, answered before any route (`routes/events-socket.ts`).
+  // The global stream over SSE (its WebSocket twin is an upgrade, `routes/events-socket.ts`).
   app.route('/api/events', eventsRoutes);
+  app.route('/api/runs', runEventsRoutes); // One run's stream (spec `send-to-an-agent` §9.2).
   app.route('/api/workspaces', workspaceRoutes);
   app.route('/api/projects', projectRoutes);
   // `/api/read-cursors` is `read-cursors.get` and `read-cursors.advance` on the mount (DOR-4978).

@@ -2,13 +2,16 @@
  * The global event stream, `GET /api/events` (`routes/events.ts`), in the API
  * document: every frame's `data:` is one `DorkOsEvent` envelope, with the
  * per-type payload union inside it; `event:` repeats the type and `id:` is an
- * opaque cursor (DOR-5474).
+ * opaque cursor (DOR-5474). Beside it, one run's stream,
+ * `GET /api/runs/{runId}/events` (`routes/run-events.ts`, spec
+ * `send-to-an-agent` §9.2).
  *
  * @module services/core/openapi/events-openapi
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import { DorkOsEventSchema } from '@dorkos/shared/dorkos-events';
+import { RunStreamEventSchema } from '@dorkos/shared/agent-send-schemas';
 import { EVENT_REPLAY_LIMITS } from '../../../lib/event-stream/event-replay-buffer.js';
 import { problemResponse } from './problem-openapi.js';
 
@@ -77,6 +80,50 @@ export function registerEventsOpenApi(registry: OpenAPIRegistry): void {
       503: problemResponse(
         '`temporarily_unavailable`: too many live connections are open. Try again soon.'
       ),
+    },
+  });
+}
+
+/**
+ * Register `GET /api/runs/{runId}/events`, one run's stream.
+ *
+ * @param registry - The server's OpenAPI registry.
+ */
+export function registerRunStreamOpenApi(registry: OpenAPIRegistry): void {
+  registry.registerPath({
+    method: 'get',
+    path: '/api/runs/{runId}/events',
+    tags: ['Runs'],
+    'x-stability': 'preview',
+    summary: 'One run’s status and reply, as it happens (SSE)',
+    description: [
+      'A narrow view of one run, for a caller that may read it: the caller that started it,',
+      'the person, or a key with all-chats reach. Anyone else, and a run that does not exist,',
+      'get the same `404 not_found`. Each frame’s `data:` is one event, `{ seq, at, type,',
+      'payload }`, of four types: `run.status` (first, and on every change), `run.text` (words',
+      'of the reply as they are written), `run.held` (an action waits for a person; nothing of',
+      'it is sent) and `run.ended` (last, with how it ended and its reply; the stream then',
+      'closes). No tool call, tool result or thinking is ever sent. `id:` is an opaque cursor:',
+      'reconnect with it as `Last-Event-ID` to get what you missed. A cursor the server no',
+      'longer holds gets a snapshot instead: one `run.status`, then, once the reply has begun,',
+      'one `run.text` with `snapshot: true` holding it so far (replace what you have).',
+      'An agent gets no `run.text`: it reads the reply once, in `run.ended`.',
+      'Snapshot frames have `seq: null` and no `id:`. Comment lines keep an idle stream open;',
+      'the server never ends one for time.',
+    ].join(' '),
+    request: {
+      params: z.object({ runId: z.string().openapi({ description: 'The run id.' }) }),
+      headers: z.object({
+        'Last-Event-ID': z.string().optional().openapi({ description: CURSOR }),
+      }),
+    },
+    responses: {
+      200: {
+        description: "An SSE stream; each frame's `data:` is one run event.",
+        content: { 'text/event-stream': { schema: RunStreamEventSchema } },
+      },
+      404: problemResponse('`not_found`: no run you can read has that id.'),
+      429: problemResponse('`rate_limited`: too many reads; wait and try again.'),
     },
   });
 }

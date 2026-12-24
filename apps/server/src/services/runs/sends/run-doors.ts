@@ -241,3 +241,22 @@ export const runDoorCapabilities: readonly CapabilityDefinition[] = [
     invoke: async (deps, input, context) => haltRun(sendDepsOf(deps), input, context),
   }),
 ];
+
+let streamDeps: DirectSendDeps | undefined;
+
+/**
+ * Hand the direct-send deps to the run stream (`run-stream.ts`, §9.2). Boot
+ * calls it where it builds them (`startup/steps/agent-persona-deps.ts`); only
+ * the stream's route reads them back, so the stream stays off the computer
+ * side's import closure.
+ *
+ * @param deps - The deps, or `undefined` to clear them.
+ */
+export function setRunStreamDeps(deps: DirectSendDeps | undefined): void {
+  streamDeps = deps;
+}
+
+/** The deps boot handed the run stream, or `undefined` while it has not. */
+export function runStreamDeps(): DirectSendDeps | undefined {
+  return streamDeps;
+}

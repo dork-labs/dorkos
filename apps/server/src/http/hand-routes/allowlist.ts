@@ -247,6 +247,10 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   },
   // Streams: a response that stays open and sends events as they happen.
   stream('/api/events', 'The global event stream (SSE).'),
+  stream(
+    '/api/runs/:runId/events',
+    "One run's status and reply, for the caller that started it (SSE, Last-Event-ID replay)."
+  ),
   stream('/api/sessions/:id/events', "A chat's durable event stream (SSE, Last-Event-ID replay)."),
   stream('/api/rooms/:id/events', "A room's live event stream (SSE)."),
   stream(

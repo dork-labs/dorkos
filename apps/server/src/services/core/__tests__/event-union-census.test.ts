@@ -49,6 +49,10 @@ const NOT_SENT_BY_LITERAL: Record<string, string> = {
   session_status: 'outgoing.type in session-list-broadcaster.ts',
   relay_backpressure: 'eventType in relay-routes.ts',
   relay_signal: 'eventType in relay-routes.ts',
+  'run.status': "a run's own stream, written to its readers (services/runs/sends/run-stream.ts)",
+  'run.text': "a run's own stream, written to its readers (services/runs/sends/run-stream.ts)",
+  'run.held': "a run's own stream, written to its readers (services/runs/sends/run-stream.ts)",
+  'run.ended': "a run's own stream, written to its readers (services/runs/sends/run-stream.ts)",
 };
 
 /** One `eventFanOut.broadcast(` call and its first argument. */

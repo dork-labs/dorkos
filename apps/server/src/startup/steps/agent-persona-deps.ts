@@ -24,6 +24,7 @@ import {
 import { liveProgramIds, programNamesOf } from '../../services/core/auth/programs/program-store.js';
 import { markCallerTurnWithSources } from '../../services/core/capabilities/mark-caller-turn.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { peekProjector } from '../../services/session/session-state-projector.js';
 import {
   chatHoldsOutsideText,
   chatReadSources,
@@ -50,6 +51,7 @@ import { SendClaims } from '../../services/runs/sends/send-claims.js';
 import type { DirectSendDeps } from '../../services/runs/sends/send-deps.js';
 import { AGENT_SEND_SOURCE } from '../../services/runs/sends/send-keys.js';
 import { SendLimits } from '../../services/runs/sends/send-limits.js';
+import { setRunStreamDeps } from '../../services/runs/sends/run-doors.js';
 import { runtimeMessageIdFor } from '../../services/session/message-dispatcher/pause-hold.js';
 import { AgentSendStore, agentSendWords } from '../../services/runs/sends/send-store.js';
 import { titleSentChats } from '../../services/runs/sends/send-titles.js';
@@ -130,7 +132,7 @@ export function directSendDepsFor(
     return now;
   };
   port();
-  return {
+  const built: { directSendDeps: DirectSendDeps } = {
     directSendDeps: {
       store,
       limits: new SendLimits(),
@@ -168,6 +170,10 @@ export function directSendDepsFor(
           ...(agentPath ? { agentPath } : {}),
         };
       },
+      replySoFar: (sessionId) =>
+        (peekProjector(sessionId)?.peekInProgressTurn() ?? [])
+          .map((event) => (event.type === 'text_delta' ? event.text : ''))
+          .join(''),
       chatHistory: (sessionId) => chatHistoryOf(sessionId),
       sentIdOf: runtimeMessageIdFor,
       fenceReply: (from, text) =>
@@ -190,6 +196,9 @@ export function directSendDepsFor(
         ),
     },
   };
+  // The run stream's route reads the same deps (spec `send-to-an-agent` §9.2).
+  setRunStreamDeps(built.directSendDeps);
+  return built;
 }
 
 /**

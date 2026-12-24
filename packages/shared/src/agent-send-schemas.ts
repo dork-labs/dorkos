@@ -203,3 +203,44 @@ export const AgentSendAnswerSchema = z
 
 /** `agent.send`'s answer. See {@link AgentSendAnswerSchema}. */
 export type AgentSendAnswer = z.infer<typeof AgentSendAnswerSchema>;
+
+/** One frame of a run's stream (§9.2): the `DorkOsEvent` envelope with one of four types. */
+const runFrame = <T extends string, P extends z.ZodType>(type: T, payload: P, what: string) =>
+  z
+    .object({
+      seq: z
+        .number()
+        .int()
+        .positive()
+        .nullable()
+        .describe('Place in this run’s stream; `null` on a snapshot frame, which has no `id:`.'),
+      at: z.string().describe('When the server emitted it, ISO 8601.'),
+      type: z.literal(type),
+      payload,
+    })
+    .describe(what);
+
+/** What one frame of `GET /api/runs/{runId}/events` holds. */
+export const RunStreamEventSchema = z
+  .union([
+    runFrame(
+      'run.status',
+      z.object({ status: RunStatusSchema, waiting: WaitReasonSchema.optional() }),
+      'The run’s status, first and on every change of status or of why it waits.'
+    ),
+    runFrame(
+      'run.text',
+      z.object({ delta: z.string(), snapshot: z.literal(true).optional() }),
+      'Words of the reply as they are written; `snapshot: true` holds the whole reply so far. Never sent to an agent.'
+    ),
+    runFrame('run.held', z.object({}), 'An action of the run waits for a person.'),
+    runFrame(
+      'run.ended',
+      z.object({ ending: RunEndingSchema.optional(), reply: RunReplySchema.optional() }),
+      'Last: how the run ended, and its reply. The stream then closes.'
+    ),
+  ])
+  .openapi('RunStreamEvent');
+
+/** One frame of a run's stream. See {@link RunStreamEventSchema}. */
+export type RunStreamEvent = z.infer<typeof RunStreamEventSchema>;

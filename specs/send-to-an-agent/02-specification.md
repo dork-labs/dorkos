@@ -667,6 +667,8 @@ Every frame is the `DorkOsEvent` envelope, `{ seq, at, type, payload }`, with `s
 
 The events come from the space face's `watch(runId)` facts and the chat's own events for this run's turn. A stream opened after the run ended sends `run.status` and `run.ended` and closes. Comment lines keep an idle connection open. There is no time limit on the server side.
 
+**An agent gets no `run.text`.** The words are another agent's, so an agent that reads the stream gets `run.status`, `run.held` and `run.ended` only: live, on a replay and in the snapshot of a reconnect. `run.ended` gives it the reply as `runs.get` does (§9.1), inside the fence, and its turn is marked by what the run's chat held when the run ended. The person and a program get `run.text` as it is written.
+
 **A reconnect older than the buffer.** When `Last-Event-ID` names a `seq` the buffer no longer holds, the stream starts again from a snapshot: one `run.status` with the run's state now, then, if the reply has begun, one `run.text` with `snapshot: true` holding the reply written so far, then live events. A reader that sees `snapshot: true` replaces what it has. A run that has ended answers `run.status` and `run.ended` as above.
 
 ### 9.3 `dorkos ask`
@@ -681,7 +683,7 @@ dorkos run show <run>                 runs.get
 dorkos run stop <run>                 runs.halt
 ```
 
-It always sends an idempotency key it makes, so a retry after a dropped connection answers the same run. It opens the stream and prints `run.text` as it arrives. On `run.ended` it exits 0 for a reply and 1 for a run that was cancelled or failed; a refusal before acceptance exits 2 with the problem's detail. If the stream drops, it reconnects with `Last-Event-ID`. Ctrl-C leaves the run running and prints "Still running. Read it later: dorkos run show <run>. Stop it: dorkos run stop <run>." The first send with each key prints the one line of §7.4. It uses the CLI's client (`packages/cli/src/lib/api-client.ts`); once item 1's generated client exists, it uses that.
+It always sends an idempotency key it makes, so a retry after a dropped connection answers the same run. It opens the stream and prints `run.text` as it arrives. Run by an agent, it gets no `run.text` (§9.2), so it prints the reply when `run.ended` brings it. On `run.ended` it exits 0 for a reply and 1 for a run that was cancelled or failed; a refusal before acceptance exits 2 with the problem's detail. If the stream drops, it reconnects with `Last-Event-ID`. Ctrl-C leaves the run running and prints "Still running. Read it later: dorkos run show <run>. Stop it: dorkos run stop <run>." The first send with each key prints the one line of §7.4. It uses the CLI's client (`packages/cli/src/lib/api-client.ts`); once item 1's generated client exists, it uses that.
 
 ### 9.4 The MCP tool
 
