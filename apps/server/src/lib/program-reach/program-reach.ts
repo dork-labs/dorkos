@@ -177,7 +177,7 @@ const PERSON_ONLY = {
 };
 
 /** A capability call a seat-bound caller may not make, as the tool error it answers. */
-export interface SeatRefusal {
+interface SeatRefusal {
   /** A sentence for the caller. */
   readonly error: string;
   /** `NOT_FOUND` for a chat past its seats, `person_only` for the person's own. */
