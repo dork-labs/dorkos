@@ -72,6 +72,14 @@ export const HAND_SERVED_CAPABILITIES: Readonly<Record<string, string>> = Object
 const CONNECTOR_GATE_FOLDED_IN =
   'The capability declares the connector-store precheck, which answers the same 503 first.';
 
+/** Why a notification door may skip the migration gate of the connector groups after it. */
+const NOTIFICATIONS_BEFORE_THE_GATE =
+  'The notification group answered before the groups that hold this gate, so it never ran.';
+
+/** Why a notification door may skip its group's owner check for any other path. */
+const NOTIFICATION_OWNER =
+  'The capability runs the account-decision bar, the same check with the same answers.';
+
 /** Why a canvas document's reads may skip the document group's catch-all. */
 const CANVAS_DOCS_CATCH_ALL =
   'The catch-all answers only a path no route serves; the body limit is a chain rule, run first.';
@@ -207,6 +215,19 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'POST /api/connectors/access-changes/:changeId/reversal',
       'GET /api/connectors/apps/:toolkit/actions',
     ].map((door) => [`${door} skips ALL /api/connectors/*`, CONNECTOR_GATE_FOLDED_IN])
+  ),
+  // A connection's notification doors (DOR-5520): their hand group answered before the groups
+  // whose migration gate this is, so it never ran for them; the group's owner check is the bar.
+  ...Object.fromEntries(
+    [
+      'GET /api/connectors/connections/:connectionId/events/definitions',
+      'GET /api/connectors/connections/:connectionId/events/subscriptions',
+      'GET /api/connectors/connections/:connectionId/events/source',
+      'DELETE /api/connectors/connections/:connectionId/events/subscriptions/:subscriptionId',
+    ].flatMap((door) => [
+      [`${door} skips ALL /api/connectors/*`, NOTIFICATIONS_BEFORE_THE_GATE],
+      [`${door} skips ALL /api/connectors/connections/:connectionId/events/*`, NOTIFICATION_OWNER],
+    ])
   ),
   // The providers group's own gate, and the one in front of every group, folded in the same way.
   'GET /api/connectors/providers skips ALL /api/connectors/providers/*': CONNECTOR_GATE_FOLDED_IN,

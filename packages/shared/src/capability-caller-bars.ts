@@ -333,6 +333,10 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Choose an account from this computer.',
   'Choose a folder from this list.',
   'Choose a sign-in from this list.',
+  // Choosing a remote access mode (`remote-access.select_mode`), with the failure's `issues`.
+  'Choose off, byo or managed.',
+  // A connection's notifications (`connectors.*_event_*`, DOR-4978), never with `issues`.
+  'Check the notification settings and try again.',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */

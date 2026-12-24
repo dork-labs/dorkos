@@ -149,7 +149,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // `connectors.allow_agent_writes`, `connectors.stop_agent_allowance`, DOR-5645;
     // `connectors.list_agent_requests`, `connectors.get_agent_request`,
     // `connectors.preview_reconciliation`, `connectors.reverse_access_change`,
-    // `connectors.list_app_actions`, DOR-4978), behind
+    // `connectors.list_app_actions`, DOR-4978; a connection's notifications
+    // `connectors.list_event_definitions`, `connectors.list_event_subscriptions`,
+    // `connectors.get_event_source`, `connectors.remove_event_subscription`, DOR-5520), behind
     // the account-decision bar, which refuse agents; let_agent_back_in, answer_agent_request,
     // start_agent_request_sign_in, allow_agent_writes and reverse_access_change also wait for the
     // owner to confirm it's them.
@@ -327,9 +329,11 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'keep-awake.',
       'git.',
       // Where network access and remote access stand, and the Inbox an agent reads as empty
-      // (DOR-4978). Marking it read and the push devices refuse every agent.
+      // (DOR-4978). Marking it read and the push devices refuse every agent. Closing managed
+      // access and turning off the own tunnel only narrow, so any caller may (DOR-574).
       'lan-access.',
       'remote-access.',
+      'tunnel.',
       'notifications.',
       'push.',
       // The runtime menus, the project list and the team roster (DOR-4978)

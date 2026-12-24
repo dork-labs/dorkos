@@ -51,6 +51,7 @@ import { CANVAS_DOC_TOOL_REFUSALS } from '../services/canvas/doc-channel/doors/d
 import { CONTINUE_OPTIONS_TOOL_REFUSALS } from '../services/core/runtime-doors/continue-options-capability.js';
 import { PUBLISHING_TOOL_REFUSALS } from '../services/publishing/publishing-refusals.js';
 import { ONBOARDING_TOOL_REFUSALS } from '../services/core/onboarding/welcome-capability.js';
+import { FRONT_DOOR_TOOL_REFUSALS } from '../services/core/remote/doors/front-door-refusals.js';
 import { LINEAR_QUERY_TOOL_REFUSALS } from '../services/connectors/execution/linear-query/linear-query-refusals.js';
 import { PERMISSION_TOOL_REFUSALS } from './permission-refusals.js';
 import {
@@ -362,11 +363,9 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   AGENT_FOLDER_NOT_FOUND: { code: 'not_found', detail: 'No agent is registered in that folder.' },
   // The marketplace reads kept the hand routes' codes and sentences (`marketplace-refusals.ts`).
   ...MARKETPLACE_TOOL_REFUSALS,
-  // The runtime setup reads kept the hand routes' codes and sentences
-  // (`services/core/runtime-doors/runtime-read-refusals.ts`).
+  // The runtime setup reads kept the hand routes' codes and sentences (`runtime-read-refusals.ts`).
   ...RUNTIME_TOOL_REFUSALS,
-  // The file browser kept the hand routes' codes and sentences
-  // (`services/core/directory/file-refusals.ts`).
+  // The file browser kept the hand routes' codes and sentences (`directory/file-refusals.ts`).
   ...FILE_TOOL_REFUSALS,
   // The chat reads kept the hand routes' codes and sentences (`session/reads/session-read-refusals.ts`).
   ...SESSION_READ_TOOL_REFUSALS,
@@ -405,8 +404,9 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   ...DEFAULT_AGENT_TOOL_REFUSALS,
   // Published pages (spec publish-and-share §8.3), each with its own members.
   ...PUBLISHING_TOOL_REFUSALS,
-  // DorkBot's first-run welcome kept its hand route's codes and sentences (DOR-4978).
+  // DorkBot's welcome, remote access and your own tunnel kept their hand routes' words (DOR-4978).
   ...ONBOARDING_TOOL_REFUSALS,
+  ...FRONT_DOOR_TOOL_REFUSALS,
 };
 
 /** How a tool code ends or starts, and the family that spelling means. */

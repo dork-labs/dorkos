@@ -504,7 +504,7 @@ export function createSystemMethods(baseUrl: string) {
     },
 
     async stopTunnel(): Promise<void> {
-      await api.call('tunnel.delete', {});
+      await api.call('tunnel.close_tunnel', {});
     },
 
     // ── Admin ─────────────────────────────────────────────────────────────

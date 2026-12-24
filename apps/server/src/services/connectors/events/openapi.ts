@@ -6,8 +6,6 @@
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import {
-  ConnectionEventDefinitionPageSchema,
-  ConnectionEventSubscriptionPageSchema,
   ConnectionEventSubscriptionSchema,
   CreateConnectionEventSubscriptionSchema,
   ConfigureConnectionEventSourceSchema,
@@ -45,45 +43,11 @@ export function registerConnectorEventOpenApi(registry: OpenAPIRegistry): void {
   });
   const prefix = '/api/connectors/connections/{connectionId}/events';
   const params = z.object({ connectionId: z.string().min(1) });
-  const query = z.object({ cursor: z.string().max(512).optional() });
   const error = problemResponse(
     'Notifications are unavailable (`temporarily_unavailable`), the choice changed (`precondition_failed`) or the destination can’t take them (`destination_unavailable`).'
   );
-  for (const [path, schema, summary] of [
-    [
-      'definitions',
-      ConnectionEventDefinitionPageSchema,
-      'List notification types for an owned connection',
-    ],
-    [
-      'subscriptions',
-      ConnectionEventSubscriptionPageSchema,
-      'List exact notification destinations and consent state',
-    ],
-    [
-      'source',
-      ConnectionEventSourceStatusSchema,
-      'Read notification setup mode without credential material',
-    ],
-  ] as const)
-    registry.registerPath({
-      method: 'get',
-      path: `${prefix}/${path}`,
-      tags: ['Connections'],
-      summary,
-      description:
-        'Owner-only. Setup mode and configured state do not imply that event delivery is ready.',
-      request: { params, ...(path === 'source' ? {} : { query }) },
-      responses: {
-        200: {
-          description: 'Current owner-scoped notification metadata.',
-          content: { 'application/json': { schema } },
-        },
-        403: error,
-        404: error,
-        503: error,
-      },
-    });
+  // What an app offers, the ones set up, the source and removing one are capabilities the mount
+  // describes (`owner-event-capabilities.ts`, DOR-4978).
   registry.registerPath({
     method: 'post',
     path: `${prefix}/subscriptions`,
@@ -110,21 +74,6 @@ export function registerConnectorEventOpenApi(registry: OpenAPIRegistry): void {
       403: error,
       404: error,
       409: error,
-      503: error,
-    },
-  });
-  registry.registerPath({
-    method: 'delete',
-    path: `${prefix}/subscriptions/{subscriptionId}`,
-    tags: ['Connections'],
-    summary: 'Permanently revoke this notification generation',
-    request: { params: params.extend({ subscriptionId: z.string().min(1) }) },
-    responses: {
-      204: {
-        description: 'Local receive authority is closed; upstream cleanup may still be pending.',
-      },
-      403: error,
-      404: error,
       503: error,
     },
   });

@@ -1,28 +1,32 @@
-/** Owner-only notification discovery, explicit receive consent and write-only signing setup. */
+/**
+ * The owner's choice of an app's updates and the write-only signing setup, by hand. What an app
+ * offers, the ones set up, where they come in and removing one are capabilities the mount serves
+ * (`services/connectors/events/owner-event-capabilities.ts`, DOR-4978).
+ */
 import { createHash } from 'node:crypto';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { stableStringify } from '@dorkos/shared/capabilities';
 import {
   ConfigureConnectionEventSourceSchema,
-  ConnectionEventDefinitionPageSchema,
   ConnectionEventSourceStatusSchema,
-  ConnectionEventSubscriptionPageSchema,
   ConnectionEventSubscriptionSchema,
   CreateConnectionEventSubscriptionSchema,
-  type ConnectionEventSourceStatus,
-  type ConnectionEventSubscription,
 } from '@dorkos/shared/connector-event-schemas';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody } from '@dorkos/http-kit';
 import { SUBSCRIPTION_PROBLEM, sendConnectorProblem } from './connector-problems.js';
-import { readQuery } from '../http/request-query.js';
 import {
   ConnectorSubscriptionError,
   type ConnectorSubscriptionStore,
 } from '../services/connectors/events/subscription-store.js';
 import type { ConnectorSubscriptionService } from '../services/connectors/events/subscription-service.js';
-import { ConnectorEventAppRoutes } from '../services/connectors/events/app-routes.js';
+import {
+  miniAppName,
+  receiverNames,
+  receiversOf,
+  type ConnectorEventMiniApps,
+} from '../services/connectors/events/event-receivers.js';
 import type {
   ConnectorEventGrantPort,
   ManagedEventConsentAuthority,
@@ -30,10 +34,7 @@ import type {
 import type { ConnectorEventSettingsService } from '../services/connectors/events/settings-service.js';
 import { managedCloudErrorResponse } from './managed-cloud-error.js';
 import { CONNECTED_APPS } from './connector-step-up.js';
-import { miniAppDisplayName } from '../services/extensions/connections/mini-app-words.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
-import { honoRequestFacts } from '../http/request-facts.js';
-import { refuseNetworkUnlessOwnerLowers } from './network-owner-lowers.js';
 import {
   resolveConnectorOperator,
   type ConnectorOwnerBoundaryDeps,
@@ -42,6 +43,7 @@ import {
 /** Existing owner boundary plus exact event domain services; no provider identity comes from a caller. */
 export interface ConnectorEventsRouterDeps extends ConnectorOwnerBoundaryDeps {
   store: ConnectorSubscriptionStore;
+  /** Read by the mount's notification doors (`connectionOwnerDeps.events`). */
   subscriptions: Pick<ConnectorSubscriptionService, 'discover' | 'remove'>;
   grants: ConnectorEventGrantPort;
   settings: Pick<ConnectorEventSettingsService, 'describe' | 'configure'>;
@@ -50,30 +52,15 @@ export interface ConnectorEventsRouterDeps extends ConnectorOwnerBoundaryDeps {
   miniApps?: ConnectorEventMiniApps;
 }
 
-/** What the owner's subscribe route checks before a subscription names a mini app (§10.3). */
-export interface ConnectorEventMiniApps {
-  /** Whether the mini app is installed, declares `eventType` for `service`, and may hold a grant. */
-  mayReceive(extensionId: string, service: string, eventType: string): boolean;
-  /** The owner's DorkBot, the agent a mini app's subscription is made for, or `undefined`. */
-  dorkBotId(): string | undefined;
-  /** The mini app's name from its manifest, for the words the owner reads on a held card. */
-  nameOf(extensionId: string): string | undefined;
-  /** The running mini apps that may receive `service`'s events, for the Settings form. */
-  receiversFor(service: string): ConnectionEventSourceStatus['miniApps'];
-  /** Whether the mini app holds a live read grant on this one connection. */
-  holdsReadGrant(extensionId: string, connectionId: string): boolean;
-}
-
 /** A mini app that can't read the connection it would get updates from. */
 const NO_READ_GRANT = 'That mini app can’t read this app yet. Give it access first.';
 
 /** A mini app's updates go to DorkBot, and there is no DorkBot here (spec `send-to-an-agent` §13.1). */
 const MINI_APP_NEEDS_DORKBOT = 'A mini app’s updates need DorkBot, and this server has no DorkBot.';
 
-const CursorSchema = z.object({ cursor: z.string().min(1).max(512).optional() }).strict();
-
 /**
- * Expose owner notification actions separately from signed machine ingress and agent proposals.
+ * Expose the owner's held notification writes separately from signed machine ingress and agent
+ * proposals.
  *
  * Every error a route here throws is answered by {@link answerEventsError}:
  * the notification routes have always had their own error answers, which no
@@ -87,30 +74,6 @@ export function createConnectorEventsRoutes(deps: ConnectorEventsRouterDeps): Ho
   router.onError(answerEventsError);
   const prefix = '/connections/:connectionId/events';
   const named = receiverNames(deps);
-  router.get(`${prefix}/definitions`, async (c) => {
-    const owner = resolveConnectorOperator(c, deps);
-    if (owner instanceof Response) return owner;
-    const query = CursorSchema.parse(readQuery(c));
-    const page = await deps.subscriptions.discover(
-      owner,
-      c.req.param('connectionId'),
-      query.cursor,
-      AbortSignal.timeout(30_000)
-    );
-    return c.json(ConnectionEventDefinitionPageSchema.parse(page));
-  });
-  router.get(`${prefix}/subscriptions`, (c) => {
-    const owner = resolveConnectorOperator(c, deps);
-    if (owner instanceof Response) return owner;
-    const query = CursorSchema.parse(readQuery(c));
-    const page = deps.store.list(owner, c.req.param('connectionId'), query.cursor);
-    return c.json(
-      ConnectionEventSubscriptionPageSchema.parse({
-        ...page,
-        subscriptions: page.subscriptions.map(named),
-      })
-    );
-  });
   router.post(`${prefix}/subscriptions`, async (c) => {
     const owner = resolveConnectorOperator(c, deps);
     if (owner instanceof Response) return owner;
@@ -172,38 +135,6 @@ export function createConnectorEventsRoutes(deps: ConnectorEventsRouterDeps): Ho
       },
     });
   });
-  router.delete(`${prefix}/subscriptions/:subscriptionId`, async (c) => {
-    const owner = resolveConnectorOperator(c, deps);
-    if (owner instanceof Response) return owner;
-    // Removing one only takes power away; from the network, only the owner's own sign-in (DOR-4977).
-    const fromNetwork = refuseNetworkUnlessOwnerLowers(honoRequestFacts(c), false);
-    if (fromNetwork) return problem(c, 'not_from_network', { detail: fromNetwork.error });
-    const connectionId = c.req.param('connectionId');
-    const subscriptionId = c.req.param('subscriptionId');
-    deps.store.get(owner, connectionId, subscriptionId);
-    const connection = deps.store.connection(owner, connectionId, false);
-    const signal = AbortSignal.timeout(30_000);
-    await deps.subscriptions.remove(owner, subscriptionId, signal);
-    if (connection.mode === 'managed') {
-      const revoked = deps.store.get(owner, connectionId, subscriptionId);
-      // Local authority is already closed and the row is off the list, so the
-      // owner's Remove has already happened. Telling the hosted side is the
-      // existing outbox's job, which keeps retrying if this first try fails.
-      await deps.managed.reconcile(subscriptionId, revoked.scopeVersion, signal).catch(() => false);
-    }
-    return c.body(null, 204);
-  });
-  router.get(`${prefix}/source`, (c) => {
-    const owner = resolveConnectorOperator(c, deps);
-    if (owner instanceof Response) return owner;
-    const connection = deps.store.connection(owner, c.req.param('connectionId'), false);
-    return c.json(
-      ConnectionEventSourceStatusSchema.parse({
-        ...deps.settings.describe(owner, connection.providerInstanceId),
-        ...receiversOf(deps, connection.toolkit, c.req.param('connectionId')),
-      })
-    );
-  });
   router.put(`${prefix}/source`, async (c) => {
     const owner = resolveConnectorOperator(c, deps);
     if (owner instanceof Response) return owner;
@@ -246,54 +177,6 @@ export function createConnectorEventsRoutes(deps: ConnectorEventsRouterDeps): Ho
   router.use(prefix, guardPrefix);
   router.use(`${prefix}/*`, guardPrefix);
   return router;
-}
-
-/**
- * Names the mini app a routed subscription goes to, so Settings lists it under
- * that app and never as DorkBot's (§10.3). An agent's own comes back as it is.
- */
-function receiverNames(
-  deps: ConnectorEventsRouterDeps
-): (subscription: ConnectionEventSubscription) => ConnectionEventSubscription {
-  const routes = new ConnectorEventAppRoutes(deps.store.db);
-  return (subscription) => {
-    const id = routes.routedExtensionOf(subscription.id);
-    if (!id) return subscription;
-    return { ...subscription, miniApp: { id, name: miniAppName(deps, id) } };
-  };
-}
-
-/**
- * A mini app's manifest name, cleaned and capped, for the words the owner
- * reads. Its id stands in when the name is gone or cleans to nothing.
- */
-function miniAppName(deps: ConnectorEventsRouterDeps, extensionId: string): string {
-  return miniAppDisplayName(deps.miniApps?.nameOf(extensionId), extensionId);
-}
-
-/** Plain code-unit order, the same on every machine whatever its locale. */
-function byText(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-
-/**
- * The mini apps Settings may offer for `service`'s events (§10.3), only where a
- * subscribe naming one could pass: the check is wired, DorkBot is here, and the
- * mini app holds a live read grant on this connection. Sorted by name, then
- * id, so the same apps always come back in the same order.
- */
-function receiversOf(
-  deps: ConnectorEventsRouterDeps,
-  service: string,
-  connectionId: string
-): Pick<ConnectionEventSourceStatus, 'miniApps'> {
-  const check = deps.miniApps;
-  if (!check?.dorkBotId()) return {};
-  const miniApps = (check.receiversFor(service) ?? [])
-    .filter((app) => check.holdsReadGrant(app.id, connectionId))
-    .map((app) => ({ ...app, name: miniAppDisplayName(app.name, app.id) }))
-    .sort((a, b) => byText(a.name, b.name) || byText(a.id, b.id));
-  return miniApps.length ? { miniApps } : {};
 }
 
 /**

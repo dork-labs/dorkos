@@ -50,5 +50,13 @@ export function conformanceMountMoveSamples(
       content: 'conformance',
       expectedHash: 'a-conformance-hash',
     },
+    // A connection's notifications: behind the account-decision bar, refused before any service.
+    'connectors.list_event_definitions': { connectionId: 'conformance-connection' },
+    'connectors.list_event_subscriptions': { connectionId: 'conformance-connection' },
+    'connectors.get_event_source': { connectionId: 'conformance-connection' },
+    'connectors.remove_event_subscription': {
+      connectionId: 'conformance-connection',
+      subscriptionId: 'conformance-subscription',
+    },
   };
 }
