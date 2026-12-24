@@ -566,7 +566,7 @@ tracked:
       and main push) that went red with "Test timed out in 5000ms" or "Hook
       timed out in 5000ms" on a test that boots the runtimes, the in-process
       server or a fresh module graph in its body, over the window. Read by
-      hand from the shard logs (ledger 261224-133000); not computed by the
+      hand from the shard logs (ledger 261224-143849); not computed by the
       daily collector.
   - id: tracked.windows-packaging-release-day-breaks
     unit: count

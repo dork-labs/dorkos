@@ -1,5 +1,5 @@
 ---
-id: 261224-133000
+id: 261224-143849
 title: Server tests that boot cold share one 30s time limit, kept to startup tests by a guard
 kind: experiment
 status: proposed
