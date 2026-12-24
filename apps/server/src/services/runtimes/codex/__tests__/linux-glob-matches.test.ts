@@ -168,6 +168,19 @@ describe('withLinuxGlobMatches', () => {
     land(null);
   });
 
+  it('names nothing for a base that went away while it was scanned', async () => {
+    const other = path.join(root, 'home');
+    fs.mkdirSync(other);
+    const { scanner } = fakeScanner(null, async () => {
+      fs.rmSync(other, { recursive: true });
+      return null;
+    });
+    const glob = `${other}/**/*.pem`;
+    expect(await run({ [glob]: 'deny' }, scanner, { writable: 'everywhere' })).toEqual({
+      [glob]: 'deny',
+    });
+  });
+
   it('refuses when a working base’s scan fails', async () => {
     const out = run({ [`${base}/**/*.pem`]: 'deny' }, fakeScanner(null).scanner);
     await expect(out).rejects.toMatchObject({ paths: [base], atFull: false });

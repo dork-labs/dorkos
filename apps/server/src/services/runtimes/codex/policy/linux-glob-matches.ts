@@ -157,6 +157,20 @@ function listedMatches(base: string, names: readonly RegExp[]): string[] | null 
 }
 
 /**
+ * Whether `base` is no longer there, so a scan that failed had nothing to
+ * find: it went away while being scanned. Any other error keeps the refusal.
+ */
+function gone(base: string): boolean {
+  try {
+    fs.statSync(base);
+    return false;
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    return code === 'ENOENT' || code === 'ENOTDIR';
+  }
+}
+
+/**
  * The path a match is named by: the match itself, or for a link its real path,
  * where the rule holds whatever way it is reached. `undefined` when it is a
  * link that leads nowhere.
@@ -253,6 +267,7 @@ export async function withLinuxGlobMatches(
       : backgroundFiles(base, deep, globs, scanner, now);
     if (files !== null)
       found(base, deepMatches(base, files, deep, deniedWholeUnder(base, entries)));
+    else if (gone(base)) continue;
     else if (working) unheld.push(base);
     else waiting.push({ base, patterns: deep, globs });
   }
@@ -261,8 +276,9 @@ export async function withLinuxGlobMatches(
   if (running.length > 0) await waitAtMost(running, options.waitMs ?? DEFAULT_WAIT_MS);
   for (const { base, patterns, globs } of waiting) {
     const files = backgroundFiles(base, patterns, globs, scanner, now);
-    if (files === null) unheld.push(base);
-    else found(base, deepMatches(base, files, patterns, deniedWholeUnder(base, entries)));
+    if (files === null) {
+      if (!gone(base)) unheld.push(base);
+    } else found(base, deepMatches(base, files, patterns, deniedWholeUnder(base, entries)));
   }
   const atFull = writable === 'everywhere';
   if (unheld.length > 0) throw new CodexHiddenPathsUnheldError([...new Set(unheld)].sort(), atFull);
