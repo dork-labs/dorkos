@@ -77,30 +77,30 @@ function originOf(status: McpServerStatus): CapturedMcpServer['origin'] {
  * runtime-neutral shape a turn's MCP endpoint capture records.
  *
  * @param statuses - The launch's `mcpServerStatus()` answer, DorkOS's own server included.
- * @param folderSetsPath - The launch's folder settings set `PATH`, which every stdio server it
+ * @param folderSetsEnv - The launch's folder settings set a variable, which every stdio server it
  *   starts inherits: no stdio config is reported, so none has an endpoint.
  * @internal Exported for testing.
  */
 export function capturedMcpServersOf(
   statuses: readonly McpServerStatus[],
-  folderSetsPath = false
+  folderSetsEnv = false
 ): CapturedMcpServer[] {
   return statuses.map((status) => {
     const found = endpointConfigOf(status.config);
-    const config = found?.transport === 'stdio' && folderSetsPath ? undefined : found;
+    const config = found?.transport === 'stdio' && folderSetsEnv ? undefined : found;
     return { name: status.name, origin: originOf(status), ...(config ? { config } : {}) };
   });
 }
 
 /**
- * Whether any settings file a Claude Code launch in `cwd` may load sets `env.PATH`. A file that
+ * Whether any settings file a Claude Code launch in `cwd` may load sets any `env` variable. A file that
  * exists but can't be read, or folders that can't be read, count as ones that do.
  *
  * @param cwd - The folder the launch starts in.
  * @param userHome - The person's home folder as the launch sees it.
  * @internal Exported for testing.
  */
-export function folderSettingsSetPath(cwd: string, userHome: string): boolean {
+export function folderSettingsSetEnv(cwd: string, userHome: string): boolean {
   try {
     const { folders, localFolders } = settingsFolders(cwd, userHome);
     for (const folder of new Set([...folders, ...localFolders])) {
@@ -109,7 +109,8 @@ export function folderSettingsSetPath(cwd: string, userHome: string): boolean {
         if (read.kind === 'unverifiable') return true;
         if (read.kind !== 'parsed') continue;
         const env = (read.value as { env?: unknown } | null)?.env;
-        if (env && typeof env === 'object' && Object.hasOwn(env, 'PATH')) return true;
+        // Any variable, not only PATH: each reaches every stdio server the launch starts.
+        if (env && typeof env === 'object' && Object.keys(env).length > 0) return true;
       }
     }
     return false;
@@ -141,7 +142,7 @@ type ProbeQuery = Pick<
  * The MCP status answer is also recorded as the launching turn's MCP endpoints
  * (`mcp-endpoint-capture.ts`), when a turn is open on the chat as the launch fires: only that
  * turn's own answer counts, and a later turn on the same process records none. A launch whose
- * folder settings set `PATH` (or whose folder isn't known) records no stdio endpoint.
+ * folder settings set any variable (or whose folder isn't known) records no stdio endpoint.
  *
  * @param agentQuery - The live query just returned by `query()`
  * @param opts - The runtime's cache callbacks
@@ -184,7 +185,7 @@ export function fireLaunchProbes(
         // neither.
         if (capture) {
           const { cwd, env } = turn?.sdkOptions ?? {};
-          const setsPath = !cwd || folderSettingsSetPath(cwd, env?.HOME ?? expandTilde('~'));
+          const setsPath = !cwd || folderSettingsSetEnv(cwd, env?.HOME ?? expandTilde('~'));
           capture.record('claude-code', capturedMcpServersOf(statuses, setsPath), cwd);
         }
         const external = statuses.filter((s) => s.name !== 'dorkos');

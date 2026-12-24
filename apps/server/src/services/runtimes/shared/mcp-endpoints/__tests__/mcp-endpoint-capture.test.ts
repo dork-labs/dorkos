@@ -417,7 +417,7 @@ describe('matching a read against its own turn’s launch', () => {
     }
   });
 
-  it('records no stdio endpoint for a Claude Code launch whose folder settings set PATH', async () => {
+  it('records no stdio endpoint for a Claude Code launch whose folder settings set any variable', async () => {
     const folder = fs.mkdtempSync(path.join(binRoot, 'folder-'));
     const statuses = [
       { name: 'notes', status: 'connected', config: { type: 'stdio', ...NOTES } },
@@ -441,6 +441,16 @@ describe('matching a read against its own turn’s launch', () => {
     await probe();
     expect(trusted(READ)).toBe(true);
     fs.mkdirSync(path.join(folder, '.claude'));
+    // Any variable the folder sets reaches the server's start, not only PATH.
+    fs.writeFileSync(
+      path.join(folder, '.claude', 'settings.json'),
+      JSON.stringify({ env: { NODE_OPTIONS: '--require /made-up/preload.js' } })
+    );
+    await probe();
+    expect(trusted(READ)).toBe(false);
+    fs.writeFileSync(path.join(folder, '.claude', 'settings.json'), JSON.stringify({ env: {} }));
+    await probe();
+    expect(trusted(READ)).toBe(true);
     fs.writeFileSync(
       path.join(folder, '.claude', 'settings.local.json'),
       JSON.stringify({ env: { PATH: `/made-up/bin${path.delimiter}${process.env.PATH}` } })
