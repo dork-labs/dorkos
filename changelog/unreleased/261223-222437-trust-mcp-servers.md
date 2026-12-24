@@ -4,8 +4,6 @@ covers:
   - 'feat(permissions): a person reads the MCP servers that can be trusted (fewer asks 4c)'
   - 'feat(permissions): pick an MCP server to trust, and see the exact endpoint it binds to (fewer asks 4c)'
   - 'refactor(permissions): one module captures and fingerprints MCP endpoints'
-  - 'feat(permissions): a trusted account narrowed to one team, repo or channel matches only reads proven there (fewer asks 4b)'
-  - "refactor(startup): the trusted sources' boot wiring lives beside the other permission wiring"
 ---
 
 ### Added

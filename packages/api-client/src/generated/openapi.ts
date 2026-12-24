@@ -16271,8 +16271,9 @@ export interface components {
                         toolkit?: string;
                         scope?: {
                             /** @enum {string} */
-                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                             value: string;
+                            label?: string;
                         };
                         id: string;
                         /** Format: date-time */
@@ -18462,8 +18463,9 @@ export interface components {
                         toolkit?: string;
                         scope?: {
                             /** @enum {string} */
-                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                             value: string;
+                            label?: string;
                         };
                         id: string;
                         /** Format: date-time */
@@ -22718,8 +22720,9 @@ export interface components {
                         toolkit?: string;
                         scope?: {
                             /** @enum {string} */
-                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                             value: string;
+                            label?: string;
                         };
                         id: string;
                         /** Format: date-time */
@@ -22810,8 +22813,9 @@ export interface components {
                         toolkit?: string;
                         scope?: {
                             /** @enum {string} */
-                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                             value: string;
+                            label?: string;
                         };
                         id: string;
                         /** Format: date-time */
@@ -22912,8 +22916,9 @@ export interface components {
                         toolkit?: string;
                         scope?: {
                             /** @enum {string} */
-                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                             value: string;
+                            label?: string;
                         };
                         id: string;
                         /** Format: date-time */
@@ -22956,8 +22961,9 @@ export interface components {
                 toolkit?: string;
                 scope?: {
                     /** @enum {string} */
-                    kind: "workspace" | "team" | "project" | "repo" | "folder";
+                    kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                     value: string;
+                    label?: string;
                 };
                 id: string;
                 /** Format: date-time */
@@ -22995,8 +23001,9 @@ export interface components {
                 toolkit?: string;
                 scope?: {
                     /** @enum {string} */
-                    kind: "workspace" | "team" | "project" | "repo" | "folder";
+                    kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                     value: string;
+                    label?: string;
                 };
             } | {
                 /** @enum {string} */
@@ -23065,8 +23072,9 @@ export interface components {
                         toolkit?: string;
                         scope?: {
                             /** @enum {string} */
-                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                             value: string;
+                            label?: string;
                         };
                         id: string;
                         /** Format: date-time */
@@ -23360,8 +23368,9 @@ export interface components {
                             toolkit?: string;
                             scope?: {
                                 /** @enum {string} */
-                                kind: "workspace" | "team" | "project" | "repo" | "folder";
+                                kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                                 value: string;
+                                label?: string;
                             };
                             id: string;
                             /** Format: date-time */
@@ -23428,8 +23437,9 @@ export interface components {
                 toolkit?: string;
                 scope?: {
                     /** @enum {string} */
-                    kind: "workspace" | "team" | "project" | "repo" | "folder";
+                    kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                     value: string;
+                    label?: string;
                 };
                 id: string;
                 /** Format: date-time */
