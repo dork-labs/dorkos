@@ -91,7 +91,9 @@ describe('the send’s display provenance (DOR-3848)', () => {
   it.each([
     ['relay.human.telegram.sample.sender', 'telegram'],
     ['relay.human.slack.sample.sender', 'slack'],
-    ['relay.webhook.sample', 'webhook'],
+    // Nothing sends as a webhook now (spec `one-wake-and-watchers` §10.6): an
+    // envelope that names one is from outside like any other.
+    ['relay.webhook.sample', 'outside-message'],
     ['relay.agent.default.sample', 'agent-message'],
     ['relay.session.sample', 'agent-message'],
     ['relay.human.console', 'unknown'],

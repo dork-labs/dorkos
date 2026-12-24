@@ -136,4 +136,12 @@ describe('validationDetail', () => {
     expect(detail.split(/\s+/).length).toBeLessThanOrEqual(15);
     expect(validationDetail({ formErrors: [], fieldErrors: {} })).toBeUndefined();
   });
+
+  it('drops every trailing dot after the trim, in linear time', () => {
+    expect(validationDetail({ formErrors: [' Wrong... '], fieldErrors: {} })).toBe('Wrong.');
+    const dots = `a${'.'.repeat(100_000)}b`;
+    const start = performance.now();
+    expect(validationDetail({ formErrors: [dots], fieldErrors: {} })).toBe(`${dots}.`);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
 });

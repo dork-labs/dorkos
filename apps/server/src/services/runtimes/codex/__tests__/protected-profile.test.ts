@@ -151,7 +151,7 @@ describe.each(['default', 'acceptEdits', 'bypassPermissions'])(
       const config = await codexProtectedConfig(roots.cwd, filePolicy, { permissionMode });
       const profiles = config.permissions as Record<string, { filesystem: Record<string, string> }>;
       const files = profiles[codexPermissionProfile({ permissionMode })]!.filesystem;
-      // Mirror Codex 0.163's split_pattern_for_ripgrep: the directory
+      // Mirror Codex's split_glob_pattern (0.180): the directory
       // before the first metacharacter is passed as an absolute search root.
       const offenders = Object.keys(files).flatMap((file) => {
         const first = file.search(/[*?[\]]/);

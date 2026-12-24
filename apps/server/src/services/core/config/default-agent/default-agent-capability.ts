@@ -20,6 +20,7 @@ import {
   type CapabilityDeps,
   type CapabilityDomain,
 } from '../../capabilities/capability-definition.js';
+import { listBackupsCapability } from '../backups/backup-capabilities.js';
 
 /** What the default agent's door writes with. */
 interface DefaultAgentDeps {
@@ -81,9 +82,13 @@ const setDefaultAgentCapability = defineCapability({
   },
 });
 
-/** The default agent, on `/api/config/agents/defaultAgent` wherever boot hands its writer in. */
+/**
+ * The default agent, on `/api/config/agents/defaultAgent` wherever boot hands its writer in, and
+ * Settings → Backups' list on `/api/config/backups` (`../backups/backup-capabilities.ts`), which boot
+ * composes with it.
+ */
 export const defaultAgentDomain: CapabilityDomain = {
   name: 'config',
   assertDeps: defaultAgentDepsOf,
-  capabilities: [setDefaultAgentCapability],
+  capabilities: [setDefaultAgentCapability, listBackupsCapability],
 };

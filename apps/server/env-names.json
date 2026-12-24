@@ -627,6 +627,12 @@
       "description": "Address of the DorkOS docs that agents are told to read."
     },
     {
+      "name": "DORKOS_DORKBOT",
+      "secret": false,
+      "required": false,
+      "description": "Set to off to run this server with no DorkBot. It never removes a DorkBot that exists."
+    },
+    {
       "name": "DORKOS_HOST",
       "secret": false,
       "required": false,

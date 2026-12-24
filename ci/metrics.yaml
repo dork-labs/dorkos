@@ -314,6 +314,16 @@ tracked:
       the reading. Read by hand with `scripts/queue-reentry.sh sweep
       --dry-run` (an `ARM` line for a pull request opened that long ago is
       one); not computed by the daily collector. Lower is better.
+  - id: tracked.flake-only-pr-wait
+    unit: minutes
+    definition: >-
+      For pull_request runs of test.yml in the window whose only failures are
+      test files on ci/known-flakes.txt (scripts/flake-rerun.sh answers
+      `verdict=RERUN`, or would have), the longest wait in minutes from the
+      run's finish to its second attempt starting, or to the reading when
+      none started. Read by hand from queue-flake-rerun.yml's run logs and the
+      runs API (`run_attempt`, `run_started_at`); not computed by the daily
+      collector. Lower is better.
   - id: tracked.review-head-resolve-failures
     unit: count
     definition: >-
@@ -403,6 +413,14 @@ tracked:
       but, when it was queued, lacked a `qa-real-data` label added after it.
       Read by hand from each PR's file list and label events, arm-door.yml's
       verdict lines and the arm log; not computed by the daily collector.
+  - id: tracked.pm-text-merges-unlabelled
+    unit: count
+    definition: >-
+      Pull requests merged to main per 7 days whose change touches a PM case
+      in ci/pm-go-paths.json (scripts/ci/pm-go-paths.sh hits on the squash's
+      files and patches) and that did not carry the `pm-go-needed` label when
+      they merged. Read by hand from main's first-parent history and each PR's
+      labels; not computed by the daily collector.
   - id: tracked.merge-tail-unknown-skips
     unit: count
     definition: >-

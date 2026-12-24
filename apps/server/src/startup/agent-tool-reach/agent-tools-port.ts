@@ -27,6 +27,7 @@ import {
   type ToolShapes,
 } from '../../services/runtimes/connector-mcp/index.js';
 import { getRunRecord } from '../../services/runs/index.js';
+import { runInToolCallScope } from '../../services/record/audit/index.js';
 import { createRunBindings } from '../../services/runs/run-bindings.js';
 import {
   createToolsPort,
@@ -77,6 +78,8 @@ function composeAgentToolsPort(
     },
     tellLeftOut: (left) =>
       logger.warn('[tools-port] tools were left out of an agent’s DorkOS tool list', left),
+    // A tool's inner calls link to the call that made them (§5.11).
+    callScope: runInToolCallScope,
   });
 }
 

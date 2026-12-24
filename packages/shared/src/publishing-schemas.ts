@@ -167,6 +167,29 @@ export const PagePreviewInputSchema = z
     }
   });
 
+/**
+ * Who published a page, from which room, and what kind it is (DOR-5777). The
+ * server reads all three from its own record of the turn that saved the first
+ * version it kept; a page it has no record of answers `null` for each.
+ */
+export const PageAttributionSchema = z.object({
+  publisher: z
+    .object({ agentId: z.string().min(1), name: z.string().min(1) })
+    .nullable()
+    .describe('The agent that published it. Null for a person, or when no agent is known.'),
+  room: z
+    .object({ roomId: z.string().min(1), name: z.string().min(1) })
+    .nullable()
+    .describe('The room whose chat published it: `#slug` for a channel. Null for a direct chat.'),
+  kind: z
+    .enum(['doc', 'site'])
+    .nullable()
+    .describe('A doc, or a site (web files or a mini app). Null when the app has no record.'),
+});
+
+/** Who published a page, from which room, and what kind it is. */
+export type PageAttribution = z.infer<typeof PageAttributionSchema>;
+
 /** One published page, as the owner's list shows it (§12.2). Never its link key. */
 export const PageRowSchema = z
   .object({
@@ -183,6 +206,7 @@ export const PageRowSchema = z
     createdAt: z.string(),
     lastChangedAt: z.string(),
   })
+  .extend(PageAttributionSchema.shape)
   .openapi('PublishedPage');
 
 /** One published page. */
@@ -234,7 +258,20 @@ export const PageUpdateOutputSchema = z.object({
 export type PageUpdateOutput = z.infer<typeof PageUpdateOutputSchema>;
 
 /** `page.list`: one page of the owner's pages. */
-export const PageListInputSchema = PageQuerySchema;
+export const PageListInputSchema = PageQuerySchema.extend({
+  roomId: z
+    .string()
+    .min(1)
+    .max(128)
+    .optional()
+    .describe('Only pages published from this room`s chats. A page may hold more or fewer rows.'),
+  agentId: z
+    .string()
+    .min(1)
+    .max(128)
+    .optional()
+    .describe('Only pages this agent published. A page may hold more or fewer rows.'),
+});
 
 /** `page.list`'s answer. */
 export const PageListOutputSchema = z.object({

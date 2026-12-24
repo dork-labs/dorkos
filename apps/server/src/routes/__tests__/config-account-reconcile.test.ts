@@ -64,11 +64,11 @@ async function mountApp(): Promise<Mods> {
   const configRouter = (await import('../config.js')).default;
   const { honoGroupListener } = await import('../../http/__tests__/hono-group-listener.js');
   const { capabilityGroup } = await import('../../http/__tests__/capability-group.js');
-  const { runtimeReadsDomain, setRuntimeSettingsReader } =
+  const { runtimeReadsDomain } =
     await import('../../services/core/runtime-doors/runtime-read-capabilities.js');
-  const { runtimeSettingsReader } = await import('../runtime-settings-reader.js');
+  const { wireRuntimeSettingsDoors } = await import('../runtime-settings-reader.js');
   // Account usage is a capability the mount serves (`runtimes.account_usage`, DOR-4978).
-  setRuntimeSettingsReader(runtimeSettingsReader());
+  wireRuntimeSettingsDoors();
   const user = { userId: 'user_cockpit', credential: 'cookie' } as const;
   // Config and the usage read answer from the Hono `/api` app, as the running server routes them.
   target.mount(

@@ -205,7 +205,7 @@ export async function measure(root: string): Promise<Counts> {
     try {
       config = (await eslint.isPathIgnored(abs))
         ? undefined
-        : await eslint.calculateConfigForFile(abs);
+        : ((await eslint.calculateConfigForFile(abs)) as typeof config);
     } catch {
       config = undefined; // no config governs it, so ESLint never lints it
     }

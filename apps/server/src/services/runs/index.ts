@@ -13,7 +13,7 @@
  */
 import type { Db } from '@dorkos/db';
 import type { ChatRun } from '@dorkos/shared/run-schemas';
-import type { TurnUsageStore, WakeRequest } from '@dorkos/shared/turn-port';
+import type { StartTurnInput, TurnUsageStore, WakeRequest } from '@dorkos/shared/turn-port';
 import {
   chatKeyOf,
   getComputerTurnPort,
@@ -41,6 +41,7 @@ import { createTurnUsageStore } from './turn-usage/turn-usage-store.js';
 import { freezingAtEnd } from './turn-levels/run-turn-levels.js';
 import { afterEndStopWriter } from './turn-levels/after-end-stops.js';
 import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest, type TurnRun } from './run-store.js';
+import { isUndecided, type RunBootOptions } from './run-types.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from './run-stops.js';
 import { pauseRunsOf, type PauseOrder } from './pause/pause-runs.js';
 import { EffectStore } from './effects/effect-store.js';
@@ -49,6 +50,7 @@ import { effectHandlers, type EffectHandlerDeps } from './effects/handlers/index
 import { EffectWorker } from './effects/worker.js';
 import { StartTurns } from './effects/start-turns.js';
 import { startTurnHandler, type StartTurnDeps } from './effects/handlers/start-turn.js';
+import type { RunSlots } from './effects/handlers/start-turn.js';
 import { wakeChatHandler } from './effects/handlers/wake-chat.js';
 import { saveWake, WAKE_SOURCE, wakeWords } from './effects/wakes.js';
 import type { WakeStore } from './wakes/wake-store.js';
@@ -70,10 +72,7 @@ import { handOverPreparedOnce, type PreparedHandoverPort } from './prepared/hand
 import { RoomLine } from './room-line.js';
 import { releaseRoomSlotOnMove, roomTriggerVerdict, type RoomSlotSeat } from './room-admission.js';
 import { RUN_ENDS } from './run-turn-stream.js';
-import { isUndecided, type RunBootOptions } from './run-types.js';
 import { StartPayloadSchema, type StartPayload } from './effects/start-payload.js';
-import type { RunSlots } from './effects/handlers/start-turn.js';
-import type { StartTurnInput } from '@dorkos/shared/turn-port';
 import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 
 export { RunStore, type RunEndingDetail, type RunStopRequest, type TurnRun } from './run-store.js';
@@ -116,6 +115,8 @@ export interface RunRecord {
   notices: TurnNotices;
   /** The space face of the turn port (§3.1). */
   port: SpaceTurnPort;
+  /** The computer face the record hands its runs to: what a chat's stop and answer ask (W9). */
+  readonly computer: () => ComputerTurnPort | undefined;
   /** What a run's moves do to its `start_turn` (§6.2). */
   starts: StartTurns;
   /** A chat's runs as every device reads them (§4.6), by any id the chat answers to. */
@@ -430,6 +431,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     worker,
     notices: new TurnNotices(effects, now),
     port,
+    computer: dispatch.computer,
     starts,
     view,
     recovery,
@@ -676,13 +678,6 @@ export function recordStopRequest(
  * @param p - The pause the space decided, and who paused.
  */
 export const pauseOnComputer = (p: PauseOrder) => pauseRunsOf(installed, getComputerTurnPort(), p);
-
-/**
- * A lifted pause, told to this computer. `resume` answers nothing (Security condition 4).
- *
- * @param id - The agent whose pause was lifted.
- */
-export const resumeOnComputer = (id: string): void => getComputerTurnPort()?.resume?.(id);
 
 /**
  * Add a stop's receipt to the request {@link recordStopRequest} wrote.

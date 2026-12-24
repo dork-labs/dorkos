@@ -677,6 +677,10 @@
       "types": "./src/turn-chat-box.ts",
       "default": "./dist/turn-chat-box.js"
     },
+    "./turn-command-intent": {
+      "types": "./src/turn-command-intent.ts",
+      "default": "./dist/turn-command-intent.js"
+    },
     "./turn-start-carries": {
       "types": "./src/turn-start-carries.ts",
       "default": "./dist/turn-start-carries.js"
@@ -688,6 +692,10 @@
     "./turn-hand-over": {
       "types": "./src/turn-hand-over.ts",
       "default": "./dist/turn-hand-over.js"
+    },
+    "./turn-answer": {
+      "types": "./src/turn-answer.ts",
+      "default": "./dist/turn-answer.js"
     },
     "./agent-execution-defaults": {
       "types": "./src/agent-execution-defaults.ts",
@@ -1027,8 +1035,8 @@
     "@dorkos/typescript-config": "workspace:*",
     "@types/node": "^24",
     "@types/semver": "^7.8.0",
-    "@vitest/coverage-v8": "^4.1.11",
+    "@vitest/coverage-v8": "^4.1.12",
     "ajv": "^8.20.0",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   }
 }

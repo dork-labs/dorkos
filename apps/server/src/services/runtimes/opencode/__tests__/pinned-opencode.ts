@@ -31,25 +31,25 @@ import { OPENCODE_PACKAGE_VERSION } from '../providers/provision.js';
 export const OPENCODE_PIN = {
   version: OPENCODE_PACKAGE_VERSION,
   sha256: {
-    'darwin-arm64': '6d3e6458fce4b649edf974c19959d5dbfe1e7f255a503dcfc01215b24ad3ea5b',
-    'linux-x64': '179ca421d61eefeadfa0c50e084a6e79c1623734732f0f4593f81ccfd3ab7ee9',
+    'darwin-arm64': 'caf965f08f58574a79a9b5b579856d1cf443e8ed55d310e3529ddd5ae8cf5698',
+    'linux-x64': 'aab0a58cd7fc5a1f17495b76c08e79989d331653d8b63156aca2f6e9e36d1173',
   } as Record<string, string>,
   // Hashes for inspecting the Windows installation layout without starting the runtime.
   windowsLayout: [
     {
       key: 'windows-arm64',
       arch: 'arm64',
-      sha256: '1940b4e543a0969ebf5c476d1af6c72fad3598245ed0b47f4d20a98a2bfd8e01',
+      sha256: '81acea1a5118eb32812e822a16b44d186e26ca443e722b3105e45726f0a08399',
     },
     {
       key: 'windows-x64',
       arch: 'x64',
-      sha256: '81bb8ddc61554dd8328fd1b69ef2411b54037c32838f8009b1066894696722e3',
+      sha256: '9a735720499bfaed8fc62db6f45123aebff929f33af885038068e8068da51cf5',
     },
     {
       key: 'windows-x64-baseline',
       arch: 'x64',
-      sha256: 'cab0c9a8480f71fbb7cbc88ad91057712ecb500ab41fb9c01dd586cb9d8ea375',
+      sha256: '520970e4fb362a1be91b52b79960aa5fb24031ceb33f4c47e38a751a6b8a24b9',
     },
   ],
 } as const;

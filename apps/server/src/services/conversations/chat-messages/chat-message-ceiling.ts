@@ -37,7 +37,10 @@ import {
 import type { CarriedHoldRead, ReadMarkSource } from '@dorkos/shared/computer-records';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import type { TurnOrigin } from '../../session/origin/turn-origin.js';
-import { parseStoredSources, storedSources } from './sending/carried-source-store.js';
+import {
+  parseStoredSources,
+  storedSources,
+} from '../../../lib/mark-sources/stored-mark-sources.js';
 
 /** What a row stores when its sender's turn carried no teammate's chain. */
 const NO_BOUND = 'none';
@@ -45,7 +48,7 @@ const NO_BOUND = 'none';
 /**
  * The bound a row stores beside its teammate's chain when its sender's turn held a network hold.
  * It names the sources the sending chat ever read when they were recorded (spec `fewer-asks` §8.2,
- * condition 1), as trust matches them (`carried-source-store.ts`), never what was read.
+ * condition 1), as trust matches them (`lib/mark-sources`), never what was read.
  */
 const CARRIED_HOLD = { carriedOutsider: true } as const;
 
@@ -95,9 +98,13 @@ export function senderCeilingJson(
     agentPath: string;
     marksAtTurnEnd?: TurnMarks;
     outsideWordsAtTurnEnd?: boolean;
+    carriesUnknown?: true;
   }
 ): string {
-  const atTurnEnd = caller.marksAtTurnEnd ?? NO_MARKS;
+  const unknown = caller.carriesUnknown === true;
+  const atTurnEnd = unknown
+    ? mergeMarks(caller.marksAtTurnEnd ?? NO_MARKS, { outsider: true })
+    : (caller.marksAtTurnEnd ?? NO_MARKS);
   const level = deps.turnLevelOf(caller.sessionId);
   const marks =
     level !== undefined
@@ -112,11 +119,14 @@ export function senderCeilingJson(
   // A sender whose every read the owner trusts for it now holds nothing (§8.2 part c).
   const held =
     sendingChatHolds(caller.sessionId, levelKnown, caller.agentPath) || marksHold(atTurnEnd);
-  const flag = held
-    ? carriedHoldOf(caller.sessionId)
-    : caller.outsideWordsAtTurnEnd === true || chatReadOutsideWords(caller.sessionId)
-      ? CARRIED_WORDS
-      : carriedTrustedOf(caller.sessionId);
+  // Words from a source nobody can name carry no source list: the receiver holds as unknown.
+  const flag = unknown
+    ? CARRIED_HOLD
+    : held
+      ? carriedHoldOf(caller.sessionId)
+      : caller.outsideWordsAtTurnEnd === true || chatReadOutsideWords(caller.sessionId)
+        ? CARRIED_WORDS
+        : carriedTrustedOf(caller.sessionId);
   if (flag === undefined) return JSON.stringify(carried ?? NO_BOUND);
   return JSON.stringify(carried === undefined ? [flag] : [carried, flag]);
 }

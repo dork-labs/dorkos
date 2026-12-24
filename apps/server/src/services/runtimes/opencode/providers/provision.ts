@@ -33,7 +33,7 @@ import {
  * and the SDK the sidecar talks to never drift. Reversible: a future SDK bump
  * updates this in lockstep.
  */
-export const OPENCODE_PACKAGE_VERSION = '1.19.3';
+export const OPENCODE_PACKAGE_VERSION = '1.19.6';
 
 /** Dork-home-scoped directory the provisioned `opencode-ai` package is installed into. */
 export function resolveOpenCodeProvisionDir(): string {

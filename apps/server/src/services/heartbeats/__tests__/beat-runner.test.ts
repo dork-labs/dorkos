@@ -58,7 +58,7 @@ let accepted: Array<{ raises: number }>;
 let failingRaises: number;
 let failingErrors: Array<string | undefined>;
 let lastError: string | null;
-let openRaises: Array<{ key: string; text: string }>;
+let openRaises: Array<{ key: string; text: string; beatId: string }>;
 let ids = 0;
 
 /** A fake outbox that records what it was handed. */

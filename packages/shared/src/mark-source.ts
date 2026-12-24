@@ -10,6 +10,9 @@
  * @module shared/mark-source
  */
 
+/** Why a source is unknown, when DorkOS can say. */
+type UnknownSourceReason = 'pre-upgrade-beat-record';
+
 /**
  * The kinds of folder whose files hold outside text (`outside-file-places.ts`). `own-folder-in-temp`
  * is the agent's own working folder when it sits under a temp folder, which reads as temp does.
@@ -17,12 +20,24 @@
 export type OutsideFilePlace = 'temp' | 'own-folder-in-temp' | 'downloads' | 'room-attachments';
 
 /**
+ * The one place inside a connected account a read was proven to come from (spec `fewer-asks`
+ * §7.2): a Linear team by its id, a GitHub repo as `owner/name` in lowercase, a Slack channel by
+ * its id. Set only by the server's connector read, after it proved the place from what the read
+ * asked for, checked against the app in the same call; never by a caller, and never from the text
+ * the read returned.
+ */
+export interface ConnectorReadScope {
+  readonly kind: 'team' | 'repo' | 'channel';
+  readonly value: string;
+}
+
+/**
  * Where a mid-turn read's outside text came from (DOR-4794). Kept in memory beside the read record,
  * and written once per turn to the audit log. The stored marks (a turn's level, a post's
  * `turn_marks`) stay bare, so a mark carried into another turn or across a restart has no source,
- * and keeps today's ask. Only a `connector`'s `connectionId` and the fields the trusted-source
- * check matches (a host, a repo, `soleHost`, `soleRepo`, a file's place and real path) decide
- * anything; every other field is for the record.
+ * and keeps today's ask. Only a `connector`'s `connectionId` and proven `scope`, and the fields the
+ * trusted-source check matches (a host, a repo, `soleHost`, `soleRepo`, a file's place and real
+ * path) decide anything; every other field is for the record.
  */
 export type ReadMarkSource =
   /** A connected account's read, by the connection the server verified. */
@@ -31,6 +46,11 @@ export type ReadMarkSource =
       readonly connectionId: string;
       readonly toolkit?: string;
       readonly tool?: string;
+      /**
+       * For the trusted-source check only: the place inside the account the server proved this
+       * read came from. Absent when it proved none, which matches only a connection-wide entry.
+       */
+      readonly scope?: ConnectorReadScope;
     }
   /** A shell command that reached the network: its first word, and the host it reached. */
   | {
@@ -55,7 +75,16 @@ export type ReadMarkSource =
       readonly soleHost?: true;
     }
   /** Another MCP server's tool. */
-  | { readonly kind: 'mcp'; readonly tool?: string; readonly server?: string }
+  | {
+      readonly kind: 'mcp';
+      readonly tool?: string;
+      readonly server?: string;
+      /**
+       * For the trusted-source check only, never recorded: the fingerprint of the endpoint this
+       * turn's own launch reported for `server` (SHA-256 hex, never an address or a command).
+       */
+      readonly endpoint?: string;
+    }
   /** A file read, or a search, in a folder of outside files. */
   | {
       readonly kind: 'file-place';
@@ -77,8 +106,11 @@ export type ReadMarkSource =
    * that names none; in memory, a DorkOS read of the chat passes it on as itself.
    */
   | { readonly kind: 'room'; readonly tool?: string; readonly roomId?: string }
-  /** A read nobody could name. */
-  | { readonly kind: 'unknown'; readonly tool?: string };
+  /**
+   * A read nobody could name. `pre-upgrade-beat-record`: a heartbeat read what an earlier beat
+   * raised, from before DorkOS kept whether a beat's turn was marked.
+   */
+  | { readonly kind: 'unknown'; readonly tool?: string; readonly reason?: UnknownSourceReason };
 
 /**
  * What the chat messages behind a launching message carried (spec `fewer-asks` §8.2): no hold

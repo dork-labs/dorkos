@@ -10,7 +10,7 @@
  */
 import { dirname } from 'node:path';
 import type { Db } from '@dorkos/db';
-import type { AgentRuntimeLike } from '@dorkos/relay';
+import type { RelayHeldRuntime } from './relay-turns/port-runtime.js';
 import { createChatNoticeSender } from '@dorkos/relay';
 import type { ChatNoticeTargetResolver } from '@dorkos/relay';
 import { parseHumanSubject } from './human-subject.js';
@@ -73,14 +73,14 @@ export interface BindingSubsystemDeps {
   /** MeshCore for resolving agent project paths. */
   meshCore: AdapterMeshCoreLike;
   /**
-   * Map from runtime type to the concrete `AgentRuntimeLike` used to create
+   * Map from runtime type to the concrete `RelayHeldRuntime` used to create
    * fresh sessions for incoming chat-platform messages. Which entry is picked
    * is the ANSWERING AGENT's own manifest — see
    * {@link resolveSessionCreatorRuntime}. Dispatch of messages to sessions that
    * already exist happens in the relay adapter, which keys the same map by the
    * runtime segment of the session's subject.
    */
-  agentRuntimes: Map<string, AgentRuntimeLike>;
+  agentRuntimes: Map<string, RelayHeldRuntime>;
   /** Absolute path to the adapter config file (used to derive relayDir). */
   configPath: string;
   /** Optional recorder for binding routing failure events. */
@@ -242,9 +242,9 @@ export interface BindingSubsystemDeps {
  * @throws If the relay holds no runtimes at all - there is nothing to fall back to.
  */
 async function resolveSessionCreatorRuntime(
-  agentRuntimes: Map<string, AgentRuntimeLike>,
+  agentRuntimes: Map<string, RelayHeldRuntime>,
   agentPath: string
-): Promise<{ runtime: AgentRuntimeLike; runtimeType: string }> {
+): Promise<{ runtime: RelayHeldRuntime; runtimeType: string }> {
   const manifestType = await resolveAgentRuntimeType(agentPath);
   const preferred = agentRuntimes.get(manifestType);
   if (preferred) return { runtime: preferred, runtimeType: manifestType };

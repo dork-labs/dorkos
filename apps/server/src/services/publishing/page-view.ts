@@ -8,7 +8,11 @@
  */
 import type { PublishPage, PublishVersion } from '@dork-labs/cloud-api';
 import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
-import type { PageRow, PageVersionSchema } from '@dorkos/shared/publishing-schemas';
+import type {
+  PageAttribution,
+  PageRow,
+  PageVersionSchema,
+} from '@dorkos/shared/publishing-schemas';
 import type { z } from 'zod';
 
 import type { PageRecord } from './page-records.js';
@@ -26,8 +30,9 @@ export function pageRef(pageId: string): string {
  * The row the capabilities answer for one page.
  *
  * @param page - The page as DorkOS Publish answered it.
+ * @param attribution - Who published it and from where (`page-attribution.ts`).
  */
-export function pageRowOf(page: PublishPage): PageRow {
+export function pageRowOf(page: PublishPage, attribution: PageAttribution): PageRow {
   return {
     pageId: page.id,
     ref: pageRef(page.id),
@@ -41,6 +46,7 @@ export function pageRowOf(page: PublishPage): PageRow {
     passwordGeneration: page.passwordGeneration,
     createdAt: page.createdAt,
     lastChangedAt: page.lastChangedAt,
+    ...attribution,
   };
 }
 

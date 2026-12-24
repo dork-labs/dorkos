@@ -1,56 +1,18 @@
 # Webhook Adapter Setup
 
-Connect DorkOS to any external service using HMAC-signed HTTP webhooks.
+Send DorkOS messages to any web address as signed HTTP requests.
 
 ## Overview
 
-The Webhook adapter supports bidirectional communication:
+A webhook sends messages out. Each message routed to the webhook's address is sent as a `POST` to the URL you set, signed with HMAC-SHA256 so the receiving service can check it came from your DorkOS.
 
-- **Inbound**: External services POST JSON payloads to DorkOS. Each request is verified using HMAC-SHA256 signature verification before being published to the Relay message bus.
-- **Outbound**: DorkOS POSTs messages to an external URL, signing each request with HMAC-SHA256 so the receiving service can verify authenticity.
-- **Bidirectional**: Configure both directions on the same adapter instance for full two-way communication.
+A webhook does not take incoming posts. To let an outside service reach DorkOS, connect it under Connections and use its events.
 
-All signature verification follows the Stripe-style format: the HMAC is computed over `{timestamp}.{raw_body}`, combining a timestamp with the raw request body to prevent both tampering and replay attacks.
+The signature follows the Stripe-style format: the HMAC is computed over `{timestamp}.{body}`, which ties each request to the moment it was sent.
 
-## Inbound Webhooks
+## Address
 
-### Endpoint URL
-
-External services send webhooks to:
-
-```
-POST /api/relay/webhooks/:adapterId
-```
-
-Replace `:adapterId` with the ID assigned when you create the adapter in DorkOS (visible in the Relay settings panel).
-
-### Subject Naming
-
-Inbound messages are published to the Relay subject you configure (e.g., `relay.webhook.github`, `relay.webhook.stripe`). Use a descriptive name that identifies the source service.
-
-### Request Format
-
-Requests must be `POST` with a JSON body and include three required headers:
-
-| Header        | Description                                                  |
-| ------------- | ------------------------------------------------------------ |
-| `X-Signature` | HMAC-SHA256 hex digest of `{timestamp}.{raw_body}`           |
-| `X-Timestamp` | Unix epoch timestamp (seconds) when the request was created  |
-| `X-Nonce`     | Unique identifier for this request (prevents replay attacks) |
-
-The signature is computed as:
-
-```
-HMAC-SHA256(secret, "{X-Timestamp}.{raw_body}")
-```
-
-### Security Model
-
-DorkOS applies three layers of verification to every inbound webhook:
-
-1. **Signature verification** -- the HMAC digest must match, proving the sender knows the shared secret
-2. **Timestamp window** -- the request timestamp must be within 5 minutes of the server clock, preventing old requests from being replayed
-3. **Nonce deduplication** -- each nonce can only be used once within a 24-hour window, preventing duplicate delivery
+Each webhook has its own address under `relay.webhook.`, such as `relay.webhook.my-service`. Messages sent to that address go out through this webhook. Use a name that says where they go.
 
 ## Outbound Webhooks
 
@@ -62,9 +24,25 @@ The outbound URL must:
 - Return a **2xx** status code to indicate success
 - The response body is ignored by DorkOS
 
+DorkOS never follows a redirect: a `3xx` answer counts as a failed send.
+
 ### Signed Requests
 
-DorkOS signs every outbound request using the same HMAC-SHA256 scheme. The receiving service can verify authenticity by checking the `X-Signature`, `X-Timestamp`, and `X-Nonce` headers against the shared outbound secret.
+Every request carries three headers:
+
+| Header        | Description                                                 |
+| ------------- | ----------------------------------------------------------- |
+| `X-Signature` | HMAC-SHA256 hex digest of `{timestamp}.{body}`              |
+| `X-Timestamp` | Unix epoch timestamp (seconds) when the request was created |
+| `X-Nonce`     | A unique identifier for this request                        |
+
+The signature is computed as:
+
+```
+HMAC-SHA256(secret, "{X-Timestamp}.{body}")
+```
+
+Your service checks it with the same outbound secret.
 
 ### Custom Headers
 
@@ -83,18 +61,20 @@ Treat this field as a secret. DorkOS stores these values encrypted, hides them w
 
 ### Loop Protection
 
-Every outbound request also carries two informational headers:
+Every outbound request also carries the budget the message is travelling on:
 
-| Header              | Description                                           |
-| ------------------- | ----------------------------------------------------- |
-| `X-Relay-Hop-Count` | How many relay hops this message has already taken    |
-| `X-Relay-Max-Hops`  | The ceiling after which DorkOS stops passing it along |
+| Header                | Description                                           |
+| --------------------- | ----------------------------------------------------- |
+| `X-Relay-Hop-Count`   | How many relay hops this message has already taken    |
+| `X-Relay-Max-Hops`    | The ceiling after which DorkOS stops passing it along |
+| `X-Relay-Call-Budget` | How many more turns the message may start             |
+| `X-Relay-Expires-At`  | When the chain ends, in epoch milliseconds            |
 
-If your service answers a DorkOS message by posting back to the inbound endpoint, send both headers back unchanged. DorkOS then counts the round trip as one more hop and stops a conversation that has started talking to itself. Omit them and each lap looks like a brand-new message, which is exactly how a loop runs forever.
+A service that passes the message on can carry these along, so the chain stops where it should.
 
 ## Secret Generation
 
-Both inbound and outbound directions require a shared secret for HMAC signing. Generate a secure random secret (minimum 16 characters):
+The outbound secret signs every request. Generate a secure random secret (minimum 16 characters):
 
 ```bash
 openssl rand -hex 32
@@ -102,53 +82,17 @@ openssl rand -hex 32
 
 This produces a 64-character hex string suitable for HMAC-SHA256 signing.
 
-### Secret Rotation
+## Checking a Signature
 
-The adapter supports zero-downtime secret rotation via the `previousSecret` field. When rotating secrets:
-
-1. Set the new secret as the primary secret
-2. Move the old secret to `previousSecret`
-3. Update the external service to use the new secret
-4. Once all traffic uses the new secret, clear `previousSecret`
-
-During the transition period, DorkOS accepts signatures from either secret.
-
-## Testing
-
-Send a test inbound webhook using `curl`:
+On the receiving side, recompute the signature and compare it:
 
 ```bash
-# Set your variables
-SECRET="your-inbound-secret"
-ADAPTER_ID="your-adapter-id"
-TIMESTAMP=$(date +%s)
-BODY='{"text": "Hello from webhook"}'
-NONCE=$(uuidgen)
+# The values from the request
+SECRET="your-outbound-secret"
+TIMESTAMP="the X-Timestamp header"
+BODY='the raw request body'
 
-# Compute the HMAC-SHA256 signature
-SIGNATURE=$(echo -n "${TIMESTAMP}.${BODY}" | \
-  openssl dgst -sha256 -hmac "${SECRET}" | cut -d' ' -f2)
-
-# Send the request
-curl -X POST "http://localhost:6242/api/relay/webhooks/${ADAPTER_ID}" \
-  -H "Content-Type: application/json" \
-  -H "X-Signature: ${SIGNATURE}" \
-  -H "X-Timestamp: ${TIMESTAMP}" \
-  -H "X-Nonce: ${NONCE}" \
-  -d "${BODY}"
+echo -n "${TIMESTAMP}.${BODY}" | openssl dgst -sha256 -hmac "${SECRET}" | cut -d' ' -f2
 ```
 
-### Expected Responses
-
-| Status | Meaning                                                                          |
-| ------ | -------------------------------------------------------------------------------- |
-| `200`  | Webhook received and published to Relay                                          |
-| `401`  | Signature verification failed (wrong secret, expired timestamp, or reused nonce) |
-| `400`  | Missing required headers or invalid JSON body                                    |
-| `404`  | Adapter ID not found or adapter is not running                                   |
-
-### Common Errors
-
-- **401 with "invalid signature"** -- the secret used to sign the request does not match the configured inbound secret. Verify both sides use the same value.
-- **401 with "timestamp expired"** -- the `X-Timestamp` is more than 5 minutes old. Ensure the sending service's clock is synchronized (NTP).
-- **401 with "nonce already used"** -- the same `X-Nonce` value was sent twice. Generate a unique nonce for every request.
+The output must match the `X-Signature` header. Use a constant-time comparison in your code.

@@ -43,6 +43,9 @@ export function createMockPage(overrides: Partial<PageRow> = {}): PageRow {
     passwordGeneration: 0,
     createdAt: new Date(0).toISOString(),
     lastChangedAt: new Date(0).toISOString(),
+    publisher: null,
+    room: null,
+    kind: 'site',
     ...overrides,
   };
 }

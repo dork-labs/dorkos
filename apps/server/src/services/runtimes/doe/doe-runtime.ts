@@ -66,6 +66,10 @@ import {
   peekDoeCreditsPick,
 } from './auto-model.js';
 import { doeSkillCommands } from './skill-menu.js';
+import {
+  mcpCaptureFor,
+  recordDoeMcpEndpoints,
+} from '../shared/mcp-endpoints/mcp-endpoint-capture.js';
 /** Host injection permits real offline fixtures without replacing the adapter's session behavior. */
 export interface DoeRuntimeOptions {
   directory?: string;
@@ -187,6 +191,7 @@ export class DoeRuntime extends DoeSessionRuntime implements AgentRuntime {
     const abortBeat = () => controller.abort(beat?.request.signal?.reason);
     beat?.request.signal?.addEventListener('abort', abortBeat, { once: true });
     if (beat?.request.signal?.aborted) abortBeat();
+    const mcpCapture = mcpCaptureFor(id);
     turn.done = executeDoeTurn(
       {
         runtime: this,
@@ -207,6 +212,7 @@ export class DoeRuntime extends DoeSessionRuntime implements AgentRuntime {
         connected: (host) => {
           this.status.set(cwd, [...host.mcpStatus]);
           this.serverConfigs.set(cwd, new Map(Object.entries(host.mcpServerConfigs)));
+          recordDoeMcpEndpoints(mcpCapture, host);
         },
       },
       { id, cwd, content, opts, compact, beat, turn, queue, abortBeat }

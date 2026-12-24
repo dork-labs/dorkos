@@ -17,6 +17,13 @@
  * and agents are trusted co-workers (`dorkos agent permissions <agent>` runs
  * from an agent's shell).
  *
+ * **One exception: the trusted sources** (`GET /api/permissions/trusted-sources`, spec
+ * `fewer-asks` §7.2). Only a person reads them (`http.audience: 'person'`), as on
+ * `GET /api/mcp-servers`: an agent or a program holding a key is refused before the handler
+ * runs, and there is no MCP tool. Like the add route beside it (`routes/permissions.ts`), it is
+ * refused from the network. The config reads withhold the same list (`config-disclosure.ts`). The
+ * MCP servers that can be trusted (`mcp-trust/trusted-mcp-candidates.ts`) are read behind the same bars.
+ *
  * @module services/core/permissions/agent-permission-views
  */
 import { z } from 'zod';
@@ -30,6 +37,7 @@ import {
   PermissionsResponseSchema,
   PermissionHistoryResponseSchema,
   STRANGER_TURNS_WORD,
+  TrustedSourceListResponseSchema,
   type AgentLevelResponse,
 } from '@dorkos/shared/permissions';
 import {
@@ -45,6 +53,8 @@ import { listPermissionHistory } from './permission-history.js';
 import { listOwnerMade } from './owner-made-writes.js';
 import { PermissionError, type PermissionService } from './permission-service.js';
 import { readAgentOutsideText, readOutsideTextOverview } from './outside-text-writes.js';
+import { listTrustedSources } from './trusted-source-writes.js';
+import { viewMcpTrustCandidatesCapability } from './mcp-trust/trusted-mcp-candidates.js';
 
 /** What the running server teaches these reads to read from. */
 export interface AgentPermissionViews {
@@ -277,6 +287,80 @@ const viewAgentOutsideTextCapability = defineCapability({
   },
 });
 
+/** The list the trusted sources' cursors are bound to. */
+const TRUSTED_SOURCE_LIST = 'permission-trusted-sources';
+
+/** The tool code a read of the trusted sources from the network is refused with. */
+const TRUSTED_SOURCES_NOT_FROM_NETWORK_CODE = 'PERMISSIONS_TRUSTED_SOURCES_NOT_FROM_NETWORK';
+
+/** What that refusal says, on every surface. */
+const TRUSTED_SOURCES_NOT_FROM_NETWORK = 'Trusted sources show only at this computer.';
+
+/** `permissions.view_trusted_sources`: the owner's trusted sources, for a person only. */
+const viewTrustedSourcesCapability = defineCapability({
+  id: 'permissions.view_trusted_sources',
+  title: 'Read the trusted sources',
+  description:
+    'Every place the owner trusts, oldest added first: a connected account, a host ' +
+    '(optionally one owner or repo on it), a folder on this computer, or an MCP server bound to ' +
+    'the endpoint it was added with (a fingerprint only). A read from one does ' +
+    'not mark the turn of an agent the owner made. It comes a page at a time (limit, at most ' +
+    '200): pass nextCursor back as cursor; nextCursor is null on the last one. Only a person, ' +
+    'at this computer: an agent or a program holding a key is refused.',
+  tier: 'observe',
+  area: null,
+  areaNote: 'a person’s own list, read on the Permissions page; no agent reads it',
+  input: PageQuerySchema,
+  output: TrustedSourceListResponseSchema,
+  httpErrors: {
+    403: {
+      description:
+        '`person_only`: an agent or a program holding a key. `not_from_network`: asked from ' +
+        'your network; the list is read only at this computer.',
+      says: {
+        [TRUSTED_SOURCES_NOT_FROM_NETWORK_CODE]: {
+          code: 'not_from_network',
+          detail: TRUSTED_SOURCES_NOT_FROM_NETWORK,
+        },
+      },
+    },
+  },
+  surfaces: {
+    http: { method: 'get', path: '/api/permissions/trusted-sources', audience: 'person' },
+  },
+  invoke: async (_deps, { cursor, limit }, context) => {
+    // The add route's own network rule, kept on the read: only at this computer. No request
+    // facts (no HTTP door) is refused too.
+    if (!context.request || context.request.fromNetwork) {
+      throw new CapabilityToolError({
+        code: TRUSTED_SOURCES_NOT_FROM_NETWORK_CODE,
+        error: TRUSTED_SOURCES_NOT_FROM_NETWORK,
+      });
+    }
+    wiredViews();
+    const after = cursor && openPageCursor(TRUSTED_SOURCE_LIST, cursor, invalidCursor);
+    // Keyset by when each was added, then id: an Undo puts an entry back with its old time.
+    const ordered = listTrustedSources().sort(
+      (a, b) => a.addedAt.localeCompare(b.addedAt) || a.id.localeCompare(b.id)
+    );
+    const rest = after
+      ? ordered.filter((entry) => {
+          const byTime = entry.addedAt.localeCompare(after[0]);
+          return byTime > 0 || (byTime === 0 && entry.id.localeCompare(after[1]) > 0);
+        })
+      : ordered;
+    const page = rest.slice(0, limit);
+    const last = page.at(-1);
+    return {
+      trustedSources: page,
+      nextCursor:
+        rest.length > limit && last
+          ? encodePageCursor(TRUSTED_SOURCE_LIST, [last.addedAt, last.id])
+          : null,
+    };
+  },
+});
+
 /** The permission reads the app's Permissions and profile pages make. */
 export const permissionViewsDomain: CapabilityDomain = {
   name: 'permissions',
@@ -288,5 +372,7 @@ export const permissionViewsDomain: CapabilityDomain = {
     listOwnerMadeCapability,
     viewOutsideTextCapability,
     viewAgentOutsideTextCapability,
+    viewTrustedSourcesCapability,
+    viewMcpTrustCandidatesCapability,
   ],
 };

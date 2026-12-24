@@ -1,5 +1,5 @@
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 
 // Declared at module scope so the vi.mock factory closure can reference it.
@@ -67,6 +67,12 @@ vi.mock('../../lib/boundary.js', () => ({
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { createTestDb } from '@dorkos/test-utils/db';
+import { installRunRecord, uninstallRunRecord } from '../../services/runs/index.js';
+import {
+  setComputerTurnPort,
+  type ComputerTurnPort,
+} from '../../services/session/turn-port/computer-face.js';
 
 const admission = new MainRequestAdmission();
 const testServer = listeningServer(composedListener(admission));
@@ -423,5 +429,73 @@ describe('single-resolve guard — stale/duplicate answers are a benign no-op', 
     expect(res.status).toBe(404);
     expect(res.body.code).toBe('not_found');
     expect(res.body.detail).toBe('No form is waiting for an answer here.');
+  });
+});
+
+// W9: the answer moved onto the turn port; the person's proof still comes first.
+describe('POST /api/sessions/:id/answers through the turn port', () => {
+  const BODIES = [
+    { kind: 'approve', toolCallId: 'tc-1' },
+    { kind: 'deny', toolCallId: 'tc-1' },
+    { kind: 'approve-batch', toolCallIds: ['tc-1'] },
+    { kind: 'deny-batch', toolCallIds: ['tc-1'] },
+    { kind: 'answer', toolCallId: 'tc-1', answers: { '0': 'Blue' } },
+    { kind: 'elicitation', interactionId: 'tc-1', action: 'accept' },
+  ];
+  const portAnswer = vi.fn(async () => true);
+  let runId = '';
+
+  beforeEach(() => {
+    const runs = installRunRecord(createTestDb(), {
+      epoch: '01BOOTAAAAAAAAAAAAAAAAAAAA',
+      ownerHolds: () => true,
+    });
+    let run = runs.create({
+      chatKey: SESSION_ID,
+      status: 'queued',
+      openedBy: 'caller',
+      origin: null,
+    });
+    run = runs.move(run, 'starting', runs.lease());
+    run = runs.move(run, 'started', { runtime: 'fake', runtimeTurnRef: 1 });
+    runId = runs.move(run, 'running').id;
+    portAnswer.mockClear();
+    setComputerTurnPort({ answer: portAnswer } as unknown as ComputerTurnPort);
+  });
+
+  afterEach(() => {
+    setComputerTurnPort(undefined);
+    uninstallRunRecord();
+  });
+
+  it('still refuses an answer without a person’s proof, and asks nothing', async () => {
+    for (const body of BODIES) {
+      const res = await request(testServer)
+        .post(`/api/sessions/${SESSION_ID}/answers`)
+        .set('X-DorkOS-Approval', 'a-retry-secret')
+        .send(body);
+      expect(res.status, body.kind).toBe(403);
+      expect(res.body.code).toBe('person_only');
+    }
+    expect(portAnswer).not.toHaveBeenCalled();
+    expect(fakeRuntime.approveTool).not.toHaveBeenCalled();
+    expect(fakeRuntime.submitAnswers).not.toHaveBeenCalled();
+    expect(fakeRuntime.submitElicitation).not.toHaveBeenCalled();
+  });
+
+  it('gives a person’s answer to a run the port started through the computer face', async () => {
+    for (const body of BODIES) {
+      const res = await request(testServer).post(`/api/sessions/${SESSION_ID}/answers`).send(body);
+      expect(res.status, body.kind).toBe(200);
+    }
+    expect(portAnswer.mock.calls).toEqual([
+      [runId, 'tc-1', { kind: 'tool', approved: true, alwaysAllow: undefined }],
+      [runId, 'tc-1', { kind: 'tool', approved: false, denyReason: undefined }],
+      [runId, 'tc-1', { kind: 'tool', approved: true }],
+      [runId, 'tc-1', { kind: 'tool', approved: false }],
+      [runId, 'tc-1', { kind: 'question', answers: { '0': 'Blue' } }],
+      [runId, 'tc-1', { kind: 'elicitation', action: 'accept', content: undefined }],
+    ]);
+    expect(fakeRuntime.approveTool).not.toHaveBeenCalled();
   });
 });

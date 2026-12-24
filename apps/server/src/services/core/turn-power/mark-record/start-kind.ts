@@ -3,11 +3,16 @@
  * from the options the level seam handed it, and, for a spin-off, from the launch the server
  * noted itself ({@link noteSpinOffLaunch}). Record only: nothing decides on it.
  *
+ * Also why a heartbeat's turn starts marked (spec `fewer-asks` §8.2.1): it reads what an earlier beat
+ * raised, and that beat was marked, or has no record of whether it was. The beat notes the sources
+ * by its chat just before it launches; the mark record writes them when that chat's turn starts
+ * marked as a heartbeat (`recordTurnStartMarks`).
+ *
  * @module services/core/turn-power/mark-record/start-kind
  */
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
-import type { MarkStartKind } from './mark-source.js';
+import type { MarkStartKind, ReadMarkSource } from './mark-source.js';
 
 /** How many spin-off launches are remembered; the oldest is forgotten first. */
 const MEMORY = 10_000;
@@ -93,4 +98,42 @@ export function startKindOf(opts: MessageOpts | undefined, spinOff = false): Mar
  */
 export function resetSpinOffLaunches(): void {
   spinOffLaunches.clear();
+}
+
+/** How many chats' notes are kept, oldest dropped first. */
+const MAX_BEAT_NOTES = 1_000;
+
+const beatNotes = new Map<string, readonly ReadMarkSource[]>();
+
+/**
+ * Note why a beat's turn in this chat will start marked; an empty list clears an earlier note.
+ *
+ * @param sessionId - The beat chat, by its first id.
+ * @param sources - Why it will start marked.
+ */
+export function noteBeatStartSources(sessionId: string, sources: readonly ReadMarkSource[]): void {
+  beatNotes.delete(sessionId);
+  if (sources.length === 0) return;
+  beatNotes.set(sessionId, sources);
+  if (beatNotes.size > MAX_BEAT_NOTES) beatNotes.delete(beatNotes.keys().next().value!);
+}
+
+/**
+ * Take the note for a chat's starting turn, once.
+ *
+ * @param sessionId - The chat, by its first id.
+ */
+export function takeBeatStartSources(sessionId: string): readonly ReadMarkSource[] {
+  const sources = beatNotes.get(sessionId) ?? [];
+  beatNotes.delete(sessionId);
+  return sources;
+}
+
+/**
+ * Forget every note.
+ *
+ * @internal Exported for testing only.
+ */
+export function resetBeatStartSources(): void {
+  beatNotes.clear();
 }

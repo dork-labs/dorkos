@@ -90,6 +90,10 @@ import {
 } from '../../services/tasks/approvals/marked-schedules.js';
 import { setEntryMarksStore } from '../../services/core/turn-power/turn-levels.js';
 import { createEntryMarksStore } from '../../services/rooms/limits/entry-marks-store.js';
+import { setPostSourcesStore } from '../../services/rooms/limits/chain-origin.js';
+import { createPostSourcesStore } from '../../services/rooms/limits/post-sources-store.js';
+import { setRoomAttachmentReadSources } from '../../services/core/turn-power/mark-record/own-room-words.js';
+import { attachmentReadSourcesFor } from '../../services/rooms/attachments/attachment-read-sources.js';
 import { requireMemberDirectory } from '../member-directory.js';
 import { requireOutboxLeases } from './core-stores.js';
 import { createRoomSeatMover } from '../accounts/room-seat-mover.js';
@@ -193,6 +197,10 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
   if (runRecord) setRoomSlotSeat(roomService.connectTurnLine(runRecord.line).slots);
   // A post's turn marks survive a restart on its row (DOR-3036).
   setEntryMarksStore(createEntryMarksStore(db));
+  // And where its writers' words came from, so a reader after a restart still gets them (§8.2.1).
+  setPostSourcesStore(createPostSourcesStore(db));
+  // A read of a room's file passes on its post's sources while it is still the posted bytes.
+  setRoomAttachmentReadSources(attachmentReadSourcesFor(db, roomStore, roomService));
   // A parked schedule's card names the teammate and the space room a mark came from (DOR-3036).
   setOriginLabeler(
     originLabelerFrom({

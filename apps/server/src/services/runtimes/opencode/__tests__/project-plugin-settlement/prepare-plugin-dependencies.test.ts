@@ -12,8 +12,8 @@ import {
 
 afterEach(() => vi.unstubAllEnvs());
 const entry = {
-  version: '1.19.3',
-  resolved: 'https://registry.npmjs.org/@opencode-ai/plugin/-/plugin-1.19.3.tgz',
+  version: '1.19.6',
+  resolved: 'https://registry.npmjs.org/@opencode-ai/plugin/-/plugin-1.19.6.tgz',
   integrity: 'sha512-fixture',
 };
 const lock = () => ({ packages: { '': {}, 'node_modules/@opencode-ai/plugin': { ...entry } } });

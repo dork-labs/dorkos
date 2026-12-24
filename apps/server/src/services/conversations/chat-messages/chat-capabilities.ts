@@ -233,7 +233,8 @@ export const chatDomain: CapabilityDomain = {
       id: 'chat.read',
       title: 'Read another chat',
       description:
-        'Read a chat’s state (running, needs-you, done, failed, stopped, paused-at-limit, idle, never-started). ' +
+        'Read a chat’s state (running, needs-you, done, failed, stopped, paused-at-limit, idle, never-started); ' +
+        'running includes queued messages that have not started yet. ' +
         'chat.startupFailure says why a spin-off never started. ' +
         'Read its messages, so you never read transcript files. By default you get only what is ' +
         'new since your last read (`since: "last-read"`), newest 10 at most. `last: n` reads the ' +
@@ -359,6 +360,7 @@ export const chatDomain: CapabilityDomain = {
         'Stop another chat’s running turn, as its Stop button does. Messages other chats queued ' +
         'there are dropped; the person’s own queued messages stay and run next. The stopped chat ' +
         'shows "Stopped by <you> · <this chat>: <reason>", and the stop is in the audit trail. ' +
+        'With no turn running, queued messages stay; ones not handed over yet are taken back. ' +
         'Give a short `reason`. You cannot stop your own chat: end your turn instead.',
       tier: 'act',
       area: 'messages',

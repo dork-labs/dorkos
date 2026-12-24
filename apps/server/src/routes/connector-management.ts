@@ -1,24 +1,18 @@
-/** Owner review and exact permission-reconciliation HTTP boundary for connectors. */
+/**
+ * Owner review and exact permission-reconciliation HTTP boundary for connectors.
+ * The owner's reads of agents' requests and the reconciliation preview are
+ * capabilities the mount serves (`services/connectors/owner-requests/owner-request-capabilities.ts`,
+ * DOR-4978).
+ */
 import { Hono, type Context } from 'hono';
-import { z } from 'zod';
 import {
   ConnectorManagementReviewCreateRequestSchema,
   ConnectorManagementReviewDecisionSchema,
   ConnectorReconciliationApplyRequestSchema,
-  ConnectorReconciliationPreviewRequestSchema,
-  type ConnectorAgentApproval,
-  type ConnectorAgentRequestItem,
 } from '@dorkos/shared/connector-schemas';
 import type { ApiEnv } from '../http/api-chain.js';
 import { ConnectorGrantExclusionError } from '../services/connectors/access/grant-exclusions.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
-import { readQuery } from '../http/request-query.js';
-import { INVALID_CURSOR_DETAIL, PageQuerySchema } from '@dorkos/shared/paging';
-import { keysetPage } from '../lib/paging/keyset-page.js';
-import {
-  invalidCursor,
-  isInvalidCursor,
-} from '../services/core/capabilities/capability-definition.js';
 import {
   ConnectorManagementReviewError,
   type ConnectorManagementReviewRequester,
@@ -31,10 +25,7 @@ import {
 } from '../services/connectors/reconciliation-service.js';
 import { ReconciliationNeedsConfirmationError } from '../services/connectors/reconciliation/reconciliation-error.js';
 import type { ConnectorRegistry } from '../services/connectors/registry.js';
-import {
-  ConnectorAgentRequestError,
-  type ConnectorAgentRequestService,
-} from '../services/connectors/agent-request-service.js';
+import { ConnectorAgentRequestError } from '../services/connectors/agent-request-service.js';
 import { ConnectorSubscriptionError } from '../services/connectors/events/subscription-store.js';
 import { managedCloudErrorResponse } from './managed-cloud-error.js';
 import {
@@ -45,7 +36,6 @@ import {
   SUBSCRIPTION_PROBLEM,
   sendConnectorProblem,
 } from './connector-problems.js';
-import { AGENT_REQUESTS_OFF } from '../services/connectors/resources/owner-refusals.js';
 import { CONNECTED_APPS, onlyRemovesAccess } from './connector-step-up.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
 import { PROGRAM_KEY_ROUTES as KEY } from '../services/connectors/principal/program-key-routes.js';
@@ -61,12 +51,6 @@ import {
   type ConnectorOwnerBoundaryDeps,
 } from './connector-owner-boundary.js';
 
-/** Agent requests list by lifecycle group and, for one conversation's cards, by session. */
-const AgentRequestListQuerySchema = PageQuerySchema.extend({
-  state: z.enum(['pending', 'resolved']).optional(),
-  sessionId: z.string().min(1).optional(),
-}).strict();
-
 /** Dependencies for the connector owner-management HTTP boundary. */
 export interface ConnectorManagementRouterDeps extends ConnectorOwnerBoundaryDeps {
   /** Stable connector migration health shared with every connector route. */
@@ -77,16 +61,7 @@ export interface ConnectorManagementRouterDeps extends ConnectorOwnerBoundaryDep
     'create' | 'getProgramStatus' | 'resolve'
   >;
   /** Complete-catalog exact grant reconciliation. */
-  readonly reconciliation: Pick<ConnectorReconciliationService, 'preview' | 'apply'>;
-  /** Agents left out of a connection's every-agent share (DOR-3961). */
-  /** Owner-only review and resolution for requests raised by runtime agents. */
-  readonly agentRequests?: Pick<ConnectorAgentRequestService, 'listForOwner' | 'getForOwner'>;
-  /**
-   * Another agent's approval of a request, as the field the owner's item spreads in
-   * (`approvedBy`): read by the request's own id, so a card never depends on a window of recent
-   * ledger rows (Security M1 on #3575).
-   */
-  readonly agentApprovals?: (requestId: string) => { approvedBy?: ConnectorAgentApproval };
+  readonly reconciliation: Pick<ConnectorReconciliationService, 'apply'>;
 }
 
 /** The 401 for a program that did not prove a verified API key. */
@@ -169,14 +144,6 @@ function managementErrorResponse(c: Context<ApiEnv>, error: unknown): Response {
  */
 export function createConnectorManagementRoutes(deps: ConnectorManagementRouterDeps): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
-  /** An owner's request item, with who approved it when another agent did. */
-  const withApproval = (item: ConnectorAgentRequestItem): ConnectorAgentRequestItem => ({
-    ...item,
-    ...deps.agentApprovals?.(item.requestId),
-  });
-  const requireAgentRequests = (c: Context<ApiEnv>) =>
-    deps.agentRequests ??
-    problem(c, AGENT_REQUESTS_OFF.code, { detail: AGENT_REQUESTS_OFF.detail });
 
   // Path-less, like the Express router it replaces: every `/api/connectors`
   // request that reaches this group, its routes or the groups after it, is
@@ -239,61 +206,6 @@ export function createConnectorManagementRoutes(deps: ConnectorManagementRouterD
       subject: CONNECTED_APPS,
       run: decide,
     });
-  });
-
-  router.get('/agent-requests', (c) => {
-    const owner = resolveConnectorOperator(c, deps);
-    if (owner instanceof Response) return owner;
-    const requests = requireAgentRequests(c);
-    if (requests instanceof Response) return requests;
-    const query = AgentRequestListQuerySchema.safeParse(readQuery(c));
-    if (!query.success) return validationProblem(c, query.error);
-    const { state, sessionId, ...page } = query.data;
-    try {
-      // Newest first, a page at a time (DOR-4982). One answered while paging
-      // can repeat or be missed when the list is narrowed to a state.
-      const found = keysetPage(
-        `agent-requests:${state ?? 'all'}:${sessionId ?? ''}`,
-        requests.listForOwner(owner, state, sessionId),
-        (row) => [row.createdAt, row.requestId],
-        page,
-        invalidCursor
-      );
-      return c.json({ requests: found.items.map(withApproval), nextCursor: found.nextCursor });
-    } catch (error) {
-      if (isInvalidCursor(error)) {
-        return problem(c, 'invalid_request', { detail: INVALID_CURSOR_DETAIL });
-      }
-      return managementErrorResponse(c, error);
-    }
-  });
-
-  router.get('/agent-requests/:requestId', (c) => {
-    const owner = resolveConnectorOperator(c, deps);
-    if (owner instanceof Response) return owner;
-    const requests = requireAgentRequests(c);
-    if (requests instanceof Response) return requests;
-    try {
-      return c.json(withApproval(requests.getForOwner(owner, c.req.param('requestId'))));
-    } catch (error) {
-      return managementErrorResponse(c, error);
-    }
-  });
-
-  router.post('/reconciliation/previews', async (c) => {
-    const owner = resolveConnectorOperator(c, deps);
-    if (owner instanceof Response) return owner;
-    const input = ConnectorReconciliationPreviewRequestSchema.safeParse(
-      readJsonBody(c, { emptyAs: {} })
-    );
-    if (!input.success) return validationProblem(c, input.error);
-    const controller = new AbortController();
-    c.env.outgoing.once('close', () => controller.abort());
-    try {
-      return c.json(await deps.reconciliation.preview(owner, input.data, controller.signal), 201);
-    } catch (error) {
-      return managementErrorResponse(c, error);
-    }
   });
 
   router.post('/reconciliation/revisions', async (c) => {

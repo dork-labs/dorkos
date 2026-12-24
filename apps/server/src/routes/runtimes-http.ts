@@ -9,7 +9,7 @@ import type { ServerResponse } from 'node:http';
 import type { Context } from 'hono';
 import type { ApiEnv } from '../http/api-chain.js';
 import { streamToNodeResponse } from '../http/raw-node-stream.js';
-import { honoRequestFacts } from '../http/request-facts.js';
+import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
 import { logger } from '../lib/logger.js';
 import { problem, type ProblemStatus } from '@dorkos/http-kit';
 import { refuseFrontDoorChange } from '../lib/caller-authority.js';
@@ -87,11 +87,19 @@ export function connectErrorProblem(c: Context, err: ConnectError): Response {
  * sheet and the held statement never carry it.
  *
  * @param c - The request.
- * @param save - What it saves, without the key, and the write itself.
+ * @param save - What it saves, without the key, and the write itself; `run` is handed the
+ *   confirming request. The capability mount (`capability-step-up.ts`) adds `admit`, its caller
+ *   bar run afresh on the confirming request (`StepUpActionInput.admit`).
  */
 export function holdCredentialSave(
   c: Context<ApiEnv>,
-  save: { target: string; input: unknown; reason: string; run: () => Promise<Response> }
+  save: {
+    target: string;
+    input: unknown;
+    reason: string;
+    run: (confirming: RequestFacts) => Promise<Response>;
+    admit?: (confirming: RequestFacts) => string | undefined;
+  }
 ): Promise<Response> {
   const notLocal = refuseNonLoopback(c);
   if (notLocal) return Promise.resolve(notLocal);
@@ -102,6 +110,7 @@ export function holdCredentialSave(
     reason: save.reason,
     subject: RUNTIME_SIGN_IN,
     run: save.run,
+    ...(save.admit ? { admit: save.admit } : {}),
   });
 }
 

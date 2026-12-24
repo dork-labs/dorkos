@@ -52,6 +52,7 @@ const source = (): ToolSource => ({
       structured: false,
     })),
   has: (name) => ['demo_read', 'demo_hidden'].includes(name),
+  capabilityIdOf: () => undefined,
   invoke,
 });
 

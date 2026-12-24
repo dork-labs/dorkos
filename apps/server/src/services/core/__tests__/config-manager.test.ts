@@ -287,8 +287,9 @@ describe('CONFIG_MIGRATIONS append-only pins (DOR-1222 regression guard)', () =>
     // one ('0.145.0'), DOR-4999 by one ('0.146.0'), DOR-5000 by one
     // ('0.147.0'), DOR-5405 by one ('0.148.0'), DOR-5302 by one
     // ('0.153.2'), fewer-asks 4a by one ('0.159.0'), fewer-asks 3 by one
-    // ('0.160.0') and DOR-5614 by one ('0.161.0'); none reaches it.
-    expect(Object.keys(bodies)).toHaveLength(65);
+    // ('0.160.0'), DOR-5614 by one ('0.161.0') and DOR-5315 by one
+    // ('0.162.0'); none reaches it.
+    expect(Object.keys(bodies)).toHaveLength(66);
 
     const reaching = Object.keys(bodies).filter((key) =>
       reachedDeclarations(bodies[key]!, pool).includes('describeLoadError')

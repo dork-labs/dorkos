@@ -84,8 +84,20 @@ const CALLER_PORTS = {
   agentIdAt: () => undefined,
 };
 
-/** Maya, as a door names a person. */
-export const AS_MAYA = { callerPass: buildCaller(factsOf(), CALLER_PORTS) };
+/** Maya, as a door names a person, on a request that proves she is the owner. */
+export const AS_MAYA = {
+  callerPass: buildCaller(factsOf(), CALLER_PORTS),
+  request: { ownerProven: true },
+};
+
+/** Robin, a guest in one of Maya's rooms: a person the request does not prove is the owner. */
+export const AS_GUEST = {
+  callerPass: buildCaller(
+    factsOf({ userId: 'acct-robin', credential: 'cookie' } as RequestFacts['user']),
+    CALLER_PORTS
+  ),
+  request: { ownerProven: false },
+};
 
 /** Maya's script, calling with a key: a program, never a person. */
 export const AS_PROGRAM = {
@@ -262,6 +274,8 @@ export class PageHarness {
         docThread: testDocThread(),
         agentFolderOf: (id) => agents[id],
         agentIdOf: (folder) => Object.entries(agents).find(([, at]) => at === folder)?.[0],
+        agentNameOf: (id) => (agents[id] ? `Agent ${id}` : undefined),
+        roomOfChat: () => undefined,
         turnReadOutsideWords: () => this.readOutside,
         recordMarkRefused: () => undefined,
         markOutside: (context) => void this.marked.push(context),

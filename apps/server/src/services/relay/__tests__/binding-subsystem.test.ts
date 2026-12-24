@@ -9,7 +9,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { AgentRuntimeLike } from '@dorkos/relay';
+import type { RelayHeldRuntime } from '../relay-turns/port-runtime.js';
 
 const getDefaultType = vi.fn(() => 'claude-code');
 /** Which runtime types this server registered — what `has` answers about. */
@@ -62,7 +62,7 @@ function fakeRuntime(type: string) {
     getInternalSessionId: vi.fn(() => undefined),
     approveTool: vi.fn(() => false),
   };
-  return runtime as unknown as AgentRuntimeLike & {
+  return runtime as unknown as RelayHeldRuntime & {
     ensureSession: ReturnType<typeof vi.fn>;
     ensuredOpts: Record<string, unknown>[];
   };
@@ -84,7 +84,7 @@ afterEach(async () => {
   for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true });
 });
 
-async function init(entries: [string, AgentRuntimeLike][]) {
+async function init(entries: [string, RelayHeldRuntime][]) {
   return BindingSubsystem.init({
     relayCore: {
       publish: vi.fn(async () => ({ messageId: 'm', deliveredTo: 0 })),

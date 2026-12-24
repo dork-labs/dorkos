@@ -190,6 +190,11 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // canvas reads clean only as its words, written clean, and its answer says so (fewer-asks §6).
   'rooms.read_canvas': 'self',
   'ui.read_canvas_document': 'answer',
+  'canvas.read_session_document': 'local', // inner read only; its outer answer carries the mark
+  'canvas.read_session_state': 'local', // inner read only, for get_ui_state
+  'rooms.read_room_canvas_state': 'local', // inner read only, for get_ui_state
+  'rooms.read_canvas_folders': 'local', // inner read only, for control_ui's placement check
+  'rooms.apply_canvas_command': 'local', // inner write only, for control_ui
   'chat.read': 'self',
   'chat.view_received_message': 'self',
   // A run's summary is its own words, which quote what it read: the answer marks only when a run it
@@ -481,6 +486,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The Outside text stops a person set, and whether an agent is one the owner made.
   'permissions.view_outside_text': 'local',
   'permissions.view_agent_outside_text': 'local',
+  // The owner's trusted sources: places a person named. A person's read only, never an agent's.
+  'permissions.view_trusted_sources': 'local',
+  // The MCP servers that can be trusted, with their endpoints in words. A person's read only.
+  'permissions.view_mcp_trust_candidates': 'local',
   'heartbeat.end_beat': 'local',
   'heartbeat.status': 'local',
   'heartbeat.wakers_off': 'local',
@@ -544,6 +553,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'workspaces.read_ports': 'local',
   // The default agent (DOR-4978): the name the caller sent.
   'config.set_default_agent': 'local',
+  'config.list_backups': 'local',
   ping: 'local',
   get_server_info: 'local',
   get_session_count: 'local',

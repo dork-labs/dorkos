@@ -17,7 +17,8 @@ import {
   setComputerTurnPort,
   type ComputerTurnPort,
 } from '../../../session/turn-port/computer-face.js';
-import { AgentPauseService, initAgentPause, resetAgentPause } from '../agent-pause.js';
+import { type AgentPauseService, initAgentPause, resetAgentPause } from '../agent-pause.js';
+import { createPauseService } from './pause-service.fixtures.js';
 
 const SCOUT = { id: '01SCOUTAGENTULID0000000000', home: '/projects/scout', name: 'Scout' };
 const ANA = { id: '01ANAAGENTULID00000000000', home: '/projects/ana', name: 'Ana' };
@@ -56,7 +57,7 @@ beforeEach(() => {
     accounts: new AccountIds({ db, installId: 'inst-1', readOwnerAccount: () => null }),
   });
   store = installRunRecord(db, { epoch: '01BOOTAAAAAAAAAAAAAAAAAAAA', ownerHolds: () => true });
-  service = new AgentPauseService({ db });
+  service = createPauseService({ db });
   initAgentPause(service);
 });
 

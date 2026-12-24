@@ -11,6 +11,7 @@ import type { Db } from '@dorkos/db';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { eventFanOut } from '../../core/event-fan-out.js';
 import type { TaskSchedulerService } from '../../tasks/task-scheduler-service.js';
+import { getRunRecord, pauseOnComputer, recordStopRequest } from '../../runs/index.js';
 import { AgentPauseService, initAgentPause } from './agent-pause.js';
 
 /**
@@ -31,6 +32,13 @@ export function wireAgentPause(
     runtimes: () => runtimeRegistry.listRuntimes(),
     onChange: () =>
       eventFanOut.broadcast('agent_pauses_changed', { changedAt: new Date().toISOString() }),
+    // Handed in here, so turn code that reaches the pause service never imports the run record.
+    turnStops: {
+      recordStopRequest,
+      pauseOnComputer,
+      resumeOnComputer: (agentId) => getRunRecord()?.computer()?.resume?.(agentId),
+      runRecord: getRunRecord,
+    },
   });
   pauses.setTaskRunStopper(
     async (agentId) => (await scheduler()?.cancelRunsForAgent(agentId)) ?? 0

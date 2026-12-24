@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { lexWithoutComments } from '../../../../../../../../scripts/lib/code-only.mjs';
 
 const SRC = path.resolve(__dirname, '../../../../..');
 
@@ -58,14 +59,9 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-/** A source with its comments removed. */
-function withoutComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
-}
-
 /** Each use of the old-bounds reader in a source, sorted. */
 function usesIn(raw: string): string[] {
-  const source = withoutComments(raw);
+  const source = lexWithoutComments(raw).code;
   const uses: string[] = [];
   for (const match of source.matchAll(/\bchosenModeWithinOwnBounds\b(\s*\()?/g)) {
     if (match[1]) uses.push('direct');

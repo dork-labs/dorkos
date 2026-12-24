@@ -1,15 +1,13 @@
 /**
- * OpenAPI entries for leaving one agent out of a connection's every-agent
- * share (DOR-3961), Undo of an agent's access change, and turning the per-app writes-back
- * switch on or off (DOR-4794), projected from the schemas the routes answer with. Reading the
- * access changes and the switch are capabilities the mount describes (DOR-4978).
+ * The OpenAPI entry for turning the per-app writes-back switch on or off (DOR-4794), projected
+ * from the schemas the route answers with. Reading the access changes and the switch, and Undo
+ * of an agent's access change, are capabilities the mount describes (DOR-4978).
  *
  * @module services/connectors/access/exclusions-openapi
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import {
-  ConnectorAccessChangeUndoSchema,
   ConnectorWritesBackChangeRequestSchema,
   ConnectorWritesBackChangeSchema,
 } from '@dorkos/shared/connector-exclusion-schemas';
@@ -21,25 +19,6 @@ import { problemResponse } from '../../core/openapi/problem-openapi.js';
  * @param registry - The server's OpenAPI registry.
  */
 export function registerConnectorExclusionsOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'post',
-    path: '/api/connectors/access-changes/{changeId}/reversal',
-    operationId: 'connectors.reverse_access_change',
-    tags: ['Connectors'],
-    summary: "Undo an agent's change to an agent's access",
-    description:
-      'Owner only. Puts back the access the change took away, including letting an agent back ' +
-      'into a share. Refused when access changed since, so a later choice is never overwritten.',
-    request: { params: z.object({ changeId: z.string().min(1) }) },
-    responses: {
-      200: {
-        description: 'Put back',
-        content: { 'application/json': { schema: ConnectorAccessChangeUndoSchema } },
-      },
-      404: problemResponse('`not_found`: nothing to undo under that id'),
-      412: problemResponse('`precondition_failed`: access changed since'),
-    },
-  });
   registry.registerPath({
     method: 'put',
     path: '/api/connectors/connections/{connectionId}/writes-back',

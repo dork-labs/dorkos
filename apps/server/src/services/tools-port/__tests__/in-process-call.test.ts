@@ -29,6 +29,7 @@ const port = () =>
     source: {
       tools: () => [],
       has: (name) => ['demo_read', 'demo_later'].includes(name),
+      capabilityIdOf: () => undefined,
       invoke,
     },
     runs: {

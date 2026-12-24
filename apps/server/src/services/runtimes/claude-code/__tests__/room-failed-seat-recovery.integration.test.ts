@@ -33,11 +33,8 @@ import {
   initAccountSigninPolicy,
   accountSigninPolicy,
 } from '../../../health/account-signin-policy.js';
-import {
-  AgentPauseService,
-  initAgentPause,
-  resetAgentPause,
-} from '../../../mesh/pause/agent-pause.js';
+import { initAgentPause, resetAgentPause } from '../../../mesh/pause/agent-pause.js';
+import { createPauseService } from '../../../mesh/pause/__tests__/pause-service.fixtures.js';
 import { roomsDomain } from '../../../rooms/room-capabilities.js';
 import {
   createRoomHarness,
@@ -217,7 +214,7 @@ async function fixture(variant: Variant = 'positive', projectPolicy?: 'eligible'
   // Normal registered migrations, including the future integration-generated requirement migration.
   const db = createTestDb();
   runtimeRegistry.setDb(db);
-  initAgentPause(new AgentPauseService({ db }));
+  initAgentPause(createPauseService({ db }));
   const eventStore = new SessionEventStore(db);
   setSessionEventStore(eventStore);
   const fake = new SdkEdgeRuntime(home);

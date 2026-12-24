@@ -24,7 +24,7 @@ import type { RequestUser } from '../../../core/auth/session-gate.js';
 import { markIngress } from '../../../core/remote/ingress-mark.js';
 import { initConfigManager } from '../../../core/config-manager.js';
 import { initAuth } from '../../../core/auth/index.js';
-import { spendingReadDomain } from '../spending-read-capability.js';
+import { spendingDomain } from '../spending-read-capability.js';
 import { initConnectorSpending } from '../spending-port.js';
 import { SpendingStore } from '../spending-store.js';
 
@@ -88,7 +88,7 @@ function app(policy: Partial<AccountDecisionPolicy> = {}) {
     },
   };
   return target.mount(
-    honoGroupListener(capabilityGroup(spendingReadDomain, {}, ports), {
+    honoGroupListener(capabilityGroup(spendingDomain, {}, ports), {
       before: async (c, next) => {
         if (user) c.set('user', user);
         if (network) markIngress(c.env.incoming, 'lan');

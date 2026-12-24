@@ -33,9 +33,10 @@
  * **A binding no turn used.** A chat that was unbound before a turn that said
  * nothing has the binding its launch wrote taken back ({@link ChatBindings}).
  *
- * **What stays a runtime read.** The SDK's own session id, whether background
- * work still holds the agent, and a chat platform's answer to an approval card
- * go to the runtime underneath: none of them starts, steers or stops a turn.
+ * **What stays a runtime read.** The SDK's own session id and whether
+ * background work still holds the agent go to the runtime underneath: neither
+ * starts, steers, stops or answers a turn. A chat platform's answer to an
+ * approval card goes through the turn port's answer (W9, {@link setRelayTurnAnswer}).
  *
  * @module services/relay/relay-turns/port-runtime
  */
@@ -45,6 +46,8 @@ import type { InterruptReceipt, PermissionMode, StreamEvent } from '@dorkos/shar
 import type { StartTurnInput, TurnOrigin } from '@dorkos/shared/turn-port';
 import { canonicalDir } from '@dorkos/shared/agent-facts';
 import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
+import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
+import type { TurnAnswer } from '@dorkos/shared/turn-answer';
 import type { SpaceTurnPort, TurnRun } from '../../runs/index.js';
 import { logger } from '../../../lib/logger.js';
 
@@ -78,6 +81,44 @@ let spaceFace: () => SpaceTurnPort | undefined = () => undefined;
  */
 export function setRelayTurnPort(port: () => SpaceTurnPort | undefined): void {
   spaceFace = port;
+}
+
+/** A runtime's three answer methods, which the port's answer asks for a turn it did not start. */
+type HeldAnswers = Pick<AgentRuntime, 'approveTool' | 'submitAnswers' | 'submitElicitation'>;
+
+/**
+ * A runtime the relay is handed: what the relay drives (through its stand-in),
+ * and the three answer methods the turn port's answer asks for a turn the
+ * port did not start.
+ */
+export type RelayHeldRuntime = Omit<AgentRuntimeLike, 'approveTool'> & HeldAnswers;
+
+/**
+ * The turn port's answer (`answerChatTurn` in `services/runs`), with the
+ * runtime to ask for a turn the port did not start. Its signature, so startup
+ * hands that function in as it is.
+ */
+export type RelayTurnAnswer = (
+  sessionId: string,
+  interactionId: string,
+  response: TurnAnswer,
+  runtime: HeldAnswers
+) => Promise<boolean> | boolean;
+
+/** Until startup wires the port's answer, no card is answered: never some other way. */
+const unwired: RelayTurnAnswer = () => false;
+
+let turnAnswer: RelayTurnAnswer = unwired;
+
+/**
+ * Wire the turn port's answer a chat platform's approval goes through. Startup
+ * calls it with `answerChatTurn` beside {@link setRelayTurnPort}; until then,
+ * and after `undefined`, a click answers nothing and the card stays pending.
+ *
+ * @param answer - The port's answer, or `undefined` to take it back.
+ */
+export function setRelayTurnAnswer(answer: RelayTurnAnswer | undefined): void {
+  turnAnswer = answer ?? unwired;
 }
 
 /** Which agent lives in a folder, by the registry; none until startup wires it. */
@@ -313,13 +354,14 @@ async function startInputOf(
  * The relay's stand-in for one runtime: every turn it is asked for starts
  * through the turn port.
  *
- * @param inner - The runtime the relay held, asked only for reads and a card's answer.
+ * @param inner - The runtime the relay held, asked only for reads, and for a
+ *   card's answer when the port did not start the turn.
  * @param runtime - The runtime's type, which every turn is started on.
  * @param deps - The space face, the adapter's notes, and how senders and folders are named.
  * @internal Exported for testing.
  */
 export function portBackedRuntime(
-  inner: AgentRuntimeLike,
+  inner: RelayHeldRuntime,
   runtime: string,
   deps: PortRuntimeDeps
 ): AgentRuntimeLike {
@@ -418,8 +460,12 @@ export function portBackedRuntime(
         ? notRunning(runtime)
         : { outcome: 'unconfirmed', reason: 'no-open-turn', runtime };
     },
-    approveTool: (sessionId, toolCallId, approved) =>
-      inner.approveTool(sessionId, toolCallId, approved),
+    // A chat platform's answer to a card goes through the turn port's answer,
+    // as every answer does (W9); a turn the port did not start is answered at
+    // the runtime the relay holds, with the call it made before. The click's
+    // own checks (the sender, the approver list) ran before this, in the relay.
+    approveTool: async (sessionId, toolCallId, approved) =>
+      turnAnswer(sessionId, toolCallId, { kind: 'tool', approved }, inner),
     ...(inner.getInternalSessionId
       ? { getInternalSessionId: (sessionId: string) => inner.getInternalSessionId!(sessionId) }
       : {}),
@@ -437,7 +483,7 @@ export function portBackedRuntime(
  * @param deps - What every stand-in shares.
  */
 export function portBackedRuntimes(
-  runtimes: ReadonlyMap<string, AgentRuntimeLike>,
+  runtimes: ReadonlyMap<string, RelayHeldRuntime>,
   deps: PortRuntimeDeps
 ): Map<string, AgentRuntimeLike> {
   return new Map(

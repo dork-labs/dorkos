@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { agentPauses, agents, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { AuditActor } from '@dorkos/shared/audit-schemas';
-import { AgentPauseService } from '../../../mesh/pause/agent-pause.js';
+import type { AgentPauseService } from '../../../mesh/pause/agent-pause.js';
 import {
   setComputerTurnPort,
   type ComputerTurnPort,
@@ -17,6 +17,7 @@ import { runOfCall } from '../../../tools-port/run-of-call.js';
 import type { RunReads, ToolsPortCaller } from '../../../tools-port/types.js';
 import { installRunRecord, uninstallRunRecord } from '../../index.js';
 import type { RunStore, TurnRun } from '../../run-store.js';
+import { createPauseService } from '../../../mesh/pause/__tests__/pause-service.fixtures.js';
 
 const BOOT = '01BOOTAAAAAAAAAAAAAAAAAAAA';
 const SCOUT = '01SCOUTAGENTULID0000000000';
@@ -83,7 +84,7 @@ beforeEach(() => {
     })
     .run();
   store = installRunRecord(db, { epoch: BOOT, ownerHolds: () => true });
-  service = new AgentPauseService({ db });
+  service = createPauseService({ db });
   told = [];
   setComputerTurnPort(ignoringComputer());
 });

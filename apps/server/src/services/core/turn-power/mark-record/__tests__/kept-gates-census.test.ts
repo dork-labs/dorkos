@@ -56,6 +56,8 @@ const KEPT: Record<string, string> = {
     'outside sends (a post for a busy room chat, in a room with someone outside the team)',
   'services/rooms/handoff/room-handoff.ts':
     'outside sends (a hand-off into a room with someone outside the team)',
+  'startup/steps/capability-wiring/notify-user-hold.ts':
+    "outside sends (relay_notify_user to a chat that is not the owner's own)",
 };
 
 /** Where a KEPT gate's check is wired in rather than called in the gate's own file. */

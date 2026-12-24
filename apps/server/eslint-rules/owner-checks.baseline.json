@@ -205,6 +205,15 @@
         }
       ]
     },
+    "lib/http/person-at-this-computer-bar.ts": {
+      "requirePersonAtThisComputer": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: restore/export config backups"
+        }
+      ]
+    },
     "middleware/audit-actor.ts": {
       "owner": [
         {
@@ -220,15 +229,6 @@
           "class": "b",
           "n": 1,
           "reason": "front door: second-factor requirement for the owner"
-        }
-      ]
-    },
-    "routes/account-signin.ts": {
-      "refuseUnlessAccountOwner": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: sign in to the linked DorkOS account"
         }
       ]
     },
@@ -376,15 +376,6 @@
         }
       ]
     },
-    "routes/config-backups.ts": {
-      "requirePersonAtThisComputer": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: restore/export config backups"
-        }
-      ]
-    },
     "routes/config.ts": {
       "readOwnerEmail": [
         {
@@ -414,15 +405,6 @@
           "class": "b",
           "n": 1,
           "reason": "front door: connect an outside account for a connection"
-        }
-      ]
-    },
-    "routes/connector-spending.ts": {
-      "problemRefusalUnlessOwner": [
-        {
-          "class": "b",
-          "n": 3,
-          "reason": "front door: spending limits for connected apps: the linked account"
         }
       ]
     },

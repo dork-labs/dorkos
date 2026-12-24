@@ -7,13 +7,8 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { eq, turnRuns, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
-import {
-  installRunRecord,
-  recordStopReceipt,
-  recordStopRequest,
-  uninstallRunRecord,
-  type StopRequestRef,
-} from '../../../../runs/index.js';
+import { installRunRecord, uninstallRunRecord } from '../../../../runs/index.js';
+import { stopChatTurn } from '../../../../runs/intents/stop-chat-turn.js';
 import type { RunStore } from '../../../../runs/run-store.js';
 import { turnFacts } from '../../../../session/turn-port/facts.js';
 import { CHAT, facts, harness } from './relay-request-server.fixtures.js';
@@ -46,16 +41,12 @@ function runningRun(): string {
   return run.id;
 }
 
-/** The relay over `chats`, its Stop written on the run as start-up wires it (`startup/space-views.ts`). */
+/** The relay over `chats`, its Stop through the turn port as `live-deps.ts` wires it. */
 function wiredHarness(chats?: RelaySessionFacts[]) {
   return harness({
     ...(chats ? { chats } : {}),
     deps: {
-      recordStop: {
-        request: (sessionId) => recordStopRequest(sessionId, { via: 'stop' }),
-        receipt: (request, receipt) =>
-          recordStopReceipt(request as StopRequestRef | undefined, receipt),
-      },
+      stopTurn: (sessionId, runtime) => stopChatTurn(sessionId, { via: 'stop' }, runtime),
     },
   });
 }

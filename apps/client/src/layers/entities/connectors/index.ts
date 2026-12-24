@@ -65,6 +65,7 @@ export {
   useConnectorReviewAuthentication,
 } from './model/use-connector-management';
 export { useConnectorAgentRequestsSync } from './model/use-connector-agent-requests-sync';
+export { useAllowanceTeams } from './model/use-allowance-teams';
 export { accessChangeKey, useAccessChange, useUndoAccessChange } from './model/use-access-changes';
 export {
   useMiniAppAccess,

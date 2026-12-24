@@ -14,6 +14,7 @@
  */
 import { chatClientId } from '@dorkos/shared/chat-client-id';
 import { parseDorkReference } from '@dorkos/shared/dork-ref';
+import { startWords } from '@dorkos/shared/turn-port';
 import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import type {
   DispatchSessionMessageOpts,
@@ -58,7 +59,7 @@ export function turnsOver(
         messageId: runId,
         runId,
         request: {
-          content: input.content,
+          content: startWords(input),
           ...(input.cwd ? { cwd: input.cwd } : {}),
           ...(agentPath ? { agentPath } : {}),
         },

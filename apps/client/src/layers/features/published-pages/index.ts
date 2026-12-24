@@ -5,3 +5,5 @@
  * @module features/published-pages
  */
 export { PublishedPagesList } from './ui/PublishedPagesList';
+export { RoomPagesTab } from './ui/RoomPagesTab';
+export type { PagesScope } from './ui/PublishedPagesList';
