@@ -8,7 +8,7 @@
  * answer, or whose answer throws, is treated as having no tools.
  */
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
-import type { SessionLaunchWarning } from '@dorkos/shared/schemas';
+import { LAUNCH_WARNING_WORDS, type SessionLaunchWarning } from '@dorkos/shared/schemas';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { sessionAgentFacts } from '../turn-port/agent-facts.js';
 import { logger } from '../../../lib/logger.js';
@@ -21,7 +21,7 @@ export interface ToolsQuestion {
 }
 
 const NO_TOOLS: { warnings: SessionLaunchWarning[] } = {
-  warnings: [{ code: 'NO_DORKOS_TOOLS', message: 'This chat has no DorkOS tools.' }],
+  warnings: [{ code: 'NO_DORKOS_TOOLS', message: LAUNCH_WARNING_WORDS.NO_DORKOS_TOOLS }],
 };
 
 /**

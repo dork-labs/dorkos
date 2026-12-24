@@ -19,12 +19,13 @@
  *   logged, counted for the computer's owner ({@link WireReceiver.dropsOf}),
  *   and kept as a `dropped` receipt (option 1: a refused report is dropped).
  * - **Too old, or from the future.** A report whose id is older than the
- *   receipts are kept, or more than {@link WIRE_REPORT_SKEW_MS} ahead of the
- *   home's clock, is dropped without a receipt, so one sent again after its
- *   receipt was swept is never written twice (architect's S1).
- * - **Run facts** count only for a run that boot owns (`remote-owner.ts`). A
- *   `started` fact, and an `accepted` one that joins another run, wait for the
- *   step that starts turns on another computer (W15); until then each is refused.
+ *   receipts are kept is dropped without a receipt, so one sent again after its
+ *   receipt was swept is never written twice (architect's S1). One more than
+ *   {@link WIRE_REPORT_SKEW_MS} ahead of the home's clock is refused without a
+ *   receipt and never answered as taken ({@link WireReportAheadError}), so the
+ *   computer keeps it and sends it again (W17, D18).
+ * - **Run facts** are the remote facts' (`remote-runs/remote-facts.ts`): each
+ *   counts only for a run that boot owns.
  *
  * Only this module and W12's tool calls write `wire_receipts`.
  *
@@ -40,6 +41,7 @@ import { decodeTime } from 'ulidx';
 import { logger } from '../../../lib/logger.js';
 import { RecordWriterNotReadyError, type RecordWriters } from '../records/index.js';
 import { mintComputerRecordFrom } from '../records/from.js';
+import type { RemoteFacts } from '../remote-runs/remote-facts.js';
 import { isOwnedBy, remoteRunOwner } from './remote-owner.js';
 import type { RunStore } from '../run-store.js';
 
@@ -109,8 +111,10 @@ export interface WireReceiverDeps {
   store: RunStore;
   /** The record writers. */
   writers: RecordWriters;
-  /** The run facts sink's own apply step, for every fact but `usage`. */
-  report: (fact: RunFact) => void;
+  /** The remote facts, for every fact but `usage`. */
+  facts: RemoteFacts;
+  /** Told the first time in a run of them that a computer's report was ahead of the home's clock. */
+  ahead?: (hostId: string) => void;
   /** The turn usage ledger, for `usage` facts. */
   usage: TurnUsageStore;
   /** The clock (ms); the wall clock when not given. */
@@ -124,7 +128,8 @@ export interface WireReceiver {
    *
    * @param report - The report, as the frame carried it.
    * @param caller - The computer it came on.
-   * @throws Only when the store could not be written; the computer sends it again.
+   * @throws {WireReportAheadError} When its id is ahead of the home's clock; the computer sends it again.
+   * @throws When the store could not be written; the computer sends it again.
    */
   receive(report: WireReport, caller: WireCaller): void;
   /**
@@ -154,17 +159,25 @@ export interface WireReceiver {
   dropped(caller: WireCaller, op: WireReceiptOp, why: string): void;
 }
 
-/** Why a run fact may not be written, or `undefined` when it may. */
-function factRefusal(
+/**
+ * A report whose id is too far ahead of the home's clock: refused with no
+ * receipt and never answered as taken, so the computer keeps it and sends it
+ * again once the clocks agree.
+ */
+export class WireReportAheadError extends Error {
+  constructor() {
+    super('That report is ahead of this computer’s clock. Send it again later.');
+    this.name = 'WireReportAheadError';
+  }
+}
+
+/** Why a usage fact may not be written, or `undefined` when it may. */
+function usageRefusal(
   store: RunStore,
-  fact: RunFact,
+  fact: Extract<RunFact, { kind: 'usage' }>,
   hostId: string,
   bootId: string
 ): string | undefined {
-  if (fact.kind === 'bound') return 'a bound fact';
-  if (fact.kind === 'started') return 'a start, before turns run on another computer';
-  // A join supersedes another run, which only the step that queues remote runs may decide (W15).
-  if (fact.kind === 'accepted' && fact.joinedRunId !== undefined) return 'a join of another run';
   const run = store.get(fact.runId);
   if (!run) return 'no such run';
   return isOwnedBy(run.ownerEpoch, hostId, bootId) ? undefined : 'a run that boot does not own';
@@ -176,9 +189,11 @@ function factRefusal(
  * @param deps - The store, the writers and the facts sink's apply step.
  */
 export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
-  const { db, store, writers, report, usage } = deps;
+  const { db, store, writers, facts, usage } = deps;
   const now = deps.now ?? Date.now;
   const drops = new Map<string, number>();
+  /** The computers whose latest report was ahead of the home's clock. */
+  const aheadOf = new Set<string>();
 
   function dropped(caller: WireCaller, op: WireReceiptOp, why: string): void {
     drops.set(caller.hostId, (drops.get(caller.hostId) ?? 0) + 1);
@@ -218,14 +233,13 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
     const parsed = WireRunFactSchema.safeParse(report_.fact);
     if (!parsed.success) return 'a fact that does not parse';
     const fact = parsed.data;
-    const why = factRefusal(store, fact, caller.hostId, report_.bootId);
-    if (why !== undefined) return why;
     if (fact.kind === 'usage') {
+      const why = usageRefusal(store, fact, caller.hostId, report_.bootId);
+      if (why !== undefined) return why;
       const kept = usage.record(fact, remoteRunOwner(caller.hostId, report_.bootId));
       return kept === 'recorded' ? true : `usage ${kept}`;
     }
-    report(fact);
-    return true;
+    return facts.apply(fact, { hostId: caller.hostId, bootId: report_.bootId });
   }
 
   return {
@@ -239,9 +253,16 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
       }
       if (made < now() - WIRE_RECEIPT_KEEP_MS)
         return dropped(caller, op, 'a report older than its receipt');
-      // An id from the future would outlive its receipt's sweep and read as fresh again.
-      if (made > now() + WIRE_REPORT_SKEW_MS)
-        return dropped(caller, op, 'a report from the future');
+      // An id from the future would outlive its receipt's sweep and read as fresh again, so it
+      // is not taken now; nor is it answered as taken, or the computer would let it go (D18).
+      if (made > now() + WIRE_REPORT_SKEW_MS) {
+        if (!aheadOf.has(caller.hostId)) {
+          aheadOf.add(caller.hostId);
+          deps.ahead?.(caller.hostId);
+        }
+        throw new WireReportAheadError();
+      }
+      aheadOf.delete(caller.hostId);
       const runId = op === 'run.fact' ? runIdOf(report_.fact) : runIdOf(report_.record);
       let why: string | undefined;
       store.transaction(() => {

@@ -47,6 +47,7 @@ import {
   SessionLaunchWarningShape,
 } from './session-launch-schemas.js';
 export {
+  LAUNCH_WARNING_WORDS,
   SessionDorkosToolsSchema,
   SessionLaunchWarningSchema,
   type SessionDorkosTools,

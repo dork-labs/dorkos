@@ -56,10 +56,10 @@ import {
   type RecordPorts,
 } from '../../../services/runs/records/index.js';
 import { createRunBackgroundWork } from '../../../services/runs/run-background-work.js';
-import { createRunFactsSink } from '../../../services/runs/run-facts-sink.js';
 import { RunStore, type TurnRun } from '../../../services/runs/run-store.js';
 import { createTurnUsageStore } from '../../../services/runs/turn-usage/turn-usage-store.js';
 import { remoteRunOwner } from '../../../services/runs/wire-receipts/remote-owner.js';
+import { remoteFactsOver } from '../../../services/runs/remote-runs/__tests__/remote-fact-fakes.js';
 import { createWireReceiver } from '../../../services/runs/wire-receipts/wire-receiver.js';
 import { forgetLiveRuns, holdLiveRun } from '../../../services/session/turn-port/live-runs.js';
 import type { McpTargetProbe } from '../../../services/mesh/agent-mcp-target-probe.js';
@@ -141,7 +141,7 @@ beforeEach(() => {
     db,
     store,
     writers: createRecordWriters({ work: createRunBackgroundWork(db, store), store }),
-    report: (f) => createRunFactsSink(store).report(f),
+    facts: remoteFactsOver(store),
     usage: createTurnUsageStore(db, store),
   });
   const call: OutboxCall = async (report) => {

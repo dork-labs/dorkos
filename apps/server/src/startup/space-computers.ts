@@ -179,6 +179,27 @@ export function computerNameOfRef(hostRef: string): string | undefined {
 }
 
 /**
+ * Who linked the computer a `dork:host:` reference names, with its name, for
+ * a row about it (W17): `undefined` when the home keeps no record of it. A
+ * computer's reports ahead of the home's clock are noted on that record.
+ *
+ * @param hostRef - The computer record's `dork:host:` reference.
+ */
+export function computerRecordOfRef(
+  hostRef: string
+): { name: string; linkedBy: string | null; noteClockAhead(): void } | undefined {
+  const id = hostIdOfRef(hostRef);
+  const store = spaceComputerStore();
+  const record = id === null ? undefined : store?.get(id);
+  if (!record || !store) return undefined;
+  return {
+    name: record.name,
+    linkedBy: record.linkedBy,
+    noteClockAhead: () => store.clockAhead(record.id),
+  };
+}
+
+/**
  * An install's one-way hash, as provenance lines sign it.
  *
  * @param installId - The install's id.

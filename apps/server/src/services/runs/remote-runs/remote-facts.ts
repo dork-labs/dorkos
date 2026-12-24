@@ -1,0 +1,308 @@
+/**
+ * The facts another computer reports about runs (spec `space-computer-contract`
+ * §5.2 items 6 to 8, §5.7; step W17). The wire receiver hands every run fact
+ * here once it has its receipt; what this writes, it writes as that
+ * computer's, under the computer the channel proved and the boot the report
+ * names.
+ *
+ * - **Only its own runs.** A fact acts on a run only when that run's owner is
+ *   exactly the channel's computer and the fact's boot.
+ * - **A run the home sent** moves through `started` with its owner kept: the
+ *   home's own boot never becomes the owner of a run another computer runs.
+ *   A run put back in line while that boot held it may still report its start,
+ *   once, and only from that boot before any other start went out
+ *   (`RemoteLeases.takeHeld`); any other such start is refused, and the
+ *   computer is told to stop it.
+ * - **A turn its runtime opened** is inserted once, with the id the computer
+ *   made, owned by that boot, in a chat bound to that computer, and only from a
+ *   boot the home has heard. It takes no origin or bound from the computer: it
+ *   carries the marks the chat's latest run had, or the outsider mark when the
+ *   chat has none. Its agent counts only when synced to that computer.
+ * - **A late fact** (for a run already ended) changes nothing but a short list
+ *   in `ending_detail`: its kind and, for `ended`, its ending.
+ * - **Warnings** keep their code only; the words are the home's own.
+ *
+ * Every other fact is the run record's own sink's, written as a Mac's is.
+ *
+ * @module services/runs/remote-runs/remote-facts
+ */
+import type { RunFact } from '@dorkos/shared/turn-port';
+import type { RunEnding } from '@dorkos/shared/run-schemas';
+import type { TeammateOrigin } from '@dorkos/shared/agent-runtime';
+import { mergeTeammateOrigins } from '@dorkos/shared/permission-semantics';
+import { LAUNCH_WARNING_WORDS } from '@dorkos/shared/schemas';
+import type { RunStore, TurnRun } from '../run-store.js';
+import { isOwnedBy, isOwnedByHost, remoteRunOwner } from '../wire-receipts/remote-owner.js';
+import type { RemoteLeases } from './remote-lease.js';
+
+/** Most late facts one run keeps. */
+export const MAX_LATE_FACTS = 8;
+
+/** One fact that came after its run had ended: what kind, and for `ended`, how. */
+export interface LateFact {
+  readonly kind: 'started' | 'delivered' | 'ended';
+  readonly ending?: RunEnding;
+}
+
+/** The computer and boot a fact came from: the channel's record, the report's boot. */
+export interface RemoteFactCaller {
+  readonly hostId: string;
+  readonly bootId: string;
+}
+
+/** What the home writes down when a computer opens a run, or tries to. */
+export type RemoteRunOpened =
+  | {
+      readonly kind: 'opened';
+      readonly hostId: string;
+      readonly bootId: string;
+      readonly sessionId: string;
+      readonly runId: string;
+      /** The agent kept, or `null` when the one named is not synced to that computer. */
+      readonly agentId: string | null;
+    }
+  | {
+      readonly kind: 'refused';
+      readonly hostId: string;
+      readonly bootId: string;
+      readonly sessionId: string;
+      readonly runId: string;
+      readonly why: string;
+    };
+
+/** What the remote facts read and call. */
+export interface RemoteFactPorts {
+  /** The home's leases of remote runs, and the runs a boot held when they went back in line. */
+  readonly leases: Pick<RemoteLeases, 'lease' | 'keepHeld' | 'takeHeld'>;
+  /** The computer record a chat is bound to, by the home's own binding, or `null`. */
+  hostOfChat(sessionId: string): string | null;
+  /** Whether a boot is one the home has heard from that computer. */
+  knownBoot(hostId: string, bootId: string): boolean;
+  /** The agents of a claim the home keeps: each only when synced to that computer. */
+  keepAgents(
+    hostId: string,
+    claim: { agentId?: string; folderAgentId?: string }
+  ): { agentId: string | null; folderAgentId: string | null };
+  /** Tell a computer to stop one run it started that the home will not take. */
+  stopOn(hostId: string, runId: string): void;
+  /** Told of each run a computer opened, or tried to. */
+  opened?(event: RemoteRunOpened): void;
+  /** Told when a remote turn ended from its own boot (W17, G13). */
+  turnEnded?(run: TurnRun, caller: RemoteFactCaller): void;
+}
+
+/** Applies one remote fact. */
+export interface RemoteFacts {
+  /**
+   * Apply one fact, inside the receiver's transaction.
+   *
+   * @param fact - The parsed fact; never `bound` or `usage`.
+   * @param caller - The channel's computer and the report's boot.
+   * @returns `true` when applied, else why it was refused.
+   */
+  apply(fact: RunFact, caller: RemoteFactCaller): true | string;
+}
+
+const LIVE: ReadonlySet<TurnRun['status']> = new Set(['starting', 'started', 'running']);
+const OVER: ReadonlySet<TurnRun['status']> = new Set(['ended', 'settled']);
+
+/**
+ * Open the remote facts over the run record.
+ *
+ * @param store - The run record.
+ * @param local - The run record's own sink, for facts written as a Mac's are.
+ * @param ports - What the home knows of its computers.
+ */
+export function createRemoteFacts(
+  store: RunStore,
+  local: (fact: RunFact) => void,
+  ports: RemoteFactPorts
+): RemoteFacts {
+  function started(
+    run: TurnRun,
+    fact: Extract<RunFact, { kind: 'started' }>,
+    caller: RemoteFactCaller
+  ) {
+    if (fact.sessionId !== run.sessionId) return 'a start for another chat';
+    if (run.status !== 'starting') return true;
+    const agents = ports.keepAgents(caller.hostId, fact);
+    store.move(run, 'started', {
+      runtime: fact.runtime,
+      runtimeTurnRef: fact.runtimeTurnRef,
+      startedAt: store.stamp(),
+      ...warningsOf(fact),
+      ...(agents.agentId !== null && run.agentId === null ? { agentId: agents.agentId } : {}),
+      ...(agents.folderAgentId !== null && run.folderAgentId === null
+        ? { folderAgentId: agents.folderAgentId }
+        : {}),
+    });
+    return true;
+  }
+
+  /** A run back in line that a boot held reported its start: taken only from that boot. */
+  function heldStart(
+    run: TurnRun,
+    fact: Extract<RunFact, { kind: 'started' }>,
+    caller: RemoteFactCaller
+  ): true | string {
+    const owner = remoteRunOwner(caller.hostId, caller.bootId);
+    if (fact.sessionId !== run.sessionId || !ports.leases.takeHeld(run.id, owner)) {
+      ports.stopOn(caller.hostId, run.id);
+      return 'a start for a run that boot does not hold';
+    }
+    const moved = store.move(run, 'starting', {
+      ownerEpoch: owner,
+      leaseUntil: null,
+      waitReason: null,
+    });
+    ports.leases.lease(run.id);
+    return started(moved, fact, caller);
+  }
+
+  function runtimeOpened(fact: Extract<RunFact, { kind: 'started' }>, caller: RemoteFactCaller) {
+    const refuse = (why: string): string => {
+      ports.opened?.({
+        kind: 'refused',
+        ...caller,
+        sessionId: fact.sessionId,
+        runId: fact.runId,
+        why,
+      });
+      return why;
+    };
+    if (!ports.knownBoot(caller.hostId, caller.bootId))
+      return refuse('a boot the home has not heard');
+    if (ports.hostOfChat(fact.sessionId) !== caller.hostId) return refuse('a chat not bound to it');
+    // Never joined, adopted or written again: a repeat across a restart is refused.
+    if (store.get(fact.runId)) return refuse('a run id already taken');
+    const live = store.liveRunOf(fact.sessionId);
+    if (live && (live.status !== 'starting' || !isOwnedByHost(live.ownerEpoch, caller.hostId))) {
+      return refuse('a chat with a live run');
+    }
+    if (live) {
+      store.move(live, 'queued', { ownerEpoch: null, leaseUntil: null }, 'runtime_opened');
+      ports.leases.keepHeld(live.id, live.ownerEpoch!);
+    }
+    const marks = chatMarks(store, fact.sessionId);
+    const agents = ports.keepAgents(caller.hostId, fact);
+    store.create({
+      id: fact.runId,
+      chatKey: fact.sessionId,
+      status: 'running',
+      openedBy: 'runtime',
+      origin: null,
+      runtime: fact.runtime,
+      runtimeTurnRef: fact.runtimeTurnRef,
+      ...(agents.agentId !== null ? { agentId: agents.agentId } : {}),
+      ...(agents.folderAgentId !== null ? { folderAgentId: agents.folderAgentId } : {}),
+    });
+    store.annotate(fact.runId, {
+      ownerEpoch: remoteRunOwner(caller.hostId, caller.bootId),
+      leaseUntil: null,
+      marks: JSON.stringify(marks),
+      ...warningsOf(fact),
+    });
+    ports.leases.lease(fact.runId);
+    ports.opened?.({
+      kind: 'opened',
+      ...caller,
+      sessionId: fact.sessionId,
+      runId: fact.runId,
+      agentId: agents.agentId,
+    });
+    return true;
+  }
+
+  return {
+    apply(fact, caller) {
+      if (fact.kind === 'bound' || fact.kind === 'usage') return 'not a run fact';
+      if (fact.kind === 'accepted' && fact.joinedRunId !== undefined)
+        return 'a join of another run';
+      if (fact.kind === 'started' && fact.openedBy === 'runtime')
+        return runtimeOpened(fact, caller);
+      const run = store.get(fact.runId);
+      if (!run) return 'no such run';
+      if (fact.kind === 'started' && run.status === 'queued' && run.ownerEpoch === null) {
+        return heldStart(run, fact, caller);
+      }
+      if (!isOwnedBy(run.ownerEpoch, caller.hostId, caller.bootId))
+        return 'a run that boot does not own';
+      if (OVER.has(run.status)) return late(store, run, fact);
+      if (fact.kind === 'started') return started(run, fact, caller);
+      if (!LIVE.has(run.status)) return true;
+      local(fact);
+      if (fact.kind === 'ended') {
+        const now = store.get(run.id);
+        if (now && now.status === 'ended') ports.turnEnded?.(now, caller);
+      }
+      return true;
+    },
+  };
+}
+
+/** A fact for a run already over: only its kind, and an ending, kept in a short list. */
+function late(store: RunStore, run: TurnRun, fact: RunFact): true | string {
+  if (fact.kind !== 'started' && fact.kind !== 'delivered' && fact.kind !== 'ended') return true;
+  const kept = run.endingDetail.late ?? [];
+  if (kept.length >= MAX_LATE_FACTS) return true;
+  const entry: LateFact =
+    fact.kind === 'ended' ? { kind: 'ended', ending: fact.ending } : { kind: fact.kind };
+  store.annotate(run.id, { endingDetail: { ...run.endingDetail, late: [...kept, entry] } });
+  return true;
+}
+
+/** A remote start's warnings, by code only, in DorkOS's own words. */
+function warningsOf(fact: Extract<RunFact, { kind: 'started' }>): { warningsJson?: string } {
+  if (!fact.warnings?.length) return {};
+  const warnings = [...new Set(fact.warnings.map((warning) => warning.code))].map((code) => ({
+    code,
+    message: LAUNCH_WARNING_WORDS[code],
+  }));
+  return { warningsJson: JSON.stringify(warnings) };
+}
+
+/** A turn's marks as a run stores them: the outsider mark, and the teammates it read. */
+interface StoredMarks {
+  outsider?: true;
+  teammate?: readonly TeammateOrigin[];
+}
+
+/**
+ * The marks a turn a computer opened by itself carries: its chat's latest
+ * run's, as it ended and as it started, with every mark raised since. A chat
+ * with no run to take them from gets the outsider mark: never none.
+ */
+function chatMarks(store: RunStore, sessionId: string): StoredMarks {
+  const latest = store.listForChat(sessionId).at(-1);
+  if (!latest) return { outsider: true };
+  const columns = store.frozen.of(latest.id);
+  const a = storedMarks(columns?.frozenMarks ?? null);
+  const b = storedMarks(columns?.startMarks ?? null);
+  const teammate = mergeTeammateOrigins(a.teammate, b.teammate);
+  return {
+    ...(a.outsider || b.outsider ? { outsider: true as const } : {}),
+    ...(teammate !== undefined ? { teammate } : {}),
+  };
+}
+
+/** Stored marks, read; unreadable ones carry the outsider mark, never none. */
+function storedMarks(json: string | null): StoredMarks {
+  if (json === null) return {};
+  try {
+    const value = JSON.parse(json) as { outsider?: unknown; teammate?: unknown };
+    const teammate = Array.isArray(value.teammate)
+      ? value.teammate
+          .filter(
+            (o): o is TeammateOrigin =>
+              typeof o?.roomId === 'string' && typeof o?.authorId === 'string'
+          )
+          .map((o) => ({ roomId: o.roomId, authorId: o.authorId }))
+      : undefined;
+    return {
+      ...(value.outsider === true ? { outsider: true as const } : {}),
+      ...(teammate !== undefined && teammate.length > 0 ? { teammate } : {}),
+    };
+  } catch {
+    return { outsider: true };
+  }
+}

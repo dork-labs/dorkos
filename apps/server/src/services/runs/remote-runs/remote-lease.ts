@@ -39,6 +39,8 @@ export class RemoteLeases {
   private readonly ends = new Map<string, number>();
   /** Each leased run's current send. */
   private readonly sends = new Map<string, number>();
+  /** Runs put back in line while a computer's boot held them, by that owner (W17). */
+  private readonly held = new Map<string, string>();
   private lastSend = 0;
 
   /**
@@ -55,6 +57,8 @@ export class RemoteLeases {
    * @returns The send, which {@link isCurrentSend} checks its answer against.
    */
   lease(runId: string): number {
+    // A new send: whatever an earlier boot held of this run no longer counts (W17).
+    this.held.delete(runId);
     this.ends.set(runId, this.steady() + REMOTE_RUN_LEASE_MS);
     const send = ++this.lastSend;
     this.sends.set(runId, send);
@@ -125,6 +129,32 @@ export class RemoteLeases {
    */
   prune(live: ReadonlySet<string>): void {
     for (const runId of this.ends.keys()) if (!live.has(runId)) this.drop(runId);
+  }
+
+  /**
+   * A `starting` run went back in line because its computer's runtime opened
+   * a turn of its own in the chat (W17, O8): that boot had accepted it, so it
+   * may still report the run's start before the home sends it again.
+   *
+   * @param runId - The run, now `queued`.
+   * @param owner - The boot that held it, `host:<hostId>:<bootId>`.
+   */
+  keepHeld(runId: string, owner: string): void {
+    this.held.set(runId, owner);
+  }
+
+  /**
+   * Take a run's held mark when `owner` is the boot that held it and no start
+   * has gone out for it since ({@link lease} clears the mark). Taken once.
+   *
+   * @param runId - The run.
+   * @param owner - The boot a `started` fact came from.
+   * @returns Whether that boot still holds it.
+   */
+  takeHeld(runId: string, owner: string): boolean {
+    if (this.held.get(runId) !== owner) return false;
+    this.held.delete(runId);
+    return true;
   }
 
   /**

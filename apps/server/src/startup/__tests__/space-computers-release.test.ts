@@ -30,6 +30,7 @@ beforeEach(() => {
   installComputerFaces({
     release: (computerId, runId) => released.push({ computerId, runId }),
     releaseRun: () => {},
+    for: () => null,
   });
 });
 afterEach(() => {

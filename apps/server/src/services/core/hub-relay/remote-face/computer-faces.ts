@@ -90,7 +90,7 @@ export class ComputerFaces<Mac> {
 }
 
 /** What the home's status and lost-contact passes reach of its faces. */
-type InstalledFaces = Pick<ComputerFaces<unknown>, 'release' | 'releaseRun'>;
+type InstalledFaces = Pick<ComputerFaces<unknown>, 'for' | 'release' | 'releaseRun'>;
 
 let installed: InstalledFaces | null = null;
 
