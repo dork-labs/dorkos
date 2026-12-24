@@ -559,6 +559,15 @@ tracked:
       re-run at the same head, over the window. Read by hand from the PR runs
       (ledger 261212-212107); `pnpm ci:flaky` samples merge_group builds
       only, so it does not see these.
+  - id: tracked.server-cold-start-timeouts
+    unit: count
+    definition: >-
+      Server test-shard job attempts in test.yml (pull_request, merge_group
+      and main push) that went red with "Test timed out in 5000ms" or "Hook
+      timed out in 5000ms" on a test that boots the runtimes, the in-process
+      server or a fresh module graph in its body, over the window. Read by
+      hand from the shard logs (ledger 261224-133000); not computed by the
+      daily collector.
   - id: tracked.windows-packaging-release-day-breaks
     unit: count
     definition: >-
