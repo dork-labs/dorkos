@@ -2507,23 +2507,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/connectors/reconciliation/revisions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Apply an exact grant replacement from one preview */
-        post: operations["connectors.apply_reconciliation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/connectors/executions": {
         parameters: {
             query?: never;
@@ -2682,7 +2665,7 @@ export interface paths {
          *
          *     A human sees every room; an agent presenting a valid `X-DorkOS-Agent` sees only rooms it belongs to, and one presenting a token this machine cannot verify is refused with 401 rather than shown the operator’s list. `unreadCount` is null for a room the caller is not a member of, and `participants` is null for anything that is not a direct message.
          */
-        get: operations["rooms.list"];
+        get: operations["rooms.list_rooms"];
         put?: never;
         /**
          * Open a channel or a DM
@@ -2691,28 +2674,6 @@ export interface paths {
          *     The room and its seeded roster are written in one transaction, including any agent named by `agentPaths` — so creating a DM is one call and a failed resolve leaves no room behind. A DM may name any number of agents; one gives a one-to-one conversation and several give a group. **Creating a DM is idempotent on its member set**: when a direct message already holds exactly these authors (the creator included, order irrelevant, neither a superset nor a subset), that room is returned instead of a second one being minted, and an archived match is un-archived first. The existing room keeps its own title and its place in the activity order — opening a conversation is not activity in it. Read the status to tell the two apart: **201** means a room was created, **200** means one was already there. The body is identical either way, so the status is the only signal.
          */
         post: operations["rooms.create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/rooms/threads": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List threads the caller takes part in, across every room
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Every thread the caller started or replied in, newest activity first, with the room it lives in, an excerpt of its opening message, its reply count and how many of those replies are above the caller's read cursor. Participation selects a thread and the room's roster permits it: the caller wrote the root or one of the replies, AND is on that room's roster today — so a room they have been removed from contributes no threads at all. There is no follow list and nothing here is stored; the list is derived from the room log on every read. `unreadCount` shares the room's single `(member, room)` cursor, so opening a room clears its threads' counts along with its own.
-         */
-        get: operations["rooms.listThreads"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2729,8 +2690,10 @@ export interface paths {
         /**
          * Get one room with its roster
          * @description **Preview.** This operation may change in any release.
+         *
+         *     One room and its members. Answers 404 unless the caller is a member.
          */
-        get: operations["rooms.get"];
+        get: operations["rooms.read_room"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2745,7 +2708,7 @@ export interface paths {
         patch: operations["rooms.update"];
         trace?: never;
     };
-    "/api/rooms/{id}/sessions": {
+    "/api/rooms/{id}/history": {
         parameters: {
             query?: never;
             header?: never;
@@ -2753,12 +2716,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Where each of a room's agents does its work
+         * Export a room's whole history as a JSONL file
          * @description **Preview.** This operation may change in any release.
          *
-         *     One `authorId → sessionId` pair per agent that has answered in this room, and nothing else — no session content, no working directory, no status. The narrowness is the point: this exists so a DorkOS client can turn "Meeting Notes is working on it" into a link you can follow, and a route that answered more would be a second way to read a session, reached through a room. A room the caller cannot see answers 404, exactly as reading the room does. **Only a person may ask** — an agent enumerating its room-mates' sessions is arbitration this domain has declined, so a caller whose `X-DorkOS-Agent` token resolves to a live agent is refused 403 `person_only`, and one whose token does not resolve is refused 401 before the room is looked up at all. A revoked agent is still an agent.
+         *     Rooms live only in SQLite, so this is the projection that gives them what a file gives you for free: something you can grep, copy, and keep when you leave (DOR-1225). The body is `application/x-ndjson` — one JSON object per line, the same family a session transcript is in — served as a download. Three line types, always in this order: one `RoomExportHeader` (the room, its roster, who exported it and when), then one `RoomExportEntry` per entry in ascending `seq`, then one `RoomExportSummary`. Thread replies ride in the same stream as everything else, since a thread is a relation between entries rather than a room of its own; `threadRootEntryId` puts one back in its thread. **Every author id is resolved inline on the line that uses it** — the message author, everyone it mentioned, and everyone behind each reaction — so one line answers who said what to whom without a reader that holds the header. Attachments are carried by REFERENCE (id, name, size, type and URL), never as bytes. **The last line is the receipt**: a download that dies half-way is a valid JSONL file with nothing inside it saying so, so a reader checks that the final line is a `summary` and that its `entryCount` matches. **Membership gates it**, exactly as it gates `read_room_history` — "not a member" answers as "no such room", so a room id is never a capability. One deliberate difference from that tool: **the join-seq floor is not applied to the operator exporting their own room.** The floor stops a member retroactively reading what was said before they arrived, which is a rule about one participant's view; an export is the exit path, and an owner handed a copy of their own room with the first months missing has not been given their data. Everybody else exports strictly above their own `joinedSeq`, and `scope.joinFloorApplied` says which of the two this file is. Read-only: the database stays the truth and nothing reads one of these files back in.
          */
-        get: operations["rooms.getSessions"];
+        get: operations["rooms.view_history"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2778,9 +2741,9 @@ export interface paths {
          * Read a page of room history
          * @description **Preview.** This operation may change in any release.
          *
-         *     Oldest-first within the page. Page backwards with `before=<seq>`. The room log is never trimmed, so any page remains readable. **The page is self-describing about threads**: a thread is a relation between entries rather than a room of its own, so a reply is only legible as a reply while the entry heading its thread is loaded beside it — and a thread outlives the 50-entry window it started in. `threadRoots` carries the roots this page replies to that the page itself does not hold, so nobody has to ask twice. They are context, never part of the page: each sits below the oldest entry in `entries`, which is where a `before=` cursor is read from.
+         *     Oldest-first within the page. Page backwards with `before=<seq>`. The room log is never trimmed, so any page remains readable. **The page is self-describing about threads**: a reply is only legible as a reply while the entry heading its thread is loaded beside it, so `threadRoots` carries the roots this page replies to that the page itself does not hold. They are context, never part of the page: each sits below the oldest entry in `entries`, which is where a `before=` cursor is read from.
          */
-        get: operations["rooms.listEntries"];
+        get: operations["rooms.list_entries"];
         put?: never;
         /**
          * Post to a room (trigger-only)
@@ -2789,28 +2752,6 @@ export interface paths {
          *     Returns 202 with the entry identity only. The entry itself reaches every reader — including the poster — over `GET /api/rooms/{id}/events`, mirroring `POST /api/sessions/{sessionId}/messages` (ADR-0264). The author is resolved server-side from the caller identity and is never read from the body — an agent presenting a valid `X-DorkOS-Agent` posts as itself, and one presenting a token this machine cannot verify is refused with 401 rather than posting as the operator. Every agent member the post addresses is then triggered, bounded by the cascade guard; their replies arrive on the same stream.
          */
         post: operations["rooms.createEntries"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/rooms/{id}/history": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Export a room's whole history as a JSONL file
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Rooms live only in SQLite, so this is the projection that gives them what a file gives you for free: something you can grep, copy, and keep when you leave (DOR-1225). The body is `application/x-ndjson` — one JSON object per line, the same family a session transcript is in — served as a download. Three line types, always in this order: one `RoomExportHeader` (the room, its roster, who exported it and when), then one `RoomExportEntry` per entry in ascending `seq`, then one `RoomExportSummary`. Thread replies ride in the same stream as everything else, since a thread is a relation between entries rather than a room of its own; `threadRootEntryId` puts one back in its thread. **Every author id is resolved inline on the line that uses it** — the message author, everyone it mentioned, and everyone behind each reaction — so one line answers who said what to whom without a reader that holds the header. Attachments are carried by REFERENCE (id, name, size, type and URL), never as bytes. **The last line is the receipt**: a download that dies half-way is a valid JSONL file with nothing inside it saying so, so a reader checks that the final line is a `summary` and that its `entryCount` matches. **Membership gates it**, exactly as it gates `read_room_history` — "not a member" answers as "no such room", so a room id is never a capability. One deliberate difference from that tool: **the join-seq floor is not applied to the operator exporting their own room.** The floor stops a member retroactively reading what was said before they arrived, which is a rule about one participant's view; an export is the exit path, and an owner handed a copy of their own room with the first months missing has not been given their data. Everybody else exports strictly above their own `joinedSeq`, and `scope.joinFloorApplied` says which of the two this file is. Read-only: the database stays the truth and nothing reads one of these files back in.
-         */
-        get: operations["rooms.view_history"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3021,46 +2962,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/rooms/{id}/files": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List one directory of a room's own files
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Serves the room's git repo, **as of the commit `main` points at** — never the checkout on disk, so a half-written edit or a merge in flight is not something a reader can see, and `.git` is not a path anybody can name because it is not in the tree. `commit` says exactly which snapshot this listing is. `path` is a directory relative to the repo root and defaults to it; `..`, an absolute path, a backslash, a control character, a doubled slash and leading or trailing whitespace are all refused (400) before git is asked anything — the whitespace rule is a refusal rather than a repair, because a filename may legitimately end in a space and trimming the request would answer with a different file. **The server never rewrites a path**, so every `path` in a listing can be handed straight to the content route. Entries come back directories first, then files, each group in code-unit order — byte order rather than the machine's locale, so one room lists identically everywhere. **Membership gates it exactly as reading the room's history does** — a caller who is not on the roster gets the same 404 an unknown room gets, so a room id is never a capability, and an agent that IS a member may read, because a room's files are what its members are working on together. A member of a room that has no files of its own gets 409 `room_has_no_repo`, and that question is asked strictly AFTER membership so that nobody can learn which rooms are project rooms by probing ids. Each entry carries the last commit that touched it — author, time and subject — from one bounded walk of the room's history, so a directory of five hundred files costs the same handful of git commands as a directory of five; an entry nobody touched inside that window answers `lastCommit: null`, which means "not known here" rather than "never changed". A symlink is listed as a `symlink` and is never followed. Everything here — filenames, commit subjects, author names — is written by the room's members: render it as untrusted text.
-         */
-        get: operations["rooms.getFiles"];
-        put?: never;
-        /**
-         * Upload files into a room's files
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Multipart: up to 20 files in the `files` field, plus `dir` (the folder, relative to the repo root; empty for the root; missing folders are created), `baseCommit` (what the person's view was read at), and `replace` (a JSON list of the file NAMES this upload may overwrite). **One commit for the whole upload**, `Upload N files to <dir>/` (`to the top folder` for the root), authored as the person, and one quiet room entry (`body.fileChange`, `kind: 'upload'`) that wakes nobody. Each file must be new at `main`, or named in `replace` and unchanged since `baseCommit` — anything else already there is 409 `room_file_exists`, naming the path, so the app can ask whether to replace it. Uploads are bytes: binary files are fine. **Refused before a byte is read** when the caller may not change this room's files. Each file is capped at the room's own frozen file limit while it is still being read (409 `file_too_large`); more than 20 files is 400 `room_upload_too_many_files`. The files are staged on disk, never in memory, and the staging folder is gone before the response is sent. A failure part-way leaves the room's files exactly as they were.
-         */
-        post: operations["rooms.create_files"];
-        /**
-         * Delete one of a room's files or folders
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     One commit, `Delete <path>` (a folder with a trailing `/`), authored as the person, and one quiet room entry (`kind: 'delete'`). `baseCommit` is required, and every file under `path` must be unchanged since it — nobody deletes a file they have not seen — or 409 `file_changed`. The room's history keeps what was deleted: it is a commit, so an agent or git can bring it back. `path` and `baseCommit` ride in the query, since a DELETE body is one proxies may drop.
-         */
-        delete: operations["rooms.delete_file"];
-        options?: never;
-        head?: never;
-        /**
-         * Rename or move one of a room's files or folders
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     One commit, `Rename <from> to <to>` (a folder is written with a trailing `/`), authored as the person, and one quiet room entry (`kind: 'rename'`). `baseCommit` is required: every file under `from` must be unchanged since it, or 409 `file_changed` with the conflict. `to` must not exist (409 `room_file_exists`); missing folders above it are created, and a folder segment that differs only in capitals from one the room has is refused, naming the real one. A file keeps its executable bit. A link or another repository inside a moved folder is refused rather than carried. A rename that only changes capitals is allowed.
-         */
-        patch: operations["rooms.update_file"];
-        trace?: never;
-    };
     "/api/rooms/{id}/files/raw": {
         parameters: {
             query?: never;
@@ -3094,9 +2995,9 @@ export interface paths {
          * Read one file from a room's files
          * @description **Preview.** This operation may change in any release.
          *
-         *     Gated identically to `GET /api/rooms/{id}/files`, and read from the same commit. The file is named by the `path` QUERY parameter rather than by a path segment, because a repo path holds slashes and a segment would mean encoding them on the way out and decoding them on the way in. **Three honest answers, not one plus two errors**: `text` carries the contents exactly as committed; `binary` is a file with a `NUL` byte in it — git's own test — whose bytes are never decoded into a string; `too-large` is a file over `rooms.repo.maxFileBytes`, checked against the size git already knows so an enormous file costs nothing to refuse. `size` is always the real size, whichever answer came back. A directory, a symlink and a submodule are each refused 400 `room_file_not_readable` — **a link is listed but never followed**, so a symlink in the tree naming a path outside the room cannot be read through this. The contents are member-written: render them as untrusted text, never as a document with an origin.
+         *     Gated identically to `GET /api/rooms/{id}/files`, and read from the same commit. The file is named by the `path` query parameter, because a repo path holds slashes. **Three honest answers**: `text` carries the contents exactly as committed; `binary` is a file with a `NUL` byte in it, whose bytes are never decoded into a string; `too-large` is a file over `rooms.repo.maxFileBytes`, checked against the size git already knows. `size` is always the real size. A folder, a symlink and a submodule are each refused 400 `room_file_not_readable`, so a link in the tree naming a path outside the room cannot be read through this. The contents are member-written: render them as untrusted text.
          */
-        get: operations["rooms.getFilesContent"];
+        get: operations["rooms.read_file"];
         /**
          * Save one of a room's files
          * @description **Preview.** This operation may change in any release.
@@ -3109,6 +3010,46 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List one folder of a room's own files
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Serves the room's git repo **as of the commit `main` points at**, never the checkout on disk, so a half-written edit or a merge in flight is not something a reader can see. `commit` says which snapshot this listing is. `path` is a folder relative to the repo root and defaults to it; `..`, an absolute path, a backslash, a control character, a doubled slash and leading or trailing whitespace are refused (400) before git is asked anything. **The server never rewrites a path**, so every `path` in a listing can be handed straight to the content route. Folders come first, then files, each in code-unit order. Each entry carries the last commit that touched it from one bounded walk of the room's history; `lastCommit: null` means "not known here". A symlink is listed as a `symlink` and never followed. Filenames, commit subjects and author names are written by the room's members: render them as untrusted text.
+         */
+        get: operations["rooms.list_files"];
+        put?: never;
+        /**
+         * Upload files into a room's files
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Multipart: up to 20 files in the `files` field, plus `dir` (the folder, relative to the repo root; empty for the root; missing folders are created), `baseCommit` (what the person's view was read at), and `replace` (a JSON list of the file NAMES this upload may overwrite). **One commit for the whole upload**, `Upload N files to <dir>/` (`to the top folder` for the root), authored as the person, and one quiet room entry (`body.fileChange`, `kind: 'upload'`) that wakes nobody. Each file must be new at `main`, or named in `replace` and unchanged since `baseCommit` — anything else already there is 409 `room_file_exists`, naming the path, so the app can ask whether to replace it. Uploads are bytes: binary files are fine. **Refused before a byte is read** when the caller may not change this room's files. Each file is capped at the room's own frozen file limit while it is still being read (409 `file_too_large`); more than 20 files is 400 `room_upload_too_many_files`. The files are staged on disk, never in memory, and the staging folder is gone before the response is sent. A failure part-way leaves the room's files exactly as they were.
+         */
+        post: operations["rooms.create_files"];
+        /**
+         * Delete one of a room's files or folders
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     One commit, `Delete <path>` (a folder with a trailing `/`), authored as the person, and one quiet room entry (`kind: 'delete'`). `baseCommit` is required, and every file under `path` must be unchanged since it — nobody deletes a file they have not seen — or 409 `file_changed`. The room's history keeps what was deleted: it is a commit, so an agent or git can bring it back. `path` and `baseCommit` ride in the query, since a DELETE body is one proxies may drop.
+         */
+        delete: operations["rooms.delete_file"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename or move one of a room's files or folders
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     One commit, `Rename <from> to <to>` (a folder is written with a trailing `/`), authored as the person, and one quiet room entry (`kind: 'rename'`). `baseCommit` is required: every file under `from` must be unchanged since it, or 409 `file_changed` with the conflict. `to` must not exist (409 `room_file_exists`); missing folders above it are created, and a folder segment that differs only in capitals from one the room has is refused, naming the real one. A file keeps its executable bit. A link or another repository inside a moved folder is refused rather than carried. A rename that only changes capitals is allowed.
+         */
+        patch: operations["rooms.update_file"];
         trace?: never;
     };
     "/api/rooms/{id}/files/from-attachment": {
@@ -3155,34 +3096,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/rooms/{id}/canvas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read everything on a room's shared canvas
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The room's own table: the documents its members — people and agents alike — have put in front of each other. Pinned first, then most recently active. Content travels with each document, because a viewer that holds the row has to be able to draw it; what does NOT travel is a file's contents, which each viewer reads through the file route it already uses. **The stream is how an app stays current, not this route**: a cold `GET /api/rooms/{id}/events` carries the whole table in its snapshot and every later change arrives as a `canvas` frame. This exists for agents, for tests, and for a cold read without a stream. It still answers for an ARCHIVED room — reads always do; it is writes that stop.
-         */
-        get: operations["rooms.listCanvas"];
-        put?: never;
-        /**
-         * Put something on a room's canvas
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Opens a document as YOU — the author is resolved from the request and never sent. Content with a natural identity (a file path, a URL) DEDUPES: opening something that is already on the table refreshes that document rather than adding a second tab beside it, which is what makes the canvas a table rather than a pile. `json` and `widget` have no such identity, so every open of one is a fresh document. Past twelve unpinned documents the least recently active is dropped to make room, and every viewer is told. Refused on an archived room.
-         */
-        post: operations["rooms.createCanvas"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/rooms/{id}/canvas/media/{file}": {
         parameters: {
             query?: never;
@@ -3205,6 +3118,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{id}/canvas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read everything on a room's shared canvas
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The room's own table: the documents its members, people and agents alike, have put in front of each other. Pinned first, then most recently active. Content travels with each document; a file's contents do not, and each viewer reads them through the file route it already uses. **The stream is how an app stays current, not this read**: a cold `GET /api/rooms/{id}/events` carries the whole table in its snapshot and every later change arrives as a `canvas` frame. It still answers for an archived room: reads always do; it is writes that stop.
+         */
+        get: operations["rooms.list_canvas"];
+        put?: never;
+        /**
+         * Put something on a room's canvas
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Opens a document as YOU — the author is resolved from the request and never sent. Content with a natural identity (a file path, a URL) DEDUPES: opening something that is already on the table refreshes that document rather than adding a second tab beside it, which is what makes the canvas a table rather than a pile. `json` and `widget` have no such identity, so every open of one is a fresh document. Past twelve unpinned documents the least recently active is dropped to make room, and every viewer is told. Refused on an archived room.
+         */
+        post: operations["rooms.createCanvas"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{id}/canvas/{documentId}": {
         parameters: {
             query?: never;
@@ -3216,9 +3157,9 @@ export interface paths {
          * Read one document on a room’s canvas
          * @description **Preview.** This operation may change in any release.
          *
-         *     One row, content included. A document id from ANOTHER room answers exactly as one that never existed, so an id is never a way to read across rooms.
+         *     One row, content included. A document id from another room answers exactly as one that never existed, so an id is never a way to read across rooms.
          */
-        get: operations["rooms.getCanvas"];
+        get: operations["rooms.read_canvas_document"];
         put?: never;
         post?: never;
         /**
@@ -4172,9 +4113,11 @@ export interface paths {
         head?: never;
         /**
          * Turn an MCP server every agent gets on or off
-         * @description Changes one or both switches of a server every agent gets: `enabled`, and the agents it skips. Only the install’s owner, using the app at this computer or over an encrypted link, may change them: never an agent or an API key. Once there is an owner, a change that lets more agents run the server waits for "Confirm it’s you" (428); turning it off or keeping an agent from it answers at once. Secret values never come back. A request over plain `http` from another device on your network is refused (`not_from_network`).
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Turn a server every agent gets on or off, or change which agents it skips. A change that lets more agents run it waits until the owner confirms it’s them; turning it off or keeping an agent from it is immediate. Only the owner, at this computer.
          */
-        patch: operations["mcpServers.update"];
+        patch: operations["mcp.set_global_server_access"];
         trace?: never;
     };
     "/api/mcp-servers/{name}/tools": {
@@ -4953,6 +4896,28 @@ export interface paths {
          *     Start signing in to an app for the agent that asked for it. Waits for the owner to confirm it’s them. Only the owner of this DorkOS.
          */
         post: operations["connectors.start_agent_request_sign_in"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/reconciliation/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a reviewed change to an app’s access
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Apply a reviewed change to which agents may do what in a connected app. Taking access away from those it names is immediate when it leaves the review as settled as it was; anything that may give more waits for the owner to confirm it’s them. Only the owner of this DorkOS.
+         */
+        post: operations["connectors.apply_reconciliation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6035,6 +6000,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List threads the caller takes part in, across every room
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Every thread the caller started or replied in, newest activity first, with the room it lives in, an excerpt of its opening message, its reply count and how many of those replies are above the caller's read cursor. Participation selects a thread and the room's roster permits it: the caller wrote the root or one of the replies, AND is on that room's roster today, so a room they have been removed from contributes no threads at all. There is no follow list and nothing here is stored; the list is derived from the room log on every read. `unreadCount` shares the room's single `(member, room)` cursor, so opening a room clears its threads' counts along with its own.
+         */
+        get: operations["rooms.list_threads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where each of a room's agents does its work
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     One `authorId → sessionId` pair per agent that has answered in this room, and nothing else: no content, no working directory, no status. It exists so a DorkOS client can turn "Meeting Notes is working on it" into a link you can follow. A room the caller cannot see answers 404, exactly as reading the room does. **Only a person may ask**: a caller whose `X-DorkOS-Agent` token resolves to a live agent is refused 403 `person_only`, and one whose token does not resolve is refused 401 before the room is looked up at all. A revoked agent is still an agent.
+         */
+        get: operations["rooms.list_agent_chats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chat-messages/{messageId}": {
         parameters: {
             query?: never;
@@ -6847,6 +6856,34 @@ export interface paths {
          *     Write an agent’s old `persona` field into SOUL.md with its traits, and add NOPE.md if it has none. Nothing changes when SOUL.md already exists or there is no persona.
          */
         post: operations["agent.migrate_persona"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agents/{agentId}/send-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read who may message an agent directly
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Read an agent’s send policy: which of the owner’s programs, which other agents, and whether outside peers may send to it directly. The owner always may.
+         */
+        get: operations["agent.get_send_policy"];
+        /**
+         * Set who may message an agent directly
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Replace an agent’s send policy whole: which of the owner’s programs, which other agents, and whether outside peers may send to it directly.
+         */
+        put: operations["agent.set_send_policy"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -18515,25 +18552,28 @@ export interface components {
             stop: components["schemas"]["OutsideTextStop"] | null;
             surface?: components["schemas"]["PermissionSurface"];
         };
-        RoomListResponse: {
-            rooms: components["schemas"]["RoomSummary"][];
-            /** @description Communities that could not contribute to this list, each already carrying the sentence to show. Empty is the normal case; a non-empty entry is never a reason to hide the rooms that did list. */
-            warnings: components["schemas"]["RoomListWarning"][];
+        RoomWithRoster: components["schemas"]["Room"] & {
+            members: components["schemas"]["RoomRosterEntry"][];
+            /** @description Everybody who wrote in this room and is no longer on its roster, oldest author first — so their messages keep their name and face instead of reading as "Unknown". An agent that was unregistered is here with `author.retired: true`; a person or agent who was only taken out of the room is here without it. Never the room's own system voice. Membership is live state and history is archive (DOR-2095): nothing on this list can be addressed or can answer. Optional so a caller that predates it still parses; absent means the same as empty. */
+            formerAuthors?: components["schemas"]["RoomFormerAuthor"][];
+            /** @description The author id the server resolved for THIS request — who the reader is. Match a roster member on it to find your own membership (your read cursor, your response mode); never match on `author.kind`. It is not necessarily on `members`: seeing a room and being in it are different things. */
+            viewerAuthorId: string;
+            /** @description Whether THIS reader is the person who owns this install — the one gate that is not a membership. It rides the room read for the same reason `viewerAuthorId` does: the reader is already resolved here, and nothing else on the wire tells a client, so every operator-only affordance in a room had to be drawn for everybody and refused afterwards. **Absent means "this source cannot say", never `false`** — a caller that predates it still parses, and a screen reading it as a denial would hide the action from the one person who can take it. Used by the merge action on a room worktree diff (spec `canvas-agent-seat` §8); the server still refuses a non-operator, so this only decides what is drawn. */
+            viewerIsOperator?: boolean;
+            /** @description Actions THIS reader may take in this room. The server still enforces every action; this only keeps refused controls off the screen. Absent means this source cannot say. */
+            viewerCan?: {
+                setUpFiles: boolean;
+            };
+            /** @description THIS reader's most-used reaction emoji, most-used first, always exactly three — the quick row in the message capsule. Counted across every room, because a person's reaction habits are theirs and not a room's, and padded from the shipped defaults so a new install still gets a full row. It rides the room rather than a route of its own for the same reason `viewerAuthorId` does: the reader is already resolved here, the value is one aggregate query, and a capsule that had to fetch it separately would draw an empty row first. */
+            reactionFrequents: string[];
+            /** @description Present only on a bridged room: whether a turn_failed or halted notice reaches the bridged chat (chats-as-channels spec §6.2, D-6 Q5). The one per-bridge override, seeded true for a DM and false for a channel. Absent on any room with no bridge — the field IS the tell that this room projects to an external chat, so the DorkOS app's bridge controls read their state from it. */
+            deliverNotices?: boolean;
+            /** @description Who is mid-turn in this room right now, one row per agent, oldest claim first. `[]` means nobody is, and the server always sends it — it is optional only so a caller that predates it still parses, and **absent means "this source cannot say", never "nobody"**. A live read of the dispatcher's claim map, so it is the same fact the `room_presence` signal carries; it rides the room read so a room opened mid-turn draws its working rows on the first paint instead of waiting up to 10s for the next republish. Named apart from `RoomSummary.working`, which answers the same question with a bare COUNT for a sidebar that draws a dot: the two shapes are routinely spread into one another, so one name for two types would be a silent mismatch rather than a caught one. */
+            workingAgents?: components["schemas"]["RoomWorkingClaim"][];
         };
-        RoomSummary: components["schemas"]["Room"] & {
-            unreadCount: number | null;
-            /** @description Direct messages only: the DM's resolved roster. `null` — never `[]` — for a channel, meaning "not carried here". A DM's mark IS whoever it is with, so a sidebar that did not get the roster could only hash the room id and draw a stranger; a DM's roster is whoever one person assembled by hand, which is small enough to ride along on every list. A channel reads as `#slug`, so its roster would be payload nothing renders — and a channel's roster is the one with no ceiling on it. */
-            participants: components["schemas"]["AuthorRef"][] | null;
-            /** @description How many agents are working in this room right now — `0` when nobody is. The server always sends it; it is optional only so a caller that predates it still parses. It is a live read of the dispatcher's claim map at the moment of the request, not stored state, so it is the same fact the `room_presence` stream carries and exists purely so a freshly loaded sidebar draws its dots without waiting for the next republish tick. */
-            working?: number;
-            /** @description How many of this room's turns are stopped, waiting on a person — a tool approval, a question or an MCP prompt — right now. `0` when none are. The server always sends it; it is optional only so a caller that predates it still parses. Read from the server's own session state (a live pending interaction on a session bound to this room), never from anything an agent reports, and a count only: no session, prompt or tool is named. A folded sidebar section keeps a room with one on screen. The `room_awaiting` event carries the same count when it changes. */
-            awaiting?: number;
-            /** @description Whether the viewer has ever written in this room themselves. Derived from the log on every read, so it cannot drift; membership does not imply it and neither does reading. The server always sends it, and it is optional for the same reason `working` is — a caller that predates it still parses. **Absent means "this source cannot say", never `false`**: a client reads it to decide whether to nudge somebody to say hello, and a missing field read as "never posted" would nudge an operator who has been talking in #team for months. */
-            viewerHasPosted?: boolean;
-            /** @description How many entries above the viewer's read cursor @mention the viewer, thread replies included, counted up to 10: 10 means "10 or more", since a sidebar draws anything past nine as 9+ and counting further would only cost reads. Counted from the room log, never from notifications, so clearing a notification does not clear it and reading the room does. Absent when the viewer is not a member (there is no cursor to count above, exactly as `unreadCount` is `null`) and from a source that cannot count it. A person naming themselves is not counted. */
-            mentionCount?: number;
-            /** @description The newest top-level message's text as one plain line: basic markdown (code fences, inline code, bold, links) taken out, whitespace collapsed, and cut to 120 characters with no ellipsis added. `null` when there is no top-level message with text the viewer may read — a member who is not the owner is never shown a message from before they joined; absent from a source that cannot say. Thread replies are skipped: the room's own last line is what its row stands for. */
-            lastLine?: string | null;
+        RoomRosterEntry: components["schemas"]["RoomMember"] & {
+            author: components["schemas"]["AuthorRef"];
+            origin: components["schemas"]["AuthorOrigin"];
         };
         AuthorRef: {
             /** @description Opaque author id (ULID). Stable across agent re-registration. */
@@ -18552,6 +18592,34 @@ export interface components {
             handle: string | null;
             /** @description True when this is an agent that is no longer on your team — it was unregistered, or its directory now holds a different agent. Its messages keep its name and face; it answers to no `@`, receives no turns, and is on no channel roster (DOR-2095). Absent means active: only a source that asked the liveness question ever sends it, and it is never sent as `false`. */
             retired?: boolean;
+        };
+        /** @description Where this member is: on this machine, or on the platform a bridged chat projects from. Derived from the stored author key, so it is a property of who they are and not of how this response was produced. */
+        AuthorOrigin: "local" | {
+            platform: string;
+        };
+        RoomMember: {
+            roomId: string;
+            authorId: string;
+            /**
+             * @description Per-room override, written explicitly at join time. Seeded from the manifest for a DM and "engaged" for a channel. A thread is a position inside a channel rather than a room of its own, so a reply there reads the channel's value — but the engaged window itself is thread-scoped, so being addressed in a thread does not engage the agent across the whole channel.
+             * @enum {string}
+             */
+            responseMode: "always" | "engaged" | "direct-only" | "mention-only" | "silent";
+            joinedAt: string;
+            /** @description The room's highest seq when this membership was written — 0 for somebody who joined an empty room. The floor under everything the member may be shown: joining a channel does not retroactively read what was said before you were in it. Distinct from `lastReadSeq`, which starts at 0 for everybody and moves as they read. */
+            joinedSeq: number;
+            /** @description Where this member has read up to in this room. For a PERSON it is their own read state, shared with every other device they read on; for an AGENT it is what the room has shown it, which its next ambient turn reads from. One number either way — match yourself on `RoomWithRoster.viewerAuthorId` and this is your place in the room. */
+            lastReadSeq: number;
+        };
+        RoomFormerAuthor: {
+            author: components["schemas"]["AuthorRef"];
+            origin: components["schemas"]["AuthorOrigin"];
+        };
+        RoomWorkingClaim: {
+            /** @description The agent holding the claim, as a roster author id. */
+            authorId: string;
+            /** @description ISO 8601 — when its turn started, never when this response was built. It is what lets a freshly opened room draw "4m" rather than "0s" corrected a second later. */
+            since: string;
         };
         Room: {
             id: string;
@@ -18588,86 +18656,6 @@ export interface components {
                 platformTitle: string | null;
             } | null;
         };
-        RoomListWarning: {
-            /** @description The community that degraded. */
-            community: string;
-            /** @description What a person calls that community. */
-            label: string;
-            /** @description Plain language, already safe to render — never a raw protocol string. */
-            message: string;
-        };
-        ThreadListResponse: {
-            threads: components["schemas"]["ThreadSummary"][];
-        };
-        ThreadSummary: {
-            roomId: string;
-            roomKind: components["schemas"]["RoomKind"];
-            /** @description Channels only, as on the room itself. */
-            roomSlug: string | null;
-            roomTitle: string;
-            /** @description The entry the thread hangs off. */
-            rootEntryId: string;
-            rootAuthorId: string;
-            /** @description The root's text, truncated to 160 characters. Empty when the root carried no text — a row draws a placeholder rather than pretending the message was blank. */
-            rootPreview: string;
-            /** @description Replies below the root. Never counts the root. */
-            replyCount: number;
-            /** @description Replies above the reader's `(member, room)` read cursor. Opening the room clears this, exactly as it clears the room's own badge: there is one cursor per (member, room) and threads share it. A reply of the reader's OWN counts while it sits above that cursor — unread is measured against the cursor and nothing else, which is how `countUnread` measures the room's badge, and one rule measured in one place is worth more here than a special case for your own words. In practice the room you just wrote in is the room you have open, so the cursor passes it immediately. */
-            unreadCount: number;
-            /** @description The newest reply's timestamp. The list is sorted on it. */
-            lastActivityAt: string;
-        };
-        RoomWithRoster: components["schemas"]["Room"] & {
-            members: components["schemas"]["RoomRosterEntry"][];
-            /** @description Everybody who wrote in this room and is no longer on its roster, oldest author first — so their messages keep their name and face instead of reading as "Unknown". An agent that was unregistered is here with `author.retired: true`; a person or agent who was only taken out of the room is here without it. Never the room's own system voice. Membership is live state and history is archive (DOR-2095): nothing on this list can be addressed or can answer. Optional so a caller that predates it still parses; absent means the same as empty. */
-            formerAuthors?: components["schemas"]["RoomFormerAuthor"][];
-            /** @description The author id the server resolved for THIS request — who the reader is. Match a roster member on it to find your own membership (your read cursor, your response mode); never match on `author.kind`. It is not necessarily on `members`: seeing a room and being in it are different things. */
-            viewerAuthorId: string;
-            /** @description Whether THIS reader is the person who owns this install — the one gate that is not a membership. It rides the room read for the same reason `viewerAuthorId` does: the reader is already resolved here, and nothing else on the wire tells a client, so every operator-only affordance in a room had to be drawn for everybody and refused afterwards. **Absent means "this source cannot say", never `false`** — a caller that predates it still parses, and a screen reading it as a denial would hide the action from the one person who can take it. Used by the merge action on a room worktree diff (spec `canvas-agent-seat` §8); the server still refuses a non-operator, so this only decides what is drawn. */
-            viewerIsOperator?: boolean;
-            /** @description Actions THIS reader may take in this room. The server still enforces every action; this only keeps refused controls off the screen. Absent means this source cannot say. */
-            viewerCan?: {
-                setUpFiles: boolean;
-            };
-            /** @description THIS reader's most-used reaction emoji, most-used first, always exactly three — the quick row in the message capsule. Counted across every room, because a person's reaction habits are theirs and not a room's, and padded from the shipped defaults so a new install still gets a full row. It rides the room rather than a route of its own for the same reason `viewerAuthorId` does: the reader is already resolved here, the value is one aggregate query, and a capsule that had to fetch it separately would draw an empty row first. */
-            reactionFrequents: string[];
-            /** @description Present only on a bridged room: whether a turn_failed or halted notice reaches the bridged chat (chats-as-channels spec §6.2, D-6 Q5). The one per-bridge override, seeded true for a DM and false for a channel. Absent on any room with no bridge — the field IS the tell that this room projects to an external chat, so the DorkOS app's bridge controls read their state from it. */
-            deliverNotices?: boolean;
-            /** @description Who is mid-turn in this room right now, one row per agent, oldest claim first. `[]` means nobody is, and the server always sends it — it is optional only so a caller that predates it still parses, and **absent means "this source cannot say", never "nobody"**. A live read of the dispatcher's claim map, so it is the same fact the `room_presence` signal carries; it rides the room read so a room opened mid-turn draws its working rows on the first paint instead of waiting up to 10s for the next republish. Named apart from `RoomSummary.working`, which answers the same question with a bare COUNT for a sidebar that draws a dot: the two shapes are routinely spread into one another, so one name for two types would be a silent mismatch rather than a caught one. */
-            workingAgents?: components["schemas"]["RoomWorkingClaim"][];
-        };
-        RoomRosterEntry: components["schemas"]["RoomMember"] & {
-            author: components["schemas"]["AuthorRef"];
-            origin: components["schemas"]["AuthorOrigin"];
-        };
-        /** @description Where this member is: on this machine, or on the platform a bridged chat projects from. Derived from the stored author key, so it is a property of who they are and not of how this response was produced. */
-        AuthorOrigin: "local" | {
-            platform: string;
-        };
-        RoomMember: {
-            roomId: string;
-            authorId: string;
-            /**
-             * @description Per-room override, written explicitly at join time. Seeded from the manifest for a DM and "engaged" for a channel. A thread is a position inside a channel rather than a room of its own, so a reply there reads the channel's value — but the engaged window itself is thread-scoped, so being addressed in a thread does not engage the agent across the whole channel.
-             * @enum {string}
-             */
-            responseMode: "always" | "engaged" | "direct-only" | "mention-only" | "silent";
-            joinedAt: string;
-            /** @description The room's highest seq when this membership was written — 0 for somebody who joined an empty room. The floor under everything the member may be shown: joining a channel does not retroactively read what was said before you were in it. Distinct from `lastReadSeq`, which starts at 0 for everybody and moves as they read. */
-            joinedSeq: number;
-            /** @description Where this member has read up to in this room. For a PERSON it is their own read state, shared with every other device they read on; for an AGENT it is what the room has shown it, which its next ambient turn reads from. One number either way — match yourself on `RoomWithRoster.viewerAuthorId` and this is your place in the room. */
-            lastReadSeq: number;
-        };
-        RoomFormerAuthor: {
-            author: components["schemas"]["AuthorRef"];
-            origin: components["schemas"]["AuthorOrigin"];
-        };
-        RoomWorkingClaim: {
-            /** @description The agent holding the claim, as a roster author id. */
-            authorId: string;
-            /** @description ISO 8601 — when its turn started, never when this response was built. It is what lets a freshly opened room draw "4m" rather than "0s" corrected a second later. */
-            since: string;
-        };
         CreateRoomRequest: {
             /**
              * @description A thread is not a room: it is a relation between entries, written by replying with POST /:id/threads (ADR 260728-022013).
@@ -18683,13 +18671,6 @@ export interface components {
             agentPaths?: string[];
             /** @description A channel's lead, as one of `agentPaths` (DOR-2823). Omitted, a channel's lead is the first agent in `agentPaths`. Refused with INVALID_LEAD on a direct message, or when it is not in `agentPaths`. */
             leadAgentPath?: string;
-        };
-        RoomSessionsResponse: {
-            bindings: components["schemas"]["RoomSessionBinding"][];
-        };
-        RoomSessionBinding: {
-            authorId: string;
-            sessionId: string;
         };
         UpdateRoomRequest: {
             title?: string;
@@ -18708,189 +18689,6 @@ export interface components {
             /** @description The most automatic replies this room may run in an hour, or `null` to inherit `rooms.maxAutomaticTurnsPerRoomPerHour`. There is no per-room twin of the install-wide hourly total: that one bounds the whole install and is set in Settings alone. */
             maxAutoTurnsPerHour?: number | null;
         };
-        RoomEntryListResponse: {
-            entries: components["schemas"]["RoomEntry"][];
-            /** @description The thread roots entries in this page reply to that the page itself does not hold, oldest first. Empty whenever every reply's root came back in the page. Never part of the page: each one sits below its oldest entry, so a `before=` cursor is read from `entries` alone. Each carries `threadReplyCount`, because a thread reaching back past the page is also the one case where what a reader loaded is not the whole of it. */
-            threadRoots: components["schemas"]["RoomEntry"][];
-        };
-        RoomEntry: {
-            roomId: string;
-            seq: number;
-            /** @description Stable entry id (ULID). What a reaction would attach to. */
-            id: string;
-            authorId: string;
-            kind: components["schemas"]["RoomEntryKind"];
-            body: components["schemas"]["RoomEntryBody"];
-            /** @description Author ids resolved from @name at write time. Never re-parsed by the client. */
-            mentions: string[];
-            /** @description Where each resolved @mention sits in the raw body, so the client can draw a pill over it without re-parsing the text. One span per written @handle (not deduped like `mentions`), resolved once at write time. Optional for the same reason as `reactions`: the server's internal entry shape and entries that predate the field carry none, and absent should be read as empty — every wire path that carries a local room entry populates it. */
-            mentionSpans?: components["schemas"]["MentionSpan"][];
-            sessionId: string | null;
-            cascadeRoot: string;
-            cascadeDepth: number;
-            /** @description The entry in this same room that this one answers, or null for a top-level entry. A thread is a relation between entries, never a room of its own (ADR 260728-022013). */
-            parentEntryId: string | null;
-            /** @description The entry at the head of this entry's thread, or null when it is top-level — including for a root that has replies, so a thread's reply count never counts its own root. The default timeline is every entry whose parentEntryId is null. */
-            threadRootEntryId: string | null;
-            /** @description Reserved for phase 4. Always null in v1. */
-            signature: string | null;
-            createdAt: string;
-            /** @description The entry's reactions right now, oldest pill first. Every path that delivers an entry to a reader carries it — the history page, the stream's hydration snapshot, a resume replay, and a live `entry` event, which carries `[]` because an entry a millisecond old has none. It is optional only because the server's internal entry shape exists before the roll-up runs; on the wire it is always present, and absent should be read as empty. */
-            reactions?: components["schemas"]["RoomEntryReaction"][];
-            /** @description The files posted with this entry. Every path that delivers an entry to a reader carries it — the history page, the stream's hydration snapshot, a resume replay, and a live `entry` event. Optional only because the server's internal entry shape exists before the roll-up runs; on the wire it is always present, and absent should be read as empty. */
-            attachments?: components["schemas"]["RoomAttachment"][];
-            /** @description How many replies this entry's thread holds in the ROOM, which is not always how many the reader has. Unlike the two roll-ups above it, this is present on exactly one kind of entry: a thread root that came back in `threadRoots` because the page it belongs to does not contain it. That is the only case where the replies a client loaded are not the whole thread — a root INSIDE the page has every one of its replies in the page after it, so the loaded replies are the count, and a second number that could disagree with what is on screen would be worse than no number at all. Absent means "count what you have". */
-            threadReplyCount?: number;
-        };
-        /** @enum {string} */
-        RoomEntryKind: "post" | "notice";
-        RoomEntryBody: {
-            text: string;
-            notice?: components["schemas"]["RoomNoticeCode"];
-            scheduleRun?: {
-                scheduleId: string;
-                runId: string;
-            };
-            subjectAuthorId?: string;
-            moment?: components["schemas"]["RoomMoment"];
-            merge?: components["schemas"]["RoomMergeEvent"];
-            canvas?: components["schemas"]["RoomCanvasChange"];
-            fileChange?: components["schemas"]["RoomFileChangeEvent"];
-            waitingKind?: components["schemas"]["RoomWaitingKind"];
-            /**
-             * @description Set on a `turn_failed` line for a turn that was cut before it finished, from the turn's saved record: `restart` when DorkOS restarted under it, `stopped` otherwise. Such a line points at no chat, since the chat holds nothing to see.
-             * @enum {string}
-             */
-            turnCut?: "restart" | "stopped";
-            /** @description Set on a `halted` line when one agent is still working, in its own chat, on work this room handed off (DOR-5563). A room's Stop does not reach that work, so the line says it goes on and links the chat where it is stopped. The chat is the agent's own, not its room seat, so its id stays good. */
-            handedOff?: {
-                sessionId: string;
-            };
-            sharedFrom?: components["schemas"]["RoomSharedFrom"];
-            /**
-             * @description Set on an agent's scripted greeting DorkOS wrote for it, such as DorkBot's first-run welcome in #team. It woke nobody, and it stays in the app: a chat bridge never delivers it.
-             * @enum {string}
-             */
-            greeting?: "first-run";
-            /** @description The entry this post answers, set on every agent-authored post the room writes for a turn. Chat posts in arrival order whatever a message is responding to, and an agent whose message waited behind work in another conversation answers out of order often rather than rarely — so the pointer is what a reader follows back to the question. */
-            answersEntryId?: string;
-            via?: components["schemas"]["ForwardVia"] & unknown;
-            /** @description Set on the to-do card DorkOS posts in its own voice into the person's Direct chat with the agent a to-do is assigned to (DOR-3088). Only the server writes it, and no request can carry it. The app draws the card from the to-do as the reader is allowed to see it, never from this entry's text. */
-            todo?: {
-                todoId: string;
-            };
-        };
-        /** @enum {string} */
-        RoomNoticeCode: "cascade_stopped" | "budget_reached" | "agent_busy" | "turn_failed" | "agent_gone" | "agent_unavailable" | "agent_left" | "runtime_gone" | "agent_paused" | "agent_declined" | "awaiting_approval" | "halted" | "addressing_changed" | "bridge_blocked" | "bridge_undelivered" | "bridge_rate_limited" | "bridge_second_agent_refused" | "bridge_disconnected" | "bridge_agent_swapped" | "bridge_history_note" | "room_archived" | "agent_reseated" | "handle_changed" | "files_set_up" | "handoff_shared" | "handoff_declined" | "schedule_missed" | "schedule_failed";
-        RoomMoment: {
-            kind: components["schemas"]["RoomMomentKind"];
-            source: components["schemas"]["RoomMomentSource"];
-            /** @description The `agentAuthorRef` of the agent that minted this moment, or null when DorkOS itself did. */
-            mintedByAgentRef: string | null;
-        };
-        /** @enum {string} */
-        RoomMomentKind: "first_agent" | "joined_team" | "first_pr" | "first_schedule" | "first_overnight_run" | "first_connection" | "volume_mark" | "anniversary" | "agent_minted" | "joined_room";
-        RoomMomentSource: {
-            kind: components["schemas"]["RoomMomentSourceKind"];
-            /** @description The record's own identifier — an agent path, a session id, a pull request URL. Never a sentence, and never empty: a source that names nothing is not a source. */
-            ref: string;
-            /** @description When the thing actually happened, from the record. Not when this was posted. */
-            observedAt: string;
-        };
-        /** @enum {string} */
-        RoomMomentSourceKind: "agent" | "pull_request" | "schedule" | "session" | "connection" | "activity";
-        RoomMergeEvent: {
-            /** @description The agent's branch, `room/<worktree slug>`. */
-            branch: string;
-            /** @description The merge commit on the room’s main branch. */
-            commit: string;
-            /** @description How many files the merge touched. */
-            files: number;
-            /** @description Lines added. */
-            insertions: number;
-            /** @description Lines removed. */
-            deletions: number;
-        };
-        RoomCanvasChange: {
-            ops: {
-                /** @enum {string} */
-                change: "opened" | "updated" | "closed";
-                documentId: string;
-                /** @description The canvas content type, e.g. `diff` or `browser`. */
-                type: string;
-                /** @description The document’s label. Another member’s words. */
-                title: string;
-            }[];
-        };
-        RoomFileChangeEvent: {
-            /**
-             * @description What the person did.
-             * @enum {string}
-             */
-            kind: "edit" | "add" | "upload" | "rename" | "delete" | "from-attachment";
-            /** @description The files the change wrote or removed, in byte order — the first twenty. For a rename, the new paths. */
-            paths: string[];
-            /** @description How many files the change touched in all. */
-            pathCount: number;
-            /** @description For a rename, the file or folder as it was named before. */
-            from?: string;
-            /** @description What the sentence names: the file edited or added; the folder an upload or a save from the chat went into (empty for the top folder); where a rename went; or the file or folder a delete removed. A folder ends in `/`. Absent on entries written before it existed. */
-            target?: string;
-            /** @description The commit on the room’s main branch. */
-            commit: string;
-        };
-        /** @enum {string} */
-        RoomWaitingKind: "approval" | "question" | "elicitation";
-        /** @description Set on a post an agent's room chat made from a draft another of that agent's chats handed it (DOR-4065). The app never shows it; agents read it in room history and their turn context. It names no chat: a chat id opens nothing without that chat's own access. Only the server writes it. */
-        RoomSharedFrom: {
-            /** @description The chat that wrote the draft. */
-            sessionId: string;
-            /** @enum {string} */
-            kind: "direct" | "spin-off" | "scheduled-task" | "heartbeat" | "room" | "other";
-            /** @description The runtime that chat runs on, when known. */
-            runtime?: string;
-            /** @description When that chat handed the draft over (ISO 8601). */
-            draftedAt: string;
-            /** @description Whether a chat message reaches that chat, so a reply can be passed on to it. */
-            replies: boolean;
-        };
-        MentionSpan: {
-            /** @description UTF-16 code-unit offset of the `@` in the raw body text. */
-            offset: number;
-            /** @description Length in UTF-16 code units of the matched `@handle`, `@` included. */
-            length: number;
-            /** @description The live author this occurrence resolved to. */
-            authorId: string;
-            /** @description True when this mention only copies its author in: it came after `cc` on its line in a channel message, so no agent takes a turn for it (DOR-3453). Absent means the author was asked, which is how every older entry reads. */
-            cc?: boolean;
-        };
-        RoomEntryReaction: {
-            emoji: components["schemas"]["ReactionEmoji"];
-            /** @description Who reacted with this emoji, in the order they did — and, for two that landed inside the same millisecond, by author id, so two installs holding identical rows draw identical rows rather than leaving the order to whichever index the planner picked. Match against the room roster to render names; an id that is not on it belongs to somebody who has left. */
-            authorIds: string[];
-            /** @description When the first of these landed. The pill row is ordered by it, so a pill keeps its place as more people join it. */
-            firstAt: string;
-        };
-        /**
-         * @description One emoji, stored as the string that was sent — grapheme clusters, joiners, skin tones and flags all survive verbatim. There is no enum: an install that only ever accepted a fixed list would have to ship a migration to add a face.
-         * @example 👍
-         */
-        ReactionEmoji: string;
-        RoomAttachment: {
-            /** @description ULID. Stable, unique within the room. */
-            id: string;
-            name: string;
-            mimeType: string;
-            size: number;
-            preview: components["schemas"]["RoomAttachmentPreview"];
-            /** @description Where to fetch it. Server-relative today; a remote store would answer an absolute https URL and no renderer changes. */
-            url: string;
-        };
-        /**
-         * @description Non-null only when the BYTES were verified as that kind. A declared Content-Type never sets this.
-         * @enum {string|null}
-         */
-        RoomAttachmentPreview: "image" | null;
         RoomExportLine: components["schemas"]["RoomExportHeader"] | components["schemas"]["RoomExportEntry"] | components["schemas"]["RoomExportSummary"];
         RoomExportHeader: {
             /**
@@ -18965,12 +18763,12 @@ export interface components {
             seq: number;
             id: string;
             createdAt: string;
-            kind: components["schemas"]["RoomEntryKind"] & unknown;
+            kind: components["schemas"]["RoomEntryKind"];
             author: components["schemas"]["RoomExportAuthor"];
             text: string;
-            notice?: components["schemas"]["RoomNoticeCode"] & unknown;
+            notice?: components["schemas"]["RoomNoticeCode"];
             subject?: components["schemas"]["RoomExportAuthor"] & unknown;
-            moment?: components["schemas"]["RoomMoment"] & unknown;
+            moment?: components["schemas"]["RoomMoment"];
             /** @description Who this message addressed, resolved once at write time and never re-parsed from the text. */
             mentions: components["schemas"]["RoomExportAuthor"][];
             /** @description The agent session that produced this, when one did. */
@@ -18984,6 +18782,34 @@ export interface components {
             /** @description The files posted with this message, by reference. `[]` when none. */
             attachments: components["schemas"]["RoomAttachment"][];
         };
+        /**
+         * @description `post` for somebody talking, `notice` for the room's own voice.
+         * @enum {string}
+         */
+        RoomEntryKind: "post" | "notice";
+        /**
+         * @description Notices only: which of the room's standing lines this is.
+         * @enum {string}
+         */
+        RoomNoticeCode: "cascade_stopped" | "budget_reached" | "agent_busy" | "turn_failed" | "agent_gone" | "agent_unavailable" | "agent_left" | "runtime_gone" | "agent_paused" | "agent_declined" | "awaiting_approval" | "halted" | "addressing_changed" | "bridge_blocked" | "bridge_undelivered" | "bridge_rate_limited" | "bridge_second_agent_refused" | "bridge_disconnected" | "bridge_agent_swapped" | "bridge_history_note" | "room_archived" | "agent_reseated" | "handle_changed" | "files_set_up" | "handoff_shared" | "handoff_declined" | "schedule_missed" | "schedule_failed";
+        /** @description The milestone this post marks, if any. */
+        RoomMoment: {
+            kind: components["schemas"]["RoomMomentKind"];
+            source: components["schemas"]["RoomMomentSource"];
+            /** @description The `agentAuthorRef` of the agent that minted this moment, or null when DorkOS itself did. */
+            mintedByAgentRef: string | null;
+        };
+        /** @enum {string} */
+        RoomMomentKind: "first_agent" | "joined_team" | "first_pr" | "first_schedule" | "first_overnight_run" | "first_connection" | "volume_mark" | "anniversary" | "agent_minted" | "joined_room";
+        RoomMomentSource: {
+            kind: components["schemas"]["RoomMomentSourceKind"];
+            /** @description The record's own identifier — an agent path, a session id, a pull request URL. Never a sentence, and never empty: a source that names nothing is not a source. */
+            ref: string;
+            /** @description When the thing actually happened, from the record. Not when this was posted. */
+            observedAt: string;
+        };
+        /** @enum {string} */
+        RoomMomentSourceKind: "agent" | "pull_request" | "schedule" | "session" | "connection" | "activity";
         RoomExportReaction: {
             emoji: components["schemas"]["ReactionEmoji"];
             /** @description When the first of these landed. */
@@ -18991,6 +18817,26 @@ export interface components {
             /** @description Who reacted, in the order they did. */
             by: components["schemas"]["RoomExportAuthor"][];
         };
+        /**
+         * @description One emoji, stored as the string that was sent — grapheme clusters, joiners, skin tones and flags all survive verbatim. There is no enum: an install that only ever accepted a fixed list would have to ship a migration to add a face.
+         * @example 👍
+         */
+        ReactionEmoji: string;
+        RoomAttachment: {
+            /** @description ULID. Stable, unique within the room. */
+            id: string;
+            name: string;
+            mimeType: string;
+            size: number;
+            preview: components["schemas"]["RoomAttachmentPreview"];
+            /** @description Where to fetch it. Server-relative today; a remote store would answer an absolute https URL and no renderer changes. */
+            url: string;
+        };
+        /**
+         * @description Non-null only when the BYTES were verified as that kind. A declared Content-Type never sets this.
+         * @enum {string|null}
+         */
+        RoomAttachmentPreview: "image" | null;
         RoomExportSummary: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -19112,9 +18958,6 @@ export interface components {
             /** @description Which working copy to merge, by the slug `room_repo_status` reports. Owner-only; omit it to merge your own. */
             worktree?: string;
         };
-        CanvasDocumentListResponse: {
-            documents: components["schemas"]["CanvasDocument"][];
-        };
         OpenCanvasDocumentRequest: {
             content: components["schemas"]["UiCanvasContent"] & unknown;
             channel?: {
@@ -19174,6 +19017,9 @@ export interface components {
             url?: string;
             scrollY?: number;
         };
+        CanvasDocumentListResponse: {
+            documents: components["schemas"]["CanvasDocument"][];
+        };
         CanvasViewingRequest: {
             documentId: string | null;
         };
@@ -19182,6 +19028,143 @@ export interface components {
             entries: components["schemas"]["RoomEntry"][];
             cursor: number;
             canvas?: components["schemas"]["CanvasDocument"][];
+        };
+        RoomEntry: {
+            roomId: string;
+            seq: number;
+            /** @description Stable entry id (ULID). What a reaction would attach to. */
+            id: string;
+            authorId: string;
+            kind: components["schemas"]["RoomEntryKind"];
+            body: components["schemas"]["RoomEntryBody"];
+            /** @description Author ids resolved from @name at write time. Never re-parsed by the client. */
+            mentions: string[];
+            /** @description Where each resolved @mention sits in the raw body, so the client can draw a pill over it without re-parsing the text. One span per written @handle (not deduped like `mentions`), resolved once at write time. Optional for the same reason as `reactions`: the server's internal entry shape and entries that predate the field carry none, and absent should be read as empty — every wire path that carries a local room entry populates it. */
+            mentionSpans?: components["schemas"]["MentionSpan"][];
+            sessionId: string | null;
+            cascadeRoot: string;
+            cascadeDepth: number;
+            /** @description The entry in this same room that this one answers, or null for a top-level entry. A thread is a relation between entries, never a room of its own (ADR 260728-022013). */
+            parentEntryId: string | null;
+            /** @description The entry at the head of this entry's thread, or null when it is top-level — including for a root that has replies, so a thread's reply count never counts its own root. The default timeline is every entry whose parentEntryId is null. */
+            threadRootEntryId: string | null;
+            /** @description Reserved for phase 4. Always null in v1. */
+            signature: string | null;
+            createdAt: string;
+            /** @description The entry's reactions right now, oldest pill first. Every path that delivers an entry to a reader carries it — the history page, the stream's hydration snapshot, a resume replay, and a live `entry` event, which carries `[]` because an entry a millisecond old has none. It is optional only because the server's internal entry shape exists before the roll-up runs; on the wire it is always present, and absent should be read as empty. */
+            reactions?: components["schemas"]["RoomEntryReaction"][];
+            /** @description The files posted with this entry. Every path that delivers an entry to a reader carries it — the history page, the stream's hydration snapshot, a resume replay, and a live `entry` event. Optional only because the server's internal entry shape exists before the roll-up runs; on the wire it is always present, and absent should be read as empty. */
+            attachments?: components["schemas"]["RoomAttachment"][];
+            /** @description How many replies this entry's thread holds in the ROOM, which is not always how many the reader has. Unlike the two roll-ups above it, this is present on exactly one kind of entry: a thread root that came back in `threadRoots` because the page it belongs to does not contain it. That is the only case where the replies a client loaded are not the whole thread — a root INSIDE the page has every one of its replies in the page after it, so the loaded replies are the count, and a second number that could disagree with what is on screen would be worse than no number at all. Absent means "count what you have". */
+            threadReplyCount?: number;
+        };
+        RoomEntryBody: {
+            text: string;
+            notice?: components["schemas"]["RoomNoticeCode"];
+            scheduleRun?: {
+                scheduleId: string;
+                runId: string;
+            };
+            subjectAuthorId?: string;
+            moment?: components["schemas"]["RoomMoment"];
+            merge?: components["schemas"]["RoomMergeEvent"];
+            canvas?: components["schemas"]["RoomCanvasChange"];
+            fileChange?: components["schemas"]["RoomFileChangeEvent"];
+            waitingKind?: components["schemas"]["RoomWaitingKind"];
+            /**
+             * @description Set on a `turn_failed` line for a turn that was cut before it finished, from the turn's saved record: `restart` when DorkOS restarted under it, `stopped` otherwise. Such a line points at no chat, since the chat holds nothing to see.
+             * @enum {string}
+             */
+            turnCut?: "restart" | "stopped";
+            /** @description Set on a `halted` line when one agent is still working, in its own chat, on work this room handed off (DOR-5563). A room's Stop does not reach that work, so the line says it goes on and links the chat where it is stopped. The chat is the agent's own, not its room seat, so its id stays good. */
+            handedOff?: {
+                sessionId: string;
+            };
+            sharedFrom?: components["schemas"]["RoomSharedFrom"];
+            /**
+             * @description Set on an agent's scripted greeting DorkOS wrote for it, such as DorkBot's first-run welcome in #team. It woke nobody, and it stays in the app: a chat bridge never delivers it.
+             * @enum {string}
+             */
+            greeting?: "first-run";
+            /** @description The entry this post answers, set on every agent-authored post the room writes for a turn. Chat posts in arrival order whatever a message is responding to, and an agent whose message waited behind work in another conversation answers out of order often rather than rarely — so the pointer is what a reader follows back to the question. */
+            answersEntryId?: string;
+            via?: components["schemas"]["ForwardVia"] & unknown;
+            /** @description Set on the to-do card DorkOS posts in its own voice into the person's Direct chat with the agent a to-do is assigned to (DOR-3088). Only the server writes it, and no request can carry it. The app draws the card from the to-do as the reader is allowed to see it, never from this entry's text. */
+            todo?: {
+                todoId: string;
+            };
+        };
+        RoomMergeEvent: {
+            /** @description The agent's branch, `room/<worktree slug>`. */
+            branch: string;
+            /** @description The merge commit on the room’s main branch. */
+            commit: string;
+            /** @description How many files the merge touched. */
+            files: number;
+            /** @description Lines added. */
+            insertions: number;
+            /** @description Lines removed. */
+            deletions: number;
+        };
+        RoomCanvasChange: {
+            ops: {
+                /** @enum {string} */
+                change: "opened" | "updated" | "closed";
+                documentId: string;
+                /** @description The canvas content type, e.g. `diff` or `browser`. */
+                type: string;
+                /** @description The document’s label. Another member’s words. */
+                title: string;
+            }[];
+        };
+        RoomFileChangeEvent: {
+            /**
+             * @description What the person did.
+             * @enum {string}
+             */
+            kind: "edit" | "add" | "upload" | "rename" | "delete" | "from-attachment";
+            /** @description The files the change wrote or removed, in byte order — the first twenty. For a rename, the new paths. */
+            paths: string[];
+            /** @description How many files the change touched in all. */
+            pathCount: number;
+            /** @description For a rename, the file or folder as it was named before. */
+            from?: string;
+            /** @description What the sentence names: the file edited or added; the folder an upload or a save from the chat went into (empty for the top folder); where a rename went; or the file or folder a delete removed. A folder ends in `/`. Absent on entries written before it existed. */
+            target?: string;
+            /** @description The commit on the room’s main branch. */
+            commit: string;
+        };
+        /** @enum {string} */
+        RoomWaitingKind: "approval" | "question" | "elicitation";
+        /** @description Set on a post an agent's room chat made from a draft another of that agent's chats handed it (DOR-4065). The app never shows it; agents read it in room history and their turn context. It names no chat: a chat id opens nothing without that chat's own access. Only the server writes it. */
+        RoomSharedFrom: {
+            /** @description The chat that wrote the draft. */
+            sessionId: string;
+            /** @enum {string} */
+            kind: "direct" | "spin-off" | "scheduled-task" | "heartbeat" | "room" | "other";
+            /** @description The runtime that chat runs on, when known. */
+            runtime?: string;
+            /** @description When that chat handed the draft over (ISO 8601). */
+            draftedAt: string;
+            /** @description Whether a chat message reaches that chat, so a reply can be passed on to it. */
+            replies: boolean;
+        };
+        MentionSpan: {
+            /** @description UTF-16 code-unit offset of the `@` in the raw body text. */
+            offset: number;
+            /** @description Length in UTF-16 code units of the matched `@handle`, `@` included. */
+            length: number;
+            /** @description The live author this occurrence resolved to. */
+            authorId: string;
+            /** @description True when this mention only copies its author in: it came after `cc` on its line in a channel message, so no agent takes a turn for it (DOR-3453). Absent means the author was asked, which is how every older entry reads. */
+            cc?: boolean;
+        };
+        RoomEntryReaction: {
+            emoji: components["schemas"]["ReactionEmoji"];
+            /** @description Who reacted with this emoji, in the order they did — and, for two that landed inside the same millisecond, by author id, so two installs holding identical rows draw identical rows rather than leaving the order to whichever index the planner picked. Match against the room roster to render names; an id that is not on it belongs to somebody who has left. */
+            authorIds: string[];
+            /** @description When the first of these landed. The pill row is ordered by it, so a pill keeps its place as more people join it. */
+            firstAt: string;
         };
         RoomEntryEvent: {
             /** @enum {string} */
@@ -20121,6 +20104,67 @@ export interface components {
         PromoteHoldResponse: {
             promoted: boolean;
         };
+        RoomListResponse: {
+            rooms: components["schemas"]["RoomSummary"][];
+            /** @description Communities that could not contribute to this list, each already carrying the sentence to show. Empty is the normal case; a non-empty entry is never a reason to hide the rooms that did list. */
+            warnings: components["schemas"]["RoomListWarning"][];
+        };
+        RoomSummary: components["schemas"]["Room"] & {
+            unreadCount: number | null;
+            /** @description Direct messages only: the DM's resolved roster. `null` — never `[]` — for a channel, meaning "not carried here". A DM's mark IS whoever it is with, so a sidebar that did not get the roster could only hash the room id and draw a stranger; a DM's roster is whoever one person assembled by hand, which is small enough to ride along on every list. A channel reads as `#slug`, so its roster would be payload nothing renders — and a channel's roster is the one with no ceiling on it. */
+            participants: components["schemas"]["AuthorRef"][] | null;
+            /** @description How many agents are working in this room right now — `0` when nobody is. The server always sends it; it is optional only so a caller that predates it still parses. It is a live read of the dispatcher's claim map at the moment of the request, not stored state, so it is the same fact the `room_presence` stream carries and exists purely so a freshly loaded sidebar draws its dots without waiting for the next republish tick. */
+            working?: number;
+            /** @description How many of this room's turns are stopped, waiting on a person — a tool approval, a question or an MCP prompt — right now. `0` when none are. The server always sends it; it is optional only so a caller that predates it still parses. Read from the server's own session state (a live pending interaction on a session bound to this room), never from anything an agent reports, and a count only: no session, prompt or tool is named. A folded sidebar section keeps a room with one on screen. The `room_awaiting` event carries the same count when it changes. */
+            awaiting?: number;
+            /** @description Whether the viewer has ever written in this room themselves. Derived from the log on every read, so it cannot drift; membership does not imply it and neither does reading. The server always sends it, and it is optional for the same reason `working` is — a caller that predates it still parses. **Absent means "this source cannot say", never `false`**: a client reads it to decide whether to nudge somebody to say hello, and a missing field read as "never posted" would nudge an operator who has been talking in #team for months. */
+            viewerHasPosted?: boolean;
+            /** @description How many entries above the viewer's read cursor @mention the viewer, thread replies included, counted up to 10: 10 means "10 or more", since a sidebar draws anything past nine as 9+ and counting further would only cost reads. Counted from the room log, never from notifications, so clearing a notification does not clear it and reading the room does. Absent when the viewer is not a member (there is no cursor to count above, exactly as `unreadCount` is `null`) and from a source that cannot count it. A person naming themselves is not counted. */
+            mentionCount?: number;
+            /** @description The newest top-level message's text as one plain line: basic markdown (code fences, inline code, bold, links) taken out, whitespace collapsed, and cut to 120 characters with no ellipsis added. `null` when there is no top-level message with text the viewer may read — a member who is not the owner is never shown a message from before they joined; absent from a source that cannot say. Thread replies are skipped: the room's own last line is what its row stands for. */
+            lastLine?: string | null;
+        };
+        RoomListWarning: {
+            /** @description The community that degraded. */
+            community: string;
+            /** @description What a person calls that community. */
+            label: string;
+            /** @description Plain language, already safe to render — never a raw protocol string. */
+            message: string;
+        };
+        ThreadListResponse: {
+            threads: components["schemas"]["ThreadSummary"][];
+        };
+        ThreadSummary: {
+            roomId: string;
+            roomKind: components["schemas"]["RoomKind"];
+            /** @description Channels only, as on the room itself. */
+            roomSlug: string | null;
+            roomTitle: string;
+            /** @description The entry the thread hangs off. */
+            rootEntryId: string;
+            rootAuthorId: string;
+            /** @description The root's text, truncated to 160 characters. Empty when the root carried no text — a row draws a placeholder rather than pretending the message was blank. */
+            rootPreview: string;
+            /** @description Replies below the root. Never counts the root. */
+            replyCount: number;
+            /** @description Replies above the reader's `(member, room)` read cursor. Opening the room clears this, exactly as it clears the room's own badge: there is one cursor per (member, room) and threads share it. A reply of the reader's OWN counts while it sits above that cursor — unread is measured against the cursor and nothing else, which is how `countUnread` measures the room's badge, and one rule measured in one place is worth more here than a special case for your own words. In practice the room you just wrote in is the room you have open, so the cursor passes it immediately. */
+            unreadCount: number;
+            /** @description The newest reply's timestamp. The list is sorted on it. */
+            lastActivityAt: string;
+        };
+        RoomSessionsResponse: {
+            bindings: components["schemas"]["RoomSessionBinding"][];
+        };
+        RoomSessionBinding: {
+            authorId: string;
+            sessionId: string;
+        };
+        RoomEntryListResponse: {
+            entries: components["schemas"]["RoomEntry"][];
+            /** @description The thread roots entries in this page reply to that the page itself does not hold, oldest first. Empty whenever every reply's root came back in the page. Never part of the page: each one sits below its oldest entry, so a `before=` cursor is read from `entries` alone. Each carries `threadReplyCount`, because a thread reaching back past the page is also the one case where what a reader loaded is not the whole of it. */
+            threadRoots: components["schemas"]["RoomEntry"][];
+        };
         TodoPromiseListItem: components["schemas"]["TodoPromise"] & {
             run?: components["schemas"]["TodoRun"];
         };
@@ -20582,6 +20626,39 @@ export interface components {
             pausedBy: components["schemas"]["AuditActor"];
             pausedAt: string;
             reason?: string;
+        };
+        AgentSendPolicyView: {
+            agentId: string;
+            policy: components["schemas"]["AgentSendPolicy"];
+            /** @description True when nobody has set a policy for this agent. */
+            isDefault: boolean;
+            /** @description When it was last set. ISO 8601, or null. */
+            updatedAt: string | null;
+        };
+        AgentSendPolicy: {
+            /** @description Which of the owner’s programs may send: all, or the ones listed by program id. */
+            programs: {
+                /** @enum {string} */
+                mode: "all";
+            } | {
+                /** @enum {string} */
+                mode: "listed";
+                ids: string[];
+            };
+            /** @description Which other agents may send: none, all, or the ones listed by agent id. */
+            agents: {
+                /** @enum {string} */
+                mode: "none";
+            } | {
+                /** @enum {string} */
+                mode: "all";
+            } | {
+                /** @enum {string} */
+                mode: "listed";
+                ids: string[];
+            };
+            /** @description Whether outside peers (A2A) may send. They always run at the lowest level. */
+            outsidePeers: boolean;
         };
         ResolvedDorkLink: {
             /** @enum {string} */
@@ -41250,89 +41327,6 @@ export interface operations {
             };
         };
     };
-    "connectors.apply_reconciliation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    previewId: string;
-                    grants: {
-                        agentId: string;
-                        operationRevisionIds: string[];
-                        /** @enum {string} */
-                        level?: "read" | "read-write";
-                    }[];
-                    everyAgent?: {
-                        operationRevisionIds: string[];
-                        /** @enum {string} */
-                        level?: "read" | "read-write";
-                    };
-                };
-            };
-        };
-        responses: {
-            /** @description Exact persisted grants and hosted authority synchronization state */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        connectionId: string;
-                        /** @enum {string} */
-                        reconciliationStatus: "ready" | "migration_needs_reconcile";
-                        authoritySync: {
-                            /** @enum {string} */
-                            status: "ready";
-                        } | {
-                            /** @enum {string} */
-                            status: "pending";
-                        } | {
-                            /** @enum {string} */
-                            status: "failed";
-                            reason: string;
-                        };
-                        grants: {
-                            agentId: string;
-                            operationRevisionIds: string[];
-                            /** @enum {string} */
-                            level?: "read" | "read-write";
-                        }[];
-                        everyAgent?: {
-                            operationRevisionIds: string[];
-                            /** @enum {string} */
-                            level?: "read" | "read-write";
-                        };
-                    };
-                };
-            };
-            /** @description The preview was consumed, expired, or superseded */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
     "connectors.createExecutions": {
         parameters: {
             query?: never;
@@ -42214,7 +42208,7 @@ export interface operations {
             };
         };
     };
-    "rooms.list": {
+    "rooms.list_rooms": {
         parameters: {
             query?: {
                 kind?: components["schemas"]["RoomKind"];
@@ -42226,7 +42220,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Rooms, newest activity first */
+            /** @description List rooms visible to the caller result */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -42235,7 +42229,16 @@ export interface operations {
                     "application/json": components["schemas"]["RoomListResponse"];
                 };
             };
-            /** @description Validation error */
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description Validation error. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -42244,8 +42247,71 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -42315,49 +42381,19 @@ export interface operations {
             };
         };
     };
-    "rooms.listThreads": {
-        parameters: {
-            query?: {
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Threads, newest activity first */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ThreadListResponse"];
-                };
-            };
-            /** @description Validation error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "rooms.get": {
+    "rooms.read_room": {
         parameters: {
             query?: never;
             header?: never;
             path: {
+                /** @description The room, by its id. */
                 id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The room and its members */
+            /** @description Get one room with its roster result */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -42366,8 +42402,95 @@ export interface operations {
                     "application/json": components["schemas"]["RoomWithRoster"];
                 };
             };
-            /** @description No such room, or the caller may not see it (an agent sees only its own rooms) */
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `room_not_found`: no such room, or the caller may not see it (an agent sees only its own rooms).
+             *
+             *     Says:
+             *
+             *     - `room_not_found` (`ROOM_NOT_FOUND`): “No such room.”
+             */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -42430,7 +42553,7 @@ export interface operations {
             };
         };
     };
-    "rooms.getSessions": {
+    "rooms.view_history": {
         parameters: {
             query?: never;
             header?: never;
@@ -42441,31 +42564,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The bindings, one per agent that has answered here */
+            /** @description The export, one JSON object per line */
             200: {
                 headers: {
+                    /** @description Always `attachment; filename="room-<slug-or-id>-<YYYY-MM-DD>.jsonl"`. Part of the contract, not a courtesy: `dorkos room export` reads the name out of it when no `--out` is given, so a client may rely on the filename being present and quoted. The date is the EXPORT's, so two exports of one room a month apart do not overwrite each other. */
+                    "Content-Disposition": string;
+                    /** @description Always `nosniff` — this is a file of other people's words. */
+                    "X-Content-Type-Options": string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RoomSessionsResponse"];
-                };
-            };
-            /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller presented an agent identity, which may not ask this (`person_only`) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/x-ndjson": components["schemas"]["RoomExportLine"];
                 };
             };
             /** @description No such room, or the caller may not see it (an agent sees only its own rooms) */
@@ -42479,7 +42588,7 @@ export interface operations {
             };
         };
     };
-    "rooms.listEntries": {
+    "rooms.list_entries": {
         parameters: {
             query?: {
                 /** @description Return entries with seq < this. */
@@ -42488,13 +42597,14 @@ export interface operations {
             };
             header?: never;
             path: {
+                /** @description The room, by its id. */
                 id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description A page of entries, and the thread roots it points at outside itself */
+            /** @description Read a page of room history result */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -42503,7 +42613,16 @@ export interface operations {
                     "application/json": components["schemas"]["RoomEntryListResponse"];
                 };
             };
-            /** @description Validation error */
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description Validation error. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -42512,8 +42631,71 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description No such room, or the caller may not see it (an agent sees only its own rooms) */
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `room_not_found`: no such room, or the caller may not see it. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -42576,41 +42758,6 @@ export interface operations {
             };
             /** @description The room is archived */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "rooms.view_history": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The export, one JSON object per line */
-            200: {
-                headers: {
-                    /** @description Always `attachment; filename="room-<slug-or-id>-<YYYY-MM-DD>.jsonl"`. Part of the contract, not a courtesy: `dorkos room export` reads the name out of it when no `--out` is given, so a client may rely on the filename being present and quoted. The date is the EXPORT's, so two exports of one room a month apart do not overwrite each other. */
-                    "Content-Disposition": string;
-                    /** @description Always `nosniff` — this is a file of other people's words. */
-                    "X-Content-Type-Options": string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/x-ndjson": components["schemas"]["RoomExportLine"];
-                };
-            };
-            /** @description No such room, or the caller may not see it (an agent sees only its own rooms) */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -43306,10 +43453,10 @@ export interface operations {
             };
         };
     };
-    "rooms.getFiles": {
+    "rooms.getFilesRaw": {
         parameters: {
-            query?: {
-                path?: string;
+            query: {
+                path: string;
             };
             header?: never;
             path: {
@@ -43319,7 +43466,324 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The directory, with per-entry provenance */
+            /** @description The picture */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": string;
+                };
+            };
+            /** @description The path could have meant somewhere else (`room_file_path_invalid`), or names something that is not a picture this route serves (`room_file_not_readable`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such room, or the caller is not a member of it (`room_not_found`) — the same answer for both — or no such file in the commit (`room_file_not_found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The room has no files of its own, or room files are switched off on this install (`room_has_no_repo`); or this machine has no git (`room_repo_git_unavailable`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "rooms.read_file": {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                /** @description The room, by its id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read one file from a room's files result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        path: string;
+                        commit: string;
+                        size: number;
+                        lastCommit: {
+                            sha: string;
+                            author: string;
+                            at: string;
+                            subject: string;
+                        } | null;
+                        body: {
+                            /** @enum {string} */
+                            kind: "text";
+                            /** @enum {string} */
+                            encoding: "utf-8";
+                            text: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "binary";
+                        } | {
+                            /** @enum {string} */
+                            kind: "too-large";
+                            maxBytes: number;
+                        };
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description The path could have meant somewhere else (`room_file_path_invalid`), or names a folder, a link or another repository (`room_file_not_readable`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such room, or the caller is not a member of it (`room_not_found`), the same answer for both; or no such path in the commit (`room_file_not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The room has no files of its own, or room files are switched off on this install (`room_has_no_repo`); or this machine has no git (`room_repo_git_unavailable`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "rooms.updateFilesContent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    path: string;
+                    baseCommit: string | null;
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The file is on the room’s `main` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        path: string;
+                        commit: string;
+                        size: number;
+                        committed: boolean;
+                        lastCommit: {
+                            sha: string;
+                            author: string;
+                            at: string;
+                            subject: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description The path could have meant somewhere else, names something that is not a file, or the contents would not be text */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller is an agent; only people save a room’s files (`person_only`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such room, or the caller is not a member of it (`room_not_found`) — the same answer for both */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The file changed while it was being edited — `file_changed`, and ONLY that code carries `conflict` — or the save was refused for one of the room-state reasons above (`main_checkout_dirty`, `file_too_large`, `repo_cap_exceeded`, `room_archived`, `room_has_no_repo`, `room_repos_disabled`, `room_repo_git_unavailable`), which answer with the code and the sentence alone. Switch on `code`, never on the presence of a field */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": (components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "file_changed";
+                        conflict: {
+                            path: string;
+                            commit: string;
+                            lastCommit: {
+                                sha: string;
+                                author: string;
+                                at: string;
+                                subject: string;
+                            } | null;
+                        };
+                    }) | components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request body is over the server’s 1 MB limit (`request_too_large`). That limit is below the room’s own file cap, so a very large save meets this one first */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Another write held the room’s queue and the wait ran out (`merge_in_flight`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "rooms.list_files": {
+        parameters: {
+            query?: {
+                path?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The room, by its id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List one folder of a room's own files result */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -43344,7 +43808,16 @@ export interface operations {
                     };
                 };
             };
-            /** @description The path could have meant somewhere else (`room_file_path_invalid`), or names something that is not a directory (`room_file_not_readable`) */
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description The path could have meant somewhere else (`room_file_path_invalid`), or names something that is not a folder (`room_file_not_readable`). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -43353,7 +43826,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -43362,7 +43835,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description No such room, or the caller is not a member of it (`room_not_found`) — the same answer for both — or no such directory in the commit (`room_file_not_found`) */
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such room, or the caller is not a member of it (`room_not_found`), the same answer for both; or no such path in the commit (`room_file_not_found`). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -43371,8 +43853,44 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The room has no files of its own, or room files are switched off on this install (`room_has_no_repo`); or this machine has no git (`room_repo_git_unavailable`) */
+            /** @description The room has no files of its own, or room files are switched off on this install (`room_has_no_repo`); or this machine has no git (`room_repo_git_unavailable`). */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -43697,267 +44215,6 @@ export interface operations {
             };
         };
     };
-    "rooms.getFilesRaw": {
-        parameters: {
-            query: {
-                path: string;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The picture */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "image/*": string;
-                };
-            };
-            /** @description The path could have meant somewhere else (`room_file_path_invalid`), or names something that is not a picture this route serves (`room_file_not_readable`) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description No such room, or the caller is not a member of it (`room_not_found`) — the same answer for both — or no such file in the commit (`room_file_not_found`) */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The room has no files of its own, or room files are switched off on this install (`room_has_no_repo`); or this machine has no git (`room_repo_git_unavailable`) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "rooms.getFilesContent": {
-        parameters: {
-            query: {
-                path: string;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The file, or why its bytes are not here */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        path: string;
-                        commit: string;
-                        size: number;
-                        lastCommit: {
-                            sha: string;
-                            author: string;
-                            at: string;
-                            subject: string;
-                        } | null;
-                        body: {
-                            /** @enum {string} */
-                            kind: "text";
-                            /** @enum {string} */
-                            encoding: "utf-8";
-                            text: string;
-                        } | {
-                            /** @enum {string} */
-                            kind: "binary";
-                        } | {
-                            /** @enum {string} */
-                            kind: "too-large";
-                            maxBytes: number;
-                        };
-                    };
-                };
-            };
-            /** @description The path could have meant somewhere else (`room_file_path_invalid`), or names a folder, a link or another repository (`room_file_not_readable`) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description No such room, or the caller is not a member of it (`room_not_found`) — the same answer for both — or no such file in the commit (`room_file_not_found`) */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The room has no files of its own, or room files are switched off on this install (`room_has_no_repo`); or this machine has no git (`room_repo_git_unavailable`) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "rooms.updateFilesContent": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    path: string;
-                    baseCommit: string | null;
-                    text: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The file is on the room’s `main` */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        path: string;
-                        commit: string;
-                        size: number;
-                        committed: boolean;
-                        lastCommit: {
-                            sha: string;
-                            author: string;
-                            at: string;
-                            subject: string;
-                        } | null;
-                    };
-                };
-            };
-            /** @description The path could have meant somewhere else, names something that is not a file, or the contents would not be text */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller is an agent; only people save a room’s files (`person_only`) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description No such room, or the caller is not a member of it (`room_not_found`) — the same answer for both */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The file changed while it was being edited — `file_changed`, and ONLY that code carries `conflict` — or the save was refused for one of the room-state reasons above (`main_checkout_dirty`, `file_too_large`, `repo_cap_exceeded`, `room_archived`, `room_has_no_repo`, `room_repos_disabled`, `room_repo_git_unavailable`), which answer with the code and the sentence alone. Switch on `code`, never on the presence of a field */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": (components["schemas"]["Problem"] & {
-                        /** @enum {string} */
-                        code?: "file_changed";
-                        conflict: {
-                            path: string;
-                            commit: string;
-                            lastCommit: {
-                                sha: string;
-                                author: string;
-                                at: string;
-                                subject: string;
-                            } | null;
-                        };
-                    }) | components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request body is over the server’s 1 MB limit (`request_too_large`). That limit is below the room’s own file cap, so a very large save meets this one first */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Another write held the room’s queue and the wait ran out (`merge_in_flight`) */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "rooms.createFilesFromAttachment": {
         parameters: {
             query?: never;
@@ -44159,24 +44416,34 @@ export interface operations {
             };
         };
     };
-    "rooms.listCanvas": {
+    "rooms.getCanvasMedia": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 id: string;
+                file: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The room's canvas, pinned first then most recently active */
+            /** @description The file */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CanvasDocumentListResponse"];
+                    "*/*": string;
+                };
+            };
+            /** @description The requested byte range */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
             /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
@@ -44188,8 +44455,130 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description No such room, or the caller may not see it (an agent sees only its own rooms) */
+            /** @description No such room, the caller may not see it, or no such file on its canvas */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The requested range is outside the file */
+            416: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "rooms.list_canvas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The room, by its id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read everything on a room's shared canvas result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanvasDocumentListResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `room_not_found`: no such room, or the caller may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44261,78 +44650,21 @@ export interface operations {
             };
         };
     };
-    "rooms.getCanvasMedia": {
+    "rooms.read_canvas_document": {
         parameters: {
             query?: never;
             header?: never;
             path: {
+                /** @description The room, by its id. */
                 id: string;
-                file: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The file */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": string;
-                };
-            };
-            /** @description The requested byte range */
-            206: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": string;
-                };
-            };
-            /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description No such room, the caller may not see it, or no such file on its canvas */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The requested range is outside the file */
-            416: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "rooms.getCanvas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
+                /** @description The document on that room’s canvas, by its id. */
                 documentId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The document */
+            /** @description Read one document on a room’s canvas result */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -44341,7 +44673,25 @@ export interface operations {
                     "application/json": components["schemas"]["CanvasDocument"];
                 };
             };
-            /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -44350,8 +44700,68 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description No such room, the caller may not see it, or no such document on its canvas */
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `not_found`: no such document on the room’s canvas, or one from another room.
+             *
+             *     Says:
+             *
+             *     - `not_found` (`DOCUMENT_NOT_FOUND`): “No such document on this room’s canvas.”
+             */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -50629,26 +51039,28 @@ export interface operations {
             };
         };
     };
-    "mcpServers.update": {
+    "mcp.set_global_server_access": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The server’s name. */
+                /** @description The server. */
                 name: string;
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
                 "application/json": {
+                    /** @description Whether every agent may run it. */
                     enabled?: boolean;
+                    /** @description The agents it skips, in full. */
                     excludedAgents?: string[];
                 };
             };
         };
         responses: {
-            /** @description The server as it is now */
+            /** @description Turn an MCP server every agent gets on or off result */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -50681,7 +51093,16 @@ export interface operations {
                     };
                 };
             };
-            /** @description Nothing to change, or anything besides the two switches (`invalid_request`) */
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -50690,17 +51111,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Login is on and the request carries no sign-in or key (the login gate’s body); or the app at this computer has no sign-in yet and must confirm it’s you first (`person_session_required`, a problem document) */
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AuthRequired"];
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not the owner using the app at this computer or over an encrypted link (`operator_only`); a change that waits for confirming from a caller with no browser sign-in (`person_only`); or from another device on your network over plain `http` (`not_from_network`) */
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -50709,8 +51129,26 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description No server by that name (`not_found`) */
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -50729,7 +51167,25 @@ export interface operations {
                     "application/json": components["schemas"]["StepUpRequired"];
                 };
             };
-            /** @description The saved servers could not be read, so nothing changed (`temporarily_unavailable`) */
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -58255,6 +58711,170 @@ export interface operations {
             };
         };
     };
+    "connectors.apply_reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    previewId: string;
+                    grants: {
+                        agentId: string;
+                        operationRevisionIds: string[];
+                        /** @enum {string} */
+                        level?: "read" | "read-write";
+                    }[];
+                    everyAgent?: {
+                        operationRevisionIds: string[];
+                        /** @enum {string} */
+                        level?: "read" | "read-write";
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Apply a reviewed change to an app’s access result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        connectionId: string;
+                        /** @enum {string} */
+                        reconciliationStatus: "ready" | "migration_needs_reconcile";
+                        authoritySync: {
+                            /** @enum {string} */
+                            status: "ready";
+                        } | {
+                            /** @enum {string} */
+                            status: "pending";
+                        } | {
+                            /** @enum {string} */
+                            status: "failed";
+                            reason: string;
+                        };
+                        grants: {
+                            agentId: string;
+                            operationRevisionIds: string[];
+                            /** @enum {string} */
+                            level?: "read" | "read-write";
+                        }[];
+                        everyAgent?: {
+                            operationRevisionIds: string[];
+                            /** @enum {string} */
+                            level?: "read" | "read-write";
+                        };
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "connectors.list_every_agent_grants": {
         parameters: {
             query?: {
@@ -65034,6 +65654,231 @@ export interface operations {
             };
         };
     };
+    "rooms.list_threads": {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List threads the caller takes part in, across every room result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreadListResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description Validation error. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "rooms.list_agent_chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The room, by its id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where each of a room's agents does its work result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomSessionsResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: the caller presented an agent identity. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `room_not_found`: no such room, or the caller may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "chat.view_received_message": {
         parameters: {
             query?: never;
@@ -70469,6 +71314,238 @@ export interface operations {
                         migrated: boolean;
                         reason?: string;
                     };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "agent.get_send_policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The mesh id of the agent. */
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read who may message an agent directly result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSendPolicyView"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "agent.set_send_policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The mesh id of the agent. */
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    policy: components["schemas"]["AgentSendPolicy"];
+                };
+            };
+        };
+        responses: {
+            /** @description Set who may message an agent directly result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSendPolicyView"];
                 };
             };
             /** @description A person must allow the call first; nothing ran */

@@ -80,6 +80,7 @@ const background = (): BackgroundCalls =>
 
 const reads = (): RunReads => ({
   runOfBinding: () => undefined,
+  agentPaused: () => false,
   liveRunOf: () => (run.status === 'running' ? run : undefined),
   background: background(),
   wire: { runById: () => run, placementHostOf: () => HOST, isOwnedBy },

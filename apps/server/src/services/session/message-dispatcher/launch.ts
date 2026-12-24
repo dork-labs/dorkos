@@ -44,7 +44,7 @@ import {
   runtimeMessageIdFor,
 } from './pause-hold.js';
 import { logger } from '../../../lib/logger.js';
-import type { PausedAgentRef } from '../../mesh/pause/agent-pause.js';
+import type { PausedAgentRef } from '@dorkos/shared/verify-chat-agent';
 import type { DispatchPlan, InFlightTurn } from './types.js';
 import { joinWaitingChatRows } from './join-chat-rows.js';
 import { withRunTurn } from './turn-deps.js';
@@ -274,6 +274,7 @@ export function launchDispatch(
       sessionId: plan.sessionId,
       ...checkRunSend(plan, !getMessageQueueStore()?.get(messageId)),
       ...(turn.turnStarter !== undefined ? { turnStarter: turn.turnStarter } : {}),
+      ...(turn.wordsFrom !== undefined ? { wordsFrom: turn.wordsFrom } : {}),
       clientId,
       // The ROW's words, not the ones the plan was built with: a message that
       // waited may have been reworded while it waited, and running what the

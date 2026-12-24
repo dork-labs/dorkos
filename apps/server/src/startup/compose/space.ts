@@ -12,9 +12,13 @@
  *
  * @module startup/compose/space
  */
-import type { Db } from '@dorkos/db';
+import { agentPauses, agents, eq, type Db } from '@dorkos/db';
+import { agentPause } from '../../services/mesh/pause/agent-pause.js';
+import { setTurnHeldSink, type PauseEntry } from '../../services/session/turn-port/index.js';
 import { initClaudeAccountApplier } from '../../services/core/operator/config-patch.js';
+import type { MeshCore } from '@dorkos/mesh';
 import { wireComputerAsks } from '../computer-asks.js';
+import { watchPlacedAgentChanges } from '../space-computers.js';
 import { wireAgentFacts, wireAgentHomes } from '../agent-facts.js';
 import { setRoomWorktreeManager } from '../../services/rooms/index.js';
 import type { RoomWorktreeManager } from '../../services/rooms/repo/index.js';
@@ -145,4 +149,59 @@ export function computerRulesInputs(refs: ServerRefs): ComputerRulesInputs {
       refs.meshCore?.listWithPaths().find((a) => a.projectPath === agentPath)?.id,
     capabilityRegistry: () => refs.capabilityRegistry,
   };
+}
+
+/**
+ * Every pause in force, read from the space's `agent_pauses` and its agents,
+ * for the computer's pause set at boot (spec `computer-side-starts-alone` §5.6,
+ * Security condition 2: fail closed, before any runtime or dispatcher starts).
+ * A pause whose agent is gone has no home to match a turn against and is left out.
+ *
+ * @param db - The consolidated database.
+ */
+export function pauseEntries(db: Db): PauseEntry[] {
+  return db
+    .select({
+      agentId: agentPauses.agentId,
+      pausedAt: agentPauses.pausedAt,
+      name: agents.name,
+      displayName: agents.displayName,
+      home: agents.projectPath,
+    })
+    .from(agentPauses)
+    .innerJoin(agents, eq(agents.id, agentPauses.agentId))
+    .all()
+    .map((row) => ({
+      agentId: row.agentId,
+      name: row.displayName || row.name,
+      pausedAt: row.pausedAt,
+      home: row.home,
+    }));
+}
+
+/**
+ * Take the computer's `turn_held` records on the space side: the pause service
+ * stamps each from its own run record and writes the audit row (Security Must 2).
+ */
+export function wireTurnHeld(): void {
+  setTurnHeldSink((held) => agentPause()?.recordHeldFromComputer(held));
+}
+
+/**
+ * Follow agent changes on the space side: a placed agent's new facts reach its
+ * computer (W11), and a paused agent that moved folder is held at its new home
+ * too. The computer matches a pause by home, so after any agent change the
+ * space hands it its pauses again, read fresh from its own records (C17).
+ *
+ * @param mesh - Mesh, when it is running.
+ * @param refillPauses - Hands the computer the space's pauses in force.
+ */
+export function watchAgentChanges(
+  mesh: Pick<MeshCore, 'onAgentsChanged'> | undefined,
+  refillPauses: () => void
+): void {
+  watchPlacedAgentChanges(mesh);
+  mesh?.onAgentsChanged((change) => {
+    if (change.kind !== 'removed') refillPauses();
+  });
 }

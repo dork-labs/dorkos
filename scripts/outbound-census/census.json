@@ -780,7 +780,7 @@
     "offSwitch": "Do not set up an agent computer"
   },
   {
-    "file": "apps/server/src/startup/steps/capabilities.ts",
+    "file": "apps/server/src/startup/steps/test-runtime/connector-probes.ts",
     "destination": "This server's own connector tool listener",
     "class": "feature",
     "reason": "Lists connector tools from the listener this server runs.",

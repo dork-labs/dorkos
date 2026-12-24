@@ -78,6 +78,8 @@ it('asks for Stop when the runtime got the first send before withdrawal', async 
   release();
   await vi.waitFor(() => expect(h.answered).toEqual(['Say hello.']));
   expect(h.inner.sendMessage).toHaveBeenCalledTimes(1);
+  // A mini app's words reach the runtime marked as not the owner's (`wordsFromOrigin`).
+  expect(h.inner.sendMessage.mock.calls[0]![2]).toMatchObject({ wordsFrom: 'outside' });
   await record.port.stop(id, 'person-one');
   expect(await source.reconcileRetirement(id, computer)).toMatchObject({
     outcome: 'consumed',

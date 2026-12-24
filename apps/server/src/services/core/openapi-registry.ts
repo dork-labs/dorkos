@@ -101,18 +101,11 @@ import {
   AddRoomMemberRequestSchema,
   AuthorRefSchema,
   CreateRoomRequestSchema,
-  ListRoomEntriesQuerySchema,
-  ListRoomsQuerySchema,
   MergeRoomRepoRequestSchema,
   PostThreadReplyRequestSchema,
   PostToRoomRequestSchema,
   RoomAttachmentUploadResponseSchema,
-  RoomSessionsResponseSchema,
   PostToRoomResponseSchema,
-  RoomEntryListResponseSchema,
-  ListThreadsQuerySchema,
-  RoomListResponseSchema,
-  ThreadListResponseSchema,
   RoomRosterEntrySchema,
   CanvasDocumentSchema,
   CanvasDocumentListResponseSchema,
@@ -144,11 +137,8 @@ import {
   RoomFileDeleteRequestSchema,
   RoomFileFromAttachmentRequestSchema,
   RoomFileMoveRequestSchema,
-  RoomFileContentResponseSchema,
-  RoomFileListResponseSchema,
   RoomFileSaveRequestSchema,
   RoomFileSaveResponseSchema,
-  RoomFilesQuerySchema,
 } from '@dorkos/shared/room-files';
 import { RoomMainRepairRequestSchema, RoomMainRepairResultSchema } from '@dorkos/shared/room-repo';
 import { ProfileAvatarResponseSchema } from '@dorkos/shared/team-schemas';
@@ -177,8 +167,6 @@ import {
   ConnectorManagementReviewDecisionSchema,
   ConnectorManagementReviewItemSchema,
   ConnectorProgramReviewStatusSchema,
-  ConnectorReconciliationApplyRequestSchema,
-  ConnectorReconciliationApplyResponseSchema,
   ConnectorUsagePageSchema,
 } from '@dorkos/shared/connector-schemas';
 import {
@@ -2722,26 +2710,6 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/connectors/reconciliation/revisions',
-  operationId: 'connectors.apply_reconciliation',
-  tags: ['Connectors'],
-  summary: 'Apply an exact grant replacement from one preview',
-  request: {
-    body: {
-      content: { 'application/json': { schema: ConnectorReconciliationApplyRequestSchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'Exact persisted grants and hosted authority synchronization state',
-      content: { 'application/json': { schema: ConnectorReconciliationApplyResponseSchema } },
-    },
-    409: problemResponse('The preview was consumed, expired, or superseded'),
-  },
-});
-
 for (const surface of ['executions', 'cli/executions'] as const) {
   registry.registerPath({
     method: 'post',
@@ -3308,41 +3276,6 @@ export const LocalRoomRepoSchema = z
   .openapi('RoomRepo');
 
 registry.registerPath({
-  method: 'get',
-  path: '/api/rooms',
-  tags: ['Rooms'],
-  summary: 'List rooms visible to the caller',
-  description:
-    'A human sees every room; an agent presenting a valid `X-DorkOS-Agent` sees only rooms it belongs to, and one presenting a token this machine cannot verify is refused with 401 rather than shown the operator’s list. `unreadCount` is null for a room the caller is not a member of, and `participants` is null for anything that is not a direct message.',
-  request: { query: ListRoomsQuerySchema },
-  responses: {
-    200: {
-      description: 'Rooms, newest activity first',
-      content: { 'application/json': { schema: RoomListResponseSchema } },
-    },
-    400: roomValidationError,
-    401: roomAgentUnverified,
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/rooms/threads',
-  tags: ['Rooms'],
-  summary: 'List threads the caller takes part in, across every room',
-  description:
-    "Every thread the caller started or replied in, newest activity first, with the room it lives in, an excerpt of its opening message, its reply count and how many of those replies are above the caller's read cursor. Participation selects a thread and the room's roster permits it: the caller wrote the root or one of the replies, AND is on that room's roster today — so a room they have been removed from contributes no threads at all. There is no follow list and nothing here is stored; the list is derived from the room log on every read. `unreadCount` shares the room's single `(member, room)` cursor, so opening a room clears its threads' counts along with its own.",
-  request: { query: ListThreadsQuerySchema },
-  responses: {
-    200: {
-      description: 'Threads, newest activity first',
-      content: { 'application/json': { schema: ThreadListResponseSchema } },
-    },
-    400: roomValidationError,
-  },
-});
-
-registry.registerPath({
   method: 'post',
   path: '/api/rooms',
   tags: ['Rooms'],
@@ -3367,42 +3300,6 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'get',
-  path: '/api/rooms/{id}',
-  tags: ['Rooms'],
-  summary: 'Get one room with its roster',
-  request: { params: RoomIdParams },
-  responses: {
-    200: {
-      description: 'The room and its members',
-      content: { 'application/json': { schema: RoomWithRosterSchema } },
-    },
-    404: roomNotFound,
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/rooms/{id}/sessions',
-  tags: ['Rooms'],
-  summary: "Where each of a room's agents does its work",
-  description:
-    'One `authorId → sessionId` pair per agent that has answered in this room, and nothing else — no session content, no working directory, no status. The narrowness is the point: this exists so a DorkOS client can turn "Meeting Notes is working on it" into a link you can follow, and a route that answered more would be a second way to read a session, reached through a room. A room the caller cannot see answers 404, exactly as reading the room does. **Only a person may ask** — an agent enumerating its room-mates\' sessions is arbitration this domain has declined, so a caller whose `X-DorkOS-Agent` token resolves to a live agent is refused 403 `person_only`, and one whose token does not resolve is refused 401 before the room is looked up at all. A revoked agent is still an agent.',
-  request: { params: RoomIdParams },
-  responses: {
-    200: {
-      description: 'The bindings, one per agent that has answered here',
-      content: { 'application/json': { schema: RoomSessionsResponseSchema } },
-    },
-    401: roomAgentUnverified,
-    403: problemResponse(
-      'The caller presented an agent identity, which may not ask this (`person_only`)'
-    ),
-    404: roomNotFound,
-  },
-});
-
-registry.registerPath({
   method: 'patch',
   path: '/api/rooms/{id}',
   tags: ['Rooms'],
@@ -3421,24 +3318,6 @@ registry.registerPath({
     400: roomValidationError,
     404: roomNotFound,
     409: problemResponse('Un-archiving would collide with a live channel holding the slug'),
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/rooms/{id}/entries',
-  tags: ['Rooms'],
-  summary: 'Read a page of room history',
-  description:
-    'Oldest-first within the page. Page backwards with `before=<seq>`. The room log is never trimmed, so any page remains readable. **The page is self-describing about threads**: a thread is a relation between entries rather than a room of its own, so a reply is only legible as a reply while the entry heading its thread is loaded beside it — and a thread outlives the 50-entry window it started in. `threadRoots` carries the roots this page replies to that the page itself does not hold, so nobody has to ask twice. They are context, never part of the page: each sits below the oldest entry in `entries`, which is where a `before=` cursor is read from.',
-  request: { params: RoomIdParams, query: ListRoomEntriesQuerySchema },
-  responses: {
-    200: {
-      description: 'A page of entries, and the thread roots it points at outside itself',
-      content: { 'application/json': { schema: RoomEntryListResponseSchema } },
-    },
-    400: roomValidationError,
-    404: roomNotFound,
   },
 });
 
@@ -3745,32 +3624,6 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
-  path: '/api/rooms/{id}/files',
-  tags: ['Rooms'],
-  summary: "List one directory of a room's own files",
-  description:
-    "Serves the room's git repo, **as of the commit `main` points at** — never the checkout on disk, so a half-written edit or a merge in flight is not something a reader can see, and `.git` is not a path anybody can name because it is not in the tree. `commit` says exactly which snapshot this listing is. `path` is a directory relative to the repo root and defaults to it; `..`, an absolute path, a backslash, a control character, a doubled slash and leading or trailing whitespace are all refused (400) before git is asked anything — the whitespace rule is a refusal rather than a repair, because a filename may legitimately end in a space and trimming the request would answer with a different file. **The server never rewrites a path**, so every `path` in a listing can be handed straight to the content route. Entries come back directories first, then files, each group in code-unit order — byte order rather than the machine's locale, so one room lists identically everywhere. **Membership gates it exactly as reading the room's history does** — a caller who is not on the roster gets the same 404 an unknown room gets, so a room id is never a capability, and an agent that IS a member may read, because a room's files are what its members are working on together. A member of a room that has no files of its own gets 409 `room_has_no_repo`, and that question is asked strictly AFTER membership so that nobody can learn which rooms are project rooms by probing ids. Each entry carries the last commit that touched it — author, time and subject — from one bounded walk of the room's history, so a directory of five hundred files costs the same handful of git commands as a directory of five; an entry nobody touched inside that window answers `lastCommit: null`, which means \"not known here\" rather than \"never changed\". A symlink is listed as a `symlink` and is never followed. Everything here — filenames, commit subjects, author names — is written by the room's members: render it as untrusted text.",
-  request: { params: RoomIdParams, query: RoomFilesQuerySchema },
-  responses: {
-    200: {
-      description: 'The directory, with per-entry provenance',
-      content: { 'application/json': { schema: RoomFileListResponseSchema } },
-    },
-    400: problemResponse(
-      'The path could have meant somewhere else (`room_file_path_invalid`), or names something that is not a directory (`room_file_not_readable`)'
-    ),
-    401: roomAgentUnverified,
-    404: problemResponse(
-      'No such room, or the caller is not a member of it (`room_not_found`) — the same answer for both — or no such directory in the commit (`room_file_not_found`)'
-    ),
-    409: problemResponse(
-      'The room has no files of its own, or room files are switched off on this install (`room_has_no_repo`); or this machine has no git (`room_repo_git_unavailable`)'
-    ),
-  },
-});
-
-registry.registerPath({
-  method: 'get',
   path: '/api/rooms/{id}/files/raw',
   tags: ['Rooms'],
   summary: "One picture from a room's own files",
@@ -3980,32 +3833,6 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/rooms/{id}/files/content',
-  tags: ['Rooms'],
-  summary: "Read one file from a room's files",
-  description:
-    "Gated identically to `GET /api/rooms/{id}/files`, and read from the same commit. The file is named by the `path` QUERY parameter rather than by a path segment, because a repo path holds slashes and a segment would mean encoding them on the way out and decoding them on the way in. **Three honest answers, not one plus two errors**: `text` carries the contents exactly as committed; `binary` is a file with a `NUL` byte in it — git's own test — whose bytes are never decoded into a string; `too-large` is a file over `rooms.repo.maxFileBytes`, checked against the size git already knows so an enormous file costs nothing to refuse. `size` is always the real size, whichever answer came back. A directory, a symlink and a submodule are each refused 400 `room_file_not_readable` — **a link is listed but never followed**, so a symlink in the tree naming a path outside the room cannot be read through this. The contents are member-written: render them as untrusted text, never as a document with an origin.",
-  request: { params: RoomIdParams, query: RoomFileContentQuerySchema },
-  responses: {
-    200: {
-      description: 'The file, or why its bytes are not here',
-      content: { 'application/json': { schema: RoomFileContentResponseSchema } },
-    },
-    400: problemResponse(
-      'The path could have meant somewhere else (`room_file_path_invalid`), or names a folder, a link or another repository (`room_file_not_readable`)'
-    ),
-    401: roomAgentUnverified,
-    404: problemResponse(
-      'No such room, or the caller is not a member of it (`room_not_found`) — the same answer for both — or no such file in the commit (`room_file_not_found`)'
-    ),
-    409: problemResponse(
-      'The room has no files of its own, or room files are switched off on this install (`room_has_no_repo`); or this machine has no git (`room_repo_git_unavailable`)'
-    ),
-  },
-});
-
 /** `:id` plus the `:documentId` a canvas route addresses. */
 const RoomCanvasParams = RoomIdParams.extend({ documentId: z.string().min(1) });
 
@@ -4013,24 +3840,6 @@ const RoomCanvasParams = RoomIdParams.extend({ documentId: z.string().min(1) });
 const canvasDocumentNotFound = problemResponse(
   'No such room, the caller may not see it, or no such document on its canvas'
 );
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/rooms/{id}/canvas',
-  tags: ['Rooms'],
-  summary: "Read everything on a room's shared canvas",
-  description:
-    "The room's own table: the documents its members — people and agents alike — have put in front of each other. Pinned first, then most recently active. Content travels with each document, because a viewer that holds the row has to be able to draw it; what does NOT travel is a file's contents, which each viewer reads through the file route it already uses. **The stream is how an app stays current, not this route**: a cold `GET /api/rooms/{id}/events` carries the whole table in its snapshot and every later change arrives as a `canvas` frame. This exists for agents, for tests, and for a cold read without a stream. It still answers for an ARCHIVED room — reads always do; it is writes that stop.",
-  request: { params: RoomIdParams },
-  responses: {
-    200: {
-      description: "The room's canvas, pinned first then most recently active",
-      content: { 'application/json': { schema: CanvasDocumentListResponseSchema } },
-    },
-    401: roomAgentUnverified,
-    404: roomNotFound,
-  },
-});
 
 registry.registerPath({
   method: 'get',
@@ -4056,24 +3865,6 @@ registry.registerPath({
     401: roomAgentUnverified,
     404: problemResponse('No such room, the caller may not see it, or no such file on its canvas'),
     416: problemResponse('The requested range is outside the file'),
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/rooms/{id}/canvas/{documentId}',
-  tags: ['Rooms'],
-  summary: 'Read one document on a room’s canvas',
-  description:
-    'One row, content included. A document id from ANOTHER room answers exactly as one that never existed, so an id is never a way to read across rooms.',
-  request: { params: RoomCanvasParams },
-  responses: {
-    200: {
-      description: 'The document',
-      content: { 'application/json': { schema: CanvasDocumentSchema } },
-    },
-    401: roomAgentUnverified,
-    404: canvasDocumentNotFound,
   },
 });
 
@@ -4220,21 +4011,6 @@ const canvasDiffNotFound = problemResponse(
   'No such room, or the caller is not a member of it (`room_not_found`) — the same answer for both — no such document on this room’s canvas (`not_found`), or the file is not in that working copy any more (`room_file_not_found`)'
 );
 
-/**
- * 400 on the read: the document is not a review, or its stored tree or path is
- * not one this room keeps.
- *
- * A 400 rather than a 409 because `CANVAS_ACTION_NOT_AVAILABLE_IN_A_ROOM` is
- * what the room's error table maps it to — the request named something this
- * surface has no answer for, rather than meeting a room state that will change.
- */
-const canvasDiffNotReviewable = problemResponse(
-  'The document is not a review of somebody’s working copy, or its tree or path is not one this room keeps (`invalid_request`)'
-);
-
-/** 409 on the read: the one room-state refusal it can meet. */
-const canvasDiffNoRoomFiles = problemResponse('This room has no files of its own (`conflict`)');
-
 registry.registerPath({
   method: 'put',
   path: '/api/rooms/{id}/follow',
@@ -4296,6 +4072,21 @@ registry.registerPath({
     404: roomNotFound,
   },
 });
+
+/**
+ * 400 on the read: the document is not a review, or its stored tree or path is
+ * not one this room keeps.
+ *
+ * A 400 rather than a 409 because `CANVAS_ACTION_NOT_AVAILABLE_IN_A_ROOM` is
+ * what the room's error table maps it to — the request named something this
+ * surface has no answer for, rather than meeting a room state that will change.
+ */
+const canvasDiffNotReviewable = problemResponse(
+  'The document is not a review of somebody’s working copy, or its tree or path is not one this room keeps (`invalid_request`)'
+);
+
+/** 409 on the read: the one room-state refusal it can meet. */
+const canvasDiffNoRoomFiles = problemResponse('This room has no files of its own (`conflict`)');
 
 registry.registerPath({
   method: 'get',

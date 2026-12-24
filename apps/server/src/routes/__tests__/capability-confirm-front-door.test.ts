@@ -50,7 +50,12 @@ const secrets: CredentialStore = {
 const store = new GlobalMcpStore(home, secrets);
 const owner = frontDoorStepUpHarness(() => [
   capabilityGroup(globalMcpPersonDomain, {
-    globalMcpPersonDeps: { store, ledger: new GlobalMcpToolLedger(home), agents: () => [] },
+    globalMcpPersonDeps: {
+      store,
+      ledger: new GlobalMcpToolLedger(home),
+      agents: () => [],
+      ownerExists: () => true,
+    },
   }),
 ]);
 afterAll(() => {

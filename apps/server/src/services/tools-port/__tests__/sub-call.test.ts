@@ -93,6 +93,7 @@ const port = () =>
     source: source(),
     runs: {
       runOfBinding: () => undefined,
+      agentPaused: () => false,
       liveRunOf: (chat) => {
         asked.push(chat);
         return store.liveRunOf(chat);
@@ -214,7 +215,11 @@ describe('a tool’s inner calls', () => {
     await port().call(ctx(id), caller(id), OUTER, {}, new AbortController().signal);
     const plain = createToolsPort({
       source: { ...source(), invoke: async (name) => (recordRow(name, 'ok'), ok) },
-      runs: { runOfBinding: () => undefined, liveRunOf: (chat) => store.liveRunOf(chat) },
+      runs: {
+        runOfBinding: () => undefined,
+        agentPaused: () => false,
+        liveRunOf: (chat) => store.liveRunOf(chat),
+      },
       tellLeftOut: () => {},
       callScope: runInToolCallScope,
     });
@@ -244,7 +249,11 @@ function pinnedPort(tries: string) {
         return ok;
       },
     },
-    runs: { runOfBinding: () => undefined, liveRunOf: (chat) => store.liveRunOf(chat) },
+    runs: {
+      runOfBinding: () => undefined,
+      agentPaused: () => false,
+      liveRunOf: (chat) => store.liveRunOf(chat),
+    },
     tellLeftOut: () => {},
     callScope: runInToolCallScope,
   });

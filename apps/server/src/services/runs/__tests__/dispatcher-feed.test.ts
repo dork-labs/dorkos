@@ -19,6 +19,8 @@ import type { StreamEvent } from '@dorkos/shared/types';
 
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { setAgentHomeRegistry } from '../../core/agent-identity/agent-home.js';
+import * as pauseFace from '../../session/turn-port/pause/__tests__/pause-face.fixture.js';
+import { fillPauseSet } from '../../session/turn-port/pause/pause-set.js';
 import {
   resetChatQueueResumeWarnings,
   resumeChatQueue,
@@ -254,6 +256,8 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
+pauseFace.useHoldPausesOnThisComputer();
+
 describe('a pause cut (F1, F2, F3)', () => {
   /** Set while the cut turn waits at its first model request. */
   let atModelRequest: (() => void) | undefined;
@@ -426,10 +430,7 @@ describe('a pause cut (F1, F2, F3)', () => {
     await pauses.pause(BETA.id, PERSON);
     // The launch's own check runs a beat before the pause is in force; the
     // pause backstop at the runtime seam still refuses the turn it opens.
-    const real = pauses.pausedAgentOfSession.bind(pauses);
-    vi.spyOn(pauses, 'pausedAgentOfSession')
-      .mockImplementationOnce(() => undefined)
-      .mockImplementation(real);
+    pauseFace.answerHomes((call) => call > 1);
     await send(chatClientId('chat-alpha'), 'from A: mid-launch');
     await settle();
 
@@ -452,14 +453,13 @@ describe('a pause cut (F1, F2, F3)', () => {
         yield { type: 'done', data: {} };
       },
     ]);
-    // No pause is in force; the check at `turn_start` alone reads one, as a
-    // pause landing then and lifted before the runtime's seam would.
-    let planChecks = 0;
-    vi.spyOn(pauses, 'pausedAgentOfSession').mockImplementation((_id, _cwd, opts) => {
-      const fromPlan = opts !== undefined && !('messageId' in opts);
-      if (fromPlan) planChecks += 1;
-      return fromPlan && planChecks === 2 ? { id: BETA.id, name: 'beta' } : undefined;
-    });
+    // Only the check at `turn_start` reads the pause, as one landing then and
+    // lifted before the runtime's seam would: every read before the runtime
+    // opened the turn (the launch's, the seam's) finds no agent.
+    fillPauseSet([
+      { agentId: BETA.id, name: 'beta', pausedAt: '2026-12-01T09:00Z', home: BETA.home },
+    ]);
+    pauseFace.answerHomes(() => inner.isTurnOpen(sessionId));
     await send(chatClientId('chat-alpha'), 'from A: lifted in time');
     await vi.waitFor(() => expect(inner.isTurnOpen(sessionId)).toBe(true));
     await vi.waitFor(() =>

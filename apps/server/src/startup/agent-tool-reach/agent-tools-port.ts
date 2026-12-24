@@ -34,7 +34,7 @@ import {
   type LoopbackCaller,
   type ServerToolsPort,
 } from '../../services/tools-port/index.js';
-import { backgroundCalls } from './background-call-reads.js';
+import { agentPausedOnSpace, backgroundCalls } from './background-call-reads.js';
 import type { LoopbackHoldOf } from './loopback-hold.js';
 import { registryToolShapes, registryToolSource } from './registry-tool-source.js';
 
@@ -70,6 +70,7 @@ function composeAgentToolsPort(
       // A write transaction per call (it retires dead runs before it reads), as the
       // loopback has always paid; an in-process call pays the same.
       liveRunOf: (chatId) => getRunRecord()?.store.liveRunOf(chatId),
+      agentPaused: agentPausedOnSpace,
       // Read at the call: boot wires them after the port's first composition may run (C11-3).
       get background() {
         return backgroundCalls();

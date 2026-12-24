@@ -81,7 +81,12 @@ export class FakeCliProcess {
    * so a steer test can assert the person's words arrived pristine and their
    * context rode its own tagged block (spec §2.3, task 4.1).
    */
-  readonly inbox: Array<{ uuid?: string; content: string }> = [];
+  readonly inbox: Array<{
+    uuid?: string;
+    content: string;
+    origin?: unknown;
+    isSynthetic?: boolean;
+  }> = [];
   /**
    * Every message STAGED onto this process — read off the stream with
    * `shouldQuery: false`, so the real CLI appends it to the transcript and runs
@@ -89,7 +94,12 @@ export class FakeCliProcess {
    * because it is exactly what a stage test asserts: the text landed, in order,
    * and — crucially — was never answered.
    */
-  readonly staged: Array<{ uuid?: string; content: string }> = [];
+  readonly staged: Array<{
+    uuid?: string;
+    content: string;
+    origin?: unknown;
+    isSynthetic?: boolean;
+  }> = [];
   /** Messages waiting for the consumer. */
   private readonly pending: SDKMessage[] = [];
   private wake: (() => void) | undefined;
@@ -275,17 +285,25 @@ export class FakeCliProcess {
       if (this.ended) return;
       const id = (message as { uuid?: string }).uuid;
       const content = (message as { message?: { content?: string } }).message?.content ?? '';
+      // The SDK `origin` and `isSynthetic`, kept only when DorkOS sent them, so a test sees a missing label.
+      const { origin, isSynthetic } = message as { origin?: unknown; isSynthetic?: boolean };
+      const seen = {
+        ...(id !== undefined ? { uuid: id } : {}),
+        content,
+        ...(origin ? { origin } : {}),
+        ...(isSynthetic === true ? { isSynthetic } : {}),
+      };
       // A staged message (`shouldQuery: false`) is appended to the transcript and
       // answered by NOTHING: no assistant turn, no `result`. The real CLI merges
       // it into the next querying message; this double records it and moves on,
       // deliberately NOT calling `answer`, so a stage that provoked a turn would
       // show up as an unexpected `result` in the test.
       if ((message as { shouldQuery?: boolean }).shouldQuery === false) {
-        this.staged.push({ ...(id !== undefined ? { uuid: id } : {}), content });
+        this.staged.push(seen);
         continue;
       }
       this.received.push(id ?? '<unnamed>');
-      this.inbox.push({ ...(id !== undefined ? { uuid: id } : {}), content });
+      this.inbox.push(seen);
       if (this.autoAnswer) this.answer(id);
     }
     // Stdin closed, so the CLI exits and its output stream ends. Faithful, and
@@ -374,6 +392,12 @@ export class FakeCliProcess {
 
 /** Every process a run of the fake CLI booted, oldest first. */
 export class FakeCli {
+  /** What a labelled mid-turn message (a steer or a stage of outside words) carries to the CLI. */
+  static readonly OUTSIDE_LABEL = {
+    origin: { kind: 'channel', server: 'dorkos' },
+    isSynthetic: true,
+  };
+
   readonly processes: FakeCliProcess[] = [];
   /**
    * When true, the NEXT process booted holds its `system/init` until

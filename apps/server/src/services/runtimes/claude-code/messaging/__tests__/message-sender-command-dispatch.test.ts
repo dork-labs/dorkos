@@ -100,6 +100,15 @@ async function dispatchAndCapturePrompt(
   opts: MessageSenderOpts,
   messageOpts?: MessageOpts
 ): Promise<string> {
+  return (await dispatchAndCaptureMessage(content, opts, messageOpts)).message.content;
+}
+
+/** The same run, returning the whole first SDK user message (its `origin` included). */
+async function dispatchAndCaptureMessage(
+  content: string,
+  opts: MessageSenderOpts,
+  messageOpts?: MessageOpts
+): Promise<{ message: { content: string }; origin?: unknown }> {
   let capturedPrompt: AsyncGenerator<{ message: { content: string } }> | undefined;
 
   vi.mocked(query).mockImplementation((args) => {
@@ -115,7 +124,7 @@ async function dispatchAndCapturePrompt(
   }
 
   const first = await capturedPrompt![Symbol.asyncIterator]().next();
-  return (first.value as { message: { content: string } }).message.content;
+  return first.value as { message: { content: string }; origin?: unknown };
 }
 
 describe('detectSlashCommandName', () => {
@@ -287,5 +296,43 @@ describe('executeSdkQuery — commands_changed (DOR-108)', () => {
     );
 
     expect(onCommandsChanged).not.toHaveBeenCalled();
+  });
+});
+
+// Security's ruling (2026-12-23): the first SDK message a turn sends is labelled with `origin`
+// when its words are not the owner's, decided inside `resolveLaunch` (`message-origin.ts`).
+describe('executeSdkQuery — the origin on a turn’s first message', () => {
+  const OUTSIDE = { kind: 'channel', server: 'dorkos' };
+  const room = { roomId: 'room-a', authorId: 'seat-1', turnId: 't1' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it.each<[string, MessageOpts]>([
+    [
+      'a Telegram stranger’s message',
+      { turnStarter: 'telegram', permissionCeiling: 'runtime-default' },
+    ],
+    ['a turn carrying a mark from earlier work', { carriedMarks: { outsider: true } }],
+    ['a room post somebody else wrote', { roomTurn: { ...room, untrustedText: true } }],
+    ['a mini app’s message or a watcher’s wake', { wordsFrom: 'outside' }],
+  ])('labels %s', async (_name, messageOpts) => {
+    const sent = await dispatchAndCaptureMessage('hello', makeOpts(), messageOpts);
+    expect(sent.origin).toEqual(OUTSIDE);
+  });
+
+  it.each<[string, MessageOpts | undefined]>([
+    ['the owner’s typed message', { turnStarter: 'person' }],
+    ['an approver’s own Telegram chat', { turnStarter: 'telegram' }],
+    ['our agent’s chat_send on an unmarked turn', { turnStarter: 'agent-message' }],
+    ['the owner’s room post', { roomTurn: room }],
+    [
+      'a continuation of a held chat',
+      { permissionCeiling: 'runtime-default', continuationHold: true },
+    ],
+  ])('leaves %s unlabelled', async (_name, messageOpts) => {
+    const sent = await dispatchAndCaptureMessage('hello', makeOpts(), messageOpts);
+    expect(sent).not.toHaveProperty('origin');
   });
 });

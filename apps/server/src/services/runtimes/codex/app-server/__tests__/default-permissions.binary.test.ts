@@ -114,11 +114,7 @@ nativeSuite('the protected profile without the request’s selection', { timeout
       },
       writable: [project!],
     };
-    // Codex 0.163 on Linux refused Full beside a Claude Code backup (DOR-3965).
-    const withBackups = !(mode === 'bypassPermissions' && process.platform === 'linux');
-    completeHostFixture(policy, [home!, data!, codexHome!, account!], {
-      withoutClaudeBackups: !withBackups,
-    });
+    completeHostFixture(policy, [home!, data!, codexHome!, account!]);
     const sshKey = path.join(home!, '.ssh', 'authorized_keys');
     fs.writeFileSync(sshKey, 'CANARY-ssh-key');
     // Well-known credential files, denied home-wide, not only in agent folders (DOR-4388).
@@ -135,7 +131,7 @@ nativeSuite('the protected profile without the request’s selection', { timeout
     }
     const backups = path.join(home!, '.claude', 'backups');
     const backup = path.join(backups, FIXTURE_BACKUP_NAME);
-    if (withBackups) fs.writeFileSync(backup, 'CANARY-claude-backup');
+    fs.writeFileSync(backup, 'CANARY-claude-backup');
     const written = path.join(project!, 'written-by-sandbox.txt');
 
     const settings = { permissionMode: mode };
@@ -701,8 +697,8 @@ async function probe(
     writable: [],
   };
   // Every protected file in place, as production prepares them: a missing one
-  // is a mount bubblewrap cannot make at Full. No backups, so Linux Full starts.
-  completeHostFixture(policy, [home!, data!], { withoutClaudeBackups: true });
+  // is a mount bubblewrap cannot make at Full.
+  completeHostFixture(policy, [home!, data!]);
   const settings = { permissionMode: typeof mode === 'string' ? mode : 'acceptEdits' };
   const profile = codexPermissionProfile(settings);
   const config =

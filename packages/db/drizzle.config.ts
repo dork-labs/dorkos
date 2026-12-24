@@ -13,6 +13,7 @@ export default defineConfig({
     './src/schema/relay/index.ts',
     './src/schema/relay-delivery-receipts.ts',
     './src/schema/mesh.ts',
+    './src/schema/agents/agent-send-policies.ts',
     './src/schema/sessions.ts',
     './src/schema/codex.ts',
     './src/schema/opencode.ts',

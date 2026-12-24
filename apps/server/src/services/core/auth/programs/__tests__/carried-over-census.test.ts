@@ -89,6 +89,10 @@ import { telemetryDestinationDomain } from '../../../../telemetry/sink/destinati
 import { programDomain } from '../program-capabilities.js';
 import { publishingDomain } from '../../../../publishing/index.js';
 import { taskViewDomain } from '../../../../tasks/view/task-view-capabilities.js';
+import {
+  getSendPolicyCapability,
+  setSendPolicyCapability,
+} from '../../../../mesh/send-policy/send-policy-capabilities.js';
 
 /** The domains that hold every person-barred capability, with stand-in deps. */
 const BARRED_DOMAINS = [
@@ -100,6 +104,8 @@ const BARRED_DOMAINS = [
   publishingDomain,
   // A schedule's connected-app reads, for its card (DOR-4832).
   taskViewDomain,
+  // Who may message an agent directly (DOR-5314): the handler refuses a key.
+  { name: 'agent', capabilities: [getSendPolicyCapability, setSendPolicyCapability] },
   // A person's switches at this computer (DOR-4978), over an empty line.
   {
     name: 'system',

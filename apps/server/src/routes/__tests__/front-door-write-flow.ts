@@ -22,6 +22,7 @@ export const CONFIRM_FIRST_ROUTES = [
   'post /api/connectors/access-changes/{changeId}/reversal',
   'post /api/connectors/agent-requests/{requestId}/authentication-flows',
   'post /api/connectors/agent-requests/{requestId}/decision',
+  'post /api/connectors/reconciliation/revisions',
   'post /api/marketplace/packages/{name}/reversal',
   'post /api/mcp-servers',
   'post /api/programs',

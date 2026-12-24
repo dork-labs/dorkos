@@ -95,7 +95,12 @@ describe('with login off, a key is refused where only the person reads', () => {
       target.mount(
         honoGroupListener(
           capabilityGroup(globalMcpPersonDomain, {
-            globalMcpPersonDeps: { store, ledger: {} as never, agents: () => [] },
+            globalMcpPersonDeps: {
+              store,
+              ledger: {} as never,
+              agents: () => [],
+              ownerExists: () => true,
+            },
           })
         )
       )

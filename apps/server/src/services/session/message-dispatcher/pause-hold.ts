@@ -35,7 +35,9 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { RunIdSchema } from '@dorkos/shared/turn-port';
-import { agentPause, type PausedAgentRef } from '../../mesh/pause/agent-pause.js';
+import type { PausedAgentRef } from '@dorkos/shared/verify-chat-agent';
+import { pausedAgentOfSessionHere } from '../turn-port/pause/pause-set.js';
+import { reportTurnHeld } from '../turn-port/pause/turn-held.js';
 import {
   getMessageQueueStore,
   setQueuedWaitingOn,
@@ -151,11 +153,9 @@ function holdable(plan: DispatchPlan): boolean {
 
 /** The paused agent a message is for, or `undefined`. */
 function pausedAgentOf(plan: DispatchPlan): PausedAgentRef | undefined {
-  const pauses = agentPause();
-  if (!pauses) return undefined;
   const { cwd, forAgent, roomTurn } = plan.turn;
   const named = cwd !== undefined || forAgent !== undefined || roomTurn !== undefined;
-  return pauses.pausedAgentOfSession(
+  return pausedAgentOfSessionHere(
     plan.sessionId,
     () => plan.runtime.getSessionCwd?.(plan.sessionId),
     named
@@ -240,11 +240,7 @@ export function holdForPause(plan: DispatchPlan, agent: PausedAgentRef): void {
   if (recordedHolds.has(key)) return;
   if (recordedHolds.size >= RECORDED_HOLDS_MAX) recordedHolds.clear();
   recordedHolds.add(key);
-  agentPause()?.recordHeld(agent, {
-    via: 'message',
-    sessionId: plan.sessionKey,
-    runtime: plan.runtime.type,
-  });
+  reportTurnHeld({ via: 'message', sessionId: plan.sessionKey, runtime: plan.runtime.type });
   logger.info('[MessageDispatcher] held a queued message: its agent is paused', {
     sessionId: plan.sessionKey,
     messageId: plan.messageId,

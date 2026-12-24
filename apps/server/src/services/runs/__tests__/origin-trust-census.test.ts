@@ -109,7 +109,7 @@ const BASELINE: Record<string, number> = {
   'server/services/session/launch/launch-session.ts': 8,
   'server/services/session/launch/protected-launch.ts': 1,
   'server/services/session/local-browser/outside-turn.ts': 3,
-  'server/services/session/origin/turn-origin.ts': 28,
+  'server/services/session/origin/turn-origin.ts': 42, // + wordsFromOrigin, Security 12-23/24
   'server/services/session/package-commands/package-command-turn.ts': 1,
   'server/services/session/turn-port/chat-box-launch.ts': 2,
   'server/services/session/turn-port/chat-message-launch.ts': 2,

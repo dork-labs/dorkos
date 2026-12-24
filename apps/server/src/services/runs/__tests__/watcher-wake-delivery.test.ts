@@ -85,6 +85,8 @@ describe('a watcher’s wake makes one marked turn (§5.3)', () => {
     await drain();
 
     expect(h.answered).toEqual([saved.content]);
+    // The runtime is told the words are not the owner's (`wordsFromOrigin`).
+    expect(h.runtime.sendMessage.mock.calls[0]![2]).toMatchObject({ wordsFrom: 'outside' });
     const [run] = runsOf(reg.id);
     expect(run).toMatchObject({
       sourceRef: `wake-fire:${saved.id}`,

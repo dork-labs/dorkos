@@ -138,6 +138,13 @@ export const PORTS = [
     record:
       'spec one-wake-and-watchers §6.3 (O7b: the wake store fences a watcher’s words once, at fire); approved by the architect (ledger 261212-114311)',
   },
+  {
+    path: 'session/turn-port/pause/hold-paused-turns',
+    reason:
+      "The computer's pause hold (holdPausedAgents, isSessionPaused): the runtime seam wraps every runtime in it, Doe's Beat checks it and the space's pause service tells it of a pause, and it imports no domain, only its own folder, lib/logger and types from packages/shared.",
+    record:
+      'spec computer-side-starts-alone §5.6 (C17: pause and holds behind the computer face); ledger 261224-042721, for the architect to read',
+  },
 ];
 
 /**

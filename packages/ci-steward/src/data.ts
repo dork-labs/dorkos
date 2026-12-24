@@ -32,6 +32,14 @@ const GateDaySchema = z
   .object({
     /** `[end second of day, seconds]` of completed runs that were neither skipped nor cancelled. */
     durations: Timed,
+    /**
+     * `[end second of day, seconds]` each of those jobs waited for a runner:
+     * the job's start minus its run's latest attempt start. A job with either
+     * time missing, or one from before a re-run, has no sample. Absent from
+     * snapshots written before the collector recorded it, so read it as
+     * unknown, never as zero waits.
+     */
+    queued: Timed.optional(),
     /** Runs by conclusion: success, failure, cancelled, skipped, timed_out, other. */
     conclusions: Counts,
     /** Runs whose run_attempt was above 1. */

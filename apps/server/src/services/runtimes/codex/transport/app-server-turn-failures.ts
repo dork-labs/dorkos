@@ -9,6 +9,7 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import { runsInDockerImage } from '../../../../lib/distribution/index.js';
 import { logger } from '../../../../lib/logger.js';
 import { creditsRefusalEvent } from '../../../core/cloud/credits-protocols.js';
+import { auditProducer } from '../../../core/record-producer/record-producer.js';
 import { CodexCrashLoopError } from '../app-server/process-pool.js';
 import { codexErrorCopy } from '../event-mapper.js';
 import type { AppServerTurnMapper } from '../app-server/notification-mapper.js';
@@ -21,6 +22,7 @@ import {
   isCodexRpcError,
 } from '../app-server/protocol/errors.js';
 import { CodexWritableMissingTargetsError } from '../policy/writable-missing-targets.js';
+import { CodexHiddenPathsUnheldError } from '../policy/full-start-hidden-paths.js';
 import { ProtectedPathNotDirectoryError } from '../policy/collapse-protected-paths.js';
 import { CodexGitMetadataPolicyError } from '../policy/git-metadata.js';
 
@@ -81,14 +83,26 @@ function refusedStartCopy(err: unknown): { message: string; code: string } {
   };
 }
 
+/** The audit action a refused Codex Full start is recorded under (`runs/records/audit.ts` lists it). */
+const CODEX_FULL_START_REFUSED_ACTION = 'codex.full_start.refused';
+
+/** A refused Full start's audit row: the computer's own `tool_use` record. */
+const auditFullStart = auditProducer('codex-full-start', (line, data) => logger.warn(line, data));
+
 /**
  * The events a turn that could not be opened ends with: a credits refusal,
- * the crash-loop notice, or a plain could-not-start error, then `done`.
+ * the crash-loop notice, or a plain could-not-start error, then `done`. A
+ * refused Full start also writes one audit row naming the chat and its agent.
  *
  * @param sessionId - The session.
  * @param err - Why the turn could not open.
+ * @param agentId - The chat's agent, when it has one.
  */
-export function* failedSetup(sessionId: string, err: unknown): Generator<StreamEvent> {
+export function* failedSetup(
+  sessionId: string,
+  err: unknown,
+  agentId?: string
+): Generator<StreamEvent> {
   const refusal = creditsRefusalEvent(err);
   if (refusal) {
     yield refusal;
@@ -113,6 +127,23 @@ export function* failedSetup(sessionId: string, err: unknown): Generator<StreamE
             ? 'codex_full_missing_protected_targets'
             : 'codex_writable_missing_protected_targets',
         details: err.missingPaths.join('\n'),
+      },
+    };
+  } else if (err instanceof CodexHiddenPathsUnheldError) {
+    auditFullStart({
+      action: CODEX_FULL_START_REFUSED_ACTION,
+      operation: 'execute',
+      target: { type: 'session', id: sessionId, ...(agentId ? { containerId: agentId } : {}) },
+      outcome: 'refused',
+      error: 'codex_full_hidden_paths_unheld',
+      summary: 'Codex Full start refused on Linux',
+    });
+    yield {
+      type: 'error',
+      data: {
+        message: err.message,
+        code: 'codex_full_hidden_paths_unheld',
+        details: err.folders.join('\n'),
       },
     };
   } else if (err instanceof ProtectedPathNotDirectoryError) {

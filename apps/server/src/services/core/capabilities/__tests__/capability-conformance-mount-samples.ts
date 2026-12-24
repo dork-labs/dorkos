@@ -34,5 +34,13 @@ export function conformanceMountMoveSamples(
     'rooms.halt_agent': { roomId, authorId: 'conformance-agent' },
     'rooms.promote_hold': { roomId, authorId: 'conformance-agent' },
     'relay.remove_dead_letters': { source: 'conformance', reason: 'no route' },
+    // The room reads: HTTP only too, so below the mount each refuses, structured.
+    'rooms.read_room': { roomId },
+    'rooms.list_agent_chats': { roomId },
+    'rooms.list_entries': { roomId },
+    'rooms.list_files': { roomId },
+    'rooms.read_file': { roomId, path: 'ROOM.md' },
+    'rooms.list_canvas': { roomId },
+    'rooms.read_canvas_document': { roomId, documentId: 'a-conformance-document' },
   };
 }

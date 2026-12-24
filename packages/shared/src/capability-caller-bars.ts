@@ -102,8 +102,11 @@ export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
  *
  * - `remote access`: managed remote access (`routes/remote-access.ts`): the cookie bar under
  *   login, the trusted-caller bar, the connection bar, then `refuseFrontDoorChange`.
+ * - `MCP servers for every agent`: turning one on or changing who gets it
+ *   (`mcp.set_global_server_access`, once `PATCH /api/mcp-servers/:name`): `refuseFrontDoorChange`
+ *   alone, answered `operator_only`.
  */
-export const FRONT_DOOR_SUBJECTS = ['remote access'] as const;
+export const FRONT_DOOR_SUBJECTS = ['remote access', 'MCP servers for every agent'] as const;
 
 /** One of {@link FRONT_DOOR_SUBJECTS}. */
 export type FrontDoorSubject = (typeof FRONT_DOOR_SUBJECTS)[number];
@@ -299,6 +302,8 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Enter an amount, like 40.',
   'Enter an amount, like 0.30.',
   'No such app.',
+  // Turning an MCP server every agent gets on or off (`mcp.set_global_server_access`).
+  'Send enabled or excludedAgents.',
   // The agent computer's desktop actions (`computers.send_input`).
   'That isn’t a desktop action.',
   // Removing a group of Relay's dead letters (`relay.remove_dead_letters`).

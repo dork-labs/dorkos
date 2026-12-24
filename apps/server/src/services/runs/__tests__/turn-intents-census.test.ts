@@ -30,9 +30,7 @@ const SKIPPED = /(^|\/)(__tests__|services\/runtimes)\/|\.(test|spec)\.ts$/u;
  * fall; never add one: a new caller goes through the port instead.
  */
 const TO_MOVE: Record<string, number> = {
-  // The pause hold's two stops and its sendMessage/executeCommandIntent wrapper.
-  // C17 owns them, with the computer-side worker; not W9 part 2.
-  'services/mesh/pause/hold-paused-turns.ts': 3,
+  // Empty since C17 moved the pause hold behind the computer face (below).
 };
 
 /**
@@ -75,6 +73,9 @@ const COMPUTER_SIDE: Record<string, number> = {
   // does not wrap a forwarding runtime (W9 part 2): the empty-turn report noting
   // a stop on its way in.
   'services/core/runtime-seam/report-empty-turns.ts': 1,
+  // The computer's pause hold, behind the computer face since C17: the live turns it
+  // tracks, and a turn the agent opened on its own, stopped on this computer.
+  'services/session/turn-port/pause/hold-paused-turns.ts': 4,
 };
 
 /** Every non-test server file, relative to `src`. */

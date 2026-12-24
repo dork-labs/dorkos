@@ -71,6 +71,12 @@ import {
   resolveRuntimeTypeForNewSession,
 } from '../launch-session.js';
 import { AGENT_LAUNCH_MAX_LIVE, agentLaunchCapMessage } from '../launch-cap.js';
+import type { AgentHome, HomeResolution } from '@dorkos/shared/agent-facts';
+import { sessionAgentFacts, setSessionAgentFacts } from '../../turn-port/agent-facts.js';
+import { fillPauseSet } from '../../turn-port/pause/pause-set.js';
+import { setTurnHeldSink } from '../../turn-port/pause/turn-held.js';
+
+const KNOWN = '/agents/known' as AgentHome;
 import {
   clearTestHomes,
   registerTestHomes,
@@ -482,17 +488,26 @@ describe('a launch held by a continuation (DOR-3203)', () => {
 });
 
 describe('a message for a paused agent (spec audit-trail PR5)', () => {
-  afterEach(async () => {
-    const { resetAgentPause } = await import('../../../mesh/pause/agent-pause.js');
-    resetAgentPause();
+  const held = vi.fn();
+  const home = vi.fn((): HomeResolution => ({ kind: 'home', home: KNOWN, via: 'exact' }));
+  let facts = sessionAgentFacts();
+  beforeEach(() => {
+    held.mockClear();
+    home.mockClear();
+    setTurnHeldSink(held);
+    facts = sessionAgentFacts();
+    setSessionAgentFacts({ ...facts, home });
+    fillPauseSet([
+      { agentId: 'agent-1', name: 'Scout', pausedAt: '2026-12-01T09:00Z', home: KNOWN },
+    ]);
+  });
+  afterEach(() => {
+    fillPauseSet([]);
+    setSessionAgentFacts(facts);
+    setTurnHeldSink(undefined);
   });
 
   it('accepts another chat’s message into the pause hold instead of refusing it', async () => {
-    const { initAgentPause } = await import('../../../mesh/pause/agent-pause.js');
-    initAgentPause({
-      pausedAgentOfTurn: () => ({ id: 'agent-1', name: 'Scout' }),
-      recordHeld: vi.fn(),
-    } as never);
     vi.mocked(dispatchMessage).mockClear();
     const result = await dispatchSessionMessage({
       sessionId: SESSION,
@@ -507,11 +522,6 @@ describe('a message for a paused agent (spec audit-trail PR5)', () => {
   });
 
   it('refuses an interactive caller with a chat-shaped client id while paused', async () => {
-    const { initAgentPause } = await import('../../../mesh/pause/agent-pause.js');
-    initAgentPause({
-      pausedAgentOfTurn: () => ({ id: 'agent-1', name: 'Scout' }),
-      recordHeld: vi.fn(),
-    } as never);
     vi.mocked(dispatchMessage).mockClear();
     const result = await dispatchSessionMessage({
       sessionId: SESSION,
@@ -526,11 +536,6 @@ describe('a message for a paused agent (spec audit-trail PR5)', () => {
   });
 
   it('keeps a to-do refused even when it uses the chat-message origin', async () => {
-    const { initAgentPause } = await import('../../../mesh/pause/agent-pause.js');
-    initAgentPause({
-      pausedAgentOfTurn: () => ({ id: 'agent-1', name: 'Scout' }),
-      recordHeld: vi.fn(),
-    } as never);
     vi.mocked(dispatchMessage).mockClear();
     const result = await dispatchSessionMessage({
       sessionId: SESSION,
@@ -545,7 +550,6 @@ describe('a message for a paused agent (spec audit-trail PR5)', () => {
   });
 
   it('is refused with AGENT_PAUSED before anything is bound or queued, and recorded', async () => {
-    const { initAgentPause } = await import('../../../mesh/pause/agent-pause.js');
     vi.clearAllMocks();
     vi.mocked(runtimeRegistry.resolveForSessionWithOwnership).mockResolvedValue({
       runtime: fakeRuntime as never,
@@ -555,9 +559,6 @@ describe('a message for a paused agent (spec audit-trail PR5)', () => {
       cwd: '/agents/known',
       rung: 'explicit',
     });
-    const pausedAgentOfTurn = vi.fn(() => ({ id: 'agent-1', name: 'Scout' }));
-    const recordHeld = vi.fn();
-    initAgentPause({ pausedAgentOfTurn, recordHeld } as never);
 
     const result = await dispatchSessionMessage({
       sessionId: SESSION,
@@ -573,11 +574,10 @@ describe('a message for a paused agent (spec audit-trail PR5)', () => {
       message: 'Scout is paused.',
       agentId: 'agent-1',
     });
-    expect(pausedAgentOfTurn).toHaveBeenCalledWith({ cwd: '/agents/known' });
-    expect(recordHeld).toHaveBeenCalledWith(
-      { id: 'agent-1', name: 'Scout' },
-      { via: 'message', sessionId: SESSION }
-    );
+    // Whose turn it is comes only from the facts port's home (C18).
+    expect(home).toHaveBeenCalledWith('/agents/known', undefined);
+    // What and where, never who: the space stamps the agent (Security Must 2).
+    expect(held).toHaveBeenCalledWith({ via: 'message', sessionId: SESSION });
     expect(runtimeRegistry.persistSessionRuntime).not.toHaveBeenCalled();
     expect(dispatchMessage).not.toHaveBeenCalled();
   });

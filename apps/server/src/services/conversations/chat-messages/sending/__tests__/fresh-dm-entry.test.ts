@@ -27,6 +27,7 @@ import {
   initAgentPause,
   resetAgentPause,
 } from '../../../../mesh/pause/agent-pause.js';
+import { holdPausesOnThisComputer } from '../../../../session/turn-port/pause/__tests__/pause-face.fixture.js';
 import { createPauseService } from '../../../../mesh/pause/__tests__/pause-service.fixtures.js';
 import {
   describeSessionFor,
@@ -76,6 +77,7 @@ let service: ChatMessageService;
 let opened = false;
 let uninstallTurns: () => void;
 let pauses: AgentPauseService;
+let undoComputer: () => void = () => undefined;
 let caller: ChatCaller;
 let senderAgentId: string;
 let recipient: { id: string; path: string };
@@ -128,6 +130,7 @@ function open(migrate: boolean) {
   runtimeRegistry.setDefault('opencode');
   pauses = createPauseService({ db });
   initAgentPause(pauses);
+  undoComputer = holdPausesOnThisComputer();
   queue = new MessageQueueStore(db);
   setMessageQueueStore(queue);
   store = new ChatMessageStore(db);
@@ -165,6 +168,7 @@ function close() {
   setMessageQueueStore(undefined);
   for (const id of projectors) disposeProjector(id);
   projectors.clear();
+  undoComputer();
   resetAgentPause();
   resetAgentIdentityService();
   setAgentHomeRegistry(undefined);

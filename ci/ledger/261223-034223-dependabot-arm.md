@@ -6,7 +6,7 @@ status: proposed
 actor: agent
 gates:
   - wf.queue-reentry.sweep
-prs: [6068]
+prs: [6068, 6074]
 hypothesis:
   metric: tracked.dependabot-unarmed
   baseline: 2

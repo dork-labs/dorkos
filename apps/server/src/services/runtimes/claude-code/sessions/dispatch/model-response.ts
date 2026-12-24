@@ -1,4 +1,7 @@
-import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { SDKMessage, SDKMessageOrigin } from '@anthropic-ai/claude-agent-sdk';
+import type { DeliverIntoTurnOpts } from '@dorkos/shared/agent-runtime';
+import { messageOriginOf } from '../../messaging/launch/message-origin.js';
+import { turnOutsideChecks } from '../../tool-gate/never-ask-hook.js';
 import {
   beforeClaudePrompt,
   observeClaudeFirstResponse,
@@ -36,7 +39,27 @@ export function preparePumpPrompt(
           ? owner.live
           : undefined
     );
-  return { content: plan.enrichedContent, messageId, beforeSend };
+  return { content: plan.enrichedContent, messageId, beforeSend, origin: plan.origin };
+}
+
+/**
+ * The SDK `origin` for a steer or a stage on this bundle's chat, by the same decision as the
+ * running turn's first message (`message-origin.ts`): the origin that message was sent with, the
+ * marks recorded for the chat now (a read since may have added one), or where this message's own
+ * words came from.
+ *
+ * @param bundle - The chat's bundle; its plan is the turn in flight, when there is one.
+ * @param opts - The delivery, with where its words came from.
+ * @param sessionKey - The id the chat's bundle is filed under.
+ */
+export function joinedOrigin(
+  bundle: SessionBundle,
+  opts: DeliverIntoTurnOpts,
+  sessionKey: string
+): SDKMessageOrigin | undefined {
+  const [isMarked] = turnOutsideChecks({}, sessionKey, undefined);
+  const marked = bundle.plan?.origin !== undefined || isMarked();
+  return messageOriginOf(marked, opts.wordsFrom !== undefined ? { wordsFrom: opts.wordsFrom } : {});
 }
 
 /** Update private receipts only from the owned process, before mapping or buffering output. */
