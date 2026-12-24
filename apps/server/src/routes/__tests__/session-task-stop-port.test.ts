@@ -130,6 +130,7 @@ describe('a task stop sent to the route', () => {
       runtimeOf: (id) => runtimeRegistry.resolveForSession(id),
       chatOfRun: (runId) => getRunRecord()?.port.get(runId)?.sessionId,
     });
+    const asked = vi.spyOn(face, 'stop');
     const run = runWithTask();
     getRunRecord()!.store.move(getRunRecord()!.store.get(run.id)!, 'ended');
     inner.stopTask.mockResolvedValue(mockInterruptReceipt('acked', { runtime: inner.type }));
@@ -137,6 +138,8 @@ describe('a task stop sent to the route', () => {
     const res = await request(server).delete(`/api/sessions/${sessionId}/tasks/task-1`);
 
     expect(res.status).toBe(200);
+    // Through the face, for that run's one item: never the runtime asked around the port.
+    expect(asked).toHaveBeenCalledExactlyOnceWith(run.id, 'task-1');
     expect(inner.stopTask).toHaveBeenCalledExactlyOnceWith(sessionId, 'task-1');
     expect(inner.interruptQuery).not.toHaveBeenCalled();
   });
