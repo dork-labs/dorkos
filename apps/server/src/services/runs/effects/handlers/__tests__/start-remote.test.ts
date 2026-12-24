@@ -4,7 +4,7 @@
  * computer waits, `starting` owned by the computer's boot, and what each
  * answer does. No answer never cancels a run.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 import { REMOTE_COMPUTER_MIN_FEATURES } from '@dorkos/shared/wire/features';
@@ -45,7 +45,10 @@ beforeEach(() => {
   bindings = new ChatComputerBindings(db);
   runtimes = new Map();
 });
-afterEach(() => close());
+afterEach(() => {
+  vi.restoreAllMocks();
+  close();
+});
 
 /** A queued run of the placed agent, and the request admission built for it. */
 function queuedRun(): TurnStartRequest {
@@ -291,6 +294,52 @@ describe('an answer that comes after the run changed owner (Security S2)', () =>
       expect(leases.holds(request.runId)).toBe(true);
       expect(released).toEqual([]);
     }
+  });
+
+  it('writes nothing for an earlier send once the run was sent again to the same boot', async () => {
+    for (const late of [refused('invalid_agent_path'), refused('not_this_computer')]) {
+      const request = queuedRun();
+      let answerFirst: (outcome: RemoteStartOutcome) => void = () => {};
+      const released: string[] = [];
+      let sends = 0;
+      const face = {
+        start: () =>
+          ++sends === 1
+            ? new Promise<RemoteStartOutcome>((resolve) => (answerFirst = resolve))
+            : Promise.resolve(accepted),
+        release: (runId: string) => released.push(runId),
+      } as unknown as RemoteComputerFace;
+      const { deps, leases } = depsWith(face);
+      const first = remoteHandTo(deps, EFFECT, CTX, request);
+      await vi.waitFor(() => expect(sends).toBe(1));
+      // The computer's status holds and owes it nothing: back in line, then sent again to the same boot.
+      const status = { bootId: BOOT, held: [], owed: [], owedMore: false };
+      applyRemoteStatus({ runs: record.store, leases, release: () => {} }, HOST, status);
+      await expect(remoteHandTo(deps, EFFECT, CTX, request)).resolves.toEqual({ kind: 'await' });
+
+      answerFirst(late);
+      await expect(first).resolves.toEqual({ kind: 'await' });
+      expect(record.store.get(request.runId)).toMatchObject({
+        status: 'starting',
+        ownerEpoch: remoteRunOwner(HOST, BOOT),
+        waitReason: null,
+      });
+      expect(leases.holds(request.runId)).toBe(true);
+      expect(released).toEqual([]);
+    }
+  });
+
+  it('keeps the lease and the sent start when the cancel’s write fails', async () => {
+    const { face, released } = faceAnswering(refused('invalid_agent_path'));
+    const { deps, leases } = depsWith(face);
+    vi.spyOn(record.starts, 'cancel').mockImplementation(() => {
+      throw new Error('database is locked');
+    });
+    const request = queuedRun();
+    await expect(remoteHandTo(deps, EFFECT, CTX, request)).resolves.toEqual({ kind: 'await' });
+    expect(record.store.get(request.runId)?.status).toBe('starting');
+    expect(leases.holds(request.runId)).toBe(true);
+    expect(released).toEqual([]);
   });
 });
 

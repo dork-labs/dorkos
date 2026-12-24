@@ -16,8 +16,8 @@
  *    the run keeps `starting` and the computer's status decides, and a throw
  *    after `starting` is written is no answer too, so the worker's last
  *    attempt never reaches `start_failed` for a start that may have reached
- *    the computer. An answer that comes after the run moved on or changed
- *    owner writes nothing.
+ *    the computer. An answer that comes after the run moved on, changed
+ *    owner or was sent again (`RemoteLeases.isCurrentSend`) writes nothing.
  *
  * @module services/runs/effects/handlers/start-remote
  */
@@ -144,14 +144,14 @@ export async function remoteHandTo(
     return moved;
   });
   if (!run) return { kind: 'await' };
-  remote.leases.lease(run.id);
+  const send = remote.leases.lease(run.id);
 
   try {
     const face = remote.faceFor(placement.computerId);
     const start = remote.startOf(run, sent, placement.computerId);
     let step = remoteHandOverStep(await sendOnce(face, start), false);
     if (step.kind === 'resend') step = remoteHandOverStep(await sendOnce(face, start), true);
-    return applyStep(deps, remote, face, run, step, retry);
+    return applyStep(deps, remote, face, { run, send }, step, retry);
   } catch {
     // Past `starting` the start may have left: the computer's status decides, never a cancel.
     return { kind: 'await' };
@@ -172,31 +172,35 @@ async function sendOnce(face: RemoteComputerFace, start: RemoteStart): Promise<R
 
 /**
  * Write what the step decided, only while the run is still the `starting` this
- * send wrote, owned by the same boot: an answer that arrives after the run
- * moved on or changed owner writes nothing, leaves its lease and its sent
- * start alone, and leaves the `start_turn` to whoever moved it. The check and
- * the write share one transaction.
+ * very send wrote: same owner, and no later send of the run since (a second
+ * send to the same boot writes the same owner, so the send is what tells
+ * them apart). An answer that arrives after the run moved on, changed owner
+ * or was sent again writes nothing, leaves the lease and the sent start
+ * alone, and leaves the `start_turn` to whoever moved it. The check and the
+ * write share one transaction; the lease and the sent start, held in memory,
+ * are let go only once that write has committed.
  */
 function applyStep(
   deps: StartTurnDeps,
   remote: RemoteStartDeps,
   face: RemoteComputerFace,
-  run: TurnRun,
+  attempt: { run: TurnRun; send: number },
   step: RemoteHandOverStep,
   retry: (waiting: WaitReason) => EffectAnswer
 ): EffectAnswer {
   if (step.kind === 'await' || step.kind === 'resend') return { kind: 'await' };
+  const { run, send } = attempt;
   const applied = deps.runs.transaction(() => {
     const now = deps.runs.get(run.id);
     if (now?.status !== 'starting' || now.ownerEpoch !== run.ownerEpoch) return false;
-    remote.leases.drop(run.id);
-    face.release(run.id);
-    if (step.kind === 'cancel') deps.starts.cancel(run.id, step.why);
-    else
-      deps.runs.move(now, 'queued', { ownerEpoch: null, leaseUntil: null, waitReason: step.wait });
+    if (!remote.leases.isCurrentSend(run.id, send)) return false;
+    if (step.kind === 'cancel') return deps.starts.cancel(run.id, step.why);
+    deps.runs.move(now, 'queued', { ownerEpoch: null, leaseUntil: null, waitReason: step.wait });
     return true;
   });
   // Not this send's to decide any more: whoever moved the run owns its start now.
   if (!applied) return { kind: 'await' };
+  remote.leases.drop(run.id);
+  face.release(run.id);
   return step.kind === 'cancel' ? { kind: 'done' } : retry(step.wait);
 }
