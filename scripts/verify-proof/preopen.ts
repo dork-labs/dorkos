@@ -83,6 +83,7 @@ const RELINTS_ROOT =
  * relative to `apps/server`. A new tool, or a new key in a tool's input, fails one
  * of them in CI's `test` shards whatever package the change is in, and a builder's
  * hand-picked test list rarely holds them (#6104, #6120).
+ * @internal Exported for testing.
  */
 export const TOOL_CENSUS_TESTS: readonly string[] = [
   'src/services/core/capabilities/__tests__/dorkos-tool-reads.test.ts',
@@ -108,6 +109,7 @@ export const TOOL_CENSUS_TESTS: readonly string[] = [
  *
  * @param file - A repository-relative path.
  * @returns `true` when the tool census tests should run.
+ * @internal Exported for testing.
  */
 export function reachesToolCensus(file: string): boolean {
   if (/^packages\/(shared|db|test-utils)\/src\//.test(file)) return true;
