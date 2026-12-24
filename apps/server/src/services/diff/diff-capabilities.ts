@@ -23,11 +23,11 @@ import {
   RevertDiffBaselineRequestSchema,
 } from '@dorkos/shared/schemas';
 
-import { validateBoundary } from '../../lib/boundary.js';
+import { boundaryRefusal, unfollowableRefusal } from '@dorkos/shared/path-refusal';
+import { BoundaryError, validateBoundary } from '../../lib/boundary.js';
 import { resolveWithinCwd } from '../../lib/file-route-guards.js';
 import { logger } from '../../lib/logger.js';
 import { defineKitTool, KitToolError } from '../core/capability-kit/capability-kit.js';
-import { boundaryToolError, pathToolError } from '../core/directory/path-refusal.js';
 import { editBaselineStore, resolveTextBaseline, revertToBaseline } from './index.js';
 
 /** What a write answers when it is done. */
@@ -44,8 +44,12 @@ async function confined(cwd: string, relPath: string, what: string) {
   try {
     return await resolveWithinCwd(cwd, relPath);
   } catch (err) {
-    const refusal = pathToolError(err);
-    if (refusal) throw refusal;
+    // The boundary's refusal, else a path the operating system could not follow (shared codes).
+    const refusal =
+      err instanceof BoundaryError
+        ? boundaryRefusal(err)
+        : unfollowableRefusal((err as NodeJS.ErrnoException | null)?.code);
+    if (refusal) throw new KitToolError(refusal);
     logger.error(`[diff] ${what} boundary failed`, { err, cwd, path: relPath });
     throw err;
   }
@@ -134,8 +138,7 @@ const diffPendingCapability = defineKitTool({
     try {
       validatedCwd = await validateBoundary(input.cwd);
     } catch (err) {
-      const refusal = boundaryToolError(err);
-      if (refusal) throw refusal;
+      if (err instanceof BoundaryError) throw new KitToolError(boundaryRefusal(err));
       logger.error('[diff] pending boundary failed', { err, cwd: input.cwd });
       throw err;
     }

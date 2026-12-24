@@ -46,11 +46,6 @@
       "frontDoor": 3,
       "tables": 0
     },
-    "src/services/diff/diff-capabilities.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/harness/project-with-consent.ts": {
       "space": 1,
       "frontDoor": 0,

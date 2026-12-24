@@ -4,22 +4,18 @@
  * `CapabilityToolError` codes the HTTP doors answer with the same problem the
  * hand routes did (`http/problems/boundary-refusal.ts`).
  *
+ * The codes and payloads are the pure part, in `@dorkos/shared/path-refusal`,
+ * which the computer's tools read too. What stays here is the space's own
+ * wrapping: the `instanceof` check of the boundary's error and the
+ * capability port's refusal class, named by its own file, not the barrel.
+ *
  * @module services/core/directory/path-refusal
  */
+import { boundaryRefusal, unfollowableRefusal } from '@dorkos/shared/path-refusal';
 import { BoundaryError } from '../../../lib/boundary.js';
-import { CapabilityToolError } from '../capabilities/index.js';
+import { CapabilityToolError } from '../capabilities/capability-definition.js';
 
-/** The tool codes a refused path answers with, each with its problem in `capability-refusals.ts`. */
-export const PATH_REFUSAL_CODES = {
-  /** A path with a NUL byte: `400 invalid_request`. */
-  nullByte: 'PATH_NULL_BYTE',
-  /** A path outside the folders DorkOS may use: `403 outside_boundary`. */
-  outside: 'PATH_OUTSIDE_BOUNDARY',
-  /** A folder the operating system would not let DorkOS read: `403 forbidden`. */
-  notReadable: 'FOLDER_NOT_READABLE',
-  /** A path that loops, runs through a file or is too long: `400 invalid_request`. */
-  unfollowable: 'PATH_UNFOLLOWABLE',
-} as const;
+export { PATH_REFUSAL_CODES } from '@dorkos/shared/path-refusal';
 
 /**
  * The refusal for a path the boundary check refused, or `null` when the error
@@ -28,14 +24,7 @@ export const PATH_REFUSAL_CODES = {
  * @param err - What `validateBoundary` (or a sibling) threw.
  */
 export function boundaryToolError(err: unknown): CapabilityToolError | null {
-  if (!(err instanceof BoundaryError)) return null;
-  const code =
-    err.code === 'NULL_BYTE'
-      ? PATH_REFUSAL_CODES.nullByte
-      : err.code === 'OUTSIDE_BOUNDARY'
-        ? PATH_REFUSAL_CODES.outside
-        : PATH_REFUSAL_CODES.notReadable;
-  return new CapabilityToolError({ error: err.message, code });
+  return err instanceof BoundaryError ? new CapabilityToolError(boundaryRefusal(err)) : null;
 }
 
 /**
@@ -48,12 +37,6 @@ export function boundaryToolError(err: unknown): CapabilityToolError | null {
 export function pathToolError(err: unknown): CapabilityToolError | null {
   const boundary = boundaryToolError(err);
   if (boundary) return boundary;
-  const code = (err as NodeJS.ErrnoException | null)?.code;
-  if (code === 'ELOOP' || code === 'ENOTDIR' || code === 'ENAMETOOLONG') {
-    return new CapabilityToolError({
-      error: 'That path can’t be followed.',
-      code: PATH_REFUSAL_CODES.unfollowable,
-    });
-  }
-  return null;
+  const refusal = unfollowableRefusal((err as NodeJS.ErrnoException | null)?.code);
+  return refusal ? new CapabilityToolError(refusal) : null;
 }
