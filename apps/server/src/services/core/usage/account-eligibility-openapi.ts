@@ -13,7 +13,6 @@ import {
   OnlyProjectsRequestSchema,
   OnlyProjectsResponseSchema,
   ProjectAccountsRequestSchema,
-  ProjectWithoutCreditsRequestSchema,
 } from '@dorkos/shared/project-schemas';
 import { problemResponse as error } from '../openapi/problem-openapi.js';
 
@@ -58,31 +57,8 @@ export function registerAccountEligibilityOpenApi(registry: OpenAPIRegistry): vo
     },
   });
 
-  registry.registerPath({
-    method: 'post',
-    path: '/api/runtimes/claude-code/project-accounts/without-credits',
-    tags: ['Runtimes'],
-    summary: 'Keep DorkOS credits out of a session’s project',
-    description:
-      'Gives the project the session’s folder is in an allow list without DorkOS credits: its ' +
-      'current list, or every account it may use today. Answers with the project’s new ' +
-      'eligibility and what a new chat there would run on now. ' +
-      `${PERSON_BAR}`,
-    request: {
-      body: { content: { 'application/json': { schema: ProjectWithoutCreditsRequestSchema } } },
-    },
-    responses: {
-      200: {
-        description: 'The project and every account, after the change',
-        content: { 'application/json': { schema: AccountEligibilityResponseSchema } },
-      },
-      400: error('The body is not valid'),
-      403: error('Not a person, or the folder is outside the directory boundary'),
-      404: error('The session is not known'),
-      409: error('The session’s folder is not in a project (a git repository)'),
-      500: error('The change could not be saved'),
-    },
-  });
+  // POST .../project-accounts/without-credits is `runtimes.keep_credits_out_of_project` on the
+  // capability mount, which documents itself (DOR-4978).
 
   registry.registerPath({
     method: 'put',
