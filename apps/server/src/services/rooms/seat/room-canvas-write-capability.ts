@@ -67,12 +67,19 @@ export type RoomCanvasWrite =
 
 // Only the room and the command: the turn, its folder and its copy of the room's files are the
 // server's record (`seat-room-turn.ts`), so a field naming any of them is dropped here.
+// The command is declared as a plain object and parsed against `UiCommandSchema` in the handler:
+// that schema's widget variant is a `z.custom`, which has no JSON Schema, and every capability's
+// input must serialize for the catalog.
 const InputSchema = z.object({
   roomId: z.string().min(1),
-  command: UiCommandSchema,
+  command: z.object({}).catchall(z.unknown()),
 });
 
-type Input = z.infer<typeof InputSchema>;
+/** The input once its command has been parsed as a `control_ui` command. */
+interface Input {
+  readonly roomId: string;
+  readonly command: UiCommand;
+}
 
 /** Where the write is placed, from the server's record and the caller's own folder. */
 interface Placed {
@@ -242,6 +249,8 @@ export const applyRoomCanvasCommandCapability = defineCapability({
   surfaces: {},
   invoke: async (_deps, input, context): Promise<RoomCanvasWrite> => {
     refuseOutsideSubCall(APPLY_ROOM_CANVAS_COMMAND, context);
-    return applyRoomCanvasCommand(input, context);
+    const command = UiCommandSchema.safeParse(input.command);
+    if (!command.success) return { kind: 'refused', reason: 'That is not a canvas command.' };
+    return applyRoomCanvasCommand({ roomId: input.roomId, command: command.data }, context);
   },
 });
