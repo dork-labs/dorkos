@@ -226,6 +226,7 @@ describe('protected paths', () => {
       '.dork/permissions/**',
       '.dork/session-relay/**',
       '.dork/agent-computer/synced/**',
+      '.dork/agent-computer/rules/**',
       '.dork/hub-signing-key.pem*',
       '.dork/step-up/page-stamp.key*',
       '.dork/relay/adapters.json*',
