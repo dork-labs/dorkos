@@ -13,7 +13,10 @@
  *   nothing until that app's reads can name the scope, so it never trusts more than it says.
  * - `host`: a network host, for every reader alike (shell commands, web pages). `path` narrows it
  *   to an `owner` or `owner/name` on that host.
- * - `mcp-server`: another MCP server, by the name it is configured under.
+ * - `mcp-server`: another MCP server, by the name it is configured under and the endpoint it was
+ *   added with (`endpoint`, a SHA-256 hex the server computed from the server's address or command).
+ *   A stored entry with no endpoint matches nothing. A person never types the endpoint: an add
+ *   names one of the server's MCP candidates (`TrustedSourceAddSchema`), and the server resolves it.
  * - `local-path`: a folder or file on this computer, by its absolute path.
  *
  * @module shared/permissions/trusted-source-shape
@@ -74,11 +77,27 @@ const HostEntry = z.strictObject({
   path: HostPathSchema.optional(),
 });
 
-/** Another MCP server, by its configured name. */
+/** An MCP server's endpoint fingerprint: SHA-256, lowercase hex. */
+export const McpEndpointFingerprintSchema = z.string().regex(/^[0-9a-f]{64}$/);
+
+/** An MCP server's configured name. No `__`: `mcp__<server>__<tool>` could not say where it ends. */
+export const TrustedMcpServerNameSchema = z.string().regex(/^(?!.*__)[\w.:-]{1,120}$/);
+
+/** Another MCP server, by its configured name and the endpoint it was added with. */
 const McpServerEntry = z.strictObject({
   kind: z.literal('mcp-server'),
-  // No `__`: a tool name `mcp__<server>__<tool>` could not say where such a name ends.
-  server: z.string().regex(/^(?!.*__)[\w.:-]{1,120}$/),
+  server: TrustedMcpServerNameSchema,
+  /** Required on every new add; an entry stored without one parses, and matches nothing. */
+  endpoint: McpEndpointFingerprintSchema.optional(),
+});
+
+/** An MCP trust candidate's id, issued by the server's candidate read. */
+export const McpTrustCandidateIdSchema = z.string().regex(/^mcpc_[0-9a-f]{24}$/);
+
+/** An MCP server as a person adds it: the candidate they picked, which the server resolves. */
+const McpServerPick = z.strictObject({
+  kind: z.literal('mcp-server'),
+  candidate: McpTrustCandidateIdSchema,
 });
 
 /** A folder or file on this computer. */
@@ -87,7 +106,7 @@ const LocalPathEntry = z.strictObject({
   path: z.string().min(2).max(1024).regex(/^\//, 'an absolute path'),
 });
 
-/** A trusted source as a person adds it: everything but the id and time. */
+/** A trusted source as it is stored, before its id and time: what the list keys and labels. */
 export const NewTrustedSourceSchema = z.discriminatedUnion('kind', [
   ConnectionEntry,
   HostEntry,
@@ -95,8 +114,22 @@ export const NewTrustedSourceSchema = z.discriminatedUnion('kind', [
   LocalPathEntry,
 ]);
 
-/** A trusted source as a person adds it. */
+/** A trusted source as it is stored, before its id and time. */
 export type NewTrustedSource = z.infer<typeof NewTrustedSourceSchema>;
+
+/**
+ * A trusted source as a person adds it: a connection, host or folder as stored, or an MCP server
+ * by the candidate the server issued, never by an endpoint the caller typed.
+ */
+export const TrustedSourceAddSchema = z.discriminatedUnion('kind', [
+  ConnectionEntry,
+  HostEntry,
+  McpServerPick,
+  LocalPathEntry,
+]);
+
+/** A trusted source as a person adds it. */
+export type TrustedSourceAdd = z.infer<typeof TrustedSourceAddSchema>;
 
 /** The fields every stored entry carries. */
 const StoredFields = {
@@ -142,7 +175,8 @@ export function trustedSourcePlaceKey(entry: NewTrustedSource): string {
     case 'host':
       return JSON.stringify([entry.kind, entry.host, entry.path?.toLowerCase() ?? null]);
     case 'mcp-server':
-      return JSON.stringify([entry.kind, entry.server]);
+      // The same name at another endpoint is another place.
+      return JSON.stringify([entry.kind, entry.server, entry.endpoint ?? null]);
     case 'local-path':
       return JSON.stringify([entry.kind, entry.path.replace(/\/+$/, '') || '/']);
   }

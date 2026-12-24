@@ -28,4 +28,6 @@ export const permissionKeys = {
   ownerMade: () => [...PERMISSIONS_KEY, 'owner-made'] as const,
   /** `GET /api/permissions/trusted-sources`: the owner's trusted sources. */
   trustedSources: () => [...PERMISSIONS_KEY, 'trusted-sources'] as const,
+  /** `GET /api/permissions/trusted-sources/mcp-candidates`: the MCP servers that can be trusted. */
+  mcpTrustCandidates: () => [...PERMISSIONS_KEY, 'trusted-sources', 'mcp-candidates'] as const,
 };

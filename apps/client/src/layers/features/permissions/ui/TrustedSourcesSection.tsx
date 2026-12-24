@@ -11,8 +11,10 @@ import { awayFromTheComputerSentence, shortenHomePath } from '@/layers/shared/li
 import { Button, FieldCard, FieldCardContent, Skeleton } from '@/layers/shared/ui';
 import { reportPermissionFailure } from '../lib/report-failure';
 import {
+  MCP_ENTRY_UNBOUND,
   OUTSIDE_WRITERS_CONNECTION,
   OUTSIDE_WRITERS_HOST,
+  OUTSIDE_WRITERS_MCP,
   TRUSTED_SOURCE_REMOVE,
   TRUSTED_SOURCES_DESCRIPTION,
   TRUSTED_SOURCES_EMPTY,
@@ -26,6 +28,7 @@ import { TrustedSourceAddForm } from './TrustedSourceAddForm';
 function outsideWritersLine(entry: TrustedSource): string | null {
   if (entry.kind === 'host') return OUTSIDE_WRITERS_HOST;
   if (entry.kind === 'connection') return OUTSIDE_WRITERS_CONNECTION;
+  if (entry.kind === 'mcp-server') return OUTSIDE_WRITERS_MCP;
   return null;
 }
 
@@ -109,7 +112,9 @@ function TrustedSourceList() {
               ? (accounts.get(entry.connectionId) ?? null)
               : entry.kind === 'local-path'
                 ? shortenHomePath(entry.path)
-                : null
+                : entry.kind === 'mcp-server' && !entry.endpoint
+                  ? MCP_ENTRY_UNBOUND
+                  : null
           }
           pending={remove.isPending && remove.variables === entry.id}
           onRemove={() => remove.mutate(entry.id, { onError: reportPermissionFailure })}
