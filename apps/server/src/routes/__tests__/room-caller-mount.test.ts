@@ -18,6 +18,7 @@ import { z } from 'zod';
 import { noopLogger } from '@dorkos/shared/logger';
 import { problem } from '@dorkos/http-kit';
 import { ListRoomEntriesQuerySchema } from '@dorkos/shared/room-schemas';
+import { RoomFilesQuerySchema } from '@dorkos/shared/room-files';
 import type { Test } from '@dorkos/test-utils/supertest';
 import {
   composeRegistry,
@@ -26,7 +27,11 @@ import {
 } from '../../services/core/capabilities/index.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
-import { getRoomService, setRoomMergeService } from '../../services/rooms/index.js';
+import {
+  getRoomFilesService,
+  getRoomService,
+  setRoomMergeService,
+} from '../../services/rooms/index.js';
 import {
   RoomMergeService,
   type RoomMergeServiceDeps,
@@ -34,6 +39,8 @@ import {
 import { repoStatusCapability } from '../../services/rooms/repo/repo-status-capability.js';
 import { reseatCapabilities } from '../../services/rooms/reseat/reseat-capabilities.js';
 import { roomReadDoors } from '../../services/rooms/doors/room-read-doors.js';
+import { roomFileReadDoors } from '../../services/rooms/doors/room-file-read-doors.js';
+import { roomCanvasReadDoors } from '../../services/rooms/doors/room-canvas-read-doors.js';
 import { RoomError } from '../../services/rooms/index.js';
 import { readQuery } from '../../http/request-query.js';
 import { readOwnerAccount } from '../../services/core/auth/index.js';
@@ -96,6 +103,34 @@ function deletedHandRoutes(): Hono<ApiEnv> {
       c.json(getRoomService().listEntryPage(c.req.param('id'), caller.viewer(), query))
     );
   });
+  // `routes/room-files.ts` and `routes/room-canvas.ts` before the room reads moved (DOR-4978).
+  router.get('/:id/files', (c) =>
+    roomRoute(c, 'GET /:id/files', async (caller) => {
+      caller();
+      const query = parseOrRefuse(c, RoomFilesQuerySchema, readQuery(c));
+      if (query instanceof Response) return query;
+      getRoomService().assertCanReadFiles(c.req.param('id'), caller.viewer());
+      return c.json(await getRoomFilesService().list(c.req.param('id'), query.path));
+    })
+  );
+  router.get('/:id/canvas', (c) =>
+    roomRoute(c, 'GET /:id/canvas', (caller) => {
+      caller();
+      getRoomService().requireMembership(c.req.param('id'), caller.viewer());
+      return c.json({ documents: getRoomService().canvas.list(c.req.param('id')) });
+    })
+  );
+  router.get('/:id/canvas/:documentId', (c) =>
+    roomRoute(c, 'GET /:id/canvas/:documentId', (caller) => {
+      caller();
+      getRoomService().requireMembership(c.req.param('id'), caller.viewer());
+      const document = getRoomService().canvas.get(c.req.param('id'), c.req.param('documentId'));
+      if (!document) {
+        return problem(c, 'not_found', { detail: 'No such document on this room’s canvas.' });
+      }
+      return c.json(document);
+    })
+  );
   return router;
 }
 
@@ -103,7 +138,13 @@ function groups() {
   const domains: CapabilityDomain[] = [
     {
       name: 'rooms',
-      capabilities: [repoStatusCapability, reseatCapabilities[0]!, ...roomReadDoors],
+      capabilities: [
+        repoStatusCapability,
+        reseatCapabilities[0]!,
+        ...roomReadDoors,
+        ...roomFileReadDoors,
+        ...roomCanvasReadDoors,
+      ],
     },
   ];
   const registry = composeRegistry(domains, {
@@ -294,6 +335,36 @@ describe('GET /api/rooms/{id}/entries answers as its hand route did', () => {
       if (limit === 0) expect(doors.hand.status).toBe(400);
     }
   );
+});
+
+describe('the room files and canvas reads answer as their hand routes did', () => {
+  // Room B has only the owner on it, so Ana's seat must get the 404 a missing room gets: an agent
+  // cannot tell a room it is not on from no room at all. Room A has no such document, and this
+  // test sets up no files service, so a caller allowed past the room check meets the same error
+  // at every door.
+  const READS = [
+    ['files', 'rooms.list_files', {}],
+    ['canvas', 'rooms.list_canvas', {}],
+    ['canvas/no-such-doc', 'rooms.read_canvas_document', { documentId: 'no-such-doc' }],
+  ] as const;
+  it.each(
+    ROWS.flatMap((row) =>
+      READS.flatMap((read) => [[row, read, 'A'] as const, [row, read, 'B'] as const])
+    )
+  )('%s, %j, room %s', async (row, [path, id, extra], room) => {
+    const roomId = room === 'A' ? roomA : roomB;
+    const doors = await threeDoors(
+      row,
+      'get',
+      { hand: `/api/twin/${roomId}/${path}`, rest: `/api/rooms/${roomId}/${path}` },
+      { id, input: { roomId, ...extra } }
+    );
+    expect(doors.rest).toEqual(doors.hand);
+    expect(doors.invoke).toEqual(doors.hand);
+    if (row === 'agent seat' && room === 'B') {
+      expect([doors.hand.status, doors.hand.code]).toEqual([404, 'room_not_found']);
+    }
+  });
 });
 
 describe('the declaration', () => {
