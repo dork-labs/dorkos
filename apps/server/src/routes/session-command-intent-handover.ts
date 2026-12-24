@@ -133,8 +133,11 @@ export async function handOverIntent(
     return c.json({ sessionId }, 202);
   }
   if (answer.kind === 'refused' && answer.reason === 'agent_paused') {
+    // Which agent, when the refusal names it, so the app can offer Resume (as for a message).
+    const agentId = answer.refusal?.agentId;
     return problem(c, 'agent_paused', {
       detail: answer.refusal?.message ?? 'This chat’s agent is paused. Resume it first.',
+      ...(agentId !== undefined ? { extensions: { agentId } } : {}),
     });
   }
   if (answer.kind === 'waiting') {
