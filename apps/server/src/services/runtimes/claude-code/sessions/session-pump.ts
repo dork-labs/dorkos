@@ -59,7 +59,9 @@ import {
   type PumpControlQuery,
   type PumpDispatch,
   type PumpQuery,
+  type PumpStageOutcome,
   type PumpState,
+  type PumpSteerOutcome,
   type PumpStopReason,
   type PumpTeardownReason,
   type PumpWorkEnding,
@@ -413,7 +415,8 @@ export class SessionPump {
 
   /** Push one message into the held stream, or report the process gone. */
   private pushOrFail(message: PumpDispatch): void {
-    if (this.held?.push(message.content, message.messageId, message.beforeSend) === true) return;
+    const { content, messageId, beforeSend, origin } = message;
+    if (this.held?.push(content, messageId, beforeSend, origin) === true) return;
     // `false` is the one answer the seam gives that is definite: the stream
     // is finished and nothing was sent. Report the process gone so the caller
     // leaves the message queued for the relaunch.
@@ -447,18 +450,19 @@ export class SessionPump {
    * @param content - The message text, already enriched with any context bag
    * @param messageId - The server-minted correlation id, stamped as the SDK
    *   message's `uuid` so the turn's `result` can be matched back to it
+   * @param origin - The SDK `origin` when the words are not the owner's (`message-origin.ts`)
    * @returns `'no-open-turn'` when no turn is running to join, `'stream-closed'`
    *   when the process's input stream has already ended, and `'delivered'`
    *   when the message was accepted onto it
    */
-  steer(content: string, messageId: string): 'delivered' | 'no-open-turn' | 'stream-closed' {
+  steer(content: string, messageId: string, origin?: PumpDispatch['origin']): PumpSteerOutcome {
     this.assertUsable();
     if (this.currentState !== 'running') return 'no-open-turn';
     // `held` is set for the life of a launched process and cleared the instant
     // it goes away (`noteProcessGone`, `drain`), so its absence — or a `false`
     // from `push`, the one definite answer the seam gives — is the stream being
     // gone out from under a turn that has not yet been told.
-    if (this.held?.push(content, messageId) === true) return 'delivered';
+    if (this.held?.join(content, messageId, origin) === true) return 'delivered';
     return 'stream-closed';
   }
 
@@ -485,17 +489,18 @@ export class SessionPump {
    * @param content - The message text, already enriched with any context bag
    * @param messageId - The server-minted correlation id, stamped as the SDK
    *   message's `uuid`
+   * @param origin - The SDK `origin` when the words are not the owner's (`message-origin.ts`)
    * @returns `'no-process'` when the session is cold with no stream to append to,
    *   `'stream-closed'` when the process's input stream has already ended, and
    *   `'delivered'` when the staged message was accepted onto it
    */
-  stage(content: string, messageId: string): 'delivered' | 'no-process' | 'stream-closed' {
+  stage(content: string, messageId: string, origin?: PumpDispatch['origin']): PumpStageOutcome {
     this.assertUsable();
     // WARM or RUNNING both hold a live stream; COLD, CRASHED and WARMING-before-
     // ready hold none. The held stream's own `false` covers the amnesiac race
     // where the process went away after this check.
     if (this.currentState !== 'warm' && this.currentState !== 'running') return 'no-process';
-    if (this.held?.stage(content, messageId) === true) return 'delivered';
+    if (this.held?.stage(content, messageId, origin) === true) return 'delivered';
     return 'stream-closed';
   }
 
@@ -850,7 +855,8 @@ export class SessionPump {
         : createHeldUserPrompt(
             firstMessage.content,
             firstMessage.messageId,
-            firstMessage.beforeSend
+            firstMessage.beforeSend,
+            firstMessage.origin
           );
     this.held = held;
     const ready = deferred();

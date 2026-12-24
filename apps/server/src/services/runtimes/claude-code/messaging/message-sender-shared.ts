@@ -14,6 +14,7 @@ import type {
   McpServerConfig,
   McpServerStatus,
   Options,
+  SDKMessageOrigin,
 } from '@anthropic-ai/claude-agent-sdk';
 import type {
   AgentRegistryPort,
@@ -357,6 +358,8 @@ export interface ResolvedLaunch {
    * ADR-0273 keeps the person's own words unmutated.
    */
   enrichedContent: string;
+  /** The SDK `origin` for words that did not come from the owner typing (`launch/message-origin.ts`). */
+  origin?: SDKMessageOrigin;
   /**
    * The mesh agent this launch acts as, for `last_seen` stamping — the agent a
    * room worktree belongs to when the turn stands in one (DOR-2091).

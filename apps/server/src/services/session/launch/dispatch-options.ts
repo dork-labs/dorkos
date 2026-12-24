@@ -43,6 +43,7 @@ export function dispatchOptions(
   } = snapshot;
   return {
     ...(opts.turnStarter !== undefined ? { turnStarter: opts.turnStarter } : {}),
+    ...(opts.wordsFrom !== undefined ? { wordsFrom: opts.wordsFrom } : {}),
     // Conditional, on the same idiom as the three below it. A turn with no
     // opinion about its directory must hand the runtime NO cwd, not a `cwd`
     // key holding `undefined`: the session route takes care not to stamp one

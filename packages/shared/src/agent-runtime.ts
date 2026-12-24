@@ -1389,6 +1389,14 @@ export interface MessageOpts extends SessionSettings {
    */
   carriedMarks?: { readonly outsider?: true };
   /**
+   * `'outside'` when what started this turn says its words are never the owner's or one of our
+   * agents': a mini app's message or start, a watcher's wake, a connected app's event, an outside
+   * agent (`wordsFromOrigin`). Server-derived from the turn's origin, never from a client. A
+   * runtime that labels where a message's words came from (Claude Code's SDK `origin`) reads it;
+   * it lowers nothing. Absent says nothing either way: the turn's marks still decide.
+   */
+  wordsFrom?: 'outside';
+  /**
    * The mode THIS turn starts from in place of the session's stored one: its
    * agent's current level, for a chat that follows its agent up (DOR-3175).
    * Set only at the registry's seam (`agent-level-bound.ts`), only for a chat a
@@ -1464,6 +1472,8 @@ export type DeliverMode = 'steer' | 'stage';
 export interface DeliverIntoTurnOpts {
   /** `'steer'` reaches the live turn; `'stage'` reaches the transcript only. */
   mode: DeliverMode;
+  /** Where this message's words came from, as {@link MessageOpts.wordsFrom}. */
+  wordsFrom?: MessageOpts['wordsFrom'];
   /**
    * The server-minted correlation id for this delivery (see
    * {@link MessageOpts.messageId}). A steer joins a turn whose `result` is

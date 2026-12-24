@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import type { UUID } from 'node:crypto';
+import type { SDKMessageOrigin } from '@anthropic-ai/claude-agent-sdk';
 import { resolveAsarUnpacked } from '../../shared/asar-path.js';
 import { logLocatorFailure } from '../../shared/run-probe.js';
 import { resolveRuntimeBinarySync } from '../../shared/resolve-binary.js';
@@ -64,6 +65,10 @@ type HeldPromptMessage = {
   shouldQuery?: boolean;
   /** The server-minted correlation id, carried as the SDK message's own `uuid`. */
   uuid?: UUID;
+  /** Where the words came from, when not the owner typing (`messaging/launch/message-origin.ts`). */
+  origin?: SDKMessageOrigin;
+  /** Set on a labelled steer or stage: mid-turn words that are not the person's (Security 12-24). */
+  isSynthetic?: boolean;
 };
 
 /** One message pushed into a held stream: its text, and the id it answers to. */
@@ -79,6 +84,10 @@ interface HeldPromptInput {
   shouldQuery?: boolean;
   /** Called at SDK input consumption, before this exact frame leaves DorkOS. */
   beforeSend?: (() => boolean | void) | undefined;
+  /** The SDK `origin` for words that did not come from the owner typing; unset for theirs. */
+  origin?: SDKMessageOrigin | undefined;
+  /** Mark the message `isSynthetic` too (a labelled steer or stage). */
+  isSynthetic?: true;
 }
 
 /**
@@ -100,6 +109,8 @@ function userMessage(input: HeldPromptInput): HeldPromptMessage {
     session_id: '',
     ...(input.shouldQuery === false ? { shouldQuery: false } : {}),
     ...(input.messageId !== undefined ? { uuid: input.messageId as UUID } : {}),
+    ...(input.origin !== undefined ? { origin: input.origin } : {}),
+    ...(input.isSynthetic === true ? { isSynthetic: true } : {}),
   };
 }
 
@@ -174,13 +185,20 @@ export interface HeldUserPrompt {
    *   turn window a result closes — a dequeued batch coalesces into one turn, so
    *   counting results against pushes is wrong the first time two messages are
    *   dequeued together. Omit it only for a message nothing needs to correlate.
+   * @param origin - The SDK `origin` when the words did not come from the owner
+   *   typing in this chat; omitted for theirs.
    * @returns `false`, having sent nothing, once the stream has ended — whether
    *   DorkOS closed it or the consumer walked away. A `true` is only ever a
    *   promise that the stream was open and the message was accepted, so a
    *   consumer that abandons the iteration in that same tick can still leave an
    *   accepted message undelivered.
    */
-  push: (content: string, messageId?: string, beforeSend?: () => boolean | void) => boolean;
+  push: (
+    content: string,
+    messageId?: string,
+    beforeSend?: () => boolean | void,
+    origin?: SDKMessageOrigin
+  ) => boolean;
   /**
    * Stage a message into the still-open stream: appended to the transcript with
    * `shouldQuery: false`, so the SDK runs NO assistant turn and merges it into
@@ -193,11 +211,27 @@ export interface HeldUserPrompt {
    *   message's `uuid`. Unlike a querying push there is no `result` to match it
    *   against — a staged message answers nothing — but the id still identifies
    *   the entry on the durable stream.
+   * @param origin - The SDK `origin` when the words are not the owner's typing; a
+   *   labelled stage is also sent `isSynthetic: true`, as {@link join} says why.
    * @returns `false`, having sent nothing, once the stream has ended; `true`
    *   when the staged message was accepted onto the open stream — with the same
    *   caveat as {@link push} that acceptance is not delivery.
    */
-  stage: (content: string, messageId?: string) => boolean;
+  stage: (content: string, messageId?: string, origin?: SDKMessageOrigin) => boolean;
+  /**
+   * Steer a message into the turn that is running: {@link push}, except that a
+   * labelled message (an `origin`) is also sent `isSynthetic: true`. Since SDK
+   * 0.3.332 auto mode reads an unlabelled MID-TURN message as the person's own
+   * words unless it is synthetic, and an origin alone does not change that
+   * (Security 12-24). The model still reads the words; the owner's steer, sent
+   * with no origin, carries neither.
+   *
+   * @param content - The message text, exactly as it will reach the model.
+   * @param messageId - The server-minted correlation id (see {@link push}).
+   * @param origin - The SDK `origin` when the words are not the owner's typing.
+   * @returns As {@link push}.
+   */
+  join: (content: string, messageId: string, origin?: SDKMessageOrigin) => boolean;
 }
 
 /**
@@ -286,19 +320,32 @@ function createHeldPrompt(messages: readonly HeldPromptInput[]): HeldUserPrompt 
       closed = true;
       wakeUp();
     },
-    push: (content: string, messageId?: string, beforeSend?: () => boolean | void) => {
+    push: (content, messageId, beforeSend, origin) => {
       if (closed) return false;
-      queue.push({ content, ...(messageId !== undefined ? { messageId } : {}), beforeSend });
+      queue.push({
+        content,
+        ...(messageId !== undefined ? { messageId } : {}),
+        beforeSend,
+        origin,
+      });
       wakeUp();
       return true;
     },
-    stage: (content: string, messageId?: string) => {
+    stage: (content, messageId, origin) => {
       if (closed) return false;
       queue.push({
         content,
         shouldQuery: false,
         ...(messageId !== undefined ? { messageId } : {}),
+        origin,
+        ...(origin !== undefined ? { isSynthetic: true as const } : {}),
       });
+      wakeUp();
+      return true;
+    },
+    join: (content, messageId, origin) => {
+      if (closed) return false;
+      queue.push({ content, messageId, origin, ...(origin ? { isSynthetic: true as const } : {}) });
       wakeUp();
       return true;
     },
@@ -317,14 +364,16 @@ function createHeldPrompt(messages: readonly HeldPromptInput[]): HeldUserPrompt 
  * @param messageId - The server-minted correlation id for the opening message,
  *   stamped as its SDK `uuid`. See {@link HeldUserPrompt.push} for why the id,
  *   and never the ordinal, is what a `result` is matched against.
+ * @param origin - The SDK `origin` when the words did not come from the owner typing.
  */
 export function createHeldUserPrompt(
   content: string,
   messageId?: string,
-  beforeSend?: () => boolean | void
+  beforeSend?: () => boolean | void,
+  origin?: SDKMessageOrigin
 ): HeldUserPrompt {
   return createHeldPrompt([
-    { content, ...(messageId !== undefined ? { messageId } : {}), beforeSend },
+    { content, ...(messageId !== undefined ? { messageId } : {}), beforeSend, origin },
   ]);
 }
 

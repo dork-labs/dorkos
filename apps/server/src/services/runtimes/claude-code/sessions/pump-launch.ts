@@ -73,6 +73,8 @@ export interface PumpLaunchPlan {
   effectiveCwd: string;
   /** The message as it reaches the model, context bag prepended (ADR-0273). */
   enrichedContent: string;
+  /** The SDK `origin` for words that did not come from the owner typing (`message-origin.ts`). */
+  origin?: ResolvedLaunch['origin'];
   /** The mesh agent this directory hosts, for `last_seen` stamping. */
   meshAgentId: string | undefined;
   /** Events the turn must yield before any SDK output. */
@@ -102,6 +104,7 @@ export function pumpLaunchPlanOf(
     toolTurnSettings: resolved.toolTurnSettings,
     effectiveCwd,
     enrichedContent: resolved.enrichedContent,
+    ...(resolved.origin ? { origin: resolved.origin } : {}),
     meshAgentId: resolved.meshAgentId,
     statusEvents: resolved.statusEvents,
     ...(resolved.substitution ? { substitution: resolved.substitution } : {}),

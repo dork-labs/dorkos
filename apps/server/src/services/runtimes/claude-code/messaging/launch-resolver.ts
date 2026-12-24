@@ -104,8 +104,9 @@ import { turnReadRoots } from '../tool-gate/held-turn-reads.js';
 import { shellGuardMatcher } from '../shell-guard/shell-guard-launch.js';
 import { neverAskMatcher, turnOutsideChecks } from '../tool-gate/never-ask-hook.js';
 import { NOTE_WRITES_AFTER, noteWritesBefore } from '../tool-gate/extension-write-note.js';
-import { marksHold } from '../../../core/turn-power/turn-marks.js';
+import { marksForTurn, marksHold } from '../../../core/turn-power/turn-marks.js';
 import { marksOf } from '../../../core/turn-power/turn-levels.js';
+import { messageOriginOf } from './launch/message-origin.js';
 import { applyFolderAllowsToLaunch } from '../folder-settings/launch-folder-allows.js';
 import {
   applyFolderConfigToLaunch,
@@ -919,6 +920,7 @@ export async function resolveLaunch(args: {
     toolTurnSettings,
     sdkOptions,
     enrichedContent,
+    origin: messageOriginOf(marked || marksHold(marksForTurn(messageOpts)), messageOpts),
     meshAgentId,
     statusEvents,
     ...(commitSubstitution ? { substitution: commitSubstitution } : {}),
