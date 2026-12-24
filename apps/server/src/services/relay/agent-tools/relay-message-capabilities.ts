@@ -83,7 +83,7 @@ import {
   createBindingListSessionsHandler,
 } from './binding-tools.js';
 import { checkedNotifyTargetLabel } from '../notify-target.js';
-import { checkedCallTarget } from './notify-call-target.js';
+import { checkedCallTarget, notifyChatWords } from './notify-call-target.js';
 
 const [LIST_ENDPOINTS, NOTIFY_USER] = RELAY_MESSAGE_TOOL_NAMES;
 const [LIST_BINDINGS, CREATE_BINDING, DELETE_BINDING, LIST_BINDING_CHATS] = BINDING_TOOL_NAMES;
@@ -235,10 +235,8 @@ export const relayMessageAgentToolsDomain: CapabilityDomain = {
       describeApprovalSubject: async (deps, input) => {
         const target = checkedCallTarget(input);
         if (!target) return undefined;
-        const adapter = deps.operatorDeps?.bindingStore
-          ?.getAll()
-          .find((binding) => binding.id === target.bindingId)?.adapterId;
-        const label = adapter ? `${adapter} chat ${target.chatId}` : `chat ${target.chatId}`;
+        // Named in words; the id binds the yes and stays behind the card's ⓘ.
+        const label = notifyChatWords(target, deps.operatorDeps ?? {});
         return { label, id: `${target.bindingId}:${target.chatId}` };
       },
       auditAction: 'mcp.relay_notify_user',

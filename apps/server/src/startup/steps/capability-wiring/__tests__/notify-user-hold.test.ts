@@ -253,7 +253,7 @@ describe("the chat a marked turn's note was checked against", () => {
 
   it('sends a note a person said yes to only to the chat the card named', async () => {
     expect(check('group')).toBe('messages');
-    expect(checkedNotifyTargetLabel(note, 'chat-juno')).toBe(`chat -900 on ${chats.group.id}`);
+    expect(checkedNotifyTargetLabel(note, 'chat-juno')).toBe('a telegram chat');
     // Another chat sending the same words never sees this chat on its card.
     expect(checkedNotifyTargetLabel(note, 'chat-kai')).toBeUndefined();
     const publish = vi.fn<Publish>(async () => ({ deliveredTo: 1 }));

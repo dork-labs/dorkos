@@ -174,6 +174,8 @@ export const conformancePersonDoorDeps: Pick<
     docThread: {} as NonNullable<CapabilityDeps['publishingDeps']>['docThread'],
     agentFolderOf: () => undefined,
     agentIdOf: () => undefined,
+    agentNameOf: () => undefined,
+    roomOfChat: () => undefined,
     turnReadOutsideWords: () => false,
     recordMarkRefused: () => undefined,
     markOutside: () => undefined,

@@ -4397,6 +4397,9 @@
           "activity": {
             "$ref": "#/components/schemas/SessionActivity"
           },
+          "phase": {
+            "$ref": "#/components/schemas/SessionPhase"
+          },
           "steerable": {
             "type": "boolean"
           }
@@ -4625,6 +4628,14 @@
         },
         "required": [
           "toolName"
+        ]
+      },
+      "SessionPhase": {
+        "type": "string",
+        "enum": [
+          "reasoning",
+          "tool",
+          "text"
         ]
       },
       "InteractionPendingEvent": {
@@ -6252,6 +6263,10 @@
                                 "server": {
                                   "type": "string",
                                   "pattern": "^(?!.*__)[\\w.:-]{1,120}$"
+                                },
+                                "endpoint": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-f]{64}$"
                                 },
                                 "id": {
                                   "type": "string",
@@ -16315,6 +16330,10 @@
                                   "type": "string",
                                   "pattern": "^(?!.*__)[\\w.:-]{1,120}$"
                                 },
+                                "endpoint": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-f]{64}$"
+                                },
                                 "id": {
                                   "type": "string",
                                   "pattern": "^ts_[a-z0-9]{8,40}$"
@@ -20157,6 +20176,60 @@
           },
           "lastChangedAt": {
             "type": "string"
+          },
+          "publisher": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "agentId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "agentId",
+              "name"
+            ],
+            "description": "The agent that published it. Null for a person, or when no agent is known."
+          },
+          "room": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "roomId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "roomId",
+              "name"
+            ],
+            "description": "The room whose chat published it: `#slug` for a channel. Null for a direct chat."
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "doc",
+              "site",
+              null
+            ],
+            "description": "A doc, or a site (web files or a mini app). Null when the app has no record."
           }
         },
         "required": [
@@ -20171,7 +20244,10 @@
           "shownDigest",
           "passwordGeneration",
           "createdAt",
-          "lastChangedAt"
+          "lastChangedAt",
+          "publisher",
+          "room",
+          "kind"
         ]
       },
       "ConnectorGrantExclusionChange": {
@@ -95428,6 +95504,30 @@
             "required": false,
             "description": "How many this page holds, 1 to 200.",
             "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Only pages published from this room`s chats. A page may hold more or fewer rows."
+            },
+            "required": false,
+            "description": "Only pages published from this room`s chats. A page may hold more or fewer rows.",
+            "name": "roomId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Only pages this agent published. A page may hold more or fewer rows."
+            },
+            "required": false,
+            "description": "Only pages this agent published. A page may hold more or fewer rows.",
+            "name": "agentId",
             "in": "query"
           }
         ],

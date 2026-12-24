@@ -10,10 +10,12 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  McpTrustCandidateSchema,
   TrustedSourceSchema,
-  type NewTrustedSource,
+  type McpTrustCandidate,
   type PermissionSurface,
   type TrustedSource,
+  type TrustedSourceAdd,
 } from '@dorkos/shared/permissions';
 import { useTransport } from '@/layers/shared/model';
 import { permissionKeys } from './permission-keys';
@@ -46,9 +48,31 @@ export function useTrustedSources() {
   });
 }
 
-/** One add: the place, and where it was added. */
+/**
+ * The MCP servers that can be trusted, each with its endpoint in words. A candidate that doesn't
+ * fit its shape is left out, never offered. Read only once a person picks the MCP server kind,
+ * where the picker mounts.
+ *
+ * @returns The TanStack Query result for `GET /api/permissions/trusted-sources/mcp-candidates`.
+ */
+export function useMcpTrustCandidates() {
+  const transport = useTransport();
+  return useQuery({
+    queryKey: permissionKeys.mcpTrustCandidates(),
+    queryFn: async (): Promise<McpTrustCandidate[]> => {
+      const answer = await transport.listMcpTrustCandidates();
+      const list = Array.isArray(answer?.candidates) ? answer.candidates : [];
+      return list.flatMap((raw) => {
+        const parsed = McpTrustCandidateSchema.safeParse(raw);
+        return parsed.success ? [parsed.data] : [];
+      });
+    },
+  });
+}
+
+/** One add: the place (an MCP server by its candidate), and where it was added. */
 interface AddTrustedSourceInput {
-  entry: NewTrustedSource;
+  entry: TrustedSourceAdd;
   surface: PermissionSurface;
 }
 

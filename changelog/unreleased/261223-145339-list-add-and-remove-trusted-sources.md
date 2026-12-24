@@ -6,4 +6,4 @@ covers:
 
 ### Added
 
-- See, add and remove your trusted sources in Settings → Permissions. When an agent you made reads from one, it doesn't have to ask you first. A source can be a connected account, a website or code host, or a folder on this computer. The page says when a source can include text from people outside your team, like a public repo. MCP servers can't be trusted yet. Only you can see or change the list.
+- See, add and remove your trusted sources in Settings → Permissions. When an agent you made reads from one, it doesn't have to ask you first. A source can be a connected account, a website or code host, or a folder on this computer. The page says when a source can include text from people outside your team, like a public repo. Only you can see or change the list.
