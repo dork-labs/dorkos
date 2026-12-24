@@ -52,6 +52,15 @@ import { APPROVAL_DETAIL_MAX_LENGTH, APPROVAL_SUMMARY_MAX_LENGTH } from './appro
 import { stableStringify } from './capabilities.js';
 
 /**
+ * The MCP tool argument a retry passes its approval token in. A plain string (no I/O, no space
+ * state), here so the computer's browser viewers and the space's gate read one copy.
+ */
+export const APPROVAL_TOKEN_ARGUMENT = 'approvalToken';
+
+/** The HTTP header a retry passes its approval token in. Plain, like {@link APPROVAL_TOKEN_ARGUMENT}. */
+export const APPROVAL_TOKEN_HEADER = 'x-dorkos-approval';
+
+/**
  * An invocation input that cannot be bound to an approval because canonicalizing
  * it would lose information.
  *

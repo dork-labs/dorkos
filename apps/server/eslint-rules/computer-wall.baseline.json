@@ -391,11 +391,6 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/session/browser-viewers/viewer-person.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/session/fleet/auto-handoff.ts": {
       "space": 1,
       "frontDoor": 1,
