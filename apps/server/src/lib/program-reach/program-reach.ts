@@ -23,13 +23,13 @@ import { readCallerPrincipal } from '../caller-principal.js';
 import type { RequestFacts } from '../../http/request-facts.js';
 
 /** What a key may read: its own conversations, or all chats. */
-export type ProgramReach = 'own' | 'all';
+type ProgramReach = 'own' | 'all';
 
 /** The lowest level, `{ asks: 'always', reach: 'read' }`: every action past reading waits. */
 export const LOWEST_LEVEL: TurnPermissionLevel = PROGRAM_LEVELS['Read only'];
 
 /** What the owner set for one key, as the doors read it. */
-export interface ProgramSetting {
+interface ProgramSetting {
   /** Its reach; `own` for a key with no row. */
   readonly reach: ProgramReach;
   /** Its level, or null for the lowest. */
@@ -113,7 +113,7 @@ export function programReachStoreFor(
 }
 
 /** The caller key a program's seats are written under (§6.2). */
-export function programCallerKey(keyId: string): string {
+function programCallerKey(keyId: string): string {
   return `program:${keyId}`;
 }
 
@@ -122,7 +122,7 @@ export function programCallerKey(keyId: string): string {
  *
  * @param keyId - The key's record id.
  */
-export function programReachOf(keyId: string): ProgramReach {
+function programReachOf(keyId: string): ProgramReach {
   try {
     return store?.setting(keyId)?.reach ?? 'own';
   } catch {

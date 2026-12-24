@@ -102,6 +102,7 @@ const PERSON_ONLY = {
  * @param scope - Whose seats bound the caller.
  * @param capabilityId - The tool's capability.
  * @param args - The tool's arguments, for the chat it names.
+ * @internal Exported for testing.
  */
 export function seatRefusal(
   scope: SeatScope,

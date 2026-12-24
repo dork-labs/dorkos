@@ -27,7 +27,7 @@ const callerKinds = sql.raw(AGENT_SEND_CALLER_KINDS.map((kind) => `'${kind}'`).j
  *
  * Space data, kept in this computer's store beside the run record until the
  * private space is a tenant on the space store (§6.5). Only
- * `apps/server/src/services/runs/sends/` reads or writes it.
+ * its store (`services/runs/sends/`, with `agent.send`, D7) and the program reach check read it.
  */
 export const agentSendSeats = sqliteTable(
   'agent_send_seats',

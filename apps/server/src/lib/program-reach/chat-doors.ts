@@ -47,6 +47,8 @@ export const NEW_CHAT_DOOR: ChatDoor = {
 /**
  * The person-only doors, asked before the seat doors so a static path under
  * `/api/sessions` never reads as a chat id.
+ *
+ * @internal Exported for testing.
  */
 export const PERSON_DOORS: readonly ChatDoor[] = [
   // §8.7's table.
@@ -76,7 +78,11 @@ export const PERSON_DOORS: readonly ChatDoor[] = [
   { door: 'GET /api/feedback/room-transcript', answer: 'person' },
 ];
 
-/** The seat-checked doors. */
+/**
+ * The seat-checked doors.
+ *
+ * @internal Exported for testing.
+ */
 export const SEAT_DOORS: readonly ChatDoor[] = [
   // Every route under a chat id, whichever router serves it: the session
   // routes, the capability routes (`runs.chat_runs` and the rest) and the SSE stream.
@@ -91,7 +97,7 @@ export const SEAT_DOORS: readonly ChatDoor[] = [
  * `routes/events-socket.ts`), and `runs.get`, `runs.halt` and the run stream
  * answer only the caller's own runs (§9.5) when they are built.
  */
-export const UPGRADE_DOORS: readonly ChatDoor[] = [
+const UPGRADE_DOORS: readonly ChatDoor[] = [
   { door: 'WS /api/sessions/:chat/events', answer: 'seat' },
   { door: 'WS /api/events', answer: 'person' },
 ];
@@ -112,6 +118,8 @@ export const MCP_CHAT_TOOLS: Readonly<Record<string, ChatDoorAnswer>> = {
 
 /**
  * Outside MCP tools that name a chat but are no chat door, each with why.
+ *
+ * @internal Exported for testing.
  */
 export const NOT_CHAT_TOOLS: Readonly<Record<string, string>> = {
   'audit.query': 'the audit trail, which every caller may read; a chat id only filters it',
@@ -123,6 +131,8 @@ export const NOT_CHAT_TOOLS: Readonly<Record<string, string>> = {
  * Routes whose path says "session" or "chat" but which are no chat door, each
  * with why, written as doors are. The census reads these as answered; nothing
  * enforces them.
+ *
+ * @internal Exported for testing.
  */
 export const NOT_CHAT_DOORS: Readonly<Record<string, string>> = {
   'ALL /api/session-relay/*': 'the link to your own DorkOS on the web, not a chat',
