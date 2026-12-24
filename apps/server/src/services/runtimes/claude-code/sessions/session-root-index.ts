@@ -20,6 +20,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { resolveClaudeRootSet } from '../claude-config-dir.js';
+import { projectSlug } from './project-slug.js';
 
 /**
  * The Claude root a transcript at `<root>/projects/<slug>/<id>.jsonl` lives
@@ -66,18 +67,19 @@ export class SessionRootIndex {
   }
 
   /**
-   * The account holding this session's transcript.
+   * The account holding this session's transcript. The slug is worked out per
+   * account, because an account on a filesystem that refuses long names files
+   * a long path under a shorter name (see `project-slug.ts`).
    *
-   * @param slug - Project slug of the session's working directory.
+   * @param cwd - The session's working directory.
    * @param sessionId - SDK session id.
    * @returns The account's config directory, or undefined when no account has it.
    */
-  async forTranscript(slug: string, sessionId: string): Promise<string | undefined> {
+  async forTranscript(cwd: string, sessionId: string): Promise<string | undefined> {
     // The slug is part of the key so a hit still means "the transcript is under
     // THIS project", which is what the existence probes downstream promise.
-    return this.find(
-      `transcript\0${slug}\0${sessionId}`,
-      path.join('projects', slug, `${sessionId}.jsonl`)
+    return this.find(`transcript\0${projectSlug(cwd)}\0${sessionId}`, (root) =>
+      path.join('projects', projectSlug(cwd, root), `${sessionId}.jsonl`)
     );
   }
 
@@ -89,7 +91,7 @@ export class SessionRootIndex {
    * @returns The account's config directory, or undefined when no account has it.
    */
   async forTodoFile(sessionId: string): Promise<string | undefined> {
-    return this.find(`todo\0${sessionId}`, path.join('todos', `${sessionId}.json`));
+    return this.find(`todo\0${sessionId}`, () => path.join('todos', `${sessionId}.json`));
   }
 
   /**
@@ -109,7 +111,10 @@ export class SessionRootIndex {
    * buys is a todo list that appears when it is written rather than after a cache
    * expiry, which is the trade this reader is for.
    */
-  private async find(cacheKey: string, relativePath: string): Promise<string | undefined> {
+  private async find(
+    cacheKey: string,
+    relativePath: (root: string) => string
+  ): Promise<string | undefined> {
     const remembered = this.roots.get(cacheKey);
     if (remembered !== undefined) return remembered;
     // Possibly empty: an account with no `projects/` is excluded even when it is
@@ -117,7 +122,7 @@ export class SessionRootIndex {
     // That is "no sessions", not an error (spec §9).
     for (const root of resolveClaudeRootSet()) {
       try {
-        await fs.access(path.join(root, relativePath));
+        await fs.access(path.join(root, relativePath(root)));
       } catch {
         continue;
       }

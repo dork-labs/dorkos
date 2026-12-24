@@ -90,6 +90,17 @@ function codeOf(text: string): string {
 }
 
 /**
+ * An inner call's outcome (§5.11): the same as {@link outcomeOf}, but its output
+ * is not held to the wire's bound, because it never leaves this process.
+ *
+ * @param result - What the registry answered.
+ */
+export function innerOutcomeOf(result: CallToolResult): ToolsPortOutcome {
+  if (result.isError) return outcomeOf(result);
+  return { ok: true, output: (result.structuredContent ?? textOf(result)) as never };
+}
+
+/**
  * The port's outcome for one MCP answer.
  *
  * @param result - What the registry answered.

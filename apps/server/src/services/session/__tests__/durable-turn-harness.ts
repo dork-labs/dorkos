@@ -52,6 +52,7 @@ import { createRoomSubsystem, setRoomService } from '../../rooms/index.js';
 import { directRoomRunner, directRoomTurnLine } from '../../rooms/__tests__/room-door.fixture.js';
 import type { RoomTurnRequest, RoomTurnRunner } from '../../rooms/room-trigger.js';
 import { viewerOf } from '../../rooms/__tests__/room-viewers.js';
+import { withInnerReads } from '../browser-seat/__tests__/inner-read-fixture.js';
 
 /**
  * Run one complete turn of `runtime` through a persistence-enabled projector
@@ -628,17 +629,15 @@ export interface RoomCanvasTurnOutcome {
  * The second member is what makes "appears in the next turn's context" a real
  * question rather than a re-read of the table. It is seated `silent`, so the
  * canvas change cannot trigger it — and the dispatch count is taken BEFORE it is
- * deliberately asked a question, which is what turns "no turn was triggered"
- * into something that can fail.
+ * asked a question, which turns "no turn was triggered" into one that can fail.
  *
  * @param runtime - The runtime under test.
  * @param opts.agentPath - The agent that takes the turn.
  * @param opts.otherAgentPath - A second member, whose next context is read.
- * @param opts.produce - Called with the turn's session id and the `roomTurn`
- *   marker the runner really minted for it; how this adapter comes to emit a
- *   canvas command inside the turn. The marker is handed over rather than
- *   rebuilt because the turn id keys the per-turn ledger — a command applied
- *   under a different one would write a row and no line.
+ * @param opts.produce - Called with the turn's session id, the `roomTurn` marker
+ *   the runner really minted for it (the turn id keys the per-turn ledger, so a
+ *   rebuilt one would write a row and no line), and Ana's caller with the tools
+ *   port's door, as `control_ui` takes it; how this adapter emits a canvas command.
  * @returns What the room holds afterwards.
  */
 export async function driveRoomCanvasTurn(
@@ -648,7 +647,8 @@ export async function driveRoomCanvasTurn(
     otherAgentPath: string;
     produce: (
       sessionId: string,
-      roomTurn: NonNullable<MessageOpts['roomTurn']>
+      roomTurn: NonNullable<MessageOpts['roomTurn']>,
+      caller: ReturnType<typeof withInnerReads<{ sessionId: string }>>
     ) => void | Promise<void>;
   }
 ): Promise<RoomCanvasTurnOutcome> {
@@ -709,11 +709,11 @@ export async function driveRoomCanvasTurn(
         ...request,
         onSessionBound: (id) => {
           request.onSessionBound(id);
-          // The adapter's own way of emitting a canvas command, fired once the
-          // turn's session really exists and deliberately NOT awaited: the
-          // command has to land inside the turn that is still running.
+          // The adapter's own way of emitting a canvas command, fired once the turn's session
+          // exists and NOT awaited: it has to land inside the turn that is still running.
           if (request.authorId === firstTurnAuthorId && marker !== undefined) {
-            void opts.produce(id, marker);
+            const identity = { agentPath: opts.agentPath, displayName: 'Ana', createdAt: now };
+            void opts.produce(id, marker, withInnerReads({ sessionId: id, identity }));
           }
         },
       });

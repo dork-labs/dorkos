@@ -10,11 +10,8 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StreamEvent } from '@dorkos/shared/types';
-import {
-  AgentPauseService,
-  initAgentPause,
-  resetAgentPause,
-} from '../../mesh/pause/agent-pause.js';
+import { initAgentPause, resetAgentPause } from '../../mesh/pause/agent-pause.js';
+import { createPauseService } from '../../mesh/pause/__tests__/pause-service.fixtures.js';
 import { createSessionRoomTurnRunner } from '../room-turn-runner.js';
 import {
   agentLookupFor,
@@ -145,7 +142,7 @@ describe('the parity table, through the real turn port (T10a)', () => {
 
   it('the agent was paused before its turn: agent_paused', async () => {
     const w = open();
-    const pauses = new AgentPauseService({ db: world.db });
+    const pauses = createPauseService({ db: world.db });
     initAgentPause(pauses);
     await pauses.pause(ANA.id, { accountId: 'install:inst-1', kind: 'person', name: 'Dana' });
     w.ask();

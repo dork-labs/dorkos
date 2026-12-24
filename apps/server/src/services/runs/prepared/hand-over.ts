@@ -1,5 +1,6 @@
 /** A private prepared launch keeps one original run and hands over once without a start effect. */
-import { RunIdSchema, StartTurnInputSchema } from '@dorkos/shared/turn-port';
+import { RunIdSchema, StartTurnFieldsSchema } from '@dorkos/shared/turn-port';
+import { RelayMessageContentSchema } from '@dorkos/shared/session-relay';
 import { z } from 'zod';
 import type { LaunchReservation } from '../../session/turn-port/index.js';
 import type { HandOverNowDeps } from '../hand-over-now.js';
@@ -13,7 +14,7 @@ import { startPayloadOf } from '../effects/start-payload.js';
 
 // These runtimes keep their native IDs internal. The ordinary launch can also
 // run runtimes that discover a new public chat ID while handing over input.
-const checkedStart = StartTurnInputSchema.pick({
+const checkedStart = StartTurnFieldsSchema.pick({
   sessionId: true,
   agentId: true,
   cwd: true,
@@ -28,6 +29,7 @@ const checkedStart = StartTurnInputSchema.pick({
   origin: true,
   tier: true,
 }).extend({
+  content: RelayMessageContentSchema,
   runtime: z.enum(['codex', 'opencode']),
   origin: z.strictObject({ kind: z.literal('agent-launch') }),
   tier: z.literal('owner'),

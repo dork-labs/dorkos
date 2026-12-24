@@ -27,30 +27,31 @@ export function createAccountSigninMethods(baseUrl: string) {
         ...(Object.keys(pin).length ? { body: pin } : {}),
       })) as DelegatedLoginResult;
     },
-    getClaudeSigninPolicy: (): Promise<ClaudeSigninPolicyView> =>
-      api.call('runtimes.getClaudeCodeSignins', {}),
-    changeClaudeSigninPolicy(input: ClaudeSigninPolicyChange): Promise<{ ok: boolean }> {
+    // A person-only capability never answers `202`, so the result is the success body.
+    getClaudeSigninPolicy: async (): Promise<ClaudeSigninPolicyView> =>
+      (await api.call('runtimes.claude_signins', {})) as ClaudeSigninPolicyView,
+    async changeClaudeSigninPolicy(input: ClaudeSigninPolicyChange): Promise<{ ok: boolean }> {
       switch (input.action) {
         case 'add-org':
-          return api.call('runtimes.createClaudeCodeSigninsOrganizations', {
+          return (await api.call('runtimes.add_never_use_organization', {
             body: { orgId: input.orgId, label: input.label },
-          });
+          })) as { ok: boolean };
         case 'remove-org':
-          return api.call('runtimes.deleteClaudeCodeSigninsOrganizations', {
+          return (await api.call('runtimes.remove_never_use_organization', {
             path: { id: input.orgId },
-          });
+          })) as { ok: boolean };
         case 'exclude-folder':
-          return api.call('runtimes.createClaudeCodeSigninsFolders', {
+          return (await api.call('runtimes.add_never_use_folder', {
             body: { accountId: input.accountId },
-          });
+          })) as { ok: boolean };
         case 'allow-folder':
-          return api.call('runtimes.deleteClaudeCodeSigninsFolders', {
+          return (await api.call('runtimes.remove_never_use_folder', {
             path: { id: input.accountId },
-          });
+          })) as { ok: boolean };
         case 'accept':
-          return api.call('runtimes.confirm_signin', {
+          return (await api.call('runtimes.confirm_signin', {
             path: { id: input.accountId },
-          }) as Promise<{ ok: boolean }>;
+          })) as { ok: boolean };
       }
     },
   };

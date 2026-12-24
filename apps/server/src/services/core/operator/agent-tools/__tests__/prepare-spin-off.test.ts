@@ -34,6 +34,7 @@ import {
 import { agentCredentialDigest } from '../../../capabilities/context/caller-binding.js';
 import { createMockSessionWithReading } from '@dorkos/test-utils';
 import { createSessionRoutes } from '../../../../../routes/sessions.js';
+import { mountSessionRoutes } from '../../../../../routes/__tests__/chat-read-routes.js';
 import { createCapabilityAttributionObserver } from '../../../agent-identity/capability-attribution.js';
 import { ActivityService } from '../../../../record/activity/activity-service.js';
 import { AuditLog } from '../../../../record/audit/audit-log.js';
@@ -270,8 +271,8 @@ it('makes a prepared chat available for ordinary messages after its own release'
   const { prepare } = setup();
   wireSessionVisibility({ db, accounts: { agentAccountId: () => AGENT.id } });
   const app = createApiApp({ admission: new MainRequestAdmission() });
-  app.route(
-    '/api/sessions',
+  mountSessionRoutes(
+    app, // with `sessions.get` on the capability mount (DOR-4978)
     createSessionRoutes({ turns: { handOver: record.handOver, port: () => record.port } })
   );
   listener = getRequestListener(app.fetch, {

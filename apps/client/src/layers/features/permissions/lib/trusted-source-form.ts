@@ -1,24 +1,30 @@
 /**
  * What the "Trusted sources" add control sends: the person's answers, turned into an entry and
- * checked against the same shape the server holds it to (`NewTrustedSourceSchema`) before it
- * leaves the app.
+ * checked against the same shape the server holds it to (`TrustedSourceAddSchema`) before it
+ * leaves the app. An MCP server is sent as the candidate the server issued, never an endpoint.
  *
  * @module features/permissions/lib/trusted-source-form
  */
 import {
-  NewTrustedSourceSchema,
+  connectionScopeValue,
+  NARROWABLE_TOOLKIT_SCOPES,
   TRUSTED_CODE_HOSTS,
-  type NewTrustedSource,
+  TrustedSourceAddSchema,
+  type TrustedSourceAdd,
 } from '@dorkos/shared/permissions';
 import {
+  TRUSTED_SOURCE_BAD_CHANNEL,
   TRUSTED_SOURCE_BAD_FOLDER,
   TRUSTED_SOURCE_BAD_HOST,
   TRUSTED_SOURCE_BAD_PATH,
+  TRUSTED_SOURCE_BAD_REPO,
   TRUSTED_SOURCE_PICK_ACCOUNT,
+  TRUSTED_SOURCE_PICK_MCP,
+  TRUSTED_SOURCE_PICK_TEAM,
 } from './trusted-sources-copy';
 
-/** The kinds a person can pick today. An MCP server is shown, but can't be picked. */
-export type PickableTrustedSourceKind = 'connection' | 'host' | 'local-path';
+/** The kinds a person can pick. */
+export type PickableTrustedSourceKind = 'connection' | 'host' | 'mcp-server' | 'local-path';
 
 /** The add control's answers. */
 export interface TrustedSourceForm {
@@ -31,10 +37,70 @@ export interface TrustedSourceForm {
   path: string;
   /** What the person typed for a folder. */
   folder: string;
+  /** The picked MCP server's candidate id, for `mcp-server`. */
+  candidate?: string | undefined;
+  /**
+   * The one place a connection is narrowed to, for an app that can narrow: a Linear team's id
+   * and name, or a typed GitHub repo or Slack channel id. Empty or absent: the whole account.
+   */
+  scope?: { value: string; label?: string | undefined } | undefined;
 }
 
 /** The names a toolkit may carry into an entry, for its label. */
 const TOOLKIT_NAME = /^[\w.-]{1,80}$/;
+
+/** The apps a connection can be narrowed in. */
+export type NarrowableToolkit = keyof typeof NARROWABLE_TOOLKIT_SCOPES;
+
+/**
+ * The app a connection can be narrowed in, or `undefined` for any other app.
+ *
+ * @param toolkit - The connection's app.
+ */
+export function narrowableToolkit(toolkit: string | undefined): NarrowableToolkit | undefined {
+  const app = toolkit?.toLowerCase();
+  return app && Object.hasOwn(NARROWABLE_TOOLKIT_SCOPES, app)
+    ? (app as NarrowableToolkit)
+    : undefined;
+}
+
+/** What to say when a typed place isn't one, by app. */
+const BAD_SCOPE: Readonly<Record<NarrowableToolkit, string>> = {
+  linear: TRUSTED_SOURCE_PICK_TEAM,
+  github: TRUSTED_SOURCE_BAD_REPO,
+  slack: TRUSTED_SOURCE_BAD_CHANNEL,
+};
+
+/** A connection entry, narrowed when the form names a place in an app that can narrow. */
+function connectionEntry(
+  connection: { connectionId: string; toolkit: string },
+  scope: TrustedSourceForm['scope']
+): { entry: TrustedSourceAdd } | { error: string } {
+  const { connectionId, toolkit } = connection;
+  const entry = {
+    kind: 'connection',
+    connectionId,
+    ...(TOOLKIT_NAME.test(toolkit) ? { toolkit } : {}),
+  };
+  const app = narrowableToolkit(toolkit);
+  const typed = scope?.value.trim() ?? '';
+  if (!app || typed === '') return checked(entry, TRUSTED_SOURCE_PICK_ACCOUNT);
+  const kind = NARROWABLE_TOOLKIT_SCOPES[app];
+  const value = connectionScopeValue(
+    kind,
+    app === 'github' ? typed.replace(/^\/+|\/+$/g, '') : typed
+  );
+  if (value === undefined) return { error: BAD_SCOPE[app] };
+  const label = scope?.label?.trim();
+  return checked(
+    {
+      ...entry,
+      toolkit: app,
+      scope: { kind, value, ...(label ? { label: label.slice(0, 120) } : {}) },
+    },
+    BAD_SCOPE[app]
+  );
+}
 
 /**
  * A typed host as the list holds it: trimmed, lowercase, with no scheme or trailing slash.
@@ -65,24 +131,16 @@ export function isCodeHost(typed: string): boolean {
  */
 export function trustedSourceFromForm(
   form: TrustedSourceForm
-): { entry: NewTrustedSource } | { error: string } {
+): { entry: TrustedSourceAdd } | { error: string } {
   switch (form.kind) {
-    case 'connection': {
-      if (!form.connection) return { error: TRUSTED_SOURCE_PICK_ACCOUNT };
-      const { connectionId, toolkit } = form.connection;
-      return checked(
-        {
-          kind: 'connection',
-          connectionId,
-          ...(TOOLKIT_NAME.test(toolkit) ? { toolkit } : {}),
-        },
-        TRUSTED_SOURCE_PICK_ACCOUNT
-      );
-    }
+    case 'connection':
+      return form.connection
+        ? connectionEntry(form.connection, form.scope)
+        : { error: TRUSTED_SOURCE_PICK_ACCOUNT };
     case 'host': {
       const host = normalizeHost(form.host);
       const path = form.path.trim().replace(/^\/+|\/+$/g, '');
-      if (!NewTrustedSourceSchema.safeParse({ kind: 'host', host }).success) {
+      if (!TrustedSourceAddSchema.safeParse({ kind: 'host', host }).success) {
         return { error: TRUSTED_SOURCE_BAD_HOST };
       }
       return checked(
@@ -90,6 +148,8 @@ export function trustedSourceFromForm(
         TRUSTED_SOURCE_BAD_PATH
       );
     }
+    case 'mcp-server':
+      return checked({ kind: 'mcp-server', candidate: form.candidate }, TRUSTED_SOURCE_PICK_MCP);
     case 'local-path':
       return checked({ kind: 'local-path', path: form.folder.trim() }, TRUSTED_SOURCE_BAD_FOLDER);
   }
@@ -99,7 +159,7 @@ export function trustedSourceFromForm(
 function checked(
   candidate: unknown,
   error: string
-): { entry: NewTrustedSource } | { error: string } {
-  const parsed = NewTrustedSourceSchema.safeParse(candidate);
+): { entry: TrustedSourceAdd } | { error: string } {
+  const parsed = TrustedSourceAddSchema.safeParse(candidate);
   return parsed.success ? { entry: parsed.data } : { error };
 }

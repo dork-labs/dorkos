@@ -54,7 +54,7 @@ vi.mock('../../services/session/launch/launch-session.js', async (importOriginal
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withTurnControls } from '../../http/__tests__/composed-listener.js';
 import type { SessionRouteDeps } from '../../routes/sessions.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import {
@@ -70,7 +70,8 @@ const admission = new MainRequestAdmission();
 /** What the session routes read; the tests change it between requests. */
 const sessionLocals: Record<string, unknown> = {};
 const server = listeningServer(
-  composedListener(admission, { sessions: sessionLocals as SessionRouteDeps })
+  // `GET /recent` is `sessions.list_recent` on the capability mount (DOR-4978).
+  composedListener(admission, withTurnControls({ sessions: sessionLocals as SessionRouteDeps }))
 );
 
 const CHAT = '00000000-0000-4000-8000-000000000001';

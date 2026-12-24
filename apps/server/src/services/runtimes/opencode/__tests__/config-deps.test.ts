@@ -37,7 +37,7 @@ async function writeLockNamingPlugin(dir: string): Promise<void> {
     path.join(dir, 'package-lock.json'),
     JSON.stringify({
       lockfileVersion: 3,
-      packages: { '': { dependencies: { [PLUGIN]: '1.19.3' } } },
+      packages: { '': { dependencies: { [PLUGIN]: '1.19.6' } } },
     })
   );
 }

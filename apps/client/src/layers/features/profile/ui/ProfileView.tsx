@@ -15,7 +15,7 @@ import type { TeamMember } from '@dorkos/shared/team-schemas';
 import { Skeleton } from '@/layers/shared/ui';
 import { useSafeNavigate } from '@/layers/shared/model';
 import { useCurrentAgent } from '@/layers/entities/agent';
-import { useDmViewEnabled } from '@/layers/entities/config';
+import { useDmViewEnabled, usePublishedPagesAvailable } from '@/layers/entities/config';
 import { useInteractionStore } from '@/layers/entities/interactions';
 import { useOpenDirectChat, useRoomBoundSession } from '@/layers/entities/room';
 import {
@@ -30,6 +30,7 @@ import { useAgentLevel } from '@/layers/entities/permissions';
 import { deriveRelationship } from '../lib/profile-relationship';
 import { messageTarget } from '../lib/profile-message';
 import { rowsFor, type ProfileRowsContext } from '../lib/profile-rows';
+import { withPublishedPages } from '../lib/profile-work-rows';
 import { describeReportsTo } from '../lib/profile-reports-to';
 import { useManagedAgentFacts } from '../model/use-managed-agent-facts';
 import { useOpenFoldFor, useShowProfileRow } from '../model/use-profile-fold-links';
@@ -146,6 +147,7 @@ export function ProfileView({
   // With the DM view on, Message is always the DM (DOR-3074): the agent's
   // session in this room moved to its card, behind Show sessions.
   const dmView = useDmViewEnabled();
+  const publishingAvailable = usePublishedPagesAvailable();
 
   const ctx: ProfileRowsContext = {
     relationship,
@@ -165,7 +167,7 @@ export function ProfileView({
     now,
     quietSessionDetail,
   };
-  const groups = rowsFor(member, ctx);
+  const groups = withPublishedPages(rowsFor(member, ctx), publishingAvailable);
   // Folds are remembered per viewer, so the person looking is the key.
   const viewerId = roster.find((row) => row.isSelf)?.id ?? 'local';
 

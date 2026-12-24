@@ -67,6 +67,7 @@ const SAMPLES: Record<(typeof CLIENT_REQUEST_METHODS)[number], unknown> = {
     clientUserMessageId: 'm1',
     cwd: '/project',
     approvalPolicy: 'never',
+    approvalsReviewer: 'user',
     permissions: 'dorkos-files-workspace-write',
     model: 'gpt-x',
     effort: 'high',
@@ -119,18 +120,24 @@ function snapshotProperty(root: unknown, keyPath: string): unknown {
   return node;
 }
 
+/**
+ * A schema's own `properties`, merged with those of its first union branch
+ * that has any. Codex 0.180 gave `ThreadItem` shared top-level properties
+ * (`startedAtMs`, `completedAtMs`) beside its `oneOf`, so stopping at the top
+ * level would lose `type` and `id`, which live in the branches.
+ */
 function propertiesOf(node: unknown): Record<string, unknown> | undefined {
   const s = node as Record<string, unknown> | undefined;
   if (!s) return undefined;
   if (typeof s.$ref === 'string') return propertiesOf(defs[s.$ref.replace('#/definitions/', '')]);
-  if (s.properties) return s.properties as Record<string, unknown>;
+  const own = s.properties as Record<string, unknown> | undefined;
   for (const key of ['anyOf', 'oneOf', 'allOf']) {
     for (const branch of (s[key] as unknown[] | undefined) ?? []) {
       const found = propertiesOf(branch);
-      if (found) return found;
+      if (found) return { ...found, ...own };
     }
   }
-  return undefined;
+  return own;
 }
 
 describe('outbound params against the binary’s schema', () => {
@@ -165,6 +172,27 @@ describe('outbound params against the binary’s schema', () => {
       expect(schemaErrors(policy, { $ref: '#/definitions/AskForApproval' }, defs)).toEqual([]);
     }
     expect(schemaErrors('user', { $ref: '#/definitions/ApprovalsReviewer' }, defs)).toEqual([]);
+  });
+
+  // Since Codex 0.180 a start that names no reviewer gets automatic review, so approvals would
+  // quietly stop reaching people. Every request the binary lets name one must send exactly `user`.
+  it('every start that can name a reviewer must send user', () => {
+    const starts = CLIENT_REQUEST_METHODS.filter(
+      (m) => snapshotProperty(snapshot.clientRequests[m]?.params, 'approvalsReviewer') !== undefined
+    );
+    expect(starts).toEqual(
+      expect.arrayContaining(['thread/start', 'thread/resume', 'thread/fork', 'turn/start'])
+    );
+    for (const method of starts) {
+      const schema = OUTBOUND_PARAMS[method]!;
+      const { approvalsReviewer: _reviewer, ...without } = SAMPLES[method] as Record<
+        string,
+        unknown
+      >;
+      expect(schema.safeParse(without).success, `${method} without a reviewer`).toBe(false);
+      const auto = { ...without, approvalsReviewer: 'auto_review' };
+      expect(schema.safeParse(auto).success, `${method} with auto_review`).toBe(false);
+    }
   });
 
   it('catches the typo it exists for', () => {
@@ -214,11 +242,7 @@ describe('inbound shapes and unions', () => {
       const refusal = refusalFor(method);
       if (refusal === null) {
         // Answered with a JSON-RPC error instead: nothing to conform.
-        expect([
-          'account/chatgptAuthTokens/refresh',
-          'attestation/generate',
-          'currentTime/read',
-        ]).toContain(method);
+        expect(['account/chatgptAuthTokens/refresh', 'attestation/generate']).toContain(method);
         return;
       }
       expect(schemaErrors(refusal, snapshot.serverRequests[method]!.result, defs)).toEqual([]);

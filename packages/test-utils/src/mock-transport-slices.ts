@@ -95,6 +95,7 @@ type SliceMethods =
   | 'setOutsideText'
   | 'setAgentOutsideText'
   | 'listTrustedSources'
+  | 'listMcpTrustCandidates'
   | 'addTrustedSource'
   | 'removeTrustedSource'
   | 'getAgentInstructionsTemplate'
@@ -296,6 +297,7 @@ export function transportSliceMocks(): Pick<Transport, SliceMethods> &
     }),
     // Nothing trusted, as a fresh install starts; every add and remove changes nothing.
     listTrustedSources: vi.fn().mockResolvedValue({ trustedSources: [], nextCursor: null }),
+    listMcpTrustCandidates: vi.fn().mockResolvedValue({ candidates: [], nextCursor: null }),
     addTrustedSource: vi.fn().mockResolvedValue({ changes: [], trustedSources: [] }),
     removeTrustedSource: vi.fn().mockResolvedValue({ changes: [], trustedSources: [] }),
     // No agent changed a task's mode, so there is nothing to undo.

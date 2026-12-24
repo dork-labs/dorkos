@@ -12,13 +12,20 @@
  *
  * @module startup/agent-tool-reach/in-session-tool-set
  */
+import { ulid } from 'ulidx';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { McpServerId } from '@dorkos/shared/capabilities';
+import { toolsPortRefusal } from '@dorkos/shared/tools-port';
 import { logger } from '../../lib/logger.js';
 import type {
   CapabilityDefinition,
+  CapabilityInvocationContext,
   CapabilityRegistry,
 } from '../../services/core/capabilities/index.js';
+import type { ToolSubCall } from '../../services/core/capabilities/context/invocation-context.js';
+import { runInToolCallScope } from '../../services/record/audit/index.js';
+import { SUB_CALL_TOOLS } from '../../services/tools-port/index.js';
+import { boundMessage, innerOutcomeOf } from '../../services/tools-port/outcome.js';
 import {
   capabilitiesForMcpServer,
   capabilityMcpInputObject,
@@ -55,6 +62,67 @@ interface InSessionCapabilityOptions {
   readonly hidden?: ReadonlySet<string>;
   /** Whether to list the principal-bound connection tools after the ordinary ones. */
   readonly connectorTools?: boolean;
+  /**
+   * Hand each ordinary call a door to its inner tools (§5.11), as the tools port
+   * does. Only the build behind {@link directInSessionCall} sets it: a call that
+   * goes through the port gets the port's door.
+   */
+  readonly innerDoor?: true;
+}
+
+/**
+ * The caller facts with one more field each call carries: the outer call's door,
+ * or an inner call's `subCallOf`.
+ */
+function factsWith(
+  facts: InSessionCallFacts | undefined,
+  extra: Pick<CapabilityInvocationContext, 'subCall' | 'subCallOf'>
+): InSessionCallFacts {
+  return async (capabilityId, signal) => ({ ...(await facts?.(capabilityId, signal)), ...extra });
+}
+
+/**
+ * Run one ordinary call with a door to its inner tools, for a call that skips
+ * the tools port (§5.11). The door holds the port's rules: only the fixed list,
+ * never a tool this runtime is not shown, depth one (an inner call gets no door),
+ * and each inner call gated and audited on its own under the same caller facts,
+ * its rows naming the outer call.
+ *
+ * @param registry - The composed capability registry.
+ * @param run - The outer call, given the facts that carry its door.
+ * @param options - The caller facts, the hold and what is hidden.
+ * @param signal - The SDK's per-call signal, when it sends one.
+ */
+function withInnerDoor(
+  registry: CapabilityRegistry,
+  run: (facts: InSessionCallFacts) => Promise<CallToolResult>,
+  options: InSessionCapabilityOptions,
+  signal: AbortSignal | undefined
+): Promise<CallToolResult> {
+  const callId = ulid();
+  const subCall: ToolSubCall = async (inner, input) => {
+    const capability =
+      SUB_CALL_TOOLS.includes(inner) && !options.hidden?.has(inner)
+        ? registry.get(inner)
+        : undefined;
+    if (!capability) return toolsPortRefusal('tool_not_found');
+    try {
+      const result = await runInToolCallScope({ callId: ulid(), subCallOf: callId }, () =>
+        invokeInSessionCapability(
+          registry,
+          capability,
+          input,
+          { facts: factsWith(options.facts, { subCallOf: callId }), hold: options.hold },
+          signal
+        )
+      );
+      return innerOutcomeOf(result);
+    } catch (error) {
+      const text = error instanceof Error ? error.message : String(error);
+      return { ok: false, code: 'tool_error', message: boundMessage(text) };
+    }
+  };
+  return runInToolCallScope({ callId }, () => run(factsWith(options.facts, { subCall })));
 }
 
 /**
@@ -125,15 +193,19 @@ export function inSessionCapabilityTools(
     async call(name, args, signal) {
       const listed = ordinary.get(name);
       if (listed) {
-        return invokeInSessionCapability(
-          registry,
-          listed,
-          args,
-          // The server this tool list belongs to rides along, so the request
-          // tool reaches only what this surface lists (spec D8).
-          { facts: options.facts, hold: options.hold, mcpServer: transport },
-          signal
-        );
+        const invoke = (facts: InSessionCallFacts | undefined) =>
+          invokeInSessionCapability(
+            registry,
+            listed,
+            args,
+            // The server this tool list belongs to rides along, so the request
+            // tool reaches only what this surface lists (spec D8).
+            { facts, hold: options.hold, mcpServer: transport },
+            signal
+          );
+        return options.innerDoor
+          ? withInnerDoor(registry, invoke, options, signal)
+          : invoke(options.facts);
       }
       const principalBound = connector.get(name);
       if (!principalBound) throw new Error(`No in-session tool named ${name}.`);
@@ -166,7 +238,8 @@ export function sealedInSessionTools(
   registry: CapabilityRegistry,
   options: InSessionCapabilityOptions
 ): { tools: readonly InSessionTool[]; direct: DirectCallHandle } {
-  const set = inSessionCapabilityTools(registry, options);
+  // Only the direct call uses this set's `call`, so its calls get a door of their own (§5.11).
+  const set = inSessionCapabilityTools(registry, { ...options, innerDoor: true });
   const direct = Object.freeze({}) as DirectCallHandle;
   directCalls.set(direct, set.call);
   return { tools: set.tools, direct };

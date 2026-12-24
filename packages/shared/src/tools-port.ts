@@ -191,6 +191,21 @@ export interface ToolsPort<Caller> {
 }
 
 /**
+ * The internal capabilities a tool may reach through the port's sub-call door
+ * (spec `computer-side-starts-alone` §5.11): a closed, frozen list written here,
+ * never built from config or the registry. They have no MCP, CLI or HTTP
+ * surface, so no agent's tool list, `/mcp` listing or catalog names them. A
+ * test pins the exact entries; one joins only by editing this list on purpose.
+ */
+export const TOOLS_PORT_INNER_TOOLS: readonly string[] = Object.freeze([
+  'canvas.read_session_document',
+  'canvas.read_session_state',
+  'rooms.read_room_canvas_state',
+  'rooms.read_canvas_folders',
+  'rooms.apply_canvas_command',
+]);
+
+/**
  * The optional fields each tools feature adds, beyond the wire's base shapes.
  * In process every feature is on; a sender on the wire drops a feature's
  * fields for a peer that did not name it.
