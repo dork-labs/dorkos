@@ -28,7 +28,11 @@ const CLOSED_POLICY: AgentSendPolicy = {
   outsidePeers: false,
 };
 
-/** Who is sending directly, as far as a send policy tells them apart (§10.1). */
+/**
+ * Who is sending directly, as far as a send policy tells them apart (§10.1).
+ *
+ * @internal Exported for testing; `agent.send` (D7) is its caller.
+ */
 export type DirectSender =
   | { readonly kind: 'owner' }
   | { readonly kind: 'program'; readonly keyId: string }
@@ -102,6 +106,7 @@ export function writeSendPolicy(
  *
  * @param policy - The agent's policy.
  * @param sender - Who is sending.
+ * @internal Exported for testing; `agent.send` (D7) is its caller.
  */
 export function sendPolicyAdmits(policy: AgentSendPolicy, sender: DirectSender): boolean {
   switch (sender.kind) {

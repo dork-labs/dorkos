@@ -15,7 +15,7 @@ import { useTransport } from '@/layers/shared/model';
  *
  * @param agentId - The agent's mesh id.
  */
-export function agentSendPolicyKey(agentId: string) {
+function agentSendPolicyKey(agentId: string) {
   return ['mesh', 'send-policy', agentId] as const;
 }
 

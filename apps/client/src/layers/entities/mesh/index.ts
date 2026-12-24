@@ -35,7 +35,6 @@ export {
 } from './ui/OpenMeshSwitch';
 export type { OpenMeshRowProps } from './ui/OpenMeshSwitch';
 export {
-  agentSendPolicyKey,
   useAgentSendPolicy,
   useSendPolicyPrograms,
   useSetAgentSendPolicy,

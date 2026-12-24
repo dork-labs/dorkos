@@ -24,6 +24,8 @@ import {
  * The agent a folder belongs to: its home, through any checkout, inside the
  * folders DorkOS may use, with its manifest. A refused path throws the
  * capability refusal the hand route's answer maps to.
+ *
+ * @internal Exported for testing; the boot wires it through {@link agentDoorDeps}.
  */
 export const agentPersonaDeps: AgentHomeDeps = {
   async agentAt(rawPath) {

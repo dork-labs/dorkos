@@ -20,9 +20,6 @@
 import { DORK_ID_PATTERN, DORK_SCHEME, parseAnyDorkReference } from '@dorkos/shared/dork-ref';
 import { parseEntityRef } from '@dorkos/shared/entity-ref';
 
-/** The detail a missing agent and a refused one both get, word for word (§5.3). */
-export const NO_AGENT_TO_SEND_TO = 'No agent you can send to has that name.';
-
 /** The detail for a reference of another kind, such as a chat or a room (§5.1). */
 export const SEND_TO_AN_AGENT = 'Send to an agent, not a chat or a room.';
 
