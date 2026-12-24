@@ -148,11 +148,15 @@ describe("Claude Code's hook marks the turn before the tool runs", () => {
       'Bash',
       'Read',
       'Grep',
+      // A chat a person cleared checks the files these hand it (`cleared-file-reads.ts`).
+      'Edit',
+      'MultiEdit',
+      'Glob',
     ];
     for (const name of reached) {
       expect(cliWouldRunHook(CLAUDE_CODE_OUTSIDE_TEXT_MATCHER, name), name).toBe(true);
     }
-    for (const name of ['Glob', 'Edit', 'BashOutput', 'WebFetchLater', 'xmcp__notion__search']) {
+    for (const name of ['Write', 'BashOutput', 'WebFetchLater', 'xmcp__notion__search']) {
       expect(cliWouldRunHook(CLAUDE_CODE_OUTSIDE_TEXT_MATCHER, name), name).toBe(false);
     }
   });

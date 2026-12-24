@@ -13,7 +13,11 @@ import { strictestTrustModeId } from '@dorkos/shared/permission-semantics';
 import { logger } from '../../../lib/logger.js';
 import type { TurnOrigin } from '../../session/origin/turn-origin.js';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
-import { mergedHolds, mergedTeammates } from '../turn-power/chat-row/merged-holds.js';
+import {
+  mergedHolds,
+  mergedSpinOffStart,
+  mergedTeammates,
+} from '../turn-power/chat-row/merged-holds.js';
 
 /** Reduce `SessionSettings` to only the explicitly-provided keys for an UPSERT patch. */
 export function pickSettings(
@@ -73,13 +77,25 @@ export function fillNullsWith(seed: Partial<typeof sessionMetadata.$inferInsert>
 export function launchColumns(
   origin: TurnOrigin,
   claim?: 'claim'
-): { launchOrigin: string | SQL; launchedBy?: string | SQL } {
+): { launchOrigin: string | SQL; launchedBy?: string | SQL; spinOffStart?: 'clean' | SQL } {
   const launchedBy = origin.kind === 'agent-launch' ? origin.launchedBy : undefined;
-  if (!claim) return { launchOrigin: origin.kind, ...(launchedBy ? { launchedBy } : {}) };
+  // An agent's launch bound with no start written (an API call with an agent's identity, a
+  // prepared start, a `session_start` whose own write failed) had no person clear it: `clean`.
+  // Bound once, so a value emptied after the binding still reads as not known (`spin-off-start.ts`).
+  const agentLaunch = origin.kind === 'agent-launch';
+  if (!claim)
+    return {
+      launchOrigin: origin.kind,
+      ...(launchedBy ? { launchedBy } : {}),
+      ...(agentLaunch ? { spinOffStart: 'clean' as const } : {}),
+    };
   return {
     launchOrigin: sql`coalesce(${sessionMetadata.launchOrigin}, ${origin.kind})`,
     ...(launchedBy
       ? { launchedBy: sql`coalesce(${sessionMetadata.launchedBy}, ${launchedBy})` }
+      : {}),
+    ...(agentLaunch
+      ? { spinOffStart: sql`coalesce(${sessionMetadata.spinOffStart}, 'clean')` }
       : {}),
   };
 }
@@ -206,6 +222,7 @@ export function mergedSessionRow(
     agentPath: destination.agentPath ?? source.agentPath,
     launchOrigin: destination.launchOrigin ?? source.launchOrigin,
     launchedBy: destination.launchedBy ?? source.launchedBy,
+    spinOffStart: mergedSpinOffStart(destination.spinOffStart, source.spinOffStart),
     lastAutoResumeFor: destination.lastAutoResumeFor ?? source.lastAutoResumeFor,
     ...mergedHolds(destination, source),
     lastTurnTeammates: mergedTeammates(destination.lastTurnTeammates, source.lastTurnTeammates),

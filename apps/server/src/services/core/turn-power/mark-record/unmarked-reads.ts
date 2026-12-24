@@ -30,17 +30,20 @@ import { startTakesOutsideTextSwitch } from '../turn-start-marks.js';
  * @param chat - The conversation's first id, where its read record and rows are kept.
  * @param agentPath - The calling agent's home, from its verified identity.
  * @param source - What the read read.
+ * @param carried - Whether the words came from another chat's or turn's store, so the read leaves
+ *   the chat's first outside time unknown (`live-outsider-turns.ts`).
  */
 export function readLeavesTurnUnmarked(
   sessionId: string,
   chat: string,
   agentPath: string | undefined,
-  source: ReadMarkSource
+  source: ReadMarkSource,
+  carried = false
 ): boolean {
   const trusted = trustedSourceFor(source, { agentPath });
   if (trusted) {
     recordTurnMarked(chat, agentPath, source, 'trusted', trusted);
-    noteTrustedRead(chat, source);
+    noteTrustedRead(chat, source, carried);
     return true;
   }
   // A stranger's turn follows its own row, never this switch (spec `fewer-asks` §7.1, bar 3), and
@@ -49,7 +52,7 @@ export function readLeavesTurnUnmarked(
   const stop = outsideTextStopFor(agentPath);
   if (stop === 'ask') return false;
   recordTurnMarked(chat, agentPath, source, stop);
-  noteTrustedRead(chat, source);
+  noteTrustedRead(chat, source, carried);
   // Not a clean turn either way, and saved so a restart can't make it one: the kept gates and
   // what must never trust such a turn ask `turnLetOutsideTextThrough`. At Record only, what the
   // turn sends on still carries it.
