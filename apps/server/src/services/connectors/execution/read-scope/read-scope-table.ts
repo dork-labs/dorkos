@@ -19,16 +19,18 @@
  * Only text the repo itself holds counts: file contents, commits, branches, tags and refs on the
  * repo's own branches, and its own settings. Those are written or merged in by people who can push
  * or manage the repo; a merged commit's message or file can still hold words an outside contributor
- * wrote, which the people who merged it accepted. Issues, pull requests and their files, comments, reviews and discussions are written
- * by anyone who can open one (on a public repo, anyone at all; on a private one, apps such as
- * dependency bots quote outside text there too), so they are not listed and always mark.
- * Releases are left out: their notes can list titles outside contributors wrote.
+ * wrote, which the people who merged it accepted. Issues, pull requests and their files,
+ * comments, reviews and discussions are written by anyone who can open one (on a public repo,
+ * anyone at all; on a private one, apps such as dependency bots quote outside text there too), so
+ * they are not listed and always mark. Releases are left out: their notes can list titles outside
+ * contributors wrote.
  *
- * A public repo shares its objects with every fork, so a commit id or a pull request ref can reach
- * a stranger's fork through the repo's own address. On a public repo a listed read counts only
- * when every ref it names is a branch or tag name: never a commit id, and never under `pull/`.
- * Every listed read names only the arguments listed for it; one with any other argument proves
- * nothing, since an unknown argument could pick a ref.
+ * A ref under `pull/` names a pull request's files, so no read naming one counts, on any repo. A
+ * public repo also shares its objects with every fork, so a commit id can reach a stranger's fork
+ * through the repo's own address: there a listed read counts only when every ref it names is a
+ * branch or tag name. A `path` or `dir` must be a plain path inside the repo. Every listed read
+ * names only the arguments listed for it; one with any other argument proves nothing, since an
+ * unknown argument could pick a ref.
  *
  * ## Slack: one channel
  *
