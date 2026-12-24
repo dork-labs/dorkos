@@ -904,17 +904,17 @@ for a room you aren't in, exactly as if it didn't exist. The six that write also
 archived room; the three that read answer normally forever. Two of them are yours alone (saying
 what you're looking at, and the review of somebody else's copy) and answer an agent `403`.
 
-| Method   | Path                                        | Purpose                                        |
-| -------- | ------------------------------------------- | ---------------------------------------------- |
-| `GET`    | `/api/rooms/:id/canvas`                     | Everything on the room's canvas.               |
-| `GET`    | `/api/rooms/:id/canvas/:documentId`         | One document, contents included.               |
-| `POST`   | `/api/rooms/:id/canvas`                     | Put a document on it.                          |
-| `PATCH`  | `/api/rooms/:id/canvas/:documentId`         | Change one, pin it, or bump it to the front.   |
-| `DELETE` | `/api/rooms/:id/canvas/:documentId`         | Take one off, for everybody.                   |
-| `POST`   | `/api/rooms/:id/canvas/:documentId/editing` | Say you're editing it, so agent changes hold.  |
-| `POST`   | `/api/rooms/:id/canvas/:documentId/thread`  | Open the document's discussion, or re-open it. |
-| `GET`    | `/api/rooms/:id/canvas/:documentId/diff`    | Both copies of the file behind a review.       |
-| `PUT`    | `/api/rooms/:id/canvas/:documentId/diff`    | Put a reviewed file back in the agent's copy.  |
+| Method   | Path                                               | Purpose                                        |
+| -------- | -------------------------------------------------- | ---------------------------------------------- |
+| `GET`    | `/api/rooms/:id/canvas`                            | Everything on the room's canvas.               |
+| `GET`    | `/api/rooms/:id/canvas/:documentId`                | One document, contents included.               |
+| `POST`   | `/api/rooms/:id/canvas`                            | Put a document on it.                          |
+| `PATCH`  | `/api/rooms/:id/canvas/:documentId`                | Change one, pin it, or bump it to the front.   |
+| `DELETE` | `/api/rooms/:id/canvas/:documentId`                | Take one off, for everybody.                   |
+| `POST`   | `/api/rooms/:id/canvas/:documentId/editing`        | Say you're editing it, so agent changes hold.  |
+| `POST`   | `/api/rooms/:id/canvas/:documentId/thread`         | Open the document's discussion, or re-open it. |
+| `GET`    | `/api/rooms/:id/canvas/documents/:documentId/diff` | Both copies of the file behind a review.       |
+| `PUT`    | `/api/rooms/:id/canvas/:documentId/diff`           | Put a reviewed file back in the agent's copy.  |
 
 Following somebody's browser has three more. All three are people only: a caller acting as an agent
 is refused.

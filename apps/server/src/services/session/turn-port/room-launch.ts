@@ -40,13 +40,11 @@ import type { PermissionModeId } from '@dorkos/shared/schemas';
 import { startWords, type TurnOrigin, type TurnStartRequest } from '@dorkos/shared/turn-port';
 import { logger } from '../../../lib/logger.js';
 import type { RoomSeatSource } from '@dorkos/shared/turn-chat-box';
-import {
-  dispatchMessage,
-  getOrCreateProjector,
-  persistenceModeFor,
-  resolveAgentLaunchLevel,
-  resolveUnattendedSessionDefaults,
-} from '../index.js';
+import { dispatchMessage } from '../message-dispatcher.js';
+import { getOrCreateProjector } from '../session-state-projector.js';
+import { persistenceModeFor } from '../projector-persistence.js';
+import { resolveAgentLaunchLevel } from '../resolution/agent-launch-level.js';
+import { resolveUnattendedSessionDefaults } from '../resolution/resolve-session-defaults.js';
 import type { HandOverResult } from './computer-face.js';
 import { turnPortClientId } from './client-id.js';
 import { prepareTurnLaunch } from './preparers.js';

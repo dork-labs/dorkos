@@ -22,9 +22,3 @@
 # scripts/test-flake-rerun.sh runs). Add a signature only after it explained a
 # failure on at least one pull request that passed on a re-run, and link that
 # evidence in the ticket. Remove the line in the pull request that fixes it.
-
-# A Codex sandbox policy check stats a /tmp/.git that another parallel binary
-# test creates and removes. Runs 51518853511 (#6138), 51513155209 (#6177),
-# 51511104424 (merge queue, #6158), 51516068404 and 51520648818 (#6178),
-# 2026-12-24.
-codex-sandbox	ENOENT: no such file or directory, stat '/tmp/.git'	owner=ci-steward ticket=DOR-5098 since=2026-12-24

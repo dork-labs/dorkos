@@ -5,6 +5,7 @@
  *
  * @module services/session/message-dispatcher/queue-upkeep
  */
+import { remoteQueueFor } from '../remote-queue/remote-queue-seat.js';
 import { isExtensionClientId } from '@dorkos/shared/extension-id';
 import type { QueuedMessage } from '@dorkos/shared/schemas';
 import {
@@ -204,6 +205,8 @@ export async function rearmChatQueues(opts: {
  * @param sessionId - The session to read
  */
 export function listQueuedMessages(sessionId: string): QueuedMessage[] {
+  const remote = remoteQueueFor(sessionId);
+  if (remote) return remote.list(sessionId);
   return (getMessageQueueStore()?.listShown(queueKeyOf(sessionId)) ?? []).map(toQueuedMessage);
 }
 

@@ -175,7 +175,12 @@ export function permissionSeedForOrigin(origin: TurnOrigin): OriginPermissionSee
     // operator's stop into a grant of its own, so the chat it opens is born
     // with nothing seeded, like a connector event's.
     //
+    // A direct send's level is the ceiling the space side computed for its
+    // caller at acceptance (spec `send-to-an-agent` §7.3); the origin adds
+    // nothing to it.
+    //
     // The harness is not a surface anybody ships to.
+    case 'direct-send':
     case 'extension-message':
     case 'schedule':
     case 'relay-binding':
@@ -237,6 +242,7 @@ export function wordsFromOrigin(kind: TurnOrigin['kind']): 'outside' | undefined
     case 'account-resume':
     case 'resume':
     case 'test-harness':
+    case 'direct-send': // outside by its caller, not its kind: its `marked` says (spec §7.2)
       return undefined;
     default: {
       const unhandled: never = kind;
@@ -268,6 +274,10 @@ export function sessionVisibilityForOrigin(kind: TurnOrigin['kind']): 'space' | 
     case 'interactive':
     case 'session-relay':
     case 'relay-binding':
+      return 'participants';
+    // A caller's own conversation with an agent: the owner reads it in the
+    // app, and the caller reads only its own runs (spec `send-to-an-agent` §6.4).
+    case 'direct-send':
       return 'participants';
     case 'room':
     case 'schedule':

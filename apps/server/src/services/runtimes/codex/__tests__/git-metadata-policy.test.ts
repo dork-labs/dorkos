@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -339,5 +339,56 @@ describe('Codex git metadata below Full (DOR-4485)', () => {
     expect(full[key(path.join(cwd, '.git'))]).not.toBe('read');
     expect(full[':root']).toBe('write');
     expect(full[key(path.join(root, 'data', 'host.key'))]).toBe('deny');
+  });
+});
+
+// Another process (a sandbox's mount point under a shared /tmp) can make a `.git`
+// folder and remove it a moment later, between discovery and the later checks.
+describe('a .git folder that vanishes mid-check', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Remove `removed` (by default `target`) the first time `method` sees `target`, then run the real call. */
+  function vanishOn<T extends object>(
+    owner: T,
+    method: keyof T,
+    target: string,
+    removed = target
+  ): void {
+    const real = owner[method] as (...args: unknown[]) => unknown;
+    let gone = false;
+    vi.spyOn(owner, method as never).mockImplementation(((...args: unknown[]) => {
+      if (!gone && args[0] === target) {
+        gone = true;
+        fs.rmSync(removed, { recursive: true, force: true });
+      }
+      return real.apply(owner, args);
+    }) as never);
+  }
+
+  it('keeps the turn and its rule when the folder is gone before the folder check', async () => {
+    const cwd = path.join(root, 'project');
+    const gitDir = path.join(cwd, '.git');
+    fs.mkdirSync(gitDir, { recursive: true });
+    vanishOn(fs, 'statSync', key(gitDir));
+    const files = await render(cwd);
+    expect(files[key(gitDir)]).toBe('read');
+  });
+
+  it('skips a folder that is gone before its real path is read', () => {
+    const cwd = path.join(root, 'project');
+    const gitDir = path.join(cwd, '.git');
+    fs.mkdirSync(gitDir, { recursive: true });
+    vanishOn(fs.realpathSync, 'native', gitDir);
+    expect(gitMetadataReadRules([cwd], rootsFor(cwd))).not.toHaveProperty(key(gitDir));
+  });
+
+  it('skips a folder whose common-directory marker is gone before it is read', () => {
+    const cwd = path.join(root, 'project');
+    const gitDir = path.join(cwd, '.git');
+    const common = path.join(gitDir, 'commondir');
+    fs.mkdirSync(gitDir, { recursive: true });
+    fs.writeFileSync(common, '.\n');
+    vanishOn(fs, 'readFileSync', common, gitDir);
+    expect(gitMetadataReadRules([cwd], rootsFor(cwd))).not.toHaveProperty(key(gitDir));
   });
 });

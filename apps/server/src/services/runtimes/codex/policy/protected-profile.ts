@@ -270,8 +270,10 @@ export async function codexProtectedConfig(
   });
   // Linked worktree metadata can sit outside every active folder. Reuse the
   // shared anywhere-secret rules there too, without granting directory writes.
-  const metadataFolders = Object.keys(metadataRules).filter((file) =>
-    fs.statSync(file).isDirectory()
+  // A folder another process removed since discovery (a sandbox's mount point
+  // under a shared /tmp) has no secrets to cover; its own rule above stays.
+  const metadataFolders = Object.keys(metadataRules).filter(
+    (file) => fs.statSync(file, { throwIfNoEntry: false })?.isDirectory() ?? false
   );
   // Measured in CI: bubblewrap below Full misses an escaped glob over such a path.
   const linuxBelowFull = process.platform === 'linux' && mode !== 'danger-full-access';

@@ -24,6 +24,9 @@ describe('refusals', () => {
       // A watcher's wake only (`specs/one-wake-and-watchers` §5.3, §14.1).
       'chat_not_found',
       'chat_not_reachable',
+      // Another computer's (`specs/space-computer-contract` §5.2, §17.1 item 3).
+      'rules_missing',
+      'not_this_computer',
     ]);
   });
 });

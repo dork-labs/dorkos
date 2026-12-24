@@ -178,6 +178,23 @@ export type TurnOrigin =
    */
   | { readonly kind: 'watcher-wake' }
   /**
+   * Someone sent words to an agent directly, through `agent.send` (spec
+   * `send-to-an-agent` §7.1). The space side fills every field at acceptance
+   * from the server-set caller; the computer never decides them, and no caller
+   * can set them. It seeds nothing: the turn's level is the ceiling the space
+   * side computed (§7.3). The chat's stored launch origin keeps only the kind;
+   * who opened the chat is read from its seat row (§6.4).
+   */
+  | {
+      readonly kind: 'direct-send';
+      /** Who sent it, by kind of caller. */
+      readonly caller: DirectSendCaller;
+      /** True for the person, and for a program its owner trusted; false otherwise. */
+      readonly wordsTrusted: boolean;
+      /** Set by the handler when the calling agent's turn carried the outside mark. */
+      readonly marked: boolean;
+    }
+  /**
    * The in-process end-to-end harness, reachable only on a server started with
    * `DORKOS_TEST_RUNTIME`. It drives a runtime tool against a session it binds
    * itself.
@@ -189,6 +206,12 @@ export type TurnOrigin =
    * names the surface it is standing in for instead.
    */
   | { readonly kind: 'test-harness' };
+
+/** The kinds of caller a direct send can come from (spec `send-to-an-agent` §6.2). */
+export const DIRECT_SEND_CALLERS = ['person', 'program', 'agent', 'peer'] as const;
+
+/** One kind of caller of a direct send. See {@link DIRECT_SEND_CALLERS}. */
+export type DirectSendCaller = (typeof DIRECT_SEND_CALLERS)[number];
 
 /** A member of {@link TurnOrigin} that carries nothing but its kind. */
 const bareOrigin = <K extends string>(kind: K) => z.strictObject({ kind: z.literal(kind) });
@@ -215,6 +238,12 @@ export const TurnOriginSchema = z.discriminatedUnion('kind', [
   bareOrigin('resume'),
   bareOrigin('heartbeat'),
   bareOrigin('watcher-wake'),
+  z.strictObject({
+    kind: z.literal('direct-send'),
+    caller: z.enum(DIRECT_SEND_CALLERS),
+    wordsTrusted: z.boolean(),
+    marked: z.boolean(),
+  }),
   bareOrigin('test-harness'),
 ]);
 
@@ -232,7 +261,7 @@ type AssertTurnOrigin = [z.output<typeof TurnOriginSchema>] extends [TurnOrigin]
 const _assertTurnOrigin: AssertTurnOrigin = true;
 void _assertTurnOrigin;
 
-/** Every {@link TurnOrigin} kind, read off the schema (18 today). */
+/** Every {@link TurnOrigin} kind, read off the schema (19 today). */
 export const TURN_ORIGIN_KINDS: readonly TurnOrigin['kind'][] = TurnOriginSchema.options.map(
   (option) => option.shape.kind.value
 );
@@ -273,6 +302,7 @@ export function wireOriginOf(origin: TurnOrigin): WireOrigin {
     case 'account-resume':
     case 'resume':
     case 'watcher-wake':
+    case 'direct-send':
     case 'test-harness':
       return 'chat';
     default: {

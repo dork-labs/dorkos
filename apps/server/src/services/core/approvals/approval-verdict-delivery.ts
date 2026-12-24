@@ -92,7 +92,7 @@ import type { WakeRequest } from '@dorkos/shared/turn-port';
 
 import { logger } from '../../../lib/logger.js';
 import { eventFanOut } from '../event-fan-out.js';
-import { peekProjector } from '../../session/index.js';
+import { peekProjector } from '../../session/session-state-projector.js';
 import { DEFAULT_CWD } from '../../../lib/resolve-root.js';
 import type { ApprovalService } from './approval-service.js';
 import { ceilingForCarryOn } from '../turn-power/carry-on-ceiling.js';
