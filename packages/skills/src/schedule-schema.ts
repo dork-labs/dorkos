@@ -9,7 +9,7 @@ import {
   isConnectorReadRequest,
   MAX_CONNECTOR_READ_REQUESTS,
 } from '@dorkos/shared/connector-read-requests';
-import { TaskCronSchema } from '@dorkos/shared/task-cron';
+import { TaskCronFileSchema } from '@dorkos/shared/task-cron';
 import { DurationSchema } from './duration.js';
 import { coerceYamlBoolean, OptionalYamlBoolean } from './yaml-boolean.js';
 
@@ -112,10 +112,9 @@ export const ScheduleBlockSchema = z.object({
    * An empty string is rejected rather than degraded to absent: silently
    * dropping a broken cron would turn a schedule the author meant to fire into
    * one that never does, which is worse than the file parking with a
-   * validation warning. A cron over 256 bytes parks the same way
-   * (`@dorkos/shared/task-cron`), so a file saved before the cap keeps its row.
+   * validation warning. A cron over 256 bytes parks too, with the row's own note.
    */
-  cron: TaskCronSchema.min(1).optional(),
+  cron: TaskCronFileSchema.min(1).optional(),
 
   /** IANA timezone the cron is evaluated in. */
   timezone: z.string().min(1).default(DEFAULT_TIMEZONE),
@@ -399,10 +398,10 @@ export function isInvalidSchedule(field: ScheduleField): field is InvalidSchedul
 /**
  * Turn zod's account of a rejected block into one sentence a person can act on.
  *
- * Only the first issue is reported. A broken block is nearly always one wrong
- * line, and a reader who fixes it gets the next complaint on the next sync —
- * whereas a list of five nested zod messages is a wall nobody reads. The field
- * path is quoted because it is the thing to go and look at.
+ * Only the first issue is reported: a broken block is nearly always one wrong
+ * line, and five nested zod messages are a wall nobody reads. The field path is
+ * quoted because it is the thing to go and look at. An issue marked
+ * `params.sentence` is already that sentence (`TaskCronFileSchema`).
  *
  * @param error - The rejection from {@link ScheduleBlockSchema}.
  * @returns A sentence naming the field and what zod objected to.
@@ -410,6 +409,7 @@ export function isInvalidSchedule(field: ScheduleField): field is InvalidSchedul
 export function describeScheduleBlockProblem(error: z.ZodError): string {
   const issue = error.issues[0];
   if (!issue) return 'Its schedule settings are not something DorkOS can read.';
+  if (issue.code === 'custom' && issue.params?.sentence === true) return issue.message;
   const field = issue.path.length > 0 ? `"${issue.path.join('.')}"` : 'schedule';
   return `Its ${field} setting is not something DorkOS can read (${issue.message}).`;
 }

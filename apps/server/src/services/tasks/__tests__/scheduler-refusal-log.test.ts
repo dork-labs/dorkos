@@ -125,6 +125,15 @@ describe('reporting a schedule croner refuses', () => {
     expect(refusals()[1]).toContain('99 * * * *');
   });
 
+  // A newline in a file's cron must not start a line that reads as DorkOS's own.
+  it('quotes a refused cron so a newline in it cannot fake a log line', () => {
+    const task = store.createTask(taskInput({ name: 'forged', cron: 'banana\n[Tasks] all good' }));
+    service.registerTask(task);
+
+    expect(refusals()[0]).toContain('cron "banana\\n[Tasks] all good" (23 bytes)');
+    expect(refusals()[0]).not.toContain('\n');
+  });
+
   // A row saved before the cron length cap (a file's cron, or a person's own
   // timing on a package schedule) is kept, and is not started: a remote start
   // would have to refuse its frame. The log says why, like any refused schedule.
@@ -136,6 +145,9 @@ describe('reporting a schedule croner refuses', () => {
     expect(refusals()[0]).toContain('saved-long');
     const [, detail] = taggedLogger.error.mock.calls[0]!;
     expect(detail).toMatchObject({ error: TASK_CRON_TOO_LONG });
+    // Quoted cut short, with its size: a saved cron can be a megabyte.
+    expect(refusals()[0]).toContain(`${JSON.stringify(`${OVER_CAP.slice(0, 64)}…`)} (257 bytes)`);
+    expect(refusals()[0]).not.toContain(OVER_CAP);
     expect(store.getTask(task.id)?.cron).toBe(OVER_CAP);
 
     expect(service.registerTask({ ...task, cron: AT_CAP })).toBe(true);

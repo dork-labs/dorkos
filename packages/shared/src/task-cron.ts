@@ -61,3 +61,20 @@ export function cronFitsCap(cron: string): boolean {
  * an empty string is refused.
  */
 export const TaskCronSchema = z.string().refine(cronFitsCap, { message: TASK_CRON_TOO_LONG });
+
+/** The row's note when its file holds a cron over {@link TASK_CRON_MAX_BYTES}. */
+export const TASK_CRON_TOO_LONG_IN_FILE =
+  "Its schedule is too long to run. Shorten it in the skill's file.";
+
+/** The row's note when a person's own timing is over {@link TASK_CRON_MAX_BYTES}. */
+export const TASK_CRON_TOO_LONG_OWN = 'Its schedule is too long to run. Choose a shorter one.';
+
+/**
+ * {@link TaskCronSchema} for a SKILL.md `schedule:` block. A file over the cap
+ * parks, and its refusal is the sentence the parked row shows as it is, so
+ * the issue says so (`params.sentence`) rather than being wrapped in another.
+ */
+export const TaskCronFileSchema = z.string().refine(cronFitsCap, {
+  message: TASK_CRON_TOO_LONG_IN_FILE,
+  params: { sentence: true },
+});

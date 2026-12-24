@@ -4,7 +4,7 @@
  * a skill, and its schedule becomes a complaint that discovery parks a row with.
  */
 import { describe, it, expect } from 'vitest';
-import { TASK_CRON_TOO_LONG } from '@dorkos/shared/task-cron';
+import { TASK_CRON_TOO_LONG_IN_FILE } from '@dorkos/shared/task-cron';
 import {
   ScheduleBlockSchema,
   hasSchedule,
@@ -35,8 +35,7 @@ describe('the schedule block cron cap', () => {
     // Still a skill; its schedule is a complaint, not silently on-demand.
     expect(hasSchedule(meta)).toBe(false);
     expect(isInvalidSchedule(meta.schedule)).toBe(true);
-    expect(scheduleProblem(meta)).toBe(
-      `Its "cron" setting is not something DorkOS can read (${TASK_CRON_TOO_LONG}).`
-    );
+    // The sentence the parked row shows, as it is, not wrapped in the generic one.
+    expect(scheduleProblem(meta)).toBe(TASK_CRON_TOO_LONG_IN_FILE);
   });
 });
