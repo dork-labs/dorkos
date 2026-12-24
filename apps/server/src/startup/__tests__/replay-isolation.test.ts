@@ -41,6 +41,8 @@ vi.mock('@opencode-ai/sdk', async (original) => ({
   createOpencodeClient: constructed.model,
 }));
 import { registerRuntimes } from '../runtimes.js';
+// Loaded with the file, so the first case's on-demand import is not a cold load.
+import '../replay-runtimes.js';
 import { startRelayAdapters } from '../relay-adapters.js';
 import { relayStartsEnabled } from '../../services/relay/relay-state.js';
 import { getCloudLinkManager } from '../../services/core/auth/cloud-link.js';
