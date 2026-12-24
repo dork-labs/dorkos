@@ -57,22 +57,15 @@ import { wireAllowanceGate } from './capability-wiring/allowance-gate.js';
 import { wireReadScope } from './permissions/trusted-sources-wiring.js';
 import { recordLinearQuery } from './capability-wiring/linear-query-audit.js';
 import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
-import {
-  connectorRuntimeConsumer,
-  connectorRuntimeHeaders,
-} from '../../services/runtimes/connector-tools.js';
+import { connectorRuntimeConsumer } from '../../services/runtimes/connector-tools.js';
 import { connectorThreadKeys } from '../../services/connectors/principal/thread-keys.js';
 import { getExtensionConnectionServices } from '../../services/connectors/extensions/extension-connections-seam.js';
 import { isConnectorRuntimeCapabilityId } from '../../services/connectors/runtime-capability-scope.js';
 import { operationsListNote } from '../../services/connectors/access/level-gap-lines.js';
 import { env } from '../../env.js';
 import { chatTurnCapabilityDeps } from './work-graph.js';
-import { createDocFrameSdkProbe } from '../../services/runtimes/test-mode/doc-frame/doc-frame-sdk-probe.js';
 import { configureDocFrameSdkProbe } from '../../services/runtimes/test-mode/doc-frame/doc-frame-sdk-scenario.js';
-import type {
-  ConnectorRuntimeRequestProbe,
-  ConnectorRuntimeExecutionProbe,
-} from '../../routes/test-control.js';
+import { wireTestRuntimeProbes } from './test-runtime/connector-probes.js';
 import { ConnectorEventAccessQueryService } from '../../services/connectors/events/access-query-service.js';
 import type { WireConnectorEventsAndApprovalsResult } from './connector-events-approvals.js';
 import type { MountCoreRoutesResult } from './core-routes.js';
@@ -501,102 +494,13 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       });
     }
     if (env.DORKOS_TEST_RUNTIME) {
-      // Same original boot service and managed-turn lifecycle as the connector probes below.
-      // Fixed log-only Doc workflow: no model call, arbitrary tool dispatch or extra authority policy.
-      configureDocFrameSdkProbe(
-        createDocFrameSdkProbe({
-          enabled: true,
-          tools: {
-            principals: scopedPrincipals,
-            listenerUrl: refs.connectorRuntimeMcpListener.url,
-            agentToolsUrl: refs.connectorRuntimeMcpListener.agentUrl,
-            isConnectorCapabilityId: isConnectorRuntimeCapabilityId,
-          },
-          channels: docChannelHttp.channels,
-          bindProbeSession: async (sessionId, agentPath) => {
-            await runtimeRegistry.persistSessionRuntime(
-              sessionId,
-              'claude-code',
-              { kind: 'test-harness' },
-              agentPath
-            );
-          },
-        })
-      );
-      const callRuntimeConnectorTool = async (input: {
-        readonly sessionId: string;
-        readonly agentPath: string;
-        readonly signal: AbortSignal;
-        readonly name: 'connectors.request_connection' | 'connectors.execute_read';
-        readonly arguments: Record<string, unknown>;
-      }) => {
-        await runtimeRegistry.persistSessionRuntime(
-          input.sessionId,
-          'claude-code',
-          { kind: 'test-harness' },
-          input.agentPath
-        );
-        let ownsBinding = true;
-        const binding = await connectorRuntimePrincipals.openTurn(
-          {
-            runtime: 'claude-code',
-            canonicalSessionId: input.sessionId,
-            agentPath: input.agentPath,
-            canonicalCwd: input.agentPath,
-            signal: input.signal,
-          },
-          { isCurrent: () => ownsBinding && !input.signal.aborted }
-        );
-        const [{ Client }, { StreamableHTTPClientTransport }] = await Promise.all([
-          import('@modelcontextprotocol/sdk/client/index.js'),
-          import('@modelcontextprotocol/sdk/client/streamableHttp.js'),
-        ]);
-        const client = new Client(
-          { name: 'dorkos-e2e-connector-request', version: '1.0.0' },
-          { capabilities: {} }
-        );
-        try {
-          await client.connect(
-            new StreamableHTTPClientTransport(new URL(refs.connectorRuntimeMcpListener!.url), {
-              requestInit: {
-                headers: connectorRuntimeHeaders({
-                  bearer: binding.bearer,
-                  runtime: 'claude-code',
-                  canonicalCwd: input.agentPath,
-                }),
-              },
-            })
-          );
-          return await client.callTool(
-            {
-              name: input.name,
-              arguments: input.arguments,
-            },
-            undefined,
-            { signal: input.signal, timeout: 120_000 }
-          );
-        } finally {
-          ownsBinding = false;
-          await client.close().catch(() => {});
-          await connectorRuntimePrincipals.revoke(binding.bindingId, 'turn_terminal');
-        }
-      };
-      const runtimeRequestProbe: ConnectorRuntimeRequestProbe = (input) =>
-        callRuntimeConnectorTool({
-          ...input,
-          name: 'connectors.request_connection',
-          arguments: { ...input.request },
-        });
-      const runtimeExecutionProbe: ConnectorRuntimeExecutionProbe = (input) =>
-        callRuntimeConnectorTool({
-          ...input,
-          name: 'connectors.execute_read',
-          arguments: { ...input.target },
-        });
-      if (deps.testControl) {
-        deps.testControl.connectorRequestProbe = () => runtimeRequestProbe;
-        deps.testControl.connectorExecutionProbe = () => runtimeExecutionProbe;
-      }
+      wireTestRuntimeProbes({
+        principals: connectorRuntimePrincipals,
+        scopedPrincipals,
+        listener: refs.connectorRuntimeMcpListener,
+        channels: docChannelHttp.channels,
+        testControl: deps.testControl,
+      });
     }
     logger.info('[Connectors] Runtime execution listener initialized');
   }

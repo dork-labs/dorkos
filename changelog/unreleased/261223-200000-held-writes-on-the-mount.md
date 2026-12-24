@@ -4,6 +4,7 @@ covers:
   - "feat(api): an MCP server's switches and applying a reviewed grant change move onto the mount; routes/mcp-servers.ts goes (DOR-4978)"
   - "fix(api): the app turns an MCP server on or off through the mount's own name, and the API document shows both moved routes (DOR-4978)"
   - 'fix(api): the moved MCP switch and grant change keep every ratchet at or under main (DOR-4978)'
+  - "refactor(startup): the test runtime's connector probes move out of capabilities.ts (DOR-4978)"
 ---
 
 ### Changed
