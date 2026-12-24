@@ -261,16 +261,6 @@
       "frontDoor": 1,
       "tables": 0
     },
-    "src/services/runtimes/codex/app-server/project-config-activity.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/codex/app-server/trusted-folders-notice.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/runtimes/codex/codex-runtime.ts": {
       "space": 0,
       "frontDoor": 5,
@@ -359,11 +349,6 @@
     "src/services/runtimes/opencode/events/account-usage.ts": {
       "space": 0,
       "frontDoor": 1,
-      "tables": 0
-    },
-    "src/services/runtimes/opencode/messaging/project-plugin-recheck.ts": {
-      "space": 1,
-      "frontDoor": 0,
       "tables": 0
     },
     "src/services/runtimes/opencode/opencode-runtime.ts": {

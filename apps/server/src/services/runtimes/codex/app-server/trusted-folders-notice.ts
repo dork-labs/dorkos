@@ -17,7 +17,6 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import type { ActivityService } from '../../../record/activity/activity-service.js';
 
 /** The largest settings file read; a real one is a few kilobytes. */
 const MAX_CONFIG_BYTES = 1024 * 1024;
@@ -81,8 +80,16 @@ export interface TrustedFoldersNoticeDeps {
   homes: readonly string[];
   /** The done file, inside DorkOS's data directory. */
   doneFile: string;
-  /** The Activity writer. */
-  activity: Pick<ActivityService, 'emit'>;
+  /** Where what was found goes: the space side writes the Activity line (`runtime-config-activity.ts`). */
+  noticed: (found: TrustedFoldersFound) => Promise<void>;
+}
+
+/** The folders Codex trusts, and the settings files that name them. */
+export interface TrustedFoldersFound {
+  /** Each trusted folder, once, in the order found. */
+  folders: string[];
+  /** Each `config.toml` that names one. */
+  files: string[];
 }
 
 /** Write the done file, atomically. */
@@ -96,7 +103,7 @@ function markDone(doneFile: string, folders: number): void {
 /**
  * Name the folders Codex trusts in the person's settings, once per install.
  *
- * @param deps - The homes, the done file and the Activity writer.
+ * @param deps - The homes, the done file and where what was found goes.
  * @returns The folders named, or `null` when it already ran.
  */
 export async function recordTrustedFoldersNotice(
@@ -114,23 +121,7 @@ export async function recordTrustedFoldersNotice(
     for (const folder of trusted) if (!folders.includes(folder)) folders.push(folder);
   }
   if (folders.length > 0) {
-    await deps.activity.emit({
-      actorType: 'system',
-      actorLabel: 'DorkOS',
-      category: 'system',
-      eventType: 'codex_trusted_folders.noticed',
-      resourceType: 'folder',
-      resourceId: folders[0]!,
-      summary:
-        folders.length === 1
-          ? 'Codex trusts 1 folder in your settings. Review it in Codex.'
-          : `Codex trusts ${folders.length} folders in your settings. Review them in Codex.`,
-      metadata: {
-        folders,
-        files,
-        why: 'Before Oct 5, Codex could add a folder here when a DorkOS chat could edit files.',
-      },
-    });
+    await deps.noticed({ folders, files });
   }
   markDone(deps.doneFile, folders.length);
   return folders;

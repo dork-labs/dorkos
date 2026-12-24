@@ -30,7 +30,6 @@
 import path from 'node:path';
 import type { OpenCodeClientProvider } from '../sessions/session-mapper.js';
 import type { StreamEvent } from '@dorkos/shared/types';
-import type { ActivityService } from '../../../record/activity/activity-service.js';
 import type { NoticeWarn } from '../../../core/record-producer/record-producer.js';
 import { computerProjectConfigLines } from '../../project-config-report.js';
 import { logger, logError } from '../../../../lib/logger.js';
@@ -67,28 +66,6 @@ let activityPort: PluginRestartActivityPort | undefined;
  */
 export function setPluginRestartActivity(next: PluginRestartActivityPort | undefined): void {
   activityPort = next;
-}
-
-/**
- * Build the writer that records a plugin restart in the Activity feed.
- *
- * @param activityService - The Activity feed writer.
- */
-export function createPluginRestartActivityWriter(
-  activityService: ActivityService
-): PluginRestartActivityPort {
-  return (entry) => {
-    void activityService.emit({
-      actorType: 'system',
-      actorLabel: 'DorkOS',
-      category: 'system',
-      eventType: 'opencode_project_plugins.restarted',
-      resourceType: 'folder',
-      resourceId: entry.folder,
-      summary: entry.summary,
-      metadata: { folders: entry.folders },
-    });
-  };
 }
 
 /**

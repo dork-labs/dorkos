@@ -22,7 +22,7 @@ import { logConfigWrite } from '../../../core/operator/config-write.js';
 import { doeCredentialId, storeDoeCredential } from '../../../runtimes/connect/doe-credentials.js';
 import { setMarkedFullActivity, recordFullAction } from '../../../core/turn-power/full-autonomy.js';
 import { ActivityService } from '../../../record/activity/activity-service.js';
-import { createProjectConfigActivityWriter } from '../../../runtimes/codex/app-server/project-config-activity.js';
+import { createProjectConfigActivityWriter } from '../../../record/activity/runtime-config-activity.js';
 import {
   forgetRepoConfigActivity,
   notePaused,
