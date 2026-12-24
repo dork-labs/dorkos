@@ -78,7 +78,7 @@ export type RulesChannel = Pick<HubComputerConnection, 'computerId' | 'sendContr
 const RULES_FEATURES: readonly AgentComputerFeature[] = ['rules.copy'];
 
 /** How long a stricter change waits for its acknowledgement while the channel is up (§5.6). */
-export const STRICTER_ACK_MS = 5_000;
+const STRICTER_ACK_MS = 5_000;
 
 /** A put the computer did not acknowledge. */
 export interface UnacknowledgedPut {

@@ -17,12 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RelayError } from '@dorkos/shared/session-relay';
 import { RulesRequestFrameSchema } from '@dorkos/shared/wire/rules';
 import { RULES } from '../../../session-relay/rules-copy/__tests__/rules-fixture.js';
-import {
-  HomeRules,
-  STRICTER_ACK_MS,
-  type RulesChannel,
-  type UnacknowledgedPut,
-} from '../home-rules.js';
+import { HomeRules, type RulesChannel, type UnacknowledgedPut } from '../home-rules.js';
 import type { RulesCopyRun } from '../rules-signer.js';
 
 const homeKey = generateKeyPairSync('ed25519');
@@ -35,6 +30,8 @@ const RUN_COPY: RulesCopyRun = {
   sessionId: '0b4b1a2c-3d4e-4f50-8a6b-7c8d9e0f1a2b',
   phase: 'turn',
 };
+/** How long a stricter change waits for its acknowledgement (§5.6). */
+const STRICTER_ACK_MS = 5_000;
 const DROPPED: RelayError = { status: 503, code: 'internal', message: 'Not connected.' };
 
 beforeEach(() => vi.useFakeTimers());
