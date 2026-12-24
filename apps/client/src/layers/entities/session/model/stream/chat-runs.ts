@@ -95,8 +95,19 @@ export function applyQueue(
  * @param runs - The chat's runs, oldest first.
  */
 export function runNoticeOf(runs: readonly ChatRun[]): ChatRun['notice'] {
-  if (runs.some((run) => run.notice === 'extension_stop_pending')) return 'extension_stop_pending';
+  return noticedRunOf(runs)?.notice ?? null;
+}
+
+/**
+ * The run whose line {@link runNoticeOf} shows, so the line can name the
+ * other computer it ran on (`computerName`, the home's own name for it).
+ *
+ * @param runs - The chat's runs, oldest first.
+ */
+export function noticedRunOf(runs: readonly ChatRun[]): ChatRun | undefined {
+  const pending = runs.find((run) => run.notice === 'extension_stop_pending');
+  if (pending) return pending;
   const sent = runs.filter((run) => run.openedBy !== 'recovery');
   const last = runs.at(-1);
-  return (last?.openedBy === 'recovery' ? sent.at(-1) : last)?.notice ?? null;
+  return last?.openedBy === 'recovery' ? sent.at(-1) : last;
 }

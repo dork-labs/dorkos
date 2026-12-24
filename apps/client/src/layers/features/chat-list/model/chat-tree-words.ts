@@ -27,6 +27,7 @@ const NEVER_STARTED_REASONS: Record<string, string> = {
   refused: 'the runtime refused it',
   shutdown: 'DorkOS shut down',
   process_died: 'its process stopped',
+  lost_contact: 'lost touch with its computer',
   stopped: 'stopped',
   limited: 'out of usage',
 };

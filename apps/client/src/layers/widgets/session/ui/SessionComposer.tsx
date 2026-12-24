@@ -709,7 +709,10 @@ export function SessionComposer({
         <>
           {/* Words a restart handed back sit in the box below; this says so (§7.4). */}
           {pausedComposer.restoredDraft && (
-            <RestoredDraftNotice onDiscard={pausedComposer.restoredDraft.discard} />
+            <RestoredDraftNotice
+              onDiscard={pausedComposer.restoredDraft.discard}
+              row={pausedComposer.restoredDraft.row}
+            />
           )}
           {currentAgent && (
             <SessionPausedQueueNotice
