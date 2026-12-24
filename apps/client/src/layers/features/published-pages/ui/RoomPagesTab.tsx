@@ -1,6 +1,5 @@
 import { useRouteRoom } from '@/layers/entities/room';
-import { Skeleton } from '@/layers/shared/ui';
-import { PublishedPagesList } from './PublishedPagesList';
+import { PublishedPagesList, RowSkeletons } from './PublishedPagesList';
 
 /**
  * A room's Pages tab in the right panel (DOR-5779): the pages published from
@@ -20,7 +19,7 @@ export function RoomPagesTab() {
           density="compact"
         />
       ) : route.status === 'loading' ? (
-        <Skeleton className="h-12 w-full" />
+        <RowSkeletons />
       ) : null}
     </div>
   );

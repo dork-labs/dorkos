@@ -159,3 +159,22 @@ export function otherAgentWorkFold(ctx: ProfileRowsContext): ProfileRowGroup {
     ctx.todoPromises ? `${ctx.todoPromises.open} open` : null
   );
 }
+
+/**
+ * The rows without Published pages where published pages can't show (the
+ * feature is off, or there is no DorkOS Publish account), so the row never
+ * opens onto a page that can only say it can't.
+ *
+ * @param groups - The profile's row groups.
+ * @param available - Whether published pages can show here.
+ */
+export function withPublishedPages(
+  groups: ProfileRowGroup[],
+  available: boolean
+): ProfileRowGroup[] {
+  if (available) return groups;
+  return groups.map((group) => ({
+    ...group,
+    rows: group.rows.filter((row) => row.id !== 'published-pages'),
+  }));
+}

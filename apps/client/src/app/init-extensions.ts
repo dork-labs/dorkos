@@ -170,7 +170,7 @@ export function registerRightPanelTabs(register: RegisterFn): void {
   });
 
   // A room's published pages (DOR-5779). After Room and Canvas, so a room
-  // route still opens on its Room tab.
+  // route still opens on its Room tab; hidden where published pages can't show.
   register('right-panel', {
     id: 'pages',
     title: 'Pages',
@@ -178,8 +178,8 @@ export function registerRightPanelTabs(register: RegisterFn): void {
     component: lazy(() =>
       import('@/layers/features/published-pages').then((m) => ({ default: m.RoomPagesTab }))
     ),
-    visibleWhen: ({ pathname, isRemoteCommunityRoom }) =>
-      routeShowsRoom(pathname) && !isRemoteCommunityRoom,
+    visibleWhen: ({ pathname, isRemoteCommunityRoom, publishedPagesAvailable }) =>
+      routeShowsRoom(pathname) && !isRemoteCommunityRoom && publishedPagesAvailable === true,
     priority: 21,
   });
 

@@ -1,6 +1,7 @@
 ---
 covers:
   - "feat(published-pages): a room's Pages tab and an agent's published pages (DOR-5779, DOR-5780)"
+  - "fix(published-pages): hide the room Pages tab and profile row where pages can't show (DOR-5779, DOR-5780)"
 ---
 
 ### Added
