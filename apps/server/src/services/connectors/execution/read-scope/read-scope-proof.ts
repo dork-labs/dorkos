@@ -173,6 +173,23 @@ function ownRefName(value: unknown): boolean {
   return !pieces.includes('pull') && !pieces.includes('..') && !pieces.includes('');
 }
 
+/** Whether a ref names a pull request's head or merge, on any repo. */
+function pullRef(value: unknown): boolean {
+  return typeof value === 'string' && value.split('/').includes('pull');
+}
+
+/** The arguments that name a file or folder inside the repo. */
+const PLACE_ARGS = ['path', 'dir'] as const;
+
+/** A path inside the repo: plain segments only, no `..`, no query, fragment or escape. */
+const IN_REPO_PATH = /^[\w.\- /]{0,1024}$/;
+
+/** Whether a path argument stays a plain path inside the repo it names. */
+function inRepoPath(value: unknown): boolean {
+  if (typeof value !== 'string' || !IN_REPO_PATH.test(value) || value.startsWith('/')) return false;
+  return !value.split('/').includes('..');
+}
+
 /** A repo read's place, with the visibility rules a public repo adds. */
 async function repoScope(
   rule: Extract<ReadScopeRule, { kind: 'repo' }>,
@@ -180,6 +197,9 @@ async function repoScope(
   read: ReadOne
 ): Promise<ConnectorReadScope | undefined> {
   if (Object.keys(args).some((key) => !rule.args.includes(key))) return undefined;
+  // A path that could leave the repo it names, or a pull request's ref, proves no place.
+  if (PLACE_ARGS.some((key) => key in args && !inRepoPath(args[key]))) return undefined;
+  if (rule.refs.some((key) => key in args && pullRef(args[key]))) return undefined;
   const owner = oneId(args.owner);
   const name = oneId(args.repo);
   const repo = owner && name ? connectionScopeValue('repo', `${owner}/${name}`) : undefined;

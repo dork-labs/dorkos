@@ -387,6 +387,21 @@ describe('a trusted source narrowed to one place inside an account', () => {
       expect(await content('refs/pull/12/head')).toBe(true);
     });
 
+    it('marks a pull request ref, or a path that could leave the repo, even when private', async () => {
+      list = [narrowed(GITHUB, 'repo', 'acme/garden')];
+      const content = (extra: Record<string, unknown>) =>
+        marksAfter(GITHUB, 'GITHUB_GET_REPOSITORY_CONTENT', {
+          owner: 'acme',
+          repo: 'garden',
+          ...extra,
+        });
+      expect(await content({ path: 'docs/a.md', ref: 'refs/pull/12/head' })).toBe(true);
+      expect(await content({ path: '../../acme/shed/contents/a.md' })).toBe(true);
+      expect(await content({ path: 'a.md?ref=other' })).toBe(true);
+      expect(await content({ path: '/a.md' })).toBe(true);
+      expect(await content({ path: 'docs/a.md' })).toBe(false);
+    });
+
     it("marks when the repo's visibility can't be read, or the app names another repo", async () => {
       list = [narrowed(GITHUB, 'repo', 'acme/garden'), narrowed(GITHUB, 'repo', 'acme/shed')];
       repos.delete('acme/garden');
