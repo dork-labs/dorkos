@@ -110,6 +110,7 @@ import {
   projectComputerPlacementById,
 } from '../../routes/computer-placement.js';
 import { agentPersonaDeps } from './agent-persona-deps.js';
+import { agentSendPolicyDepsFor } from '../../services/mesh/send-policy/send-policy-capabilities.js';
 import { savePersonFile } from '../../services/canvas/doc-channel/writes/person-file-save.js';
 import { seedHeartbeatFile } from '../../services/heartbeats/heartbeat-file.js';
 import { memoryTidyDepsFor } from './capability-wiring/memory-tidy-wiring.js';
@@ -243,8 +244,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       portCheckDeps: { probe: probeLoopbackPort, personalComputer: isPersonalComputer },
       // This install's own feedback reports, read from the site, on every server (DOR-4978).
       feedbackHistoryDeps,
-      // A person's read cursors, on `/api/read-cursors` (DOR-4978): the stores the hand
-      // route reached, read at call time.
+      // A person's read cursors, on `/api/read-cursors`, read at call time (DOR-4978).
       readStateDoorDeps,
       // `templates.list` reads the data directory the template routes write.
       ...(deps.templates && { templateDeps: { dorkHome: deps.templates.dorkHome } }),
@@ -328,8 +328,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         // `running_chats` lists every agent, zero included, whatever runtimes started.
         roster: () => refs.meshCore,
       },
-      // `agent.pause` / `agent.resume`: anyone may stop any agent (spec `audit-trail` PR5).
-      agentPauseDeps: { pauses: agentPauses },
+      agentPauseDeps: { pauses: agentPauses }, // anyone may stop any agent (`audit-trail` PR5)
+      agentSendPolicyDeps: agentSendPolicyDepsFor(db, () => refs.meshCore), // DOR-5314
       agentHomeDeps: agentPersonaDeps, // a persona move finds its agent (DOR-4978)
       // `approvals.withdraw`: an agent takes back its own waiting request (DOR-4586).
       approvalWithdrawDeps: { db },

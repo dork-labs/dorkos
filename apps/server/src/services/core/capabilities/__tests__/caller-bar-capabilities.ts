@@ -60,6 +60,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'program.list': 'person',
   'program.update': 'person',
   'program.revoke': 'person',
+  'agent.get_send_policy': 'person',
+  'agent.set_send_policy': 'person',
   // Where a person's usage data goes (DOR-5000).
   'tasks.view_connector_reads': 'person',
   'telemetry.account_link': 'person',

@@ -34,6 +34,12 @@ export {
   OPEN_MESH_LABEL,
 } from './ui/OpenMeshSwitch';
 export type { OpenMeshRowProps } from './ui/OpenMeshSwitch';
+export {
+  agentSendPolicyKey,
+  useAgentSendPolicy,
+  useSendPolicyPrograms,
+  useSetAgentSendPolicy,
+} from './model/use-agent-send-policy';
 export { AgentPausedNotice } from './ui/AgentPausedNotice';
 export type { AgentPausedNoticeProps } from './ui/AgentPausedNotice';
 export { useMeshScanRoots } from './model/use-mesh-scan-roots';

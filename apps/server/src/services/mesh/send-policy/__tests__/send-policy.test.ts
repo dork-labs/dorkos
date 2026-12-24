@@ -1,0 +1,94 @@
+/**
+ * An agent's send policy (spec `send-to-an-agent` §10.1, DOR-5314): the rule
+ * that reads it (P22's policy half), and the owner's two doors over the real
+ * store. The doors' cases need the `agent_send_policies` migration.
+ */
+import { describe, expect, it } from 'vitest';
+import { noopLogger } from '@dorkos/shared/logger';
+import { createTestDb } from '@dorkos/test-utils/db';
+import {
+  DEFAULT_AGENT_SEND_POLICY,
+  type AgentSendPolicy,
+} from '@dorkos/shared/send-policy-schemas';
+import { composeRegistry } from '../../../core/capabilities/index.js';
+import { personBarPassed } from '../../../core/capabilities/context/owner-authority.js';
+import { sendPolicyAdmits, type DirectSender } from '../send-policy-store.js';
+import { getSendPolicyCapability, setSendPolicyCapability } from '../send-policy-capabilities.js';
+
+const OWL = '01J0000000000000000000000A';
+const ROBIN = '01J0000000000000000000000B';
+const OWNER: DirectSender = { kind: 'owner' };
+const SCRIPT: DirectSender = { kind: 'program', keyId: 'key-1' };
+const AGENT: DirectSender = { kind: 'agent', agentId: ROBIN };
+const PEER: DirectSender = { kind: 'peer' };
+
+describe('sendPolicyAdmits (P22, the policy half)', () => {
+  it('admits only the owner and the owner’s programs by default', () => {
+    const admitted = [OWNER, SCRIPT, AGENT, PEER].map((s) =>
+      sendPolicyAdmits(DEFAULT_AGENT_SEND_POLICY, s)
+    );
+    expect(admitted).toEqual([true, true, false, false]);
+  });
+
+  it('admits a listed agent and peers once turned on, and only listed programs', () => {
+    const policy: AgentSendPolicy = {
+      programs: { mode: 'listed', ids: ['key-2'] },
+      agents: { mode: 'listed', ids: [ROBIN] },
+      outsidePeers: true,
+    };
+    const admitted = [OWNER, SCRIPT, AGENT, PEER].map((s) => sendPolicyAdmits(policy, s));
+    expect(admitted).toEqual([true, false, true, true]);
+    expect(sendPolicyAdmits(policy, { kind: 'agent', agentId: OWL })).toBe(false);
+  });
+});
+
+describe('agent.get_send_policy and agent.set_send_policy', () => {
+  const setUp = () =>
+    composeRegistry(
+      [{ name: 'agent', capabilities: [getSendPolicyCapability, setSendPolicyCapability] }],
+      {
+        logger: noopLogger,
+        agentSendPolicyDeps: { db: createTestDb(), agentExists: (id) => id === OWL },
+      }
+    );
+  const person = { personBar: personBarPassed('person'), userId: 'owner-1' };
+  const policy: AgentSendPolicy = {
+    programs: { mode: 'all' },
+    agents: { mode: 'listed', ids: [ROBIN] },
+    outsidePeers: false,
+  };
+
+  it('reads the default, replaces it whole, and reads the new one back', async () => {
+    const registry = setUp();
+    expect(await registry.invoke('agent.get_send_policy', { agentId: OWL }, person)).toMatchObject({
+      policy: DEFAULT_AGENT_SEND_POLICY,
+      isDefault: true,
+      updatedAt: null,
+    });
+    await registry.invoke('agent.set_send_policy', { agentId: OWL, policy }, person);
+    expect(await registry.invoke('agent.get_send_policy', { agentId: OWL }, person)).toMatchObject({
+      policy,
+      isDefault: false,
+    });
+  });
+
+  it('refuses an agent nobody has, and writes nothing', async () => {
+    const registry = setUp();
+    await expect(
+      registry.invoke('agent.set_send_policy', { agentId: ROBIN, policy }, person)
+    ).rejects.toMatchObject({ payload: { code: 'SEND_POLICY_AGENT_NOT_FOUND' } });
+  });
+
+  it('refuses a program, which may not read or widen an agent’s policy', async () => {
+    const registry = setUp();
+    await expect(
+      registry.invoke(
+        'agent.get_send_policy',
+        { agentId: OWL },
+        {
+          personBar: personBarPassed('program'),
+        }
+      )
+    ).rejects.toThrow();
+  });
+});
