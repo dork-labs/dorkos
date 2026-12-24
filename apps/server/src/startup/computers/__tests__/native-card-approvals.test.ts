@@ -20,6 +20,11 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { ApprovalService } from '../../../services/core/approvals/index.js';
 import { initConfigManager } from '../../../services/core/config-manager.js';
+import type { AuditActor } from '@dorkos/shared/audit-schemas';
+import { currentAuditActor } from '../../../services/record/audit/audit-context.js';
+import { AccountIds } from '../../../services/record/audit/account-ids.js';
+import { AuditLog } from '../../../services/record/audit/audit-log.js';
+import { initAuditTrail, resetAuditTrail } from '../../../services/record/audit/audit-trail.js';
 import { markIngress, type IngressKind } from '../../../services/core/remote/ingress-mark.js';
 import { resetHeldStepUpsForTests } from '../../../services/core/auth/step-up/step-up-holds.js';
 import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
@@ -30,11 +35,7 @@ import { NativeCards } from '../../../services/core/hub-relay/native-cards/nativ
 import { NativeAnswers } from '../../../services/core/hub-relay/remote-face/native-answer.js';
 import type { RulesChannel } from '../../../services/core/hub-relay/rules-copy/home-rules.js';
 import { PendingAnswers } from '../../../services/runs/wire-receipts/pending-answers.js';
-import {
-  NATIVE_ASK_CAPABILITY_ID,
-  NativeCardApprovals,
-  describeNativeAskCapability,
-} from '../native-card-approvals.js';
+import { NativeCardApprovals, describeNativeAskCapability } from '../native-card-approvals.js';
 
 const HOST = '01KJXYKJYW4N8QGQ5W4GB6YH01';
 const BOOT = '01KJXYKJYW4N8QGQ5W4GB6YB01';
@@ -61,6 +62,8 @@ let approvals: ApprovalService;
 let cards: NativeCards;
 let frames: { op: string }[];
 let bridge: NativeCardApprovals;
+/** Who the home's record of each answer names, as the answer path is reached. */
+let answeredBy: (AuditActor | undefined)[];
 let tmpDir: string;
 
 beforeEach(() => {
@@ -68,6 +71,11 @@ beforeEach(() => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-native-card-approvals-'));
   initConfigManager(tmpDir);
   const db = createTestDb();
+  // The audit trail names whoever's request it is, as on a running home.
+  initAuditTrail({
+    log: new AuditLog(db),
+    accounts: new AccountIds({ db, installId: 'inst-1', readOwnerAccount: () => null }),
+  });
   resetHeldStepUpsForTests();
   approvals = new ApprovalService(db, {
     describeCapability: (id) => describeNativeAskCapability(id),
@@ -93,10 +101,14 @@ beforeEach(() => {
     cards: () => cards,
     kept: () => new PendingAnswers(db),
   });
+  answeredBy = [];
   bridge = new NativeCardApprovals({
     approvals: () => approvals,
     cards,
-    answer: (runId, askId, response) => answers.answer(runId, askId, response),
+    answer: (runId, askId, response) => {
+      answeredBy.push(currentAuditActor()?.actor);
+      return answers.answer(runId, askId, response);
+    },
   });
   cards.offer({
     hostId: HOST,
@@ -110,6 +122,7 @@ beforeEach(() => {
   cards.statusApplied(HOST, BOOT, status());
 });
 afterEach(() => {
+  resetAuditTrail();
   resetHeldStepUpsForTests();
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
@@ -163,7 +176,7 @@ describe('a native ask on Needs you (G12)', () => {
     const pending = approvals.listPending();
     expect(pending).toHaveLength(1);
     expect(pending[0]).toMatchObject({
-      capabilityId: NATIVE_ASK_CAPABILITY_ID,
+      capabilityId: 'computers.native_ask',
       capabilityTitle: 'Build box · Claude Code wants to run Bash',
       tier: 'destructive',
       requestedVia: 'Build box',
@@ -225,4 +238,32 @@ describe('an answer from away (G16)', () => {
     await settled();
     expect(frames).toHaveLength(1);
   });
+});
+
+describe('who answered (Security, on W16)', () => {
+  /** The person whose request decided, as the doors' own audit scope names them. */
+  async function decidedBy(answer: 'once' | 'deny'): Promise<AuditActor | undefined> {
+    bridge.reported(HOST);
+    const id = approvals.listPending()[0]!.approvalId;
+    const res = await request(app())
+      .post(`/api/approvals/${id}/decision`)
+      .set('Origin', ORIGIN)
+      .send({ answer });
+    expect(res.status).toBe(200);
+    await settled();
+    return answeredBy[0];
+  }
+
+  it.each(['once', 'deny'] as const)(
+    'stamps the person who decided on a %s, never the install account',
+    async (answer) => {
+      const actor = await decidedBy(answer);
+      expect(frames).toEqual([
+        expect.objectContaining({
+          response: expect.objectContaining({ approved: answer === 'once' }),
+        }),
+      ]);
+      expect(actor).toMatchObject({ kind: 'person', accountId: 'owner' });
+    }
+  );
 });
