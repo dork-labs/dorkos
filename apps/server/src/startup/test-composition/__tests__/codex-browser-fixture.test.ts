@@ -11,6 +11,10 @@ vi.mock('node:os', async (original) => ({
   networkInterfaces,
 }));
 
+// Loading and registering the runtimes cold takes past 5s in a fresh worker, so the
+// tests that call registerRuntimes get the same limit as the module load.
+const LOAD_MS = Math.min(60_000, loadCeilingMs(10_000));
+
 describe.skipIf(process.platform === 'win32')('native Codex browser fixture composition', () => {
   let root: string;
   let dorkHome: string;
@@ -27,59 +31,55 @@ describe.skipIf(process.platform === 'win32')('native Codex browser fixture comp
 
   afterAll(() => db.$client.close());
 
-  beforeEach(
-    async () => {
-      vi.resetModules();
-      root = mkdtempSync(join(realpathSync('/tmp'), 'dorkos-codex-native-'));
-      dorkHome = join(root, 'data');
-      project = join(root, 'project');
-      binaryPath = join(root, 'verified-codex-fixture');
-      const home = join(dorkHome, 'home');
-      const codexHome = join(home, '.codex');
-      for (const folder of [codexHome, project])
-        mkdirSync(folder, { recursive: true, mode: 0o700 });
-      writeFileSync(
-        join(dorkHome, 'config.json'),
-        JSON.stringify({
-          runtimes: {
-            codex: { enabled: true, binaryPath },
-            opencode: { enabled: true, binaryPath },
-          },
-        })
-      );
-      vi.stubEnv('DORKOS_TEST_RUNTIME', 'true');
-      vi.stubEnv('DORKOS_TEST_RUNTIME_DOE', 'false');
-      vi.stubEnv('DORKOS_TEST_RUNTIME_SECONDARY', 'false');
-      vi.stubEnv('DORKOS_TEST_RUNTIME_CLAUDE_ALIAS', 'false');
-      vi.stubEnv('DORKOS_REPLAY_RECORDING', undefined);
-      vi.stubEnv('DORKOS_SERVER_ROLE', 'computer');
-      vi.stubEnv('DORKOS_HOST', '127.0.0.1');
-      vi.stubEnv('DORK_HOME', dorkHome);
-      vi.stubEnv('HOME', home);
-      vi.stubEnv('CODEX_HOME', codexHome);
-      vi.stubEnv('CLAUDE_CONFIG_DIR', join(home, '.claude'));
-      vi.stubEnv('DORKOS_DEFAULT_CWD', project);
-      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected external request')));
-      networkInterfaces.mockReturnValue({
-        lo: [
-          {
-            internal: true,
-            address: '127.0.0.1',
-            family: 'IPv4',
-            netmask: '255.0.0.0',
-            mac: '00:00:00:00:00:00',
-            cidr: '127.0.0.1/8',
-          },
-        ],
-      });
-      [startup, config, runtimes] = await Promise.all([
-        import('../../runtimes.js'),
-        import('../../../services/core/config-manager.js'),
-        import('../../../services/core/runtime-registry.js'),
-      ]);
-    },
-    Math.min(60_000, loadCeilingMs(10_000))
-  );
+  beforeEach(async () => {
+    vi.resetModules();
+    root = mkdtempSync(join(realpathSync('/tmp'), 'dorkos-codex-native-'));
+    dorkHome = join(root, 'data');
+    project = join(root, 'project');
+    binaryPath = join(root, 'verified-codex-fixture');
+    const home = join(dorkHome, 'home');
+    const codexHome = join(home, '.codex');
+    for (const folder of [codexHome, project]) mkdirSync(folder, { recursive: true, mode: 0o700 });
+    writeFileSync(
+      join(dorkHome, 'config.json'),
+      JSON.stringify({
+        runtimes: {
+          codex: { enabled: true, binaryPath },
+          opencode: { enabled: true, binaryPath },
+        },
+      })
+    );
+    vi.stubEnv('DORKOS_TEST_RUNTIME', 'true');
+    vi.stubEnv('DORKOS_TEST_RUNTIME_DOE', 'false');
+    vi.stubEnv('DORKOS_TEST_RUNTIME_SECONDARY', 'false');
+    vi.stubEnv('DORKOS_TEST_RUNTIME_CLAUDE_ALIAS', 'false');
+    vi.stubEnv('DORKOS_REPLAY_RECORDING', undefined);
+    vi.stubEnv('DORKOS_SERVER_ROLE', 'computer');
+    vi.stubEnv('DORKOS_HOST', '127.0.0.1');
+    vi.stubEnv('DORK_HOME', dorkHome);
+    vi.stubEnv('HOME', home);
+    vi.stubEnv('CODEX_HOME', codexHome);
+    vi.stubEnv('CLAUDE_CONFIG_DIR', join(home, '.claude'));
+    vi.stubEnv('DORKOS_DEFAULT_CWD', project);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected external request')));
+    networkInterfaces.mockReturnValue({
+      lo: [
+        {
+          internal: true,
+          address: '127.0.0.1',
+          family: 'IPv4',
+          netmask: '255.0.0.0',
+          mac: '00:00:00:00:00:00',
+          cidr: '127.0.0.1/8',
+        },
+      ],
+    });
+    [startup, config, runtimes] = await Promise.all([
+      import('../../runtimes.js'),
+      import('../../../services/core/config-manager.js'),
+      import('../../../services/core/runtime-registry.js'),
+    ]);
+  }, LOAD_MS);
 
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -108,17 +108,25 @@ describe.skipIf(process.platform === 'win32')('native Codex browser fixture comp
     return runtimeRegistry;
   }
 
-  it('keeps ordinary test mode scripted when the saved config enables native runtimes', async () => {
-    const registry = await compose(false);
-    expect(registry.listRuntimes().map(({ type }) => type)).toEqual(['test-mode']);
-  });
+  it(
+    'keeps ordinary test mode scripted when the saved config enables native runtimes',
+    async () => {
+      const registry = await compose(false);
+      expect(registry.listRuntimes().map(({ type }) => type)).toEqual(['test-mode']);
+    },
+    LOAD_MS
+  );
 
-  it('registers the real Codex adapter only for the explicit isolated fixture', async () => {
-    const registry = await compose(true);
-    const { CodexRuntime } = await import('../../../services/runtimes/codex/index.js');
-    expect(registry.listRuntimes().map(({ type }) => type)).toEqual(['test-mode', 'codex']);
-    expect(registry.get('codex')).toBeInstanceOf(CodexRuntime);
-  });
+  it(
+    'registers the real Codex adapter only for the explicit isolated fixture',
+    async () => {
+      const registry = await compose(true);
+      const { CodexRuntime } = await import('../../../services/runtimes/codex/index.js');
+      expect(registry.listRuntimes().map(({ type }) => type)).toEqual(['test-mode', 'codex']);
+      expect(registry.get('codex')).toBeInstanceOf(CodexRuntime);
+    },
+    LOAD_MS
+  );
 
   it('refuses to arm outside test mode or without an isolated loopback interface', async () => {
     const { installCodexBrowserFixture } = await import('../codex-browser-fixture.js');
