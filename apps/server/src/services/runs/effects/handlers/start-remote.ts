@@ -148,7 +148,11 @@ export async function remoteHandTo(
 
   try {
     const face = remote.faceFor(placement.computerId);
-    const start = remote.startOf(run, sent, placement.computerId);
+    // A stop recorded on the run before its start leaves keeps it on the home (W16).
+    const start = {
+      ...remote.startOf(run, sent, placement.computerId),
+      stopped: () => stoppedOnHome(deps, run.id),
+    };
     let step = remoteHandOverStep(await sendOnce(face, start), false);
     if (step.kind === 'resend') step = remoteHandOverStep(await sendOnce(face, start), true);
     return applyStep(deps, remote, face, { run, send }, step, retry);
@@ -156,6 +160,11 @@ export async function remoteHandTo(
     // Past `starting` the start may have left: the computer's status decides, never a cancel.
     return { kind: 'await' };
   }
+}
+
+/** Whether a person's stop was recorded on the run on the home. */
+function stoppedOnHome(deps: StartTurnDeps, runId: string): boolean {
+  return (deps.runs.get(runId)?.endingDetail.stopRequests ?? []).some((ask) => ask.via === 'stop');
 }
 
 /** One send; a throw is no answer, since the start may have left. */

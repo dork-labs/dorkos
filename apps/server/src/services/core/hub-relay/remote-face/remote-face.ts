@@ -50,7 +50,7 @@ import { NativeAnswers, type NativeAnswerDeps } from './native-answer.js';
 import { RemoteStops, type StopRules } from './remote-stops.js';
 
 /** Why nothing of a start left the home. */
-type RemoteNotSent = 'computer_away' | 'rules_refused' | 'too_large' | 'needs_update';
+type RemoteNotSent = 'computer_away' | 'rules_refused' | 'too_large' | 'needs_update' | 'stopped';
 
 /** What a remote start came to. See the module comment. */
 export type RemoteStartOutcome =
@@ -89,6 +89,12 @@ export interface RemoteStart {
   readonly promptFacts: TurnStartRun['promptFacts'];
   readonly blocks: () => Promise<TurnPromptBlocks>;
   readonly copy: RulesCopyRun;
+  /**
+   * Whether a stop was recorded on the run on the home (W16): read once its
+   * copy is acknowledged, right before the start leaves. A stopped run's
+   * start is never sent.
+   */
+  readonly stopped?: () => boolean;
 }
 
 /** The features a whole start needs. */
@@ -142,6 +148,8 @@ export class RemoteComputerFace {
     if (channel === null) return notSent('computer_away');
     const put = await this.deps.rules.putRules(channel, start.copy);
     if (!put.ok) return notSent('rules_refused', put);
+    // A stop recorded while the copy went out: the start never leaves (W16).
+    if (start.stopped?.()) return notSent('stopped');
     this.sent.set(runId, this.deps.latest()?.bootId ?? null);
     this.sentBlocks.set(runId, blocks);
     const answer = await channel.sendControl(
