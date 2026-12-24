@@ -41,6 +41,8 @@ vi.mock('@opencode-ai/sdk', async (original) => ({
   createOpencodeClient: constructed.model,
 }));
 import { registerRuntimes } from '../runtimes.js';
+// Loaded with the file, so the first case's on-demand import is not a cold load.
+import '../replay-runtimes.js';
 import { startRelayAdapters } from '../relay-adapters.js';
 import { relayStartsEnabled } from '../../services/relay/relay-state.js';
 import { getCloudLinkManager } from '../../services/core/auth/cloud-link.js';
@@ -53,6 +55,7 @@ import {
   REPLAY_HOME_MARKER,
 } from '../../lib/replay/isolation.js';
 import { TestModeRuntime } from '../../services/runtimes/test-mode/test-mode-runtime.js';
+import { COLD_START_TIMEOUT_MS } from '../../__tests__/cold-start.js';
 
 let home: string;
 let db: ReturnType<typeof createTestDb>;
@@ -105,7 +108,9 @@ afterEach(() => {
 });
 const deps = () => ({ db, dorkHome: home, currentCreditsRelay: () => null });
 
-describe('recorded demo boot with seeded outside services enabled', () => {
+// Every case boots the runtimes; the first in a cold worker pays for loading them.
+const coldStart = { timeout: COLD_START_TIMEOUT_MS };
+describe('recorded demo boot with seeded outside services enabled', coldStart, () => {
   it('constructs only test-mode instances and never constructs a model client', async () => {
     const result = await registerRuntimes(deps());
     expect(runtimeRegistry.listRuntimes().map((runtime) => runtime.type)).toEqual([

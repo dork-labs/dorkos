@@ -502,7 +502,7 @@ export type RoomFileConflictResponse = z.infer<typeof RoomFileConflictResponseSc
 
 /**
  * The two copies of one file behind a room's worktree diff — what
- * `GET /api/rooms/{id}/canvas/{documentId}/diff` answers (spec
+ * `GET /api/rooms/{id}/canvas/documents/{documentId}/diff` answers (spec
  * `canvas-agent-seat` §8).
  *
  * **A room route rather than the ordinary file API**, because a member's

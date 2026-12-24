@@ -13,7 +13,7 @@ Two reference files sit beside it: [ci-steward.md](ci-steward.md) (the canary, t
 | Required checks (declared intent)     | `ci/required-checks.json`, mirrored into the generated block below                                                              |
 | Every gate and what it is for         | `ci/gates.yaml`                                                                                                                 |
 | Steward config, SLOs, metrics         | `ci/config.yaml`, `ci/slos.yaml`, `ci/metrics.yaml`, `ci/ratchets.yaml`                                                         |
-| One ledger entry per pipeline change  | `ci/ledger/<YYMMDD-HHMMSS>-<slug>.md`                                                                                           |
+| One ledger entry per pipeline change  | `ci/ledger/<YYMMDD-HHMMSS>-<slug>.md`, made with `pnpm ci:ledger-new --slug <slug>` (never a hand-typed id)                     |
 | The engine                            | `packages/ci-steward` (`node packages/ci-steward/src/cli.ts --help`)                                                            |
 | Local hooks                           | `lefthook.yml` (pre-commit, pre-push), `.claude/settings.json` (Claude Code hooks)                                              |
 | Opening a PR                          | `scripts/open-pr.sh`; the `creating-pull-requests` skill and its `scripts/watch-prs.sh`                                         |

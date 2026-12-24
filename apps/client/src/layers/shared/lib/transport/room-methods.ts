@@ -539,7 +539,7 @@ export function createRoomMethods(baseUrl: string) {
 
     /** The two copies of the file behind a room's worktree diff. */
     async readRoomCanvasDiff(id: string, documentId: string): Promise<RoomCanvasDiffReview> {
-      return (await api.call('rooms.getCanvasDiff', {
+      return (await api.call('rooms.read_canvas_diff', {
         path: { id, documentId },
       })) as RoomCanvasDiffReview;
     },

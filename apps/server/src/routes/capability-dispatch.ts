@@ -225,6 +225,12 @@ export async function dispatchCapability(
   if (unavailable) return sendProblem(c, unavailable);
 
   const facts = honoRequestFacts(c);
+  // Behind the permission writes' bar the network line comes first, so a write the network may not
+  // reach (an Undo) says `not_from_network` to every network caller, whoever it is (DOR-4978).
+  const networkFirst = http?.callerBar === 'decision-authority' && mountRefusesNetwork(capability);
+  if (networkFirst && isFromNetwork(facts)) {
+    return problem(c, 'not_from_network', { detail: NETWORK_ACTION_REFUSAL });
+  }
   // The caller bar, before the input is read (DOR-4978): the same function the
   // hand routes run, so the order, codes and step-up note match. Then any request
   // fact it declares (`http.requestFacts`), as the hand guards checked it next.

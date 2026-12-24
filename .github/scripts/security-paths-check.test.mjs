@@ -147,6 +147,7 @@ const pairs = [
   ['packages/shared/src/agent-runtime.ts', 'packages/shared/src/agent-runtimex.ts'],
   ['packages/shared/src/untrusted-text.ts', 'packages/shared/src/untrusted-textx.ts'],
   ['packages/shared/src/approval-schemas.ts', 'packages/shared/src/approval-schemasx.ts'],
+  ['packages/shared/src/ui-state-schema.ts', 'packages/shared/src/ui-state-schemax.ts'],
   [
     'packages/shared/src/extension-approval-schemas.ts',
     'packages/shared/src/extension-approval-schemasx.ts',
@@ -160,6 +161,15 @@ const pairs = [
     'apps/server/src/services/core/mcp-tool-gatex.ts',
   ],
   ['apps/server/src/lib/trusted-origins.ts', 'apps/server/src/lib/trusted-originsx.ts'],
+  // Send to an agent (DOR-5155): the send resolver, a key's reach, and the turn's mark rule.
+  ['apps/server/src/lib/sends/send-target.ts', 'apps/server/src/lib/sendsx/send-target.ts'],
+  [
+    'apps/server/src/lib/program-reach/chat-doors.ts',
+    'apps/server/src/lib/program-reachx/chat-doors.ts',
+  ],
+  ['packages/shared/src/turn-origin.ts', 'packages/shared/src/turn-originx.ts'],
+  ['packages/shared/src/turn-origin-marks.ts', 'packages/shared/src/turn-origin-marksx.ts'],
+  ['packages/shared/src/turn-command-intent.ts', 'packages/shared/src/turn-command-intentx.ts'],
   [
     'apps/server/src/lib/secret-store/secret-file.ts',
     'apps/server/src/lib/secret-storex/secret-file.ts',
@@ -208,6 +218,13 @@ const pairs = [
     'apps/server/src/services/runsx/seat/run-seat.ts',
   ],
   ['apps/server/src/services/runs/run-types.ts', 'apps/server/src/services/runsx/run-types.ts'],
+  // The pause folders, pinned beside their parents (DOR-5158). The parents are
+  // listed whole, so the miss sits beside the parent, not beside the folder.
+  [
+    'apps/server/src/services/session/turn-port/pause/pause-set.ts',
+    'apps/server/src/services/session/turn-portx/pause/pause-set.ts',
+  ],
+  ['apps/server/src/services/runs/pause/x.ts', 'apps/server/src/services/runsx/pause/x.ts'],
   ['tools/security-approve/main.swift', 'tools/security-approver/x'],
 ];
 for (const [match, miss] of pairs)

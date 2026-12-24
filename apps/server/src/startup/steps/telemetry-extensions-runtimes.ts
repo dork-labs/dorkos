@@ -73,7 +73,7 @@ import { startExtensions } from '../extensions.js';
 import { pendingFirstStart } from '../../services/extensions/boot/extension-readiness.js';
 import { setTurnToolsWait } from '../../services/core/runtime-seam/wait-for-turn-tools.js';
 import { onPermissionsChanged } from '../../services/core/permissions/permission-history.js';
-import { registerRuntimes } from '../runtimes.js';
+import { registerRuntimes, type RuntimeStartupDeps } from '../runtimes.js';
 import { computerReader, wireRuntimeSettingsDoors } from '../../routes/runtime-settings-reader.js';
 import { setComputerReader } from '../../services/core/runtime-doors/computer-read-capabilities.js';
 import { setRuntimeMenuReader } from '../../services/core/runtime-doors/runtime-menu-capabilities.js';
@@ -93,6 +93,8 @@ export interface StartTelemetryExtensionsAndRuntimesInput {
   logInstallSweep: ReturnType<typeof installSweepLogger>;
   dorkHome: ClaimDataDirectoryResult['dorkHome'];
   db: OpenConfigAndDatabaseResult['db'];
+  /** The full server's own runtimes, registered inside the runtimes step (see {@link RuntimeStartupDeps}). */
+  registerHostRuntimes?: RuntimeStartupDeps['registerHostRuntimes'];
 }
 
 /**
@@ -461,6 +463,7 @@ export async function startTelemetryExtensionsAndRuntimes(
     db,
     dorkHome,
     currentCreditsRelay: () => refs.creditsRelay,
+    registerHostRuntimes: built.registerHostRuntimes,
   }));
 
   // The first scan started before any runtime could say an agent's level, so it held every copy

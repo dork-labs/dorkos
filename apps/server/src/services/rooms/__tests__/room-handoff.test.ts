@@ -1,7 +1,6 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import type { RoomHarness } from './room-test-harness.js';
 /**
  * One seat per agent per room, and the cross-room hand-off (DOR-3397, room coordination item 4):
  * only the session a room keeps for an agent posts there, and a post from any other session of
@@ -13,6 +12,7 @@ import type { RoomHarness } from './room-test-harness.js';
  * the plan of record's.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { COLD_START_TIMEOUT_MS } from '../../../__tests__/cold-start.js';
 import {
   ROOM_RECEIPT_EMOJI,
   type RoomEntry,
@@ -30,7 +30,7 @@ import type { AuthorRegistry } from '../author-registry.js';
 import type { RoomService } from '../room-service.js';
 import type { RoomStore } from '../room-store.js';
 import type { RoomTurnRequest } from '../room-turn-port.js';
-import type { RecordedTurn, ScriptedTurnRunner } from './room-test-harness.js';
+import type { RecordedTurn, RoomHarness, ScriptedTurnRunner } from './room-test-harness.js';
 import type { Db } from '@dorkos/db';
 import type { ScenarioContext } from '../../runtimes/test-mode/interaction-gate.js';
 import type { ScenarioWorld } from '../../runtimes/test-mode/scenario-world.js';
@@ -300,7 +300,7 @@ describe('one seat per agent per room, and the hand-off', () => {
     ownedService = undefined;
     setupPromise = setupFixture();
     await setupPromise;
-  }, 30_000);
+  }, COLD_START_TIMEOUT_MS);
 
   afterEach(async () => {
     vi.useRealTimers();
@@ -323,7 +323,7 @@ describe('one seat per agent per room, and the hand-off', () => {
       setupPromise = undefined;
       ownedService = undefined;
     }
-  }, 30_000);
+  }, COLD_START_TIMEOUT_MS);
 
   /** Bo's #team-product turn, asked by Dalton, hands `text` to #dorkos. */
   function productHandsOff(text: string, extra: Record<string, unknown> = {}): PostResult[] {
@@ -865,9 +865,8 @@ describe('one seat per agent per room, and the hand-off', () => {
     expect(prepared.content).toBe('Bo shared it in #dorkos.');
   });
 
-  // DOR-5032: the test runtime has to drive a hand-off end to end, so QA can check one survives
-  // a restart. The seat runs the test runtime's own default turn, not a stand-in for it. Loading that runtime cold takes ~5s, so each test gets 20s.
-  describe('on the test runtime', { timeout: 20_000 }, () => {
+  // DOR-5032: a hand-off runs end to end on the test runtime's own default turn (QA restart check).
+  describe('on the test runtime', { timeout: COLD_START_TIMEOUT_MS }, () => {
     /** The world {@link seatRunsTestMode} built, over this test's fresh modules. */
     let world: ScenarioWorld | undefined;
     /** Bo's #dorkos seat runs each turn on the test runtime's default `simple-text`. */

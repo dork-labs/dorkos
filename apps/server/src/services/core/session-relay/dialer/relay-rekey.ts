@@ -24,7 +24,7 @@
  *
  * @module services/core/session-relay/dialer/relay-rekey
  */
-import { createHash, randomBytes, sign } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
@@ -37,6 +37,7 @@ import {
 } from '@dorkos/shared/wire/rekey';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { logger } from '../../../../lib/logger.js';
+import { signAsComputer } from '../link/computer-signing.js';
 import {
   computerSigningKey,
   readRelayPin,
@@ -228,7 +229,7 @@ export async function rekeyWithHub(
         computerId: pin.computerId,
         challenge: challenge.value.challenge,
         secretHash: newHash,
-        signature: sign(null, transcript, computerSigningKey(dorkHome)).toString('base64url'),
+        signature: signAsComputer(transcript, computerSigningKey(dorkHome)).toString('base64url'),
       },
       RekeyAnswerSchema,
       deps

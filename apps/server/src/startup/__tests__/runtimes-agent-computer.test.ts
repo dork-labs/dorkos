@@ -7,10 +7,18 @@
  *
  * @vitest-environment node
  */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
+import { lexWithoutComments } from '../../../../../scripts/lib/code-only.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
 
 // `currentServerRole()` reads this, so the real role module decides.
 const env = vi.hoisted(() => ({ DORKOS_SERVER_ROLE: 'agent-computer' }));
+// The configured default; a case points it at the runtime its hook registers.
+const runtimesConfig = vi.hoisted(() => ({ default: 'claude-code' }));
 vi.mock('../../env.js', () => ({ env }));
 vi.mock('../../lib/logger.js', () => ({
   logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -23,7 +31,7 @@ vi.mock('../../services/core/config-manager.js', () => ({
       codex: { enabled: true, transport: 'sdk' },
       opencode: { enabled: true },
       doe: { enabled: true },
-      default: 'claude-code',
+      default: runtimesConfig.default,
     }),
     onChange: () => () => {},
   },
@@ -32,16 +40,21 @@ vi.mock('../../services/core/auth/cloud-link.js', () => ({ initCloudLinkManager:
 vi.mock('../../services/core/cloud/credits-relay.js', () => ({
   startCreditsRelay: vi.fn(async () => null),
 }));
-vi.mock('../computers.js', () => ({ registerComputerRuntime: vi.fn(async () => undefined) }));
 vi.mock('../../services/session/attachments/index.js', () => ({
   LocalSessionAttachmentStore: class {},
   setSessionAttachmentStore: vi.fn(),
 }));
 
+/** Each stub runtime's type, in the order the stubs were built. */
+const built = vi.hoisted((): string[] => []);
+
 /** A runtime stub of one type. */
 function stubRuntime(type: string) {
   return class {
     readonly type = type;
+    constructor() {
+      built.push(type);
+    }
     setSessionSettings(): void {}
     warmup = async () => undefined;
     refreshActivatedPlugins = async () => undefined;
@@ -81,7 +94,9 @@ const registeredTypes = (): string[] => runtimeRegistry.listRuntimes().map((r) =
 
 describe('registering runtimes on an agent computer', () => {
   it('registers OpenCode alone, as the default', async () => {
-    const result = await registerRuntimes(DEPS);
+    const registerHostRuntimes = vi.fn(async () => undefined);
+    const result = await registerRuntimes({ ...DEPS, registerHostRuntimes });
+    expect(registerHostRuntimes).not.toHaveBeenCalled();
     expect(registeredTypes()).toEqual(['opencode']);
     expect(runtimeRegistry.getDefaultType()).toBe('opencode');
     expect(result).toEqual({
@@ -123,5 +138,40 @@ describe('registering runtimes on an agent computer', () => {
     expect(heldDuringTurn).toMatchObject({ sessionId: 'boot-chat', runId: 'boot-run' });
     const noRun = runtime.sendMessage('boot-chat', 'hi');
     await expect(noRun.next()).rejects.toMatchObject({ code: 'turn_rules_refused' });
+  });
+});
+
+describe('the full server’s host runtimes hook', () => {
+  it('runs after the DorkOS runtime registers and before the configured default applies', async () => {
+    env.DORKOS_SERVER_ROLE = 'computer';
+    runtimesConfig.default = 'host-made-up';
+    const registerHostRuntimes = vi.fn(async () => {
+      built.push('host');
+      runtimeRegistry.register(new (stubRuntime('host-made-up'))() as never);
+    });
+    built.length = 0;
+    try {
+      const result = await registerRuntimes({ ...DEPS, registerHostRuntimes });
+      expect(registerHostRuntimes).toHaveBeenCalledOnce();
+      expect(registerHostRuntimes).toHaveBeenCalledWith(DEPS.dorkHome, expect.anything());
+      expect(result.doeRuntime).not.toBeNull();
+      // This run's own order: the registry is shared with the cases above.
+      expect(built.indexOf('doe')).toBeGreaterThan(-1);
+      expect(built.indexOf('host')).toBeGreaterThan(built.indexOf('doe'));
+      // The default names the hook's runtime, so it applied after the hook ran.
+      expect(runtimeRegistry.getDefaultType()).toBe('host-made-up');
+    } finally {
+      env.DORKOS_SERVER_ROLE = 'agent-computer';
+      runtimesConfig.default = 'claude-code';
+    }
+  });
+
+  it('is not reached through an import of the computer runtime', () => {
+    const file = 'apps/server/src/startup/runtimes.ts';
+    const { code } = lexWithoutComments(readFileSync(path.join(ROOT, file), 'utf8'), file);
+    expect(code).not.toMatch(/['"]\.\/computers(\.js)?['"]/);
+    expect(code).not.toMatch(/['"]\.\/computer-agent(\.js)?['"]/);
+    expect(code).not.toContain('registerComputerRuntime');
+    expect(code).toContain('registerHostRuntimes?.(');
   });
 });

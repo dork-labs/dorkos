@@ -91,6 +91,12 @@ export interface RunEndingDetail {
   sentTo?: string;
   /** A private message's attempt whose outcome nobody can know (§4.7). */
   outcomeUnknown?: true;
+  /**
+   * A run on another computer ended `lost_contact` from `starting`: it passed
+   * through `started` in the same write, a start the home never saw
+   * (`space-computer-contract` §5.2 item 7).
+   */
+  assumedHandedOver?: true;
   /** What recovery decided follows the run after a restart (§7.3), with its line. */
   restart?: RestartDecision;
 }

@@ -1,0 +1,206 @@
+/**
+ * The `start_turn` handler's hand-over to another computer (spec
+ * `space-computer-contract` §5.2, §6.4, §6.5; step W15), for a run whose
+ * agent is placed on a linked computer.
+ *
+ * 1. **Admission's computer waits.** While the computer is away, not ready
+ *    for turns or busy, the run waits `queued` with that reason (§6.4). It
+ *    was never sent, so nothing is cancelled.
+ * 2. **`starting` first.** In one transaction the run moves `queued` →
+ *    `starting` (transition 4), owned by the computer's boot
+ *    (`host:<hostId>:<bootId>`), and the home leases it on its steady clock.
+ * 3. **The remote face** sends the copy, then the whole start.
+ * 4. **Its answer** (`remote-outcome.ts`): wait for `started`; back in line
+ *    (transition 8) with a wait; one more start after `rules_missing`; or
+ *    cancelled from `starting` (transition 9). **No answer never cancels:**
+ *    the run keeps `starting` and the computer's status decides, and a throw
+ *    after `starting` is written is no answer too, so the worker's last
+ *    attempt never reaches `start_failed` for a start that may have reached
+ *    the computer. An answer that comes after the run moved on, changed
+ *    owner or was sent again (`RemoteLeases.isCurrentSend`) writes nothing.
+ *
+ * @module services/runs/effects/handlers/start-remote
+ */
+import type { TurnStartRequest } from '@dorkos/shared/turn-port';
+import type {
+  RemoteComputerFace,
+  RemoteStart,
+  RemoteStartOutcome,
+} from '../../../core/hub-relay/remote-face/remote-face.js';
+import type { TurnRun } from '../../run-store.js';
+import {
+  remoteComputerWait,
+  type RemoteComputerState,
+} from '../../remote-runs/remote-admission.js';
+import type { RemoteLeases } from '../../remote-runs/remote-lease.js';
+import { remoteHandOverStep, type RemoteHandOverStep } from '../../remote-runs/remote-outcome.js';
+import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
+import type { ChatComputerBindings } from '../../remote-runs/chat-bindings.js';
+import { remoteTargetOf } from '../../remote-runs/remote-target.js';
+import type { RemoteQueueSources } from '../../remote-runs/remote-queue-rows.js';
+import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
+import { hostIdOfRef } from '@dorkos/shared/space-computers';
+import type { TurnEffect } from '../effect-store.js';
+import { failuresOf, retryDelayMs, type EffectAnswer, type EffectContext } from '../worker.js';
+import type { WaitReason } from '@dorkos/shared/turn-port';
+import type { StartTurnDeps } from './start-turn.js';
+
+/** What the handler needs to send a run to another computer. */
+export interface RemoteStartDeps extends RemoteQueueSources {
+  /** The chats' bindings to other computers, written at `starting`. */
+  readonly bindings: Pick<ChatComputerBindings, 'bind'>;
+  /**
+   * Record the chat's runtime as the computer's forwarding runtime
+   * (`session_metadata.runtime`), in the binding's transaction; first write wins.
+   */
+  bindRuntime(sessionId: string, forwardingRuntime: string): void;
+  /** The runtime that would run the agent on that computer (its `agents.sync` answer), or `null`. */
+  runtimeTypeOf(computerId: string, agentId: string): string | null;
+  /**
+   * The agent's home on that computer, as its `agents.sync` answer named it
+   * (`homePath`), or `null` before it answered. A remote start's `cwd`.
+   */
+  homeOnComputer(computerId: string, agentId: string): string | null;
+  /** The computer as the home knows it now. */
+  stateOf(computerId: string): RemoteComputerState;
+  /** The computer's face. */
+  faceFor(computerId: string): RemoteComputerFace;
+  /** The start to send: the request, the prompt facts, its blocks (built at send time) and its copy. */
+  startOf(run: TurnRun, request: TurnStartRequest, computerId: string): RemoteStart;
+  /** The home's leases of remote runs. */
+  readonly leases: RemoteLeases;
+}
+
+/**
+ * Hand a run to the computer its chat is bound to, else its agent is placed
+ * on (`remote-target.ts`), or `null` when it runs here (this Mac's face takes
+ * it, as today).
+ *
+ * @param deps - The handler's deps, with `remote`.
+ * @param effect - The `start_turn` effect.
+ * @param ctx - The worker's context.
+ * @param request - The admitted start.
+ */
+export async function remoteHandTo(
+  deps: StartTurnDeps,
+  effect: TurnEffect,
+  ctx: EffectContext,
+  request: TurnStartRequest
+): Promise<EffectAnswer | null> {
+  const remote = deps.remote;
+  if (!remote) return null;
+  // A wait names its reason on the effect, so its release wakes it at once (§6.4).
+  const retry = (waiting: WaitReason): EffectAnswer => ({
+    kind: 'wait',
+    retryAt: ctx.now() + retryDelayMs(effect.attempts),
+    outcome: { waiting, failures: failuresOf(effect) },
+  });
+  const waitFor = (reason: WaitReason): EffectAnswer => {
+    deps.starts.waiting(request.runId, reason);
+    return retry(reason);
+  };
+  // A protected source's run names no agent: its chat's agent is the one (§6.1).
+  const agentId = request.agentId ?? remote.agentOfChat(request.sessionId);
+  const target = remoteTargetOf(remote, request.sessionId, agentId);
+  if (target.kind === 'here') return null;
+  if (target.kind === 'wait') return waitFor(target.wait);
+  const { placement, binding } = target;
+
+  const state = remote.stateOf(placement.computerId);
+  const wait = remoteComputerWait(state);
+  if (wait !== null || state.bootId === null) return waitFor(wait ?? 'computer_away');
+  const runtimeType =
+    binding?.runtimeType ??
+    request.runtime ??
+    (agentId === undefined ? null : remote.runtimeTypeOf(placement.computerId, agentId));
+  // Paths are the computer's own, from its sync answer; the home never maps one (§5.2, O7).
+  const cwd = agentId === undefined ? null : remote.homeOnComputer(placement.computerId, agentId);
+  // No runtime or home there for the agent yet: the computer is not ready for it.
+  if (runtimeType === null || cwd === null) return waitFor('computer_not_ready');
+  const { additionalDirectories: _homeFolders, ...rest } = request;
+  const sent: TurnStartRequest = { ...rest, cwd, ...(agentId ? { agentId } : {}) };
+  const run = deps.runs.transaction(() => {
+    const now = deps.runs.get(request.runId);
+    if (now?.status !== 'queued') return null;
+    const moved = deps.runs.move(now, 'starting', {
+      ownerEpoch: remoteRunOwner(placement.hostId, state.bootId!),
+      leaseUntil: null,
+      waitReason: null,
+    });
+    // The chat's binding, written once, in the transaction that writes `starting` (§6.3).
+    if (!binding) {
+      remote.bindings.bind({
+        sessionId: request.sessionId,
+        hostId: placement.hostId,
+        agentId: agentId!,
+        runtimeType,
+        boundAt: deps.runs.stamp(),
+      });
+      remote.bindRuntime(
+        request.sessionId,
+        `${FORWARDING_RUNTIME_PREFIX}${hostIdOfRef(placement.hostId) ?? placement.hostId}:${runtimeType}`
+      );
+    }
+    return moved;
+  });
+  if (!run) return { kind: 'await' };
+  const send = remote.leases.lease(run.id);
+
+  try {
+    const face = remote.faceFor(placement.computerId);
+    const start = remote.startOf(run, sent, placement.computerId);
+    let step = remoteHandOverStep(await sendOnce(face, start), false);
+    if (step.kind === 'resend') step = remoteHandOverStep(await sendOnce(face, start), true);
+    return applyStep(deps, remote, face, { run, send }, step, retry);
+  } catch {
+    // Past `starting` the start may have left: the computer's status decides, never a cancel.
+    return { kind: 'await' };
+  }
+}
+
+/** One send; a throw is no answer, since the start may have left. */
+async function sendOnce(face: RemoteComputerFace, start: RemoteStart): Promise<RemoteStartOutcome> {
+  try {
+    return await face.start(start);
+  } catch (err) {
+    return {
+      kind: 'no_answer',
+      error: { status: 503, code: 'internal', message: String(err) },
+    };
+  }
+}
+
+/**
+ * Write what the step decided, only while the run is still the `starting` this
+ * very send wrote: same owner, and no later send of the run since (a second
+ * send to the same boot writes the same owner, so the send is what tells
+ * them apart). An answer that arrives after the run moved on, changed owner
+ * or was sent again writes nothing, leaves the lease and the sent start
+ * alone, and leaves the `start_turn` to whoever moved it. The check and the
+ * write share one transaction; the lease and the sent start, held in memory,
+ * are let go only once that write has committed.
+ */
+function applyStep(
+  deps: StartTurnDeps,
+  remote: RemoteStartDeps,
+  face: RemoteComputerFace,
+  attempt: { run: TurnRun; send: number },
+  step: RemoteHandOverStep,
+  retry: (waiting: WaitReason) => EffectAnswer
+): EffectAnswer {
+  if (step.kind === 'await' || step.kind === 'resend') return { kind: 'await' };
+  const { run, send } = attempt;
+  const applied = deps.runs.transaction(() => {
+    const now = deps.runs.get(run.id);
+    if (now?.status !== 'starting' || now.ownerEpoch !== run.ownerEpoch) return false;
+    if (!remote.leases.isCurrentSend(run.id, send)) return false;
+    if (step.kind === 'cancel') return deps.starts.cancel(run.id, step.why);
+    deps.runs.move(now, 'queued', { ownerEpoch: null, leaseUntil: null, waitReason: step.wait });
+    return true;
+  });
+  // Not this send's to decide any more: whoever moved the run owns its start now.
+  if (!applied) return { kind: 'await' };
+  remote.leases.drop(run.id);
+  face.release(run.id);
+  return step.kind === 'cancel' ? { kind: 'done' } : retry(step.wait);
+}

@@ -35,6 +35,7 @@ import { agentLaunchMaxLive, reserveCappedLaunch } from '../../session/launch/la
 import { createComputerTurnPort } from '../../session/turn-port/computer-turn-port.js';
 import { isAgentLaunchCapFull } from '../../session/turn-port/index.js';
 import { getRunRecord, installRunRecord, uninstallRunRecord, type RunRecord } from '../index.js';
+import type { RemoteStartDeps } from '../effects/handlers/start-remote.js';
 import { registerClaudeCodeFacts } from '../../../startup/register-claude-code-facts.js';
 import { ChatMessageStore } from '../../conversations/chat-messages/chat-message-store.js';
 import {
@@ -140,12 +141,13 @@ export function spinOff(sessionId: string, content: string, extra: Partial<Start
   } satisfies StartTurnInput;
 }
 
-/** Install the run record over this case's store: again, for a restart. */
-export function installRecord(computerReady = true): void {
+/** Install the run record over this case's store: again, for a restart, or with another computer (W15). */
+export function installRecord(computerReady = true, remote?: RemoteStartDeps): void {
   installRunRecord(db, {
     epoch: EPOCH,
     now: () => clock,
     computer: () => (computerReady ? computer : undefined),
+    ...(remote ? { remote } : {}),
     agentHome: () => (id) => (id === AGENT.id ? AGENT.home : undefined),
     admission: { admission: { pausedAgent: () => undefined, machineFull: isAgentLaunchCapFull } },
   });

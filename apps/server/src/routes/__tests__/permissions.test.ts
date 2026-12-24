@@ -2,7 +2,9 @@
  * The permission routes (spec `agent-permissions` D10), and above all the bars
  * in front of every write: an agent — resolved or not — is refused, so is the
  * holder of an approval token, and with login on so is a per-user API key. Only
- * a person changes what agents may do.
+ * a person changes what agents may do. The preset, the defaults and an Undo are served by the
+ * capability mount behind the same bars (`decision-authority`, DOR-4978), whose login-on cases
+ * `decision-authority-bar.test.ts` drives; one agent's permissions by its hand route.
  */
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import type { Server } from 'node:http';
@@ -12,6 +14,8 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { APPROVAL_TOKEN_HEADER } from '../../services/core/capabilities/index.js';
 import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
 import { createPermissionsRoutes } from '../permissions.js';
+import { permissionDoors } from './permission-write-mount.js';
+import { setPermissionWrites } from '../../services/core/permissions/doors/permission-write-capabilities.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import {
@@ -57,13 +61,10 @@ describe('permission routes', () => {
   ): { app: Server; world: ReturnType<typeof createPermissionWorld> } {
     const world = createPermissionWorld({ preset: 'full', agents: TWO_AGENTS });
     const built = honoGroupListener(
-      {
-        path: '/api',
-        routes: createPermissionsRoutes({
-          permissions: world.service,
-          isLoginEnabled: () => options.loginEnabled === true,
-        }),
-      },
+      permissionDoors({
+        permissions: world.service,
+        isLoginEnabled: () => options.loginEnabled === true,
+      }),
       {
         before: async (c, next) => {
           if (options.agentIdentity) c.set('agentIdentity', DORKBOT);
@@ -131,15 +132,19 @@ describe('permission routes', () => {
       expect(res.body.code).toBe('person_only');
     });
 
-    it.each(WRITES)('with login on, refuses a per-user API key: $method $path', async (write) => {
-      const { app } = build({
-        loginEnabled: true,
-        user: { userId: 'user_program', credential: 'api-key', credentialId: 'key-1' },
-      });
-      const res = await send(app, write);
-      expect(res.status).toBe(403);
-      expect(res.body.code).toBe('person_only');
-    });
+    // The mount reads the live login setting; its login-on cases are the bar's own test.
+    it.each(WRITES.slice(2))(
+      'with login on, refuses a per-user API key: $method $path',
+      async (write) => {
+        const { app } = build({
+          loginEnabled: true,
+          user: { userId: 'user_program', credential: 'api-key', credentialId: 'key-1' },
+        });
+        const res = await send(app, write);
+        expect(res.status).toBe(403);
+        expect(res.body.code).toBe('person_only');
+      }
+    );
 
     it.each(WRITES)(
       'allows a login-off person and records local-trust: $method $path',
@@ -158,7 +163,7 @@ describe('permission routes', () => {
         loginEnabled: true,
         user: { userId: 'user_owner', credential: 'cookie' },
       });
-      const res = await send(app, WRITES[1]);
+      const res = await send(app, WRITES[2]);
       expect(res.status).toBe(200);
       expect(world.events[0]!.metadata).toMatchObject({ attribution: 'signed-in' });
     });
@@ -236,6 +241,16 @@ describe('permission routes', () => {
       expect(world.events[1]!.metadata).toMatchObject({ surface: 'undo', undoOf: eventId });
     });
 
+    it('answers on /invoke as on its own path', async () => {
+      const { app, world } = build();
+      const eventId = await oneChange(app, world);
+      const res = await request(app)
+        .post('/api/capabilities/permissions.undo_change/invoke')
+        .send({ eventId });
+      expect(res.status).toBe(200);
+      expect(world.config.defaults.areas).toEqual({});
+    });
+
     it('refuses an agent, and an approval-token holder, and writes nothing', async () => {
       const { app, world } = build();
       const eventId = await oneChange(app, world);
@@ -251,22 +266,6 @@ describe('permission routes', () => {
       expect(world.config.defaults.areas).toEqual({ rooms: 'ask' });
     });
 
-    it('with login on, refuses a per-user API key', async () => {
-      const { app, world } = build({
-        loginEnabled: true,
-        user: { userId: 'user_program', credential: 'api-key', credentialId: 'key-1' },
-      });
-      await world.service.setDefaults(
-        { areas: { rooms: 'ask' }, surface: 'settings' },
-        { attribution: 'signed-in', actorType: 'user', actorLabel: 'You' }
-      );
-      const res = await request(app).post(
-        `/api/permissions/history/${world.events[0]!.id}/reversal`
-      );
-      expect(res.status).toBe(403);
-      expect(res.body.code).toBe('person_only');
-    });
-
     it('answers a conflict with 412 and its conflicts, and force sets it back', async () => {
       const { app, world } = build();
       const eventId = await oneChange(app, world);
@@ -277,6 +276,7 @@ describe('permission routes', () => {
       expect(refused.status).toBe(412);
       expect(refused.body).toMatchObject({
         code: 'precondition_failed',
+        detail: 'This has changed since. Set it back anyway?',
         conflicts: [{ current: 'blocked', reason: 'changed-since' }],
       });
       const forced = await request(app)
@@ -284,6 +284,17 @@ describe('permission routes', () => {
         .send({ force: true });
       expect(forced.status).toBe(200);
       expect(world.config.defaults.areas).toEqual({});
+    });
+
+    it('answers 503 while boot has not handed the writes their service', async () => {
+      const { app, world } = build();
+      setPermissionWrites(undefined);
+      const res = await request(app)
+        .put('/api/permissions/preset')
+        .send({ preset: 'careful', surface: 'settings' });
+      expect(res.status).toBe(503);
+      expect(res.body.code).toBe('temporarily_unavailable');
+      expect(world.events).toEqual([]);
     });
 
     it('404s an unknown event', async () => {

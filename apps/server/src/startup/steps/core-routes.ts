@@ -44,6 +44,12 @@ import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { levelReachFor } from './level-reach.js';
 import { createAgentLevelReader } from '../../services/core/permissions/agent-level.js';
 import { setAgentPermissionViews } from '../../services/core/permissions/agent-permission-views.js';
+import { setPermissionWrites } from '../../services/core/permissions/doors/permission-write-capabilities.js';
+import { writerForDecisionPass } from '../../routes/permissions.js';
+import {
+  defaultsPatchRaises,
+  presetRaises,
+} from '../../services/core/auth/sessions/network-raise-guard.js';
 import { resolveAgentRuntimeType } from '../../services/runtimes/shared/resolve-agent-runtime-type.js';
 import { logger } from '../../lib/logger.js';
 import { subscribeRuntimeTurns } from '../../services/session/runtime-turns/runtime-turn.js';
@@ -656,6 +662,13 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
   mountedRouters.push('permissions');
   // One agent's permissions, the profile's Level row (the launch rule itself) and the
   // permission history, on the mount.
+  // The preset, the defaults and an Undo, on the mount too (DOR-4978).
+  setPermissionWrites({
+    permissions: permissionService,
+    writerFor: writerForDecisionPass,
+    presetRaises,
+    defaultsPatchRaises,
+  });
   setAgentPermissionViews({
     permissions: permissionService,
     activity: activityService,
