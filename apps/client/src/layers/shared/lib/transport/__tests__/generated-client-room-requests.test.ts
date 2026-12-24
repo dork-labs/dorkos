@@ -80,7 +80,7 @@ const sent: Record<string, () => Promise<unknown>> = {
   // The room's shared canvas and following.
   'DELETE /api/rooms/a%2Fb/canvas/d%2F1': () => rooms.closeRoomCanvasDocument('a/b', 'd/1'),
   'GET /api/rooms/a%2Fb/canvas/documents/d%2F1/diff': () => rooms.readRoomCanvasDiff('a/b', 'd/1'),
-  'PUT /api/rooms/a%2Fb/canvas/d%2F1/diff {"content":"x","expectedHash":"h1"}': () =>
+  'PUT /api/rooms/a%2Fb/canvas/documents/d%2F1/diff {"content":"x","expectedHash":"h1"}': () =>
     rooms.writeRoomCanvasDiff('a/b', 'd/1', { content: 'x', expectedHash: 'h1' }),
   'POST /api/rooms/a%2Fb/canvas/viewing {"documentId":null}': () =>
     rooms.setRoomCanvasViewing('a/b', null),

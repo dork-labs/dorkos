@@ -713,6 +713,10 @@
       "bar": "room-caller",
       "reason": "A person's own room control: the room routes' own caller (http.roomCaller) decides, room first, so a non-member gets the hand route's 404 before anything else; the network passes at the chat level, as the hand route let it."
     },
+    "PUT /api/rooms/:id/canvas/documents/:documentId/diff": {
+      "reach": "list",
+      "reason": "The central network list refuses it before routing (file-writes), as it refused the old path PUT /api/rooms/:id/canvas/:documentId/diff."
+    },
     "DELETE /api/relay/dead-letters": {
       "reach": "handler-rules",
       "rules": ["none"],

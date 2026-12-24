@@ -336,7 +336,7 @@ export const NETWORK_REFUSED_ROUTES: readonly NetworkRefusedRoute[] = [
   {
     surface: 'file-writes',
     methods: 'writes',
-    pattern: /^\/api\/rooms\/[^/]+\/(?:repo|canvas\/[^/]+\/diff)(?:\/|$)/,
+    pattern: /^\/api\/rooms\/[^/]+\/(?:repo|canvas\/documents\/[^/]+\/diff)(?:\/|$)/,
     reason: `Files can be changed only ${ON_THE_COMPUTER}`,
   },
   {

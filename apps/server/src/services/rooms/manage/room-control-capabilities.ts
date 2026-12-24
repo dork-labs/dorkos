@@ -87,31 +87,41 @@ function callerOf(roomCaller: RoomCallerFact | undefined): RoomCallerFact {
   return roomCaller;
 }
 
-/** One room control's audit row: what it did, and to whom. */
-interface ControlRow {
+/** One room write's audit row: what it did, and to whom or to what. */
+export interface RoomWriteRow {
+  /** The audit action, e.g. `rooms.halted`. */
   readonly action: `rooms.${string}`;
+  /** The broad kind of operation. */
   readonly operation: AuditOperation;
+  /** The room acted in. */
   readonly roomId: string;
+  /** The member acted on, when there is one. */
   readonly authorId?: string;
+  /** The document on the room's canvas acted on, when there is one (and no member). */
+  readonly documentId?: string;
+  /** One line for the log. */
   readonly summary: string;
 }
 
 /**
- * Run one control and record it, refused or not: the actor is the request's own audit actor,
- * the target the room or one of its members, and a refusal keeps the room's code.
+ * Run one room write and record it, refused or not: the actor is the request's own audit actor,
+ * the target the room, one of its members or a document on its canvas, and a refusal keeps the
+ * room's code.
  *
  * @param recordAudit - The trail's writer, as boot handed it over.
  * @param row - What the row names.
  * @param run - The room service call.
  */
-async function recorded<T>(
+export async function recordedRoomWrite<T>(
   recordAudit: CapabilityDeps['roomControlAudit'],
-  row: ControlRow,
+  row: RoomWriteRow,
   run: () => T | Promise<T>
 ): Promise<T> {
   const target = row.authorId
     ? { type: 'room-member', id: row.authorId, containerId: row.roomId }
-    : { type: 'room', id: row.roomId };
+    : row.documentId
+      ? { type: 'room-canvas-document', id: row.documentId, containerId: row.roomId }
+      : { type: 'room', id: row.roomId };
   const base = { action: row.action, operation: row.operation, target, summary: row.summary };
   try {
     const result = await run();
@@ -158,7 +168,7 @@ const removeMemberCapability = defineCapability({
   invoke: (deps, input, context) => {
     const rooms = requireRoomDeps(deps);
     const caller = callerOf(context.roomCaller);
-    return recorded(
+    return recordedRoomWrite(
       deps.roomControlAudit,
       {
         action: 'rooms.member_removed',
@@ -194,7 +204,7 @@ const haltCapability = defineCapability({
   invoke: async (deps, input, context) => {
     const rooms = requireRoomDeps(deps);
     const caller = callerOf(context.roomCaller);
-    const stopped = await recorded(
+    const stopped = await recordedRoomWrite(
       deps.roomControlAudit,
       {
         action: 'rooms.halted',
@@ -237,7 +247,7 @@ const haltAgentCapability = defineCapability({
   invoke: async (deps, input, context) => {
     const rooms = requireRoomDeps(deps);
     const caller = callerOf(context.roomCaller);
-    const stopped = await recorded(
+    const stopped = await recordedRoomWrite(
       deps.roomControlAudit,
       {
         action: 'rooms.agent_halted',
@@ -274,7 +284,7 @@ const promoteHoldCapability = defineCapability({
   invoke: async (deps, input, context) => {
     const rooms = requireRoomDeps(deps);
     const caller = callerOf(context.roomCaller);
-    const promoted = await recorded(
+    const promoted = await recordedRoomWrite(
       deps.roomControlAudit,
       {
         action: 'rooms.hold_promoted',

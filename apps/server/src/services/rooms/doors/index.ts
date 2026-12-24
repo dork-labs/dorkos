@@ -1,8 +1,8 @@
 /**
  * A room's JSON reads on the capability mount (DOR-4978), as one domain the
  * registry composes beside `roomsDomain`: the room reads, its files and its
- * canvas. Each was a hand route under `/api/rooms` and takes the room routes'
- * own caller.
+ * canvas, and putting a reviewed file back beside the review's read. Each was a
+ * hand route under `/api/rooms` and takes the room routes' own caller.
  *
  * @module services/rooms/doors
  */
@@ -11,6 +11,7 @@ import { roomsDomain } from '../room-capabilities.js';
 import { roomReadDoors } from './room-read-doors.js';
 import { roomFileReadDoors } from './room-file-read-doors.js';
 import { roomCanvasReadDoors } from './room-canvas-read-doors.js';
+import { roomCanvasDiffWriteDoor } from './room-canvas-diff-write-door.js';
 
 /**
  * The room reads on their REST paths, wherever the rooms domain is composed.
@@ -19,7 +20,12 @@ import { roomCanvasReadDoors } from './room-canvas-read-doors.js';
  */
 export const roomReadDoorsDomain: CapabilityDomain = {
   name: 'rooms',
-  capabilities: [...roomReadDoors, ...roomFileReadDoors, ...roomCanvasReadDoors],
+  capabilities: [
+    ...roomReadDoors,
+    ...roomFileReadDoors,
+    ...roomCanvasReadDoors,
+    roomCanvasDiffWriteDoor,
+  ],
 };
 
 /** The room tools and the room reads on their REST paths: what the registry composes together. */
