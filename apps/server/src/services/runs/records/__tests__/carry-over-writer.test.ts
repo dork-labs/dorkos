@@ -8,6 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, turnRuns, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { ComputerRecordOf } from '@dorkos/shared/computer-records';
+import { UNWIRED_AGENT_FACTS, type AgentFacts } from '@dorkos/shared/agent-facts';
+import { setSessionAgentFacts } from '../../../session/turn-port/agent-facts.js';
+import { chatNoticeAgentId } from '../../../session/fleet/notices/chat-notice-actor.js';
 import { createRunBackgroundWork } from '../../run-background-work.js';
 import { RunStore } from '../../run-store.js';
 import { bindCarryOverRequest, forgetCarryOverRequests } from '../carry-over.js';
@@ -71,6 +74,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setSessionAgentFacts(undefined);
   resetRecordPorts();
   forgetCarryOverRequests();
 });
@@ -78,7 +82,11 @@ afterEach(() => {
 describe('a carried chat’s mover', () => {
   it('is "You" for the move the request id was bound to, once', () => {
     const chat = agentChat('chat-oak');
-    const requestId = bindCarryOverRequest({ chatId: chat, targetAccountId: 'acct-b' }, store);
+    const requestId = bindCarryOverRequest({
+      chatId: chat,
+      agentId: AGENT,
+      targetAccountId: 'acct-b',
+    });
     expect(writers.write(carried(chat, { requestId }), mintLocalRecordFrom())).toBe(true);
     expect(lastMover()).toEqual({ actorType: 'user', actorLabel: 'You' });
     expect(emit.mock.calls.at(-1)![0]).toMatchObject({
@@ -93,7 +101,11 @@ describe('a carried chat’s mover', () => {
   it('a record citing another chat’s request id is stamped with the agent', () => {
     const asked = agentChat('chat-asked');
     const other = agentChat('chat-other');
-    const requestId = bindCarryOverRequest({ chatId: asked, targetAccountId: null }, store);
+    const requestId = bindCarryOverRequest({
+      chatId: asked,
+      agentId: AGENT,
+      targetAccountId: null,
+    });
     writers.write(carried(other, { requestId }), mintLocalRecordFrom());
     expect(lastMover()).toEqual({ actorType: 'agent', actorLabel: 'Ada' });
     // Its own chat's move still names the person: the mismatch used nothing up.
@@ -107,7 +119,11 @@ describe('a carried chat’s mover', () => {
     expect(lastMover()).toEqual({ actorType: 'agent', actorLabel: 'Ada' });
     writers.write(carried(chat, { requestId: 'req-made-up' }), mintLocalRecordFrom());
     expect(lastMover()).toEqual({ actorType: 'agent', actorLabel: 'Ada' });
-    const requestId = bindCarryOverRequest({ chatId: chat, targetAccountId: 'acct-c' }, store);
+    const requestId = bindCarryOverRequest({
+      chatId: chat,
+      agentId: AGENT,
+      targetAccountId: 'acct-c',
+    });
     writers.write(carried(chat, { requestId }), mintLocalRecordFrom());
     expect(lastMover()).toEqual({ actorType: 'agent', actorLabel: 'Ada' });
   });
@@ -121,5 +137,23 @@ describe('a carried chat’s mover', () => {
     expect(lastMover()).toEqual({ actorType: 'system', actorLabel: 'Account advisor' });
     writers.write(carried(chat, { by: 'advisor', advisorId: 'flow' }), mintLocalRecordFrom());
     expect(lastMover()).toEqual({ actorType: 'system', actorLabel: 'flow' });
+  });
+
+  it('the door binds the agent the record names, even when the newest run recorded none', async () => {
+    const chat = agentChat('chat-fir');
+    // A newer run whose agent lookup failed: the newest run names no agent.
+    store.create({ chatKey: chat, status: 'queued', openedBy: 'caller', origin: null });
+    expect(store.listForChat(chat).at(-1)?.agentId).toBeNull();
+    // The chat's home is Ada's, as the agent facts port answers both the door and the record.
+    setSessionAgentFacts({
+      ...UNWIRED_AGENT_FACTS,
+      ofChat: async () => '/agents/ada',
+      list: async () => [{ agentId: AGENT, home: '/agents/ada' } as AgentFacts],
+    });
+    const agentId = await chatNoticeAgentId(chat);
+    expect(agentId).toBe(AGENT);
+    const requestId = bindCarryOverRequest({ chatId: chat, agentId, targetAccountId: 'acct-b' });
+    writers.write(carried(chat, { requestId }), mintLocalRecordFrom());
+    expect(lastMover()).toEqual({ actorType: 'user', actorLabel: 'You' });
   });
 });

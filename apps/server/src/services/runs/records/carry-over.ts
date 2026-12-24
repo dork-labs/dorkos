@@ -17,7 +17,6 @@ import { randomUUID } from 'node:crypto';
 import type { ComputerRecordOf } from '@dorkos/shared/computer-records';
 import { sessionPath } from '@dorkos/shared/session-link';
 import { logger } from '../../../lib/logger.js';
-import type { RunStore } from '../run-store.js';
 import { portOf, type RecordContext, type RecordPorts } from './ports.js';
 
 /** What a person's request to move a chat was bound to, when they asked. */
@@ -40,22 +39,20 @@ const bindings = new Map<string, CarryOverBinding>();
 /**
  * Bind a request id to a person's move of one chat, at the door that knows the
  * person asked. Never from a request body: the caller is the door's own. The
- * chat's agent is its newest run's, as the run record holds it; with no run
- * record it is none, so a chat with an agent never matches.
+ * chat's agent comes from the same source as the record's actor: the chat's
+ * home, as the agent facts port answers (`chatNoticeAgentId`). Two sources
+ * could disagree, and a person's move would then be credited to the agent.
  *
- * @param move - The chat and the account picked (`null` when the service picks).
- * @param store - The run record, for the chat's agent now.
+ * @param move - The chat, its agent (`null` for none) and the account picked (`null` when the service picks).
  * @param now - The clock (ms).
  * @returns The id to hand to the move.
  */
 export function bindCarryOverRequest(
-  move: Pick<CarryOverBinding, 'chatId' | 'targetAccountId'>,
-  store: Pick<RunStore, 'listForChat'> | undefined,
+  move: Pick<CarryOverBinding, 'chatId' | 'agentId' | 'targetAccountId'>,
   now: number = Date.now()
 ): string {
   const id = randomUUID();
-  const agentId = store?.listForChat(move.chatId).at(-1)?.agentId ?? null;
-  bindings.set(id, { ...move, agentId, at: now });
+  bindings.set(id, { ...move, at: now });
   if (bindings.size > BINDINGS_MAX) bindings.delete(bindings.keys().next().value!);
   return id;
 }

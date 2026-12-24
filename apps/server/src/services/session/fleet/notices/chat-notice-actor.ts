@@ -52,6 +52,18 @@ export async function chatNoticeActor(chatId: string): Promise<ComputerRecordAct
 }
 
 /**
+ * The agent a chat's notices name, or `null` when its runtime reports them.
+ * The continue door binds a person's carry-over to this same answer, so the
+ * binding and the record's actor never come from two sources (C6).
+ *
+ * @param chatId - The chat.
+ */
+export async function chatNoticeAgentId(chatId: string): Promise<string | null> {
+  const actor = await chatNoticeActor(chatId);
+  return actor.kind === 'agent' ? actor.agentId : null;
+}
+
+/**
  * Report a notice about a chat, from the chat's agent or runtime
  * ({@link chatNoticeActor}). Never throws.
  *
