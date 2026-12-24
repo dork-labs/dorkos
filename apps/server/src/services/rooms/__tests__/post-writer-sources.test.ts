@@ -33,10 +33,8 @@ import {
   setRoomAttachmentReadSources,
 } from '../../core/turn-power/mark-record/own-room-words.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
-import {
-  OUTSIDE_TEXT_AFTER,
-  outsideTextHookMatcher,
-} from '../../runtimes/claude-code/tool-gate/outside-text-hook.js';
+import { outsideTextHookMatcher } from '../../runtimes/claude-code/tool-gate/outside-text-hook.js';
+import { auditToolHookMatchers } from '../../runtimes/claude-code/audit-tool-hooks.js';
 import { attachmentReadSourcesFor } from '../attachments/attachment-read-sources.js';
 import { AttachmentRowStore, attachmentContentHash } from '../attachments/attachment-row-store.js';
 import { projectedAttachmentPath } from '../attachments/attachment-paths.js';
@@ -287,7 +285,13 @@ describe('a read of a post’s file passes on the post’s sources while it is t
     const before = marksOf(chat, XAN).outsider === true;
     during?.();
     const post = { hook_event_name: 'PostToolUse', tool_response: {}, ...call };
-    await OUTSIDE_TEXT_AFTER.hooks[0]!(post as never, callId, options);
+    // Every PostToolUse entry a launch registers that the CLI would run for a `Read`.
+    const after = auditToolHookMatchers({ sessionId: chat, turn: { cwd: scratch } }).PostToolUse;
+    for (const entry of after.filter(
+      (one) => !one.matcher || new RegExp(one.matcher).test('Read')
+    )) {
+      for (const hook of entry.hooks) await hook(post as never, callId, options);
+    }
     return { before, after: marksOf(chat, XAN).outsider === true };
   }
 
