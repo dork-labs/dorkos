@@ -85,6 +85,31 @@
 # GitHub has queued meanwhile is not a refusal: no warning and no note. It reads one light query per
 # pull request the list read cannot rule out, plus its comments before a try.
 #
+# Inside the stuck-green path, before its enqueue, the sweep re-runs a required
+# check's workflow run that was cancelled over a green one. GitHub reads a
+# required check from the newest run of its workflow at the head, so when that
+# run was cancelled (a concurrency group settling a burst of events out of
+# order, before changelog-fragment-check.yml stopped cancelling) the check
+# reads "expected" however many older runs passed, and enqueuePullRequest
+# refuses: "2 of 16 required status checks are expected" on #6169, 2026-12-24.
+# For each pull request the stuck-green path read:
+#   - not the stuck-green rule's own pre-check       -> that path's SKIP
+#   - some required check whose workflow's newest run on the head (for that
+#     run's event) finished CANCELLED with no other result for the check, while
+#     an older run of that workflow passed it, and every other required check
+#     green                                          -> re-run that newest run
+#   - otherwise                                      -> the stuck-green path
+#     decides, as before
+# It re-runs only an attempt 1 still cancelled at this head (the run's own
+# attempt number is the per-head marker: a re-run makes it 2, and an attempt 2
+# is never re-run), at most RERUN_MAX_PER_SWEEP a sweep (the rest are logged as
+# "deferred: #a #b"), and skips the enqueue for that pull request this sweep:
+# GitHub queues it once the re-run is green. The re-run uses RERUN_TOKEN (the
+# workflow token, with Actions: write; the merge-tail app has none), and also
+# reads the run with it. A refused re-run prints exactly this line, then
+# GitHub's error:
+#   ::warning title=queue-reentry::cancelled-run rerun failed #<n> head=<sha> run=<id>
+#
 # Fourth, the sweep turns auto-merge on for a Dependabot pull request at open.
 # PRs auto-merge from the moment they open, but scripts/open-pr.sh is what arms
 # them, and Dependabot does not use it; since no agent touches an open pull
@@ -132,6 +157,10 @@
 #       the bodies of its comments, when read. Prints ENQUEUE when GitHub left
 #       it out of the queue with every required check green, else SKIP
 #       <reason>. Exit 2 when it is not JSON.
+#   scripts/queue-reentry.sh rerun-verdict <pr.json>
+#       <pr.json> is the pullRequest object from STUCK_QUERY below. Prints
+#       RERUN <run-id>... when a required check is hidden by a newest run that
+#       was cancelled, else SKIP <reason>. Exit 2 when it is not JSON.
 #   scripts/queue-reentry.sh arm-verdict <pr.json>
 #       <pr.json> is the pullRequest object from ARM_QUERY below. Prints ARM
 #       when it is a Dependabot pull request to turn auto-merge on for, else
@@ -153,8 +182,12 @@
 # re-entries; default dorkos-merge-tail), REENTRY_RETRY_DELAY (seconds between
 # reads while GitHub is still computing mergeability; default 5),
 # STUCK_MINUTES (default 30), STUCK_SETTLE_MINUTES (default 10),
-# STUCK_MAX_PER_SWEEP (default 5; enqueue and Dependabot tries together): whole numbers, else the default and a
-# warning; QUEUE_REENTRY_NOW (epoch seconds, for fixtures; default the clock).
+# STUCK_MAX_PER_SWEEP (default 5; enqueue and Dependabot tries together),
+# RERUN_MAX_PER_SWEEP (default 3): whole numbers, else the default and a
+# warning; QUEUE_REENTRY_NOW (epoch seconds, for fixtures; default the clock);
+# RERUN_TOKEN (the token for the run read and the re-run; without it a sweep
+# re-runs nothing, and a dry run reads with GH's own login); ONLY_PR (a pull
+# request number: every path sees only that one; anything else sweeps nothing).
 #
 # Fixtures: scripts/test-queue-reentry.sh.
 
@@ -185,16 +218,17 @@ int_env() { # name, default
   local v=${!1:-$2}
   if [[ "$v" =~ ^[0-9]+$ ]]; then echo "$((10#$v))"; else echo "$2"; fi
 }
-for _v in STUCK_MINUTES STUCK_SETTLE_MINUTES STUCK_MAX_PER_SWEEP QUEUE_REENTRY_NOW; do
+for _v in STUCK_MINUTES STUCK_SETTLE_MINUTES STUCK_MAX_PER_SWEEP RERUN_MAX_PER_SWEEP QUEUE_REENTRY_NOW; do
   [[ -z "${!_v:-}" || "${!_v}" =~ ^[0-9]+$ ]] || bad_env+=" $_v"
 done
 stuck_minutes=$(int_env STUCK_MINUTES 30)
 settle_minutes=$(int_env STUCK_SETTLE_MINUTES 10)
 max_enqueues=$(int_env STUCK_MAX_PER_SWEEP 5)
+max_reruns=$(int_env RERUN_MAX_PER_SWEEP 3)
 now=$(int_env QUEUE_REENTRY_NOW "$(date +%s)")
 
 usage() {
-  echo "usage: $0 verdict <pr.json> | conflict-verdict <pr.json> | stuck-verdict <pr.json> [<comments.txt>] | arm-verdict <pr.json> | comment <head-sha> [ejected|conflicting|enqueued|enqueue-failed] | sweep [--dry-run]" >&2
+  echo "usage: $0 verdict <pr.json> | conflict-verdict <pr.json> | stuck-verdict <pr.json> [<comments.txt>] | rerun-verdict <pr.json> | arm-verdict <pr.json> | comment <head-sha> [ejected|conflicting|enqueued|enqueue-failed] | sweep [--dry-run]" >&2
   exit 2
 }
 
@@ -250,10 +284,11 @@ STUCK_QUERY='query($owner:String!,$name:String!,$number:Int!){
       labels(first:100){ nodes{ name } }
       events: timelineItems(last:100, itemTypes:['"$EVENT_TYPES"']){ '"$EVENT_FIELDS"' }
       commits(last:1){ nodes{ commit{ oid
-        checkSuites(last:100){ totalCount nodes{ createdAt workflowRun{ event workflow{ databaseId } } } }
+        checkSuites(last:100){ totalCount nodes{ databaseId createdAt status conclusion
+          workflowRun{ databaseId event workflow{ databaseId } } } }
         statusCheckRollup{ contexts(first:100){ totalCount nodes{ __typename
           ... on CheckRun{ name status conclusion startedAt completedAt isRequired(pullRequestNumber:$number)
-            checkSuite{ createdAt workflowRun{ event workflow{ databaseId } } } }
+            checkSuite{ databaseId createdAt workflowRun{ event workflow{ databaseId } } } }
           ... on StatusContext{ context state createdAt isRequired(pullRequestNumber:$number) } } } } } } } } } }'
 
 # What the Dependabot path reads for one pull request the list could not rule
@@ -566,6 +601,66 @@ stuck_verdict() {
   echo "$v"
 }
 
+# rerun-verdict <pr.json>: prints RERUN <run-id>... | SKIP <reason>.
+rerun_verdict() {
+  local src=$1 pre required v
+  if ! jq -e 'type == "object"' "$src" >/dev/null 2>&1; then
+    echo "SKIP unreadable-payload"
+    return 2
+  fi
+  pre=$(jq -r --argjson hold "$HOLD_LABELS" --argjson now "$now" --argjson stuck "$stuck_minutes" \
+          --arg app "$actor" "$STUCK_DEF"' stuck_pre($hold; $now; $stuck; $app)' "$src" 2>/dev/null) || pre=
+  if [[ "$pre" != eligible ]]; then
+    echo "SKIP ${pre:-unreadable-payload}"
+    return 0
+  fi
+  load_required || return 0
+
+  # Per required name: the workflow run ids of the newest runs (per workflow
+  # and event, ordered by creation then id, since two runs created in the same
+  # second are common) that finished CANCELLED with no other result for this
+  # name, while an older run of the same workflow and event passed it. Null
+  # when there is none. Every other required name must read green as the
+  # stuck-green path reads it.
+  v=$(jq -r -L "$rw_lib" --argjson req "$required" 'include "required-workflow-runs";'"$CHECKS_DEF"'
+    def green: (.status // "") == "COMPLETED"
+               and ((.conclusion // "") | IN("SUCCESS", "NEUTRAL", "SKIPPED"));
+    def hidden_by_cancel($pr; $name):
+      [$pr | head.statusCheckRollup.contexts.nodes[]?
+       | select(type == "object" and .__typename == "CheckRun" and .name == $name)] as $runs
+      | [$pr | head.checkSuites.nodes[]? | select(type == "object")] as $suites
+      | [$runs[] | select(green) | .checkSuite
+         | {wf: .workflowRun.workflow.databaseId?, ev: .workflowRun.event?, id: .databaseId?}
+         | select(.wf != null and .ev != null and .id != null)] as $greens
+      | [$greens[] | . as $g
+         | [$suites[] | select(.workflowRun.workflow.databaseId? == $g.wf
+                               and .workflowRun.event? == $g.ev)]
+         | sort_by([(.createdAt // ""), (.databaseId // 0)]) | last
+         | select(. != null and .databaseId != null and .databaseId != $g.id
+                  and .status == "COMPLETED" and .conclusion == "CANCELLED")
+         | . as $s
+         | select(all($runs[]; (.checkSuite.databaseId? != $s.databaseId)
+                               or ((.conclusion // "") == "CANCELLED")))
+         | .workflowRun.databaseId? | numbers]
+      | unique | if length > 0 then . else null end;
+    . as $pr
+    | if head == null or head.oid != .headRefOid           then "SKIP head-unknown"
+      elif checks_readable | not                           then "SKIP checks-unreadable"
+      else
+        ($req + [head.statusCheckRollup.contexts.nodes[]
+                 | select(type == "object" and .isRequired == true)
+                 | (.name // .context) | strings] | unique) as $names
+        | [$names[] | {n: ., c: hidden_by_cancel($pr; .)}] as $per
+        | [$per[] | select(.c == null) | .n | state_of($pr; .)] as $rest
+        | if all($per[]; .c == null)                       then "SKIP no-cancelled-run"
+          elif any($rest[]; . == "fail")                   then "SKIP failing-checks"
+          elif any($rest[]; . == "pending")                then "SKIP checks-pending"
+          elif any($rest[]; . != "pass")                   then "SKIP checks-missing"
+          else "RERUN " + ([$per[].c // empty | .[]] | unique | map(tostring) | join(" ")) end
+      end' "$src" 2>/dev/null) || v=
+  echo "${v:-SKIP unreadable-payload}"
+}
+
 # arm-verdict <pr.json>: prints ARM | SKIP <reason>.
 arm_verdict() {
   local src=$1 v
@@ -759,6 +854,20 @@ sweep() {
     warn "the list of open pull requests was unreadable: $(tr '\n' ' ' <"$work/list.json" | cut -c1-200)"
     return 0
   fi
+  # A dispatch can limit every path to one pull request (ONLY_PR).
+  if [[ -n "${ONLY_PR:-}" ]]; then
+    if [[ ! "$ONLY_PR" =~ ^[0-9]+$ ]]; then
+      warn "ONLY_PR is not a pull request number; nothing swept"
+      return 0
+    fi
+    if ! jq --argjson n "$((10#$ONLY_PR))" '.data.repository.pullRequests.nodes |= map(select(.number == $n))' \
+           "$work/list.json" >"$work/only.json" 2>/dev/null; then
+      warn "could not limit the sweep to #$ONLY_PR; nothing swept"
+      return 0
+    fi
+    mv "$work/only.json" "$work/list.json"
+    echo "Only pull request #$((10#$ONLY_PR))"
+  fi
   jq -s -r "$ELIGIBLE_DEF"'
     [.[].data.repository.pullRequests.nodes[] | select(precheck == "eligible") | .number] | .[]' \
     "$work/list.json" >"$work/candidates.txt" 2>/dev/null || :
@@ -839,7 +948,7 @@ sweep() {
 # never queued it. Uses dry, work, owner, name and warn from sweep; counts
 # successful calls in enqueued.
 enqueue_stuck() {
-  local pr v head at by tried=0 deferred=()
+  local pr v head at by tried=0 deferred=() rerun_tried=0 reran=0 rerun_deferred=()
   enqueued=0
   # Oldest auto-merge first, so a capped sweep serves the longest wait.
   jq -s -r --argjson hold "$HOLD_LABELS" --argjson now "$now" --argjson stuck "$stuck_minutes" \
@@ -860,6 +969,9 @@ enqueue_stuck() {
       continue
     fi
     jq '.data.repository.pullRequest' "$work/detail.json" >"$work/pr.json"
+    # A newest run cancelled over a green one: re-run it instead of a try
+    # GitHub would refuse.
+    rerun_cancelled "$pr" && continue
     v=$(stuck_verdict "$work/pr.json")
     if [[ "$v" != ENQUEUE ]]; then
       echo "PR #$pr -> $v"
@@ -918,6 +1030,83 @@ enqueue_stuck() {
   if ((${#deferred[@]} > 0)); then
     echo "Stuck-green: $max_enqueues a sweep; deferred: ${deferred[*]}"
   fi
+  if ((rerun_tried > 0 || ${#rerun_deferred[@]} > 0)); then
+    echo "Cancelled required runs re-run: $reran"
+  fi
+  if ((${#rerun_deferred[@]} > 0)); then
+    echo "Cancelled-run re-runs: $max_reruns a sweep; deferred: ${rerun_deferred[*]}"
+  fi
+}
+
+# GH with RERUN_TOKEN when it is set: the run read and the re-run need Actions
+# access, which the merge-tail app does not have.
+rerun_gh() {
+  if [[ -n "${RERUN_TOKEN:-}" ]]; then
+    GH_TOKEN=$RERUN_TOKEN "$GH" "$@"
+  else
+    "$GH" "$@"
+  fi
+}
+
+# The cancelled-run path for the pull request in $work/pr.json. Returns 0 when
+# it dealt with it this sweep (re-ran, deferred, or could not read and so did
+# nothing), 1 to leave it to the stuck-green path. Uses dry, work and warn
+# from sweep, and rerun_tried, reran and rerun_deferred from enqueue_stuck.
+rerun_cancelled() {
+  local pr=$1 v head id info attempt concl sha ids=() todo=()
+  v=$(rerun_verdict "$work/pr.json")
+  [[ "$v" == "RERUN "* ]] || return 1
+  head=$(jq -r '.headRefOid' "$work/pr.json")
+  if [[ $dry != 1 && -z "${RERUN_TOKEN:-}" ]]; then
+    warn "PR #$pr: a cancelled run hides a green required check, but there is no RERUN_TOKEN; not re-run"
+    return 1
+  fi
+  read -r -a ids <<<"${v#RERUN }"
+  # Each run read again just before acting: still attempt 1, still cancelled,
+  # still this head. An attempt 2 was re-run already: never twice.
+  for id in "${ids[@]}"; do
+    if [[ ! "$id" =~ ^[0-9]+$ ]]; then
+      echo "PR #$pr -> SKIP rerun-unreadable"
+      return 0
+    fi
+    if ! info=$(rerun_gh api "repos/$REPO/actions/runs/$id" \
+                  --jq '"\(.run_attempt) \(.conclusion) \(.head_sha)"' 2>"$work/err.txt"); then
+      warn "PR #$pr: could not read run $id: $(tr '\n' ' ' <"$work/err.txt" | cut -c1-200)"
+      return 0
+    fi
+    read -r attempt concl sha <<<"$info"
+    if [[ "$attempt" != 1 ]]; then
+      echo "PR #$pr -> SKIP already-rerun run=$id"
+      return 1
+    fi
+    if [[ "$sha" != "$head" || "$concl" != cancelled ]]; then
+      echo "PR #$pr -> SKIP rerun-run-changed run=$id"
+      return 0
+    fi
+    todo+=("$id")
+  done
+  if ((rerun_tried >= max_reruns)); then
+    rerun_deferred+=("#$pr")
+    return 0
+  fi
+  rerun_tried=$((rerun_tried + 1))
+  local line="PR #$pr -> RERUN: cancelled run ${todo[*]} hides green required checks at head $head"
+  if [[ $dry == 1 ]]; then
+    echo "$line (dry run: not re-run)"
+    return 0
+  fi
+  echo "$line"
+  [[ -n "${GITHUB_STEP_SUMMARY:-}" ]] && echo "- $line" >>"$GITHUB_STEP_SUMMARY"
+  for id in "${todo[@]}"; do
+    if rerun_gh api -X POST "repos/$REPO/actions/runs/$id/rerun" >/dev/null 2>"$work/err.txt"; then
+      reran=$((reran + 1))
+      echo "PR #$pr -> RERUN: re-ran run $id at ${head:0:10}; GitHub queues it once that is green"
+    else
+      echo "::warning title=queue-reentry::cancelled-run rerun failed #$pr head=$head run=$id"
+      echo "PR #$pr: $(tr '\n' ' ' <"$work/err.txt" | cut -c1-200)"
+    fi
+  done
+  return 0
 }
 
 # The Dependabot path: auto-merge on at open, pinned to the head. Uses dry,
@@ -991,6 +1180,10 @@ case "$cmd" in
   stuck-verdict)
     [[ -n "${1:-}" ]] || usage
     stuck_verdict "$1" "${2:-}"
+    ;;
+  rerun-verdict)
+    [[ -n "${1:-}" ]] || usage
+    rerun_verdict "$1"
     ;;
   arm-verdict)
     [[ -n "${1:-}" ]] || usage

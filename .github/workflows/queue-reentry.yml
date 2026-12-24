@@ -24,6 +24,15 @@ name: queue-reentry
 # most 5 a sweep; a refusal is a fixed-shape `::warning title=queue-reentry::`
 # line (the script's header has it).
 #
+# Within that third path, a PR whose required check is hidden by a cancelled
+# run gets that run re-run instead of an enqueue GitHub would refuse. GitHub
+# reads a required check from the newest run of its workflow at the head, so a
+# newest run cancelled before any job leaves the check "expected" however many
+# older runs passed (#6169, 2026-12-24: "2 of 16 required status checks are
+# expected"). Only an attempt-1 run still cancelled at that head, with every
+# other required check green; a re-run makes it attempt 2, which is never
+# re-run. At most 3 a sweep, with a fixed-shape warning on a refusal.
+#
 # Fourth, it turns auto-merge on for a Dependabot PR at open, pinned to its
 # head, since Dependabot never runs scripts/open-pr.sh and no agent touches an
 # open PR (#6033 and #6061 sat with auto-merge off from 2026-12-22). Only
@@ -57,7 +66,12 @@ name: queue-reentry
 # WHOSE KEY: the `dorkos-merge-tail` GitHub App, as in queue-repeat-guard.yml.
 # Turning auto-merge on and enqueueing a PR are the app's pull-requests and
 # contents write; it has no Administration permission. Its own auto-merge events are how the script
-# counts re-entries, so it is told the app's login (`app-slug`).
+# counts re-entries, so it is told the app's login (`app-slug`). Re-running a
+# cancelled run (and reading its attempt) needs Actions: write, which the app
+# does not hold (daily-release.yml and queue-flake-rerun.yml say the same), so
+# that one call uses this job's own GITHUB_TOKEN with `actions: write`, passed
+# to the script as RERUN_TOKEN and used for nothing else. A re-run that token
+# starts still reports its checks on the PR, which is all auto-merge waits for.
 
 on:
   schedule:
@@ -68,9 +82,13 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Print the verdict for every ejected, conflicting, stuck-green or unarmed Dependabot PR without changing anything'
+        description: 'Print the verdict for every ejected, conflicting, stuck-green (or cancelled-run) or unarmed Dependabot PR without changing anything'
         type: boolean
         default: false
+      pr:
+        description: 'Only this pull request number (empty: every open pull request)'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -95,6 +113,10 @@ jobs:
       group: queue-reentry
       cancel-in-progress: false
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Only for re-running a required check's cancelled run (RERUN_TOKEN).
+      actions: write
     # The merge-tail App key lives only in `automation`, which deploys main
     # only (DOR-4030). A schedule or workflow_run run is main's copy on main, so it enters.
     environment: automation
@@ -137,7 +159,9 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           REPO: ${{ github.repository }}
           REENTRY_ACTOR: ${{ steps.app-token.outputs.app-slug }}
+          RERUN_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry_run }}
+          ONLY_PR: ${{ inputs.pr }}
         run: |
           # Not -e (GitHub's default shell sets it): every failure is handled.
           set +e -uo pipefail
