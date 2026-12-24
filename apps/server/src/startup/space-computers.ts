@@ -72,6 +72,7 @@ import {
   type SpaceComputerStore,
 } from '../services/space-computers/index.js';
 import { handComputerRecordRule } from '../services/core/capabilities/wire/wire-table.js';
+import { computerFaces } from '../services/core/hub-relay/remote-face/computer-faces.js';
 import { remoteRunRules } from '../services/core/hub-relay/rules-copy/remote-run-rules.js';
 import { hostIdOfRef, hostRefOf } from '@dorkos/shared/space-computers';
 import { auditTrail, recordAudit } from '../services/record/audit/audit-trail.js';
@@ -308,7 +309,12 @@ function reconcileRemoteRuns(recordId: string | null, computerId: string): void 
   const report = homeComputers.reports.latest(computerId);
   if (!record || !report || recordId === null) return;
   try {
-    const deps = { runs: record.store, leases: remoteRunLeases };
+    const deps = {
+      runs: record.store,
+      leases: remoteRunLeases,
+      // A run back in line or decided is let go on its face: its next start renders fresh.
+      release: (runId: string) => computerFaces()?.release(computerId, runId),
+    };
     applyRemoteStatus(deps, hostRefOf(recordId), report.runs);
     const decided = decideEarlierBoots(deps, hostRefOf(recordId), report.runs);
     if (decided.length > 0) {

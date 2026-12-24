@@ -4,7 +4,7 @@
  * computer waits, `starting` owned by the computer's boot, and what each
  * answer does. No answer never cancels a run.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 import { REMOTE_COMPUTER_MIN_FEATURES } from '@dorkos/shared/wire/features';
@@ -15,6 +15,7 @@ import type {
 import { createRunRecord, type RunRecord } from '../../../index.js';
 import type { RemoteComputerState } from '../../../remote-runs/remote-admission.js';
 import { RemoteLeases } from '../../../remote-runs/remote-lease.js';
+import { applyRemoteStatus } from '../../../remote-runs/status-handler.js';
 import { remoteRunOwner } from '../../../wire-receipts/remote-owner.js';
 import type { TurnEffect } from '../../effect-store.js';
 import { ChatComputerBindings } from '../../../remote-runs/chat-bindings.js';
@@ -44,7 +45,10 @@ beforeEach(() => {
   bindings = new ChatComputerBindings(db);
   runtimes = new Map();
 });
-afterEach(() => close());
+afterEach(() => {
+  vi.restoreAllMocks();
+  close();
+});
 
 /** A queued run of the placed agent, and the request admission built for it. */
 function queuedRun(): TurnStartRequest {
@@ -257,6 +261,88 @@ describe('remoteHandTo', () => {
   });
 });
 
+describe('an answer that comes after the run changed owner (Security S2)', () => {
+  const LATER = '01KJXYKJYW4N8QGQ5W4GB6YB02';
+
+  it('writes nothing, and keeps the lease and the sent start, for a cancel or a wait', async () => {
+    for (const answer of [refused('invalid_agent_path'), refused('not_this_computer')]) {
+      const request = queuedRun();
+      const released: string[] = [];
+      const face = {
+        async start() {
+          // While the start is out, the run goes back in line and is sent to the computer's next boot.
+          const now = record.store.get(request.runId)!;
+          const back = record.store.move(now, 'queued', {
+            ownerEpoch: null,
+            leaseUntil: null,
+            waitReason: null,
+          });
+          record.store.move(back, 'starting', {
+            ownerEpoch: remoteRunOwner(HOST, LATER),
+            leaseUntil: null,
+          });
+          return answer;
+        },
+        release: (runId: string) => released.push(runId),
+      } as unknown as RemoteComputerFace;
+      const { deps, leases } = depsWith(face);
+      await expect(remoteHandTo(deps, EFFECT, CTX, request)).resolves.toEqual({ kind: 'await' });
+      expect(record.store.get(request.runId)).toMatchObject({
+        status: 'starting',
+        ownerEpoch: remoteRunOwner(HOST, LATER),
+      });
+      expect(leases.holds(request.runId)).toBe(true);
+      expect(released).toEqual([]);
+    }
+  });
+
+  it('writes nothing for an earlier send once the run was sent again to the same boot', async () => {
+    for (const late of [refused('invalid_agent_path'), refused('not_this_computer')]) {
+      const request = queuedRun();
+      let answerFirst: (outcome: RemoteStartOutcome) => void = () => {};
+      const released: string[] = [];
+      let sends = 0;
+      const face = {
+        start: () =>
+          ++sends === 1
+            ? new Promise<RemoteStartOutcome>((resolve) => (answerFirst = resolve))
+            : Promise.resolve(accepted),
+        release: (runId: string) => released.push(runId),
+      } as unknown as RemoteComputerFace;
+      const { deps, leases } = depsWith(face);
+      const first = remoteHandTo(deps, EFFECT, CTX, request);
+      await vi.waitFor(() => expect(sends).toBe(1));
+      // The computer's status holds and owes it nothing: back in line, then sent again to the same boot.
+      const status = { bootId: BOOT, held: [], owed: [], owedMore: false };
+      applyRemoteStatus({ runs: record.store, leases, release: () => {} }, HOST, status);
+      await expect(remoteHandTo(deps, EFFECT, CTX, request)).resolves.toEqual({ kind: 'await' });
+
+      answerFirst(late);
+      await expect(first).resolves.toEqual({ kind: 'await' });
+      expect(record.store.get(request.runId)).toMatchObject({
+        status: 'starting',
+        ownerEpoch: remoteRunOwner(HOST, BOOT),
+        waitReason: null,
+      });
+      expect(leases.holds(request.runId)).toBe(true);
+      expect(released).toEqual([]);
+    }
+  });
+
+  it('keeps the lease and the sent start when the cancel’s write fails', async () => {
+    const { face, released } = faceAnswering(refused('invalid_agent_path'));
+    const { deps, leases } = depsWith(face);
+    vi.spyOn(record.starts, 'cancel').mockImplementation(() => {
+      throw new Error('database is locked');
+    });
+    const request = queuedRun();
+    await expect(remoteHandTo(deps, EFFECT, CTX, request)).resolves.toEqual({ kind: 'await' });
+    expect(record.store.get(request.runId)?.status).toBe('starting');
+    expect(leases.holds(request.runId)).toBe(true);
+    expect(released).toEqual([]);
+  });
+});
+
 describe('the store and face picked by binding, then placement (W15)', () => {
   const OTHER = 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH02';
 
@@ -300,6 +386,39 @@ describe('the store and face picked by binding, then placement (W15)', () => {
     await remoteHandTo(deps, EFFECT, CTX, request);
     expect(record.store.get(request.runId)?.waitReason).toBe('computer_not_ready');
     expect(bindings.get(request.sessionId)).toBeUndefined();
+  });
+});
+
+describe('placement is read again at every send (Security’s condition on the S6b ruling)', () => {
+  const OTHER = 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH02';
+
+  it('sends a run put back in line where its computer is reached now, never the old one', async () => {
+    const old = faceAnswering(accepted);
+    const request = queuedRun();
+    await remoteHandTo(depsWith(old.face).deps, EFFECT, CTX, request);
+    // The computer's status does not hold it: back in line, a new attempt.
+    const status = { bootId: BOOT, held: [], owed: [], owedMore: false };
+    const leases = new RemoteLeases(() => 0);
+    applyRemoteStatus({ runs: record.store, leases, release: () => {} }, HOST, status);
+    expect(record.store.get(request.runId)?.status).toBe('queued');
+
+    // Its agent is placed on another computer now: the old one gets nothing, and the
+    // chat waits rather than follow its agent (§9).
+    const moved = faceAnswering(accepted);
+    const away = depsWith(moved.face, READY, 'c2', OTHER).deps;
+    away.remote!.faceFor = (id) => (id === 'c1' ? old.face : moved.face);
+    await remoteHandTo(away, EFFECT, CTX, request);
+    expect(record.store.get(request.runId)?.waitReason).toBe('bound_elsewhere');
+    expect([old.sent, moved.sent]).toEqual([[request.runId], []]);
+
+    // Placed back, its computer now reached on another channel: the start goes there.
+    const now = faceAnswering(accepted);
+    const back = depsWith(now.face).deps;
+    back.remote!.computerOfHost = () => 'c3';
+    back.remote!.faceFor = (id) => (id === 'c3' ? now.face : old.face);
+    await remoteHandTo(back, EFFECT, CTX, request);
+    expect(now.sent).toEqual([request.runId]);
+    expect(old.sent).toEqual([request.runId]);
   });
 });
 

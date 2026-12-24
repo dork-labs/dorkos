@@ -220,7 +220,10 @@ async function start() {
   };
   const upToRuntimes = {
     ...upToSessionServices,
-    ...(await startTelemetryExtensionsAndRuntimes(refs, upToSessionServices)),
+    ...(await startTelemetryExtensionsAndRuntimes(refs, {
+      ...upToSessionServices,
+      registerHostRuntimes: space.registerHostRuntimes,
+    })),
   };
 
   await computer.startWorkspaces(refs, { db, dorkHome }, workspaceReconcilerLifecycle);

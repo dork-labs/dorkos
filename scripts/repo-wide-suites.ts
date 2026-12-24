@@ -226,6 +226,7 @@ export const HERMETIC_SUITES = [
   'q3-contention/__tests__/provision.test.ts',
   'q3-contention/__tests__/sampler.test.ts',
   'q3-contention/__tests__/turns.test.ts',
+  'release/__tests__/check-fragments.test.ts',
   'release/__tests__/gh-fetch.test.ts',
   'sharding/__tests__/sequencer.test.ts',
 ] as const;

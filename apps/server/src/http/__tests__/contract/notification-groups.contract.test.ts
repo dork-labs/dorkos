@@ -828,21 +828,18 @@ describe('contract: approvals, permissions and pause, with a registered agent (l
     });
   });
 
-  it('refuses Always allow when the setting cannot be written, and turns its suggestion off', async () => {
+  it('never offers Always allow when the setting cannot be written, nor a suggestion of it', async () => {
     const approvalId = await seedApproval(server, agent, 'contract.no_such_action', 'agents');
     await check(server, {
       method: 'POST',
       path: `/api/approvals/${approvalId}/decision`,
       body: { answer: 'always' },
       expect: {
-        status: 400,
-        body: problemBody('invalid_request', { detail: 'There’s no action by that name.' }),
+        status: 409,
+        body: problemBody('always_not_offered', {
+          detail: "Always allow isn't offered for this request. Answer it with Allow or Deny.",
+        }),
       },
-    });
-    await check(server, {
-      method: 'POST',
-      path: `/api/approvals/${approvalId}/dismiss-suggestion/`,
-      expect: { status: 200, body: { ok: true, approvalId } },
     });
     // Nothing was granted: the card is still open for a plain yes.
     await check(server, {

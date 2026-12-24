@@ -23,7 +23,7 @@ import {
 } from './canvas-channel-schemas.js';
 import { ResponseModeSchema, type ResponseMode } from './mesh-schemas.js';
 import type { AuthorOrigin } from './room-schemas.js';
-import { UiStateSchema, type UiState } from './schemas.js';
+import { UiStateSchema, type UiState } from './ui-state-schema.js';
 import { DirectNotesDataSchema, type DirectNotesData } from './direct-notes-context.js';
 import {
   ContextWarningDataSchema,

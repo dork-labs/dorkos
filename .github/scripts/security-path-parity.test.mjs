@@ -227,6 +227,18 @@ const additions = [
   ],
   ['packages/shared/src/space-computers.ts', 'packages/shared/src/space-computers-old.ts'],
   ['apps/server/src/startup/space-computers.ts', 'apps/server/src/startup/space-computer.ts'],
+  // W15 (Security's S4 on #6192): the hand-over that signs a remote run's rules, the hub's key
+  // audit, the steps run once the server listens, and a background copy's deadline.
+  [
+    'apps/server/src/startup/computers/remote-hand-over.ts',
+    'apps/server/src/startup/computers/remote-task-frame.ts',
+  ],
+  ['apps/server/src/startup/hub/key-audit.ts', 'apps/server/src/startup/hub/key-audits.ts'],
+  [
+    'apps/server/src/startup/steps/after-listen.ts',
+    'apps/server/src/startup/steps/before-listen.ts',
+  ],
+  ['apps/server/src/config/background-deadline.ts', 'apps/server/src/config/deadline.ts'],
   // DOR-5484 (C10-3): the tools port (its tool source is under startup/agent-tool-reach/).
   [
     'apps/server/src/services/tools-port/run-of-call.ts',

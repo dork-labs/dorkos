@@ -16,13 +16,13 @@ import type { Problem, ProblemCode } from '@dorkos/shared/problem';
 import { logger } from '../lib/logger.js';
 import { problemRefusalUnlessOwner } from './cloud-owner-bar.js';
 import { holdForStepUp } from './step-up-guard.js';
-import { runFrontDoorWrite } from './front-door-step-up.js';
 import { refuseUnlessAccountOwner, requirePersonAtThisComputer } from '../lib/caller-authority.js';
 import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import { readOwnerAccount } from '../services/core/auth/index.js';
 import { AdapterError, type AdapterManager } from '../services/relay/adapter-manager.js';
 import type { AdapterErrorCode } from '../services/relay/adapter-error.js';
 import type { SecretWriter } from '../services/relay/adapter-secret-policy.js';
+import { quotedName } from '../services/relay/bus-doors/connection-sheet-name.js';
 
 /**
  * The problem each adapter refusal answers with (DOR-4979): one code and one
@@ -148,9 +148,6 @@ export function settingNamesText(names: readonly string[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-/** The longest connection name the sheet shows before cutting it. */
-const MAX_SHOWN_NAME = 40;
-
 /**
  * The longest connection name an agent's card quotes whole. Past it the rest is
  * counted, not hidden (design review on DOR-4355 M4: a person should read what an
@@ -225,18 +222,6 @@ export function cardConnection(
   const name = typeof config?.label === 'string' ? inertName(config.label) : '';
   if (!name) return { headline };
   return { headline, note: `${NOTE_LEAD}${name}”` };
-}
-
-/**
- * A connection's name as the sheet shows it: quoted and cut short, since an
- * agent may have chosen it (Security, #3401 Should 2).
- *
- * @param name - The connection's label or type name.
- */
-export function quotedName(name: string): string {
-  const flat = name.replace(/\s+/g, ' ').trim();
-  const cut = flat.length > MAX_SHOWN_NAME ? `${flat.slice(0, MAX_SHOWN_NAME - 1)}…` : flat;
-  return `“${cut}”`;
 }
 
 /**
@@ -388,39 +373,4 @@ export function registerConfirmReferencesRoute(
   };
   router.post('/adapters/:id/confirm-references', (c) => handle(c, false));
   router.delete('/adapters/:id/confirm-references', (c) => handle(c, true));
-}
-
-/**
- * Register `PUT /adapters/:id/enabled`. Turning a chat connection back on lets
- * its people reach your agents again (Security S7 on DOR-4355 M3): the owner
- * confirms it's them, and no agent turns one on over HTTP. One that is on
- * already answers at once and changes nothing.
- *
- * @param router - The connection routes.
- * @param adapterManager - The connections.
- */
-export function registerEnableRoute(router: Hono<ApiEnv>, adapterManager: AdapterManager): void {
-  router.put('/adapters/:id/enabled', async (c) => {
-    const id = c.req.param('id');
-    const enable = async () => {
-      try {
-        await adapterManager.enable(id);
-        return c.json({ ok: true });
-      } catch (err) {
-        if (err instanceof AdapterError) return sendAdapterError(c, err);
-        return sendProblem(c, failedProblem(err, 'Couldn’t turn that connection on. Try again.'));
-      }
-    };
-    // Already on: nothing to do, and calling enable here could undo a person's switch-off
-    // that landed after this read.
-    if (adapterManager.getAdapter(id)?.config.enabled === true) return c.json({ ok: true });
-    return runFrontDoorWrite(c, {
-      kind: 'relay.binding',
-      target: id,
-      input: { op: 'enable-adapter', id },
-      reason: `Turn ${quotedName(adapterManager.resolveAdapterName(id))} back on, so its people can reach your agents again.`,
-      subject: 'what a chat connection may do',
-      run: enable,
-    });
-  });
 }

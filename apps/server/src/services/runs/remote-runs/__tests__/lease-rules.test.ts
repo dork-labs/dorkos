@@ -68,8 +68,8 @@ const status = (held: string[] = [], owed: string[] = []) => ({
 });
 /** One status, as startup applies it: reconciliation, then the decide step. */
 const apply = (s: ReturnType<typeof status>) => {
-  applyRemoteStatus({ runs: record.store, leases }, HOST, s);
-  decideEarlierBoots({ runs: record.store, leases }, HOST, s);
+  applyRemoteStatus({ runs: record.store, leases, release: () => {} }, HOST, s);
+  decideEarlierBoots({ runs: record.store, leases, release: () => {} }, HOST, s);
 };
 
 describe('the home-restart lease rule', () => {
@@ -131,7 +131,9 @@ describe('the decide step for an earlier boot', () => {
     const starting = remoteRun('starting', EARLIER);
     const running = remoteRun('running', EARLIER);
     // What it decided, for the home's log (Security's S1).
-    expect(decideEarlierBoots({ runs: record.store, leases }, HOST, status())).toEqual(
+    expect(
+      decideEarlierBoots({ runs: record.store, leases, release: () => {} }, HOST, status())
+    ).toEqual(
       expect.arrayContaining([
         { runId: starting.id, decision: 'back_in_line' },
         { runId: running.id, decision: 'ended' },
@@ -202,6 +204,10 @@ describe('a status names only its own computer’s runs (Security S3)', () => {
     clock = 300_000;
     const named = { ...status([theirs.id], [theirsEarlier.id]), owedMore: true };
     apply(named);
+    // Neither dropped by the status nor renewed by it: each holds to its own end, no further.
+    clock = LEASE_MS - 1;
+    expect(leases.holds(theirs.id)).toBe(true);
+    expect(leases.holds(theirsEarlier.id)).toBe(true);
     clock = LEASE_MS;
     expect(leases.holds(theirs.id)).toBe(false);
     expect(leases.holds(theirsEarlier.id)).toBe(false);

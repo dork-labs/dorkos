@@ -13,7 +13,7 @@ import { afterEach, expect, it } from 'vitest';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { makeAppServerHarness, PERSON_HOME } from '../../__tests__/app-server-harness.js';
 import { throwawayFolders } from '../../__tests__/throwaway-folders.js';
-import { settleBackgroundScans } from '../../policy/expand-deep-globs.js';
+import { settleBackgroundScans } from '../../policy/deep-glob-scan.js';
 
 const harnesses: Array<ReturnType<typeof makeAppServerHarness>> = [];
 afterEach(async () => {

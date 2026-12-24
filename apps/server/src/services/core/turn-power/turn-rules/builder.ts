@@ -15,7 +15,13 @@
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { TURN_RULES_LABEL, deepFreeze, type TurnRules } from '@dorkos/shared/turn-rules';
 import { choseFullAutonomy, ownLevelBounds } from '../full-autonomy.js';
-import { NO_MARKS, marksOfCeiling, teammateOrigins } from '../turn-marks.js';
+import {
+  NO_MARKS,
+  marksOfCeiling,
+  mergeMarks,
+  teammateOrigins,
+  type TurnMarks,
+} from '../turn-marks.js';
 
 /** How long a Mac's rules object is good for before the run renews it. */
 export const TURN_RULES_LEASE_MS = 5 * 60_000;
@@ -32,6 +38,12 @@ export interface TurnRulesInput {
   agentId?: string | null;
   /** The bound the turn is sent with, after the agent-level bound and marks. */
   permissionCeiling?: TurnPermissionCeiling;
+  /**
+   * Marks the turn carries beside its bound (`marksForTurn`: carried from the
+   * work it continues, or from its origin). They add to the bound's own; none
+   * is ever taken away.
+   */
+  marks?: TurnMarks;
   /** Whether nobody can answer a card in this turn. */
   unattended?: boolean;
   /** The version; 1 for a new run. */
@@ -47,7 +59,10 @@ export interface TurnRulesInput {
  */
 export function buildTurnRules(input: TurnRulesInput): TurnRules {
   const ceiling = input.permissionCeiling;
-  const marks = ceiling === undefined ? NO_MARKS : marksOfCeiling(ceiling);
+  const marks = mergeMarks(
+    ceiling === undefined ? NO_MARKS : marksOfCeiling(ceiling),
+    input.marks ?? NO_MARKS
+  );
   const teammate = teammateOrigins(marks).map((origin) => ({ ...origin }));
   const chosenFull = choseFullAutonomy(input.sessionId);
   const rules: TurnRules = {

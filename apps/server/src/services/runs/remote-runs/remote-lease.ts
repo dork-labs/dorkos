@@ -15,6 +15,12 @@
  *   ({@link RemoteLeases.ensure}); the home's boot recovery skips runs a
  *   computer owns (`selectForeignExpired`).
  *
+ * - **Each send is its own.** Every {@link RemoteLeases.lease} names a new
+ *   send, so an answer to an earlier send of the same run, to the same
+ *   computer boot, can tell it is no longer the current one
+ *   ({@link RemoteLeases.isCurrentSend}). The run's owner cannot: a second
+ *   send to the same boot writes the same owner.
+ *
  * What ends a lapsed run (`lost_contact`) is the lost-contact pass, which
  * reads {@link RemoteLeases.holds}.
  *
@@ -31,6 +37,9 @@ const REMOTE_RUN_LEASE_MS = RULES_COPY_MAX_LIFE_MS + REMOTE_SILENCE_MS;
 /** Every remote run's lease, on one steady clock. */
 export class RemoteLeases {
   private readonly ends = new Map<string, number>();
+  /** Each leased run's current send. */
+  private readonly sends = new Map<string, number>();
+  private lastSend = 0;
 
   /**
    * Count leases on a steady clock.
@@ -40,12 +49,27 @@ export class RemoteLeases {
   constructor(private readonly steady: () => number = () => performance.now()) {}
 
   /**
-   * Lease a run whose start is being sent, from now.
+   * Lease a run whose start is being sent, from now: a new send of it.
    *
    * @param runId - The run.
+   * @returns The send, which {@link isCurrentSend} checks its answer against.
    */
-  lease(runId: string): void {
+  lease(runId: string): number {
     this.ends.set(runId, this.steady() + REMOTE_RUN_LEASE_MS);
+    const send = ++this.lastSend;
+    this.sends.set(runId, send);
+    return send;
+  }
+
+  /**
+   * Whether `send` is still the run's current send: no later send leased it,
+   * and nothing dropped its lease since.
+   *
+   * @param runId - The run.
+   * @param send - What {@link lease} returned for the send being answered.
+   */
+  isCurrentSend(runId: string, send: number): boolean {
+    return this.sends.get(runId) === send;
   }
 
   /**
@@ -88,7 +112,7 @@ export class RemoteLeases {
    * @param live - The live runs a computer owns.
    */
   prune(live: ReadonlySet<string>): void {
-    for (const runId of this.ends.keys()) if (!live.has(runId)) this.ends.delete(runId);
+    for (const runId of this.ends.keys()) if (!live.has(runId)) this.drop(runId);
   }
 
   /**
@@ -98,6 +122,7 @@ export class RemoteLeases {
    */
   drop(runId: string): void {
     this.ends.delete(runId);
+    this.sends.delete(runId);
   }
 }
 

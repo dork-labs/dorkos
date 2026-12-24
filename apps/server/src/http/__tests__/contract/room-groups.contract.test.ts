@@ -1208,7 +1208,7 @@ describe('contract: the room routes, driven by hand (login off)', () => {
       })
     );
     expectAnswer(
-      await call(server, 'PUT', rooms(`/canvas/${documentId}/diff`), {}),
+      await call(server, 'PUT', rooms(`/canvas/documents/${documentId}/diff`), {}),
       400,
       VALIDATION_FAILED
     );

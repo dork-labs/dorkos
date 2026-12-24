@@ -62,6 +62,8 @@ let gatePathEntries = #"""
 ^packages/shared/src/computer-records/
 ^apps/server/src/services/runs/records/
 ^apps/server/src/services/runs/wire-receipts/
+^apps/server/src/services/session/turn-port/pause/
+^apps/server/src/services/runs/pause/
 ^apps/server/src/startup/wire-tools/
 ^apps/server/src/services/conversations/chat-origin/chat-rekey\.ts$
 ^apps/server/src/services/session/recovery/rekey-metadata\.ts$
@@ -104,6 +106,7 @@ let gatePathEntries = #"""
 ^drizzle/
 (^|/)drizzle/
 ^packages/shared/src/schemas\.ts$
+^packages/shared/src/ui-state-schema\.ts$
 ^packages/shared/src/(signed-in-devices|canvas-doc-routes)\.ts$
 ^packages/cli/src/lib/agent-browser/
 ^packages/cli/src/(consent-config-store|harness-consent|harness-[a-z-]+)\.ts$
@@ -193,6 +196,10 @@ let gatePathEntries = #"""
 ^apps/server/src/startup/person-gate\.ts$
 ^apps/server/src/startup/programs\.ts$
 ^apps/server/src/startup/space-computers\.ts$
+^apps/server/src/startup/computers/remote-hand-over\.ts$
+^apps/server/src/startup/hub/key-audit\.ts$
+^apps/server/src/startup/steps/after-listen\.ts$
+^apps/server/src/config/background-deadline\.ts$
 ^apps/server/src/services/core/mac-home/
 ^apps/server/src/startup/mac-home/
 ^apps/server/src/lib/(request-classifier|server-role)\.ts$

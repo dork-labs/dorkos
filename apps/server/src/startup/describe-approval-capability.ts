@@ -9,6 +9,8 @@
 import type { CapabilityRegistry } from '../services/core/capabilities/index.js';
 import { capabilityByActionId } from '../services/core/capabilities/declarations/gate-action.js';
 import { describeAgentRaiseCapability } from '../services/core/approvals/agent-raise/agent-raise-cards.js';
+import { setSettableActionLookup } from '../services/core/approvals/always-offered.js';
+import { permissionActions } from '../services/core/permissions/index.js';
 import { describeComputerAskCapability } from '../services/core/approvals/computer-asks/index.js';
 import { describeSpinOffClearCapability } from '../services/conversations/chat-messages/spin-off/spin-off-clearing.js';
 import { describeGlobalActivationCapability } from '../services/marketplace/consent/ask-withheld-global-plugins.js';
@@ -61,4 +63,16 @@ export function describeApprovalCapability(
  */
 export function actionTitleFor(registry: CapabilityRegistry | undefined, actionId: string): string {
   return describeApprovalCapability(registry, actionId)?.title ?? actionId;
+}
+
+/**
+ * Point a card's Always allow offer at the live permission catalog, the list the Always allow
+ * write validates against, read at each call so an extension's tool that registers later counts.
+ *
+ * @param registry - The composed registry, read lazily: it is composed after the routes.
+ */
+export function wireSettableActionLookup(registry: () => CapabilityRegistry | undefined): void {
+  setSettableActionLookup((capabilityId) =>
+    permissionActions(registry()).find((action) => action.id === capabilityId)
+  );
 }

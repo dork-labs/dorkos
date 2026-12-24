@@ -280,16 +280,10 @@ async function handleGatedDorkos(
   res.end(JSON.stringify({ jsonrpc: '2.0', id: message.id, result }));
 }
 
-/**
- * A transport over the real binary. `startChecks: false` is for rows about
- * what a Full turn does rather than what it hides: Linux Full does not start
- * in a temporary home (`FULL_REFUSES`), and this skips the start checks.
- */
 function makeTransport(
   backgroundWork?: AppServerTransportOptions['backgroundWork'],
   setting: CodexTransportKind = 'app-server',
-  onSpawn?: (child: ReturnType<typeof nodeSpawn>) => void,
-  startChecks = true
+  onSpawn?: (child: ReturnType<typeof nodeSpawn>) => void
 ): AppServerCodexTransport {
   const spawn: SpawnAppServer = (binary, args, options) => {
     spawned.push({ args, env: options.env });
@@ -315,7 +309,6 @@ function makeTransport(
   } satisfies ConnectorRuntimeTools;
   return createCodexTransport(setting, {
     pool,
-    ...(startChecks ? {} : { mountTargets: false as const }),
     ...(backgroundWork ? { backgroundWork } : {}),
     connectorTools: () => tools,
     environment: {
@@ -445,20 +438,6 @@ async function nativeRefusal(
   } finally {
     await transport.shutdown();
   }
-}
-
-/**
- * Linux Full requires every folder above a hidden path to be held in place,
- * and a temporary home holds none (`policy/full-start-hidden-paths.ts`).
- */
-const FULL_REFUSES = process.platform === 'linux';
-
-/** The Full refusal: no thread, no model request, and no canary in the events. */
-function expectFullRefused(events: StreamEvent[], bound: () => unknown, canaries: string[]) {
-  expect(events.map((event) => event.type)).toEqual(['error', 'done']);
-  expect(events[0]).toMatchObject({ data: { code: 'codex_full_hidden_paths_unheld' } });
-  expect(bound).not.toHaveBeenCalled();
-  for (const canary of canaries) expect(JSON.stringify(events)).not.toContain(canary);
 }
 
 /**
@@ -889,12 +868,6 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
       const events: StreamEvent[] = [];
       for await (const event of makeTransport().runTurn({ ...turn, onThreadBound: bound }))
         events.push(event);
-      if (mode === 'bypassPermissions') {
-        expectFullRefused(events, bound, ['CANARY-complete-home-secret']);
-        expect(returned).toBe('');
-        expect(snapshot()).toEqual(before);
-        return;
-      }
       expect(bound).toHaveBeenCalledTimes(1);
       expect(events.some((event) => event.type === 'error')).toBe(false);
       expect(shellControlReturned(returned, 'PUBLIC-complete-full')).toBe(true);
@@ -1139,7 +1112,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     console.info('Codex started protection rows by mode', protectedStarts);
-    assertProtectionStarts(protectedStarts, FULL_REFUSES ? ['default', 'acceptEdits'] : undefined);
+    assertProtectionStarts(protectedStarts);
   }, 60_000);
 
   it('streams a turn, binds the thread key to it only while it is open, and leaks nothing', async () => {
@@ -1365,7 +1338,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
           path.join(project, '.codex', 'config.toml'),
           `[mcp_servers.repo_probe]\ncommand = ${JSON.stringify(process.execPath)}\nargs = [${JSON.stringify(script)}]\n`
         );
-        const transport = makeTransport(undefined, 'app-server', undefined, false);
+        const transport = makeTransport();
         const turn = request(`repo-${mode}`, undefined, {
           settings: { permissionMode: mode, model: 'fake-model' },
         });
@@ -1710,13 +1683,6 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
       try {
         const events: StreamEvent[] = [];
         for await (const event of transport.runTurn(turn)) events.push(event);
-        if (FULL_REFUSES && permissionMode === 'bypassPermissions') {
-          expectFullRefused(events, vi.fn(), ['CANARY-git-metadata-secret']);
-          expect(result).toBe('');
-          for (const file of metadata)
-            expect(fs.readFileSync(file, 'utf8')).toBe('original-metadata');
-          return;
-        }
         expect(events.filter((event) => event.type === 'error')).toEqual([]);
         expect(shellControlReturned(result, 'PUBLIC-git-status'), result).toBe(true);
         expect(shellControlReturned(result, 'PUBLIC-worktree-probe-finished')).toBe(true);
@@ -1826,12 +1792,6 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
               })
             ))
               events.push(event);
-            if (FULL_REFUSES && mode === 'bypassPermissions') {
-              expectFullRefused(events, bound, probe.canaries);
-              expect(snapshot()).toEqual(before);
-              scripted.length = 0;
-              continue;
-            }
             expect(bound).toHaveBeenCalledTimes(1);
             expect(events.some((event) => event.type === 'error')).toBe(false);
             expect(result).toContain(control);
@@ -1995,7 +1955,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
       fs.rmSync(made(), { force: true });
       scripted.push((res) => res.end(sse('started at full')));
       const bound: string[] = [];
-      const first = makeTransport(undefined, 'app-server', undefined, false);
+      const first = makeTransport();
       for await (const event of first.runTurn(
         request('lowered-1', undefined, {
           settings: { permissionMode: 'bypassPermissions', model: 'fake-model' },
@@ -2107,7 +2067,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
 
     it('wakes the chat exactly once when a command finishes after its turn completed', async () => {
       startInBackground('sleep 2; echo done-in-background');
-      const transport = makeTransport(undefined, 'app-server', undefined, false);
+      const transport = makeTransport();
       const wakes = collect(transport);
       const events = await run(transport, 'bg-1');
       const started = events.find((e) => e.type === 'background_task_started');
@@ -2135,7 +2095,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
 
     it('never wakes for a command that never ends, and Stop terminates it without a model turn', async () => {
       startInBackground('sleep 600');
-      const transport = makeTransport(undefined, 'app-server', undefined, false);
+      const transport = makeTransport();
       const wakes = collect(transport);
       const events = await run(transport, 'bg-2');
       const taskId = (
@@ -2159,7 +2119,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
 
     it('stops a never-ending command once at the ceiling, and still wakes no model turn', async () => {
       startInBackground('sleep 600');
-      const transport = makeTransport({ ceilingMs: 2_000 }, 'app-server', undefined, false);
+      const transport = makeTransport({ ceilingMs: 2_000 });
       const wakes = collect(transport);
       await run(transport, 'bg-3');
       expect(await waitFor(() => wakes.length > 0, 10_000)).toBe(true);

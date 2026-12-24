@@ -108,6 +108,16 @@ const ROUTES_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
  * files is not covered by its neighbour's exemption.
  */
 const EXEMPT_SITES: Record<string, Array<{ contains: string; reason: string }>> = {
+  'runtimes-account-eligibility.ts': [
+    {
+      contains: 'no longer uses DorkOS credits',
+      reason:
+        'Keeping credits out of a project runs from `runtimes.keep_credits_out_of_project`, ' +
+        "behind the mount's person bar (DOR-4978), which refused every agent and program before " +
+        'it ran. So it records `personActivityActor()`, the reader every person-only capability ' +
+        'uses: the same answer `readActivityActor` gave a caller with no agent header.',
+    },
+  ],
   'mesh.ts': [
     {
       contains: "'agent.status_changed'",

@@ -24,9 +24,9 @@ const capability = createCloudAccountDomain({ startLink }).capabilities.find(
 const deps = {} as CapabilityDeps;
 
 /** Whether the hold stops this input before the handler runs. */
-function held(input: { deviceName?: string }): boolean {
+async function held(input: { deviceName?: string }): Promise<boolean> {
   try {
-    requireConfirmation(capability, input, undefined, deps, {} as CapabilityHandlerContext);
+    await requireConfirmation(capability, input, undefined, deps, {} as CapabilityHandlerContext);
     return false;
   } catch (error) {
     if (error instanceof ConfirmFirstRequired) return true;
@@ -35,13 +35,13 @@ function held(input: { deviceName?: string }): boolean {
 }
 
 describe('starting a link with a name for this computer', () => {
-  it('holds a start with a name, or with none, for "Confirm it’s you"', () => {
-    expect(held({ deviceName: 'Front desk' })).toBe(true);
-    expect(held({})).toBe(true);
+  it('holds a start with a name, or with none, for "Confirm it’s you"', async () => {
+    expect(await held({ deviceName: 'Front desk' })).toBe(true);
+    expect(await held({})).toBe(true);
   });
 
   it('lets a blank name past the hold, and the handler refuses it without starting a link', async () => {
-    expect(held({ deviceName: ' \u200b ' })).toBe(false);
+    expect(await held({ deviceName: ' \u200b ' })).toBe(false);
     await expect(
       capability.invoke(deps, { deviceName: ' \u200b ' }, {} as CapabilityHandlerContext)
     ).rejects.toMatchObject({ payload: { code: 'CLOUD_DEVICE_NAME_MISSING' } });
