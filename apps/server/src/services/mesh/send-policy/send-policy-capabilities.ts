@@ -23,6 +23,7 @@ import {
   defineCapability,
   type CapabilityDeps,
 } from '../../core/capabilities/capability-definition.js';
+import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
 import { readSendPolicy, writeSendPolicy } from './send-policy-store.js';
 
 /** What the send-policy doors read. */
@@ -72,8 +73,22 @@ function door(method: HttpSurface['method']): HttpSurface {
   };
 }
 
-/** The deps for an agent that exists, or the refusal. */
-function forAgent(deps: CapabilityDeps, agentId: string): AgentSendPolicyDeps {
+/**
+ * The deps for an agent that exists, or the refusal. The person bar admits a
+ * program's key too, so the person is checked here: a program never reads or
+ * widens who reaches an agent.
+ */
+function forAgent(
+  deps: CapabilityDeps,
+  agentId: string,
+  context: CapabilityHandlerContext
+): AgentSendPolicyDeps {
+  if (context.personBar?.caller !== 'person') {
+    throw new CapabilityToolError({
+      code: 'SEND_POLICY_PERSON_ONLY',
+      error: 'Only the owner sets who may message an agent, in the app.',
+    });
+  }
   const policyDeps = deps.agentSendPolicyDeps;
   if (!policyDeps) throw new Error('The send policy is not wired on this server.');
   if (!policyDeps.agentExists(agentId)) {
@@ -95,7 +110,8 @@ export const getSendPolicyCapability = defineCapability({
   input: AgentSendPolicyTargetSchema,
   output: AgentSendPolicyViewSchema,
   surfaces: { http: door('get') },
-  invoke: async (deps, { agentId }) => readSendPolicy(forAgent(deps, agentId).db, agentId),
+  invoke: async (deps, { agentId }, context) =>
+    readSendPolicy(forAgent(deps, agentId, context).db, agentId),
 });
 
 /** `agent.set_send_policy`: replace who may send to an agent directly. */
@@ -112,5 +128,10 @@ export const setSendPolicyCapability = defineCapability({
   output: AgentSendPolicyViewSchema,
   surfaces: { http: door('put') },
   invoke: async (deps, { agentId, policy }, context) =>
-    writeSendPolicy(forAgent(deps, agentId).db, agentId, policy, context.userId ?? 'owner'),
+    writeSendPolicy(
+      forAgent(deps, agentId, context).db,
+      agentId,
+      policy,
+      context.userId ?? 'owner'
+    ),
 });

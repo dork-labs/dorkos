@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(agents): each agent says who may send to it directly (DOR-5314)'
+  - "feat(agents): the send policy's migration, and a program key never reads or sets it (DOR-5314)"
 ---
 
 ### Added
