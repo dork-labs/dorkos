@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent } from 'react';
 import {
   AppWindow,
   ExternalLink,
+  File,
   FileText,
   Globe,
   KeyRound,
@@ -26,7 +27,6 @@ const ACCESS_ICONS: Readonly<Record<Access, typeof Lock>> = {
   link: Globe,
 };
 
-/** Hover and focus reveal the row's quick actions; reduced motion shows them at once. */
 /** Taking a page down fades and folds its row; the rest close the gap with a spring. */
 const ROW_MOTION = {
   layout: true,
@@ -37,8 +37,16 @@ const ROW_MOTION = {
   },
 } as const;
 
+/** Hover and focus reveal the row's quick actions; reduced motion shows them at once. */
 const REVEAL =
   'opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none';
+
+/** The tile for each kind of page. One the app has no record of gets a plain page, neither doc nor site. */
+const KIND_ICONS: Readonly<Record<'doc' | 'site' | 'unknown', typeof File>> = {
+  doc: FileText,
+  site: AppWindow,
+  unknown: File,
+};
 
 /** Props for {@link PublishedPageRow}. */
 export interface PublishedPageRowProps {
@@ -83,7 +91,7 @@ export function PublishedPageRow({
   const full = density === 'full';
   const access = widestAccess(page);
   const AccessIcon = ACCESS_ICONS[access];
-  const KindIcon = page.kind === 'site' ? AppWindow : FileText;
+  const KindIcon = KIND_ICONS[page.kind ?? 'unknown'];
 
   function onKeyDown(event: KeyboardEvent<HTMLAnchorElement>) {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
