@@ -26,6 +26,11 @@ import { setPermissionWrites } from '../../services/core/permissions/doors/permi
 /**
  * Every permission door, over one service.
  *
+ * The login lookup reaches the hand routes only. The mount's `decision-authority` bar reads the
+ * live login setting (`resolveDecisionAuthority`'s own config read), so a test that wants login on
+ * at the mount turns it on for real (`frontDoorStepUpHarness`, `permissions-step-up.test.ts`); in
+ * a test that mocks the config, the mount runs with login off whatever `isLoginEnabled` says.
+ *
  * @param deps - The service, and the hand routes' login lookup in tests.
  * @returns The groups to mount, in the app's order.
  */

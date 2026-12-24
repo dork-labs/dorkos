@@ -466,7 +466,7 @@
     "POST /api/permissions/history/:eventId/reversal": {
       "reach": "refused",
       "bar": "decision-authority",
-      "reason": "From the network the handler refuses every Undo; the mount answers not_from_network."
+      "reason": "From the network the mount refuses every Undo, before the person bar: not_from_network."
     },
     "PUT /api/permissions/preset": {
       "reach": "handler-rules",

@@ -15,6 +15,7 @@ import { APPROVAL_TOKEN_HEADER } from '../../services/core/capabilities/index.js
 import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
 import { createPermissionsRoutes } from '../permissions.js';
 import { permissionDoors } from './permission-write-mount.js';
+import { setPermissionWrites } from '../../services/core/permissions/doors/permission-write-capabilities.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import {
@@ -275,6 +276,7 @@ describe('permission routes', () => {
       expect(refused.status).toBe(412);
       expect(refused.body).toMatchObject({
         code: 'precondition_failed',
+        detail: 'This has changed since. Set it back anyway?',
         conflicts: [{ current: 'blocked', reason: 'changed-since' }],
       });
       const forced = await request(app)
@@ -282,6 +284,17 @@ describe('permission routes', () => {
         .send({ force: true });
       expect(forced.status).toBe(200);
       expect(world.config.defaults.areas).toEqual({});
+    });
+
+    it('answers 503 while boot has not handed the writes their service', async () => {
+      const { app, world } = build();
+      setPermissionWrites(undefined);
+      const res = await request(app)
+        .put('/api/permissions/preset')
+        .send({ preset: 'careful', surface: 'settings' });
+      expect(res.status).toBe(503);
+      expect(res.body.code).toBe('temporarily_unavailable');
+      expect(world.events).toEqual([]);
     });
 
     it('404s an unknown event', async () => {
