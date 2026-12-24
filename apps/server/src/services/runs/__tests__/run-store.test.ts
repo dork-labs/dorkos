@@ -302,6 +302,8 @@ describe('only the run store touches turn_runs (§4.2)', () => {
           const text = readFileSync(full, 'utf8');
           // The store's own plain reads, split out of it for the size rule: nothing else calls them.
           if (rel === 'services/runs/run-queries.ts') continue;
+          // The rules version's one write, split out of it for the same rule (W10).
+          if (rel === 'services/runs/rules-version/run-rules-version.ts') continue;
           if (/\bturnRuns\b|['"`]turn_runs['"`]|run-queries\.js/.test(text)) offenders.push(rel);
         }
       }

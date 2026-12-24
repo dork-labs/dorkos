@@ -9,6 +9,7 @@
 import type { MessageDeliveryOutcome } from '@dorkos/shared/schemas';
 import type { SessionEvent } from '@dorkos/shared/session-stream';
 import { getMessageQueueStore, toQueuedMessage } from './message-queue-store.js';
+import { remoteQueueFor } from './remote-queue/remote-queue-seat.js';
 import { peekProjector } from './session-state-projector.js';
 import { projectorFor, queueKeyOf } from './resolution/session-key-registry.js';
 
@@ -60,7 +61,10 @@ export function emitQueueUpdate(sessionId: string, outcome?: MessageDeliveryOutc
   const event: RawQueueUpdate = {
     type: 'queue_update',
     // Restored drafts ride it too, flagged, so every window shows them (§4.6).
-    queue: store.listShown(sessionKey).map(toQueuedMessage),
+    // A chat bound to another computer: its queue is the home's remote one (W15).
+    queue:
+      remoteQueueFor(sessionId)?.list(sessionId) ??
+      store.listShown(sessionKey).map(toQueuedMessage),
     ...(outcome !== undefined ? { outcome } : {}),
   };
   projector.ingest(event);

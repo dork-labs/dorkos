@@ -40,6 +40,7 @@ import {
   type RelayError,
 } from '../session-relay.js';
 import { AGENT_COMPUTER_MAX_INFLIGHT_CALLS, AGENT_COMPUTER_MAX_TURNS } from './limits.js';
+import { SignedRulesCopySchema } from './rules-signed.js';
 
 /** How often a computer reports, while connected. */
 export const COMPUTER_STATUS_INTERVAL_MS = 30_000;
@@ -167,17 +168,42 @@ export const ComputerStatusCallSchema = z.strictObject({
 export type ComputerStatusCall = z.infer<typeof ComputerStatusCallSchema>;
 
 /**
+ * The most renewals one answer carries. Each copy is at most 12 KiB and at
+ * most doubles when escaped into JSON, so 24 fit one body with room to spare;
+ * a run left out is renewed at the next status, well inside a copy's life.
+ */
+export const COMPUTER_STATUS_MAX_RENEWALS = 24;
+
+/**
  * The home's answer. Under `computer.status.runs` it carries `earlierCalls`:
  * how many of this computer's calls the home is still working on that this
  * connection did not send, so a computer that redialled leaves room for them.
+ * Under `rules.copy` it carries `renewals`: new signed copies, each at a higher
+ * version with a fresh life ({@link statusAnswerFieldOutsideAgreed}).
  */
 export const ComputerStatusAnswerSchema = z.strictObject({
   ok: z.literal(true),
   earlierCalls: z.number().int().min(0).max(AGENT_COMPUTER_MAX_INFLIGHT_CALLS).optional(),
+  renewals: z.array(SignedRulesCopySchema).max(COMPUTER_STATUS_MAX_RENEWALS).optional(),
 });
 
 /** See {@link ComputerStatusAnswerSchema}. */
 export type ComputerStatusAnswer = z.infer<typeof ComputerStatusAnswerSchema>;
+
+/**
+ * The feature an answer carries a field of without both sides agreeing it, or
+ * `null`. `renewals` rides only under `rules.copy`; a computer refuses an
+ * answer this names, like any frame outside the agreed set.
+ *
+ * @param answer - The parsed answer.
+ * @param agreed - The features both sides named.
+ */
+export function statusAnswerFieldOutsideAgreed(
+  answer: ComputerStatusAnswer,
+  agreed: readonly string[]
+): 'rules.copy' | null {
+  return answer.renewals !== undefined && !agreed.includes('rules.copy') ? 'rules.copy' : null;
+}
 
 /**
  * The home's refusal of a status it will not take: from a second copy of a

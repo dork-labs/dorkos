@@ -48,7 +48,6 @@ import {
   generateKeyPairSync,
   hkdfSync,
   randomBytes,
-  sign,
   verify,
   type KeyObject,
 } from 'node:crypto';
@@ -70,6 +69,7 @@ import {
   type RelaySealedFrame,
   type RelayVersionRange,
 } from '@dorkos/shared/session-relay';
+import { signAsComputer } from './link/computer-signing.js';
 
 /** DER prefixes that wrap a raw 32-byte key as SPKI, so `node:crypto` takes it. */
 const X25519_SPKI_PREFIX = Buffer.from('302a300506032b656e032100', 'hex');
@@ -169,8 +169,7 @@ export function finishComputerHandshake(
   if (!isAgreedRelayVersion(versions, answer.version)) return { ok: false, reason: 'bad-version' };
   const channel = deriveChannel(ephemeral, answer.ephemeralKey, transcript, 'computer-to-web');
   if (!channel) return { ok: false, reason: 'unverified' };
-  const finishSignature = sign(
-    null,
+  const finishSignature = signAsComputer(
     relayFinishTranscript(input, answer.version, answer.ephemeralKey),
     pins.computerKey
   );
@@ -186,9 +185,9 @@ export function finishComputerHandshake(
 /** What the hub needs to answer a `hello`. */
 export interface HubIdentity {
   /**
-   * Sign bytes with the hub's long-lived Ed25519 key (lane A's
-   * `signWithHubKey`). The key signs relay transcripts and nothing else, so a
-   * signature can never stand in for anything outside this handshake.
+   * Sign bytes with the hub's long-lived Ed25519 key
+   * (`signRelayTranscriptWithHubKey`). It signs relay transcripts only, never a
+   * rules copy, so a signature cannot stand in for anything outside the relay.
    */
   sign: (data: Uint8Array) => Buffer;
   /** The hub's origin as computers pin it (`https://…`, no path). */

@@ -17,7 +17,7 @@
  * @module services/runs/turn-levels/after-end-stops
  */
 import { eq, runBackgroundWork, type Db } from '@dorkos/db';
-import { SESSIONS } from '../../../config/constants.js';
+import { backgroundDeadlinePassed } from '../../../config/background-deadline.js';
 import type { RunStopRequest, RunStore } from '../run-store.js';
 import { workRunOfChat } from '../run-background-work.js';
 
@@ -43,8 +43,7 @@ function writeAfterEndStop(
     const ended = store.get(markerRunId);
     if (!ended || ended.endedAt === null) return;
     const at = store.stamp();
-    if (Date.parse(at) - Date.parse(ended.endedAt) > SESSIONS.BACKGROUND_WORK_PARK_CEILING_MS)
-      return;
+    if (backgroundDeadlinePassed(Date.parse(ended.endedAt), Date.parse(at))) return;
     const work = db
       .select({ runId: runBackgroundWork.runId })
       .from(runBackgroundWork)

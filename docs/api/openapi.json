@@ -12293,6 +12293,11 @@
           "held_after_restart",
           "source_deferred",
           "account_out",
+          "computer_not_ready",
+          "computer_away",
+          "computer_busy",
+          "moving",
+          "bound_elsewhere",
           null
         ]
       },
@@ -12309,6 +12314,7 @@
           "refused",
           "shutdown",
           "process_died",
+          "lost_contact",
           null
         ]
       },

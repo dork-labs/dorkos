@@ -17738,9 +17738,9 @@ export interface components {
         /** @enum {string} */
         RunStatus: "queued" | "starting" | "started" | "running" | "ended" | "settled" | "cancelled" | "superseded";
         /** @enum {string|null} */
-        RunWaitReason: "chat_busy" | "agent_busy" | "machine_full" | "paused" | "held_after_restart" | "source_deferred" | "account_out" | null;
+        RunWaitReason: "chat_busy" | "agent_busy" | "machine_full" | "paused" | "held_after_restart" | "source_deferred" | "account_out" | "computer_not_ready" | "computer_away" | "computer_busy" | "moving" | "bound_elsewhere" | null;
         /** @enum {string|null} */
-        RunEnding: "completed" | "failed" | "stopped" | "limited" | "refused" | "shutdown" | "process_died" | null;
+        RunEnding: "completed" | "failed" | "stopped" | "limited" | "refused" | "shutdown" | "process_died" | "lost_contact" | null;
         /** @enum {string|null} */
         RunNotice: "restart_stopped" | "restart_continued" | "restart_waited_on_you" | "restart_chain_cap" | "extension_stop_pending" | null;
         ChatWakes: {

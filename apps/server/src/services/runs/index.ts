@@ -41,16 +41,15 @@ import { createTurnUsageStore } from './turn-usage/turn-usage-store.js';
 import { freezingAtEnd } from './turn-levels/run-turn-levels.js';
 import { backgroundWorkOf, type BackgroundWorkOfRuns } from './turn-levels/after-end-stops.js';
 import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest, type TurnRun } from './run-store.js';
-import { isUndecided, type RunBootOptions } from './run-types.js';
+import { isUndecided } from './run-types.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from './run-stops.js';
 import { pauseRunsOf, type PauseOrder } from './pause/pause-runs.js';
 import { EffectStore } from './effects/effect-store.js';
 import { TurnNotices } from './effects/turn-notices.js';
-import { effectHandlers, type EffectHandlerDeps } from './effects/handlers/index.js';
+import { effectHandlers } from './effects/handlers/index.js';
 import { EffectWorker } from './effects/worker.js';
 import { StartTurns } from './effects/start-turns.js';
-import { startTurnHandler, type StartTurnDeps } from './effects/handlers/start-turn.js';
-import type { RunSlots } from './effects/handlers/start-turn.js';
+import { startTurnHandler, type RunSlots } from './effects/handlers/start-turn.js';
 import { wakeChatHandler } from './effects/handlers/wake-chat.js';
 import { saveWake, WAKE_SOURCE, wakeWords } from './effects/wakes.js';
 import type { WakeStore } from './wakes/wake-store.js';
@@ -59,9 +58,9 @@ import { chatWakesOf, wakeAppsByNonce, wakeViewDeps, type WakeView } from './wak
 import { WAKE_FIRE_SOURCE } from './wakes/wake-fire.js';
 import { wakeFireWords, watchWakeRuns } from './wakes/wake-delivery.js';
 import { admit } from './admission.js';
-import { SpaceTurnPort, type SpaceTurnPortDeps } from './turn-port.js';
+import { SpaceTurnPort } from './turn-port.js';
 import { chatRunsOf, RunAnnouncer } from './run-view.js';
-import { RunRecovery, type BootFacts, type RecoveryReads } from './recovery/run-recovery.js';
+import { RunRecovery, type BootFacts } from './recovery/run-recovery.js';
 import { RESTART_SOURCE, restartWordSource } from './recovery/continue-after-restart.js';
 import { restartHandlers } from './recovery/restart-handlers.js';
 import { RoomOutcomes } from './effects/handlers/room-outcome.js';
@@ -72,6 +71,9 @@ import { handOverPreparedOnce, type PreparedHandoverPort } from './prepared/hand
 import { RoomLine } from './room-line.js';
 import { releaseRoomSlotOnMove, roomTriggerVerdict, type RoomSlotSeat } from './room-admission.js';
 import { RUN_ENDS } from './run-turn-stream.js';
+import type { RunRecordOptions } from './record-setup/run-record-options.js';
+
+export type { RunRecordOptions } from './record-setup/run-record-options.js';
 import { StartPayloadSchema, type StartPayload } from './effects/start-payload.js';
 import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 
@@ -161,36 +163,6 @@ let installed:
       stopResumes?: () => void;
     })
   | undefined;
-
-/** What {@link createRunRecord} and {@link installRunRecord} need. */
-export interface RunRecordOptions extends RunBootOptions {
-  /** Whether this process holds a run's owner; defaults to the turn code's own (`isRunHeld`). */
-  ownerHolds?: (runId: string) => boolean;
-  /** What the outbox's handlers need from the rest of the server. */
-  handlers?: EffectHandlerDeps;
-  /** The computer face the `start_turn` handler calls; defaults to the one startup wired. */
-  computer?: () => ComputerTurnPort | undefined;
-  /** Mesh's answer for an agent's home, read at call time; absent until Mesh runs. */
-  agentHome?: () => ((agentId: string) => string | undefined) | undefined;
-  /**
-   * Admission's sources (startup passes the pause service's answer) and, in
-   * tests, admission itself (§3.5).
-   */
-  admission?: Partial<Pick<StartTurnDeps, 'admission' | 'admit'>>;
-  /** A lifted pause, heard so the runs it held go at once (`AgentPauseService.onResumed`). */
-  onResumed?: (listener: () => void) => () => void;
-  /**
-   * The rooms domain's slots (T10b, §3.10), read when admission asks about a
-   * room run. Absent where no rooms domain is wired.
-   */
-  roomSlots?: () => RoomSlotSeat | undefined;
-  /** A person's move's saved seed, taken with the chat's first message (`SpaceTurnPortDeps.takeSeed`). */
-  takeSeed?: SpaceTurnPortDeps['takeSeed'];
-  /** A cancelled first message's seed, put back (`SpaceTurnPortDeps.returnSeed`). */
-  returnSeed?: SpaceTurnPortDeps['returnSeed'];
-  /** What recovery reads of runtimes, chats and rooms (§7.2, §7.3); startup passes the answers. */
-  recovery?: RecoveryReads;
-}
 
 /**
  * Build the run record and its outbox over the machine store, with nothing
@@ -299,7 +271,8 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     },
   };
   const admitRun = admission?.admit ?? admit;
-  const dispatch = { runs: store, computer: computer ?? getComputerTurnPort };
+  // Every hand-over path picks the same computer: the chat's binding, then its agent's placement (W15).
+  const dispatch = { runs: store, computer: computer ?? getComputerTurnPort, remote: opts.remote };
   const port: SpaceTurnPort = new SpaceTurnPort({
     ...dispatch,
     now,
