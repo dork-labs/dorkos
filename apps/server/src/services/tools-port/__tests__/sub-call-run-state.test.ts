@@ -45,6 +45,7 @@ const source = (): ToolSource => ({
     { name: OUTER, description: 'Outer.', inputSchema: {}, annotations: {}, structured: false },
   ],
   has: (name) => name === OUTER,
+  capabilityIdOf: (name) => (name === OUTER ? 'ui.read_canvas_document' : undefined),
   invoke: async (name, _input, _caller, _signal, frozen, door) => {
     invoked.push({ name, frozen, door });
     if (name === OUTER && door) {

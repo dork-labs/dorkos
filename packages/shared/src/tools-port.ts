@@ -206,6 +206,35 @@ export const TOOLS_PORT_INNER_TOOLS: readonly string[] = Object.freeze([
 ]);
 
 /**
+ * Which inner tools each outer tool may reach through the sub-call door
+ * (§5.11), by capability id: a pin, so a tool reaches only its own inner tools
+ * and never another tool's. Every door (the port's, the direct path's, and the
+ * kit home's hand-off) reads this one map; a pair it does not name is
+ * `tool_not_found`, the same answer a missing tool gets.
+ */
+export const TOOLS_PORT_INNER_TOOLS_OF: Readonly<Record<string, readonly string[]>> = Object.freeze(
+  {
+    'ui.control': Object.freeze(['rooms.read_canvas_folders', 'rooms.apply_canvas_command']),
+    'ui.state': Object.freeze(['rooms.read_room_canvas_state', 'canvas.read_session_state']),
+    'ui.read_canvas_document': Object.freeze(['canvas.read_session_document']),
+  }
+);
+
+/**
+ * Whether an outer tool may reach an inner one through the sub-call door.
+ *
+ * @param outer - The outer tool's capability id.
+ * @param inner - The inner tool's capability id.
+ */
+export function toolsPortMayReach(outer: string, inner: string): boolean {
+  return (
+    Object.hasOwn(TOOLS_PORT_INNER_TOOLS_OF, outer) &&
+    TOOLS_PORT_INNER_TOOLS_OF[outer]!.includes(inner) &&
+    TOOLS_PORT_INNER_TOOLS.includes(inner)
+  );
+}
+
+/**
  * The optional fields each tools feature adds, beyond the wire's base shapes.
  * In process every feature is on; a sender on the wire drops a feature's
  * fields for a peer that did not name it.
