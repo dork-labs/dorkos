@@ -85,7 +85,7 @@ export interface TrustedFoldersNoticeDeps {
 }
 
 /** The folders Codex trusts, and the settings files that name them. */
-export interface TrustedFoldersFound {
+interface TrustedFoldersFound {
   /** Each trusted folder, once, in the order found. */
   folders: string[];
   /** Each `config.toml` that names one. */
