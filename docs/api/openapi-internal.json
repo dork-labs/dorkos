@@ -425,88 +425,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/runtimes/claude-code/project-accounts/without-credits": {
-      "post": {
-        "tags": [
-          "Runtimes"
-        ],
-        "summary": "Keep DorkOS credits out of a session’s project",
-        "description": "Gives the project the session’s folder is in an allow list without DorkOS credits: its current list, or every account it may use today. Answers with the project’s new eligibility and what a new chat there would run on now. Only a person may call it: a request from another site, a caller that names itself an agent (`X-DorkOS-Agent`), and, with Require login on, a caller without a signed-in session are refused with `403`. With Require login off, a local caller that sends no agent header is trusted, and an approved extension's own browser code shares the app's page, so it passes in either posture. Each change is recorded in Activity.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ProjectWithoutCreditsRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The project and every account, after the change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AccountEligibilityResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The body is not valid",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not a person, or the folder is outside the directory boundary",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The session is not known",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The session’s folder is not in a project (a git repository)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The change could not be saved",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "runtimes.createClaudeCodeProjectAccountsWithoutCredits",
-        "x-stability": "internal"
-      }
-    },
     "/api/onboarding/first-run": {
       "post": {
         "tags": [
@@ -33459,6 +33377,138 @@
         "x-stability": "internal"
       }
     },
+    "/api/runtimes/claude-code/project-accounts/without-credits": {
+      "post": {
+        "operationId": "runtimes.keep_credits_out_of_project",
+        "tags": [
+          "Runtimes"
+        ],
+        "summary": "Keep DorkOS credits out of a chat’s project",
+        "description": "Lets the project a chat works in use only the Claude accounts it may use today, never DorkOS credits. Answers every account as the project sees it, and what a new chat there would run on. Only a person.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectWithoutCreditsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Keep DorkOS credits out of a chat’s project result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountEligibilityResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`session_not_found`: DorkOS knows no folder for that chat.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: the chat’s folder is in no project.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the change could not be saved.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
     "/api/debug/auto-mode-stops": {
       "get": {
         "operationId": "debug.auto_mode_stops",
@@ -45304,18 +45354,6 @@
           "project"
         ]
       },
-      "ProjectWithoutCreditsRequest": {
-        "type": "object",
-        "properties": {
-          "sessionId": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "required": [
-          "sessionId"
-        ]
-      },
       "BrowserViewerMetadata": {
         "type": "object",
         "properties": {
@@ -51593,6 +51631,18 @@
         },
         "required": [
           "agentsMayPick"
+        ]
+      },
+      "ProjectWithoutCreditsRequest": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "sessionId"
         ]
       },
       "GitStatusResponse": {

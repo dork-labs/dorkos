@@ -94,6 +94,7 @@ import {
   getSendPolicyCapability,
   setSendPolicyCapability,
 } from '../../../../mesh/send-policy/send-policy-capabilities.js';
+import { keepCreditsOutOfProjectCapability } from '../../../runtime-doors/account-rules/project-credits-capability.js';
 
 import { accountRuleCapabilities } from '../../../runtime-doors/account-rules/account-rule-capabilities.js';
 
@@ -111,6 +112,8 @@ const BARRED_DOMAINS = [
   taskViewDomain,
   // Who may message an agent directly (DOR-5314): the handler refuses a key.
   { name: 'agent', capabilities: [getSendPolicyCapability, setSendPolicyCapability] },
+  // Keeping credits out of a chat's project (DOR-4978): the person bar refuses a key.
+  { name: 'runtimes', capabilities: [keepCreditsOutOfProjectCapability] },
   // A person's switches at this computer (DOR-4978), over an empty line.
   {
     name: 'system',

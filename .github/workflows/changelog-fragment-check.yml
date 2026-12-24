@@ -178,6 +178,24 @@ jobs:
         with:
           node-version: '24'
 
+      # RELEASE FORMAT. The step above reads `covers:` for coverage; the daily
+      # release reads the whole fragment with its own parser
+      # (scripts/release/fragments.ts) and stops at the first file it can't
+      # place. On 2026-12-24 a `# comment` inside a `covers:` list passed the
+      # step above and stopped the release. This runs the release's own parser,
+      # never a second copy of its rule, on the fragments this PR added or
+      # changed (same blast radius as `--changed-only`), with no
+      # `skip-changelog` bypass. On `merge_group` the base is the queue's base,
+      # so it re-checks the real commit. No `if:`: with no fragment touched it
+      # passes. Node 24 strips the types; no install is needed.
+      - name: Check the fragments this PR touched as the release commit reads them
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+        run: |
+          set -euo pipefail
+          mapfile -t touched < <(git diff --name-only --diff-filter=AMR "$BASE_SHA..HEAD" -- changelog/unreleased/)
+          node scripts/release/check-fragments.ts "${touched[@]}"
+
       # RELEASE BRANCHES (DOR-4639). A pull request into `release/v<X.Y.Z>` may
       # carry only cherry-picks of main commits and the release commit, which
       # is `chore(` and owes no fragment. Every cherry-picked commit already

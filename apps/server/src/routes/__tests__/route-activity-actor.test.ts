@@ -116,6 +116,16 @@ const EXEMPT_SITES: Record<string, Array<{ contains: string; reason: string }>> 
     { contains: 'may work in any project again', reason: ACCOUNT_RULE_WRITES },
     { contains: 'Agents may now pick', reason: ACCOUNT_RULE_WRITES },
   ],
+  'runtimes-account-eligibility.ts': [
+    {
+      contains: 'no longer uses DorkOS credits',
+      reason:
+        'Keeping credits out of a project runs from `runtimes.keep_credits_out_of_project`, ' +
+        "behind the mount's person bar (DOR-4978), which refused every agent and program before " +
+        'it ran. So it records `personActivityActor()`, the reader every person-only capability ' +
+        'uses: the same answer `readActivityActor` gave a caller with no agent header.',
+    },
+  ],
   'mesh.ts': [
     {
       contains: "'agent.status_changed'",

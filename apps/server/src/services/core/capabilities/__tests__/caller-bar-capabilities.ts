@@ -145,4 +145,5 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'runtimes.set_account_only_projects': 'person',
   'runtimes.set_account_no_auto_move': 'person',
   'runtimes.set_account_agents_may_pick': 'person',
+  'runtimes.keep_credits_out_of_project': 'person',
 };

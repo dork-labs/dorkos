@@ -123,9 +123,11 @@ export function createAccountMethods(baseUrl: string) {
     },
 
     async keepCreditsOutOfProject(sessionId: string): Promise<AccountEligibilityResponse> {
-      return await api.call('runtimes.createClaudeCodeProjectAccountsWithoutCredits', {
+      const answer = await api.call('runtimes.keep_credits_out_of_project', {
         body: { sessionId },
       });
+      // The document also lists the capability mount's 202 approval answer; the cast keeps today's type.
+      return answer as AccountEligibilityResponse;
     },
 
     async setAccountOnlyProjects(

@@ -272,6 +272,9 @@ export interface PersonAtThisComputerCopy {
  * - `a runtime's sign-in`: a runtime's key or the address its prompts go to (`holdCredentialSave`,
  *   `routes/runtimes-http.ts`); the only subject a `credential` hold may name.
  * - `remote access`: who can reach this computer from elsewhere (`routes/remote-access.ts`).
+ * - `what a chat connection may do`: turning a chat connection back on
+ *   (`relay.turn_on_connection`, once `PUT /api/relay/adapters/:id/enabled`), and the
+ *   connection routes that stay by hand.
  * - `what agents may do`: a raise of the preset or the defaults, or an Undo
  *   (`permissions.set_preset`, `permissions.set_defaults`, `permissions.undo_change`, DOR-4978),
  *   as `routes/permissions.ts` held them.
@@ -283,6 +286,7 @@ export interface PersonAtThisComputerCopy {
 export const STEP_UP_SUBJECTS = [
   "a runtime's sign-in",
   'remote access',
+  'what a chat connection may do',
   'what agents may do',
   'where each Claude account may be used',
 ] as const;
@@ -343,6 +347,8 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Send the project folders as `projects` (or null for any project).',
   'Send `noAutoMove` as true or false.',
   'Send `agentsMayPick` as true or false.',
+  // Keeping DorkOS credits out of a chat's project (`runtimes.keep_credits_out_of_project`).
+  'Send the chat as `sessionId`.',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */

@@ -613,133 +613,6 @@
           }
         }
       },
-      "AccountEligibilityResponse": {
-        "type": "object",
-        "properties": {
-          "project": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ProjectRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "allow": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "items": {
-              "type": "string"
-            }
-          },
-          "accounts": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AccountEligibilityRow"
-            }
-          },
-          "launch": {
-            "oneOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "ok": {
-                    "type": "boolean",
-                    "enum": [
-                      true
-                    ]
-                  },
-                  "accountId": {
-                    "type": "string"
-                  },
-                  "root": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "ok",
-                  "accountId",
-                  "root"
-                ]
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "ok": {
-                    "type": "boolean",
-                    "enum": [
-                      false
-                    ]
-                  },
-                  "message": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "ok",
-                  "message"
-                ]
-              }
-            ]
-          }
-        },
-        "required": [
-          "project",
-          "allow",
-          "accounts"
-        ]
-      },
-      "AccountEligibilityRow": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "label": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "color": {
-            "type": "string"
-          },
-          "implicit": {
-            "type": "boolean"
-          },
-          "onlyProjects": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/ProjectRef"
-            }
-          },
-          "allowedByAccount": {
-            "type": "boolean"
-          },
-          "allowedByProject": {
-            "type": "boolean"
-          },
-          "eligible": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "label",
-          "color",
-          "implicit",
-          "onlyProjects",
-          "allowedByAccount",
-          "allowedByProject",
-          "eligible"
-        ]
-      },
       "FileDocumentSaveReceipt": {
         "type": "object",
         "properties": {
@@ -25177,6 +25050,133 @@
         },
         "required": [
           "settings"
+        ]
+      },
+      "AccountEligibilityResponse": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "allow": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountEligibilityRow"
+            }
+          },
+          "launch": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "ok": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "accountId": {
+                    "type": "string"
+                  },
+                  "root": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ok",
+                  "accountId",
+                  "root"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "ok": {
+                    "type": "boolean",
+                    "enum": [
+                      false
+                    ]
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ok",
+                  "message"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "project",
+          "allow",
+          "accounts"
+        ]
+      },
+      "AccountEligibilityRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "color": {
+            "type": "string"
+          },
+          "implicit": {
+            "type": "boolean"
+          },
+          "onlyProjects": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ProjectRef"
+            }
+          },
+          "allowedByAccount": {
+            "type": "boolean"
+          },
+          "allowedByProject": {
+            "type": "boolean"
+          },
+          "eligible": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "color",
+          "implicit",
+          "onlyProjects",
+          "allowedByAccount",
+          "allowedByProject",
+          "eligible"
         ]
       },
       "ProjectAccountsRequest": {
@@ -118382,43 +118382,108 @@
         "x-stability": "preview"
       },
       "put": {
-        "operationId": "relay.enable_adapter",
+        "operationId": "relay.turn_on_connection",
         "tags": [
-          "Access"
+          "Relay"
         ],
-        "summary": "Confirm a lasting access or account change",
-        "description": "**Preview.** This operation may change in any release.\n\nThe owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.",
+        "summary": "Turn a chat connection back on",
+        "description": "**Preview.** This operation may change in any release.\n\nStarts a saved connection again, so its people can reach your agents. It waits until the owner confirms it’s them; no agent turns one on here. One that is on already answers at once and changes nothing. `404` when no connection has that id.",
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "description": "The connection’s id."
             },
             "required": true,
+            "description": "The connection’s id.",
             "name": "id",
             "in": "path"
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {}
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
-            "description": "The action completed",
+            "description": "Turn a chat connection back on result",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
               }
             }
           },
           "403": {
-            "description": "This caller cannot change access here",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no connection with that id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -118444,6 +118509,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the connection could not be turned on.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }

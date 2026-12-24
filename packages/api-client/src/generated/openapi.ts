@@ -5755,12 +5755,12 @@ export interface paths {
         };
         get?: never;
         /**
-         * Confirm a lasting access or account change
+         * Turn a chat connection back on
          * @description **Preview.** This operation may change in any release.
          *
-         *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
+         *     Starts a saved connection again, so its people can reach your agents. It waits until the owner confirms it’s them; no agent turns one on here. One that is on already answers at once and changes nothing. `404` when no connection has that id.
          */
-        put: operations["relay.enable_adapter"];
+        put: operations["relay.turn_on_connection"];
         post?: never;
         /**
          * Turn a chat connection off
@@ -9524,26 +9524,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/runtimes/claude-code/project-accounts/without-credits": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Keep DorkOS credits out of a session’s project
-         * @description Gives the project the session’s folder is in an allow list without DorkOS credits: its current list, or every account it may use today. Answers with the project’s new eligibility and what a new chat there would run on now. Only a person may call it: a request from another site, a caller that names itself an agent (`X-DorkOS-Agent`), and, with Require login on, a caller without a signed-in session are refused with `403`. With Require login off, a local caller that sends no agent header is trusted, and an approved extension's own browser code shares the app's page, so it passes in either posture. Each change is recorded in Activity.
-         */
-        post: operations["runtimes.createClaudeCodeProjectAccountsWithoutCredits"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/onboarding/first-run": {
         parameters: {
             query?: never;
@@ -13257,6 +13237,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runtimes/claude-code/project-accounts/without-credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep DorkOS credits out of a chat’s project
+         * @description Lets the project a chat works in use only the Claude accounts it may use today, never DorkOS credits. Answers every account as the project sees it, and what a new chat there would run on. Only a person.
+         */
+        post: operations["runtimes.keep_credits_out_of_project"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/debug/auto-mode-stops": {
         parameters: {
             query?: never;
@@ -14835,31 +14835,6 @@ export interface components {
         };
         WaitForResetRequest: {
             autoResume?: boolean;
-        };
-        AccountEligibilityResponse: {
-            project: components["schemas"]["ProjectRef"] | null;
-            allow: string[] | null;
-            accounts: components["schemas"]["AccountEligibilityRow"][];
-            launch?: {
-                /** @enum {boolean} */
-                ok: true;
-                accountId: string;
-                root: string;
-            } | {
-                /** @enum {boolean} */
-                ok: false;
-                message: string;
-            };
-        };
-        AccountEligibilityRow: {
-            id: string;
-            label: string | null;
-            color: string;
-            implicit: boolean;
-            onlyProjects: components["schemas"]["ProjectRef"][] | null;
-            allowedByAccount: boolean;
-            allowedByProject: boolean;
-            eligible: boolean;
         };
         FileDocumentSaveReceipt: {
             documentId: string;
@@ -21021,6 +20996,31 @@ export interface components {
                 fastMode?: boolean;
             } | null;
         };
+        AccountEligibilityResponse: {
+            project: components["schemas"]["ProjectRef"] | null;
+            allow: string[] | null;
+            accounts: components["schemas"]["AccountEligibilityRow"][];
+            launch?: {
+                /** @enum {boolean} */
+                ok: true;
+                accountId: string;
+                root: string;
+            } | {
+                /** @enum {boolean} */
+                ok: false;
+                message: string;
+            };
+        };
+        AccountEligibilityRow: {
+            id: string;
+            label: string | null;
+            color: string;
+            implicit: boolean;
+            onlyProjects: components["schemas"]["ProjectRef"][] | null;
+            allowedByAccount: boolean;
+            allowedByProject: boolean;
+            eligible: boolean;
+        };
         ProjectAccountsRequest: {
             project: string;
             allow: string[] | null;
@@ -22112,9 +22112,6 @@ export interface components {
         };
         ProjectResolveResponse: {
             project: components["schemas"]["ProjectRef"] | null;
-        };
-        ProjectWithoutCreditsRequest: {
-            sessionId: string;
         };
         BrowserViewerMetadata: {
             revision: number;
@@ -23541,6 +23538,9 @@ export interface components {
         };
         AgentsMayPick: {
             agentsMayPick: boolean;
+        };
+        ProjectWithoutCreditsRequest: {
+            sessionId: string;
         };
         GitStatusResponse: {
             /** @description Current branch name or HEAD SHA if detached */
@@ -64279,32 +64279,86 @@ export interface operations {
             };
         };
     };
-    "relay.enable_adapter": {
+    "relay.turn_on_connection": {
         parameters: {
             query?: never;
             header?: never;
             path: {
+                /** @description The connection’s id. */
                 id: string;
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": Record<string, never>;
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description The action completed */
+            /** @description Turn a chat connection back on result */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
                 };
             };
-            /** @description This caller cannot change access here */
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no connection with that id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -64321,6 +64375,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: the connection could not be turned on. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -88320,75 +88401,6 @@ export interface operations {
             };
         };
     };
-    "runtimes.createClaudeCodeProjectAccountsWithoutCredits": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ProjectWithoutCreditsRequest"];
-            };
-        };
-        responses: {
-            /** @description The project and every account, after the change */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AccountEligibilityResponse"];
-                };
-            };
-            /** @description The body is not valid */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not a person, or the folder is outside the directory boundary */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The session is not known */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The session’s folder is not in a project (a git repository) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The change could not be saved */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "onboarding.createFirstRun": {
         parameters: {
             query?: never;
@@ -107944,6 +107956,120 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: the change could not be saved. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.keep_credits_out_of_project": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ProjectWithoutCreditsRequest"];
+            };
+        };
+        responses: {
+            /** @description Keep DorkOS credits out of a chat’s project result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountEligibilityResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `session_not_found`: DorkOS knows no folder for that chat. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the chat’s folder is in no project. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description `internal_error`: the change could not be saved. */

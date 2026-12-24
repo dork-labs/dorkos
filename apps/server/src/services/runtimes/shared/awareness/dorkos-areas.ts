@@ -222,6 +222,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'relay.get_delivery_metrics',
       'relay.reload_connections',
       'relay.turn_off_connection',
+      // Turning one back on (DOR-4978) is held behind "Confirm it's you"; agents use relay_enable_adapter.
+      'relay.turn_on_connection',
       'relay_list_adapters',
       'relay_enable_adapter',
       'relay_disable_adapter',
@@ -377,6 +379,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'runtimes.account_usage',
       'runtimes.found_accounts',
       'runtimes.account_eligibility',
+      // Keeping credits out of a chat's project (DOR-4978): person-only, and it only narrows.
+      'runtimes.keep_credits_out_of_project',
       'runtimes.key_status',
       'runtimes.opencode_key_setup',
       'runtimes.doe_model_setup',
