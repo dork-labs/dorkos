@@ -28,7 +28,8 @@
  *
  * A different address, command, argument, folder or variable is a different endpoint. Only the hex
  * leaves the fingerprint: an environment variable's value is never kept, logged or shown. The words
- * name each variable, never its value, and an address's query parameters by name only.
+ * name each variable, never its value, and an address's query parameters by name only; an
+ * argument named like a key, token, secret or password shows without its value.
  *
  * ## What a launch records
  *
@@ -128,6 +129,54 @@ function shownUrl(url: string): string {
     .filter((pair) => pair !== '')
     .map((pair) => (pair.includes('=') ? `${pair.slice(0, pair.indexOf('='))}=${HIDDEN}` : pair));
   return `${parsed.href}${names.length > 0 ? `?${names.join('&')}` : ''}${fragment ? `#${HIDDEN}` : ''}`;
+}
+
+/** A flag or `NAME=` whose value the card hides: one named like a key, token, secret or password. */
+const SECRET_NAME = /key|token|secret|password/i;
+
+/** Flags whose value is a request header, shown by the header's name only. */
+const HEADER_FLAGS: ReadonlySet<string> = new Set(['-H', '--header']);
+
+/** A header as the card shows it: `Authorization: …`. */
+function shownHeader(value: string): string {
+  const colon = value.indexOf(':');
+  return colon < 0 ? HIDDEN : `${value.slice(0, colon + 1)} ${HIDDEN}`;
+}
+
+/**
+ * Arguments as the card shows them: the value of a flag or `NAME=` named like a key, token, secret
+ * or password (`--token=…`, `--api-key …`, `API_KEY=…`), a header flag's value past its name, and
+ * an address's query values, each left out. Every other argument is shown as it is. The
+ * fingerprint is over the arguments as they are.
+ */
+function shownArgs(args: readonly string[]): string[] {
+  const shown: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const word = args[i]!;
+    const eq = word.indexOf('=');
+    const flag = eq < 0 ? word : word.slice(0, eq);
+    const name = flag.replace(/^-+/, '');
+    if (eq > 0 && SECRET_NAME.test(name)) {
+      shown.push(`${flag}=${HIDDEN}`);
+      continue;
+    }
+    if (eq > 0 && HEADER_FLAGS.has(flag)) {
+      shown.push(`${flag}=${shownHeader(word.slice(eq + 1))}`);
+      continue;
+    }
+    const url = /^https?:\/\//i.test(word) ? plainUrl(word) : undefined;
+    shown.push(url ? shownUrl(url) : word);
+    const next = args[i + 1];
+    if (eq >= 0 || !word.startsWith('-') || next === undefined || next.startsWith('-')) continue;
+    if (SECRET_NAME.test(name)) {
+      shown.push(HIDDEN);
+      i++;
+    } else if (HEADER_FLAGS.has(word)) {
+      shown.push(shownHeader(next));
+      i++;
+    }
+  }
+  return shown;
 }
 
 /** Whether a path is a file this process may run. */
@@ -263,7 +312,7 @@ export function mcpEndpointOf(
       words: {
         transport: 'stdio',
         command,
-        args,
+        args: shownArgs(args),
         cwd: folder,
         envNames: env.map(([name]) => name),
       },

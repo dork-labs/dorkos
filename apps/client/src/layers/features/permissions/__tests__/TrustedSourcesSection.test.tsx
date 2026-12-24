@@ -58,7 +58,8 @@ const STDIO_CANDIDATE: McpTrustCandidate = {
   endpoint: {
     transport: 'stdio',
     command: '/usr/local/bin/npx',
-    args: ['-y', 'notes-mcp'],
+    // As the server words it: a secret-named flag's value is left out.
+    args: ['-y', 'notes-mcp', '--api-key', '…', '--mode', 'team'],
     cwd: '/agents/wren',
     envNames: ['NOTES_MODE', 'NOTES_TOKEN'],
   },
@@ -189,7 +190,7 @@ describe('trusting an MCP server', () => {
 
     const card = screen.getByTestId('mcp-trust-candidate-card');
     expect(card).toHaveTextContent('/usr/local/bin/npx');
-    expect(card).toHaveTextContent('-y notes-mcp');
+    expect(card).toHaveTextContent('-y notes-mcp --api-key … --mode team');
     expect(card).toHaveTextContent('/agents/wren');
     expect(card).toHaveTextContent('NOTES_MODE, NOTES_TOKEN. Values not shown.');
     expect(card).toHaveTextContent('The agent’s .mcp.json');

@@ -168,6 +168,29 @@ describe('the endpoint fingerprint', () => {
     expect(mcpEndpointOf({ transport: 'http', url: 'file:///etc/notes' })).toBeUndefined();
   });
 
+  it('words a secret-named argument without its value, and binds to the arguments as they are', () => {
+    const args = [
+      ...['notes-server.js', '--token=made-up-token-1', '--API-KEY', 'made-up-key-2'],
+      ...['--apikey=made-up-key-3', '--access_token', 'made-up-token-4', '--foo-token'],
+      ...['made-up-token-5', 'NOTES_SECRET=made-up-secret-6', '--password', '--verbose'],
+      ...['--header', 'Authorization: Bearer made-up-bearer-7', '--mode', 'team'],
+      'https://notes.example.com/mcp?key=made-up-key-8',
+    ];
+    const one = mcpEndpointOf({ ...NOTES, args }, FOLDER)!;
+    expect(one.words).toMatchObject({
+      args: [
+        ...['notes-server.js', '--token=…', '--API-KEY', '…', '--apikey=…', '--access_token'],
+        ...['…', '--foo-token', '…', 'NOTES_SECRET=…', '--password', '--verbose', '--header'],
+        ...['Authorization: …', '--mode', 'team', 'https://notes.example.com/mcp?key=…'],
+      ],
+    });
+    expect(JSON.stringify(one.words)).not.toMatch(/made-up-/);
+    const other = mcpEndpointOf({ ...NOTES, args: [...args.slice(0, 3), 'made-up-key-9'] }, FOLDER);
+    expect(other!.fingerprint).not.toBe(
+      mcpEndpointOf({ ...NOTES, args: args.slice(0, 4) }, FOLDER)!.fingerprint
+    );
+  });
+
   it('words an address’s query by its names only, and binds to the whole address', () => {
     const at = (url: string) => mcpEndpointOf({ transport: 'http', url })!;
     const one = at('https://notes.example.com/mcp?token=s3cr3t-made-up&org=acme&debug#part');
