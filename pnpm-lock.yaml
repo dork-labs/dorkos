@@ -1691,8 +1691,8 @@ importers:
         specifier: ^4.3.2
         version: 4.3.2
       typebox:
-        specifier: 1.4.7
-        version: 1.4.7
+        specifier: 1.3.27
+        version: 1.3.27
     devDependencies:
       '@dorkos/eslint-config':
         specifier: workspace:*
@@ -2088,8 +2088,8 @@ importers:
         specifier: ^7.8.6
         version: 7.8.6
       tldts:
-        specifier: 7.6.4
-        version: 7.6.4
+        specifier: 7.0.28
+        version: 7.0.28
       zod:
         specifier: ^4.6.6
         version: 4.6.7
@@ -12063,11 +12063,11 @@ packages:
     resolution: {integrity: sha512-Bf+ILmBgretUrdJxzXM0SgXLZ3XfiaUuOj/IKQHuTXip+05Xn+uyEYdVg0kYDipTBcLrCVyUzAPz7QmArb0mmw==}
     engines: {node: '>=14.0.0'}
 
-  tldts-core@7.6.4:
-    resolution: {integrity: sha512-QywQ9lgQyZMuc3NVlqmuxHOhlwirSdvgD/vDLvX8dZYcYgy1cdri5rY/TXDHcF4J3VBSdJLcJNIJI6zGJ7jE+w==}
+  tldts-core@7.0.28:
+    resolution: {integrity: sha512-7W5Efjhsc3chVdFhqtaU0KtK32J37Zcr9RKtID54nG+tIpcY79CQK/veYPODxtD/LJ4Lue66jvrQzIX2Z2/pUQ==}
 
-  tldts@7.6.4:
-    resolution: {integrity: sha512-wp+ZdvQyov404xynNcjbXoJyeGM28W/aCwMmry/rJ+Y0SsObukJYkWwuxWGbNpIjeqMaEbNUtXPNtPPfI5cTFA==}
+  tldts@7.0.28:
+    resolution: {integrity: sha512-+Zg3vWhRUv8B1maGSTFdev9mjoo8Etn2Ayfs4cnjlD3CsGkxXX4QyW3j2WJ0wdjYcYmy7Lx2RDsZMhgCWafKIw==}
     hasBin: true
 
   tmp-promise@3.0.3:
@@ -12187,9 +12187,6 @@ packages:
 
   typebox@1.3.27:
     resolution: {integrity: sha512-zu+jc1pcy4UiNThxikUr36f0Rybk9PEeCg/NE6adeWr/SKsdNO4EzZHYRDlv2YCVAfj3Odq3dESSo/jNyoBXzA==}
-
-  typebox@1.4.7:
-    resolution: {integrity: sha512-KonYdBj3gOgG/rH96TlUs/f+eaEDqiKRW7KU4/LE/tEjEnRCcfpYLofBfHfNMBAiBosmY55e4YeCPuE+NXmJtg==}
 
   typed-array-buffer@1.0.3:
     resolution: {integrity: sha512-nAYYwfY3qnzX30IkA6AQZjVbtK6duGontcQm1WSG1MD94YLqK0515GNApXkoxKOWMusVssAHWLh9SeaoefYFGw==}
@@ -24329,11 +24326,11 @@ snapshots:
 
   tinyrainbow@3.1.0: {}
 
-  tldts-core@7.6.4: {}
+  tldts-core@7.0.28: {}
 
-  tldts@7.6.4:
+  tldts@7.0.28:
     dependencies:
-      tldts-core: 7.6.4
+      tldts-core: 7.0.28
 
   tmp-promise@3.0.3:
     dependencies:
@@ -24354,7 +24351,7 @@ snapshots:
 
   tough-cookie@6.0.1:
     dependencies:
-      tldts: 7.6.4
+      tldts: 7.0.28
 
   tr46@0.0.3: {}
 
@@ -24445,8 +24442,6 @@ snapshots:
       mime-types: 3.0.2
 
   typebox@1.3.27: {}
-
-  typebox@1.4.7: {}
 
   typed-array-buffer@1.0.3:
     dependencies:
