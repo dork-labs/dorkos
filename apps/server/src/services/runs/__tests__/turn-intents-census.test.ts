@@ -39,9 +39,6 @@ const TO_MOVE: Record<string, number> = {
   'services/core/session-relay/live-deps.ts': 2,
   // A chat message's stop, before start-up wires the port's stop in.
   'services/conversations/chat-messages/sending/recorded-stop.ts': 1,
-  // A pause's stop of a turn its agent opened alone, before start-up hands in
-  // the run record's stops (`wire-agent-pause.ts`); it imports no run record.
-  'services/mesh/pause/agent-pause.ts': 1,
   // Calls the TurnControl seam (whose body is `routes/sessions.ts`), not a runtime.
   'services/core/runtime-doors/turn-control-capabilities.ts': 1,
 };

@@ -14,12 +14,13 @@ import { initAuditTrail, resetAuditTrail } from '../../../record/audit/audit-tra
 import { setAgentHomeRegistry } from '../../../core/agent-identity/agent-home.js';
 import { decorateRuntime } from '../../../core/runtime-seam/decorate-runtime.js';
 import {
-  AgentPauseService,
+  type AgentPauseService,
   AgentPausedError,
   CannotResumeSelfError,
   initAgentPause,
   resetAgentPause,
 } from '../agent-pause.js';
+import { createPauseService } from './pause-service.fixtures.js';
 
 const SCOUT = { id: '01SCOUTAGENTULID0000000000', home: '/projects/scout' } as const;
 const ANA = { id: '01ANAAGENTULID00000000000', home: '/projects/ana' } as const;
@@ -131,7 +132,7 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
       log: new AuditLog(db),
       accounts: new AccountIds({ db, installId: 'inst-1', readOwnerAccount: () => null }),
     });
-    service = new AgentPauseService({ db });
+    service = createPauseService({ db });
     initAgentPause(service);
   });
 
@@ -203,7 +204,7 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
     );
     const codex = { ...fakeRuntime(), type: 'codex' };
     codex.endSessionsWhere.mockResolvedValue(['codex-scout']);
-    const withRuntimes = new AgentPauseService({ db, runtimes: () => [claude, codex] });
+    const withRuntimes = createPauseService({ db, runtimes: () => [claude, codex] });
     const result = await withRuntimes.pause(SCOUT.id, PERSON);
     expect(await claude.endSessionsWhere.mock.results[0]!.value).toEqual(['warm-scout']);
     expect(codex.endSessionsWhere).toHaveBeenCalledTimes(1);
@@ -212,7 +213,7 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
 
   it('ends a session that ran as the agent from another folder, after its turn ended', async () => {
     const runtime = fakeRuntime();
-    const withRuntimes = new AgentPauseService({ db, runtimes: () => [runtime] });
+    const withRuntimes = createPauseService({ db, runtimes: () => [runtime] });
     initAgentPause(withRuntimes);
     const wrapped = decorateRuntime(runtime as unknown as AgentRuntime, {
       storedPermissionModeOf: () => null,
@@ -261,7 +262,7 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
 
   it('leaves a session another agent ran in this agent’s folder alone', async () => {
     const runtime = fakeRuntime();
-    const withRuntimes = new AgentPauseService({ db, runtimes: () => [runtime] });
+    const withRuntimes = createPauseService({ db, runtimes: () => [runtime] });
     initAgentPause(withRuntimes);
     const wrapped = decorateRuntime(runtime as unknown as AgentRuntime, {
       storedPermissionModeOf: () => null,
@@ -306,7 +307,7 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
 
   it('survives a restart: a new service over the same database is still paused', async () => {
     await service.pause(SCOUT.id, ANA_ACTOR, 'loop');
-    const restarted = new AgentPauseService({ db });
+    const restarted = createPauseService({ db });
     expect(restarted.isPaused(SCOUT.id)).toMatchObject({
       agentId: SCOUT.id,
       pausedBy: ANA_ACTOR,
