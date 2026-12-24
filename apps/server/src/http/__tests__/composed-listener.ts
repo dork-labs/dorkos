@@ -21,6 +21,9 @@ import {
   type ClientErrorDeps,
 } from '../../services/telemetry/reporters/client-error-capability.js';
 import { readStateDoorDomain } from '../../services/identity/doors/read-state-capability.js';
+import { repoStatusCapability } from '../../services/rooms/repo/repo-status-capability.js';
+import { roomControlCapabilities } from '../../services/rooms/manage/room-control-capabilities.js';
+import { getRoomMergeService, getRoomService } from '../../services/rooms/index.js';
 import { readStateDoorDeps } from '../../routes/read-cursors.js';
 import { canvasDocReadDomain } from '../../services/canvas/doc-channel/doors/doc-read-capabilities.js';
 import { setCallerOwnerReader } from '../../routes/capability-caller.js';
@@ -62,6 +65,38 @@ export function withTurnControls(deps: HonoApiDeps = {}): HonoApiDeps {
   return {
     ...deps,
     capabilities: composeRegistry([turnControlDomain, chatWindowDomain], { logger: noopLogger }),
+  };
+}
+
+/**
+ * Route-group deps with a registry holding the room doors the capability mount
+ * serves (DOR-4978): `rooms.repo_status` on `GET /api/rooms/{id}/repo/status`, and
+ * a person's room controls (removing a member, the stops, promoting a hold), over
+ * the rooms and merge services the server's singletons hold when it is called,
+ * so a test may set them afresh before each case.
+ *
+ * @param deps - The rest of what the route groups read.
+ * @param readState - Also hold `read-cursors.advance`, as {@link withReadState} does.
+ * @returns The deps, with `capabilities` set.
+ */
+export function withRoomDoors(deps: HonoApiDeps = {}, readState = false): HonoApiDeps {
+  const roomDeps = {
+    get rooms() {
+      return getRoomService();
+    },
+    get merges() {
+      return getRoomMergeService();
+    },
+  };
+  return {
+    ...deps,
+    capabilities: composeRegistry(
+      [
+        { name: 'rooms', capabilities: [repoStatusCapability, ...roomControlCapabilities] },
+        ...(readState ? [readStateDoorDomain] : []),
+      ],
+      { logger: noopLogger, roomDeps: roomDeps as never, ...(readState && { readStateDoorDeps }) }
+    ),
   };
 }
 

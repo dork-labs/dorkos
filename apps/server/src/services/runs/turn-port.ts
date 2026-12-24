@@ -77,12 +77,7 @@ import {
   type AccountPreview,
   type AccountPreviewProbe,
 } from './account-preview.js';
-import {
-  withdrawExtensionStart,
-  withdrawRun,
-  writeStopReceipt,
-  writeStopRequest,
-} from './run-stops.js';
+import { stopOneRun, withdrawRun } from './run-stops.js';
 import { startPassingDoor, TurnStartRefusedError } from './intents/start-door.js';
 import { RUN_ENDS, runTurnEvents, stopRun, type RunTurnReading } from './run-turn-stream.js';
 import { remoteStartRefusal } from './refusals/start-refusal.js';
@@ -567,33 +562,20 @@ export class SpaceTurnPort {
   }
 
   /**
-   * Stop one run (§3.1 `stop`), leaving its chat's queue and other runs alone.
-   * A run that has not begun is taken back and cancelled (`stopped`). A run
-   * whose turn is running has the request written on it before its computer
-   * is asked, and the receipt after, so a crash in between still shows it was
-   * asked (§4.4). A launch under way has no turn to stop yet: the request is
-   * written on it (DOR-5566), so a run put back in line from `starting` is never
-   * built again, but the computer is not asked, and the caller asks again once
-   * the run has `started`.
+   * Stop one run (§3.1 `stop`), leaving its chat's queue and other runs alone;
+   * with `backgroundWorkId`, only that one item of it (`stopOneRun`, §17.1 item 1).
    *
    * @param runId - The run.
    * @param by - Who asked, as a `dork:` reference, when known.
-   * @returns The receipt, or `undefined` when no turn was asked to stop.
+   * @param backgroundWorkId - One item the run registered, for a task stop.
+   * @returns The receipt, or `undefined` when nothing was asked to stop.
    */
-  async stop(runId: string, by?: string): Promise<InterruptReceipt | undefined> {
-    const run = this.deps.runs.get(runId);
-    if (!run || RUN_ENDS.has(run.status)) return undefined;
-    if (withdrawExtensionStart(this.deps.runs, run, { why: 'stopped', by }) !== undefined) return;
-    if (run.status === 'queued' && this.withdraw(runId, 'stopped')) return undefined;
-    const request = writeStopRequest(this.deps.runs, run.sessionId, {
-      via: 'stop',
-      ...(by !== undefined ? { by } : {}),
-    });
-    const computer = this.deps.computer?.();
-    if (request?.runId !== runId || !computer || run.status === 'starting') return undefined;
-    const receipt = await computer.stop(runId);
-    if (receipt) writeStopReceipt(this.deps.runs, request, receipt);
-    return receipt;
+  stop(
+    runId: string,
+    by?: string,
+    backgroundWorkId?: string
+  ): Promise<InterruptReceipt | undefined> {
+    return stopOneRun(this.deps, runId, by, backgroundWorkId);
   }
 
   /**

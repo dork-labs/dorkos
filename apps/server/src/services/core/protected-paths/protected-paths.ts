@@ -118,6 +118,9 @@ export const DATA_FOLDER_SECRET_PATHS = group('data', 'read', [
   // Chat bot tokens, stored as written (`relay/adapter-config.ts`).
   ['relay/adapters.json*', 'file'],
   ['relay/.adapters.json.*.tmp', 'file'],
+  // The relay's access rules, and their `<name>.<pid>.<uuid>.tmp` beside them while being
+  // written (`packages/relay/src/access-control.ts`). Only the server reads them.
+  ['relay/access-rules.json*', 'file'],
   // MCP servers for every agent: arguments stay in plain text, and can hold a secret.
   ['mcp/global-servers.json*', 'file'],
   ['mcp/.global-servers.json.*.tmp', 'file'],
@@ -312,6 +315,15 @@ export const AGENT_FOLDER_SECRET_PATHS = group(
  *   each chat app conversation, and at what level (`relay/binding-store.ts`).
  *   The server reloads it when it changes; only the server writes it, from the
  *   binding routes and tools.
+ * - `relay/agent-sessions.json` (and its temp files beside it) maps each agent to
+ *   the session its relay messages resume (`relay/agent-session-store.ts`). Only
+ *   the server writes it.
+ * - `relay/access-rules.json` (and its temp files beside it) says which relay
+ *   subjects may message which (`packages/relay/src/access-control.ts`). The
+ *   relay reloads it when it changes; only the server writes it.
+ * - `relay/mailboxes/` holds each relay endpoint's messages as the relay
+ *   delivered them, sender included (`packages/relay/src/maildir-store.ts`). Its
+ *   readers take each message as its file says; only the server writes it.
  * - `browser/storage-state.json` (and its temp file) is the signed-in session
  *   every agent browser starts from, and `browser/profile/` the profile
  *   `dorkos browser login` saves it from. An agent that could write either could
@@ -351,6 +363,10 @@ export const PERSON_ONLY_DATA_PATHS: readonly ProtectedPath[] = [
     ['dork*.db*', 'file'],
     ['relay/bindings.json*', 'file'],
     ['relay/.bindings.json.*.tmp', 'file'],
+    ['relay/agent-sessions.json*', 'file'],
+    ['relay/.agent-sessions.json.*.tmp', 'file'],
+    ['relay/access-rules.json*', 'file'],
+    ['relay/mailboxes', 'folder'],
   ]),
   ...belowFull(
     group('data', 'write', [
@@ -365,12 +381,24 @@ export const PERSON_ONLY_DATA_PATHS: readonly ProtectedPath[] = [
 ];
 
 /**
+ * The {@link PERSON_ONLY_DATA_PATHS} refused at every level whose `.dork/` home copy
+ * is not derived in {@link HOME_PERSON_ONLY_PATHS}: the two browser copies spelt out
+ * there, and `plugins`, which {@link PROJECT_PLUGIN_PATHS} refuses at any depth.
+ */
+const HOME_COPY_ELSEWHERE = new Set([
+  'browser/agent-browser-guard.json*',
+  'browser-profiles/.binding-key',
+  'plugins',
+]);
+
+/**
  * What in the home folder only a person may change: the desktop app's own data
  * folders ({@link DESKTOP_APP_DATA_FOLDERS}), whose cookie store and page storage
  * an agent could plant a sign-in in or wipe (DOR-4136), and the default data
- * folder's copies of this change's {@link PERSON_ONLY_DATA_PATHS} browser entries,
- * whatever data folder a launch uses. The sign-in stores are refused below Full
- * only; the agent browser's guard config at every level.
+ * folder's copies of the {@link PERSON_ONLY_DATA_PATHS} entries, whatever data
+ * folder a launch uses. Each copy is refused at the level its entry is: the
+ * sign-in stores below Full only, the rest at every level. `.dork/plugins` has no
+ * copy here: {@link PROJECT_PLUGIN_PATHS} refuses it at any depth.
  *
  * `.local/bin/dorkos` is the Terminal command the desktop app installs (DOR-3105).
  * The person runs it as themselves, outside DorkOS, so an agent that could
@@ -403,6 +431,9 @@ export const HOME_PERSON_ONLY_PATHS: readonly ProtectedPath[] = [
     ['.local/bin/dorkos', 'file'],
     ['.gnupg', 'folder'],
   ]),
+  ...PERSON_ONLY_DATA_PATHS.filter(
+    (entry) => !entry.belowFull && !HOME_COPY_ELSEWHERE.has(entry.path)
+  ).map((entry): ProtectedPath => ({ ...entry, root: 'home', path: `.dork/${entry.path}` })),
   ...belowFull(
     group('home', 'write', [
       ['.dork/browser-profiles', 'folder'],

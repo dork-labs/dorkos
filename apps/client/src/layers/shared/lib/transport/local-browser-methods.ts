@@ -53,13 +53,15 @@ export function createLocalBrowserMethods(
     getLocalBrowserHandoffState: async () =>
       LocalBrowserPersonStateSchema.parse(await api.call('localBrowser.getHandoffState', {})),
     getLocalBrowserCapabilities: async () =>
-      LocalBrowserCapabilitiesSchema.parse(await api.call('localBrowser.getCapabilities', {})),
+      LocalBrowserCapabilitiesSchema.parse(await api.call('local-browser.get_modes', {})),
     // The list comes in pages (DOR-4982); the browser panel shows it whole.
     listLocalBrowserProfiles: async () => {
-      const read = (cursor?: string) =>
-        api.call('localBrowser.listProfiles', {
+      type Page = { profiles: unknown[]; nextCursor: string | null };
+      // A capability's answer types a person's-yes wait beside the page; a read never waits.
+      const read = async (cursor?: string) =>
+        (await api.call('local-browser.list_profiles', {
           query: { limit: LIST_PAGE_LIMIT, ...(cursor && { cursor }) },
-        });
+        })) as Page;
       const { rows } = await readAllPages(read, (page) => page.profiles, '/local-browser/profiles');
       return { profiles: rows.map((profile) => LocalBrowserProfileSchema.parse(profile)) };
     },
@@ -74,7 +76,7 @@ export function createLocalBrowserMethods(
     // The route names the agent in the path and reads no chat.
     unbindLocalBrowserProfile: async (id, agentId) =>
       LocalBrowserProfileSchema.parse(
-        await api.call('localBrowser.deleteProfilesAgents', { path: { id, agentId } })
+        await api.call('local-browser.stop_profile_share', { path: { id, agentId } })
       ),
     forgetLocalBrowserSignIns: (id) =>
       api.call('localBrowser.createProfilesForgetSignIns', { path: { id: id ?? 'default' } }),

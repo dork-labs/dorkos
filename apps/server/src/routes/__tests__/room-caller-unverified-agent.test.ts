@@ -80,7 +80,7 @@ vi.mock('../../services/core/config-manager.js', () => ({
   },
 }));
 
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withRoomDoors } from '../../http/__tests__/composed-listener.js';
 import {
   createRoomSubsystem,
   setRoomAttachmentStores,
@@ -92,11 +92,14 @@ import {
   initAgentIdentityService,
   resetAgentIdentityService,
 } from '../../services/core/agent-identity/agent-identity-service.js';
+import { AuditLog } from '../../services/record/audit/audit-log.js';
+import { AccountIds, UNIDENTIFIED_ACCOUNT_ID } from '../../services/record/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';
 
 // The server's real routing: `/api/read-cursors` answers from the Hono `/api`
 // app, the rooms routes from Express behind it.
 const admission = new MainRequestAdmission();
-const server = listeningServer(composedListener(admission));
+const server = listeningServer(composedListener(admission, withRoomDoors()));
 
 const ANA_PATH = '/agents/ana';
 
@@ -260,6 +263,40 @@ describe('an unverifiable agent token on a room route', () => {
       const allowed = await request(server).post(`/api/rooms/${id}/halt`);
       expect(allowed.status).toBe(200);
       expect(allowed.body.stopped).toBe(0);
+    });
+
+    it('leaves the request fallback row for the 401, and no room control row', async () => {
+      // A 401 before the handler never reaches the registry, so the room control's own row is
+      // not written; the request fallback records the refusal instead.
+      const { id } = await room();
+      const log = new AuditLog(db);
+      initAuditTrail({
+        log,
+        accounts: new AccountIds({ db, installId: 'test', readOwnerAccount: () => null }),
+      });
+      try {
+        const refused = await request(server)
+          .post(`/api/rooms/${id}/halt`)
+          .set('X-DorkOS-Agent', UNVERIFIABLE);
+        expect(refused.status).toBe(401);
+        await vi.waitFor(() =>
+          expect(
+            log.query({ action: 'http.post', limit: 10 }, { kind: 'owner' }).events
+          ).toHaveLength(1)
+        );
+        const [row] = log.query({ action: 'http.post', limit: 10 }, { kind: 'owner' }).events;
+        expect(row).toMatchObject({
+          outcome: 'refused',
+          error: 'HTTP 401',
+          target: { type: 'route', id: '/api/rooms/:id/halt' },
+        });
+        expect(row!.actor.accountId).toBe(UNIDENTIFIED_ACCOUNT_ID);
+        expect(log.query({ action: 'rooms.halted', limit: 10 }, { kind: 'owner' }).events).toEqual(
+          []
+        );
+      } finally {
+        resetAuditTrail();
+      }
     });
 
     it('still refuses a token that DOES resolve, in the words it always did', async () => {

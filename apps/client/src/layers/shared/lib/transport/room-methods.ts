@@ -235,7 +235,7 @@ export function createRoomMethods(baseUrl: string) {
 
     /** Where the room's files stand, and who is holding work it has not got. */
     async readRoomRepoStatus(id: string): Promise<RoomRepoStatus> {
-      return (await api.call('rooms.getRepoStatus', { path: { id } })) as RoomRepoStatus;
+      return (await api.call('rooms.repo_status', { path: { id } })) as RoomRepoStatus;
     },
 
     /**
@@ -399,7 +399,7 @@ export function createRoomMethods(baseUrl: string) {
      * a stop that can quietly take the whole room with it.
      */
     async haltRoomAgent(id: string, authorId: string): Promise<HaltRoomResponse> {
-      return (await api.call('rooms.createHalt', { path: { id, authorId } })) as HaltRoomResponse;
+      return (await api.call('rooms.halt_agent', { path: { id, authorId } })) as HaltRoomResponse;
     },
 
     /** Where an agent's seat here could move (re-seat). */
@@ -423,7 +423,7 @@ export function createRoomMethods(baseUrl: string) {
      * turn in the way is untouched.
      */
     async promoteHold(id: string, authorId: string): Promise<PromoteHoldResponse> {
-      return (await api.call('rooms.createHoldsPromote', {
+      return (await api.call('rooms.promote_hold', {
         path: { id, authorId },
       })) as PromoteHoldResponse;
     },
@@ -500,7 +500,7 @@ export function createRoomMethods(baseUrl: string) {
 
     /** The route answers 204, so there is no body to read back. */
     async removeRoomMember(id: string, authorId: string): Promise<void> {
-      await api.call('rooms.deleteMembers', { path: { id, authorId } });
+      await api.call('rooms.remove_member', { path: { id, authorId } });
     },
 
     // --- The room's shared canvas (spec `room-canvas` §4) ---

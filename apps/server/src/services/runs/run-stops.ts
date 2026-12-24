@@ -29,9 +29,14 @@
  * @module services/runs/run-stops
  */
 import { LIVE_TURN_RUN_STATUSES } from '@dorkos/db';
-import { InterruptReceiptSchema, type InterruptSessionResponse } from '@dorkos/shared/schemas';
+import {
+  InterruptReceiptSchema,
+  type InterruptReceipt,
+  type InterruptSessionResponse,
+} from '@dorkos/shared/schemas';
 import type { RunEndingDetail, RunStopRequest, RunStore, TurnRun } from './run-store.js';
 import type { SpaceTurnPortDeps } from './turn-port.js';
+import { RUN_ENDS } from './run-turn-stream.js';
 
 /** The source's first withdrawal decision, including the Stop caller when known. */
 export interface StartWithdrawal {
@@ -246,4 +251,48 @@ export function writeStopReceipt(
       ...(confirmed ? { ending: 'stopped' } : {}),
     });
   });
+}
+
+/**
+ * The space face's `stop` (§3.1), leaving the chat's queue and other runs
+ * alone. A run not begun is taken back and cancelled (`stopped`). A running
+ * turn has the request written on it before its computer is asked, and the
+ * receipt after, so a crash in between still shows it was asked (§4.4). A
+ * launch under way has no turn to stop yet: the request is written on it
+ * (DOR-5566), so a run put back in line from `starting` is never built again,
+ * but the computer is not asked, and the caller asks again once the run has
+ * `started`.
+ *
+ * With `backgroundWorkId` (a task stop, spec `space-computer-contract` §17.1
+ * item 1), only that one item of the run is stopped, whether its turn is still
+ * running or has ended: the run's computer is asked, and the turn and its
+ * record are left alone, so its other background work is not refused.
+ *
+ * @param deps - The space face's stores and computer.
+ * @param runId - The run.
+ * @param by - Who asked, as a `dork:` reference, when known.
+ * @param backgroundWorkId - One item the run registered.
+ * @returns The receipt, or `undefined` when nothing was asked to stop.
+ */
+export async function stopOneRun(
+  deps: SpaceTurnPortDeps,
+  runId: string,
+  by?: string,
+  backgroundWorkId?: string
+): Promise<InterruptReceipt | undefined> {
+  const run = deps.runs.get(runId);
+  if (!run) return undefined;
+  if (backgroundWorkId !== undefined) return deps.computer?.()?.stop(runId, backgroundWorkId);
+  if (RUN_ENDS.has(run.status)) return undefined;
+  if (withdrawExtensionStart(deps.runs, run, { why: 'stopped', by }) !== undefined) return;
+  if (run.status === 'queued' && withdrawRun(deps, runId, 'stopped')) return undefined;
+  const request = writeStopRequest(deps.runs, run.sessionId, {
+    via: 'stop',
+    ...(by !== undefined ? { by } : {}),
+  });
+  const computer = deps.computer?.();
+  if (request?.runId !== runId || !computer || run.status === 'starting') return undefined;
+  const receipt = await computer.stop(runId);
+  if (receipt) writeStopReceipt(deps.runs, request, receipt);
+  return receipt;
 }

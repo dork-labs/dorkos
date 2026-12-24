@@ -38,7 +38,12 @@ import { createCapabilityHttpRoutes } from '../../routes/capability-http.js';
 import { mcpDomain } from '../../services/mesh/mcp-capabilities.js';
 import { connectionOwnerDomain } from '../../services/connectors/resources/owner-capabilities.js';
 import { turnControlDomain } from '../../services/core/runtime-doors/turn-control-capabilities.js';
-import { createComputerRoutes, type ComputerRoutesService } from '../../routes/computers.js';
+import {
+  mountComputerRoutes,
+  withComputerPrecheck,
+  type ComputerRoutesService,
+} from '../../routes/computers.js';
+import { computerDoorDomain } from '../../services/core/runtime-doors/agent-computer-capabilities.js';
 import { env } from '../../env.js';
 import '../../__tests__/wire-member-directory.js';
 import '../../startup/__tests__/wire-person-gate.js';
@@ -149,21 +154,24 @@ function buildApp(): RequestListener {
     mcpDeps: { service: mcpService, agents: {} },
     connectionOwnerDeps: { lifecycle: { remove: vi.fn() } },
   } as unknown as CapabilityDeps;
-  const domains = [mcpDomain, connectionOwnerDomain, turnControlDomain];
+  const domains = [mcpDomain, connectionOwnerDomain, turnControlDomain, computerDoorDomain];
   const registry = composeRegistry(domains, deps);
   const app = createApiApp({
     admission: new MainRequestAdmission(),
     beforeBodyParsing: (early) => mountBetterAuth(early, { auth: getAuth()!, maxAttempts: 1000 }),
   });
+  // The agent computer's doors are capabilities now (DOR-4978): mounting its routes hands the
+  // doors the same computer, and the `computers` precheck reads it, as `http/hono-api.ts` wires.
+  const computers = new Hono<ApiEnv>();
+  mountComputerRoutes(computers, computer);
   app.route(
     '/',
     createCapabilityHttpRoutes({
       registry: () => registry,
       capabilities: domains.flatMap((domain) => domain.capabilities),
+      ports: withComputerPrecheck({}),
     })
   );
-  const computers = new Hono<ApiEnv>();
-  computers.route('/api/computers', createComputerRoutes(computer));
   app.route('/', computers);
   const chain = frontDoorListener(app);
   return (req, res) => {

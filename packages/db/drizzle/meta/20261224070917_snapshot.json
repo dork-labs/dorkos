@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c2bbf222-5425-4240-a609-dcaf3b065ea3",
+  "id": "b1742a98-3849-4e76-985d-cfa66c60ec9f",
   "prevId": "aeff9e30-ae56-4303-a3e1-b9209b45a8b4",
   "tables": {
     "a2a_tasks": {
@@ -3038,6 +3038,13 @@
         },
         "launched_by": {
           "name": "launched_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "spin_off_start": {
+          "name": "spin_off_start",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -18202,14 +18209,6 @@
           "autoincrement": false,
           "default": 0
         },
-        "rules_version": {
-          "name": "rules_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
         "playbook_id": {
           "name": "playbook_id",
           "type": "text",
@@ -18397,7 +18396,7 @@
         },
         "turn_runs_wait_reason": {
           "name": "turn_runs_wait_reason",
-          "value": "\"turn_runs\".\"wait_reason\" IS NULL OR \"turn_runs\".\"wait_reason\" IN ('chat_busy', 'agent_busy', 'machine_full', 'paused', 'held_after_restart', 'source_deferred', 'account_out', 'computer_not_ready', 'computer_away', 'computer_busy', 'moving', 'bound_elsewhere')"
+          "value": "\"turn_runs\".\"wait_reason\" IS NULL OR \"turn_runs\".\"wait_reason\" IN ('chat_busy', 'agent_busy', 'machine_full', 'paused', 'held_after_restart', 'source_deferred', 'account_out')"
         },
         "turn_runs_attempt_reason": {
           "name": "turn_runs_attempt_reason",
@@ -18405,7 +18404,7 @@
         },
         "turn_runs_ending": {
           "name": "turn_runs_ending",
-          "value": "\"turn_runs\".\"ending\" IS NULL OR \"turn_runs\".\"ending\" IN ('completed', 'failed', 'stopped', 'limited', 'refused', 'shutdown', 'process_died', 'lost_contact')"
+          "value": "\"turn_runs\".\"ending\" IS NULL OR \"turn_runs\".\"ending\" IN ('completed', 'failed', 'stopped', 'limited', 'refused', 'shutdown', 'process_died')"
         },
         "turn_runs_attempt": {
           "name": "turn_runs_attempt",
@@ -19599,147 +19598,6 @@
         "computer_outbox_kind": {
           "name": "computer_outbox_kind",
           "value": "\"computer_outbox\".\"kind\" IN ('fact', 'record')"
-        }
-      }
-    },
-    "chat_computer_bindings": {
-      "name": "chat_computer_bindings",
-      "columns": {
-        "session_id": {
-          "name": "session_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "host_id": {
-          "name": "host_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "agent_id": {
-          "name": "agent_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "runtime_type": {
-          "name": "runtime_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "settings_json": {
-          "name": "settings_json",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "bound_at": {
-          "name": "bound_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "chat_computer_bindings_host_idx": {
-          "name": "chat_computer_bindings_host_idx",
-          "columns": [
-            "host_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "remote_chat_queue": {
-      "name": "remote_chat_queue",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "session_id": {
-          "name": "session_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "content": {
-          "name": "content",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "client_message_id": {
-          "name": "client_message_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'queued'"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "remote_chat_queue_session_idx": {
-          "name": "remote_chat_queue_session_idx",
-          "columns": [
-            "session_id",
-            "position"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
-        "remote_chat_queue_state": {
-          "name": "remote_chat_queue_state",
-          "value": "\"remote_chat_queue\".\"state\" in ('queued', 'in_turn', 'restored')"
         }
       }
     }

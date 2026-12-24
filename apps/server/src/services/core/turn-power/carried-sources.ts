@@ -127,7 +127,7 @@ export function noteCarriedLaunch(
 export function noteTrustedCarry(chat: string, sources: readonly ReadMarkSource[]): void {
   if (sources.length === 0) return;
   openEverSources(chat, chatRanBefore(chat));
-  for (const source of sources) noteTrustedRead(chat, source);
+  for (const source of sources) noteTrustedRead(chat, source, true);
 }
 
 /**

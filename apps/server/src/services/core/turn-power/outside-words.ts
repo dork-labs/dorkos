@@ -116,8 +116,23 @@ export function forgetRoomTurnWords(sessionId: string): void {
  * @param to - The id the session is known by now.
  */
 export function aliasRoomTurnWords(from: string, to: string): void {
+  if (from !== to) aliasListener?.(from, to);
   if (from === to || !roomTurnReadOutsideWords(from)) return;
   noteRoomTurnWords(to, true);
+}
+
+/** Told every rename the note follows, so other per-chat records follow it too. */
+let aliasListener: ((from: string, to: string) => void) | undefined;
+
+/**
+ * Hand over (or clear) what is told each rename {@link aliasRoomTurnWords} follows: a chat a
+ * person cleared of its launcher's mark keeps that under its new id (`chat-outside-words.ts`).
+ * Never throws to the rename: a listener that fails is the listener's to make safe.
+ *
+ * @param next - Told each rename, `from` then `to`.
+ */
+export function setChatAliasListener(next: ((from: string, to: string) => void) | undefined): void {
+  aliasListener = next;
 }
 
 /**

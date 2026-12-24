@@ -33,6 +33,7 @@
  * @module services/core/runtime-doors/computer-read-capabilities
  */
 import { z } from 'zod';
+import { localBrowserDoorDomain } from './local-browser-doors.js';
 import { CAPABILITY_TIERS } from '@dorkos/shared/capabilities';
 import {
   GitStatusErrorSchema,
@@ -51,6 +52,7 @@ import {
 import type { CapabilityHandlerContext } from '../capabilities/index.js';
 import { runtimeMenuDomains } from './runtime-menu-capabilities.js';
 import { debugReadCapabilities } from './debug-read-capabilities.js';
+import { computerDoorDomain } from './agent-computer-capabilities.js';
 import {
   ShellCheckStatusSchema,
   thisComputerSwitches,
@@ -363,8 +365,8 @@ const openRouterSignInStatusCapability = defineCapability({
 });
 
 /**
- * This computer's own reads, one domain per id prefix; on every server. In this
- * order the mount serves them.
+ * This computer's own reads, one domain per id prefix, and the Agent browser's human controls;
+ * on every server. In this order the mount serves them.
  */
 export const computerReadsDomains: readonly CapabilityDomain[] = [
   // The operator's diagnostic reads join this domain (`debug-read-capabilities.ts`, DOR-4978).
@@ -387,4 +389,10 @@ export const computerReadsDomains: readonly CapabilityDomain[] = [
   { name: 'runtimes', capabilities: [openRouterSignInStatusCapability] },
   // The runtime menus (`runtime-menu-capabilities.ts`, DOR-4978).
   ...runtimeMenuDomains,
+  // The agent computer's state and screen (`agent-computer-capabilities.ts`, DOR-4978): their
+  // precheck answers the `/api` 404 where no agent computer is mounted.
+  computerDoorDomain,
+  // The Agent browser's human controls, this computer's own browser (`local-browser-doors.ts`,
+  // DOR-4978): each answers "not on this computer" where the browser did not start.
+  localBrowserDoorDomain,
 ];
