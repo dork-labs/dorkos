@@ -10,6 +10,7 @@ import { assertRaisedHintsOnly } from './annotation-hints.js';
 import type { CapabilityDefinition, CapabilityNetworkMode } from '../capability-definition.js';
 import type { ConfirmFirstBar } from './confirm-first.js';
 import { assertStepUpHold } from './step-up-hold.js';
+import { assertTryFirst } from './try-first.js';
 import { assertGateActionId } from './gate-action.js';
 import { assertRequires } from './requires.js';
 import { assertExperiment } from './experiment-gate.js';
@@ -121,6 +122,8 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
  *   only), `connectors.start_agent_request_sign_in` (`front-door`, behind the
  *   account-decision caller bar): giving an agent access to a connected app
  *   (DOR-4355, DOR-4978).
+ * - `connectors.apply_reconciliation` (`front-door`, behind the account-decision caller bar,
+ *   `tryFirst`): a reviewed grant change that may give more (DOR-4355, DOR-4978).
  *
  * @internal Exported for testing.
  */
@@ -137,6 +140,8 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> 
   ['connectors.let_agent_back_in', 'front-door'],
   ['connectors.answer_agent_request', 'front-door'],
   ['connectors.start_agent_request_sign_in', 'front-door'],
+  // Applying a reviewed grant change: taking access away tries first, the rest waits (DOR-4355, DOR-4978).
+  ['connectors.apply_reconciliation', 'front-door'],
   // Letting one agent change issues in an app unasked (DOR-5645): a person's yes, never an agent's.
   ['connectors.allow_agent_writes', 'front-door'],
   // Making a program, and giving one more (DOR-5313, Security t1j round 2).
@@ -168,7 +173,8 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> 
  * @throws When it declares `cancelWindow`, a `network` mode or `confirmFirst`
  *   without being listed for it, a caller bar it may not ({@link assertCallerBar}), a confirm-first bar other than its listed one, `person-held` or `confirmFirst` on a
  *   capability any agent may call, or `handler-rules` with an MCP surface or the account-owner hold;
- *   or an `http.stepUp` hold it may not declare ({@link assertStepUpHold}).
+ *   or an `http.stepUp` hold it may not declare ({@link assertStepUpHold}), or a hold that tries
+ *   first with no `when` ({@link assertTryFirst}).
  */
 export function assertNarrowDeclarations(
   capability: Pick<
@@ -186,6 +192,7 @@ export function assertNarrowDeclarations(
   const { id } = capability;
   assertCallerBar(capability);
   assertStepUpHold(capability);
+  assertTryFirst(capability);
   assertGateActionId(capability);
   assertRequires(capability);
   assertExperiment(capability);

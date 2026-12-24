@@ -32,7 +32,12 @@ describe('connected-app decision confirmation', () => {
   };
   const reconciliation = {
     preview: vi.fn(),
-    apply: vi.fn(async () => ({ connectionId: 'connection-a' })),
+    apply: vi.fn(async () => ({
+      connectionId: 'connection-a',
+      reconciliationStatus: 'ready',
+      grants: [],
+      authoritySync: { status: 'ready' },
+    })),
     revokeEveryAgent: vi.fn(async () => ({ connectionId: 'connection-a', revokedCount: 1 })),
   };
   const change = (excluded: boolean) => ({

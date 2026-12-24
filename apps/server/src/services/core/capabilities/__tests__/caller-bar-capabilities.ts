@@ -21,6 +21,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.let_agent_back_in': 'account-decision',
   'connectors.answer_agent_request': 'account-decision',
   'connectors.start_agent_request_sign_in': 'account-decision',
+  'connectors.apply_reconciliation': 'account-decision',
   'connectors.list_every_agent_grants': 'account-decision',
   'connectors.list_agent_connections': 'account-decision',
   'connectors.list_session_connections': 'account-decision',
@@ -97,4 +98,5 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'page.view_token': 'account-owner',
   // The owner at the front door, in the hand route's own bars: withdrawing remote access (DOR-4978).
   'remote-access.withdraw': 'front-door',
+  'mcp.set_global_server_access': 'front-door',
 };

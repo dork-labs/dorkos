@@ -38,8 +38,9 @@ import {
   connectionOwnerDepsOf,
   connectionRefusal,
   ownerOf,
+  heldTo,
+  managementRefusal,
 } from '../resources/owner-capabilities.js';
-import { heldTo, managementRefusal } from '../resources/owner-management-capabilities.js';
 
 /** Why an account list can repeat or miss one across pages, said in every description. */
 const MOVES =

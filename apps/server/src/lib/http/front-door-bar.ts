@@ -58,9 +58,22 @@ export function refuseRemoteAccessChange(facts: RequestFacts): Problem | undefin
   return frontDoor ? problemBody('operator_only', { detail: frontDoor.error }) : undefined;
 }
 
+/**
+ * The bar for turning on, or changing who gets, an MCP server every agent gets (once
+ * `PATCH /api/mcp-servers/:name`'s `refuseWrite`): the owner, at this computer, `operator_only`.
+ *
+ * @param facts - The real inbound request's facts.
+ * @returns The refusal's problem, or `undefined` when the caller may go on.
+ */
+function refuseGlobalMcpChange(facts: RequestFacts): Problem | undefined {
+  const refusal = refuseFrontDoorChange(facts, 'MCP servers for every agent');
+  return refusal ? problemBody('operator_only', { detail: refusal.error }) : undefined;
+}
+
 /** Each subject's one refusal function, shared with the hand routes that stay. */
 const REFUSALS: Readonly<Record<FrontDoorSubject, (facts: RequestFacts) => Problem | undefined>> = {
   'remote access': refuseRemoteAccessChange,
+  'MCP servers for every agent': refuseGlobalMcpChange,
 };
 
 /**

@@ -5,9 +5,10 @@
  * ## Who writes it
  *
  * A person, in Connections → MCP servers, and nobody else. There is no
- * capability, MCP tool or agent route that reaches this store: an agent's own
- * `mcp_add_server` writes its own manifest, never this file. The routes in
- * `routes/mcp-servers.ts` are the only writers, and they refuse an agent.
+ * MCP tool or agent route that reaches this store: an agent's own
+ * `mcp_add_server` writes its own manifest, never this file. The person-only
+ * capabilities in this folder (`/api/mcp-servers`) are the only writers, and
+ * they refuse an agent.
  *
  * ## Secrets
  *

@@ -20,9 +20,9 @@
  * surface: no agent adds a server every agent gets. An agent manages its OWN
  * servers with the `mcp.*` tools (`mcp-capabilities.ts`).
  *
- * Widening a server (`PATCH /api/mcp-servers/{name}`) stays a hand route: its
- * store decides inside its write queue whether a change widens, so its hold is
- * raised mid-write.
+ * Widening a server (`PATCH /api/mcp-servers/{name}`) is `global-mcp-access-capability.ts`:
+ * its store decides inside its write queue whether a change widens, so it tries first and
+ * holds mid-write.
  *
  * @module services/mesh/global-mcp/global-mcp-write-capabilities
  */

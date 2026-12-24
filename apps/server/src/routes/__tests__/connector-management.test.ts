@@ -94,7 +94,12 @@ describe('connector management routes', () => {
     reviews.list.mockReturnValue([]);
     reviews.resolve.mockResolvedValue({ review: { reviewRequestId: 'review-a' } });
     reconciliation.preview.mockResolvedValue({ previewId: 'preview-a' });
-    reconciliation.apply.mockResolvedValue({ connectionId: 'connection-a' });
+    reconciliation.apply.mockResolvedValue({
+      connectionId: 'connection-a',
+      reconciliationStatus: 'ready',
+      grants: [],
+      authoritySync: { status: 'ready' },
+    });
     reconciliation.revokeEveryAgent.mockResolvedValue({
       connectionId: 'connection-a',
       revokedCount: 2,

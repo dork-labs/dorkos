@@ -137,7 +137,6 @@ import { createTestControlRoutes, type TestControlDeps } from '../routes/test-co
 import { createTestAccountWorldRoutes } from '../routes/test-account-world.js';
 import tunnelRoutes from '../routes/tunnel.js';
 import { createLanAccessRoutes } from '../routes/lan-access.js';
-import { createMcpServerRoutes } from '../routes/mcp-servers.js';
 import type { GlobalMcpStore } from '../services/mesh/global-mcp/global-mcp-store.js';
 import type { GlobalMcpToolLedger } from '../services/mesh/global-mcp/global-mcp-tools.js';
 import eventsRoutes from '../routes/events.js';
@@ -219,7 +218,7 @@ export interface ComposedGroupDeps {
   computers?: ComputerRoutesService;
   localBrowser?: LocalBrowserService;
   localBrowserProfiles?: LocalBrowserProfileRouteDeps;
-  /** The MCP servers a person added for every agent (`/api/mcp-servers`, DOR-3213). */
+  /** The MCP servers a person added for every agent (DOR-3213), served by their capabilities. */
   mcpServers?: GlobalMcpStore;
   /** First-seen tools for those servers' sheets (DOR-4118), read by their capabilities. */
   mcpServerTools?: GlobalMcpToolLedger;
@@ -568,12 +567,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     app.route(
       '/api/browser-viewers',
       createBrowserViewerRoutes(viewers, () => env.DORKOS_AGENT_BROWSER_STREAM, viewerInput)
-    );
-  }
-  if (deps.mcpServers) {
-    app.route(
-      '/api/mcp-servers',
-      createMcpServerRoutes(deps.mcpServers, (id) => deps.mesh?.meshCore.get(id))
     );
   }
   mountComputerRoutes(app, deps.computers, deps.mesh?.meshCore);

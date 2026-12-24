@@ -25,6 +25,7 @@ export const CONNECTOR_OWNER_DOOR_READS: Readonly<Record<string, DorkosToolRead>
   'connectors.leave_agent_out': 'local',
   'connectors.list_usage': 'local',
   'connectors.let_agent_back_in': 'local',
+  'connectors.apply_reconciliation': 'local',
   // An agent's request carries its own words and the app's own action text.
   'connectors.answer_agent_request': 'outside',
   'connectors.start_agent_request_sign_in': 'local',

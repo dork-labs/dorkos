@@ -23,7 +23,7 @@ export interface ConnectionManagementDeps {
     'pollAuthentication' | 'resolve' | 'startAuthentication'
   >;
   /** Which agents may use what. */
-  readonly reconciliation: Pick<ConnectorReconciliationService, 'revokeEveryAgent'>;
+  readonly reconciliation: Pick<ConnectorReconciliationService, 'revokeEveryAgent' | 'apply'>;
   /** Agents left out of a connection's every-agent share. */
   readonly exclusions: Pick<ConnectorGrantExclusionService, 'leaveOut' | 'letBackIn' | 'list'>;
   /** The agents a person lets change things in an app unasked (DOR-5645). */

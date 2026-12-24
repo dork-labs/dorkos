@@ -4,7 +4,6 @@ import { z } from 'zod';
 import {
   ConnectorManagementReviewCreateRequestSchema,
   ConnectorManagementReviewDecisionSchema,
-  ConnectorReconciliationApplyRequestSchema,
   ConnectorReconciliationPreviewRequestSchema,
   type ConnectorAgentApproval,
   type ConnectorAgentRequestItem,
@@ -29,7 +28,6 @@ import {
   ConnectorReconciliationError,
   type ConnectorReconciliationService,
 } from '../services/connectors/reconciliation-service.js';
-import { ReconciliationNeedsConfirmationError } from '../services/connectors/reconciliation/reconciliation-error.js';
 import type { ConnectorRegistry } from '../services/connectors/registry.js';
 import {
   ConnectorAgentRequestError,
@@ -46,7 +44,7 @@ import {
   sendConnectorProblem,
 } from './connector-problems.js';
 import { AGENT_REQUESTS_OFF } from '../services/connectors/resources/owner-refusals.js';
-import { CONNECTED_APPS, onlyRemovesAccess } from './connector-step-up.js';
+import { CONNECTED_APPS } from './connector-step-up.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
 import { PROGRAM_KEY_ROUTES as KEY } from '../services/connectors/principal/program-key-routes.js';
 import {
@@ -54,7 +52,6 @@ import {
   ownerRefusal,
   ownerUnverified,
   presentsMachineSignal,
-  requestAbortSignal,
   requestUser,
   resolveConnectorOperator,
   untrustedOriginRefusal,
@@ -77,7 +74,7 @@ export interface ConnectorManagementRouterDeps extends ConnectorOwnerBoundaryDep
     'create' | 'getProgramStatus' | 'resolve'
   >;
   /** Complete-catalog exact grant reconciliation. */
-  readonly reconciliation: Pick<ConnectorReconciliationService, 'preview' | 'apply'>;
+  readonly reconciliation: Pick<ConnectorReconciliationService, 'preview'>;
   /** Agents left out of a connection's every-agent share (DOR-3961). */
   /** Owner-only review and resolution for requests raised by runtime agents. */
   readonly agentRequests?: Pick<ConnectorAgentRequestService, 'listForOwner' | 'getForOwner'>;
@@ -296,43 +293,7 @@ export function createConnectorManagementRoutes(deps: ConnectorManagementRouterD
     }
   });
 
-  router.post('/reconciliation/revisions', async (c) => {
-    const owner = resolveConnectorOperator(c, deps);
-    if (owner instanceof Response) return owner;
-    const input = ConnectorReconciliationApplyRequestSchema.safeParse(
-      readJsonBody(c, { emptyAs: {} })
-    );
-    if (!input.success) return validationProblem(c, input.error);
-    /**
-     * Send the save. As narrowing, the service refuses it inside its write when it
-     * would also settle the review, and this answers `null` so the save waits.
-     */
-    const send = async (onlyNarrowing: boolean): Promise<Response | null> => {
-      const active = requestAbortSignal(c);
-      try {
-        return c.json(
-          await deps.reconciliation.apply(owner, input.data, active.signal, { onlyNarrowing })
-        );
-      } catch (error) {
-        if (onlyNarrowing && error instanceof ReconciliationNeedsConfirmationError) return null;
-        return managementErrorResponse(c, error);
-      } finally {
-        active.dispose();
-      }
-    };
-    // Taking access away from those it names is immediate, when it also leaves the
-    // review as settled as it was; anything that may give more waits (DOR-4355).
-    const narrowed = onlyRemovesAccess(input.data) ? await send(true) : null;
-    if (narrowed) return narrowed;
-    return runFrontDoorWrite(c, {
-      kind: 'connection.grant',
-      target: input.data.previewId,
-      input: { op: 'apply-grants', ...input.data },
-      reason: 'Change what your agents may do with this app.',
-      subject: CONNECTED_APPS,
-      run: async () => (await send(false)) as Response,
-    });
-  });
+  // POST /reconciliation/revisions is `connectors.apply_reconciliation` on the mount (DOR-4978).
 
   return router;
 }

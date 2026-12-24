@@ -200,8 +200,8 @@
       "refuseFrontDoorChange": [
         {
           "class": "b",
-          "n": 1,
-          "reason": "front door: managed remote access, the front-door caller bar and its hand routes"
+          "n": 2,
+          "reason": "front door: managed remote access and MCP servers for every agent, the front-door caller bar and its hand routes"
         }
       ]
     },
@@ -473,29 +473,6 @@
           "class": "b",
           "n": 1,
           "reason": "front door: network (LAN) access"
-        }
-      ]
-    },
-    "routes/mcp-servers.ts": {
-      "ownerExists": [
-        {
-          "class": "b",
-          "n": 2,
-          "reason": "front door: add/patch MCP servers (front door; narrow-only without owner)"
-        }
-      ],
-      "readOwnerAccount": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: add/patch MCP servers (front door; narrow-only without owner)"
-        }
-      ],
-      "refuseFrontDoorChange": [
-        {
-          "class": "b",
-          "n": 2,
-          "reason": "front door: add/patch MCP servers (front door; narrow-only without owner)"
         }
       ]
     },
@@ -976,6 +953,24 @@
         }
       ]
     },
+    "services/mesh/global-mcp/global-mcp-access-capability.ts": {
+      "ownerExists": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: patch an MCP server every agent gets (narrow-only without owner), moved from routes/mcp-servers.ts (DOR-4978)"
+        }
+      ]
+    },
+    "services/mesh/global-mcp/global-mcp-person-capabilities.ts": {
+      "ownerExists": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: hands the owner-exists answer to the MCP server switches capability, moved from routes/mcp-servers.ts (DOR-4978)"
+        }
+      ]
+    },
     "services/mesh/pause/pause-capabilities.ts": {
       "owner": [
         {
@@ -1335,6 +1330,15 @@
           "class": "e",
           "n": 1,
           "reason": "who is calling, or names the owner: todo writes ownerless"
+        }
+      ]
+    },
+    "startup/steps/capabilities.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: patch an MCP server every agent gets (narrow-only without owner), moved from routes/mcp-servers.ts (DOR-4978)"
         }
       ]
     },

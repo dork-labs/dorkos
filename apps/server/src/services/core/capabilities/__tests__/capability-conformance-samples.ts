@@ -361,6 +361,7 @@ export function conformanceSampleInputs(
       connection: { transport: 'stdio', command: 'npx', args: ['-y', 'conformance-mcp@1.0.0'] },
     },
     'mcp.remove_global_server': { name: 'conformance-srv' },
+    'mcp.set_global_server_access': { server: 'conformance-srv', enabled: false },
     // The chat-connection setup reads (DOR-4978): nothing has these ids.
     'relay.get_connection': { id: 'conformance-connection' },
     'relay.get_chat_route': { id: 'conformance-route' },
@@ -406,6 +407,7 @@ export function conformanceSampleInputs(
       connectionId: 'conformance-connection',
       agentId: 'agent-a',
     },
+    'connectors.apply_reconciliation': { previewId: 'conformance-preview', grants: [] },
     'connectors.answer_agent_request': { requestId: 'conformance-request', decision: 'denied' },
     'connectors.start_agent_request_sign_in': {
       requestId: 'conformance-request',

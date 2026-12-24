@@ -95,8 +95,11 @@ export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
  *
  * - `remote access`: managed remote access (`routes/remote-access.ts`): the cookie bar under
  *   login, the trusted-caller bar, the connection bar, then `refuseFrontDoorChange`.
+ * - `MCP servers for every agent`: turning one on or changing who gets it
+ *   (`mcp.set_global_server_access`, once `PATCH /api/mcp-servers/:name`): `refuseFrontDoorChange`
+ *   alone, answered `operator_only`.
  */
-export const FRONT_DOOR_SUBJECTS = ['remote access'] as const;
+export const FRONT_DOOR_SUBJECTS = ['remote access', 'MCP servers for every agent'] as const;
 
 /** One of {@link FRONT_DOOR_SUBJECTS}. */
 export type FrontDoorSubject = (typeof FRONT_DOOR_SUBJECTS)[number];
@@ -248,6 +251,8 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Enter an amount, like 40.',
   'Enter an amount, like 0.30.',
   'No such app.',
+  // Turning an MCP server every agent gets on or off (`mcp.set_global_server_access`).
+  'Send enabled or excludedAgents.',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */
@@ -255,12 +260,17 @@ export type InputRefusalSentence = (typeof INPUT_REFUSAL_SENTENCES)[number];
 
 /**
  * What a capability answers when its input fails its schema, in place of the mount's generic
- * `invalid_request` (DOR-4978): its route's own `400 invalid_request` with this `detail` and no
- * `issues`, as the hand route answered.
+ * `invalid_request` (DOR-4978): its route's own `400 invalid_request` with this `detail`, and
+ * no `issues` unless {@link HttpInputRefusal.issues} keeps them, as the hand route answered.
  */
 export interface HttpInputRefusal {
   /** The sentence for any failure {@link HttpInputRefusal.fields} does not name. */
   readonly detail: InputRefusalSentence;
+  /**
+   * Keep the failure's `issues` beside the sentence, as a hand route that called
+   * `validationProblem(c, error, { detail })` did. Never with `fields`.
+   */
+  readonly issues?: true;
   /** By input field: the sentence when the first failing check is on that field. */
   readonly fields?: Readonly<Record<string, InputRefusalSentence>>;
 }

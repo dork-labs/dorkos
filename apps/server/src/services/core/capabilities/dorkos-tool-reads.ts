@@ -372,6 +372,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'mcp.add_global_server': 'local',
   'mcp.replace_global_server': 'local',
   'mcp.remove_global_server': 'local',
+  'mcp.set_global_server_access': 'local',
   'mcp.undo_global_allow': 'local',
   // A person's own API keys (DOR-5313): agents are refused, and each returns the owner's own settings.
   'program.create': 'local',

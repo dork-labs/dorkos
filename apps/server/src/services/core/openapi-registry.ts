@@ -188,8 +188,6 @@ import {
   ConnectorManagementReviewDecisionSchema,
   ConnectorManagementReviewItemSchema,
   ConnectorProgramReviewStatusSchema,
-  ConnectorReconciliationApplyRequestSchema,
-  ConnectorReconciliationApplyResponseSchema,
   ConnectorReconciliationPreviewRequestSchema,
   ConnectorReconciliationPreviewSchema,
   ConnectorUsagePageSchema,
@@ -2931,26 +2929,6 @@ registry.registerPath({
       content: { 'application/json': { schema: ConnectorReconciliationPreviewSchema } },
     },
     409: problemResponse('The connection must be reconciled before it can be edited'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/connectors/reconciliation/revisions',
-  operationId: 'connectors.apply_reconciliation',
-  tags: ['Connectors'],
-  summary: 'Apply an exact grant replacement from one preview',
-  request: {
-    body: {
-      content: { 'application/json': { schema: ConnectorReconciliationApplyRequestSchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'Exact persisted grants and hosted authority synchronization state',
-      content: { 'application/json': { schema: ConnectorReconciliationApplyResponseSchema } },
-    },
-    409: problemResponse('The preview was consumed, expired, or superseded'),
   },
 });
 

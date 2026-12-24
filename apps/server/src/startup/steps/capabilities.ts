@@ -83,6 +83,7 @@ import type { WireSessionServicesResult } from './session-services.js';
 import type { WireMcpTasksAndSkillsResult } from './mcp-tasks-skills.js';
 import type { ServerRefs } from '../server-refs.js';
 import { globalMcpPersonDepsFor } from '../../services/mesh/global-mcp/global-mcp-person-capabilities.js';
+import { readOwnerAccount } from '../../services/core/auth/index.js';
 import { telemetryDestinationDepsFor } from './capability-wiring/telemetry-destination-deps.js';
 import { publishingDepsFor } from './capability-wiring/publishing-deps.js';
 import type { StartTelemetryExtensionsAndRuntimesResult } from './telemetry-extensions-runtimes.js';
@@ -284,7 +285,11 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // `mcp.import` fallback closure narrows `meshCore`.
       ...(mcpDeps && { mcpDeps }),
       // The MCP servers a person adds for every agent, on their REST paths (DOR-4978).
-      ...globalMcpPersonDepsFor(deps, () => refs.meshCore),
+      ...globalMcpPersonDepsFor(
+        deps,
+        () => refs.meshCore,
+        () => readOwnerAccount() !== null
+      ),
       // Where usage data goes, on `/api/telemetry-destinations` (DOR-5000).
       ...telemetryDestinationDepsFor(telemetryDestinations),
       ...publishingDepsFor(() => refs.meshCore), // published pages (publish-and-share §8)

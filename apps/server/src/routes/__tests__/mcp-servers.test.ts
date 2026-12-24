@@ -3,8 +3,8 @@
  * change the servers every agent gets, and no answer carries a secret value.
  *
  * The two lists, the arguments check, adding, replacing and removing a server,
- * the tool check and an Undo are served by the capability mount (DOR-4978);
- * widening stays a hand route. Both are mounted here, as the app mounts them.
+ * the tool check, an Undo and the two switches are served by the capability
+ * mount (DOR-4978), mounted here as the app mounts them.
  */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -52,7 +52,6 @@ import {
   checkServerTools,
   GlobalMcpToolLedger,
 } from '../../services/mesh/global-mcp/global-mcp-tools.js';
-import { createMcpServerRoutes } from '../mcp-servers.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import {
   globalMcpPersonDomain,
@@ -85,18 +84,16 @@ function secrets(): CredentialStore {
   };
 }
 
-/** The person's doors on the mount, then the hand routes, in the app's order. */
+/** The person's doors on the mount, as the app mounts them. */
 function groups(sheet: Partial<GlobalMcpPersonDeps> = {}) {
   const deps: GlobalMcpPersonDeps = {
     store,
     ledger: new GlobalMcpToolLedger(home),
     agents: () => [],
+    ownerExists: () => state.owner !== null,
     ...sheet,
   };
-  return [
-    capabilityGroup(globalMcpPersonDomain, { globalMcpPersonDeps: deps }),
-    { path: '/api/mcp-servers', routes: createMcpServerRoutes(store) },
-  ];
+  return [capabilityGroup(globalMcpPersonDomain, { globalMcpPersonDeps: deps })];
 }
 
 function app() {
