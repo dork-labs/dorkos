@@ -39,11 +39,11 @@ export const CONNECTOR_OWNER_DOOR_READS: Readonly<Record<string, DorkosToolRead>
   'connectors.get_connection': 'local',
   'connectors.disconnect_connection': 'local',
   'connectors.pause_connection': 'local',
-  // A connection's notifications (DOR-5520): an app's own update names; the source and a remove
-  // answer switches, an address and ids.
+  // A connection's notifications (DOR-5520): an app's own update names, and the source names the
+  // mini apps that receive them; a remove answers ids.
   'connectors.list_event_definitions': 'outside',
   'connectors.list_event_subscriptions': 'outside',
-  'connectors.get_event_source': 'local',
+  'connectors.get_event_source': 'outside',
   'connectors.remove_event_subscription': 'local',
   // The owner's access doors and the provider statuses (DOR-4978): agents are refused the doors;
   // an access change carries the agent's own reason, the rest are switches, ids and statuses.

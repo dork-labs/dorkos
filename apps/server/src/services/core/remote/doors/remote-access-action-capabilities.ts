@@ -185,8 +185,10 @@ export function createRemoteAccessActions(
     invoke: async (_deps, { mode }) => {
       if (mode === 'managed') requireLogin();
       const coordinator = await port();
+      // Resolved before the mode changes, so turning off never stops halfway.
+      const tunnelHost = mode === 'off' ? hostOf(host) : undefined;
       const result = await coordinator.selectMode(mode);
-      if (mode === 'off' && result.ok) await hostOf(host).stopOwnTunnel();
+      if (tunnelHost && result.ok) await tunnelHost.stopOwnTunnel();
       return answer(coordinator, result);
     },
   });
