@@ -85,12 +85,15 @@ export function rulesParts(keys: WireRulesKeys, homeOf: (state: WireHomeState) =
     );
     home.setRenewals((computerId) => rules.renewalsFor(computerId));
     return {
-      put: (channel, runId, options = {}) =>
-        rules.putRules(
-          channel as RulesChannel,
-          runOf(channel.computerId, runId, options.oversize),
-          options.lifeMs
-        ),
+      put: (channel, runId, options = {}) => {
+        const run = runOf(channel.computerId, runId, options.oversize);
+        // A background copy is signed only at its turn's end, so the oversize one goes through it.
+        if (run.phase === 'background') {
+          const backgroundWorkIds = run.backgroundWorkIds ?? [];
+          return rules.endTurn(channel as RulesChannel, run, { backgroundWorkIds });
+        }
+        return rules.putRules(channel as RulesChannel, run, options.lifeMs);
+      },
       drop: (channel, runId) => rules.dropRules(channel as RulesChannel, runId),
       send: (channel, forge) => sendForged(channel, forge, keys),
       start: (channel, runId) => sendTurnStart(channel, runId),
