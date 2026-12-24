@@ -2,7 +2,7 @@
  "schema": 1,
  "clone": "clone-71ebf1f648",
  "date": "2026-11-27",
- "exported_at": "2026-12-02T18:29:02.787Z",
+ "exported_at": "2026-12-24T04:32:39.874Z",
  "hooks": {
   "pre-commit": {
    "durations": [
