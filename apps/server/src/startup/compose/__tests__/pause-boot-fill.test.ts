@@ -8,7 +8,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { agentPauses, agents, type Db } from '@dorkos/db';
+import { agentPauses, agents, eq, type Db } from '@dorkos/db';
+import type { AgentIdentityChange } from '@dorkos/mesh';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { UNWIRED_AGENT_FACTS, type AgentHome } from '@dorkos/shared/agent-facts';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
@@ -21,10 +22,11 @@ import {
   pausedAgentOfSessionHere,
 } from '../../../services/session/turn-port/pause/pause-set.js';
 import { holdPausesHere } from '../computer.js';
-import { pauseEntries } from '../space.js';
+import { pauseEntries, watchAgentChanges } from '../space.js';
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const HOME = '/projects/scout';
+const MOVED = '/projects/scout-moved';
 const SCOUT = '01SCOUTAGENTULID0000000000';
 
 let db: Db;
@@ -57,7 +59,9 @@ beforeEach(() => {
   setSessionAgentFacts({
     ...UNWIRED_AGENT_FACTS,
     home: (dir) =>
-      dir === HOME ? { kind: 'home', home: HOME as AgentHome, via: 'exact' } : { kind: 'none' },
+      dir === HOME || dir === MOVED
+        ? { kind: 'home', home: dir as AgentHome, via: 'exact' }
+        : { kind: 'none' },
   });
 });
 
@@ -103,5 +107,21 @@ describe('boot fills the computer’s pause set before anything runs (condition 
     const start = codeIndex(file, firstStart);
     expect(fill).toBeGreaterThan(-1);
     expect(start).toBeGreaterThan(fill);
+  });
+});
+
+describe('a paused agent that moves folder stays held', () => {
+  it('holds its turns at the new home once Mesh reports the move', () => {
+    holdPausesHere(pauseEntries(db));
+    const listeners: Array<(change: AgentIdentityChange) => void> = [];
+    const mesh = {
+      onAgentsChanged: (cb: (change: AgentIdentityChange) => void) => void listeners.push(cb),
+    };
+    watchAgentChanges(mesh, () => holdPausesHere(pauseEntries(db)));
+    db.update(agents).set({ projectPath: MOVED }).where(eq(agents.id, SCOUT)).run();
+    expect(pausedAgentOfSessionHere('chat-made-up', () => MOVED)).toBeUndefined();
+    for (const listener of listeners)
+      listener({ kind: 'updated', agentId: SCOUT, projectPath: MOVED });
+    expect(pausedAgentOfSessionHere('chat-made-up', () => MOVED)).toMatchObject({ id: SCOUT });
   });
 });

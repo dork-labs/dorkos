@@ -68,7 +68,6 @@ import * as space from './startup/compose/space.js';
 import { recordCodexTrustedFoldersOnBoot } from './startup/steps/codex-trusted-folders.js';
 import { applyDmViewUpgradeOnBoot } from './startup/steps/boot-upgrades/apply-dm-view-upgrade.js';
 import { startSecretFileScanOnBoot } from './startup/steps/secret-file-scan.js';
-import { watchPlacedAgentChanges } from './startup/space-computers.js';
 import { wireCoreStores } from './startup/steps/core-stores.js';
 import { startTelemetryExtensionsAndRuntimes } from './startup/steps/telemetry-extensions-runtimes.js';
 import { wireRooms } from './startup/steps/rooms.js';
@@ -284,8 +283,8 @@ async function start() {
   applyDmViewUpgradeOnBoot(refs, { dorkHome, db });
   // Secret-looking files in agent folders, told to the person (DOR-3292). Background.
   startSecretFileScanOnBoot(refs);
-  // A placed agent's new facts reach its computer (W11).
-  watchPlacedAgentChanges(refs.meshCore);
+  // A placed agent's new facts reach its computer (W11); a moved paused agent stays held (C17).
+  space.watchAgentChanges(refs.meshCore, () => computer.holdPausesHere(space.pauseEntries(db)));
   const { deps, activityService, heartbeatConsent, heartbeatOn, telemetryDebug } = upToCoreRoutes;
 
   const host = env.DORKOS_HOST;

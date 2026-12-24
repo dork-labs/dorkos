@@ -2,7 +2,7 @@
  * A pause's stop in space code (spec `computer-side-starts-alone` §5.6, §4.4;
  * Security M1a, conditions 4 and 5). Real SQLite; the computer is a double.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { RunStore, type TurnRun } from '../../run-store.js';
@@ -65,6 +65,22 @@ describe('a pause’s stop, in the space’s order', () => {
     expect(pauseRequests(run.id)).toHaveLength(1);
     await pauseRunsOf({ store }, undefined, ORDER);
     expect(pauseRequests(run.id)).toHaveLength(2);
+  });
+
+  it('still tells the computer when the space cannot write its stop requests', async () => {
+    runningRun('chat-demo-scout', SCOUT);
+    vi.spyOn(store, 'liveRuns').mockImplementation(() => {
+      throw new Error('database is locked');
+    });
+    const told: string[] = [];
+    const computer: PauseFace = {
+      pause: async (pause, runIds) => (
+        told.push(`${pause.agentId}:${runIds.length}`),
+        { runs: [] }
+      ),
+    };
+    await pauseRunsOf({ store }, computer, ORDER);
+    expect(told).toEqual([`${SCOUT}:0`]);
   });
 
   it('leaves other agents’ runs alone, and writes no receipt on a run it did not ask', async () => {

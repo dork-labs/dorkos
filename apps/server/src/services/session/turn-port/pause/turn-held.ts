@@ -5,7 +5,7 @@
  *
  * The record carries what happened and where, never who: no agent, no name,
  * no actor (Security Must 2). The space side stamps the agent from its own run
- * record and writes the audit row; a record it cannot stamp is not written.
+ * record and writes the audit row; one it cannot stamp is written with the agent unknown.
  *
  * @module services/session/turn-port/pause/turn-held
  */

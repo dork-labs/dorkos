@@ -481,7 +481,7 @@ export class AgentPauseService {
     agent: PausedAgentRef,
     held: { via: HeldVia; sessionId?: string; runtime?: string; taskRunId?: string }
   ): void {
-    if (held.via === 'message') {
+    if (held.via === 'message' && agent !== UNKNOWN_HELD_AGENT) {
       try {
         recordPausedQueueActivity(this.deps.db, agent);
       } catch (err) {

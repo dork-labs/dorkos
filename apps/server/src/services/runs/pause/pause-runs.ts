@@ -79,10 +79,28 @@ async function stopRunsForPause(
   by: PausedBy
 ): Promise<PauseRunsResult> {
   const asked = new Map<string, { ref: StopRequestRef; sessionId: string }>();
-  for (const run of deps.store.liveRuns()) {
+  // A stop request that cannot be written must never keep the computer from
+  // holding the agent: each failure is logged, and the computer is told anyway.
+  const failed = (err: unknown, runId?: string): void =>
+    logger.warn('[runs] could not write a pause’s stop request; the computer is told anyway', {
+      agentId: pause.agentId,
+      ...(runId ? { runId } : {}),
+      error: err instanceof Error ? err.message : String(err),
+    });
+  let live: ReturnType<RunStore['liveRuns']> = [];
+  try {
+    live = deps.store.liveRuns();
+  } catch (err) {
+    failed(err);
+  }
+  for (const run of live) {
     if (run.agentId !== pause.agentId) continue;
-    const ref = writeStopRequest(deps.store, { runId: run.id }, { via: 'pause', by });
-    if (ref) asked.set(run.id, { ref, sessionId: run.sessionId });
+    try {
+      const ref = writeStopRequest(deps.store, { runId: run.id }, { via: 'pause', by });
+      if (ref) asked.set(run.id, { ref, sessionId: run.sessionId });
+    } catch (err) {
+      failed(err, run.id);
+    }
   }
   const answer = await deps.computer?.pause?.({ ...pause }, [...asked.keys()]);
   const stoppedChats = new Set<string>();
