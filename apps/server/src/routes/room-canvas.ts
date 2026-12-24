@@ -1,9 +1,8 @@
 /**
  * The HTTP half of a room's shared canvas — thin handlers over
- * {@link RoomCanvasService} (spec `room-canvas` §4). Its three JSON reads (the
- * list, one document, a worktree diff's two copies) are `rooms.list_canvas`,
- * `rooms.read_canvas_document` and `rooms.read_canvas_diff` on the capability
- * mount (DOR-4978, `services/rooms/doors/room-canvas-read-doors.ts`).
+ * {@link RoomCanvasService} (spec `room-canvas` §4). Two of its JSON reads (the
+ * list and one document) are `rooms.list_canvas` and `rooms.read_canvas_document`
+ * on the capability mount (DOR-4978, `services/rooms/doors/room-canvas-read-doors.ts`).
  *
  * **Mounted under the rooms router**, so `:id` is the room and every route here
  * inherits the caller resolution the rest of that file describes: an agent
@@ -46,6 +45,7 @@ import {
   tryGetRoomRepoService,
 } from '../services/rooms/index.js';
 import {
+  readCanvasDiffReview,
   REVIEWING_IS_A_PERSONS,
   writeCanvasDiffReview,
   type CanvasDiffReviewDeps,
@@ -360,7 +360,7 @@ router.post('/:documentId/editing', (c) => {
 });
 
 /**
- * The seams the review writes through, resolved per call.
+ * The seams the review reads and writes through, resolved per call.
  *
  * Late rather than captured, for the reason every other late resolution in this
  * domain gives: the repo and files services are registered further into boot
@@ -375,6 +375,32 @@ function reviewDeps(): CanvasDiffReviewDeps {
     worktreesPath: (roomId) => tryGetRoomRepoService()?.worktreesPathFor(roomId) ?? null,
   });
 }
+
+/**
+ * GET /:documentId/diff — the two copies of the file behind a worktree diff
+ * (spec `canvas-agent-seat` §8).
+ *
+ * The room's own copy and the member's, so the review can be drawn. **Not the
+ * ordinary file API**, and the module doc of `canvas-diff-review.ts` says why:
+ * a working copy lives under the DorkOS data directory, which the raw file
+ * surfaces are deliberately confined out of. Nothing here takes a directory or
+ * a path — both come off the document's own row.
+ *
+ * **A person's, both ways.** It hands back the contents of somebody ELSE's
+ * working copy, which `read_canvas` refuses an agent by design (spec
+ * `room-canvas` §8.1) — so an agent is refused 403 `PEOPLE_ONLY` here too,
+ * after the membership check.
+ *
+ * **Still a hand route** (DOR-4978): on the capability mount its path
+ * `/{id}/canvas/{documentId}/diff` would shadow `GET /media/:file` above, and
+ * the mount refuses a path that collides with a hand route.
+ */
+router.get('/:documentId/diff', (c) =>
+  roomRoute(c, 'GET /:id/canvas/:documentId/diff', async (caller) => {
+    requireCanvasAccess(c, caller, { personOnly: REVIEWING_IS_A_PERSONS });
+    return c.json(await readCanvasDiffReview(reviewDeps(), roomOf(c), c.req.param('documentId')));
+  })
+);
 
 /**
  * PUT /:documentId/diff — put a reviewed file back in the member's working copy.

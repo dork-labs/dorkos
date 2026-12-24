@@ -44,8 +44,8 @@ import type { CapabilityDeps } from '../capability-definition.js';
  * Deps for domains the boot registry carries only for the REST paths they serve, so the docs/boot
  * parity check sees them. Kept here so the suite file stays under its line budget.
  *
- * @returns The chat, audit, pause, chat-connection read and Shape list domains' deps, each
- *   answering on its own.
+ * @returns The chat, audit, pause, chat-connection read, Shape list and room list domains' deps,
+ *   each answering on its own.
  */
 export function conformanceRestDeps(): Pick<
   CapabilityDeps,
@@ -57,8 +57,11 @@ export function conformanceRestDeps(): Pick<
   | 'relayConnectionDoorDeps'
   | 'programClaimDeps'
   | 'shapeListDeps'
+  | 'roomListDeps'
 > {
   return {
+    // `GET /api/rooms` on the mount (DOR-4978): no rooms here, and no other community.
+    roomListDeps: { list: async () => ({ rooms: [], warnings: [] }) },
     // `GET /api/shapes` (DOR-4978): a data directory with no Shapes installed.
     shapeListDeps: { dorkHome: '/nonexistent-conformance-home', activeShape: () => null },
     // The chat-connection setup reads on `/api/relay` (DOR-4978): nothing set up, routes starting.
@@ -584,6 +587,14 @@ export function conformanceSampleInputs(
     'rooms.halt_agent': { roomId: fixture.roomId, authorId: 'conformance-agent' },
     'rooms.promote_hold': { roomId: fixture.roomId, authorId: 'conformance-agent' },
     'relay.remove_dead_letters': { source: 'conformance', reason: 'no route' },
+    // The room reads on the mount (DOR-4978): HTTP only, so below the mount each refuses, structured.
+    'rooms.read_room': { roomId: fixture.roomId },
+    'rooms.list_agent_chats': { roomId: fixture.roomId },
+    'rooms.list_entries': { roomId: fixture.roomId },
+    'rooms.list_files': { roomId: fixture.roomId },
+    'rooms.read_file': { roomId: fixture.roomId, path: 'ROOM.md' },
+    'rooms.list_canvas': { roomId: fixture.roomId },
+    'rooms.read_canvas_document': { roomId: fixture.roomId, documentId: 'a-conformance-document' },
     'rooms.handoff_status': { handoffId: 'a-conformance-hand-off' },
     'rooms.read_history': { roomId: fixture.roomId, limit: 5 },
     'rooms.search_history': { roomId: fixture.roomId, query: 'conformance' },

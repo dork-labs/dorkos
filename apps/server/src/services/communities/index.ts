@@ -39,7 +39,7 @@ export {
   repairCommunityCredentialPermissions,
   resolveCommunityCredential,
 } from './credentials.js';
-export { listRoomsAcrossCommunities } from './list-rooms-across-communities.js';
+export { listRoomsAcrossCommunities, roomDomainDeps } from './list-rooms-across-communities.js';
 // Only the startup wiring leaves this domain — the adapter itself is reached
 // through the registry, the way every other backend behind this port will be.
 export { registerLocalCommunity } from './local/register-local-community.js';

@@ -4,6 +4,7 @@ covers:
   - "refactor(server): the room controls' audit writer comes from boot, as Relay's does (DOR-4978)"
   - "fix(api): the room reads on the mount are classed for outside words, and the catalog serializes a canvas widget's definition (DOR-4978)"
   - 'fix(client): the app calls the room reads by their capability ids (DOR-4978)'
+  - 'fix(api): the worktree diff stays a hand route; the room reads join the pin census, the carried-over snapshot and the test mounts (DOR-4978)'
 ---
 
 ### Changed

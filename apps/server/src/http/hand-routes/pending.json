@@ -98,6 +98,7 @@
     "GET /api/owner-factors",
     "GET /api/relay/endpoints/:subject{.+}/inbox",
     "GET /api/relay/messages/:messageId/status",
+    "GET /api/rooms/:id/canvas/:documentId/diff",
     "GET /api/runtimes/claude-code/signins",
     "GET /api/runtimes/doe/credits-models",
     "GET /api/runtimes/opencode/ollama",

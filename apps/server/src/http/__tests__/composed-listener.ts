@@ -24,6 +24,8 @@ import { readStateDoorDomain } from '../../services/identity/doors/read-state-ca
 import { repoStatusCapability } from '../../services/rooms/repo/repo-status-capability.js';
 import { roomControlCapabilities } from '../../services/rooms/manage/room-control-capabilities.js';
 import { getRoomMergeService, getRoomService } from '../../services/rooms/index.js';
+import { roomReadDoorsDomain } from '../../services/rooms/doors/index.js';
+import { roomDomainDeps } from '../../services/communities/index.js';
 import { readStateDoorDeps } from '../../routes/read-cursors.js';
 import { canvasDocReadDomain } from '../../services/canvas/doc-channel/doors/doc-read-capabilities.js';
 import { setCallerOwnerReader } from '../../routes/capability-caller.js';
@@ -88,14 +90,25 @@ export function withRoomDoors(deps: HonoApiDeps = {}, readState = false): HonoAp
       return getRoomMergeService();
     },
   };
+  // The room list, over whichever room service the test set, with no other community.
+  const roomListDeps = {
+    list: (...args: Parameters<ReturnType<typeof roomDomainDeps>['roomListDeps']['list']>) =>
+      roomDomainDeps(getRoomService(), null, null).roomListDeps.list(...args),
+  };
   return {
     ...deps,
     capabilities: composeRegistry(
       [
         { name: 'rooms', capabilities: [repoStatusCapability, ...roomControlCapabilities] },
+        roomReadDoorsDomain,
         ...(readState ? [readStateDoorDomain] : []),
       ],
-      { logger: noopLogger, roomDeps: roomDeps as never, ...(readState && { readStateDoorDeps }) }
+      {
+        logger: noopLogger,
+        roomDeps: roomDeps as never,
+        roomListDeps,
+        ...(readState && { readStateDoorDeps }),
+      }
     ),
   };
 }

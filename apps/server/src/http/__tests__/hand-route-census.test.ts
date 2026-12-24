@@ -59,8 +59,8 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 317 -> 314: the Agent browser's modes, profile list and stopping a share moved onto the mount, behind the local-browser bar (DOR-4978).
 // 314 -> 312: a room's files status and a seat's move options moved, with the room caller (DOR-4978).
 // 312 -> 307: a person's room controls (behind the room caller) and removing a group of dead letters (behind the owner bar) moved onto the mount (DOR-4978).
-// 307 -> 297: a room's JSON reads (the list, threads, one room, entries, sessions, files, canvas) moved onto the capability mount (DOR-4978).
-const PENDING_CEILING = 297;
+// 307 -> 298: a room's JSON reads (the list, threads, one room, entries, sessions, files, the canvas and one document) moved onto the capability mount (DOR-4978).
+const PENDING_CEILING = 298;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';
