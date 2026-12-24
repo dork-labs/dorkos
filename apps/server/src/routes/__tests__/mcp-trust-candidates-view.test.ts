@@ -19,7 +19,7 @@ import { initConfigManager } from '../../services/core/config-manager.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { permissionViewsDomain } from '../../services/core/permissions/agent-permission-views.js';
 import { setMcpCandidateSources } from '../../services/core/permissions/mcp-trust/trusted-mcp-candidates.js';
-import { mcpEndpointOf } from '../../services/runtimes/shared/mcp-endpoints/mcp-endpoint.js';
+import { mcpEndpointOf } from '../../services/runtimes/shared/mcp-endpoints/mcp-endpoint-capture.js';
 
 const KEY = 'live-key-for-mcp-candidates';
 const URL_PATH = '/api/permissions/trusted-sources/mcp-candidates';

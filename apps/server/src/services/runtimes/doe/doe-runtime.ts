@@ -67,8 +67,10 @@ import {
   peekDoeCreditsPick,
 } from './auto-model.js';
 import { doeSkillCommands } from './skill-menu.js';
-import { mcpCaptureFor } from '../shared/mcp-endpoints/mcp-endpoint-capture.js';
-import { recordDoeMcpEndpoints } from './mcp-endpoint-capture.js';
+import {
+  mcpCaptureFor,
+  recordDoeMcpEndpoints,
+} from '../shared/mcp-endpoints/mcp-endpoint-capture.js';
 /** Host injection permits real offline fixtures without replacing the adapter's session behavior. */
 export interface DoeRuntimeOptions {
   directory?: string;

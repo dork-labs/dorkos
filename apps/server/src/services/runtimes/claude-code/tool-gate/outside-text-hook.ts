@@ -15,10 +15,10 @@
  */
 import type { HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
 import { markRunningTurnOutsider } from '../../../core/turn-power/turn-levels.js';
-import { withMcpEndpoint } from '../../shared/mcp-endpoints/mcp-endpoint-capture.js';
 import {
   CLAUDE_CODE_OUTSIDE_TEXT_MATCHER,
   toolReadsOutsideText,
+  withMcpEndpoint,
 } from '../../shared/tools/outside-text-tools.js';
 import { outsideTextSourceOf } from '../../shared/tools/outside-text-source.js';
 

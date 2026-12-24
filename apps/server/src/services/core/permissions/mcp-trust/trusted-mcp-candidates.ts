@@ -33,8 +33,8 @@ import { encodePageCursor, openPageCursor } from '../../../../lib/paging/keyset-
 import type {
   McpEndpoint,
   McpEndpointConfig,
-} from '../../../runtimes/shared/mcp-endpoints/mcp-endpoint.js';
-import type { RecentMcpEndpoint } from '../../../runtimes/shared/mcp-endpoints/mcp-endpoint-capture.js';
+  RecentMcpEndpoint,
+} from '../../../runtimes/shared/mcp-endpoints/mcp-endpoint-capture.js';
 
 /** Where the candidates are read from, and how an endpoint is told. Set once at boot. */
 export interface McpCandidateSources {

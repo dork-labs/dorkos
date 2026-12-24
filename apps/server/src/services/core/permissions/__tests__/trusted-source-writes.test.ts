@@ -20,7 +20,7 @@ import {
   listMcpTrustCandidates,
   setMcpCandidateSources,
 } from '../mcp-trust/trusted-mcp-candidates.js';
-import { mcpEndpointOf } from '../../../runtimes/shared/mcp-endpoints/mcp-endpoint.js';
+import { mcpEndpointOf } from '../../../runtimes/shared/mcp-endpoints/mcp-endpoint-capture.js';
 import { createPermissionWorld } from './permission-fixtures.js';
 
 const LOCAL = personWriter('local-trust');

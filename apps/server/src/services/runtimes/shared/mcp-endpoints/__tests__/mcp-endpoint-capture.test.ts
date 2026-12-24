@@ -12,17 +12,17 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { TrustedSource } from '@dorkos/shared/permissions';
 import { outsideTextMarker } from '../../../../record/audit/outside-text-stream.js';
-import { recordDoeMcpEndpoints } from '../../../doe/mcp-endpoint-capture.js';
 import { capturedMcpServersOf } from '../../../claude-code/messaging/launch-probes.js';
 import {
   mcpCaptureFor,
-  openMcpCaptureTurn,
+  mcpEndpointOf,
   recentMcpEndpoints,
+  recordDoeMcpEndpoints,
   resetMcpEndpointCaptures,
-  withMcpEndpoint,
   type CapturedMcpServer,
+  type McpEndpointConfig,
 } from '../mcp-endpoint-capture.js';
-import { mcpEndpointOf, type McpEndpointConfig } from '../mcp-endpoint.js';
+import { openMcpCaptureTurn, withMcpEndpoint } from '../../tools/outside-text-tools.js';
 import {
   isTrustedSource,
   setTrustedSourcesPort,

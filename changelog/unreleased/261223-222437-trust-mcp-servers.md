@@ -3,6 +3,7 @@ covers:
   - 'feat(permissions): trust an MCP server only at the endpoint it was added with (fewer asks 4c)'
   - 'feat(permissions): a person reads the MCP servers that can be trusted (fewer asks 4c)'
   - 'feat(permissions): pick an MCP server to trust, and see the exact endpoint it binds to (fewer asks 4c)'
+  - 'refactor(permissions): one module captures and fingerprints MCP endpoints'
 ---
 
 ### Added

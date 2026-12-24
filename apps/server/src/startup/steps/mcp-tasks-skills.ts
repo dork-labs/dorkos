@@ -59,8 +59,12 @@ import { sayReservedNameServers } from '../../services/mesh/global-mcp/global-mc
 import { GlobalMcpToolLedger } from '../../services/mesh/global-mcp/global-mcp-tools.js';
 import { setGlobalMcpServerLookup } from '../../services/runtimes/claude-code/tool-gate/global-server-always-allow.js';
 import { setMcpCandidateSources } from '../../services/core/permissions/mcp-trust/trusted-mcp-candidates.js';
-import { mcpEndpointOf } from '../../services/runtimes/shared/mcp-endpoints/mcp-endpoint.js';
-import { recentMcpEndpoints } from '../../services/runtimes/shared/mcp-endpoints/mcp-endpoint-capture.js';
+import {
+  mcpEndpointOf,
+  recentMcpEndpoints,
+} from '../../services/runtimes/shared/mcp-endpoints/mcp-endpoint-capture.js';
+import { setMcpCaptureSessionKeys } from '../../services/runtimes/shared/tools/outside-text-tools.js';
+import { primaryOf } from '../../services/session/resolution/session-key-registry.js';
 import { setManagedServerNames } from '../../services/runtimes/claude-code/tool-gate/managed-server-deny.js';
 import { credentialStore } from '../../services/core/credential-provider.js';
 
@@ -234,6 +238,7 @@ export async function wireMcpTasksAndSkills(refs: ServerRefs, built: WireMcpTask
     });
     // The MCP servers a person can trust (spec `fewer-asks` §7.2): the configs DorkOS holds, as
     // each agent gets them. Read when the Permissions page asks.
+    setMcpCaptureSessionKeys(primaryOf);
     const injectedServers = refs.agentMcpServerService;
     const agentList = refs.meshCore.agentRegistry;
     setMcpCandidateSources({

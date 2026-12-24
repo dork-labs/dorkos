@@ -28,8 +28,8 @@ import { LAUNCH_PROBE_ACK_TIMEOUT_MS, requestWithinBound } from '../sessions/bou
 import {
   mcpCaptureFor,
   type CapturedMcpServer,
+  type McpEndpointConfig,
 } from '../../shared/mcp-endpoints/mcp-endpoint-capture.js';
-import type { McpEndpointConfig } from '../../shared/mcp-endpoints/mcp-endpoint.js';
 import { toMcpAppConnection, type MessageSenderOpts } from './message-sender-shared.js';
 
 /** A status's config, when it is one with an endpoint: a stdio command, or an http/sse address. */
