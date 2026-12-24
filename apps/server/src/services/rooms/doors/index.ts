@@ -12,7 +12,11 @@ import { roomReadDoors } from './room-read-doors.js';
 import { roomFileReadDoors } from './room-file-read-doors.js';
 import { roomCanvasReadDoors } from './room-canvas-read-doors.js';
 
-/** The room reads on their REST paths, wherever the rooms domain is composed. */
+/**
+ * The room reads on their REST paths, wherever the rooms domain is composed.
+ *
+ * @internal Exported for testing; boot composes it through {@link ROOM_DOMAINS}.
+ */
 export const roomReadDoorsDomain: CapabilityDomain = {
   name: 'rooms',
   capabilities: [...roomReadDoors, ...roomFileReadDoors, ...roomCanvasReadDoors],

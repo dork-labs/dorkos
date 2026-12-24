@@ -75,6 +75,7 @@ function roomsNotShownHere(label: string, count: number): string {
  * @param opts.query - The `kind` / `includeArchived` filter, as sent.
  * @param opts.registry - The community registry; defaults to the singleton.
  * @param opts.timeoutMs - Per-community budget, passed through to the aggregation.
+ * @internal Exported for testing; boot reaches it through {@link roomDomainDeps}.
  */
 export async function listRoomsAcrossCommunities(opts: {
   service: Pick<RoomService, 'listRooms'>;

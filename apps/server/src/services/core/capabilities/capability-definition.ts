@@ -668,7 +668,7 @@ export { agentCredentialDigest } from './context/caller-binding.js';
  * One refusal a moved hand route answered on its own (DOR-4978, "own refusal sentences"): the
  * status, problem code and sentence it sent, word for word, and when, for the API document.
  */
-export interface OwnRefusal {
+interface OwnRefusal {
   /** The status the hand route answered; it must be `code`'s own status on the shared list. */
   readonly status: CapabilityHttpErrorStatus;
   /** The problem code the hand route answered. */
