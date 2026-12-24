@@ -186,6 +186,21 @@ const pairs = [
     'apps/server/src/__tests__/computer-entry-importsx-baseline.json',
   ],
   [
+    'apps/server/src/__tests__/computer-entry.test.ts',
+    'apps/server/src/__tests__/computer-entryx.test.ts',
+  ],
+  [
+    'apps/server/src/__tests__/computer-entry-graph.ts',
+    'apps/server/src/__tests__/computer-entry-graphx.ts',
+  ],
+  [
+    'apps/server/src/__tests__/fixtures/computer-entry-graph/with-auth-import.ts',
+    'apps/server/src/__tests__/fixtures/computer-entry-graphx/with-auth-import.ts',
+  ],
+  ['apps/server/eslint-rules/sides.json', 'apps/server/eslint-rules/sidesx.json'],
+  ['apps/server/eslint-rules/computer-wall.js', 'apps/server/eslint-rules/computer-wallx.js'],
+  ['scripts/lib/code-only.mjs', 'scripts/lib/code-onlyx.mjs'],
+  [
     'apps/server/src/services/core/request-code/request-code.ts',
     'apps/server/src/services/core/request-codex/request-code.ts',
   ],

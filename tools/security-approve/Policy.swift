@@ -94,7 +94,10 @@ let gatePathEntries = #"""
 ^apps/server/src/env\.ts$
 ^apps/server/src/index\.ts$
 ^apps/server/src/computer-entry\.ts$
-^apps/server/src/__tests__/computer-entry-(imports\.test\.ts|imports-baseline\.json|graph\.ts)$
+^apps/server/src/__tests__/computer-entry(-imports\.test\.ts|-imports-baseline\.json|-graph\.ts|\.test\.ts)$
+^apps/server/src/__tests__/fixtures/computer-entry-graph/
+^apps/server/eslint-rules/(sides\.json|computer-wall\.js)$
+^scripts/lib/code-only\.mjs$
 ^apps/server/src/lib/process/
 ^apps/server/src/(http|routes|middleware)/
 ^apps/server/src/services/(connectors|relay|extensions|mesh|browser|session/local-browser|core/browser-registry|session/chat-rows)/

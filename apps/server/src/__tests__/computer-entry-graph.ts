@@ -9,8 +9,9 @@
  * scanned (comments and literals blanked by `scripts/lib/code-only.mjs`) for
  * a computed `require` or `import()`, a `createRequire` whose require is
  * called (one used only to `.resolve` a path loads nothing), a native `.node`
- * addon, and a child entry (`fork`, `new Worker`, or a spawn of
- * `process.execPath`). A child entry named by a literal path is walked as a
+ * addon (an import or `process.dlopen`), `module.require`, `eval`, `new
+ * Function`, a start of Node (`process.execPath`, `process.argv[0]` or
+ * `'node'`), and a child entry (`fork`, `new Worker`). A child entry named by a literal path is walked as a
  * root of its own; any other is a computed load, and fails.
  *
  * @module __tests__/computer-entry-graph
@@ -46,30 +47,55 @@ interface LoadPattern {
 
 // In `codeOnly` text a literal argument is blanks, so `(\s*[),]` means "a literal".
 const LOADS: readonly LoadPattern[] = [
-  { what: 'a computed require', pattern: /\brequire\s*\(\s*(?![\s),])/gu },
+  { what: 'a computed require', pattern: /(?<![.\w$])require\s*\(\s*(?![\s),])/gu },
   { what: 'a computed import()', pattern: /\bimport\s*\(\s*(?![\s),])/gu },
+  { what: 'a module.require', pattern: /\bmodule\s*\.\s*require\s*\(/gu },
+  { what: 'a native addon load', pattern: /\bprocess\s*\.\s*dlopen\s*\(/gu },
+  { what: 'an eval', pattern: /(?<![.\w$])eval\s*\(/gu },
+  { what: 'a new Function', pattern: /\bnew\s+Function\s*\(/gu },
   { what: 'a forked child entry', pattern: /\bfork\s*\(/gu, childEntry: true },
   { what: 'a worker entry', pattern: /\bnew\s+Worker\s*\(/gu, childEntry: true },
-  {
-    what: 'a spawn of this Node',
-    pattern: /\b(?:spawn|spawnSync|execFile|execFileSync)\s*\(\s*process\.execPath\b/gu,
-  },
 ];
 
+/** A process start: its first argument decides whether it starts Node on code of its own. */
+const SPAWN = /\b(?:spawn|spawnSync|exec|execSync|execFile|execFileSync)\s*\(/gu;
+
+/** A first argument that starts this Node, or any `node`, on code the walk cannot see. */
+const STARTS_NODE =
+  /^\s*(?:process\s*\.\s*execPath\b|process\s*\.\s*argv\s*\[\s*0\s*\]|(['"`])node(?:\.exe)?(?:\s[^'"`]*)?\1)/u;
+
+/** The names `createRequire` goes by in a file: its own, and any `as` alias. */
+function createRequireNames(code: string): string[] {
+  const aliases = [...code.matchAll(/\bcreateRequire\s+as\s+([\w$]+)/gu)].map((m) => m[1]);
+  return ['createRequire', ...aliases];
+}
+
 /**
- * The `createRequire`s whose require is called, so loads code: one bound to a
- * name the file then calls, or one called where it is made. A require used
- * only for `.resolve` (finding an executable's path) loads nothing.
+ * How many `createRequire`s make a require that can load code. A require used
+ * only for `.resolve` (finding an executable's path) loads nothing; one called,
+ * aliased, passed on, `.call`ed or `.apply`d, or made without a name, does.
  */
 function requiresThatLoad(code: string): number {
   let loads = 0;
-  for (const made of code.matchAll(/(?:\b(\w+)\s*=\s*)?\bcreateRequire\s*\(/gu)) {
-    const name = made[1];
-    if (!name) {
-      loads += 1;
-      continue;
+  for (const maker of createRequireNames(code)) {
+    const made = new RegExp(`(?:(?<![.\\w$])([\\w$]+)\\s*=\\s*)?(?<![.\\w$])${maker}\\s*\\(`, 'gu');
+    for (const match of code.matchAll(made)) {
+      const name = match[1];
+      if (!name) {
+        loads += 1;
+        continue;
+      }
+      const uses = [...code.matchAll(new RegExp(`(?<![.\\w$])${name}(?![\\w$])`, 'gu'))];
+      // Every use but the binding itself must be `<name>.resolve`.
+      const loading = uses.filter((use) => {
+        const at = (use.index ?? 0) + use[0].length;
+        if (use.index === match.index) return false;
+        // Its own declaration or annotation (`let r: NodeJS.Require`), or a reassignment.
+        if (/^\s*(?::|=(?!=))/u.test(code.slice(at))) return false;
+        return !/^\s*\.\s*resolve\b/u.test(code.slice(at));
+      });
+      if (loading.length > 0) loads += 1;
     }
-    if (new RegExp(`(?<![.\\w])${name}\\s*\\(`, 'u').test(code)) loads += 1;
   }
   return loads;
 }
@@ -109,6 +135,10 @@ export function scanLoads(file: string): { computed: string[]; children: string[
       if (child) children.push(child);
       else computed.push(`${relative(REPO_ROOT, file)}: ${what}`);
     }
+  }
+  for (const match of code.matchAll(SPAWN)) {
+    if (STARTS_NODE.test(literals.slice((match.index ?? 0) + match[0].length)))
+      computed.push(`${relative(REPO_ROOT, file)}: a start of Node on code the walk cannot see`);
   }
   for (let i = requiresThatLoad(code); i > 0; i -= 1)
     computed.push(`${relative(REPO_ROOT, file)}: a createRequire whose require is called`);
