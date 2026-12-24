@@ -115,6 +115,9 @@ export const DATA_FOLDER_SECRET_PATHS = group('data', 'read', [
   // Chat bot tokens, stored as written (`relay/adapter-config.ts`).
   ['relay/adapters.json*', 'file'],
   ['relay/.adapters.json.*.tmp', 'file'],
+  // The relay's access rules, and their `<name>.<pid>.<uuid>.tmp` beside them while being
+  // written (`packages/relay/src/access-control.ts`). Only the server reads them.
+  ['relay/access-rules.json*', 'file'],
   // MCP servers for every agent: arguments stay in plain text, and can hold a secret.
   ['mcp/global-servers.json*', 'file'],
   ['mcp/.global-servers.json.*.tmp', 'file'],
@@ -309,6 +312,9 @@ export const AGENT_FOLDER_SECRET_PATHS = group(
  * - `relay/agent-sessions.json` (and its temp files beside it) maps each agent to
  *   the session its relay messages resume (`relay/agent-session-store.ts`). Only
  *   the server writes it.
+ * - `relay/access-rules.json` (and its temp files beside it) says which relay
+ *   subjects may message which (`packages/relay/src/access-control.ts`). The
+ *   relay reloads it when it changes; only the server writes it.
  * - `browser/storage-state.json` (and its temp file) is the signed-in session
  *   every agent browser starts from, and `browser/profile/` the profile
  *   `dorkos browser login` saves it from. An agent that could write either could
@@ -348,6 +354,7 @@ export const PERSON_ONLY_DATA_PATHS: readonly ProtectedPath[] = [
     ['relay/.bindings.json.*.tmp', 'file'],
     ['relay/agent-sessions.json*', 'file'],
     ['relay/.agent-sessions.json.*.tmp', 'file'],
+    ['relay/access-rules.json*', 'file'],
   ]),
   ...belowFull(
     group('data', 'write', [

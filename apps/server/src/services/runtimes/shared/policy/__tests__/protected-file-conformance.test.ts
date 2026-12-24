@@ -153,6 +153,21 @@ describe.each(adapters)('%s native file protection', (adapter) => {
     expect(await refused(adapter, target, 'write', true)).toBe(true);
   });
 
+  // The relay's access rules and their temp file (`<name>.<pid>.<uuid>.tmp`, beside them), in the
+  // data folder and its default copy: only the server reads or writes them.
+  it.each([
+    'relay/access-rules.json',
+    'relay/access-rules.json.4242.made-up-uuid.tmp',
+    '.dork/relay/access-rules.json',
+  ])('refuses reading and writing %s below Full and at Full', async (file) => {
+    const base = file.startsWith('.dork/') ? roots.home : roots.data;
+    const target = path.join(base, file);
+    for (const operation of ['read', 'write'] as const) {
+      expect(await refused(adapter, target, operation)).toBe(true);
+      expect(await refused(adapter, target, operation, true)).toBe(true);
+    }
+  });
+
   // The default data folder's copy of each data entry, for a launch whose data folder is somewhere
   // else: derived from the data list, so a missing copy fails here. A folder's copy is probed
   // with a file inside it, the way a write lands.

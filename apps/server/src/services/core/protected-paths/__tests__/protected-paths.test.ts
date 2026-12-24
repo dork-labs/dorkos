@@ -101,6 +101,7 @@ describe('protected paths', () => {
       'dork*.db*',
       'relay/adapters.json*',
       'relay/.adapters.json.*.tmp',
+      'relay/access-rules.json*',
       'mcp/global-servers.json*',
       'mcp/.global-servers.json.*.tmp',
       'push/**',
@@ -186,6 +187,7 @@ describe('protected paths', () => {
       'relay/.bindings.json.*.tmp',
       'relay/agent-sessions.json*',
       'relay/.agent-sessions.json.*.tmp',
+      'relay/access-rules.json*',
       'browser-profiles/**',
       'local-browser/saved-logins/**',
       'browser/storage-state.json',
@@ -242,6 +244,7 @@ describe('protected paths', () => {
       '.dork/relay/.bindings.json.*.tmp',
       '.dork/relay/agent-sessions.json*',
       '.dork/relay/.agent-sessions.json.*.tmp',
+      '.dork/relay/access-rules.json*',
       '.dork/browser-profiles/**',
       '.dork/local-browser/saved-logins/**',
     ]);
