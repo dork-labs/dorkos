@@ -1474,11 +1474,9 @@ export interface CommandIntentOpts extends MessageOpts {
 export type DeliverMode = 'steer' | 'stage';
 
 /** Inputs for {@link AgentRuntime.deliverIntoTurn}. */
-export interface DeliverIntoTurnOpts {
+export interface DeliverIntoTurnOpts extends Pick<MessageOpts, 'wordsFrom'> {
   /** `'steer'` reaches the live turn; `'stage'` reaches the transcript only. */
   mode: DeliverMode;
-  /** Where this message's words came from, as {@link MessageOpts.wordsFrom}. */
-  wordsFrom?: MessageOpts['wordsFrom'];
   /**
    * The server-minted correlation id for this delivery (see
    * {@link MessageOpts.messageId}). A steer joins a turn whose `result` is
