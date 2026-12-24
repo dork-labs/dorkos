@@ -87,7 +87,7 @@ const ComputerConfigAccountSchema = z.strictObject({
 export const ComputerConfigViewSchema = z.strictObject({
   runtimes: z.strictObject({
     default: ShortTextSchema,
-    defaultTrustStop: z.enum(['ask', 'act', 'autonomy']),
+    defaultTrustStop: TrustStopSchema,
     maxAgentChats: z.number().int().min(1).max(64),
     claudeCode: z.strictObject({
       defaultModel: ModelSchema,
@@ -112,7 +112,7 @@ export type ComputerConfigView = z.infer<typeof ComputerConfigViewSchema>;
 export interface ComputerConfigSource {
   readonly runtimes: {
     readonly default: string;
-    readonly defaultTrustStop: 'ask' | 'act' | 'autonomy';
+    readonly defaultTrustStop: 'ask' | 'act' | 'autonomy' | null;
     readonly maxAgentChats: number;
     readonly claudeCode: {
       readonly defaultModel: string | null;

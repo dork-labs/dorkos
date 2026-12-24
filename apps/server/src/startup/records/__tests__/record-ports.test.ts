@@ -104,6 +104,7 @@ describe('the boot registers the record writers’ ports', () => {
       'roomWords',
       'seatFailed',
       'toolCall',
+      'turnHeld',
     ]);
   });
 
