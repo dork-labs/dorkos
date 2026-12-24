@@ -5,7 +5,7 @@ kind: experiment
 status: proposed
 actor: agent
 gates: [wf.queue-flake-rerun.rerun]
-prs: []
+prs: [6184]
 hypothesis:
   metric: tracked.job-flake-pr-wait
   baseline: 107

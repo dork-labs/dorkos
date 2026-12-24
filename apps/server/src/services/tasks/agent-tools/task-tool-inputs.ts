@@ -7,6 +7,7 @@ import {
   TASK_DURATION_MAX,
   TASK_DURATION_PATTERN,
 } from '@dorkos/shared/schemas';
+import { TaskCronSchema } from '@dorkos/shared/task-cron';
 import type { EffortLevel, PermissionMode } from '@dorkos/shared/types';
 import {
   ACCEPT_FILE_HASH_DESCRIPTION,
@@ -56,12 +57,10 @@ const permissionProposalInputs = {
 export const CREATE_TASK_INPUT = {
   name: z.string().describe('Name for the scheduled task'),
   prompt: z.string().describe('The prompt to send to the agent on each run'),
-  cron: z
-    .string()
-    .optional()
-    .describe(
-      'Cron expression (e.g., "0 2 * * *" for daily at 2am). Left out only with `runOnce`.'
-    ),
+  cron: TaskCronSchema.optional().describe(
+    'Cron expression (e.g., "0 2 * * *" for daily at 2am), at most 256 characters. ' +
+      'Left out only with `runOnce`.'
+  ),
   runOnce: RUN_ONCE_ARG,
   allowList: ALLOW_LIST_ARG,
   reason: z.string().describe(REASON_DESCRIPTION),
@@ -86,7 +85,7 @@ export const UPDATE_TASK_INPUT = {
   id: z.string().describe('Schedule ID to update'),
   name: TaskNameSchema.optional().describe('New name (lowercase kebab-case slug)'),
   prompt: z.string().optional().describe('New prompt'),
-  cron: z.string().optional().describe('New cron expression'),
+  cron: TaskCronSchema.optional().describe('New cron expression, at most 256 characters'),
   enabled: z.boolean().optional().describe('Enable or disable the schedule'),
   timezone: z.string().optional().describe('New timezone'),
   maxRuntime: durationArgument.describe('New max runtime (e.g., "5m", "1h")'),

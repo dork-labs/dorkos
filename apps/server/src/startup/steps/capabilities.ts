@@ -24,6 +24,7 @@ import { logger } from '../../lib/logger.js';
 import { auditCapabilityDeps } from '../../services/record/audit/index.js';
 import { createDorkLinkLookups } from '../../services/core/links/link-lookups.js';
 import { callerViewer } from '../../services/rooms/service/room-caller-author.js';
+import { roomDomainDeps } from '../../services/communities/index.js';
 import { sessionExists } from '../../services/session/launch/session-exists.js';
 import { kitDepsFor } from './capability-wiring/kit-wiring.js';
 import * as heartbeats from '../../services/heartbeats/index.js';
@@ -306,15 +307,9 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       ...relaySetupReadDepsFrom(deps.relay), // the chat-connection setup reads (DOR-4978)
       // Terminal close, agent-file status, Shapes and the claim feed (DOR-4978).
       ...routeDoorDeps(deps),
-      // The rooms domain (room-participation spec §10.2, §10.3): the verbs an
-      // agent has in the rooms it belongs to. The SAME service instances the
-      // REST routes and the trigger dispatcher hold — one set of membership
-      // rules, one cascade guard, one budget, one merge queue, whichever surface
-      // reaches them.
-      roomDeps: { rooms: roomService, merges: roomMerges, repos: roomRepos },
-      // How a saved note learns which room it was written in (DOR-632), derived for the
-      // CALLING session so a model cannot name its own provenance.
-      memoryDeps: { roomLabelForSession: (id: string) => roomService.roomLabelForSession(id) },
+      // The rooms domain, the room list on the mount and a note's room label (one set of
+      // membership rules, one cascade guard, one budget, one merge queue, whichever surface).
+      ...roomDomainDeps(roomService, roomMerges, roomRepos),
       ...memoryTidyDepsFor(() => refs.meshCore), // the memory tidy and its doors (DOR-4308)
       // `audit.verify`: anyone may check the audit log's chain (spec `audit-trail`).
       auditDeps: {

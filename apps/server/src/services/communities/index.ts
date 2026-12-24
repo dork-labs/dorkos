@@ -7,7 +7,7 @@
  * discipline every machine-managed adapter resolves through.
  *
  * `GET /api/rooms` is the port's production consumer, through
- * {@link listRoomsAcrossCommunities} — which also says, at length, why this
+ * `listRoomsAcrossCommunities` — which also says, at length, why this
  * machine's own rooms deliberately do not travel over it.
  *
  * Two concrete adapters live here. `local/` is this machine's own SQLite rooms,
@@ -39,7 +39,7 @@ export {
   repairCommunityCredentialPermissions,
   resolveCommunityCredential,
 } from './credentials.js';
-export { listRoomsAcrossCommunities } from './list-rooms-across-communities.js';
+export { roomDomainDeps } from './list-rooms-across-communities.js';
 // Only the startup wiring leaves this domain — the adapter itself is reached
 // through the registry, the way every other backend behind this port will be.
 export { registerLocalCommunity } from './local/register-local-community.js';

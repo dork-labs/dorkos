@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { roomDoorGroup } from '../../http/__tests__/composed-listener.js';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createHash } from 'node:crypto';
@@ -130,7 +131,7 @@ describe('a Community removal drops the local files of a delivered post', () => 
       attachmentBytes: store,
       publishRevisions: (localRoomId, seqs) => service.publishEntryRevisions(localRoomId, seqs),
     });
-    const app = honoGroupListener({ path: '/api/rooms', routes: roomsRouter });
+    const app = honoGroupListener([roomDoorGroup(), { path: '/api/rooms', routes: roomsRouter }]);
     fixtureTarget.mount(app);
   });
 

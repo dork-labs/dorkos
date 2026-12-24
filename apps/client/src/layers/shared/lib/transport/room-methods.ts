@@ -155,12 +155,12 @@ export function createRoomMethods(baseUrl: string) {
   return {
     async listRooms(query?: ListRoomsQuery): Promise<RoomSummary[]> {
       const { kind, includeArchived } = query ?? {};
-      const list = await api.call('rooms.list', { query: { kind, includeArchived } });
+      const list = await api.call('rooms.list_rooms', { query: { kind, includeArchived } });
       return (list as { rooms: RoomSummary[] }).rooms;
     },
 
     async listThreads(query?: ListThreadsQuery): Promise<ThreadSummary[]> {
-      const list = await api.call('rooms.listThreads', { query: { limit: query?.limit } });
+      const list = await api.call('rooms.list_threads', { query: { limit: query?.limit } });
       return (list as { threads: ThreadSummary[] }).threads;
     },
 
@@ -169,7 +169,7 @@ export function createRoomMethods(baseUrl: string) {
     },
 
     async getRoom(id: string): Promise<RoomWithRoster> {
-      return (await api.call('rooms.get', { path: { id } })) as RoomWithRoster;
+      return (await api.call('rooms.read_room', { path: { id } })) as RoomWithRoster;
     },
 
     async enableRoomRepo(id: string): Promise<EnableRoomRepoResponse> {
@@ -201,7 +201,7 @@ export function createRoomMethods(baseUrl: string) {
       query?: ListRoomEntriesQuery
     ): Promise<RoomEntryListResponse> {
       const { before, limit } = query ?? {};
-      return (await api.call('rooms.listEntries', {
+      return (await api.call('rooms.list_entries', {
         path: { id },
         query: { before, limit },
       })) as RoomEntryListResponse;
@@ -214,7 +214,7 @@ export function createRoomMethods(baseUrl: string) {
      * for the two ends to disagree about what a filename is.
      */
     async readRoomFiles(id: string, path?: string): Promise<RoomFileListResponse> {
-      return (await api.call('rooms.getFiles', {
+      return (await api.call('rooms.list_files', {
         path: { id },
         query: { path },
       })) as RoomFileListResponse;
@@ -222,7 +222,7 @@ export function createRoomMethods(baseUrl: string) {
 
     /** One file out of a room's `main`, for the same reason in the same shape. */
     async readRoomFileContent(id: string, path: string): Promise<RoomFileContentResponse> {
-      return (await api.call('rooms.getFilesContent', {
+      return (await api.call('rooms.read_file', {
         path: { id },
         query: { path },
       })) as RoomFileContentResponse;
@@ -433,7 +433,7 @@ export function createRoomMethods(baseUrl: string) {
      * see the port's own note.
      */
     async listRoomSessions(id: string): Promise<RoomSessionsResponse> {
-      return (await api.call('rooms.getSessions', { path: { id } })) as RoomSessionsResponse;
+      return (await api.call('rooms.list_agent_chats', { path: { id } })) as RoomSessionsResponse;
     },
 
     /** Open an agent's Direct chat (rule S12), made on first need. */

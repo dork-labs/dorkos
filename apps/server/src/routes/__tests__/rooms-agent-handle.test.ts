@@ -76,7 +76,7 @@ vi.mock('../../http/request-facts.js', async (importOriginal) => {
 /** How the next request arrives: from the network or not, over an encrypted socket or not. */
 const via = { lan: false, encrypted: false };
 
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withRoomDoors } from '../../http/__tests__/composed-listener.js';
 import { createRoomSubsystem, getRoomService, setRoomService } from '../../services/rooms/index.js';
 import { setReadCursorService } from '../../services/core/read-cursor-service.js';
 import {
@@ -88,7 +88,7 @@ import { ActivityService } from '../../services/record/activity/activity-service
 import { setHandleRenameActivity } from '../../services/rooms/handles/rename-author-handle.js';
 
 const admission = new MainRequestAdmission();
-const testServer = listeningServer(composedListener(admission));
+const testServer = listeningServer(composedListener(admission, withRoomDoors()));
 
 const ANA_PATH = '/agents/ana';
 const BO_PATH = '/agents/bo';

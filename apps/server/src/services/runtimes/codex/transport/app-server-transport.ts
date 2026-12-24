@@ -419,7 +419,7 @@ export class AppServerCodexTransport implements CodexTransport {
       if (loaded.threadId !== current) clear = await this.settleLingering(process, loaded.threadId);
     } catch (err) {
       release?.();
-      yield* failedSetup(sessionId, err);
+      yield* failedSetup(sessionId, err, request.tools.referenceEnv?.DORKOS_AGENT_ID);
       return;
     }
     if (loaded.retired !== undefined) this.retire(process, loaded.retired);

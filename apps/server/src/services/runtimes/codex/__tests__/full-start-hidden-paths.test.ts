@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CodexHiddenPathsUnheldError,
   mountPoints,
@@ -9,6 +9,10 @@ import {
   type FolderHost,
 } from '../policy/full-start-hidden-paths.js';
 import { failedSetup } from '../transport/app-server-turn-failures.js';
+import {
+  stopWritingRecords,
+  writeRecordsThrough,
+} from '../../../session/turn-port/__tests__/record-capture.js';
 
 /** One `/proc/self/mountinfo` line for a mount at `point`. */
 const mountLine = (id: number, point: string) =>
@@ -254,4 +258,25 @@ it('shows the owner the plain reason when a Full start refuses', () => {
     },
     { type: 'done', data: { sessionId: 's1' } },
   ]);
+});
+
+it('writes one audit row naming the chat and its agent when a Full start refuses', () => {
+  const audit = vi.fn(() => true);
+  writeRecordsThrough({ audit });
+  try {
+    Array.from(
+      failedSetup('chat-demo-1', new CodexHiddenPathsUnheldError(['/home/u/.dork']), 'agent-1')
+    );
+  } finally {
+    stopWritingRecords();
+  }
+  expect(audit).toHaveBeenCalledTimes(1);
+  expect(audit).toHaveBeenCalledWith({
+    action: 'codex.full_start.refused',
+    operation: 'execute',
+    target: { type: 'session', id: 'chat-demo-1', containerId: 'agent-1' },
+    outcome: 'refused',
+    error: 'codex_full_hidden_paths_unheld',
+    summary: 'Codex Full start refused on Linux',
+  });
 });
