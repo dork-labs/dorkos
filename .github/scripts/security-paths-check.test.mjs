@@ -143,6 +143,7 @@ const pairs = [
   ['packages/shared/src/agent-runtime.ts', 'packages/shared/src/agent-runtimex.ts'],
   ['packages/shared/src/untrusted-text.ts', 'packages/shared/src/untrusted-textx.ts'],
   ['packages/shared/src/approval-schemas.ts', 'packages/shared/src/approval-schemasx.ts'],
+  ['packages/shared/src/ui-state-schema.ts', 'packages/shared/src/ui-state-schemax.ts'],
   [
     'packages/shared/src/extension-approval-schemas.ts',
     'packages/shared/src/extension-approval-schemasx.ts',

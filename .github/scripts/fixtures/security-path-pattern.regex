@@ -80,6 +80,7 @@
 ^drizzle/
 (^|/)drizzle/
 ^packages/shared/src/schemas\.ts$
+^packages/shared/src/ui-state-schema\.ts$
 ^packages/shared/src/(signed-in-devices|canvas-doc-routes)\.ts$
 ^packages/cli/src/lib/agent-browser/
 ^packages/cli/src/(consent-config-store|harness-consent|harness-[a-z-]+)\.ts$

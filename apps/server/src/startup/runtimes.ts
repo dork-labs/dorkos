@@ -379,7 +379,8 @@ export async function registerRuntimes(deps: RuntimeStartupDeps): Promise<Regist
     // production runtimes are registered — and keep applying it, so changing it
     // in Settings takes effect on the next session rather than the next restart.
     // An unregistered value (disabled runtime, typo) keeps the built-in default
-    // rather than failing boot.
+    // rather than failing boot. The full server's host runtimes register first,
+    // so one of them can be that default.
     await deps.registerHostRuntimes?.(dorkHome, sessionAttachmentStore);
     applyAndWatchConfiguredDefaultRuntime(runtimeRegistry, {
       read: () => configManager.get('runtimes').default,
