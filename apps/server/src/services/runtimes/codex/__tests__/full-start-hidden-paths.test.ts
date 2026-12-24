@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  CodexFullHiddenPathsError,
+  CodexHiddenPathsUnheldError,
   mountPoints,
   movableHiddenPathFolders,
   type FolderHost,
@@ -241,7 +241,7 @@ describe('movableHiddenPathFolders', () => {
 });
 
 it('shows the owner the plain reason when a Full start refuses', () => {
-  const refused = new CodexFullHiddenPathsError(['/home/u/.dork']);
+  const refused = new CodexHiddenPathsUnheldError(['/home/u/.dork']);
   expect([...failedSetup('s1', refused)]).toEqual([
     {
       type: 'error',

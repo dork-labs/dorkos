@@ -14,7 +14,7 @@ import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { resolveCodexVendoredBinary } from '../../check-dependencies.js';
 import { createCodexEventContext } from '../../event-mapper.js';
-import { CodexFullHiddenPathsError } from '../../policy/full-start-hidden-paths.js';
+import { CodexHiddenPathsUnheldError } from '../../policy/full-start-hidden-paths.js';
 import {
   codexPermissionProfile,
   codexProtectedConfig,
@@ -137,8 +137,8 @@ linuxSuite('Full keeps hidden paths hidden on Linux', { timeout: 90_000 }, () =>
       (error: unknown) => error
     );
     // Refused before any Codex process starts, so no command can run.
-    expect(refused).toBeInstanceOf(CodexFullHiddenPathsError);
-    expect((refused as CodexFullHiddenPathsError).folders).toContain(
+    expect(refused).toBeInstanceOf(CodexHiddenPathsUnheldError);
+    expect((refused as CodexHiddenPathsUnheldError).folders).toContain(
       path.join(host.root, ...named)
     );
     const events = [...failedSetup(turn.sessionId, refused)];

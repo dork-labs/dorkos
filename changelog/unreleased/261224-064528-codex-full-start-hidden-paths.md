@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(codex): Full on Linux requires every folder above a hidden path to be held'
+  - 'fix(codex): keep the Linux Full start refusal clear of the capacity census and knip'
 ---
 
 ### Security

@@ -108,7 +108,7 @@ it.each(['acceptEdits', 'bypassPermissions'])(
       // place, and these temporary ones are not.
       if (permissionMode === 'bypassPermissions')
         await expect(prepared).rejects.toMatchObject({
-          name: 'CodexFullHiddenPathsError',
+          name: 'CodexHiddenPathsUnheldError',
           folders: expect.arrayContaining([policy.roots.home]),
         });
       else await prepared;

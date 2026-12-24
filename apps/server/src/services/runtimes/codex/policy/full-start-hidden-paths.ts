@@ -25,15 +25,19 @@ const GLOB_CHARS = /[*?[\]{}]/;
 /** The sticky bit: in such a folder only an entry's owner or the folder's may rename it. */
 const STICKY = 0o1000;
 
-/** Copy for a Full start that refuses because a folder above a hidden path is not held. */
+/**
+ * Copy for a Full start that refuses because a folder above a hidden path is not held.
+ *
+ * @internal Exported for testing.
+ */
 export const FULL_HIDDEN_PATHS_COPY =
   'Codex can’t keep protected files hidden at Full access here. Choose Ask, then retry.';
 
 /** Refuse Full; never lower the person's chosen permission level. */
-export class CodexFullHiddenPathsError extends Error {
+export class CodexHiddenPathsUnheldError extends Error {
   constructor(readonly folders: readonly string[]) {
     super(FULL_HIDDEN_PATHS_COPY);
-    this.name = 'CodexFullHiddenPathsError';
+    this.name = 'CodexHiddenPathsUnheldError';
   }
 }
 
@@ -51,7 +55,11 @@ export interface FolderHost {
   mayCreate(dir: string): boolean;
 }
 
-/** The real host. */
+/**
+ * The real host.
+ *
+ * @internal Exported for testing.
+ */
 export const hostFolders: FolderHost = {
   realpath(file) {
     try {
@@ -100,6 +108,7 @@ export const hostFolders: FolderHost = {
  * that is not listed (a btrfs subvolume) is not a mount point.
  *
  * @param mountinfo - The text of `/proc/self/mountinfo`.
+ * @internal Exported for testing.
  */
 export function mountPoints(mountinfo: string): Set<string> {
   const points = new Set<string>();

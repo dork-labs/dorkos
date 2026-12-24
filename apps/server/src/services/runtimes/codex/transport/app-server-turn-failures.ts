@@ -21,7 +21,7 @@ import {
   isCodexRpcError,
 } from '../app-server/protocol/errors.js';
 import { CodexWritableMissingTargetsError } from '../policy/writable-missing-targets.js';
-import { CodexFullHiddenPathsError } from '../policy/full-start-hidden-paths.js';
+import { CodexHiddenPathsUnheldError } from '../policy/full-start-hidden-paths.js';
 import { ProtectedPathNotDirectoryError } from '../policy/collapse-protected-paths.js';
 import { CodexGitMetadataPolicyError } from '../policy/git-metadata.js';
 
@@ -116,7 +116,7 @@ export function* failedSetup(sessionId: string, err: unknown): Generator<StreamE
         details: err.missingPaths.join('\n'),
       },
     };
-  } else if (err instanceof CodexFullHiddenPathsError) {
+  } else if (err instanceof CodexHiddenPathsUnheldError) {
     yield {
       type: 'error',
       data: {

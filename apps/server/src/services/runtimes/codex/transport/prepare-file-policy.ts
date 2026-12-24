@@ -2,7 +2,7 @@
 import { turnProtectedRoots } from '../../shared/policy/turn-protected-roots.js';
 import { codexPermissionProfile, codexProtectedConfig } from '../policy/protected-profile.js';
 import {
-  CodexFullHiddenPathsError,
+  CodexHiddenPathsUnheldError,
   movableHiddenPathFolders,
 } from '../policy/full-start-hidden-paths.js';
 import { reconcileMountTargets } from '../policy/reconcile-mount-targets.js';
@@ -30,7 +30,7 @@ export async function prepareCodexFilePolicy(request: CodexTurnRequest, mountTar
         const folders = movableHiddenPathFolders(
           profile.filesystem as Parameters<typeof movableHiddenPathFolders>[0]
         );
-        if (folders.length > 0) throw new CodexFullHiddenPathsError(folders);
+        if (folders.length > 0) throw new CodexHiddenPathsUnheldError(folders);
       }
     }
   }
