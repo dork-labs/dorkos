@@ -2,15 +2,14 @@
  * @vitest-environment node
  *
  * On Linux, Codex holds the folders above each exact deny key in place for a
- * command, but not the folders above a glob's matches. So each match of a deny
- * glob gets its own exact key beside the glob, and a start whose matches can't
- * all be named refuses. Made-up files only.
+ * command. Each match of a deny glob gets its own exact key beside the glob,
+ * and a start whose matches can't all be named refuses. Made-up files only.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { DeepGlobScanner } from '../policy/deep-glob-rg.js';
+import { codexVendoredRg, ripgrepScanner, type DeepGlobScanner } from '../policy/deep-glob-rg.js';
 import { resetBackgroundScans, settleBackgroundScans } from '../policy/deep-glob-scan.js';
 import { codexGlobLiteral } from '../policy/codex-path-keys.js';
 import { CodexHiddenPathsUnheldError } from '../policy/full-start-hidden-paths.js';
@@ -91,6 +90,39 @@ describe('withLinuxGlobMatches', () => {
       [`${odd}/.claude.json.old`]: 'deny',
     });
   });
+
+  it('names a link that matches by its real path, and skips one that leads nowhere', async () => {
+    const shared = path.join(root, 'shared');
+    fs.mkdirSync(shared);
+    fs.writeFileSync(path.join(shared, 'site.txt'), 'made-up');
+    fs.mkdirSync(path.join(base, 'a'));
+    fs.symlinkSync(path.join(shared, 'site.txt'), path.join(base, 'a', 'site.pem'));
+    fs.symlinkSync(path.join(root, 'gone'), path.join(base, 'a', 'gone.pem'));
+    fs.symlinkSync(path.join(shared, 'site.txt'), path.join(base, '.claude.json'));
+    const deep = `${base}/**/*.pem`;
+    const shallow = `${base}/.claude.json*`;
+    const { scanner } = fakeScanner([`${base}/a/site.pem`, `${base}/a/gone.pem`]);
+    expect(await run({ [deep]: 'deny', [shallow]: 'deny' }, scanner)).toEqual({
+      [deep]: 'deny',
+      [shallow]: 'deny',
+      [path.join(shared, 'site.txt')]: 'deny',
+    });
+  });
+
+  it.skipIf(process.platform !== 'linux' || !codexVendoredRg())(
+    'the Linux scan lists a link that matches, and skips what the scan skips',
+    () => {
+      fs.mkdirSync(path.join(base, 'a', 'node_modules'), { recursive: true });
+      fs.writeFileSync(path.join(base, 'a', 'real.pem'), 'made-up');
+      fs.symlinkSync(path.join(base, 'a', 'real.pem'), path.join(base, 'a', 'link.pem'));
+      fs.symlinkSync(
+        path.join(base, 'a', 'real.pem'),
+        path.join(base, 'a', 'node_modules', 'x.pem')
+      );
+      const found = ripgrepScanner.files(base, ['**/*.pem', '!**/node_modules/**']);
+      expect(found?.sort()).toEqual([`${base}/a/link.pem`, `${base}/a/real.pem`]);
+    }
+  );
 
   it('leaves a node_modules match to its glob alone', async () => {
     const glob = `${base}/**/*.pem`;

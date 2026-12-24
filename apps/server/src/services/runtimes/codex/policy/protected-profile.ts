@@ -226,7 +226,7 @@ async function protectedEntries(
   // Activity line.
   const platform = process.platform;
   // Linux: a second place a mount shows a protected path keeps its rule, and
-  // each glob match is named exactly, so Codex holds the folders above it too.
+  // each glob match is named exactly, as an exact entry is.
   const shown = platform === 'linux' ? withMountAliases(scanned, globs, linuxBelowFull) : scanned;
   const matched =
     linuxWrites === undefined

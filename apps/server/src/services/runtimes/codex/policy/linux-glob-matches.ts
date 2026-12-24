@@ -3,10 +3,10 @@
  * beside the glob.
  *
  * Measured on Codex 0.180: for each exact `deny` or `read` key, Codex holds
- * every writable folder above it in place for the whole command. For a glob
- * key it hides each existing match but holds none of the folders above the
- * match. An exact key for the same file holds them. So each match gets its own
- * exact key, and the glob stays, so a file that appears later is hidden too.
+ * every writable folder above it in place for the whole command. Each existing
+ * match is named exactly, so it gets the same treatment as an exact entry, and
+ * the glob stays, so a file that appears later is hidden too. A link that
+ * matches is named by its real path, where its rule holds however it is reached.
  *
  * Which globs: deep ones (a base folder, then `**`, then a name; a folder
  * pattern with its contents key), grouped by base as on macOS (`deep-glob-scan.ts`), and
@@ -25,13 +25,10 @@
  * covered is every working base, and at `everywhere` every base. A background
  * base that is not ready yet is waited for, up to `waitMs`.
  *
- * Never scanned: symlinks, `node_modules` and `.git/objects` (as on macOS),
- * and folders the profile already denies whole. A tracked `.npmrc` gets its
- * exact key like any other match: its glob hides it here anyway.
- *
- * Known limit: a match that appears after this render is hidden by its glob
- * from the next command on, but its folders are held only from the next
- * render.
+ * Never scanned: `node_modules` and `.git/objects` (as on macOS), and folders
+ * the profile already denies whole. Links are not followed; a link that
+ * matches is found beside the scan (`deep-glob-rg.ts`). A tracked `.npmrc`
+ * gets its exact key like any other match: its glob hides it here anyway.
  *
  * @module services/runtimes/codex/policy/linux-glob-matches
  */
@@ -144,8 +141,7 @@ function basesOf(entries: Readonly<Record<string, Access>>): Base[] {
 
 /**
  * The entries of `base` a shallow name matches, as absolute paths, or `null`
- * when the folder can't be read. A missing base has none. Links are left out,
- * as the deep scan leaves them out.
+ * when the folder can't be read. A missing base has none.
  */
 function listedMatches(base: string, names: readonly RegExp[]): string[] | null {
   let listed: fs.Dirent[];
@@ -156,8 +152,27 @@ function listedMatches(base: string, names: readonly RegExp[]): string[] | null 
     return code === 'ENOENT' || code === 'ENOTDIR' ? [] : null;
   }
   return listed
-    .filter((entry) => !entry.isSymbolicLink() && names.some((name) => name.test(entry.name)))
+    .filter((entry) => names.some((name) => name.test(entry.name)))
     .map((entry) => `${base}/${entry.name}`);
+}
+
+/**
+ * The path a match is named by: the match itself, or for a link its real path,
+ * where the rule holds whatever way it is reached. `undefined` when it is a
+ * link that leads nowhere.
+ */
+function heldPath(file: string): string | undefined {
+  let link: boolean;
+  try {
+    link = fs.lstatSync(file).isSymbolicLink();
+  } catch {
+    return file;
+  }
+  try {
+    return link ? fs.realpathSync.native(file) : file;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The literal paths a deep base's found files name: each file, or its matching folder. */
@@ -215,7 +230,8 @@ export async function withLinuxGlobMatches(
   // Each base's matches, as literal paths.
   const matches = new Map<string, string[]>();
   const found = (base: string, paths: readonly string[]) => {
-    if (paths.length > 0) matches.set(base, [...(matches.get(base) ?? []), ...paths]);
+    const held = paths.flatMap((file) => heldPath(file) ?? []);
+    if (held.length > 0) matches.set(base, [...(matches.get(base) ?? []), ...held]);
   };
   const waiting: Array<{ base: string; patterns: DeepPattern[]; globs: string[] }> = [];
   const wholeDenied = Object.keys(entries).filter(

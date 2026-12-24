@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(codex): Full on Linux works in more homes'
+  - 'fix(codex): on Linux, a linked match is named by its real path'
 ---
 
 ### Fixed
