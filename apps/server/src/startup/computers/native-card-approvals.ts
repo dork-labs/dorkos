@@ -16,8 +16,9 @@
  *   and is kept until the computer has it (`wire_pending_answers`). A card
  *   answered first in the chat makes this one's answer refused.
  * - **A one-time yes or no.** The card offers no Always allow (`area: null`).
- * - **Who answered** is the person who decided the approval, stamped on the
- *   home's own record of the answer.
+ * - **Who answered** is the person who decided the approval, a yes or a no,
+ *   read in the decision's own request and stamped on the home's own record
+ *   of the answer.
  * - **A card that goes** (the computer no longer lists the ask, a new boot,
  *   its time ran out) has its approval ended, so no later yes reaches anything.
  *
@@ -35,7 +36,9 @@ import type {
   NativeCardKey,
   NativeCards,
 } from '../../services/core/hub-relay/native-cards/native-cards.js';
-import { runWithAuditActor } from '../../services/record/audit/audit-context.js';
+import type { AuditActor } from '@dorkos/shared/audit-schemas';
+import { eventFanOut } from '../../services/core/event-fan-out.js';
+import { currentAuditActor, runWithAuditActor } from '../../services/record/audit/audit-context.js';
 import { personWhoDecided } from '../../services/record/audit/audit-trail.js';
 
 /** The action id a native ask's card names: an ask, never a capability anyone can invoke. */
@@ -133,9 +136,22 @@ export class NativeCardApprovals {
         requestedViaHostId: hostRefOf(card.hostId),
         area: null,
       });
-      const outcome = await approvals.awaitDecision(ticket.approvalId, {
-        timeoutMs: this.deps.holdMs ?? CAPABILITY_APPROVAL_HOLD_CAP_MS,
+      // Who decided, read in the decision's own request, for a yes and a no alike.
+      let decider: AuditActor | undefined;
+      const unsubscribe = eventFanOut.subscribe((eventName, data) => {
+        if (eventName !== 'approval_resolved') return;
+        if ((data as { approvalId?: string }).approvalId !== ticket.approvalId) return;
+        const scoped = currentAuditActor()?.actor;
+        if (scoped?.kind === 'person') decider = scoped;
       });
+      let outcome: Awaited<ReturnType<NativeCardApprovalService['awaitDecision']>>;
+      try {
+        outcome = await approvals.awaitDecision(ticket.approvalId, {
+          timeoutMs: this.deps.holdMs ?? CAPABILITY_APPROVAL_HOLD_CAP_MS,
+        });
+      } finally {
+        unsubscribe();
+      }
       if (outcome !== 'granted' && outcome !== 'denied') {
         this.end(approvals, family);
         return;
@@ -152,8 +168,9 @@ export class NativeCardApprovals {
         ...(spent.outcome === 'denied' && spent.reason ? { denyReason: spent.reason } : {}),
       };
       const decidedBy = spent.outcome === 'granted' ? spent.decidedByUserId : undefined;
-      // Who answered is the person who decided, on the home's own record of the answer.
-      await runWithAuditActor({ actor: personWhoDecided(decidedBy), surface: 'app' }, () =>
+      // Who answered is the person who decided, yes or no, on the home's own record of the answer.
+      const actor = decider ?? personWhoDecided(decidedBy);
+      await runWithAuditActor({ actor, surface: 'app' }, () =>
         this.deps.answer(card.runId, card.askId, response)
       );
     } catch (error) {
