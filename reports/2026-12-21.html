@@ -367,7 +367,7 @@
   <body>
     <main>
       <h1>CI report for 2026-12-21</h1>
-      <p class="sub">Computed by ci-steward from real runs. Daily run. 14 red, 209 amber open. Collected 2026-12-22T12:31:59.704Z.</p>
+      <p class="sub">Computed by ci-steward from real runs. Daily run. 15 red, 209 amber open. Collected 2026-12-22T12:31:59.704Z.</p>
 
       <div class="panel headline red">
         <span class="lamp"></span>
@@ -512,26 +512,26 @@
             <div>git commit is quick</div>
             <div class="note mono">local-commit · seconds</div>
           </td>
-          <td class="num" data-label="Now">-</td>
-          <td data-label="Standing"><span class="tag unmeasured" title="not measured">unmeasured</span></td>
+          <td class="num" data-label="Now">p90 5 · killed 0%</td>
+          <td data-label="Standing"><span class="tag met" title="at goal">met</span></td>
           <td class="num" data-label="Floor">p90 ≤ 115</td>
           <td class="num" data-label="Goal">p90 ≤ 20</td>
-          <td class="num trend flat" data-label="Trend" title="nothing measured yet">no data</td>
-          <td data-label="14 days"><span class="note">not enough days yet</span></td>
+          <td class="num trend flat" data-label="Trend" title="the same as a week ago">flat: 5</td>
+          <td data-label="14 days"><svg class="spark" width="96" height="22" viewBox="0 0 96 22" role="img" aria-label="git commit is quick, last 14 days"><path d="M1.0 1.0 L8.2 21.0 L15.5 21.0 L22.7 21.0 L29.9 21.0 L37.2 21.0 L44.4 21.0 L51.6 21.0 L58.8 20.5 L66.1 20.5 L73.3 20.5 L80.5 21.0 L87.8 20.5 L95.0 21.0" /></svg></td>
         </tr><tr>
           <td class="measure">
             <div>git push is quick and never killed</div>
             <div class="note mono">local-push · seconds</div>
           </td>
-          <td class="num" data-label="Now">-</td>
-          <td data-label="Standing"><span class="tag unmeasured" title="not measured">unmeasured</span></td>
+          <td class="num" data-label="Now">p90 33 · killed 0.2%</td>
+          <td data-label="Standing"><span class="tag ok" title="ok, short of goal">ok</span></td>
           <td class="num" data-label="Floor">p90 ≤ 240 · killed ≤ 3.8%</td>
           <td class="num" data-label="Goal">p90 ≤ 120 · killed ≤ 0%</td>
-          <td class="num trend flat" data-label="Trend" title="nothing measured yet">no data</td>
-          <td data-label="14 days"><span class="note">not enough days yet</span></td>
+          <td class="num trend better" data-label="Trend" title="better than a week ago">better: 42 → 33</td>
+          <td data-label="14 days"><svg class="spark" width="96" height="22" viewBox="0 0 96 22" role="img" aria-label="git push is quick and never killed, last 14 days"><path d="M1.0 21.0 L8.2 19.5 L15.5 19.5 L22.7 11.8 L29.9 5.6 L37.2 2.5 L44.4 1.0 L51.6 1.0 L58.8 1.0 L66.1 1.0 L73.3 1.0 L80.5 5.6 L87.8 13.3 L95.0 14.8" /></svg></td>
         </tr></tbody>
       </table></div>
-      <p class="note">7 days to 2026-12-21. p50 is the middle run, p90 the slow end: 9 in 10 are faster. The floor is the line we promise not to fall below; it tightens after four good weeks. Too few runs judges nothing.</p></div>
+      <p class="note">7 days to 2026-12-21. p50 is the middle run, p90 the slow end: 9 in 10 are faster. The floor is the line we promise not to fall below; it tightens after four good weeks. Too few runs judges nothing.</p><p class="note">The machine running these hooks: 1.11 runnable processes per core at the slow end, as little as 363 MB of memory free, 6824 MB of swap in use. A slow gate here is mostly a fact about the box, not about the pipeline. Of 982 hook runs, 1 were killed by the operating system and 0 ran without waiting for a free slot.</p></div>
 
         <h2>Open triggers</h2>
         <div class="panel"><div class="trigger red">
@@ -542,6 +542,10 @@
           <div class="trigger-head">wf.scripts-test.fixtures p95 uses 95.9% of its time limit (n=656).</div>
           <div>Fix: Make it faster. Raising the limit hides it; the next green run still gets killed.</div>
           <div class="trigger-meta mono">headroom:wf.scripts-test.fixtures · wf.scripts-test.fixtures · since 2026-12-09 · proposed: 261118-065705</div>
+        </div><div class="trigger red">
+          <div class="trigger-head">The machine running the hooks is saturated — RAM: 362.5 MB free p10; swap: 6824 MB in use p50.</div>
+          <div>Fix: Run fewer suites at once (ci/config.yaml local.heavy_run_slots), or close what is holding the memory. No pipeline change helps.</div>
+          <div class="trigger-meta mono">machine-saturated · since 2026-12-21</div>
         </div><div class="trigger red">
           <div class="trigger-head">headroom under floor: 95.9% (n=36863, 2026-12-15 to 2026-12-21).</div>
           <div>Fix: Take its path from ci/slos.yaml.</div>
@@ -1427,7 +1431,7 @@
           <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
           <div class="trigger-meta mono">stale-ledger:261120-223425 · gate.wf.browser-test.browser-shard.failure_rate@merge_group · since 2026-12-21 · proposed: 260923-234648</div>
         </div>
-      <p class="note">Computed from the data, never written by a model. Nothing here opens a pull request or changes anything; a person or an agent decides, and proposes the narrowest change that could move the number.</p><p class="note">Cleared: stale-ledger:261109-033332.</p></div>
+      <p class="note">Computed from the data, never written by a model. Nothing here opens a pull request or changes anything; a person or an agent decides, and proposes the narrowest change that could move the number.</p></div>
       </div>
 
       <h2>That day (2026-12-21)</h2>
@@ -1641,12 +1645,16 @@
             <td data-label="Why">The after-window runs to 2026-12-27T00:42:39Z; the verdict is computed on 2026-12-28.</td>
           </tr><tr>
             <td class="measure name"><div>community-packaged pulls Docker Hub base images through a mirror</div><div class="note mono">261216-211828 · active</div></td>
-            <td data-label="Result"><span class="tag pending">pending</span></td>
-            <td data-label="Why">The after-window runs to 2026-12-23T22:16:43Z; the verdict is computed on…<div class="note">wasted-queue-builds better: 0.0921 → 0.0872.</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261222-213252 changed the same gate inside the after-window…<div class="note">wasted-queue-builds better: 0.0921 → 0.0872.</div></td>
           </tr><tr>
             <td class="measure name"><div>credential-free-build runs the built CLI&#39;s config round-trip and import check</div><div class="note mono">261219-230118 · active</div></td>
             <td data-label="Result"><span class="tag pending">pending</span></td>
-            <td data-label="Why">The after-window runs to 2027-01-03T00:08:35Z; the verdict is computed on 2027-01-04.<div class="note">main-green better: 74 → 35.</div></td>
+            <td data-label="Why">The after-window runs to 2027-01-03T00:08:35Z; the verdict is computed on 2027-01-04.<div class="note">main-green better: 74 → 39.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>CI warns once per failure, naming the PR, the check and an owner</div><div class="note mono">261223-132842 · active</div></td>
+            <td data-label="Result"><span class="tag pending">pending</span></td>
+            <td data-label="Why">The after-window runs to 2026-12-30T16:46:54Z; the verdict is computed on 2026-12-31.</td>
           </tr></tbody>
       </table></div>
       <p class="note">Pending means the wait after the change is not over; the reason says when it will be judged. Computed from the recorded data, never written by hand.</p></div>
@@ -1655,7 +1663,7 @@
       <div class="panel">
         <p>The collector found a problem with its own numbers. Treat everything above with suspicion until it is fixed.</p>
         <ul class="plain">
-          <li><strong>703</strong> of 700 GitHub requests used (GitHub allows 1,000 an hour).</li>
+          <li><strong>700</strong> of 700 GitHub requests used (GitHub allows 1,000 an hour).</li>
           <li><strong>7</strong> of 7 days recorded.</li>
           <li>Machines sending hook timings: clone-040654d45a (retired, 2026-10-26), clone-2c3dde293a (retired, 2026-10-25), clone-71ebf1f648 (retired, 2026-12-02), clone-b07d4e241e (retired, 2026-10-31), clone-f76554a380 (retired, 2026-11-17).</li>
           <li>Data-branch protections: in place.</li>
@@ -1666,7 +1674,7 @@ gh:… Secret environments: not checked that CSC_LINK, CSC_KEY_PASSWORD, APPLE_I
         <p class="note">Blind spot: <span class="mono">--no-verify</span> commits and pushes skip the local timer, so they never show up here.</p>
       </div>
 
-      <footer>Rendered 2026-12-23T12:06:48.361Z by ci-steward from the ci-steward-data branch. Machine-readable: latest.json, triggers.json, verdicts/*.json, and the Monday deep summary reports/YYYY-Www.md.</footer>
+      <footer>Rendered 2026-12-24T12:16:07.848Z by ci-steward from the ci-steward-data branch. Machine-readable: latest.json, triggers.json, verdicts/*.json, and the Monday deep summary reports/YYYY-Www.md.</footer>
     </main>
   </body>
 </html>

@@ -101,11 +101,11 @@
     "min_n": 30
    },
    "local-commit": {
-    "n": 0,
+    "n": 529,
     "min_n": 20
    },
    "local-push": {
-    "n": 0,
+    "n": 453,
     "min_n": 20
    }
   },

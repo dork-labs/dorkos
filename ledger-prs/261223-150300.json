@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261223-150300",
+ "file": "ci/ledger/261223-150300-release-gate-exact-reverts.md",
+ "pr": 6114,
+ "merged_at": "2026-12-23T16:06:57Z",
+ "sha": "7f026c3fe0a8b9d9c5f622c88cc5d75ddc735833",
+ "resolved_at": "2026-12-24T12:16:07.848Z"
+}

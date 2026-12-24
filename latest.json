@@ -14,7 +14,7 @@
   "No clone has exported in 20 days (newest clone-71ebf1f648, last 2026-12-02); local-commit and local-push are stale. Approve or re-run the ci-local-export scheduled skill on that machine (Schedules page, Full autonomy).",
   "Thin sample: review-recovery (n=1 < 5), pr-feedback (n=0 < 30); those SLOs read as insufficient, not as a breach or a win."
  ],
- "api_calls": 703,
+ "api_calls": 700,
  "slos": [
   {
    "id": "headroom",
@@ -156,24 +156,28 @@
    "kind": "speed",
    "from": "2026-12-15",
    "to": "2026-12-21",
-   "n": 0,
+   "n": 529,
    "min_n": 20,
-   "stats": {},
-   "status": "unmeasured",
-   "excess_hours": null,
-   "note": "no local export in the window yet"
+   "stats": {
+    "p90": 5,
+    "killed_share": 0
+   },
+   "status": "met",
+   "excess_hours": 0.12
   },
   {
    "id": "local-push",
    "kind": "speed",
    "from": "2026-12-15",
    "to": "2026-12-21",
-   "n": 0,
+   "n": 453,
    "min_n": 20,
-   "stats": {},
-   "status": "unmeasured",
-   "excess_hours": null,
-   "note": "no local export in the window yet"
+   "stats": {
+    "p90": 33,
+    "killed_share": 0.0022
+   },
+   "status": "ok",
+   "excess_hours": 0.17
   }
  ],
  "constraint": {
@@ -183,15 +187,15 @@
  },
  "local_breaches": [],
  "machine": {
-  "n": 0,
-  "clones": 0,
-  "load_per_core_p90": null,
-  "mem_available_mb_p10": null,
-  "swap_used_mb_p50": null
+  "n": 24498,
+  "clones": 1,
+  "load_per_core_p90": 1.11,
+  "mem_available_mb_p10": 362.5,
+  "swap_used_mb_p50": 6824
  },
  "safeguards_ok": true,
  "triggers": {
-  "red": 14,
+  "red": 15,
   "amber": 209,
   "top": "Collector unhealthy 3 of 3 days (2026-12-19, 2026-12-20, 2026-12-21): Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it."
  }

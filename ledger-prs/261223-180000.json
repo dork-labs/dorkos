@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261223-180000",
+ "file": "ci/ledger/261223-180000-collect-queue-time.md",
+ "pr": 6135,
+ "merged_at": "2026-12-24T10:13:09Z",
+ "sha": "27bda8a0d6027033df982b663960025bf20e332a",
+ "resolved_at": "2026-12-24T12:16:07.848Z"
+}

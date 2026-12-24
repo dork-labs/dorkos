@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261224-110000",
+ "file": "ci/ledger/261224-110000-server-shard-headroom-baseline.md",
+ "pr": 6191,
+ "merged_at": "2026-12-24T11:57:51Z",
+ "sha": "78728944ef4cd91eb1b1cb5024cd876f98f35ae0",
+ "resolved_at": "2026-12-24T12:16:07.848Z"
+}

@@ -1,9 +1,9 @@
 {
  "schema": 1,
  "id": "261209-074719",
- "verdict": "pending",
- "reason": "The after-window runs to 2026-12-23T09:41:00Z; the verdict is computed on 2026-12-24.",
- "computed_at": "2026-12-23T12:06:48.361Z",
+ "verdict": "inconclusive",
+ "reason": "Confounded: 261209-095931 changed the same gate inside the after-window (2026-12-09T09:41:00Z to 2026-12-23T09:41:00Z), so the movement cannot be attributed to this change alone.",
+ "computed_at": "2026-12-24T12:16:07.848Z",
  "hypothesis_hash": "bdd017104e638c50",
  "metric": "gate.wf.docs-openapi-check.openapi-fresh.real_catches@merge_group",
  "anchor": "2026-12-09T09:41:00Z",

@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "date": "2026-12-21",
- "computed_at": "2026-12-23T12:06:48.361Z",
+ "computed_at": "2026-12-24T12:16:07.848Z",
  "constraint": "collector-health",
  "canary_since": "2026-09-21T05:17:15Z",
  "open": [
@@ -25,6 +25,17 @@
    "action": "Make it faster. Raising the limit hides it; the next green run still gets killed.",
    "ledger_entry": "261118-065705",
    "first_fired": "2026-12-09",
+   "last_fired": "2026-12-21"
+  },
+  {
+   "id": "machine-saturated",
+   "rule": "machine-saturated",
+   "severity": "red",
+   "scope": "",
+   "what": "The machine running the hooks is saturated — RAM: 362.5 MB free p10; swap: 6824 MB in use p50.",
+   "action": "Run fewer suites at once (ci/config.yaml local.heavy_run_slots), or close what is holding the memory. No pipeline change helps.",
+   "ledger_entry": null,
+   "first_fired": "2026-12-21",
    "last_fired": "2026-12-21"
   },
   {
@@ -2459,17 +2470,5 @@
    "last_fired": "2026-12-21"
   }
  ],
- "cleared": [
-  {
-   "id": "stale-ledger:261109-033332",
-   "rule": "stale-ledger",
-   "severity": "amber",
-   "scope": "",
-   "what": "261109-033332 proposed 30+ days ago, untouched: Release workflows publish only from main, and every secret lives in an environment",
-   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
-   "ledger_entry": null,
-   "first_fired": "2026-12-10",
-   "last_fired": "2026-12-21"
-  }
- ]
+ "cleared": []
 }

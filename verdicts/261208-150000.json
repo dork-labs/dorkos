@@ -1,9 +1,9 @@
 {
  "schema": 1,
  "id": "261208-150000",
- "verdict": "pending",
- "reason": "The after-window runs to 2026-12-23T11:35:39Z; the verdict is computed on 2026-12-24.",
- "computed_at": "2026-12-23T12:06:48.361Z",
+ "verdict": "inconclusive",
+ "reason": "Confounded: 261218-053500 changed the same gate inside the after-window (2026-12-09T11:35:39Z to 2026-12-23T11:35:39Z), so the movement cannot be attributed to this change alone.",
+ "computed_at": "2026-12-24T12:16:07.848Z",
  "hypothesis_hash": "378d6b4b4d238f0b",
  "metric": "tracked.dependabot-repair-runs",
  "anchor": "2026-12-09T11:35:39Z",
