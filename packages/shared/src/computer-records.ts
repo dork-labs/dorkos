@@ -47,6 +47,7 @@ import {
   RelayEventRecordSchema,
 } from './computer-records/reports.js';
 import { RelayActionRecordSchema } from './computer-records/relay-action.js';
+import { ChatCarriedOverRecordSchema } from './computer-records/carry-over.js';
 
 export { ComputerRecordActorSchema, type ComputerRecordActor } from './computer-records/base.js';
 export { COMPUTER_NOTICE_KINDS } from './computer-records/notices.js';
@@ -104,6 +105,7 @@ export const ComputerRecordSchema = z.discriminatedUnion('kind', [
   ChatRekeyedRecordSchema,
   RelayEventRecordSchema,
   RelayActionRecordSchema,
+  ChatCarriedOverRecordSchema,
   ProjectConfigSeenRecordSchema,
 ]);
 

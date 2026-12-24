@@ -30,6 +30,7 @@ vi.mock('../../launch/launch-session.js', () => ({
 // The "could not move it" notice goes out as a record; these cases count the reports.
 vi.mock('../notices/chat-notice-actor.js', () => ({
   reportChatNotice: vi.fn(async () => undefined),
+  chatNoticeActor: vi.fn(async () => ({ kind: 'runtime', runtime: 'claude-code' })),
 }));
 /** Whether this computer reads as linked to a DorkOS account (credits cases). */
 const cloudLink = vi.hoisted(() => ({ linked: false }));

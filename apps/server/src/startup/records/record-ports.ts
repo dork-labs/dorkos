@@ -62,6 +62,7 @@ import {
 import { recordFailedSeatTurn } from '../../services/rooms/reseat/failed-seat-record.js';
 import { setRelayAuditWriter } from '../../services/core/session-relay/relay-audit.js';
 import { relayAuditWriterOnTrail } from './relay-audit-writer.js';
+import { accountLabelOf } from '../../services/session/fleet/carry-over.js';
 import { relayOwnerActor } from '../../services/core/session-relay/live-deps.js';
 import { setLiveRunRead } from '../../services/core/record-producer/record-producer.js';
 import { getRunRecord } from '../../services/runs/index.js';
@@ -236,6 +237,8 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
     computerRelay: writeComputerRelay,
     fullAction: recordFullAction,
     advisor: accountAdvisorOwner,
+    // A carried chat's line names each account by the space's own label (C6).
+    accountLabel: (accountId, runtime) => accountLabelOf(accountId, null, runtime),
     outsider: markRunningTurnOutsider,
     // The record names no source: the computer's stream saw a read it did not name.
     outsideText: (chatId) => markChatTurnOutsideText(chatId, { kind: 'unknown' }),

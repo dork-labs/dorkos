@@ -367,12 +367,12 @@
       "tables": 0
     },
     "src/services/session/fleet/auto-handoff.ts": {
-      "space": 1,
+      "space": 0,
       "frontDoor": 1,
       "tables": 0
     },
     "src/services/session/fleet/carry-over.ts": {
-      "space": 3,
+      "space": 2,
       "frontDoor": 3,
       "tables": 0
     },

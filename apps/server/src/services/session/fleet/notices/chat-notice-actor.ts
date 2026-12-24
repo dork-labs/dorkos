@@ -27,10 +27,11 @@ export function setNoticeRuntimeOf(read: (chatId: string) => string | undefined)
 /**
  * Who a notice about a chat is from: the agent whose home the chat belongs to,
  * else the runtime the chat is bound to (Claude Code when none is recorded).
+ * A carried chat's record names its source chat's the same way (C6).
  *
  * @param chatId - The chat.
  */
-async function chatNoticeActor(chatId: string): Promise<ComputerRecordActor> {
+export async function chatNoticeActor(chatId: string): Promise<ComputerRecordActor> {
   const facts = sessionAgentFacts();
   try {
     const home = await facts.ofChat(chatId);

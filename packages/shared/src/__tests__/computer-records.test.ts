@@ -169,6 +169,19 @@ const samples: { [K in ComputerRecordKind]: [Extract<ComputerRecord, { kind: K }
     },
     ['line'],
   ],
+  chat_carried_over: [
+    {
+      kind: 'chat_carried_over',
+      ...by,
+      chatId: 'chat-7',
+      toChatId: 'chat-8',
+      fromAccountId: 'acct-a',
+      toAccountId: 'acct-b',
+      by: 'request',
+      requestId: 'req-1',
+    },
+    ['toChatId'],
+  ],
   project_config_seen: [
     {
       kind: 'project_config_seen',

@@ -1,0 +1,125 @@
+/**
+ * A chat carried over to another account (Security's C6 ruling): the record
+ * names no person, only the request id the door bound to the person's move.
+ * The space names "You" only when the record is that very move (its chat, its
+ * agent, its target), once; anything else is the chat's agent's, or DorkOS's.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { eq, turnRuns, type Db } from '@dorkos/db';
+import { createTestDb } from '@dorkos/test-utils/db';
+import type { ComputerRecordOf } from '@dorkos/shared/computer-records';
+import { createRunBackgroundWork } from '../../run-background-work.js';
+import { RunStore } from '../../run-store.js';
+import { bindCarryOverRequest, forgetCarryOverRequests } from '../carry-over.js';
+import { mintLocalRecordFrom } from '../from.js';
+import {
+  createRecordWriters,
+  resetRecordPorts,
+  setRecordPorts,
+  type RecordPorts,
+  type RecordWriters,
+} from '../index.js';
+
+const EPOCH = '01BOOTEPOCH000000000000000';
+const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
+let db: Db;
+let store: RunStore;
+let writers: RecordWriters;
+const emit = vi.fn<NonNullable<RecordPorts['activity']>['emit']>(async () => undefined);
+
+/** A chat on this computer whose one run was the agent's. */
+function agentChat(chat: string): string {
+  const run = store.create({ chatKey: chat, status: 'queued', openedBy: 'caller', origin: null });
+  db.update(turnRuns)
+    .set({ status: 'ended', agentId: AGENT, runtime: 'claude-code', ownerEpoch: EPOCH })
+    .where(eq(turnRuns.id, run.id))
+    .run();
+  return chat;
+}
+
+const carried = (
+  chatId: string,
+  fields: Partial<ComputerRecordOf<'chat_carried_over'>> = {}
+): ComputerRecordOf<'chat_carried_over'> => ({
+  kind: 'chat_carried_over',
+  actor: { kind: 'agent', agentId: AGENT },
+  at: 1,
+  chatId,
+  toChatId: `${chatId}-moved`,
+  fromAccountId: 'acct-a',
+  toAccountId: 'acct-b',
+  by: 'request',
+  ...fields,
+});
+
+/** Who the last Activity line named. */
+const lastMover = () => {
+  const { actorType, actorLabel } = emit.mock.calls.at(-1)![0];
+  return { actorType, actorLabel };
+};
+
+beforeEach(() => {
+  db = createTestDb();
+  store = new RunStore(db, { epoch: EPOCH, now: () => 1 });
+  writers = createRecordWriters({ work: createRunBackgroundWork(db, store), store });
+  emit.mockClear();
+  setRecordPorts({
+    activity: { emit },
+    accountLabel: (id) => id ?? 'an account',
+    agentOf: (id) => (id === AGENT ? { name: 'Ada', path: '/agents/ada' } : undefined),
+  });
+});
+
+afterEach(() => {
+  resetRecordPorts();
+  forgetCarryOverRequests();
+});
+
+describe('a carried chat’s mover', () => {
+  it('is "You" for the move the request id was bound to, once', () => {
+    const chat = agentChat('chat-oak');
+    const requestId = bindCarryOverRequest({ chatId: chat, targetAccountId: 'acct-b' }, store);
+    expect(writers.write(carried(chat, { requestId }), mintLocalRecordFrom())).toBe(true);
+    expect(lastMover()).toEqual({ actorType: 'user', actorLabel: 'You' });
+    expect(emit.mock.calls.at(-1)![0]).toMatchObject({
+      summary: 'Moved a chat from acct-a to acct-b because acct-a ran out of usage',
+      resourceId: `${chat}-moved`,
+    });
+    // Used up: the same id again is the agent's.
+    writers.write(carried(chat, { requestId }), mintLocalRecordFrom());
+    expect(lastMover()).toEqual({ actorType: 'agent', actorLabel: 'Ada' });
+  });
+
+  it('a record citing another chat’s request id is stamped with the agent', () => {
+    const asked = agentChat('chat-asked');
+    const other = agentChat('chat-other');
+    const requestId = bindCarryOverRequest({ chatId: asked, targetAccountId: null }, store);
+    writers.write(carried(other, { requestId }), mintLocalRecordFrom());
+    expect(lastMover()).toEqual({ actorType: 'agent', actorLabel: 'Ada' });
+    // Its own chat's move still names the person: the mismatch used nothing up.
+    writers.write(carried(asked, { requestId }), mintLocalRecordFrom());
+    expect(lastMover()).toEqual({ actorType: 'user', actorLabel: 'You' });
+  });
+
+  it('a missing, unknown or mismatched target id is never a person', () => {
+    const chat = agentChat('chat-elm');
+    writers.write(carried(chat), mintLocalRecordFrom());
+    expect(lastMover()).toEqual({ actorType: 'agent', actorLabel: 'Ada' });
+    writers.write(carried(chat, { requestId: 'req-made-up' }), mintLocalRecordFrom());
+    expect(lastMover()).toEqual({ actorType: 'agent', actorLabel: 'Ada' });
+    const requestId = bindCarryOverRequest({ chatId: chat, targetAccountId: 'acct-c' }, store);
+    writers.write(carried(chat, { requestId }), mintLocalRecordFrom());
+    expect(lastMover()).toEqual({ actorType: 'agent', actorLabel: 'Ada' });
+  });
+
+  it('DorkOS’s own move is DorkOS’s, and the advisor is named by the space’s own', () => {
+    const chat = agentChat('chat-ash');
+    writers.write(carried(chat, { by: 'dorkos' }), mintLocalRecordFrom());
+    expect(lastMover()).toEqual({ actorType: 'system', actorLabel: 'DorkOS' });
+    setRecordPorts({ advisor: () => 'flow' });
+    writers.write(carried(chat, { by: 'advisor', advisorId: 'not-flow' }), mintLocalRecordFrom());
+    expect(lastMover()).toEqual({ actorType: 'system', actorLabel: 'Account advisor' });
+    writers.write(carried(chat, { by: 'advisor', advisorId: 'flow' }), mintLocalRecordFrom());
+    expect(lastMover()).toEqual({ actorType: 'system', actorLabel: 'flow' });
+  });
+});

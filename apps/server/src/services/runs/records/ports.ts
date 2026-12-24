@@ -78,6 +78,8 @@ export interface RecordPorts {
   agentOf?: (agentId: string) => RecordAgent | undefined;
   /** The Activity feed. */
   activity?: Pick<ActivityService, 'emit'>;
+  /** What the space calls an account, for a carried chat's line: its label, else its id. */
+  accountLabel?: (accountId: string | null, runtime?: string) => string;
   /** The extension id of the space's registered account advisor, or `undefined` when none is. */
   advisor?: () => string | undefined;
   /**

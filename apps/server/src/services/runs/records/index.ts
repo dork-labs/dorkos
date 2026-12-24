@@ -55,6 +55,7 @@ import {
 import { writeProjectConfigSeen, writeRelayAction, writeRelayEvent } from './reports.js';
 import { isOwnedBy, isOwnedByHost } from '../wire-receipts/remote-owner.js';
 import { agentlessRefusal } from './agentless.js';
+import { writeChatCarriedOver } from './carry-over.js';
 import { isLocalRecordFrom, isMintedRecordFrom, type RecordFrom } from './from.js';
 import {
   recordPorts,
@@ -69,6 +70,7 @@ export type {
   /** @public Staged for W14 (DOR-5292, specs/space-computer-contract); see `from.ts`. */
   RecordFrom,
 } from './from.js';
+export { bindCarryOverRequest } from './carry-over.js';
 export {
   /** @internal Exported for testing. */
   resetRecordPorts,
@@ -129,6 +131,7 @@ const WRITERS: { [K in CheckedKind]: Writer<K> } = {
   chat_rekeyed: writeChatRekeyed,
   relay_event: writeRelayEvent,
   relay_action: writeRelayAction,
+  chat_carried_over: writeChatCarriedOver,
   project_config_seen: writeProjectConfigSeen,
 };
 
