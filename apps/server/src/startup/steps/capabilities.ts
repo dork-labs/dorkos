@@ -54,6 +54,7 @@ import { agentScopedPrincipals } from '../agent-tool-reach/agent-scoped-principa
 import { nativeToolTurns } from '../agent-tool-reach/native-tool-turns.js';
 import { createConnectorRuntimeMcpServer } from '../../services/connectors/execution/runtime-mcp-server.js';
 import { wireAllowanceGate } from './capability-wiring/allowance-gate.js';
+import { wireReadScope } from './permissions/trusted-sources-wiring.js';
 import { recordLinearQuery } from './capability-wiring/linear-query-audit.js';
 import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
 import {
@@ -276,6 +277,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         operationsNote: (agentId, connectionId, toolkit) =>
           operationsListNote(db, agentId, connectionId, toolkit),
         allowance: allowanceReads, // what a write's or archive's preflight reads it through
+        readScope: wireReadScope(allowanceReads), // a read's place, for a narrowed trusted source
       },
       // Agents changing connection access (spec `agent-grant-autonomy` phases 2-3).
       accessChangeDeps: {

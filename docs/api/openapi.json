@@ -6167,13 +6167,18 @@
                                         "team",
                                         "project",
                                         "repo",
-                                        "folder"
+                                        "folder",
+                                        "channel"
                                       ]
                                     },
                                     "value": {
                                       "type": "string",
                                       "minLength": 1,
                                       "maxLength": 200
+                                    },
+                                    "label": {
+                                      "type": "string",
+                                      "pattern": "^[^\\p{Cc}\\p{Cf}]{1,120}$/u"
                                     }
                                   },
                                   "required": [
@@ -15465,13 +15470,18 @@
                                         "team",
                                         "project",
                                         "repo",
-                                        "folder"
+                                        "folder",
+                                        "channel"
                                       ]
                                     },
                                     "value": {
                                       "type": "string",
                                       "minLength": 1,
                                       "maxLength": 200
+                                    },
+                                    "label": {
+                                      "type": "string",
+                                      "pattern": "^[^\\p{Cc}\\p{Cf}]{1,120}$/u"
                                     }
                                   },
                                   "required": [
