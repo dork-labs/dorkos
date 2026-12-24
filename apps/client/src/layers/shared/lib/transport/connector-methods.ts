@@ -260,7 +260,7 @@ export function createConnectorMethods(baseUrl: string) {
       toolkit: string,
       providerInstanceId: string
     ): Promise<ConnectorAppActions> {
-      return (await api.call('connectors.getAppsActions', {
+      return (await api.call('connectors.list_app_actions', {
         path: { toolkit },
         query: { providerInstanceId },
       })) as ConnectorAppActions;
@@ -353,7 +353,7 @@ export function createConnectorMethods(baseUrl: string) {
     async previewConnectorReconciliation(
       input: ConnectorReconciliationPreviewRequest
     ): Promise<ConnectorReconciliationPreview> {
-      return (await api.call('connectors.createReconciliationPreviews', {
+      return (await api.call('connectors.preview_reconciliation', {
         body: input,
       })) as ConnectorReconciliationPreview;
     },
@@ -420,7 +420,7 @@ export function createConnectorMethods(baseUrl: string) {
     ): Promise<ConnectorAgentRequestItem[]> {
       type Page = { requests: ConnectorAgentRequestItem[]; nextCursor: string | null };
       const read = async (cursor?: string) =>
-        (await api.call('connectors.listAgentRequests', {
+        (await api.call('connectors.list_agent_requests', {
           query: { state, sessionId, cursor, limit: LIST_PAGE_LIMIT },
         })) as Page;
       const { rows } = await readAllPages(
@@ -433,7 +433,7 @@ export function createConnectorMethods(baseUrl: string) {
     },
 
     async getConnectorAgentRequest(requestId: string): Promise<ConnectorAgentRequestItem> {
-      return (await api.call('connectors.getAgentRequests', {
+      return (await api.call('connectors.get_agent_request', {
         path: { requestId },
       })) as ConnectorAgentRequestItem;
     },
@@ -480,7 +480,9 @@ export function createConnectorMethods(baseUrl: string) {
     },
 
     async undoAccessChange(changeId: string): Promise<ConnectorAccessChangeUndo> {
-      return await api.call('connectors.reverse_access_change', { path: { changeId } });
+      return (await api.call('connectors.reverse_access_change', {
+        path: { changeId },
+      })) as ConnectorAccessChangeUndo;
     },
   };
 }

@@ -23,8 +23,8 @@ import {
   describeError,
   TRACE_PRUNE_BATCH,
 } from '@dorkos/relay';
-import type { AgentRuntimeLike, RefusedAskReporter } from '@dorkos/relay';
-import type { TasksStoreLike, TraceStoreLike } from '@dorkos/relay';
+import type { RefusedAskReporter, TasksStoreLike, TraceStoreLike } from '@dorkos/relay';
+import type { RelayHeldRuntime } from './relay-turns/port-runtime.js';
 import type { AdapterManifest, CatalogEntry } from '@dorkos/shared/relay-schemas';
 import type { AdapterStatus } from '@dorkos/relay';
 import { runtimeRegistry } from '../core/runtime-registry.js';
@@ -33,14 +33,15 @@ import { logger } from '../../lib/logger.js';
 import { AdapterError } from './adapter-error.js';
 import {
   loadAdapterConfig,
-  saveAdapterConfig,
   unparsedEntryId,
   ensureDefaultAdapterConfig,
   watchAdapterConfig,
   AdapterConfigWrites,
   parseAdapterConfigForPersist,
   reserveWebhookOwnership,
+  type LoadedAdapterConfigs,
 } from './adapter-config.js';
+import { finishWebhookRewrite } from './config-rewrites/retire-inbound-secrets.js';
 import {
   buildAdapterCatalog,
   buildAdapterView,
@@ -144,7 +145,8 @@ export interface ActivityEmitter {
 export interface AdapterManagerDeps extends Pick<BindingSubsystemDeps, 'db'> {
   /**
    * Map from runtime type (e.g., `'claude-code'`, `'test-mode'`) to a runtime
-   * instance satisfying the minimal `AgentRuntimeLike` contract.
+   * instance satisfying the `RelayHeldRuntime` contract (`AgentRuntimeLike`,
+   * with the runtime's own answer methods).
    *
    * Passed straight through to the built-in adapter, which picks one PER
    * MESSAGE from what the message names and refuses a runtime it does not hold
@@ -153,7 +155,7 @@ export interface AdapterManagerDeps extends Pick<BindingSubsystemDeps, 'db'> {
    * refuses to build the built-in adapter rather than guessing which runtime
    * it drives.
    */
-  agentRuntimes?: Map<string, AgentRuntimeLike>;
+  agentRuntimes?: Map<string, RelayHeldRuntime>;
   traceStore: TraceStoreLike;
   taskStore?: TasksStoreLike;
   /**
@@ -275,7 +277,7 @@ export class AdapterManager {
   /** Set by {@link shutdown}; stops any in-flight start pass from registering more adapters. */
   private stopped = false;
   /** Normalized runtime-type → agent-runtime map (always populated post-construction). */
-  private readonly agentRuntimes: Map<string, AgentRuntimeLike>;
+  private readonly agentRuntimes: Map<string, RelayHeldRuntime>;
 
   constructor(registry: AdapterRegistry, configPath: string, deps: AdapterManagerDeps) {
     this.registry = registry;
@@ -347,21 +349,28 @@ export class AdapterManager {
     });
   }
 
+  /**
+   * Take what the loader read. A webhook it rewrote from the old shape (§10.6)
+   * is saved in the same tick, through the queued save, and its old inbound
+   * secret is deleted once that save lands.
+   */
+  private applyLoaded(loaded: LoadedAdapterConfigs): Promise<void> {
+    ({ adapters: this.configs, unparsed: this.unparsedConfigEntries } = loaded);
+    const retired = loaded.rewrittenWebhooks;
+    return finishWebhookRewrite(retired, () => this.persistConfigs(), this.secretsCtx.store);
+  }
+
   /** Load config, start enabled adapters, begin watching for changes. */
   async initialize(): Promise<void> {
     this.populateBuiltinManifests();
     await this.enrichManifestsWithDocs();
     await ensureDefaultAdapterConfig(this.configPath);
-    ({ adapters: this.configs, unparsed: this.unparsedConfigEntries } = await loadAdapterConfig(
-      this.configPath
-    ));
+    await this.applyLoaded(await loadAdapterConfig(this.configPath));
 
     // Migrate any legacy cleartext bot tokens into the encrypted credential
     // store, rewriting adapters.json to hold references (DOR-280). An
     // already-bound bot keeps working: its token is moved, not invalidated.
-    if (await materializeAdapterSecrets(this.configs, this.secretsCtx)) {
-      await saveAdapterConfig(this.configPath, this.configs, this.unparsedConfigEntries);
-    }
+    if (await materializeAdapterSecrets(this.configs, this.secretsCtx)) await this.persistConfigs();
 
     // Correct builtin flag on user-created adapters.
     // Only the built-in claude-code adapter should have builtin: true.
@@ -373,7 +382,7 @@ export class AdapterManager {
       }
     }
     if (needsSave) {
-      await saveAdapterConfig(this.configPath, this.configs, this.unparsedConfigEntries);
+      await this.persistConfigs();
       logger.info('[AdapterManager] Corrected builtin flag on user-created adapter(s)');
     }
 
@@ -459,9 +468,7 @@ export class AdapterManager {
     const oldConfigIds = new Set(this.configs.map((c) => c.id));
     // Capture names before reloading config (entries may be removed)
     const oldNames = new Map([...oldConfigIds].map((id) => [id, this.resolveAdapterName(id)]));
-    await this.configWrites.reloadInto(this.configPath, (loaded) => {
-      ({ adapters: this.configs, unparsed: this.unparsedConfigEntries } = loaded);
-    });
+    await this.configWrites.reloadInto(this.configPath, (loaded) => this.applyLoaded(loaded));
 
     // Migrate any cleartext token a user hand-added to adapters.json into the
     // encrypted store, so every load path — not just initialize() and the API

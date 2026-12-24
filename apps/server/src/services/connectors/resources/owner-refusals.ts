@@ -13,6 +13,7 @@
  */
 import type { ProblemCode } from '@dorkos/shared/problem';
 import type { ManagedConnectorCloudErrorCode } from '../../core/auth/cloud-link-client.js';
+import type { NarrowingRefusal } from '../access/access-narrowing.js';
 import type { ConnectorAgentAllowanceErrorCode } from '../access/agent-allowances.js';
 import type { ConnectorGrantExclusionErrorCode } from '../access/grant-exclusions.js';
 import type { ConnectorAgentRequestError } from '../agent-request-service.js';
@@ -20,6 +21,7 @@ import type { ConnectorSubscriptionError } from '../events/subscription-store.js
 import type { ConnectorAccessQueryError } from '../execution/access-query-service.js';
 import type { ConnectorManagementReviewErrorCode } from '../management-review-service.js';
 import type { ConnectorReconciliationErrorCode } from '../reconciliation/reconciliation-error.js';
+import type { ConnectorAppActionsError } from './app-actions-service.js';
 import type { ConnectorAuthenticationFlowError } from './authentication-flow-service.js';
 import type { ConnectorLifecycleError } from './lifecycle-service.js';
 import type { ConnectorOperatorQueryError } from './operator-query-service.js';
@@ -74,7 +76,7 @@ const CONNECTION_REQUEST_FAILED: ConnectorProblem = {
 };
 
 /** No working way to reach the app: nothing to sign in to or list. */
-export const APP_NOT_SET_UP: ConnectorProblem = {
+const APP_NOT_SET_UP: ConnectorProblem = {
   code: 'app_not_set_up',
   detail: 'DorkOS can’t reach this app right now. Check Settings › Connections.',
 };
@@ -244,6 +246,48 @@ export const RECONCILIATION_PROBLEM: Record<ConnectorReconciliationErrorCode, Co
   },
 };
 
+/** What agents can do in an app. */
+const APP_ACTIONS_PROBLEM: Record<ConnectorAppActionsError['code'], ConnectorProblem> = {
+  provider_not_found: APP_NOT_SET_UP,
+  actions_unavailable: {
+    code: 'upstream_unavailable',
+    detail: 'Couldn’t load what agents can do in this app. Try again.',
+  },
+};
+
+/** Undoing an agent's change to another agent's access. */
+const NARROWING_PROBLEM: Record<NarrowingRefusal, ConnectorProblem> = {
+  UNDO_STALE: {
+    code: 'precondition_failed',
+    detail: 'Access changed since then. Set it on the Connections page.',
+  },
+  UNDO_NOT_FOUND: { code: 'not_found', detail: 'Nothing to undo there.' },
+  GRANT_NOT_FOUND: { code: 'not_found', detail: 'That app or agent isn’t here.' },
+  GRANT_MANAGED_UNAVAILABLE: {
+    code: 'temporarily_unavailable',
+    detail: 'This app’s DorkOS account isn’t linked right now.',
+  },
+  GRANT_REASON_REQUIRED: { code: 'invalid_request', detail: 'Say why, in one line.' },
+  GRANT_NARROW_RATE: {
+    code: 'rate_limited',
+    detail: 'Too many access changes this hour. Try again later.',
+  },
+  GRANT_NOT_A_NARROWING: { code: 'invalid_request', detail: 'That would add access.' },
+  GRANT_NOTHING_TO_NARROW: {
+    code: 'invalid_request',
+    detail: 'That agent has no access of its own on this app.',
+  },
+  GRANT_MARKS_UNREADABLE: {
+    code: 'forbidden',
+    detail: 'This turn can’t change access. Ask a person.',
+  },
+  GRANT_MARKED_TURN: { code: 'forbidden', detail: 'This turn can’t change access. Ask a person.' },
+  GRANT_AGENT_STARTED: {
+    code: 'forbidden',
+    detail: 'This turn can’t change access. Ask a person.',
+  },
+};
+
 /** A refused call to DorkOS's managed cloud; the cloud's own reason stays in the log. */
 const CLOUD_UNAVAILABLE: ConnectorProblem = {
   code: 'cloud_unavailable',
@@ -274,7 +318,7 @@ export const MANAGED_CLOUD_PROBLEM: Record<ManagedConnectorCloudErrorCode, Conne
 };
 
 /** An agent's request read while agent identity is off. */
-export const AGENT_REQUESTS_OFF: ConnectorProblem = {
+const AGENT_REQUESTS_OFF: ConnectorProblem = {
   code: 'temporarily_unavailable',
   detail: 'Agents’ requests aren’t available while agent identity is off.',
 };
@@ -318,6 +362,8 @@ const REFUSAL_FAMILIES = {
   RECONCILIATION: RECONCILIATION_PROBLEM,
   SIGN_IN: AUTHENTICATION_FLOW_PROBLEM,
   USAGE: ACCESS_QUERY_PROBLEM,
+  APP_ACTIONS: APP_ACTIONS_PROBLEM,
+  NARROWING: NARROWING_PROBLEM,
   CLOUD: MANAGED_CLOUD_PROBLEM,
 } as const;
 

@@ -11,6 +11,7 @@
  *
  * @module services/heartbeats/raises/marked-room-raises
  */
+import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import type { EndBeatInput } from '@dorkos/shared/heartbeat-schemas';
 
 /** The beat turn ending, as the capability verified it. */
@@ -21,19 +22,40 @@ export interface BeatTurnRef {
   agentPath?: string;
 }
 
+/** A held raise from a marked beat that was refused when it came due. */
+interface HeldRaiseOutcome {
+  /** A room no longer team-only, or a note to a chat that is not the owner's own. */
+  rung: 'room' | 'note';
+}
+
 /** What a marked beat's room raises are judged by. */
 export interface MarkedRaisePort {
   /** Whether the turn read words DorkOS can't vouch for. */
   readOutsideWords(sessionId: string, agentPath: string | undefined): boolean;
-  /** Record that a room raise was left out. */
-  refused(turn: BeatTurnRef): void;
+  /** Record that a room raise was left out, or, with `held`, what became of a held raise. */
+  refused(turn: BeatTurnRef, held?: HeldRaiseOutcome): void;
   /** Whether a room has only the team in it. */
   teamOnly(roomId: string): boolean;
+  /** Note why a beat's turn in this chat will start marked, for the mark record. */
+  beatStartSources?(sessionId: string, sources: readonly ReadMarkSource[]): void;
 }
 
 /**
- * The raises without any room raise a marked beat may not post, and how many were left out. The
- * caller records each one left out once `end_beat` is accepted (`port.refused`).
+ * Whether a beat counts as marked: it read outside words. Unknown is never clean, so with no port,
+ * or no chat to read the mark from, it counts as marked. No switch lifts it: these are kept gates.
+ *
+ * @param turn - The beat turn.
+ * @param port - How the mark is read.
+ */
+function beatTurnMarked(turn: BeatTurnRef, port: MarkedRaisePort | undefined): boolean {
+  if (!port || turn.sessionId === '') return true;
+  return port.readOutsideWords(turn.sessionId, turn.agentPath);
+}
+
+/**
+ * The raises without any room raise a marked beat may not post, how many were left out, and
+ * whether the beat counts as marked. The caller records each one left out once `end_beat` is
+ * accepted (`port.refused`), and keeps the mark on the beat's row for what it raised.
  *
  * @param input - The `end_beat` input.
  * @param turn - The beat turn ending.
@@ -43,16 +65,15 @@ export function holdMarkedRoomRaises(
   input: EndBeatInput,
   turn: BeatTurnRef,
   port: MarkedRaisePort | undefined
-): { input: EndBeatInput; leftOut: number } {
-  if (!input.raises?.some((raise) => raise.rung === 'room')) return { input, leftOut: 0 };
-  // A beat with no chat to read the mark from counts as marked: unknown is never clean.
-  const clean =
-    port && turn.sessionId !== '' && !port.readOutsideWords(turn.sessionId, turn.agentPath);
-  if (clean) return { input, leftOut: 0 };
+): { input: EndBeatInput; leftOut: number; marked: boolean } {
+  const marked = beatTurnMarked(turn, port);
+  if (!marked || !input.raises?.some((raise) => raise.rung === 'room')) {
+    return { input, leftOut: 0, marked };
+  }
   const raises = input.raises.filter(
     (raise) => raise.rung !== 'room' || teamOnlyRoom(raise.roomId, port)
   );
-  return { input: { ...input, raises }, leftOut: input.raises.length - raises.length };
+  return { input: { ...input, raises }, leftOut: input.raises.length - raises.length, marked };
 }
 
 /** Whether a room is judged team-only; a room that cannot be judged is not. */

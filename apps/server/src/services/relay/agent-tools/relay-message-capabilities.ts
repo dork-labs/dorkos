@@ -82,6 +82,8 @@ import {
   createBindingListHandler,
   createBindingListSessionsHandler,
 } from './binding-tools.js';
+import { checkedNotifyTargetLabel } from '../notify-target.js';
+import { checkedCallTarget, notifyChatWords } from './notify-call-target.js';
 
 const [LIST_ENDPOINTS, NOTIFY_USER] = RELAY_MESSAGE_TOOL_NAMES;
 const [LIST_BINDINGS, CREATE_BINDING, DELETE_BINDING, LIST_BINDING_CHATS] = BINDING_TOOL_NAMES;
@@ -156,6 +158,7 @@ async function runTool(
       const handler = createRelayNotifyUserHandler(tools, {
         ...identity,
         sessionId: () => sessionId,
+        ...(context.identity?.agentPath ? { agentPath: context.identity.agentPath } : {}),
       });
       return unwrapMcpEnvelope(await handler(args));
     }
@@ -220,7 +223,22 @@ export const relayMessageAgentToolsDomain: CapabilityDomain = {
       description: NOTIFY_USER_DESCRIPTION,
       tier: 'act',
       area: 'messages',
-      approvalDisplayFields: ['channel', 'message'],
+      // The card names the chat a marked turn's message was checked against: a yes covers it alone.
+      approvalView: (input, sessionId) => {
+        const chat = checkedNotifyTargetLabel(input, sessionId);
+        return { ...(input as Record<string, unknown>), ...(chat ? { chat } : {}) };
+      },
+      approvalDisplayFields: ['channel', 'message', 'chat'],
+      // And the approval is bound to that chat, so a yes for one never sends to another: a retry
+      // whose check finds another chat gets a fresh card (spec `fewer-asks` §8.2.1).
+      approvalSubject: { field: 'chat', kind: 'chat' },
+      describeApprovalSubject: async (deps, input) => {
+        const target = checkedCallTarget(input);
+        if (!target) return undefined;
+        // Named in words; the id binds the yes and stays behind the card's ⓘ.
+        const label = notifyChatWords(target, deps.operatorDeps ?? {});
+        return { label, id: `${target.bindingId}:${target.chatId}` };
+      },
       auditAction: 'mcp.relay_notify_user',
       // It delivers on a bound chat, or the person's DorkOS direct message: both need the two.
       requires: ['relay', 'chat-connections'],

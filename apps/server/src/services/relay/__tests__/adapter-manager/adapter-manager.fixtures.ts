@@ -103,7 +103,7 @@ export const VALID_CONFIG = JSON.stringify({
       type: 'webhook',
       enabled: false,
       config: {
-        inbound: { subject: 'relay.webhook.github', secret: 'a-very-long-secret-16' },
+        subject: 'relay.webhook.github',
         outbound: { url: 'https://example.com/hook', secret: 'another-long-secret-16' },
       },
     },
@@ -113,7 +113,7 @@ export const VALID_CONFIG = JSON.stringify({
 export const EMPTY_CONFIG = JSON.stringify({ adapters: [] });
 
 export const NEW_HOOK = {
-  inbound: { subject: 'relay.webhook.test', secret: 'secret-16-chars!!' },
+  subject: 'relay.webhook.test',
   outbound: { url: 'https://example.com', secret: 'secret-16-chars!!' },
 };
 
@@ -176,6 +176,8 @@ export const mockDeps: AdapterManagerDeps = {
         ensureSession: vi.fn(),
         sendMessage: vi.fn(),
         approveTool: vi.fn(),
+        submitAnswers: vi.fn(),
+        submitElicitation: vi.fn(),
         interruptQuery: vi.fn(),
       },
     ],

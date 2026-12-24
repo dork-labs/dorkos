@@ -34,7 +34,6 @@ import { setSessionAgentSources } from '../../services/core/agent-identity/sessi
 import { PROTECTED_DEFAULT_FOLDER_MESSAGE } from '../../services/session/launch/launch-caller.js';
 import { CHAT_UNCHECKED_MESSAGE } from '../relay-chat-place.js';
 import { createRelayRoutes } from '../relay.js';
-import { relayWebhookBodyRule } from '../relay-webhooks.js';
 import { mountSessionSendMessage } from '../session-send-message.js';
 import { createMockRelayCore, target, useLoginOffConfig } from './relay/relay.fixtures.js';
 import { registerClaudeCodeFacts } from '../../startup/register-claude-code-facts.js';
@@ -96,7 +95,6 @@ function mount(): void {
         { path: '/api/sessions', routes: sessions },
       ],
       {
-        bodyRules: [relayWebhookBodyRule],
         before: async (c, next) => {
           const agent = c.req.header(AGENT_HEADER);
           if (agent)

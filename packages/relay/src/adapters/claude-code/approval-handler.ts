@@ -167,7 +167,8 @@ function acceptedSenderPlatform(
  * the click that answers it has ever carried a runtime — so unlike an agent
  * subject or a task dispatch, there is nothing here to name one.
  *
- * `approveTool` is a lookup that answers `false` when the runtime holds no such
+ * `approveTool` is a lookup that answers (asynchronously, since a server's
+ * answer may go through its turn port) `false` when the runtime holds no such
  * pending interaction, and only one runtime can hold a given one, so asking
  * each in turn is exact rather than a guess. It is also side-effect free on a
  * miss in all three shipped runtimes: Claude Code and OpenCode look the
@@ -185,14 +186,15 @@ function acceptedSenderPlatform(
  *   effect.
  * @param traceStore - Where an approval from any other sender is recorded as a
  *   failed span.
+ * @returns Once every runtime that needed asking has answered.
  */
-export function handleApprovalResponse(
+export async function handleApprovalResponse(
   envelope: RelayEnvelope,
   agentRuntimes: readonly AgentRuntimeLike[],
   log: Pick<Console, 'warn' | 'debug'>,
   authorize: ApprovalAuthorizer,
   traceStore: ApprovalTraceStore
-): void {
+): Promise<void> {
   const approval = parseApprovalPayload(envelope.payload);
   if (!approval) {
     log.warn(
@@ -226,9 +228,15 @@ export function handleApprovalResponse(
       `toolCallId=${toolCallId} sessionId=${sessionId} platform=${platform}`
   );
 
-  const resolved = agentRuntimes.some((runtime) =>
-    runtime.approveTool(sessionId, toolCallId, approved)
-  );
+  // One at a time, in order, stopping at the first that held it: exactly the
+  // runtimes `some` asked when the answer was synchronous.
+  let resolved = false;
+  for (const runtime of agentRuntimes) {
+    if (await runtime.approveTool(sessionId, toolCallId, approved)) {
+      resolved = true;
+      break;
+    }
+  }
   if (!resolved) {
     // No runtime held the interaction: it settled already (a timeout
     // auto-denied it before the click landed), or it belongs to a runtime this
@@ -266,6 +274,14 @@ export function subscribeApprovalHandler(
   traceStore: ApprovalTraceStore
 ): Unsubscribe {
   return relay.subscribe(APPROVAL_SUBJECT_PATTERN, (envelope) => {
-    handleApprovalResponse(envelope, agentRuntimes, log, authorize, traceStore);
+    // A runtime's answer that fails is logged, never left as an unhandled rejection.
+    handleApprovalResponse(envelope, agentRuntimes, log, authorize, traceStore).catch(
+      (err: unknown) => {
+        log.warn(
+          `[CCA] approval-handler: an approval could not be given — ` +
+            `${err instanceof Error ? err.message : String(err)}`
+        );
+      }
+    );
   });
 }

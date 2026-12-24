@@ -88,7 +88,7 @@ export interface HeartbeatsWiringDeps extends DeliveryDeps {
   /** The run record's kept watch fires a beat reads (one-wake §10.4 gap 4); `undefined` before startup. */
   watchItems?: () => WatchItemsPort | undefined;
   /** How a beat's mark is read and a refusal it causes recorded, for its room raises. */
-  turnMarks: Pick<MarkedRaisePort, 'readOutsideWords' | 'refused'>;
+  turnMarks: Pick<MarkedRaisePort, 'readOutsideWords' | 'refused' | 'beatStartSources'>;
 }
 
 /** What the composition root keeps. */
@@ -256,7 +256,7 @@ export function startHeartbeats(deps: HeartbeatsWiringDeps): HeartbeatsHandle {
     // Unreadable, nothing the prompt carried is taken as still kept: stale words never go.
     stillKept: (fireIds) => watchItems()?.stillKept(fireIds) ?? new Set(),
     todoPromises: deps.todoPromises,
-    launcher: createBeatTurnLauncher(deps.turnPort),
+    launcher: createBeatTurnLauncher(deps.turnPort, deps.turnMarks.beatStartSources),
     outbox,
     reports: { raises, managerOf, isAgent, presenceOf, nameOf },
     ownTurnRunning: (agentId) => ownTurnRunning(port, agentId),

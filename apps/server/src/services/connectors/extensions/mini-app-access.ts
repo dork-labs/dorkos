@@ -55,6 +55,12 @@ export interface MiniAppAccessRequest {
   readonly source?: string;
   /** The files a yes would cover, so a later change refuses it. */
   readonly filesDigest: string;
+  /**
+   * Present when a person approved this copy by its exact files (one an agent
+   * built, say): the page says a rebuilt version asks again (spec
+   * `one-wake-and-watchers` §10.5).
+   */
+  readonly perBuild?: true;
   /** The person's accounts for the service a mini app may read (not DorkOS-account ones yet). */
   readonly accounts: readonly { connectionId: string; label: string }[];
 }
@@ -99,6 +105,7 @@ export class MiniAppAccess {
       ...(record.manifest.author ? { author: record.manifest.author } : {}),
       ...(record.trustedOrigin ? { source: record.trustedOrigin.source } : {}),
       filesDigest: install.liveFilesDigest,
+      ...(install.origin === 'digest_pinned' ? { perBuild: true as const } : {}),
       accounts: this.accountsFor(service),
     };
   }

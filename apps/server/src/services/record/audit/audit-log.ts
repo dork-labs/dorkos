@@ -73,6 +73,7 @@ import {
   type AuditRow,
 } from './audit-append.js';
 import { markAuditScopeRecorded } from './audit-context.js';
+import { withToolCallLinks } from './call-links/tool-call-scope.js';
 import { escapeLike, OWNER_READER, readableBy, type AuditReader } from './visibility.js';
 import type { AuditLogPage, AuditLogQuery, AuditLogTimelineQuery } from './audit-page.js';
 import { actionPrefixCondition } from './renamed-actions.js';
@@ -171,8 +172,11 @@ export class AuditLog {
    */
   record(input: AuditInput): AuditEvent | undefined {
     let row: AuditRow;
+    // A row recorded inside a tool's inner call names the call that made it (§5.11).
+    const links = withToolCallLinks(input.links);
+    const linked = links === input.links ? input : { ...input, links };
     try {
-      row = this.db.transaction((tx) => appendAuditRow(tx, input), { behavior: 'immediate' });
+      row = this.db.transaction((tx) => appendAuditRow(tx, linked), { behavior: 'immediate' });
     } catch (err) {
       logger.warn('[Audit] Failed to record an audit event', { err, action: input.action });
       return undefined;

@@ -123,18 +123,10 @@ export interface RelayRequestServerDeps extends RelayApprovalDeps {
   /** Empty a chat's queue, returning what was waiting. */
   clearQueuedMessages: (sessionId: string) => QueuedMessage[];
   /**
-   * Write a Stop on the chat's run, and its receipt, as the Stop button does
-   * (DOR-5015): handed in at startup; until then a web Stop is not recorded.
+   * Stop a chat's turn as the Stop button does: through the turn port, written
+   * on the run with its receipt (DOR-5015, W9); `stopChatTurn` in `services/runs`.
    */
-  recordStop?: RelayStopRecord;
-}
-
-/** Writes a Stop on a chat's run and, later, the runtime's receipt beside it. */
-interface RelayStopRecord {
-  /** Write the request; returns what to hand back with the receipt. */
-  request(sessionId: string): unknown;
-  /** Write the receipt beside the request `request` returned. */
-  receipt(request: unknown, receipt: InterruptReceipt): void;
+  stopTurn(sessionId: string, runtime: RelayRuntime): Promise<InterruptReceipt>;
 }
 
 /** One stream slot: reserved when asked for, holding its sink once open. */
@@ -549,14 +541,13 @@ export class SessionRelayRequestServer implements RelayRequestServer {
     // As the Stop button: the queue first, then the turn, and whatever was
     // waiting goes back to the web side's composer on every outcome.
     const cancelledQueued = this.deps.clearQueuedMessages(sessionId);
-    const stopped = this.deps.recordStop?.request(sessionId);
     let receipt: InterruptReceipt;
     try {
-      receipt = await runtime.interruptQuery(sessionId);
+      receipt = await this.deps.stopTurn(sessionId, runtime);
     } catch {
+      // The run already has its `failed` receipt.
       receipt = { outcome: 'failed', reason: 'delivery-failed', runtime: runtime.type };
     }
-    this.deps.recordStop?.receipt(stopped, receipt);
     this.audit({
       action: 'relay.session.interrupt',
       operation: 'execute',

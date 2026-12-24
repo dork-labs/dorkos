@@ -32,7 +32,6 @@ import {
   PROTECTED_CHAT_MESSAGE,
 } from '../../services/session/launch/launch-caller.js';
 import { createRelayRoutes } from '../relay.js';
-import { relayWebhookBodyRule } from '../relay-webhooks.js';
 import { registerSessionQueueRoutes } from '../session-queue-handler.js';
 import { mountSessionSendMessage } from '../session-send-message.js';
 import { createMockRelayCore, target, useLoginOffConfig } from './relay/relay.fixtures.js';
@@ -123,7 +122,6 @@ function mount(): void {
         { path: '/api/sessions', routes: sessions },
       ],
       {
-        bodyRules: [relayWebhookBodyRule],
         before: async (c, next) => {
           const agent = c.req.header(AGENT_HEADER);
           if (agent)

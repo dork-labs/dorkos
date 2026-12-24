@@ -187,7 +187,13 @@ export function admit(
   run: TurnRun & { origin: TurnOrigin },
   start: Pick<
     StartPayload,
-    'cwd' | 'accountHint' | 'unattended' | 'roomTrigger' | 'chatBox' | 'protectedWords'
+    | 'cwd'
+    | 'accountHint'
+    | 'unattended'
+    | 'roomTrigger'
+    | 'chatBox'
+    | 'protectedWords'
+    | 'commandIntent'
   >,
   deps: AdmissionDeps
 ): AdmissionVerdict {
@@ -203,6 +209,8 @@ export function admit(
     chatBox: start.chatBox,
     notAfter: run.notAfter,
     protectedWords: start.protectedWords,
+    // A command intent is never a composer's words, so a busy chat holds it (W9).
+    commandIntent: start.commandIntent,
   });
   if (!composer && chatBusy) return { wait: 'chat_busy' };
   const room = start.roomTrigger ? deps.roomRule?.(run, start) : undefined;

@@ -130,6 +130,11 @@ export interface TriggerCommandIntentOpts {
    * instruction ignore them.
    */
   instructions?: string;
+  /**
+   * The ceiling and marks a words turn of the same start runs under, passed to
+   * the runtime beside the intent (W9). Absent for a summary the agent asked for.
+   */
+  trust?: Pick<CommandIntentOpts, 'permissionCeiling' | 'carriedMarks'>;
   /** The projector for `sessionId` (keyed by the stable client-facing id). */
   projector: SessionStateProjector;
   deps: TriggerCommandIntentDeps;
@@ -150,6 +155,11 @@ export interface TriggerCommandIntentOpts {
    * `/compact`, whose boundary passes through untouched.
    */
   boundaryTag?: CompactionBoundaryTag;
+  /**
+   * Called once the run's turn opens on the projector, with its `turn_start`'s
+   * `seq`: how a turn port's run is marked `started` (`command-intent-run.ts`).
+   */
+  onTurnStart?(seq: number): void;
   /** Records a detached-turn failure (logging is the caller's concern). */
   onError?(err: unknown): void;
   /**
@@ -292,7 +302,11 @@ export async function triggerCommandIntent(
       deps,
       Math.min(SESSIONS.STRANDED_TURN_SETTLE_MS, waitBudgetMs - (Date.now() - waitingSince))
     );
-    const intentStream = deps.executeCommandIntent(sessionId, intent, { cwd, instructions });
+    const intentStream = deps.executeCommandIntent(sessionId, intent, {
+      cwd,
+      instructions,
+      ...opts.trust,
+    });
     source = tapEachEvent(
       opts.boundaryTag ? tagBoundaries(intentStream, opts.boundaryTag) : intentStream,
       () => lifecycle.touch()
@@ -318,7 +332,7 @@ export async function triggerCommandIntent(
   // The run continues in the background; the request does not await it. The final
   // `.catch` is the last line of defense against a feedProjector-internal
   // rejection so the detached promise never becomes an unhandled rejection.
-  void feedProjector(projector, guarded)
+  void feedProjector(projector, guarded, opts.onTurnStart ? { onTurnStart: opts.onTurnStart } : {})
     .catch((err: unknown) => opts.onError?.(err))
     .finally(() => {
       releaseOnce();

@@ -310,6 +310,11 @@ gates:
     source: .github/workflows/queue-reentry.yml
     purpose: Never gates a merge. After the merge queue itself takes a PR out, turns auto-merge back on once its head is green and mergeable (at most twice per head, never after a person's dequeue, a hold or a repeat failure), and asks the author once per head to merge main when it conflicts; also tells the author, once per head, of any PR with auto-merge on that conflicts with main, since GitHub then runs no checks or review on it (DOR-5098); and enqueues, once per head, a PR GitHub left out of the queue with auto-merge on for 30+ minutes and every required check green, unless someone other than the merge-tail app turned auto-merge off or dequeued it since (DOR-5633).
 
+  # --- queue-flake-rerun.yml ---
+  - id: wf.queue-flake-rerun.rerun
+    source: .github/workflows/queue-flake-rerun.yml
+    purpose: Never gates a merge. When a pull request's test run fails, runs from main and re-runs its failed shards once per head, only when every failed job is a test shard (or the test fan-in) and every failing test file its logs name is on main's ci/known-flakes.txt; anything unreadable or unlisted stays red (DOR-5098). Its own workflow token, actions write and pull requests read.
+
   # --- queue-required-workflows-on-label.yml ---
   - id: wf.queue-required-workflows-on-label.rerun
     source: .github/workflows/queue-required-workflows-on-label.yml
@@ -397,6 +402,12 @@ gates:
   - id: wf.daily-release.qa-ask
     source: .github/workflows/daily-release.yml
     purpose: Never gates a merge. When the daily tag waits for QA's GO and nothing else, or the release dispatches release-qa.yml for it (DOR-5740), finds or opens the release-ok issue that asks QA for its GO on that version and P, with the run's own token (issues write only, no secret) and links it from the run summary; skips on a rehearsal and while DAILY_RELEASE_LIVE is off (DOR-5689).
+  - id: wf.daily-release.postpub-due
+    source: .github/workflows/daily-release.yml
+    purpose: Never gates a merge. On every live wake, after advance, asks scripts/release/release-postpub.sh wake whether release-postpub.yml is owed a dispatch (the latest release is due a check, Homebrew was dispatched since it was published, no publish run is going, and no release-postpub run started since the last publish run finished), because the publish runs this workflow dispatches with GITHUB_TOKEN start no workflow_run. A read that fails is a warning, never a red run. Contents, issues and actions read only, no secret.
+  - id: wf.daily-release.postpub-wake
+    source: .github/workflows/daily-release.yml
+    purpose: Never gates a merge. When postpub-due says wake, dispatches release-postpub.yml on main with the workflow token, one literal line with no checkout and no script. Actions write only, no secret.
   - id: wf.daily-release.rehearse
     source: .github/workflows/daily-release.yml
     purpose: Never gates a merge. On a dispatch with rehearse=true only, replays SURFACES, HOMEBREW and BACKMERGE for the newest version on npm, print only, with read-only permissions and no secret, and fails on any refusal the live step would give (DOR-5574).
@@ -429,6 +440,11 @@ gates:
   - id: wf.queue-hold-reason.hold-reason
     source: .github/workflows/queue-hold-reason.yml
     purpose: Advisory; flags a PR carrying the hold label with no comment starting hold, so every hold says why and who lifts it.
+
+  # --- queue-pm-go-label.yml ---
+  - id: wf.queue-pm-go-label.pm-go-label
+    source: .github/workflows/queue-pm-go-label.yml
+    purpose: Advisory; labels a PR pm-go-needed when it changes PM-owned text in ci/pm-go-paths.json, so the PM knows to post its GO.
 
   # --- not-held.yml ---
   - id: wf.not-held.not-held

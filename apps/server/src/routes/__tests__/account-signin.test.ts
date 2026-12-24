@@ -1,12 +1,13 @@
 /**
- * The person's Claude sign-in routes (DOR-3245): only the person, in the app,
- * may confirm a sign-in, keep a changed one, or change the Never use lists.
- * An agent, an API key and a teammate get 403. At this computer with login
- * off, the person confirms with their session once an owner exists: the app
- * is asked for the one password step-up first (DOR-3330). With no owner yet
- * there is nobody to sign in as, and the person confirms with no session.
+ * The person's Claude sign-in list on the capability mount (DOR-3245, DOR-4978): only the
+ * person, in the app, may confirm a sign-in, keep a changed one, or change the Never use lists.
+ * An agent, an API key and a teammate get 403, on the REST path and on `/invoke` alike. At this
+ * computer with login off, the person confirms with their session once an owner exists: the app
+ * is asked for the one password step-up first (DOR-3330). With no owner yet there is nobody to
+ * sign in as, and the person confirms with no session.
  */
 import { Hono } from 'hono';
+import { noopLogger } from '@dorkos/shared/logger';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -16,7 +17,19 @@ import type { ApiEnv } from '../../http/api-chain.js';
 import { AccountSigninPolicy } from '../../services/health/account-signin-policy.js';
 import { personSessionRefusal } from '../../http/person-session-refusal.js';
 import { PERSON_SESSION_REQUIRED_CODE } from '@dorkos/shared/person-session';
-import { createAccountSigninRoutes } from '../account-signin.js';
+import { accountSigninPort } from '../account-signin.js';
+import { createCapabilityHttpRoutes } from '../capability-http.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import {
+  setSigninPort,
+  signinCapabilities,
+} from '../../services/core/runtime-doors/signin-capabilities.js';
+
+const registry = composeRegistry([{ name: 'runtimes', capabilities: signinCapabilities }], {
+  logger: noopLogger,
+});
+const SIGNINS = '/api/runtimes/claude-code/signins';
 
 /** Whether the install has an owner; the step-up is asked for only once one does. */
 const install = vi.hoisted(() => ({ hasOwner: true }));
@@ -43,8 +56,8 @@ const metadata = vi.fn<(root: string) => typeof identity>(() => identity);
 /** Keeps a newly confirmed account out of automatic moves (DOR-3418). */
 const keepOut = vi.fn();
 const FIVE = { accountId: 'five', path: '/fake/five', name: 'Claude5' };
-/** The registry the routes read; one account unless a test lists more. */
-let registry = [FIVE];
+/** The account registry the port reads; one account unless a test lists more. */
+let rows = [FIVE];
 
 beforeEach(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'dork-signin-route-'));
@@ -54,9 +67,15 @@ beforeEach(() => {
   metadata.mockReturnValue(identity);
   keepOut.mockReset();
   install.hasOwner = true;
-  registry = [FIVE];
+  rows = [FIVE];
+  setSigninPort(
+    accountSigninPort({ policy: () => policy, accounts: () => rows, metadata, keepOut })
+  );
 });
-afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
+afterEach(() => {
+  setSigninPort(undefined);
+  fs.rmSync(home, { recursive: true, force: true });
+});
 
 type Actor = 'owner' | 'teammate' | 'agent' | 'key' | 'here' | 'here-signed-in';
 
@@ -65,8 +84,16 @@ type Actor = 'owner' | 'teammate' | 'agent' | 'key' | 'here' | 'here-signed-in';
  * agent (its header on the owner's session), an API key, the person at this
  * computer with login off and no credential at all (`here`, from an app window),
  * or that person after their one step-up (`here-signed-in`, the session it left).
+ * `invoke` sends the same call to the capability's `/invoke` door instead, with the
+ * path's id in the body.
  */
-async function call(actor: Actor, endpoint: string, body: object = {}, method = 'POST') {
+async function call(
+  actor: Actor,
+  endpoint: string,
+  body: object = {},
+  method = 'POST',
+  invoke?: { id: string; input: object }
+) {
   const app = new Hono<ApiEnv>();
   app.use('*', async (c, next) => {
     if (actor !== 'here')
@@ -75,20 +102,16 @@ async function call(actor: Actor, endpoint: string, body: object = {}, method = 
         credential: actor === 'key' ? 'api-key' : 'cookie',
         ...(actor === 'key' && { credentialId: 'key-1' }),
       });
-    c.set('body', body);
+    c.set('body', invoke ? invoke.input : body);
     await next();
   });
   // The chain step that turns a person bar's refusal into the app's step-up ask.
   app.use('*', personSessionRefusal());
   app.route(
-    '/signins',
-    createAccountSigninRoutes({
-      policy: () => policy,
-      accounts: () => registry,
-      metadata,
-      keepOut,
-    })
+    '/',
+    createCapabilityHttpRoutes({ registry: () => registry, capabilities: signinCapabilities })
   );
+  app.route('/api/capabilities', createCapabilitiesInvokeRoutes(registry));
   const here = actor === 'here' || actor === 'here-signed-in';
   const headers: Record<string, string> =
     actor === 'agent'
@@ -96,9 +119,10 @@ async function call(actor: Actor, endpoint: string, body: object = {}, method = 
       : here
         ? { host: 'localhost', 'x-client-id': 'window-1' }
         : {};
+  const url = invoke ? `/api/capabilities/${invoke.id}/invoke` : SIGNINS + endpoint;
   return app.request(
-    '/signins' + endpoint,
-    { method, headers },
+    url,
+    { method: invoke ? 'POST' : method, headers },
     {
       incoming: {
         headers,
@@ -111,35 +135,89 @@ async function call(actor: Actor, endpoint: string, body: object = {}, method = 
   );
 }
 
+/** Every sign-in call, by its REST path and by its capability id with the same input. */
+const DOORS: ReadonlyArray<[string, string, object, string, object]> = [
+  ['GET', '', {}, 'runtimes.claude_signins', {}],
+  [
+    'POST',
+    '/organizations',
+    { orgId: DENIED, label: 'Excluded' },
+    'runtimes.add_never_use_organization',
+    { orgId: DENIED, label: 'Excluded' },
+  ],
+  [
+    'DELETE',
+    `/organizations/${DENIED}`,
+    {},
+    'runtimes.remove_never_use_organization',
+    { id: DENIED },
+  ],
+  [
+    'POST',
+    '/folders',
+    { accountId: 'five' },
+    'runtimes.add_never_use_folder',
+    { accountId: 'five' },
+  ],
+  ['DELETE', '/folders/five', {}, 'runtimes.remove_never_use_folder', { id: 'five' }],
+  ['PUT', '/five/confirmation', {}, 'runtimes.confirm_signin', { id: 'five' }],
+];
+
 describe('the sign-in routes take the person bar', () => {
   it.each(['agent', 'key', 'teammate'] as const)(
-    'refuses %s on confirm, keep and both Never use lists',
+    'refuses %s on every call, on the REST path and on /invoke, in the one sentence',
     async (actor) => {
-      // Confirm (a new sign-in) and keep (a changed one) are the same route.
-      for (const [method, endpoint] of [
-        ['POST', '/organizations'],
-        ['POST', '/folders'],
-        ['PUT', '/five/confirmation'],
-      ] as const) {
-        const res = await call(
-          actor,
-          endpoint,
-          { orgId: DENIED, label: 'Excluded', accountId: 'five' },
-          method
-        );
-        expect(res.status).toBe(403);
-        expect(res.headers.get('content-type')).toMatch(/^application\/problem\+json/);
-        const body = (await res.json()) as { code: string; detail: string };
-        expect(body.code).toBe(actor === 'teammate' ? 'owner_only' : 'person_only');
-        expect(body.detail).toBe('Only you can change Claude sign-ins, in the app.');
+      for (const [method, endpoint, body, id, input] of DOORS) {
+        for (const invoke of [undefined, { id, input }]) {
+          const res = await call(actor, endpoint, body, method, invoke);
+          expect([id, invoke ? 'invoke' : 'rest', res.status]).toEqual([
+            id,
+            invoke ? 'invoke' : 'rest',
+            403,
+          ]);
+          expect(res.headers.get('content-type')).toMatch(/^application\/problem\+json/);
+          const answer = (await res.json()) as { code: string; detail: string };
+          expect(answer.code).toBe(actor === 'teammate' ? 'owner_only' : 'person_only');
+          expect(answer.detail).toBe('Only you can change Claude sign-ins, in the app.');
+        }
       }
-      expect((await call(actor, '/folders/five', {}, 'DELETE')).status).toBe(403);
-      expect((await call(actor, `/organizations/${DENIED}`, {}, 'DELETE')).status).toBe(403);
       expect(metadata).not.toHaveBeenCalled();
       expect(policy.snapshot()).toEqual({ deniedOrganizations: [], folders: [] });
       expect(policy.assess('/fake/five', identity).state).toBe('unconfirmed');
     }
   );
+
+  it('answers the owner on every call with no caching, and says when checks are not ready', async () => {
+    const res = await call('owner', '', {}, 'GET');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    setSigninPort(accountSigninPort({ policy: () => undefined }));
+    for (const [method, endpoint, body] of DOORS) {
+      const refused = await call('owner', endpoint, body, method);
+      expect([endpoint, refused.status]).toEqual([endpoint, 503]);
+      expect(((await refused.json()) as { detail: string }).detail).toBe(
+        'Sign-in checks are not ready. Try again.'
+      );
+    }
+  });
+
+  it('refuses a malformed request with its own sentence, and the issues where it sent them', async () => {
+    const badOrg = await call('owner', '/organizations', { orgId: 'nope', label: '' });
+    expect(badOrg.status).toBe(400);
+    const orgAnswer = (await badOrg.json()) as { detail: string; issues?: unknown };
+    expect(orgAnswer.detail).toBe('Enter an organization ID and a label.');
+    expect(orgAnswer.issues).toBeDefined();
+    const badId = await call('owner', '/organizations/not-a-uuid', {}, 'DELETE');
+    expect(badId.status).toBe(400);
+    const idAnswer = (await badId.json()) as { detail: string; issues?: unknown };
+    expect(idAnswer).toMatchObject({ detail: 'Choose an organization from this list.' });
+    expect(idAnswer.issues).toBeUndefined();
+    const extra = await call('owner', '/five/confirmation', { surprise: true }, 'PUT');
+    expect(extra.status).toBe(400);
+    expect(((await extra.json()) as { detail: string }).detail).toBe(
+      'Choose a sign-in from this list.'
+    );
+  });
 
   it('the owner confirms a new sign-in with no password, and it starts kept out of automatic moves', async () => {
     expect((await call('owner', '/five/confirmation', {}, 'PUT')).status).toBe(200);
@@ -210,7 +288,7 @@ describe('the sign-in routes take the person bar', () => {
 describe('two folders on one Claude login (DOR-3115)', () => {
   it('share one opaque login key that names neither the account nor the organization', async () => {
     const OTHER = '44444444-4444-4444-8444-444444444444';
-    registry = [
+    rows = [
       FIVE,
       { accountId: 'six', path: '/fake/six', name: 'Claude6' },
       { accountId: 'seven', path: '/fake/seven', name: 'Claude7' },

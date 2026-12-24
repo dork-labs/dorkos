@@ -23,6 +23,7 @@ import {
 import { OWNER_BAR, PERSON_ONLY_NOTE } from '../resources/owner-capabilities.js';
 import { connectorSpending } from './spending-port.js';
 import { spendingSummary } from './spending-summary.js';
+import { spendingWriteCapabilities } from './spending-write-capabilities.js';
 
 /** `connectors.get_spending`: what the Spending block reads. */
 const getSpendingCapability = defineCapability({
@@ -48,8 +49,8 @@ const getSpendingCapability = defineCapability({
   },
 });
 
-/** The spending read, in its own domain. */
-export const spendingReadDomain: CapabilityDomain = {
+/** The spending read and its two writes (`spending-write-capabilities.ts`), in their own domain. */
+export const spendingDomain: CapabilityDomain = {
   name: 'connectors',
-  capabilities: [getSpendingCapability],
+  capabilities: [getSpendingCapability, ...spendingWriteCapabilities],
 };

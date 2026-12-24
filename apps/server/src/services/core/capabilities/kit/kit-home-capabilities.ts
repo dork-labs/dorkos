@@ -36,18 +36,30 @@ export interface KitHomeSteps {
 }
 
 /**
+ * The kit tools that make inner calls (§5.11): only these are handed the tools
+ * port's sub-call door, so no other home tool can reach an internal capability.
+ */
+const SUB_CALLERS: ReadonlySet<string> = new Set([
+  'ui.control',
+  'ui.state',
+  'ui.read_canvas_document',
+]);
+
+/**
  * The home's live facts of a call, for a home-only kit tool only: never put on
  * the plain kit context, never on the wire.
  *
  * @param context - The handler context the registry built.
+ * @param toolId - The kit tool's id, which decides whether it gets the sub-call door.
  */
-function homeExtrasOf(context: CapabilityHandlerContext): KitHomeExtras {
+function homeExtrasOf(context: CapabilityHandlerContext, toolId: string): KitHomeExtras {
   return {
     ...(context.signal ? { signal: context.signal } : {}),
     ...(context.identity
       ? { agent: { name: context.identity.displayName, folder: context.identity.agentPath } }
       : {}),
     ...(context.serverPrincipal ? { serverPrincipal: context.serverPrincipal } : {}),
+    ...(context.subCall && SUB_CALLERS.has(toolId) ? { subCall: context.subCall } : {}),
   };
 }
 
@@ -74,7 +86,7 @@ function kitHomeCapability(
         const kitContext = kitCallContext(deps, context);
         result =
           'homeOnly' in tool
-            ? await tool.run(kitDeps, input, kitContext, homeExtrasOf(context))
+            ? await tool.run(kitDeps, input, kitContext, homeExtrasOf(context, tool.id))
             : await tool.run(kitDeps, input, kitContext, context.signal);
       } catch (err) {
         throw err instanceof KitToolError ? new CapabilityToolError(err.payload) : err;

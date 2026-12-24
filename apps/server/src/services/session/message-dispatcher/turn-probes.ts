@@ -1,14 +1,17 @@
 /**
  * Read-only questions the dispatcher asks about a session: is its turn still
  * producing, is a turn open, does a refusing caller refuse it, is any turn in
- * flight, and the steerable announcement every ingress makes first.
+ * flight, how many queued messages still wait to start, and the steerable
+ * announcement every ingress makes first.
  *
  * @module services/session/message-dispatcher/turn-probes
  */
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { SessionEvent } from '@dorkos/shared/session-stream';
 import type { SessionStateProjector } from '../session-state-projector.js';
-import { primaryOf, projectorFor } from '../resolution/session-key-registry.js';
+import { primaryOf, projectorFor, queueKeyOf } from '../resolution/session-key-registry.js';
+import { getMessageQueueStore } from '../message-queue-store.js';
+import { awaitsPersonSend } from './pause-hold.js';
 import { inFlight } from './state.js';
 import type { DispatchMessageOpts, InFlightTurn, WhenBusy } from './types.js';
 
@@ -161,4 +164,18 @@ export function isTurnInFlight(
     return true;
   }
   return (projectorFor(sessionKey)?.peekInProgressTurn() ?? null) !== null;
+}
+
+/**
+ * How many queued messages on a session will start a turn of their own and
+ * have not yet: a chat with any is not finished, even while they wait hours on
+ * its background work. A person's words a pause held wait for their Send, not
+ * for the chat, so they are not counted: nothing starts them until that person
+ * acts.
+ *
+ * @param sessionId - The session, in any id it answers to.
+ */
+export function waitingMessagesOf(sessionId: string): number {
+  const rows = getMessageQueueStore()?.list(queueKeyOf(sessionId)) ?? [];
+  return rows.filter((row) => !awaitsPersonSend(row.id)).length;
 }

@@ -10,7 +10,8 @@ import type { TelemetryEventInput } from '@dorkos/shared/telemetry-events';
 import { AuditLog } from '../../../record/audit/audit-log.js';
 import { AccountIds } from '../../../record/audit/account-ids.js';
 import { initAuditTrail, resetAuditTrail } from '../../../record/audit/audit-trail.js';
-import { AgentPauseService, initAgentPause, resetAgentPause } from '../agent-pause.js';
+import { type AgentPauseService, initAgentPause, resetAgentPause } from '../agent-pause.js';
+import { createPauseService } from './pause-service.fixtures.js';
 import { setProductEventSink } from '../../../../lib/telemetry-events/product-events.js';
 
 const SCOUT = { id: '01SCOUTAGENTULID0000000000', home: '/projects/scout' } as const;
@@ -39,7 +40,7 @@ describe('agent_paused usage event', () => {
       log: new AuditLog(db),
       accounts: new AccountIds({ db, installId: 'inst-1', readOwnerAccount: () => null }),
     });
-    service = new AgentPauseService({ db });
+    service = createPauseService({ db });
     initAgentPause(service);
     events = [];
     setProductEventSink((e) => events.push(e));
