@@ -137,4 +137,5 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'runtimes.add_never_use_folder': 'account-owner',
   'runtimes.remove_never_use_folder': 'account-owner',
   'runtimes.confirm_signin': 'account-owner',
+  'runtimes.keep_credits_out_of_project': 'person',
 };
