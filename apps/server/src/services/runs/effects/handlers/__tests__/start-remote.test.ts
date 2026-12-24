@@ -15,6 +15,7 @@ import type {
 import { createRunRecord, type RunRecord } from '../../../index.js';
 import type { RemoteComputerState } from '../../../remote-runs/remote-admission.js';
 import { RemoteLeases } from '../../../remote-runs/remote-lease.js';
+import { applyRemoteStatus } from '../../../remote-runs/status-handler.js';
 import { remoteRunOwner } from '../../../wire-receipts/remote-owner.js';
 import type { TurnEffect } from '../../effect-store.js';
 import { ChatComputerBindings } from '../../../remote-runs/chat-bindings.js';
@@ -336,6 +337,39 @@ describe('the store and face picked by binding, then placement (W15)', () => {
     await remoteHandTo(deps, EFFECT, CTX, request);
     expect(record.store.get(request.runId)?.waitReason).toBe('computer_not_ready');
     expect(bindings.get(request.sessionId)).toBeUndefined();
+  });
+});
+
+describe('placement is read again at every send (Security’s condition on the S6b ruling)', () => {
+  const OTHER = 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH02';
+
+  it('sends a run put back in line where its computer is reached now, never the old one', async () => {
+    const old = faceAnswering(accepted);
+    const request = queuedRun();
+    await remoteHandTo(depsWith(old.face).deps, EFFECT, CTX, request);
+    // The computer's status does not hold it: back in line, a new attempt.
+    const status = { bootId: BOOT, held: [], owed: [], owedMore: false };
+    const leases = new RemoteLeases(() => 0);
+    applyRemoteStatus({ runs: record.store, leases, release: () => {} }, HOST, status);
+    expect(record.store.get(request.runId)?.status).toBe('queued');
+
+    // Its agent is placed on another computer now: the old one gets nothing, and the
+    // chat waits rather than follow its agent (§9).
+    const moved = faceAnswering(accepted);
+    const away = depsWith(moved.face, READY, 'c2', OTHER).deps;
+    away.remote!.faceFor = (id) => (id === 'c1' ? old.face : moved.face);
+    await remoteHandTo(away, EFFECT, CTX, request);
+    expect(record.store.get(request.runId)?.waitReason).toBe('bound_elsewhere');
+    expect([old.sent, moved.sent]).toEqual([[request.runId], []]);
+
+    // Placed back, its computer now reached on another channel: the start goes there.
+    const now = faceAnswering(accepted);
+    const back = depsWith(now.face).deps;
+    back.remote!.computerOfHost = () => 'c3';
+    back.remote!.faceFor = (id) => (id === 'c3' ? now.face : old.face);
+    await remoteHandTo(back, EFFECT, CTX, request);
+    expect(now.sent).toEqual([request.runId]);
+    expect(old.sent).toEqual([request.runId]);
   });
 });
 

@@ -23,7 +23,10 @@ import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
 import type { ServerRole } from '../../lib/server-role.js';
 import { serverRolePolicy } from '../compose/role-policy.js';
 import { computerConnection, homeComputers } from '../../services/core/hub-relay/index.js';
-import { ComputerFaces } from '../../services/core/hub-relay/remote-face/computer-faces.js';
+import {
+  ComputerFaces,
+  installComputerFaces,
+} from '../../services/core/hub-relay/remote-face/computer-faces.js';
 import { buildPromptBlocks } from '../../services/core/hub-relay/remote-face/prompt-blocks.js';
 import {
   HomeRules,
@@ -277,6 +280,7 @@ function remoteHandOver(
       rules: rules.home,
     })
   );
+  installComputerFaces(faces);
   const placementOf = (agentId: string) => {
     const placed = computers.placedOn(agentId);
     if (!placed) return null;
