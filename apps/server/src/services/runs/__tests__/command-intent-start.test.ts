@@ -123,6 +123,8 @@ describe('a /compact through the turn port', () => {
     expect(inner.executeCommandIntent).toHaveBeenCalledWith(sessionId, 'compact', {
       cwd: FOLDER,
       instructions: INSTRUCTIONS,
+      // The port's run rides the send, so the turn holds that run's rules object (C3).
+      runId,
     });
     expect(inner.sendMessage).not.toHaveBeenCalled();
   });
