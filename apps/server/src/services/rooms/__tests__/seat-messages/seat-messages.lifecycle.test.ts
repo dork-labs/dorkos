@@ -1,10 +1,7 @@
 import { setAgentHomeRegistry } from '../../../core/agent-identity/agent-home.js';
 import { renderSeatMessage, seatCarryOf } from '../../handoff/seat-message-prompt.js';
-import {
-  AgentPauseService,
-  initAgentPause,
-  resetAgentPause,
-} from '../../../mesh/pause/agent-pause.js';
+import { initAgentPause, resetAgentPause } from '../../../mesh/pause/agent-pause.js';
+import { createPauseService } from '../../../mesh/pause/__tests__/pause-service.fixtures.js';
 /**
  * DOR-4472 class proof: peer writes must enter a scoped, bounded, marked private
  * aside, never ordinary session dispatch or an automatic public body post.
@@ -147,7 +144,7 @@ it('M9: launch budget charges only actual batches after slow placement and curre
           managedWorkspaceOwner: () => null,
           roomsDir: null,
         });
-        const pauses = new AgentPauseService({ db: h.db });
+        const pauses = createPauseService({ db: h.db });
         initAgentPause(pauses);
         expect(pauses.pausedAgentOfTurn({ cwd: '/agents/bo', forAgent: '/agents/bo' })?.id).toBe(
           'budget-paused-agent'

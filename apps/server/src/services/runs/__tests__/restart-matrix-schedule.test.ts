@@ -24,7 +24,11 @@ import { disposeProjector } from '../../session/session-state-projector.js';
 import { TaskStore } from '../../tasks/task-store.js';
 import { sweepInterruptedRuns } from '../../tasks/crash-recovery.js';
 import { portTaskTurns, type TaskTurns } from '../../tasks/execution/task-turns.js';
-import { portBackedRuntime, RelayTurnNotes } from '../../relay/relay-turns/port-runtime.js';
+import {
+  portBackedRuntime,
+  RelayTurnNotes,
+  type RelayHeldRuntime,
+} from '../../relay/relay-turns/port-runtime.js';
 import { turnPort, uninstallRunRecord, type RunRecord } from '../index.js';
 import { RUN_LEASE_MS } from '../run-store.js';
 import {
@@ -83,7 +87,7 @@ function sweep(turns?: TaskTurns) {
 async function relayCarried(fire: TaskRun, dying: RunRecord, scheduler: TaskTurns) {
   const chat = h.sessionId;
   const notes = new RelayTurnNotes();
-  const standIn = portBackedRuntime({} as AgentRuntimeLike, h.inner.type, {
+  const standIn = portBackedRuntime({} as RelayHeldRuntime, h.inner.type, {
     port: () => dying.port,
     notes,
     originOf: () => ({ kind: 'outside-sender' }),

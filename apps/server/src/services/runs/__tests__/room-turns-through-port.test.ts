@@ -246,10 +246,38 @@ describe('a room’s turn through the turn port', () => {
     expect(launched[0]?.countsTowardLaunchCap).toBe(false);
   });
 
-  it('is the only origin that may end its run when the chat is busy', () => {
+  it('is the only origin whose words may end their run when the chat is busy', () => {
     const sessionId = chat();
     expect(() =>
       rooms.port.start({ ...spinOff(sessionId, 'tidy'), endIfBusy: true } as StartTurnInput)
     ).toThrow(TurnStartRefusedError);
+  });
+
+  // W9: a command intent whose caller will not wait (the route, for a chat busy
+  // with anything but its window's own turn) ends too; the room's answer is unchanged.
+  it('a /compact that will not wait ends at once, refused, exactly as a room’s turn does', async () => {
+    const sessionId = chat();
+    await rooms.handOver(spinOff(sessionId, 'From Scout: tidy the tests'));
+    await settle();
+    const turn = await handRoomTurn(sessionId, '@ana is the build green?');
+    const compact = await rooms.handOver({
+      sessionId,
+      cwd: AGENT.home,
+      commandIntent: { id: 'compact' },
+      origin: { kind: 'interactive' },
+      tier: 'owner',
+      endIfBusy: true,
+    });
+
+    for (const answer of [turn.answer, compact]) {
+      expect(answer).toMatchObject({ kind: 'refused', reason: 'chat_busy' });
+      expect(rooms.store.get(answer.runId)).toMatchObject({
+        status: 'cancelled',
+        endingDetail: { cancelledBecause: 'refused_busy' },
+      });
+      // Nothing left to hand it over later: its asker hears now and may try again.
+      expect(rooms.effects.openStartOf(answer.runId)).toBeUndefined();
+    }
+    expect(inner.executeCommandIntent).not.toHaveBeenCalled();
   });
 });

@@ -30,6 +30,7 @@
  *
  * @module services/runs/effects/handlers/start-built
  */
+import { startWords } from '@dorkos/shared/turn-port';
 import type { HandOverResult } from '../../../session/turn-port/index.js';
 import { admit, type AccountVerdict } from '../../admission.js';
 import { marksColumn } from '../../run-rows.js';
@@ -138,7 +139,7 @@ export async function handOverBuilt(
       ...requestOf(
         handing,
         built.input.origin,
-        built.input.content,
+        startWords(built.input),
         account.seedContext !== undefined
           ? { ...builtStart, seedContext: account.seedContext }
           : builtStart,

@@ -123,7 +123,7 @@ export async function chatTitleOf(sessionId: string): Promise<string | null> {
 export async function interruptChatTurn(sessionId: string): Promise<boolean> {
   if (!(await isSessionBusy(sessionId).catch(() => false))) return false;
   const runtime = await runtimeRegistry.resolveForSession(sessionId);
-  const receipt = await stopWithRecord(sessionId, () => runtime.interruptQuery(sessionId));
+  const receipt = await stopWithRecord(sessionId, runtime);
   return (
     receipt.outcome === 'acked' || receipt.outcome === 'closed' || receipt.outcome === 'unconfirmed'
   );

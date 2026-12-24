@@ -16,20 +16,29 @@ import type { InterruptReceipt, StreamEvent } from '@dorkos/shared/types';
 import type { SessionEvent } from '@dorkos/shared/session-stream';
 import { logger } from '../../../lib/logger.js';
 
-/** How to stop each run's turn while its runtime is sending, by run id. */
-const stoppers = new Map<string, () => Promise<InterruptReceipt>>();
+/** How to stop each run's turn while its runtime is sending, and which chat it runs in, by run id. */
+const stoppers = new Map<
+  string,
+  { stop: () => Promise<InterruptReceipt>; chatOf?: () => string }
+>();
 
 /**
  * Hold how to stop a run's turn while its runtime sends it (`withRunTurn`).
  *
  * @param runId - The run.
  * @param stop - Interrupts the run's turn at its runtime.
+ * @param chatOf - The id the runtime names the turn's chat by now, for an answer to its ask.
  * @returns A function that lets it go, once the turn's events have ended.
  */
-export function holdRunStopper(runId: string, stop: () => Promise<InterruptReceipt>): () => void {
-  stoppers.set(runId, stop);
+export function holdRunStopper(
+  runId: string,
+  stop: () => Promise<InterruptReceipt>,
+  chatOf?: () => string
+): () => void {
+  const held = { stop, ...(chatOf ? { chatOf } : {}) };
+  stoppers.set(runId, held);
   return () => {
-    if (stoppers.get(runId) === stop) stoppers.delete(runId);
+    if (stoppers.get(runId) === held) stoppers.delete(runId);
   };
 }
 
@@ -41,7 +50,18 @@ export function holdRunStopper(runId: string, stop: () => Promise<InterruptRecei
  * @returns The runtime's receipt, or `undefined` when the run has no turn running here.
  */
 export function stopRunTurn(runId: string): Promise<InterruptReceipt> | undefined {
-  return stoppers.get(runId)?.();
+  return stoppers.get(runId)?.stop();
+}
+
+/**
+ * The chat a run's turn runs in here, by the id its runtime names it now
+ * (§3.1 `answer`).
+ *
+ * @param runId - The run.
+ * @returns The chat's id, or `undefined` when the run has no turn running here.
+ */
+export function runTurnChatOf(runId: string): string | undefined {
+  return stoppers.get(runId)?.chatOf?.();
 }
 
 /** Who hears what, by run id. */

@@ -60,7 +60,8 @@ import {
   readAgentPermissionsFromManifest,
 } from '../../../../../services/core/permissions/index.js';
 import { permissionsDomain } from '../../../../../services/core/permissions/permission-capabilities.js';
-import { AgentPauseService } from '../../../../../services/mesh/pause/agent-pause.js';
+import type { AgentPauseService } from '../../../../../services/mesh/pause/agent-pause.js';
+import { createPauseService } from '../../../../../services/mesh/pause/__tests__/pause-service.fixtures.js';
 import { agentPauseDomain } from '../../../../../services/mesh/pause/pause-capabilities.js';
 import { startLevelFacts } from '../../../../../services/conversations/chat-messages/spin-off/facts.js';
 import { resolveAgentLaunchLevel } from '../../../../../services/session/resolution/agent-launch-level.js';
@@ -253,7 +254,7 @@ beforeEach(async () => {
   initCapabilityTierGate({ approvals });
   await initBoundary(home);
   mesh = new MeshCore({ db, defaultScanRoot: home, logger: quiet });
-  pauses = new AgentPauseService({ db });
+  pauses = createPauseService({ db });
   live = await start();
   expect(live.held).toEqual(expect.arrayContaining([FIRST, SECOND]));
   expect(await live.gateRead(dirs[FIRST]!)).toBeUndefined();
