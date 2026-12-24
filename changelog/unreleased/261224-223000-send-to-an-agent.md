@@ -9,6 +9,7 @@ covers:
   - 'feat(runs): a chat a direct send opens is titled for its sender, and the census reads originKind (DOR-5319)'
   - 'fix(runs): a program key reaches its own runs, by a chat-table answer their handlers give (DOR-5319)'
   - "fix(runs): an approved send keeps its caller, and a reply read marks the reading chat's turn (DOR-5319)"
+  - 'feat(runs): runs.halt stops a run that has started, and only that run (DOR-5320)'
 ---
 
 ### Added

@@ -2,7 +2,7 @@
  * `runs.get` and `runs.halt` (spec `send-to-an-agent` §9.1, §9.5, §9.6), through
  * the registry over the real run record and send store: who may read a run
  * (P10), stopping one that has not started, one that has and one that ended
- * (P38, P44), and an agent reading a reply as another agent's words, its turn
+ * (P38, P44, P45), and an agent reading a reply as another agent's words, its turn
  * marked by its chat's history and not by the run's own start (P43, P50).
  * Real SQLite; the chat's history is the runtime's transcript, the one edge
  * stood in for.
@@ -87,6 +87,9 @@ let store: AgentSendStore;
 let registry: CapabilityRegistry;
 let report: (fact: RunFact) => void;
 let holds: Db;
+/** The computer face's stop for one run: it confirms. */
+const computerStop = vi.fn(async () => ({ outcome: 'acked' as const, runtime: 'claude-code' }));
+const removeQueued = vi.fn(() => true);
 const histories = new Map<string, HistoryMessage[]>();
 const held: string[] = [];
 let counter = 0;
@@ -200,6 +203,8 @@ async function ranAtFull(sessionId: string) {
 
 beforeEach(() => {
   midTurn = true;
+  computerStop.mockClear();
+  removeQueued.mockClear();
   resetChosenTurns();
   resetLiveOutsiderTurns();
   holds = createTestDb();
@@ -215,7 +220,10 @@ beforeEach(() => {
     { id: 'key-b', row: { reach: 'own' } },
     { id: 'key-c', row: { reach: 'all' } },
   ]);
-  installRunRecord(db, { epoch: '01BOOTEPOCHRUNDOORS00000000' });
+  installRunRecord(db, {
+    epoch: '01BOOTEPOCHRUNDOORS00000000',
+    computer: () => ({ stop: computerStop, removeQueued, withdraw: () => {} }) as never,
+  });
   record = getRunRecord()!;
   report = createRunFactsSink(record.store).report;
   store = new AgentSendStore(db);
@@ -317,18 +325,47 @@ describe('stopping a run (§9.6, P38, P44)', () => {
     expect(record.store.get(second)?.status).toBe('queued');
   });
 
-  it('leaves a run that has started as it is, with the note', async () => {
+  it('stops a running run alone, naming its caller; the waiting runs stay in order (P45)', async () => {
+    const chat = fresh('p45');
+    const runId = ulid();
+    holdRun(runId);
+    held.push(runId);
+    report({
+      kind: 'started',
+      runId,
+      sessionId: chat,
+      runtime: 'claude-code',
+      runtimeTurnRef: 1,
+      openedBy: 'runtime',
+    });
+    sentBy(runId, chat, 'program:key-a');
+    const waiting = [queued(chat), queued(chat)];
+    const { answer } = await call('runs.halt', runId, as('key:key-a'));
+    expect(answer).toEqual({ run: `dork:turn:${runId}`, status: 'running', stopped: true });
+    expect(computerStop).toHaveBeenCalledWith(runId);
+    const run = record.store.get(runId)!;
+    expect(run.ending).toBe('stopped');
+    expect(run.endingDetail.stopRequests).toMatchObject([
+      { via: 'stop', by: 'dork:program:key-a', outcome: 'acked' },
+    ]);
+    expect(removeQueued).not.toHaveBeenCalled();
+    const left = record.port.list(chat).filter((r) => r.status === 'queued');
+    expect(left.map((r) => r.id)).toEqual(waiting);
+  });
+
+  it('stops a run still launching once it starts, and says it stopped (P44 after D8)', async () => {
     const runId = queued(fresh('live'));
     const { store: runs } = record;
+    // Held, as a launch under way is, so it is not retired as dead.
+    holdRun(runId);
+    held.push(runId);
     runs.move(runs.get(runId)!, 'starting', runs.lease());
     const { answer } = await call('runs.halt', runId, as('person'));
-    expect(answer).toEqual({
-      run: `dork:turn:${runId}`,
-      status: 'starting',
-      stopped: false,
-      note: "This run is running and can't be stopped from here yet. Stop it in the app.",
-    });
-    expect(runs.get(runId)?.status).toBe('starting');
+    expect(answer).toEqual({ run: `dork:turn:${runId}`, status: 'starting', stopped: true });
+    expect(computerStop).not.toHaveBeenCalled();
+    expect(runs.get(runId)?.endingDetail.stopRequests).toMatchObject([
+      { via: 'stop', by: 'dork:person:owner-1' },
+    ]);
   });
 
   it('answers an ended run its status and changes nothing', async () => {
