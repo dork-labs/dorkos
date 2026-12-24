@@ -32,6 +32,8 @@ vi.mock('../notices/chat-notice-actor.js', () => ({
   reportChatNotice: vi.fn(async () => undefined),
   chatNoticeActor: vi.fn(async () => ({ kind: 'runtime', runtime: 'claude-code' })),
 }));
+/** The permission ceiling the first launch was sent with. */
+const firstCeiling = () => vi.mocked(dispatchSessionMessage).mock.calls[0]![0].permissionCeiling;
 /** Whether this computer reads as linked to a DorkOS account (credits cases). */
 const cloudLink = vi.hoisted(() => ({ linked: false }));
 vi.mock('../../../core/cloud/credits-availability.js', () => ({
@@ -420,9 +422,7 @@ describe('without an advisor', () => {
       { account: 'spare' },
       { ...deps, permissionCeiling: 'runtime-default' }
     );
-    expect(vi.mocked(dispatchSessionMessage).mock.calls[0]![0].permissionCeiling).toBe(
-      'runtime-default'
-    );
+    expect(firstCeiling()).toBe('runtime-default');
   });
 
   it('carries a network continue’s ceiling on the same-session model switch too (DOR-3037)', async () => {
@@ -433,9 +433,7 @@ describe('without an advisor', () => {
       { model: 'sonnet' },
       { ...deps, permissionCeiling: 'runtime-default' }
     );
-    expect(vi.mocked(dispatchSessionMessage).mock.calls[0]![0].permissionCeiling).toBe(
-      'runtime-default'
-    );
+    expect(firstCeiling()).toBe('runtime-default');
   });
 
   it('still points the old session at the new one when a plan write lands during the launch', async () => {
@@ -877,9 +875,7 @@ describe('core’s automatic handoff', () => {
     await limitedSession('src-1');
     await vi.advanceTimersByTimeAsync(60_000);
     await vi.waitFor(() => expect(dispatchSessionMessage).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(dispatchSessionMessage).mock.calls[0]![0].permissionCeiling).toBe(
-      'runtime-default'
-    );
+    expect(firstCeiling()).toBe('runtime-default');
   });
 
   it('keeps an automatic move inside a teammate’s limit when their room turn started the chain', async () => {

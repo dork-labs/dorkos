@@ -202,7 +202,6 @@
     "core/session-relay -> core/hub-relay": 1,
     "core/session-relay -> core/openapi": 1,
     "core/session-relay -> harness": 1,
-    "core/session-relay -> record": 2,
     "core/session-relay -> runtimes": 3,
     "core/session-relay -> session": 7,
     "core/streams -> canvas": 1,
