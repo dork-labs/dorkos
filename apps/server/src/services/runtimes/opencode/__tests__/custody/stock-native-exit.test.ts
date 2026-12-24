@@ -39,8 +39,7 @@ async function until<T>(operation: Promise<T>, deadline: number): Promise<T> {
 if (process.env.DORKOS_TEST_STOCK_NATIVE_EXIT === 'worker') {
   it(heldWorker, { timeout: 30_000 }, holdPinnedSidecar);
 } else {
-  // TEMPORARY proof commit, dropped before ready: 20 runs of each entry.
-  it.runIf(hostedLinux).each(Array.from({ length: 40 }, (_, i) => (i % 2 ? 'direct' : 'root')))(
+  it.runIf(hostedLinux).each(['root', 'direct'])(
     'reaps the real pinned sidecar after stock %s main death with its worker held',
     { timeout: 50_000 },
     async (entry) => {
@@ -173,9 +172,8 @@ if (process.env.DORKOS_TEST_STOCK_NATIVE_EXIT === 'worker') {
         await expect(lstat(join(root, 'ordinary-cleanup'))).rejects.toMatchObject({
           code: 'ENOENT',
         });
-        await expect(lstat(join(root, 'worker-exit.json'))).rejects.toMatchObject({
-          code: 'ENOENT',
-        });
+        for (const receiptFile of ['worker-exit.part', 'worker-exit.json'])
+          await expect(lstat(join(root, receiptFile))).rejects.toMatchObject({ code: 'ENOENT' });
         diagnostics.phase = 'native-gone-worker-held';
         diagnostics.observed = Date.now();
         expect(Date.now()).toBeLessThan(held.deadline);
