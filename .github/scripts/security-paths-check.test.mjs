@@ -204,6 +204,13 @@ const pairs = [
     'apps/server/src/services/runsx/seat/run-seat.ts',
   ],
   ['apps/server/src/services/runs/run-types.ts', 'apps/server/src/services/runsx/run-types.ts'],
+  // The pause folders, pinned beside their parents (DOR-5158). The parents are
+  // listed whole, so the miss sits beside the parent, not beside the folder.
+  [
+    'apps/server/src/services/session/turn-port/pause/pause-set.ts',
+    'apps/server/src/services/session/turn-portx/pause/pause-set.ts',
+  ],
+  ['apps/server/src/services/runs/pause/x.ts', 'apps/server/src/services/runsx/pause/x.ts'],
   ['tools/security-approve/main.swift', 'tools/security-approver/x'],
 ];
 for (const [match, miss] of pairs)
