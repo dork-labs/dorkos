@@ -21,6 +21,7 @@ import {
 } from '@dorkos/db';
 import { CommunityEntrySchema, type CommunityRef } from '@dorkos/shared/community-adapter';
 import type { RoomEntry } from '@dorkos/shared/room-schemas';
+import { STRANGER_WRITER_SOURCES } from '../../../../lib/mark-sources/stored-mark-sources.js';
 import type { AuthorRegistry } from '../../../rooms/author-registry.js';
 import { toEntry } from '../../../rooms/room-rows.js';
 import { isNativeAuthorKind } from './rows.js';
@@ -203,6 +204,9 @@ function insertEntry(
       parentEntryId,
       threadRootEntryId,
       signature: null,
+      // A Community member's words: the room's stranger source, never a row that reads as unknown
+      // and is filled in clean later (spec `fewer-asks` §8.2.1).
+      writerSources: STRANGER_WRITER_SOURCES,
       createdAt: item.entry.createdAt,
     })
     .run();
