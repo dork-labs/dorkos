@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { bootInProcessTestServer } from '../harness-boot.js';
+import { COLD_START_TIMEOUT_MS } from './cold-start.js';
 import {
   memberDirectoryWired,
   setMemberDirectory,
@@ -32,7 +33,7 @@ afterAll(() => {
   fs.rmSync(sandbox, { recursive: true, force: true });
 });
 
-describe('bootInProcessTestServer', () => {
+describe('bootInProcessTestServer', { timeout: COLD_START_TIMEOUT_MS }, () => {
   it('wires the member directory and the room turn door, and takes the door away on dispose', async () => {
     // Purpose: fails if the harness boot drifts from start() on either, which turned
     // every rooms structural eval red from Nov 29 to Dec 7 with nothing else failing.
