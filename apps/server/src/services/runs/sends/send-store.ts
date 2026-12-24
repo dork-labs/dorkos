@@ -19,15 +19,15 @@
  * @module services/runs/sends/send-store
  */
 import { monotonicFactory } from 'ulidx';
-import { agentSends, agentSendSeats, and, eq, type Db } from '@dorkos/db';
+import { agentSends, agentSendSeats, and, count, eq, inArray, turnRuns, type Db } from '@dorkos/db';
 import type { DirectSendCaller } from '@dorkos/shared/turn-port';
 import type { WordSource } from '../turn-port.js';
 
 /** Why the store refused a write. */
-export type SendStoreErrorCode = 'invalid_seat' | 'invalid_send' | 'seat_moved';
+type SendStoreErrorCode = 'invalid_seat' | 'invalid_send' | 'seat_moved';
 
 /** A write the store refused; nothing was saved. */
-export class SendStoreError extends Error {
+class SendStoreError extends Error {
   /**
    * Refuse a write.
    *
@@ -44,7 +44,7 @@ export class SendStoreError extends Error {
 }
 
 /** Who is calling, as the server worked it out (§6.2). */
-export interface SendCaller {
+interface SendCaller {
   /** The kind of caller. */
   kind: DirectSendCaller;
   /** `<kind>:<id>`, from the credential only. */
@@ -115,6 +115,9 @@ export interface AgentSend {
 }
 
 const REQUEST_HASH = /^[0-9a-f]{64}$/;
+
+/** The run statuses that count against a caller's runs not yet ended (§10.4). */
+const OPEN_RUN_STATUSES = ['queued', 'starting', 'started', 'running'] as const;
 
 /** The store's options. */
 export interface AgentSendStoreOptions {
@@ -266,6 +269,62 @@ export class AgentSendStore {
   ofRun(runId: string): AgentSend | undefined {
     const row = this.db.select().from(agentSends).where(eq(agentSends.runId, runId)).get();
     return row ? toSend(row) : undefined;
+  }
+
+  /**
+   * The send whose run a start key made: how a repeat finds the first call (§4.6).
+   *
+   * @param startKey - `send:<caller key>:<idempotency key>`.
+   */
+  byStartKey(startKey: string): AgentSend | undefined {
+    const row = this.db
+      .select({ send: agentSends })
+      .from(agentSends)
+      .innerJoin(turnRuns, eq(turnRuns.id, agentSends.runId))
+      .where(eq(turnRuns.startKey, startKey))
+      .get();
+    return row ? toSend(row.send) : undefined;
+  }
+
+  /**
+   * How many of a caller's sends have runs that have not ended (§10.4): queued,
+   * starting or running, across all agents.
+   *
+   * @param callerKey - The caller key.
+   */
+  openRunsOf(callerKey: string): number {
+    const row = this.db
+      .select({ open: count() })
+      .from(agentSends)
+      .innerJoin(turnRuns, eq(turnRuns.id, agentSends.runId))
+      .where(
+        and(eq(agentSends.callerKey, callerKey), inArray(turnRuns.status, [...OPEN_RUN_STATUSES]))
+      )
+      .get();
+    return row?.open ?? 0;
+  }
+
+  /**
+   * The seat of a kept chat for a caller's conversation, before any transaction:
+   * what the handler reads the chat's facts for (§4.5 step 8).
+   *
+   * @param agentId - The agent.
+   * @param callerKey - The caller key.
+   * @param conversationKey - The conversation key.
+   */
+  keptSeat(agentId: string, callerKey: string, conversationKey: string): AgentSendSeat | undefined {
+    const row = this.db
+      .select()
+      .from(agentSendSeats)
+      .where(
+        and(
+          eq(agentSendSeats.agentId, agentId),
+          eq(agentSendSeats.callerKey, callerKey),
+          eq(agentSendSeats.conversationKey, conversationKey)
+        )
+      )
+      .get();
+    return row ? toSeat(row) : undefined;
   }
 
   /**

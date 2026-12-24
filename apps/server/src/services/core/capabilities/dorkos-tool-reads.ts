@@ -509,6 +509,13 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runs.clear_turn_usage': 'local',
   // Usage totals: numbers, ids, model ids and the names of agents the space knows.
   'runs.turn_usage': 'local',
+  // A direct send may answer with its run's reply, and a run read is that reply:
+  // another agent's words. Each marks the calling turn itself when the run's chat
+  // ever held words from outside (`chatHoldsOutsideText`, spec §9.1).
+  'agent.send': 'self',
+  'runs.get': 'self',
+  // Stopping a run answers its id and status: no words.
+  'runs.halt': 'local',
   // The computer record: names a person set and ids the home minted (W5).
   'space-computers.list': 'local',
   'space-computers.get': 'local',

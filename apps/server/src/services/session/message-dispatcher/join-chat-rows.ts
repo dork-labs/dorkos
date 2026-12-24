@@ -3,8 +3,13 @@
  *
  * Every send keeps its own durable row while it waits. Just before the head is
  * read into a turn, this folds the contiguous chat rows behind it into that
- * head. A person's row, a non-queue disposition, a launch already under way,
- * or the size ceiling ends the join.
+ * head. A person's row, a direct send's row, a non-queue disposition, a launch
+ * already under way, or the size ceiling ends the join.
+ *
+ * A direct send (`direct-send`) is never joined, from either end: its caller
+ * reads the reply of its own run, and the marks and the ceiling were decided
+ * for that one caller (spec `send-to-an-agent` §18.1 item 7). A folded run
+ * would end `superseded` with no reply of its own.
  *
  * @module services/session/message-dispatcher/join-chat-rows
  */
@@ -50,6 +55,7 @@ export function joinWaitingChatRows(sessionId: string, headRowId: string): void 
     headIndex !== 0 ||
     !head ||
     head.packageCommand ||
+    head.originKind === 'direct-send' ||
     !isChatClientId(head.enqueuedBy) ||
     !queuedChatJoinIsWired()
   ) {
@@ -61,6 +67,7 @@ export function joinWaitingChatRows(sessionId: string, headRowId: string): void 
   for (const next of rows.slice(headIndex + 1)) {
     if (
       !isChatClientId(next.enqueuedBy) ||
+      next.originKind === 'direct-send' ||
       next.packageCommand ||
       next.disposition !== 'queue' ||
       launching.has(next.id) ||

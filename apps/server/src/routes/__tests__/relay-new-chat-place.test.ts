@@ -32,7 +32,6 @@ import {
   registerTestHomes,
 } from '../../services/core/agent-identity/__tests__/agent-home-fixture.js';
 import { setSessionAgentSources } from '../../services/core/agent-identity/session-agent.js';
-import { PROTECTED_DEFAULT_FOLDER_MESSAGE } from '../../services/session/launch/launch-caller.js';
 import { CHAT_UNCHECKED_MESSAGE } from '../relay-chat-place.js';
 import { createRelayRoutes } from '../relay.js';
 import { mountSessionSendMessage } from '../session-send-message.js';
@@ -296,18 +295,13 @@ describe('a new chat when the default folder is protected', () => {
     vi.stubEnv('CLAUDE_CONFIG_DIR', `${DEFAULT_CWD}/.claude-fixture-5209`);
   });
 
-  it('refuses a caller DorkOS cannot name, with the sessions route’s own answer', async () => {
+  it('refuses a caller DorkOS cannot name an agent’s address, with the pointer to agent.send', async () => {
     const nobody = { ...asAgent(sol), [INACTIVE_HEADER]: '1' };
     const relay = await send(FRESH_CHAT, nobody, { content: 'hello' }, OUTSIDE_SENDER);
-    const sessions = await start(FRESH_CHAT_TWO, nobody);
     expect(relay.status).toBe(403);
     expect(relay.body).toMatchObject({
-      code: 'protected_folder',
-      detail: PROTECTED_DEFAULT_FOLDER_MESSAGE,
-    });
-    expect({ status: relay.status, body: relay.body }).toEqual({
-      status: sessions.status,
-      body: sessions.body,
+      code: 'forbidden',
+      detail: 'Send to an agent with POST /api/messages.',
     });
     expect(vi.mocked(relayCore.publish)).not.toHaveBeenCalled();
   });
@@ -316,20 +310,6 @@ describe('a new chat when the default folder is protected', () => {
     const asStray = asAgent(stray);
     const relay = await send(FRESH_CHAT, asStray);
     const sessions = await start(FRESH_CHAT_TWO, asStray);
-    expect(relay.status).toBe(403);
-    expect(relay.body.code).toBe('protected_folder');
-    expect({ status: relay.status, body: relay.body }).toEqual({
-      status: sessions.status,
-      body: sessions.body,
-    });
-    expect(vi.mocked(relayCore.publish)).not.toHaveBeenCalled();
-  });
-
-  it("refuses a caller DorkOS cannot name while a runtime's store can't be read, as the sessions route does", async () => {
-    discoveryDown = true;
-    const nobody = { ...asAgent(sol), [INACTIVE_HEADER]: '1' };
-    const relay = await send(FRESH_CHAT, nobody, { content: 'hello' }, OUTSIDE_SENDER);
-    const sessions = await start(FRESH_CHAT_TWO, nobody);
     expect(relay.status).toBe(403);
     expect(relay.body.code).toBe('protected_folder');
     expect({ status: relay.status, body: relay.body }).toEqual({

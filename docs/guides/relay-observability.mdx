@@ -28,7 +28,9 @@ Everything below this point is deep reference: raw API calls, JSON shapes, and i
 
 ## Reference: Agent Delivery Receipts
 
-An HTTP message sent to a `relay.agent.*` destination returns a `receipt` and `statusUrl`. Other destinations keep their existing response. Read that URL using your normal sign-in cookie or per-user API key when sign-in is on:
+To follow a message your own program sent to an agent with `POST /api/messages`, read its run: `GET /api/runs/{runId}` shows whether the agent is working or done, and holds the reply. A program can't send to a `relay.agent.*` address with `POST /api/relay/messages`. DorkOS refuses it and points to `POST /api/messages`.
+
+A message the DorkOS app or an agent sends to a `relay.agent.*` destination with `POST /api/relay/messages` returns a `receipt` and `statusUrl`. Other destinations keep their existing response. Read that URL using your normal sign-in cookie or per-user API key when sign-in is on:
 
 ```bash
 curl http://localhost:4242/api/relay/messages/01ARZ3NDEKTSV4RRFFQ69G5FAV/status \

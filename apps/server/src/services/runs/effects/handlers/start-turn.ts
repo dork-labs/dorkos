@@ -61,6 +61,7 @@ import {
   type AdmissionVerdict,
 } from '../../admission.js';
 import type { RunStore, TurnRun } from '../../run-store.js';
+import { CALLER_REVOKED } from '../../run-types.js';
 import type { SpaceTurnPort } from '../../turn-port.js';
 import type { TurnEffect } from '../effect-store.js';
 import { StartPayloadSchema, type StartPayload } from '../start-payload.js';
@@ -188,6 +189,12 @@ async function handOver(
   }
   // Read before admission, so nothing awaits between its answer and the slot's claim.
   const facts = await accountFactsOf(deps, run, start.data);
+  // A direct send whose caller's key no longer holds starts no turn (spec `send-to-an-agent`
+  // §8.6). Asked after the await, so a key revoked while the facts were read still counts.
+  if (deps.port.callerRevoked(run)) {
+    deps.starts.cancel(run.id, CALLER_REVOKED);
+    return { kind: 'done' };
+  }
   const admitted = { ...run, origin: run.origin };
   const opened = (deps.admit ?? admit)(admitted, start.data, {
     runs: deps.runs,

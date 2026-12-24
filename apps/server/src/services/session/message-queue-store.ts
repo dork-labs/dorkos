@@ -119,6 +119,12 @@ export interface QueuedMessageRecord extends QueuedMessage {
    */
   carriedLimits: QueuedCarriedLimits | null;
   /**
+   * What started the row's run, written with the row; `null` for a row an earlier version wrote.
+   * A direct send's row (`direct-send`) is never folded into another run's turn nor sent into the
+   * running one (spec `send-to-an-agent` §18.1 item 7). Never exposed on the wire.
+   */
+  originKind: TurnOrigin['kind'] | null;
+  /**
    * A turn started with these words and the runtime has not read them yet
    * (spec `turns-survive-restarts` §4.3). Such a row is kept, so a restart in
    * between loses nothing, but it is no longer waiting: the queue's list,
@@ -323,6 +329,8 @@ export interface EnqueueInput {
   heldToDefault?: boolean;
   /** See {@link QueuedMessageRecord.carriedLimits}. Absent or `undefined` means none. */
   carriedLimits?: QueuedCarriedLimits | undefined;
+  /** See {@link QueuedMessageRecord.originKind}. Absent reads `origin`'s kind, else none. */
+  originKind?: TurnOrigin['kind'];
   /**
    * What starts the row's turn: named, the row's run is written in the same
    * transaction (a protected source's acceptance); absent, its caller writes it.
@@ -363,6 +371,7 @@ function toRecord(row: SessionMessageQueueRow): QueuedMessageRecord {
     ...readContext(row),
     heldToDefault: row.heldToDefault,
     carriedLimits: parseQueuedLimits(row.carriedLimitsJson, row.id),
+    originKind: (row.originKind as TurnOrigin['kind'] | null) ?? null,
     inTurn: row.state === 'in_turn',
     restored: row.state === 'restored',
   };
@@ -399,6 +408,7 @@ export class MessageQueueStore {
       heldToDefault: input.heldToDefault === true,
       carriedLimitsJson: serializeQueuedLimits(input.carriedLimits),
       state: 'waiting',
+      originKind: input.originKind ?? input.origin?.kind ?? null,
     };
     const { origin, sourceRef } = input;
     if (origin === undefined) {
@@ -586,6 +596,7 @@ export class MessageQueueStore {
         heldToDefault: record.heldToDefault,
         carriedLimitsJson: serializeQueuedLimits(record.carriedLimits),
         state: 'waiting',
+        originKind: record.originKind,
       })
       .run();
     return true;

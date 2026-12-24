@@ -38,6 +38,7 @@ import { logger } from '../../lib/logger.js';
 import type { TurnNotices } from './effects/turn-notices.js';
 import { withdrawExtensionStart } from './run-stops.js';
 import { isUniqueViolation, type RunStore, type TurnRun } from './run-store.js';
+import { CALLER_REVOKED } from './run-types.js';
 
 /** What the sink needs of the turn port's hand-overs (`effects/start-turns.ts`). */
 export interface HandedStarts {
@@ -70,6 +71,14 @@ export interface HandedStarts {
    * @param chatKey - The chat.
    */
   chatMayBeFree?(chatKey: string): void;
+  /**
+   * Whether a run is a direct send whose caller's key no longer holds
+   * (`SpaceTurnPort.callerRevoked`), asked as its launch begins: when its
+   * queue row drains, or its words go straight to an idle chat.
+   *
+   * @param run - The run, `queued`.
+   */
+  callerRevoked?(run: TurnRun): boolean;
 }
 
 /**
@@ -357,6 +366,12 @@ function dispatcherFeed(
         // A deadline or a door refusal ended it while its launch was on the way.
         if (run.status === 'cancelled' || run.status === 'superseded') return { kind: 'gone' };
         if (run.status !== 'queued') return { kind: 'starting' };
+        // A direct send whose caller's key no longer holds starts no turn (spec
+        // `send-to-an-agent` §8.6); the launch drops its row.
+        if (starts?.callerRevoked?.(run) === true) {
+          cancelRun(store, run, CALLER_REVOKED);
+          return { kind: 'gone' };
+        }
         const live = store.liveRunOf(run.sessionId);
         if (live && live.id !== run.id) {
           if (live.status === 'starting') return { kind: 'queued' };

@@ -102,6 +102,13 @@ export interface RunEndingDetail {
 }
 
 /**
+ * {@link RunEndingDetail.cancelledBecause} for a direct send whose caller's key
+ * was revoked, disabled or expired before its turn started (spec
+ * `send-to-an-agent` §8.6): cancelled at admission, or when its queue row drains.
+ */
+export const CALLER_REVOKED = 'caller_revoked';
+
+/**
  * What recovery decided follows a run a restart ended (§7.3, step 4), which
  * is also the line a person sees about it (§7.4):
  *

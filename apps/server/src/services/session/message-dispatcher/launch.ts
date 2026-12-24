@@ -173,8 +173,12 @@ export function launchDispatch(
   // the chat with no slot. Otherwise the run is `starting` now (transition 4).
   const verdict = launchVerdictOf(plan);
   if (verdict.kind === 'gone') {
-    // Its run ended before this launch began: nothing may start for it now.
+    // Its run ended before this launch began: nothing may start for it now. A
+    // row still holding its words goes too (a direct send whose caller's key was
+    // revoked is cancelled here, as its row drains), so none is left in line.
     pending.delete(plan.messageId);
+    setQueuedWaitingOn(plan.messageId, undefined);
+    if (getMessageQueueStore()?.remove(plan.messageId)) emitQueueUpdate(plan.sessionKey);
     logger.warn('[MessageDispatcher] a launch was dropped: its run had already ended', {
       sessionId: plan.sessionKey,
       runId: plan.runId,

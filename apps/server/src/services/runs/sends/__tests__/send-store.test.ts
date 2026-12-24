@@ -13,12 +13,13 @@ import { sendRequestHash, sendSourceRef, sendStartKey } from '../send-keys.js';
 import {
   AgentSendStore,
   agentSendWords,
-  SendStoreError,
   type SeatClaim,
-  type SendCaller,
+  type AgentSendSeat,
 } from '../send-store.js';
 
 const AGENT = '01JZAGENTDEMO000000000000A';
+type SendCaller = AgentSendSeat['caller'];
+
 const PROGRAM: SendCaller = { kind: 'program', key: 'program:key-demo-1' };
 const OTHER: SendCaller = { kind: 'program', key: 'program:key-demo-2' };
 
@@ -47,7 +48,8 @@ function refusal(fn: () => unknown): string | undefined {
     fn();
     return undefined;
   } catch (err) {
-    if (err instanceof SendStoreError) return err.code;
+    if (err instanceof Error && err.name === 'SendStoreError')
+      return (err as { code: string }).code;
     throw err;
   }
 }
