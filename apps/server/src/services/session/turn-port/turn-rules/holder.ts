@@ -9,9 +9,16 @@
  * marks or bound) changes, and nothing here changes content. Nothing here
  * lowers a level, clears a mark or adds an allow rule.
  *
+ * `paused` can only hold (spec C17, condition 7): it is read from this
+ * computer's pause set, which only the space fills, each time the object is
+ * handed out. An object the space built with `paused` keeps it; one whose agent
+ * the set holds paused reads `paused: true` whatever it was built with, and no
+ * renewal or replacement can clear it while the pause is in force.
+ *
  * @module services/session/turn-port/turn-rules/holder
  */
 import { deepFreeze, type TurnRules } from '@dorkos/shared/turn-rules';
+import { isHomePausedHere } from '../pause/pause-set.js';
 
 /** How many chats the holder remembers, oldest dropped first. */
 const MEMORY = 10_000;
@@ -49,7 +56,8 @@ export function turnRulesOf(sessionId: string, now: number = Date.now()): TurnRu
     current.delete(sessionId);
     return undefined;
   }
-  return rules;
+  if (rules.paused === true || !isHomePausedHere(rules.agentId)) return rules;
+  return deepFreeze({ ...structuredClone(rules), paused: true });
 }
 
 /**

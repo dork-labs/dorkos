@@ -698,8 +698,8 @@ describe('a pause between a queued turn’s start and its first model request (D
     releaseLongTurn?.();
     await vi.waitFor(() => expect(atModelRequest).toBeDefined(), { timeout: 2000 });
     await pauses.pause(BETA.id, PERSON);
-    await vi.waitFor(() => expect(inner.isTurnOpen(sessionId)).toBe(false));
-    await settle(); // Cut by the backstop's AgentPausedError, as QA saw live: only it ends just this chat.
+    // Cut by the backstop's AgentPausedError, as QA saw live: only it ends just this chat.
+    await vi.waitFor(() => expect(inner.isTurnOpen(sessionId)).toBe(false)).then(settle);
     expect(pauseFace.endedOnly(inner.endSessionsWhere.mock.calls, sessionId, BETA.home)).toBe(true);
     // A different caller lifts the pause: its limits must not reach the run.
     pauses.resume(BETA.id, {

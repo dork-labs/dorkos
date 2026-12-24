@@ -82,6 +82,17 @@ function entryAtHome(home: string): PauseEntry | undefined {
 }
 
 /**
+ * Whether this computer holds the agent at this home paused: what a rules
+ * object's `paused` is filled from (condition 7). Only the space's fill,
+ * `pause` and `resume` change the answer.
+ *
+ * @param home - The agent's home folder, as a rules object names it.
+ */
+export function isHomePausedHere(home: string | null | undefined): boolean {
+  return paused.size > 0 && typeof home === 'string' && entryAtHome(home) !== undefined;
+}
+
+/**
  * The paused agent a turn is for, read from the folder and agent it carries,
  * or `undefined` when that agent is not paused. Free when nothing is paused.
  * A folder the facts port refuses to name, or cannot answer for, is held.
