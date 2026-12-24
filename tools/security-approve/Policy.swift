@@ -57,6 +57,7 @@ let gatePathEntries = #"""
 ^packages/shared/src/turn-port\.ts$
 ^packages/shared/src/turn-rules\.ts$
 ^packages/shared/src/(tools-port|computer-records|computer-kit|mcp-limits|secret-text)\.ts$
+^apps/server/src/services/record/activity/runtime-config-activity\.ts$
 ^packages/shared/src/computer-records/
 ^apps/server/src/services/runs/records/
 ^apps/server/src/services/runs/wire-receipts/

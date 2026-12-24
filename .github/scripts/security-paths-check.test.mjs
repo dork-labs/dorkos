@@ -49,6 +49,10 @@ const pairs = [
   ['packages/shared/src/mcp-limits.ts', 'packages/shared/src/mcp-limitsx.ts'],
   ['packages/shared/src/secret-text.ts', 'packages/shared/src/secret-textx.ts'],
   [
+    'apps/server/src/services/record/activity/runtime-config-activity.ts',
+    'apps/server/src/services/record/activity/runtime-config-activityx.ts',
+  ],
+  [
     'apps/server/src/services/runtimes/claude-code/tool-gate/x.ts',
     'apps/server/src/services/runtimes/claude-code/tool-gatex/x.ts',
   ],
