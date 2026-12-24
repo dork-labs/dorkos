@@ -314,7 +314,10 @@ suite('Codex background commands end with every DorkOS ending (DOR-3844)', () =>
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     await principals.initializeBoot();
-    root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'codex-endings-')));
+    // Outside /tmp on CI: a command below Full in a parallel suite can make a
+    // short-lived /tmp/.git, which this suite's Full starts would read as Git files.
+    const temp = process.env.RUNNER_TEMP ?? os.tmpdir();
+    root = fs.realpathSync(fs.mkdtempSync(path.join(temp, 'codex-endings-')));
     codexHome = path.join(root, 'codex-home');
     for (const f of [codexHome, 'claude-account', 'project', 'home', 'data'])
       fs.mkdirSync(path.isAbsolute(f) ? f : path.join(root, f), { recursive: true });
