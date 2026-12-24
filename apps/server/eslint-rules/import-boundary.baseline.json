@@ -130,7 +130,6 @@
     "core/hub-relay -> core/openapi": 2,
     "core/hub-relay -> core/session-relay": 1,
     "core/keep-awake -> core/server-role": 1,
-    "core/keep-awake -> record": 1,
     "core/lan-access -> core": 1,
     "core/lan-access -> core/auth": 2,
     "core/lan-access -> core/operator": 1,
@@ -259,7 +258,6 @@
     "extensions -> tasks": 1,
     "harness -> core": 6,
     "harness -> core/turn-power": 1,
-    "harness -> record": 1,
     "harness -> runtimes": 4,
     "health -> core/openapi": 1,
     "heartbeats -> conversations": 1,
@@ -475,7 +473,6 @@
     "workspace -> core/project-root": 1,
     "workspace -> core/turn-power": 2,
     "workspace -> harness": 2,
-    "workspace -> marketplace": 1,
-    "workspace -> record": 1
+    "workspace -> marketplace": 1
   }
 }
