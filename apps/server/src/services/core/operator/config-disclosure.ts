@@ -365,6 +365,7 @@ export const CONFIG_DISCLOSURE = {
 
   'agents.defaultDirectory': 'expose',
   'agents.defaultAgent': 'expose',
+  'agents.dorkBot': 'expose',
 
   'extensions.enabled': 'expose',
   'extensions.disabled': 'expose',

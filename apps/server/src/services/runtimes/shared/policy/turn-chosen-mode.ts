@@ -45,6 +45,12 @@ type ChosenModeReader = (
 export interface ChosenModeTurn {
   /** The chat the turn runs in, when the runtime knows it. */
   sessionId: string | undefined;
+  /**
+   * The run record the turn belongs to (`MessageOpts.runId`), when the runtime
+   * knows it. A held object answers only for its own run: with no run id, or
+   * another run's, the old reader answers.
+   */
+  runId?: string;
   /** The bound the turn was sent with. */
   ceiling: TurnPermissionCeiling | undefined;
   /** The reader to fall back on when no rules object matches this turn. */
@@ -52,20 +58,40 @@ export interface ChosenModeTurn {
 }
 
 /**
+ * Whether a held object may answer for this turn: it is for the turn's chat
+ * and the same run record (both known), still good, and at the turn's own
+ * bound. Checked here as well as in the holder, so a reader handed in without
+ * those checks is never trusted.
+ */
+function matchesTurn(rules: TurnRules, turn: ChosenModeTurn, now: number): boolean {
+  return (
+    rules.sessionId === turn.sessionId &&
+    turn.runId !== undefined &&
+    rules.runId === turn.runId &&
+    now < rules.notAfter &&
+    isDeepStrictEqual(rules.level, turn.ceiling ?? null)
+  );
+}
+
+/**
  * The active mode within the turn's own bounds, from its rules object when one
- * matches, else from the old reader.
+ * matches, else from the old reader. An object for another chat or run, one
+ * with no run id or for a turn with none, or past its `notAfter`, is refused
+ * and the old reader answers.
  *
  * @param declared - The runtime's own mode descriptors.
  * @param mode - The mode the turn runs in, before any bound.
- * @param turn - The chat, the bound, and the fallback reader.
+ * @param turn - The chat, the run, the bound, and the fallback reader.
+ * @param now - The time to check `notAfter` against, as epoch milliseconds.
  */
 export function chosenModeOfTurn(
   declared: DeclaredModes,
   mode: string | undefined,
-  turn: ChosenModeTurn
+  turn: ChosenModeTurn,
+  now: number = Date.now()
 ): string | undefined {
   const rules = turn.sessionId ? readRules(turn.sessionId) : undefined;
-  if (rules && isDeepStrictEqual(rules.level, turn.ceiling ?? null)) {
+  if (rules && matchesTurn(rules, turn, now)) {
     return chosenModeWithinRules(declared, mode, rules);
   }
   return turn.fallback(declared, mode, turn.ceiling);

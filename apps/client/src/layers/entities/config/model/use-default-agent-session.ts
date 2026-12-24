@@ -75,6 +75,9 @@ export function useDefaultAgentSession(): DefaultAgentSession {
 
   const startSession = useCallback(() => {
     if (registeredEntry) void navigate(toSession({ agentId: registeredEntry.id }));
+    // The registry has loaded and names no such agent: a server with DorkBot
+    // off and no default picked (spec `send-to-an-agent` §13.1).
+    else if (agentPaths) toast.error('No default agent. Pick one in Settings.');
     else if (defaultAgentDir)
       void sessionLocationTarget(transport, defaultAgentDir)
         .then((target) => navigate(target))
@@ -82,7 +85,7 @@ export function useDefaultAgentSession(): DefaultAgentSession {
           reportClientError(transport, error);
           toast.error('Couldn’t open the chat. Try again.');
         });
-  }, [navigate, defaultAgentDir, registeredEntry, transport]);
+  }, [navigate, defaultAgentDir, registeredEntry, agentPaths, transport]);
 
   return {
     startSession,

@@ -342,6 +342,9 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
       // ceilings on turns agent messaging may start (DOR-791).
       'relay.maxAgentTurnsPerAgentPerHour',
       'relay.maxAgentTurnsTotalPerHour',
+      // Whether this server makes DorkBot, the agent that greets you and runs
+      // work nobody else owns (spec `send-to-an-agent` §13.2).
+      'agents.dorkBot',
       'rooms.engagedWindowMinutes',
       'rooms.engagedWindowPosts',
       'rooms.collectDebounceMs',

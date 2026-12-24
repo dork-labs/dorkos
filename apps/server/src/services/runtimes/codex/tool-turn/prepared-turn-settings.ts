@@ -8,6 +8,7 @@ import type { SessionSettings } from '@dorkos/shared/types';
 import { clampModeToCeiling } from '@dorkos/shared/permission-semantics';
 import type { CodexSessionRegistry } from '../session-registry.js';
 import { chosenModeWithinOwnBounds } from '../../../core/turn-power/full-autonomy.js';
+import { chosenModeOfTurn } from '../../shared/policy/turn-chosen-mode.js';
 
 /** Resolve once for the actual turn, never by rereading next-turn registry settings. */
 export async function prepareCodexTurnSettings(
@@ -35,7 +36,13 @@ export async function prepareCodexTurnSettings(
   // (DOR-3175); the tracked mode is left as it was.
   const chosen = opts?.levelPermissionMode ?? opts?.permissionMode ?? tracked.permissionMode;
   return {
-    chosenMode: chosenModeWithinOwnBounds(modes, chosen, opts?.permissionCeiling),
+    // Read from the turn's rules object when it matches, else the old reader (C16).
+    chosenMode: chosenModeOfTurn(modes, chosen, {
+      sessionId,
+      runId: opts?.runId,
+      ceiling: opts?.permissionCeiling,
+      fallback: chosenModeWithinOwnBounds,
+    }),
     settings: {
       // Apply an explicit per-turn ceiling without rewriting the session's chosen mode.
       permissionMode:

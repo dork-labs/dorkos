@@ -11955,7 +11955,7 @@ export interface paths {
         put?: never;
         /**
          * Trigger a runtime-fulfilled command intent (trigger-only)
-         * @description TRIGGERS a RUNTIME-fulfilled command intent (currently `compact`) and returns immediately (DOR-109, ADR-0273/ADR-0264). The runtime expands the neutral intent into its native mechanism (Claude: bare `/compact`; OpenCode: `session.summarize`), and the outcome — a compaction — is delivered solely on the durable `GET /api/sessions/{sessionId}/events` stream (e.g. a `compact_boundary`), NOT in this response. The client-native intents (`clear`, `context`) are handled entirely client-side and never reach this route. Capability-gated: a runtime that does not support the intent (e.g. Codex) returns `422` and the adapter is never called — never a silent no-op. Unlike the message trigger (which queues instead), this route still answers `409` `session_locked` when a turn is already running: a command intent is not a person's words waiting to be said, so it is refused rather than queued.
+         * @description TRIGGERS a RUNTIME-fulfilled command intent (currently `compact`) and returns immediately (DOR-109, ADR-0273/ADR-0264). The runtime expands the neutral intent into its native mechanism (Claude: bare `/compact`; OpenCode: `session.summarize`), and the outcome — a compaction — is delivered solely on the durable `GET /api/sessions/{sessionId}/events` stream (e.g. a `compact_boundary`), NOT in this response. The client-native intents (`clear`, `context`) are handled entirely client-side and never reach this route. Capability-gated: a runtime that does not support the intent (e.g. Codex) returns `422` and the adapter is never called — never a silent no-op. Unlike the message trigger (which queues instead), this route still answers `409` `session_locked` when a turn is already running: a command intent is not a person's words, so it is refused rather than queued.
          */
         post: operations["sessions.createCommandIntents"];
         delete?: never;
@@ -13025,7 +13025,7 @@ export interface paths {
         };
         /**
          * Read the MCP servers that can be trusted
-         * @description Every MCP server this computer can bind a trusted source to, by server name: where its config came from, its endpoint in words (an address, or a command with its arguments, folder and variable names, never their values), and whether its code can change under the same endpoint. An add names one by its id. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor; nextCursor is null on the last one. Only a person, at this computer: an agent or a program holding a key is refused.
+         * @description Every MCP server this computer can bind a trusted source to, by server name: where its config came from, its endpoint in words (an address with its query parameters by name, or a command with its arguments, folder and variable names, never their values), and whether its code can change under the same endpoint. An add names one by its id. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor; nextCursor is null on the last one. Only a person, at this computer: an agent or a program holding a key is refused.
          */
         get: operations["permissions.view_mcp_trust_candidates"];
         put?: never;
@@ -97021,7 +97021,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Session locked by another client */
+            /** @description The chat is busy, its agent is paused, or its account is out */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -97032,6 +97032,15 @@ export interface operations {
             };
             /** @description Unknown intent, or the session runtime does not support it */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description DorkOS is still starting, or this computer is running all it can */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -108074,7 +108083,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `already_resolved`: the first run finished or was dismissed. */
+            /** @description `already_resolved`: the first run finished or was dismissed. `conflict`: DorkBot is off on this server and has no seat in #team. */
             409: {
                 headers: {
                     [name: string]: unknown;

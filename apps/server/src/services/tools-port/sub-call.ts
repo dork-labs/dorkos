@@ -5,7 +5,8 @@
  * The port hands each call's handler a {@link ToolSubCall} bound to the same
  * caller and run. Each inner call gets its own gate decision, because it is a
  * different capability; it never rides the outer call's. What it may reach is
- * a fixed list ({@link SUB_CALL_TOOLS}), not the agent's own tool list: any
+ * a fixed list ({@link SUB_CALL_TOOLS}), not the agent's own tool list, and of
+ * that only the outer tool's own inner tools (`TOOLS_PORT_INNER_TOOLS_OF`): any
  * other name is `tool_not_found`, exactly as a missing tool is.
  *
  * Every call through the port runs in a call scope ({@link ToolCallScope}) with

@@ -58,6 +58,8 @@ beforeEach(() => {
     origins: {},
     remoteAccessOn: () => state.remoteAccess,
     handOverTurn: () => undefined,
+    stopTurn: async () => ({ outcome: 'not-running' as const, runtime: 'claude-code' }),
+    answerTurn: () => false,
   });
 });
 

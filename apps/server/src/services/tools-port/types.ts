@@ -166,6 +166,14 @@ export interface ToolSource {
    */
   has(name: string, caller: InProcessCaller): boolean;
   /**
+   * The capability id of the tool listed under this name, or `undefined` when
+   * none is. The sub-call door reads it to pin each tool to its own inner tools
+   * (§5.11).
+   *
+   * @param name - The tool's listed name.
+   */
+  capabilityIdOf(name: string): string | undefined;
+  /**
    * Run one tool through the registry, which validates, gates, audits and
    * invokes it, under the caller's facts.
    *

@@ -7,9 +7,17 @@ import { scriptsBuildArgs } from './scripts-build.ts';
  * The lighter checks `pnpm check preopen` runs before a PR opens (DOR-4728).
  *
  * The full `pnpm check verify` runs four steps. Preopen keeps the one that catches the
- * most, the affected typecheck and lint, and narrows the rest:
+ * most, the affected typecheck and lint, narrows the rest, and adds the repo-wide
+ * checks a PR's first CI run fails on most often
+ * (ci/ledger/261224-000015-preopen-repo-wide.md):
  *
- *   scripts-build    the build prerequisites when the full scripts suite needs them
+ *   scripts-build    the build prerequisites when `typecheck:scripts` or the full
+ *                     scripts suite needs them and they are missing
+ *   nul-bytes         `scripts/check-nul-bytes.sh`, as the required `typecheck` job runs it
+ *   dead-doc-paths    `scripts/check-dead-doc-paths.sh`, the same
+ *   vocab-gate        `pnpm run check:vocab-gate`, the same
+ *   typecheck:scripts `pnpm typecheck:scripts`, as the `harness` job runs it, when the
+ *                     full scripts suite does not (it starts with that typecheck)
  *   test:scripts      the whole scripts suite, when the change can reach it (the
  *                     scope `scripts/scripts-test-scope.sh` holds, plus `.agents/`,
  *                     `.claude/`, `.github/` and the root `package.json`)
@@ -22,6 +30,10 @@ import { scriptsBuildArgs } from './scripts-build.ts';
  *                     too many files did to list
  *   typecheck-lint    `pnpm check:preopen:turbo`, the same lock, base pin and heap
  *                     as the full gate's typecheck and lint step
+ *   tool-census       the server's tool census tests ({@link TOOL_CENSUS_TESTS}), when
+ *                     the change reaches them ({@link reachesToolCensus}). Last,
+ *                     because they load the server's built workspace dependencies,
+ *                     which the typecheck step (turbo's `^build`) has just built
  *
  * It never runs the package test sweep; CI's test shards do. So a preopen proof
  * is recorded apart from the full one, and the arming check never reads it.
@@ -32,11 +44,16 @@ export interface PreopenStep {
   /** What the step is, as the log names it. */
   name:
     | 'scripts-build'
+    | 'nul-bytes'
+    | 'dead-doc-paths'
+    | 'vocab-gate'
+    | 'typecheck:scripts'
     | 'test:scripts'
     | 'scripts-repo'
     | 'lint:changed'
     | 'lint:root'
-    | 'typecheck-lint';
+    | 'typecheck-lint'
+    | 'tool-census';
   /** Arguments to `pnpm`, run from the repository root. */
   args: readonly string[];
 }
@@ -60,6 +77,47 @@ const ALSO_RUNS_SCRIPTS = /^(\.agents\/|\.claude\/|\.github\/|package\.json$)/;
  */
 const RELINTS_ROOT =
   /^(eslint\.config\.js$|packages\/eslint-config\/|package\.json$|pnpm-lock\.yaml$)/;
+
+/**
+ * The server tests that check every tool in the whole composed capability registry,
+ * relative to `apps/server`. A new tool, or a new key in a tool's input, fails one
+ * of them in CI's `test` shards whatever package the change is in, and a builder's
+ * hand-picked test list rarely holds them (#6104, #6120).
+ * @internal Exported for testing.
+ */
+export const TOOL_CENSUS_TESTS: readonly string[] = [
+  'src/services/core/capabilities/__tests__/dorkos-tool-reads.test.ts',
+  'src/services/core/turn-power/mark-record/__tests__/room-write-census.test.ts',
+  'src/services/connectors/__tests__/agent-allowance-census.test.ts',
+  'src/services/connectors/__tests__/same-source-writes-census.test.ts',
+];
+
+/**
+ * Whether a changed path can move one of {@link TOOL_CENSUS_TESTS}: what those four
+ * read, and nothing narrower, because a miss here is a red first CI run.
+ *
+ * - Any non-test `.ts` file under `apps/server/src/`. All four compose the whole
+ *   registry (`composeCapabilityRegistryForDocs`), which imports tool definitions from
+ *   some hundred files across nearly every server folder, under no one naming rule
+ *   (`core/config/backups/backup-capabilities.ts`, `docs/doc-reads.ts`,
+ *   `publishing/index.ts`). The allowance and same-source censuses also read the text
+ *   of every non-test `.ts` file there, startup and routes included.
+ * - The census test files themselves.
+ * - `packages/shared/src/`, `packages/db/src/` and `packages/test-utils/src/`: the
+ *   workspace packages the censuses import (the config schema, the connections table,
+ *   the test database), and the shared schemas tool inputs are built from.
+ *
+ * @param file - A repository-relative path.
+ * @returns `true` when the tool census tests should run.
+ * @internal Exported for testing.
+ */
+export function reachesToolCensus(file: string): boolean {
+  if (/^packages\/(shared|db|test-utils)\/src\//.test(file)) return true;
+  if (!file.startsWith('apps/server/')) return false;
+  const inServer = file.slice('apps/server/'.length);
+  if (TOOL_CENSUS_TESTS.includes(inServer)) return true;
+  return /^src\/.*\.ts$/.test(inServer) && !inServer.includes('/__tests__/');
+}
 
 /** Past this many changed files the list stops being cheaper than `eslint .` itself. */
 const MAX_LINT_FILES = 200;
@@ -151,17 +209,27 @@ function lintableFiles(cwd: string, changed: readonly string[]): string[] {
  * @param cwd - The checkout to verify.
  * @param root - The repository the scope script is read from: this script's own, so
  *   the scope matches the checks it ships with.
- * @returns The steps in run order; the typecheck and lint step is always last.
+ * @returns The steps in run order: the fast repo-wide gates first, then the scripts
+ *   checks, lint, the typecheck and lint step, and the tool census tests last.
  */
 export function planPreopen(cwd: string, root: string): PreopenStep[] {
   const top = git(cwd, 'rev-parse', '--show-toplevel').trim();
   const changed = changedPaths(top, preopenBase(top));
   const steps: PreopenStep[] = [];
+  // `typecheck:scripts` runs either way (inside test:scripts or on its own), and it
+  // needs the harness build, as the hosted `harness` job knows.
+  const build = scriptsBuildArgs(top);
+  if (build) steps.push({ name: 'scripts-build', args: build });
+  // The required `typecheck` job's own invocations, cheapest first.
+  steps.push(
+    { name: 'nul-bytes', args: ['exec', 'bash', 'scripts/check-nul-bytes.sh'] },
+    { name: 'dead-doc-paths', args: ['exec', 'bash', 'scripts/check-dead-doc-paths.sh'] },
+    { name: 'vocab-gate', args: ['run', 'check:vocab-gate'] }
+  );
   if (needsScriptsSuite(root, changed)) {
-    const build = scriptsBuildArgs(top);
-    if (build) steps.push({ name: 'scripts-build', args: build });
     steps.push({ name: 'test:scripts', args: ['run', 'test:scripts'] });
   } else {
+    steps.push({ name: 'typecheck:scripts', args: ['run', 'typecheck:scripts'] });
     steps.push({
       name: 'scripts-repo',
       args: [
@@ -182,6 +250,13 @@ export function planPreopen(cwd: string, root: string): PreopenStep[] {
     steps.push({ name: 'lint:changed', args: ['exec', 'eslint', '--no-warn-ignored', ...files] });
   }
   steps.push({ name: 'typecheck-lint', args: ['run', 'check:preopen:turbo'] });
+  if (changed.some(reachesToolCensus)) {
+    // From apps/server with its own vitest config, as CI's test shards run it.
+    steps.push({
+      name: 'tool-census',
+      args: ['--filter', '@dorkos/server', 'exec', 'vitest', 'run', ...TOOL_CENSUS_TESTS],
+    });
+  }
   return steps;
 }
 

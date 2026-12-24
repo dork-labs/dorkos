@@ -112,6 +112,10 @@ export function registryToolSource(
         connectionToolOf(registry, name, caller) !== undefined
       );
     },
+    capabilityIdOf(name) {
+      // A connection tool makes no inner call, so only the in-session tools resolve.
+      return capabilityNamed(name)?.id;
+    },
     async invoke(name, input, caller, signal, frozen, door) {
       // An inner call reaches an internal capability by id; nothing else names one (§5.11).
       const internal = door?.subCallOf !== undefined && SUB_CALL_TOOLS.includes(name);

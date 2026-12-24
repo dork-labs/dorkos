@@ -77,7 +77,9 @@ const PAGES: PageRow[] = [
   page({
     pageId: 'offsite',
     title: 'Team offsite agenda',
+    // From before attribution: no publisher, and no record of its kind.
     publisher: null,
+    kind: null,
     lastChangedAt: ago(24 * 40),
   }),
 ];

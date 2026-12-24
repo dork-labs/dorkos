@@ -34,7 +34,11 @@ describe('GET /api/config, agents and accounts', () => {
     });
 
     it('expands the tilde of a directory the person configured as their own', async () => {
-      (await store()).set('agents', { defaultDirectory: '~/work/agents', defaultAgent: 'dorkbot' });
+      (await store()).set('agents', {
+        defaultDirectory: '~/work/agents',
+        defaultAgent: 'dorkbot',
+        dorkBot: 'on',
+      });
       expect((await getConfig()).agents.defaultDirectory).toBe(
         path.join(os.homedir(), 'work/agents')
       );
@@ -53,6 +57,7 @@ describe('GET /api/config, agents and accounts', () => {
       expect((await store()).get('agents')).toEqual({
         defaultDirectory: '~/.dork/agents',
         defaultAgent: 'scout',
+        dorkBot: 'on',
       });
     });
   });

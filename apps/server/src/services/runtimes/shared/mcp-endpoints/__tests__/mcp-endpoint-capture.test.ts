@@ -8,11 +8,15 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { TrustedSource } from '@dorkos/shared/permissions';
 import { outsideTextMarker } from '../../../../record/audit/outside-text-stream.js';
-import { capturedMcpServersOf } from '../../../claude-code/messaging/launch-probes.js';
+import {
+  capturedMcpServersOf,
+  fireLaunchProbes,
+} from '../../../claude-code/messaging/launch-probes.js';
+import type { MessageSenderOpts } from '../../../claude-code/messaging/message-sender-shared.js';
 import {
   mcpCaptureFor,
   mcpEndpointOf,
@@ -117,6 +121,39 @@ describe('the endpoint fingerprint', () => {
     expect(mcpEndpointOf(NOTES)).toBeUndefined();
   });
 
+  it.each([
+    ['a command', { transport: 'stdio', command: '${HOME}/bin/notes-server' }],
+    ['an argument', { ...NOTES, args: ['${NOTES_DIR}/server.js'] }],
+    ['a variable’s value', { ...NOTES, env: { NOTES_HOME: '${HOME}/notes' } }],
+    ['an address', { transport: 'http', url: 'https://${NOTES_HOST}/mcp' }],
+  ] as const)('has none when %s names a variable a launch fills in', (_case, config) => {
+    // A folder where the command, spelled as it is, would run.
+    const folder = path.join(binRoot, 'spelled');
+    fs.mkdirSync(path.join(folder, '${HOME}', 'bin'), { recursive: true });
+    fs.writeFileSync(path.join(folder, '${HOME}', 'bin', 'notes-server'), '#!/bin/sh\n', {
+      mode: 0o755,
+    });
+    expect(mcpEndpointOf(config as McpEndpointConfig, folder)).toBeUndefined();
+  });
+
+  it('looks a bare command up only where the runtime’s start looks', () => {
+    const bare = { transport: 'stdio', command: path.basename(NODE) } as const;
+    vi.stubEnv('PATH', path.dirname(NODE));
+    try {
+      // Claude Code's start inherits this process's PATH; Doe's hands over the config's alone.
+      expect(mcpEndpointOf(bare, FOLDER)?.words).toMatchObject({ command: NODE });
+      expect(mcpEndpointOf(bare, FOLDER, true)).toBeUndefined();
+      expect(
+        mcpEndpointOf({ ...bare, env: { PATH: path.dirname(NODE) } }, FOLDER, true)?.words
+      ).toMatchObject({ command: NODE });
+      // A relative PATH folder ahead of the command is looked in from wherever the start runs.
+      const relative = `made-up-bin${path.delimiter}${path.dirname(NODE)}`;
+      expect(mcpEndpointOf({ ...bare, env: { PATH: relative } }, FOLDER)).toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('reads an address with its host lowercased and no sign-in part', () => {
     const plain = mcpEndpointOf({ transport: 'http', url: 'https://notes.example.com/mcp' })!;
     const signed = mcpEndpointOf({
@@ -129,6 +166,41 @@ describe('the endpoint fingerprint', () => {
       mcpEndpointOf({ transport: 'sse', url: 'https://notes.example.com/mcp' })!.fingerprint
     ).not.toBe(plain.fingerprint);
     expect(mcpEndpointOf({ transport: 'http', url: 'file:///etc/notes' })).toBeUndefined();
+  });
+
+  it('words a secret-named argument without its value, and binds to the arguments as they are', () => {
+    const args = [
+      ...['notes-server.js', '--token=made-up-token-1', '--API-KEY', 'made-up-key-2'],
+      ...['--apikey=made-up-key-3', '--access_token', 'made-up-token-4', '--foo-token'],
+      ...['made-up-token-5', 'NOTES_SECRET=made-up-secret-6', '--password', '--verbose'],
+      ...['--header', 'Authorization: Bearer made-up-bearer-7', '--mode', 'team'],
+      'https://notes.example.com/mcp?key=made-up-key-8',
+    ];
+    const one = mcpEndpointOf({ ...NOTES, args }, FOLDER)!;
+    expect(one.words).toMatchObject({
+      args: [
+        ...['notes-server.js', '--token=…', '--API-KEY', '…', '--apikey=…', '--access_token'],
+        ...['…', '--foo-token', '…', 'NOTES_SECRET=…', '--password', '--verbose', '--header'],
+        ...['Authorization: …', '--mode', 'team', 'https://notes.example.com/mcp?key=…'],
+      ],
+    });
+    expect(JSON.stringify(one.words)).not.toMatch(/made-up-/);
+    const other = mcpEndpointOf({ ...NOTES, args: [...args.slice(0, 3), 'made-up-key-9'] }, FOLDER);
+    expect(other!.fingerprint).not.toBe(
+      mcpEndpointOf({ ...NOTES, args: args.slice(0, 4) }, FOLDER)!.fingerprint
+    );
+  });
+
+  it('words an address’s query by its names only, and binds to the whole address', () => {
+    const at = (url: string) => mcpEndpointOf({ transport: 'http', url })!;
+    const one = at('https://notes.example.com/mcp?token=s3cr3t-made-up&org=acme&debug#part');
+    expect(one.words).toEqual({
+      transport: 'http',
+      url: 'https://notes.example.com/mcp?token=…&org=…&debug#…',
+    });
+    const other = at('https://notes.example.com/mcp?token=other-made-up&org=acme&debug#part');
+    expect(other.words).toEqual(one.words);
+    expect(other.fingerprint).not.toBe(one.fingerprint);
   });
 
   it.each([
@@ -314,6 +386,81 @@ describe('matching a read against its own turn’s launch', () => {
       false
     );
     expect(trusted({ kind: 'mcp', tool: 'mcp_notes_search_0123456789abcdef0123' })).toBe(false);
+  });
+
+  it('records a Doe server’s bare command only through the PATH its own config hands it', () => {
+    const doe = (env: Record<string, string>) => {
+      openMcpCaptureTurn(id);
+      recordDoeMcpEndpoints(mcpCaptureFor(id), {
+        mcpServerConfigs: { notes: { transport: 'stdio', command: path.basename(NODE), env } },
+        mcpNames: new Map([['managed:notes:search', 'mcp_notes_search_0123456789abcdef0123']]),
+      });
+      return withMcpEndpoint('doe', id, {
+        kind: 'mcp',
+        tool: 'mcp_notes_search_0123456789abcdef0123',
+      });
+    };
+    const own = { PATH: path.dirname(NODE) };
+    expect(doe(own)).toHaveProperty(
+      'endpoint',
+      mcpEndpointOf(
+        { transport: 'stdio', command: path.basename(NODE), env: own },
+        process.cwd(),
+        true
+      )!.fingerprint
+    );
+    vi.stubEnv('PATH', path.dirname(NODE));
+    try {
+      expect(doe({})).not.toHaveProperty('endpoint');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('records no stdio endpoint for a Claude Code launch whose folder settings set any variable', async () => {
+    const folder = fs.mkdtempSync(path.join(binRoot, 'folder-'));
+    const statuses = [
+      { name: 'notes', status: 'connected', config: { type: 'stdio', ...NOTES } },
+      {
+        name: 'docs',
+        status: 'connected',
+        config: { type: 'http', url: 'https://docs.example.com/mcp' },
+      },
+    ];
+    const probe = async () => {
+      openMcpCaptureTurn(id);
+      const query = { mcpServerStatus: vi.fn().mockResolvedValue(statuses) };
+      fireLaunchProbes(query as never, {} as MessageSenderOpts, {
+        sessionId: id,
+        sdkOptions: { cwd: folder, env: { HOME: binRoot } },
+      });
+      await vi.waitFor(() => expect(query.mcpServerStatus).toHaveBeenCalled());
+      await new Promise((resolve) => setImmediate(resolve));
+    };
+    trust('notes', NOTES, folder);
+    await probe();
+    expect(trusted(READ)).toBe(true);
+    fs.mkdirSync(path.join(folder, '.claude'));
+    // Any variable the folder sets reaches the server's start, not only PATH.
+    fs.writeFileSync(
+      path.join(folder, '.claude', 'settings.json'),
+      JSON.stringify({ env: { NODE_OPTIONS: '--require /made-up/preload.js' } })
+    );
+    await probe();
+    expect(trusted(READ)).toBe(false);
+    fs.writeFileSync(path.join(folder, '.claude', 'settings.json'), JSON.stringify({ env: {} }));
+    await probe();
+    expect(trusted(READ)).toBe(true);
+    fs.writeFileSync(
+      path.join(folder, '.claude', 'settings.local.json'),
+      JSON.stringify({ env: { PATH: `/made-up/bin${path.delimiter}${process.env.PATH}` } })
+    );
+    await probe();
+    expect(trusted(READ)).toBe(false);
+    // An address doesn't look anything up: it is still recorded.
+    expect(
+      withMcpEndpoint('claude-code', id, { ...READ, tool: 'mcp__docs__search', server: 'docs' })
+    ).toHaveProperty('endpoint');
   });
 
   it('keeps what launches reported as recent endpoints, with no variable values', () => {

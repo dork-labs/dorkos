@@ -31,7 +31,7 @@ import { resolveSessionCwdOrNull } from '../../session/resolution/resolve-read-c
 import { resolveSettingsKey } from '../../session/resolution/session-settings-overlay.js';
 import { peekProjector } from '../../session/session-state-projector.js';
 import type { TurnAnswer } from '@dorkos/shared/turn-answer';
-import { answerAtRuntime, type AnswerRuntime } from '../../../lib/computer/answer-at-runtime.js';
+import type { AnswerRuntime } from '../../../lib/computer/answer-at-runtime.js';
 import type { PendingApprovalCard } from './approval-challenges.js';
 import { bumpSignCount, readApprovalKeys } from './approval-key-store.js';
 import { readRelayPin } from './pin-store.js';
@@ -52,12 +52,12 @@ export interface SessionRelayWiring {
   /** The turn port's hand-over (`handOverTurn` in `services/runs`), for a message sent from the web. */
   handOverTurn: RelayRequestServerDeps['handOverTurn'];
   /** The turn port's stop (`stopChatTurn` in `services/runs`), for a Stop from the web. */
-  stopTurn?: RelayRequestServerDeps['stopTurn'];
+  stopTurn: RelayRequestServerDeps['stopTurn'];
   /**
    * The turn port's answer (`answerChatTurn` in `services/runs`), for a linked
    * Mac's approval once its passkey checked out.
    */
-  answerTurn?: (
+  answerTurn: (
     sessionId: string,
     interactionId: string,
     response: TurnAnswer,
@@ -214,9 +214,13 @@ export function liveRelayDeps(wiring: () => SessionRelayWiring | null): RelayReq
     handOverTurn: (input) => wiring()?.handOverTurn(input),
     resolveRuntime: (sessionId) => runtimeRegistry.resolveForSession(sessionId),
     clearQueuedMessages,
-    // Until start-up hands in the turn port's stop, the runtime is asked and nothing is written.
-    stopTurn: (sessionId, runtime) =>
-      wiring()?.stopTurn?.(sessionId, runtime) ?? runtime.interruptQuery(sessionId),
+    // Through the turn port. The relay serves nothing before start-up wires it (nothing
+    // dials until then), so with no wiring the stop fails closed: no runtime is asked.
+    stopTurn: async (sessionId, runtime) => {
+      const wired = wiring();
+      if (!wired) throw new Error('The relay was asked to stop a turn before it was wired');
+      return wired.stopTurn(sessionId, runtime);
+    },
 
     recordAudit: (input) => {
       recordAudit(input);
@@ -249,15 +253,14 @@ export function liveRelayDeps(wiring: () => SessionRelayWiring | null): RelayReq
         homeDir: relayHomeDir(),
         xdgConfigHome: relayXdgConfigHome(),
       }),
-    // Only after the passkey checks above it. Until start-up hands in the turn
-    // port's answer, the runtime is asked, as before (W9).
+    // Only after the passkey checks above it, through the turn port (W9). With no
+    // wiring, which the relay never serves under, nothing is answered.
     answerTool: async (sessionId, toolCallId, approved, options) => {
+      const wired = wiring();
+      if (!wired) return false;
       const runtime = await runtimeRegistry.resolveForSession(sessionId);
       const response = { kind: 'tool', approved, ...options } as const;
-      const answerTurn = wiring()?.answerTurn;
-      return answerTurn
-        ? answerTurn(sessionId, toolCallId, response, runtime)
-        : answerAtRuntime(runtime, sessionId, toolCallId, response);
+      return wired.answerTurn(sessionId, toolCallId, response, runtime);
     },
     bumpSignCount: (credentialId, expected, signCount) =>
       bumpSignCount(credentialId, expected, signCount),

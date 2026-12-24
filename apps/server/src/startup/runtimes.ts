@@ -27,9 +27,15 @@ import { startCreditsRelay, type CreditsRelay } from '../services/core/cloud/cre
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { writeNativeSession } from '../services/core/runtime-seam/native-session-write.js';
 import { setTurnRulesAttach } from '../services/core/runtime-seam/attach-turn-rules.js';
-import { buildTurnRules } from '../services/core/turn-power/turn-rules/builder.js';
+import {
+  buildTurnRules,
+  TURN_RULES_LEASE_MS,
+} from '../services/core/turn-power/turn-rules/builder.js';
 import { setTurnRulesReader } from '../services/runtimes/shared/policy/turn-chosen-mode.js';
-import { holdTurnRules, turnRulesOf } from '../services/session/turn-port/turn-rules/holder.js';
+import {
+  holdTurnRulesForRun,
+  turnRulesOf,
+} from '../services/session/turn-port/turn-rules/holder.js';
 import {
   applyAndWatchConfiguredDefaultRuntime,
   registerOptionalRuntime,
@@ -138,7 +144,11 @@ function registerOpenCode(
  */
 export async function registerRuntimes(deps: RuntimeStartupDeps): Promise<RegisteredRuntimes> {
   // Every send holds its turn's rules object, built on the space side (C16).
-  setTurnRulesAttach((request) => holdTurnRules(buildTurnRules(request)));
+  // A run record's object is renewed while the run is live; either way it is let go
+  // when the run's stream ends, so nothing outlives its run.
+  setTurnRulesAttach((request) =>
+    holdTurnRulesForRun(buildTurnRules(request), TURN_RULES_LEASE_MS)
+  );
   setTurnRulesReader(turnRulesOf);
   // The silence sweep spares a quiet task its runtime still runs (DOR-2065).
   setLiveTaskProbe((sessionId) =>

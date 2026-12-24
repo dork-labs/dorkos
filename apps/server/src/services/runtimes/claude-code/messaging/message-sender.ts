@@ -213,7 +213,7 @@ export async function* executeSdkQuery(
     prompt: heldPrompt.prompt,
     options: sdkOptions,
     session,
-    afterServers: (live) => fireLaunchProbes(live, opts, { sessionId, cwd: sdkOptions.cwd }),
+    afterServers: (live) => fireLaunchProbes(live, opts, { sessionId, sdkOptions }),
   });
   // Handed over: this path launches a process per turn, so the append rides every one.
   recordClaudeTurnContext({

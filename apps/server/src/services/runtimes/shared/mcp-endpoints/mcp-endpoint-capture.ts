@@ -16,9 +16,20 @@
  *   it starts in; `env` is every variable, names and values, sorted by name. A command that does not
  *   resolve, or a stdio server whose folder is not known, has no fingerprint.
  *
+ * A bare name is looked up the way the runtime's own start looks it up: through the config's
+ * `PATH`, else this process's. Doe starts a server with only its config's variables, so a Doe
+ * server with a bare command and no `PATH` of its own has no fingerprint. A lookup that meets a
+ * `PATH` folder that is not absolute before it finds the command has none either. A Claude Code
+ * launch whose folder settings set `PATH` reports no stdio config at all (`launch-probes.ts`).
+ *
+ * A config whose address, command, arguments, folder or variable values name a variable
+ * (`${NAME}`) has no fingerprint: Claude Code fills those in at launch, so what runs is not what
+ * the config spells.
+ *
  * A different address, command, argument, folder or variable is a different endpoint. Only the hex
  * leaves the fingerprint: an environment variable's value is never kept, logged or shown. The words
- * name each variable, never its value.
+ * name each variable, never its value, and an address's query parameters by name only; an
+ * argument named like a key, token, secret or password shows without its value.
  *
  * ## What a launch records
  *
@@ -100,6 +111,74 @@ function plainUrl(url: string): string | undefined {
   }
 }
 
+/** What the card shows in place of a value it leaves out. */
+const HIDDEN = '…';
+
+/**
+ * A plain address as the card shows it: its query keeps each parameter's name and never its value
+ * (`?token=…&org=…`), and a fragment shows as `#…`. The fingerprint is over the whole address.
+ */
+function shownUrl(url: string): string {
+  const parsed = new URL(url);
+  const query = parsed.search.slice(1);
+  const fragment = parsed.hash !== '';
+  parsed.search = '';
+  parsed.hash = '';
+  const names = query
+    .split('&')
+    .filter((pair) => pair !== '')
+    .map((pair) => (pair.includes('=') ? `${pair.slice(0, pair.indexOf('='))}=${HIDDEN}` : pair));
+  return `${parsed.href}${names.length > 0 ? `?${names.join('&')}` : ''}${fragment ? `#${HIDDEN}` : ''}`;
+}
+
+/** A flag or `NAME=` whose value the card hides: one named like a key, token, secret or password. */
+const SECRET_NAME = /key|token|secret|password/i;
+
+/** Flags whose value is a request header, shown by the header's name only. */
+const HEADER_FLAGS: ReadonlySet<string> = new Set(['-H', '--header']);
+
+/** A header as the card shows it: `Authorization: …`. */
+function shownHeader(value: string): string {
+  const colon = value.indexOf(':');
+  return colon < 0 ? HIDDEN : `${value.slice(0, colon + 1)} ${HIDDEN}`;
+}
+
+/**
+ * Arguments as the card shows them: the value of a flag or `NAME=` named like a key, token, secret
+ * or password (`--token=…`, `--api-key …`, `API_KEY=…`), a header flag's value past its name, and
+ * an address's query values, each left out. Every other argument is shown as it is. The
+ * fingerprint is over the arguments as they are.
+ */
+function shownArgs(args: readonly string[]): string[] {
+  const shown: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const word = args[i]!;
+    const eq = word.indexOf('=');
+    const flag = eq < 0 ? word : word.slice(0, eq);
+    const name = flag.replace(/^-+/, '');
+    if (eq > 0 && SECRET_NAME.test(name)) {
+      shown.push(`${flag}=${HIDDEN}`);
+      continue;
+    }
+    if (eq > 0 && HEADER_FLAGS.has(flag)) {
+      shown.push(`${flag}=${shownHeader(word.slice(eq + 1))}`);
+      continue;
+    }
+    const url = /^https?:\/\//i.test(word) ? plainUrl(word) : undefined;
+    shown.push(url ? shownUrl(url) : word);
+    const next = args[i + 1];
+    if (eq >= 0 || !word.startsWith('-') || next === undefined || next.startsWith('-')) continue;
+    if (SECRET_NAME.test(name)) {
+      shown.push(HIDDEN);
+      i++;
+    } else if (HEADER_FLAGS.has(word)) {
+      shown.push(shownHeader(next));
+      i++;
+    }
+  }
+  return shown;
+}
+
 /** Whether a path is a file this process may run. */
 function runnable(file: string): boolean {
   try {
@@ -113,11 +192,15 @@ function runnable(file: string): boolean {
 /**
  * The absolute path a command runs as, or `undefined` when it can't be told: an absolute path as
  * it is, a relative one from the server's folder, a bare name through `PATH`.
+ *
+ * @param ownEnvOnly - The runtime starts the server with only its config's variables, so a bare
+ *   name is looked up through the config's `PATH` alone.
  */
 function resolvedCommand(
   command: string,
   cwd: string,
-  env: Readonly<Record<string, string>> | undefined
+  env: Readonly<Record<string, string>> | undefined,
+  ownEnvOnly: boolean
 ): string | undefined {
   if (command === '' || command.includes('\0')) return undefined;
   if (path.isAbsolute(command)) return runnable(command) ? path.normalize(command) : undefined;
@@ -126,15 +209,33 @@ function resolvedCommand(
     return runnable(file) ? file : undefined;
   }
   // The server's own PATH when it sets one: a launch looks a bare name up there. Otherwise the
-  // PATH this process hands a launch it starts; `env.ts` holds no PATH.
+  // PATH this process hands a launch it starts; `env.ts` holds no PATH. A start that hands the
+  // server only its config's variables has no other PATH to look in.
   // eslint-disable-next-line no-restricted-syntax -- the ambient lookup path a spawn searches
-  const search = env?.PATH ?? process.env.PATH ?? '';
+  const search = env?.PATH ?? (ownEnvOnly ? undefined : (process.env.PATH ?? ''));
+  if (search === undefined) return undefined;
   for (const dir of search.split(path.delimiter)) {
-    if (!dir || !path.isAbsolute(dir)) continue;
+    // An empty or relative folder is looked in from wherever the start runs: not told here.
+    if (!dir || !path.isAbsolute(dir)) return undefined;
     const file = path.join(dir, command);
     if (runnable(file)) return file;
   }
   return undefined;
+}
+
+/** Whether a value names a variable a runtime fills in at launch (`${NAME}`). */
+function namesVariable(value: string): boolean {
+  return value.includes('${');
+}
+
+/** Whether a stdio config names a variable anywhere a launch fills one in. */
+function stdioNamesVariable(config: Extract<McpEndpointConfig, { transport: 'stdio' }>): boolean {
+  return (
+    namesVariable(config.command) ||
+    (config.args ?? []).some(namesVariable) ||
+    Object.values(config.env ?? {}).some(namesVariable) ||
+    (config.cwd !== undefined && namesVariable(config.cwd))
+  );
 }
 
 /**
@@ -175,29 +276,34 @@ function sha256(value: unknown): string {
 
 /**
  * An MCP server's endpoint, or `undefined` when it has none that can be told apart: an address
- * that isn't `http(s)`, a command that doesn't resolve, a stdio server whose folder isn't known.
+ * that isn't `http(s)`, a command that doesn't resolve, a stdio server whose folder isn't known, a
+ * config that names a variable a launch fills in.
  *
  * @param config - The server's config, as a runtime reported it or a store holds it.
  * @param startsIn - The folder a stdio server starts in when its config names none.
+ * @param ownEnvOnly - The runtime starts a stdio server with only its config's variables (Doe).
  */
 export function mcpEndpointOf(
   config: McpEndpointConfig,
-  startsIn?: string | undefined
+  startsIn?: string | undefined,
+  ownEnvOnly = false
 ): McpEndpoint | undefined {
   try {
     if (config.transport !== 'stdio') {
+      if (namesVariable(config.url)) return undefined;
       const url = plainUrl(config.url);
       if (!url) return undefined;
       return {
         fingerprint: sha256({ type: config.transport, url }),
-        words: { transport: config.transport, url },
+        words: { transport: config.transport, url: shownUrl(url) },
         unpinned: false,
       };
     }
+    if (stdioNamesVariable(config)) return undefined;
     const cwd = config.cwd ?? startsIn;
     if (!cwd || !path.isAbsolute(cwd)) return undefined;
     const folder = path.resolve(cwd);
-    const command = resolvedCommand(config.command, folder, config.env);
+    const command = resolvedCommand(config.command, folder, config.env, ownEnvOnly);
     if (!command) return undefined;
     const args = [...(config.args ?? [])];
     const env = Object.entries(config.env ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
@@ -206,7 +312,7 @@ export function mcpEndpointOf(
       words: {
         transport: 'stdio',
         command,
-        args,
+        args: shownArgs(args),
         cwd: folder,
         envNames: env.map(([name]) => name),
       },
@@ -236,6 +342,9 @@ export interface RecentMcpEndpoint {
 
 /** The most recent endpoints kept. */
 const MAX_RECENT = 100;
+
+/** The runtimes that start a stdio server with only its config's variables (`doe/mcp.ts`). */
+const OWN_ENV_ONLY: ReadonlySet<McpCapturingRuntime> = new Set(['doe']);
 
 /** `[server, fingerprint]` → the endpoint, oldest first. */
 const recent = new Map<string, RecentMcpEndpoint>();
@@ -288,7 +397,9 @@ export function mcpCaptureFor(sessionId: string): McpCaptureHandle | undefined {
       turn.endpoints = new Map();
       turn.tools = new Map(tools ?? []);
       for (const server of servers) {
-        const endpoint = server.config ? mcpEndpointOf(server.config, startsIn) : undefined;
+        const endpoint = server.config
+          ? mcpEndpointOf(server.config, startsIn, OWN_ENV_ONLY.has(runtime))
+          : undefined;
         if (!endpoint) continue;
         turn.endpoints.set(server.name, endpoint.fingerprint);
         noteRecent({ server: server.name, origin: server.origin, endpoint });

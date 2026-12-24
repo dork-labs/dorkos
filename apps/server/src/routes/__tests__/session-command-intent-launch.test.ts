@@ -171,3 +171,19 @@ describe('a /compact sent to the route', () => {
     expect(trustOf(intent)).toEqual(trustOf(words));
   });
 });
+
+describe('a /compact sent before the turn port is wired (Security S2)', () => {
+  it('is refused as still starting, and nothing runs it', async () => {
+    const bare = target.mount(
+      honoGroupListener({ path: '/api/sessions', routes: createSessionRoutes({}) })
+    );
+
+    const res = await request(bare)
+      .post(`/api/sessions/${SESSION_ID}/command-intents/compact`)
+      .send({});
+
+    expect(res.status).toBe(503);
+    expect(res.body.detail).toBe('DorkOS is still starting. Try again in a moment.');
+    expect(inner.executeCommandIntent).not.toHaveBeenCalled();
+  });
+});

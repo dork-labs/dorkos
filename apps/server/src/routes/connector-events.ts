@@ -67,6 +67,9 @@ export interface ConnectorEventMiniApps {
 /** A mini app that can't read the connection it would get updates from. */
 const NO_READ_GRANT = 'That mini app can’t read this app yet. Give it access first.';
 
+/** A mini app's updates go to DorkBot, and there is no DorkBot here (spec `send-to-an-agent` §13.1). */
+const MINI_APP_NEEDS_DORKBOT = 'A mini app’s updates need DorkBot, and this server has no DorkBot.';
+
 const CursorSchema = z.object({ cursor: z.string().min(1).max(512).optional() }).strict();
 
 /**
@@ -117,6 +120,8 @@ export function createConnectorEventsRoutes(deps: ConnectorEventsRouterDeps): Ho
     const scope = extensionId ? miniAppScope(deps, owner, connectionId, extensionId, asked) : asked;
     if (scope === 'no_read_grant')
       return problem(c, 'destination_unavailable', { detail: NO_READ_GRANT });
+    if (scope === 'needs_dorkbot')
+      return problem(c, 'destination_unavailable', { detail: MINI_APP_NEEDS_DORKBOT });
     if (scope instanceof Error) return answerEventsError(scope, c);
     const reviewId = `owner-event:${createHash('sha256').update(stableStringify(owner)).digest('hex')}:${requestId}`;
     // Sending an app's updates to an agent waits for the owner (DOR-4355). A
@@ -296,7 +301,8 @@ function receiversOf(
  * agent and destination, since it acts for no agent (§10.3). Refused unless the
  * mini app declares the event type for this connection's service, may hold a
  * grant, and holds a live read grant on this connection (`no_read_grant`), so
- * nothing is made that would end on its first event.
+ * nothing is made that would end on its first event. With no DorkBot here
+ * (it is off on this server, or not made yet) it says so (`needs_dorkbot`).
  */
 function miniAppScope<T extends { definitionId: string; filter: Record<string, unknown> }>(
   deps: ConnectorEventsRouterDeps,
@@ -304,9 +310,14 @@ function miniAppScope<T extends { definitionId: string; filter: Record<string, u
   connectionId: string,
   extensionId: string,
   asked: T
-): (T & { agentId: string; destination: { kind: 'agent'; id: string } }) | 'no_read_grant' | Error {
-  const dorkBot = deps.miniApps?.dorkBotId();
-  if (!deps.miniApps || !dorkBot) return new ConnectorSubscriptionError('destination_unavailable');
+):
+  | (T & { agentId: string; destination: { kind: 'agent'; id: string } })
+  | 'no_read_grant'
+  | 'needs_dorkbot'
+  | Error {
+  if (!deps.miniApps) return new ConnectorSubscriptionError('destination_unavailable');
+  const dorkBot = deps.miniApps.dorkBotId();
+  if (!dorkBot) return 'needs_dorkbot';
   const scope = {
     ...asked,
     agentId: dorkBot,

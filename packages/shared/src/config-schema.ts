@@ -868,8 +868,19 @@ export const UserConfigSchema = z.object({
       /** See {@link DEFAULT_AGENTS_DIRECTORY} — the default is not a literal path. */
       defaultDirectory: z.string().default(DEFAULT_AGENTS_DIRECTORY),
       defaultAgent: z.string().default('dorkbot'),
+      /**
+       * Whether this server makes DorkBot (spec `send-to-an-agent` §13). `off` is
+       * a small server with only the owner's own agents: boot never creates
+       * DorkBot, and a feature that needs it says so. It never removes a DorkBot
+       * that exists. `DORKOS_DORKBOT=off` overrides it. Owner-only to change.
+       */
+      dorkBot: z.enum(['on', 'off']).default('on'),
     })
-    .default(() => ({ defaultDirectory: DEFAULT_AGENTS_DIRECTORY, defaultAgent: 'dorkbot' })),
+    .default(() => ({
+      defaultDirectory: DEFAULT_AGENTS_DIRECTORY,
+      defaultAgent: 'dorkbot',
+      dorkBot: 'on' as const,
+    })),
   /**
    * Where your agents keep what they remember (spec `agent-memory`, D7).
    *

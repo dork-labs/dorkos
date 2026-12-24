@@ -408,6 +408,13 @@ describe('the owner subscribes a mini app (one-wake §10.3)', () => {
     expect((await request(target.server).post(`${prefix}/subscriptions`).send(body)).status).toBe(
       409
     );
+    // With no DorkBot here (spec `send-to-an-agent` §13.1) it says plainly why.
+    fixture({ miniApps: { ...miniApps, dorkBotId: () => undefined } });
+    const noDorkBot = await request(target.server)
+      .post(`${prefix}/subscriptions`)
+      .send({ ...(await creation()), extensionId: 'pr-lookout' });
+    expect(noDorkBot.status).toBe(409);
+    expect(noDorkBot.body.detail).toContain('need DorkBot');
     const f = fixture();
     const unwired = { ...(await creation()), extensionId: 'pr-lookout' };
     expect(
