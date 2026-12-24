@@ -49,6 +49,7 @@ import { eventFanOut, encodeBroadcast, type FanOutClient } from '../services/cor
 import { sendSessionStatusSnapshot } from '../services/session/catalog/session-list-broadcaster.js';
 import { connectedFramePayload } from '../services/session/catalog/session-list-reset.js';
 import { tunnelManager } from '../services/core/tunnel-manager.js';
+import { seatScopeOf } from '../lib/program-reach/program-reach.js';
 
 /** The first part of every frame id on the global stream. */
 const GLOBAL_STREAM_RESOURCE_ID = 'events';
@@ -75,6 +76,11 @@ export type EventsAdmission =
 export function admitEventsReader(facts: RequestFacts): EventsAdmission {
   const refusal = assessPerson(facts, EVENTS_PERSON_BAR);
   if (refusal) return { ok: false, refusal };
+  // A key with `own` reach is not the person here: the stream carries every chat (DOR-5325).
+  if (seatScopeOf(facts)) {
+    const body = problemBody(EVENTS_PERSON_BAR.code, { detail: EVENTS_PERSON_BAR.agent });
+    return { ok: false, refusal: { status: body.status, body } };
+  }
   const reader = readCallerPrincipal(facts);
   if (isPersonPrincipal(reader)) return { ok: true, reader };
   // The bar refuses everything that reads as an agent, so this is never reached;

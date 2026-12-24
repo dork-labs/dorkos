@@ -1,14 +1,19 @@
 /**
  * The programs' deps as boot builds them (DOR-5313): the database, the
  * command line's saved key, the install owner and keys made through Better
- * Auth's server API. Building them runs the boot sweep and looks at the
- * owner's carried-over notice.
+ * Auth's server API. Building them runs the boot sweep, looks at the
+ * owner's carried-over notice and installs what every chat door reads of a
+ * key's reach.
  *
  * @module services/core/auth/programs/program-deps
  */
 import type { Db } from '@dorkos/db';
 
 import { logger } from '../../../../lib/logger.js';
+import {
+  installProgramReach,
+  programReachStoreFor,
+} from '../../../../lib/program-reach/program-reach.js';
 import { getAuth } from '../index.js';
 import type { RecordAuditInput } from '../../../record/audit/audit-trail.js';
 import { syncCarriedOverNotice, type CarriedOverNoticePort } from './carried-over-notice.js';
@@ -41,6 +46,8 @@ export function programDepsFor(
 ): { programDeps: ProgramDeps } {
   const savedKey = createSavedKeyRef(db, dorkHome);
   void savedKey.refresh();
+  // Every chat door reads a key's reach, level and seats from here (DOR-5325).
+  installProgramReach(programReachStoreFor(db, () => savedKey.idNow()));
   const swept = sweepOrphanedPrograms(db);
   if (swept > 0) logger.info('[Programs] Removed settings left by deleted keys', { count: swept });
   const look = () => {

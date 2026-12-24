@@ -1,4 +1,5 @@
 import { MCP_SERVER_OPTIONS } from '@dorkos/shared/mcp-limits';
+import type { SeatScope } from '../../lib/program-reach/program-reach.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { AgentToolDeps } from './agent-tool-kit/agent-tool-kit.js';
 import { registerDorkOsResources } from './mcp-resources/index.js';
@@ -100,6 +101,8 @@ export function externalMcpCallerFacts(caller: ExternalMcpCaller): {
  * @param hiddenToolNames - Tools this caller is not shown because their
  *   permission resolves to Blocked (spec `agent-permissions` D15): the calling
  *   agent's own settings when it identified itself, the defaults otherwise.
+ * @param seatScope - Whose seats bound this caller's chat reads: a key with
+ *   `own` reach, or a peer (spec `send-to-an-agent` §8.7, DOR-5325).
  */
 export function createExternalMcpServer(
   deps: AgentToolDeps,
@@ -108,7 +111,8 @@ export function createExternalMcpServer(
   identity?: AgentIdentity,
   session?: Pick<ExternalMcpCaller, 'userId'>,
   agentIdentityPresented?: boolean,
-  hiddenToolNames?: ReadonlySet<string>
+  hiddenToolNames?: ReadonlySet<string>,
+  seatScope?: SeatScope
 ): McpServer {
   const server = new McpServer(
     {
@@ -141,7 +145,14 @@ export function createExternalMcpServer(
   // so it produces neither of the other two facts, and without this one
   // `callerAuthor` would answer with the install owner.
   const caller = facts;
-  registerCapabilitiesAsMcpTools(server, capabilityRegistry, 'external', caller, hiddenToolNames);
+  registerCapabilitiesAsMcpTools(
+    server,
+    capabilityRegistry,
+    'external',
+    caller,
+    hiddenToolNames,
+    seatScope
+  );
 
   // ── Read-only resources ──────────────────────────────────────────────────
   // Same call the in-session server makes. This surface has no per-request `cwd`

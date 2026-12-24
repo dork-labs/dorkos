@@ -40,6 +40,13 @@ import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 import type { ApiEnv } from '../../http/api-chain.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
+
+// Keys here are from before the reach, which keep all chats (spec `send-to-an-agent` §8.5,
+// DOR-5325): this file pins each door's own answer to a key.
+beforeEach(() => everyKeyReachesAll());
+afterEach(() => installProgramReach(null));
 
 const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;

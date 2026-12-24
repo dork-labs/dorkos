@@ -1,0 +1,219 @@
+/**
+ * A program's reach and level, as every door reads them (spec
+ * `send-to-an-agent` §7.3, §8.7 and §12.1, DOR-5325).
+ *
+ * A key's reach is `own` (its own conversations) or `all` (all chats), set by
+ * its owner beside its level in `program_callers`. For a key with `own` reach,
+ * and for every peer, a door that takes a chat id or carries a chat's content
+ * either checks the seat (the chat's `agent_send_seats` row holds the caller's
+ * key) or is the person's only. This module answers the two facts those doors
+ * need: whose seats bound this caller, and whether a chat is seated under it.
+ * The table of doors is `chat-doors.ts`.
+ *
+ * Closed by default: until boot installs the store, and for a key with no row,
+ * a key reads as `own` reach at the lowest level with its words marked, and no
+ * chat is seated under anyone.
+ *
+ * @module lib/program-reach/program-reach
+ */
+import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
+import { ProgramLevelSchema, PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
+import { agentSendSeats, and, eq, inArray, programCallers, type Db } from '@dorkos/db';
+import { readCallerPrincipal } from '../caller-principal.js';
+import type { RequestFacts } from '../../http/request-facts.js';
+
+/** What a key may read: its own conversations, or all chats. */
+export type ProgramReach = 'own' | 'all';
+
+/** The lowest level, `{ asks: 'always', reach: 'read' }`: every action past reading waits. */
+export const LOWEST_LEVEL: TurnPermissionLevel = PROGRAM_LEVELS['Read only'];
+
+/** What the owner set for one key, as the doors read it. */
+export interface ProgramSetting {
+  /** Its reach; `own` for a key with no row. */
+  readonly reach: ProgramReach;
+  /** Its level, or null for the lowest. */
+  readonly level: TurnPermissionLevel | null;
+  /** Whether its words count as the owner's own. */
+  readonly wordsTrusted: boolean;
+}
+
+/** Where the doors read programs and seats from; boot installs the database's. */
+export interface ProgramReachStore {
+  /** The key's row, or `undefined` for a key with none. */
+  setting(keyId: string): ProgramSetting | undefined;
+  /** Which of these chats hold a seat under this caller key. */
+  seated(callerKey: string, sessionIds: readonly string[]): Set<string>;
+  /** The command line's saved key's record id, when known (§7.4). */
+  savedKeyId(): string | undefined;
+}
+
+let store: ProgramReachStore | null = null;
+
+/**
+ * Install where programs and seats are read, or `null` to read nothing (tests).
+ *
+ * @param next - The store; {@link programReachStoreFor} builds the database's.
+ */
+export function installProgramReach(next: ProgramReachStore | null): void {
+  store = next;
+}
+
+/** A stored level, or null for the lowest: anything that does not parse is the lowest. */
+function levelOf(json: string | null): TurnPermissionLevel | null {
+  if (json === null) return null;
+  try {
+    const parsed = ProgramLevelSchema.safeParse(JSON.parse(json));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The store over the server's database.
+ *
+ * @param db - The server's database, which holds `program_callers` and `agent_send_seats`.
+ * @param savedKeyId - The command line's saved key's id as last read.
+ */
+export function programReachStoreFor(
+  db: Db,
+  savedKeyId: () => string | undefined
+): ProgramReachStore {
+  return {
+    setting(keyId) {
+      const row = db
+        .select({
+          reach: programCallers.reach,
+          levelJson: programCallers.levelJson,
+          wordsTrusted: programCallers.wordsTrusted,
+        })
+        .from(programCallers)
+        .where(eq(programCallers.keyId, keyId))
+        .get();
+      if (!row) return undefined;
+      return { reach: row.reach, level: levelOf(row.levelJson), wordsTrusted: row.wordsTrusted };
+    },
+    seated(callerKey, sessionIds) {
+      if (sessionIds.length === 0) return new Set();
+      const rows = db
+        .select({ sessionId: agentSendSeats.sessionId })
+        .from(agentSendSeats)
+        .where(
+          and(
+            eq(agentSendSeats.callerKey, callerKey),
+            inArray(agentSendSeats.sessionId, [...sessionIds])
+          )
+        )
+        .all();
+      return new Set(rows.map((row) => row.sessionId));
+    },
+    savedKeyId,
+  };
+}
+
+/** The caller key a program's seats are written under (§6.2). */
+export function programCallerKey(keyId: string): string {
+  return `program:${keyId}`;
+}
+
+/**
+ * A program's reach: its row's, else `own`. A store that fails reads `own`.
+ *
+ * @param keyId - The key's record id.
+ */
+export function programReachOf(keyId: string): ProgramReach {
+  try {
+    return store?.setting(keyId)?.reach ?? 'own';
+  } catch {
+    return 'own';
+  }
+}
+
+/**
+ * The bound and mark a program's turn carries (§7.3, §12.1): its own level as
+ * a bound (the lowest when unset), and the outside mark unless its owner
+ * trusted its words. The command line's saved key is always the lowest level
+ * and marked, whatever its row says (§7.4). A store that fails reads as the
+ * lowest, marked.
+ *
+ * @param keyId - The key's record id.
+ */
+export function programTurnOf(keyId: string): {
+  readonly bound: TurnPermissionLevel;
+  readonly marked: boolean;
+} {
+  try {
+    if (!store || store.savedKeyId() === keyId) return { bound: LOWEST_LEVEL, marked: true };
+    const setting = store.setting(keyId);
+    return { bound: setting?.level ?? LOWEST_LEVEL, marked: !(setting?.wordsTrusted ?? false) };
+  } catch {
+    return { bound: LOWEST_LEVEL, marked: true };
+  }
+}
+
+/** Whose seats bound a caller: the caller key a chat's seat must hold. */
+export interface SeatScope {
+  /** `program:<key id>` or `peer:<credential>`. */
+  readonly callerKey: string;
+}
+
+/**
+ * Whose seats bound this HTTP caller, or `undefined` when none do: a program
+ * key with `own` reach is bound to its own seats. A key with `all` reach, the
+ * person and an agent (who has its own read rules) are not bound here.
+ *
+ * @param facts - The request's facts.
+ */
+export function seatScopeOf(
+  facts: Pick<RequestFacts, 'headers' | 'user' | 'agentIdentity'>
+): SeatScope | undefined {
+  const principal = readCallerPrincipal(facts);
+  if (principal.kind !== 'program') return undefined;
+  return programReachOf(principal.keyId) === 'all'
+    ? undefined
+    : { callerKey: programCallerKey(principal.keyId) };
+}
+
+/**
+ * Whose seats bound a caller on the outside MCP server (`/mcp`): a program key
+ * with `own` reach, and every peer, which always has `own` (§8.7).
+ *
+ * @param caller - What the `/mcp` gate decided: the key's id, or the peer credential.
+ */
+export function mcpSeatScopeOf(caller: {
+  readonly keyId?: string;
+  readonly peer?: string;
+}): SeatScope | undefined {
+  if (caller.keyId !== undefined) {
+    return programReachOf(caller.keyId) === 'all'
+      ? undefined
+      : { callerKey: programCallerKey(caller.keyId) };
+  }
+  return caller.peer !== undefined ? { callerKey: `peer:${caller.peer}` } : undefined;
+}
+
+/**
+ * Which of these chats a seat-bound caller may reach. A store that fails, or
+ * none installed, seats nothing.
+ *
+ * @param scope - Whose seats bound the caller.
+ * @param sessionIds - The chats asked about.
+ */
+export function seatedChats(scope: SeatScope, sessionIds: readonly string[]): Set<string> {
+  try {
+    return store?.seated(scope.callerKey, sessionIds) ?? new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * Whether a seat-bound caller may reach this chat.
+ *
+ * @param scope - Whose seats bound the caller.
+ * @param sessionId - The chat.
+ */
+export function holdsSeat(scope: SeatScope, sessionId: string): boolean {
+  return seatedChats(scope, [sessionId]).has(sessionId);
+}

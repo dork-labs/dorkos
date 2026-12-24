@@ -72,7 +72,9 @@ const NOT_THE_PERSONS_TO_NAME = ['responseContext', 'senderName', 'channelName']
  * @param from - The sender the request names.
  */
 export function personSenderRefusal(facts: RequestFacts, from: string): { detail: string } | null {
-  const named = sessionLauncherOf(facts).kind === 'unidentified' && from.startsWith('relay.human.');
+  const kind = sessionLauncherOf(facts).kind;
+  // A program is not the person either (spec `send-to-an-agent` §6.2, DOR-5325).
+  const named = (kind === 'unidentified' || kind === 'program') && from.startsWith('relay.human.');
   return named ? { detail: PERSON_SENDER_REFUSAL } : null;
 }
 

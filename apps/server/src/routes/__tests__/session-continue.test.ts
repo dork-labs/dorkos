@@ -84,6 +84,13 @@ import {
   initSessionVisibility,
   resetSessionVisibility,
 } from '../../services/record/audit/session-visibility.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
+
+// Keys here are from before the reach, which keep all chats (spec `send-to-an-agent` §8.5,
+// DOR-5325): this file pins each door's own answer to a key.
+beforeEach(() => everyKeyReachesAll());
+afterEach(() => installProgramReach(null));
 
 const admission = new MainRequestAdmission();
 // Where a chat could continue is `sessions.get_continue_options` on the mount, and its limit
