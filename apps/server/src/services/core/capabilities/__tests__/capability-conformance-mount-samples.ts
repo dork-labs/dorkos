@@ -43,5 +43,12 @@ export function conformanceMountMoveSamples(
     'rooms.list_canvas': { roomId },
     'rooms.read_canvas_document': { roomId, documentId: 'a-conformance-document' },
     'rooms.read_canvas_diff': { roomId, documentId: 'a-conformance-document' },
+    // Putting a reviewed file back: HTTP only, so below the mount it refuses, structured.
+    'rooms.update_canvas_diff': {
+      roomId,
+      documentId: 'a-conformance-document',
+      content: 'conformance',
+      expectedHash: 'a-conformance-hash',
+    },
   };
 }
