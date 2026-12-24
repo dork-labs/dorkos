@@ -4,27 +4,35 @@
  * A required rekey checks and moves the computer's own rows here, and reports
  * one `chat_rekeyed` record inside the same transaction; the space side checks
  * and moves its own rows (spec `computer-side-starts-alone` §5.5, step C13).
+ *
+ * It names only computer tables (§6, E5). The space rows a rekey must check or
+ * move (a room seat's launch requirement, a room seat, a person draft's saved
+ * source) are read and moved through the hooks the rooms side hands in
+ * (`@dorkos/shared/turn-start-hooks`), inside this same transaction; nothing
+ * handed in throws, so a rekey never reads "free" for a row it could not see.
  */
 import {
   chatLinks,
   eq,
   inArray,
   sessionBirthAllocations,
-  sessionDraftSources,
   sessionMetadata,
   sessionNativeBindings,
   sessionContext,
   sessionEvents,
   sessionLimits,
-  roomSessions,
-  roomSessionRetirements,
   type Db,
   type DbTransaction,
 } from '@dorkos/db';
 import { RequiredSessionIdentityError } from '../../../lib/replay/required-session-identity-error.js';
 import { SessionLimitStore } from '../fleet/session-limit-store.js';
 import { chatRekeySettled, reportRequiredChatRekey } from '../origin/rekey-moves.js';
-import { RequiredRoomLaunchStore } from '../../rooms/reseat/required-launch-store.js';
+import {
+  chatBirthSources,
+  rekeyRequiredLaunchIn,
+  requiredLaunchIn,
+  roomHoldsSessionIn,
+} from '@dorkos/shared/turn-start-hooks';
 import { mergedSessionRow } from '../../core/runtime-seam/session-metadata-columns.js';
 type Metadata = typeof sessionMetadata.$inferSelect;
 
@@ -49,12 +57,9 @@ export function assertNoOutstandingRekeyBirth(
     .get();
   if (allocation)
     throw new RequiredSessionIdentityError('Canonical rekey has an unconsumed birth allocation.');
-  const draft = db
-    .select({ sessionId: sessionDraftSources.sessionId })
-    .from(sessionDraftSources)
-    .where(inArray(sessionDraftSources.sessionId, [from, to]))
-    .get();
-  if (draft)
+  // A person draft's saved source is the space's row: read through the space's own reads.
+  const drafts = chatBirthSources<Db | DbTransaction>();
+  if (drafts.draftSource(db, from) || drafts.draftSource(db, to))
     throw new RequiredSessionIdentityError('A saved-folder draft must bind before rekeying.');
 }
 
@@ -104,9 +109,8 @@ function writeSessionRekey(
 ): void {
   db.transaction((tx) => {
     assertNoOutstandingRekeyBirth(tx, from, to);
-    const store = new RequiredRoomLaunchStore(tx);
-    const requiredSource = store.forSession(from);
-    const requiredDestination = store.forSession(to);
+    const requiredSource = requiredLaunchIn(tx, from);
+    const requiredDestination = requiredLaunchIn(tx, to);
     if (
       (requiredDestination && requiredSource?.id !== requiredDestination.id) ||
       (requiredSource && destination?.runtime && destination.runtime !== requiredSource.runtime)
@@ -145,12 +149,7 @@ function writeSessionRekey(
           !notification.ownsProducer() ||
           destination ||
           nativeTarget ||
-          tx.select().from(roomSessions).where(eq(roomSessions.sessionId, to)).get() ||
-          tx
-            .select()
-            .from(roomSessionRetirements)
-            .where(eq(roomSessionRetirements.retiredSessionId, to))
-            .get() ||
+          roomHoldsSessionIn(tx, to) ||
           tx.select().from(chatLinks).where(eq(chatLinks.toSessionId, to)).get() ||
           tx.select().from(sessionEvents).where(eq(sessionEvents.sessionId, to)).get()
         ) {
@@ -192,7 +191,7 @@ function writeSessionRekey(
           modelLaunchState: null,
         })
         .run();
-      store.rekey(from, to);
+      rekeyRequiredLaunchIn(tx, from, to);
     }
   });
 }
@@ -212,9 +211,8 @@ export function rekeyRequiredSessionIdentity(
   try {
     const rekeyed = db.transaction(
       (tx) => {
-        const requirements = new RequiredRoomLaunchStore(tx);
-        const required = requirements.forSession(from);
-        const requiredTarget = requirements.forSession(to);
+        const required = requiredLaunchIn(tx, from);
+        const requiredTarget = requiredLaunchIn(tx, to);
         if (!required && !requiredTarget) {
           const endpoints = tx
             .select({ source: sessionBirthAllocations.internalSource })

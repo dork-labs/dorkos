@@ -322,17 +322,7 @@
       "tables": 0
     },
     "src/services/runtimes/connector-mcp/agent-runtime-server.ts": {
-      "space": 3,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/connector-mcp/listener.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/connector-mcp/router.ts": {
-      "space": 1,
+      "space": 2,
       "frontDoor": 0,
       "tables": 0
     },
@@ -510,11 +500,6 @@
       "space": 2,
       "frontDoor": 0,
       "tables": 0
-    },
-    "src/services/session/recovery/rekey-metadata.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 3
     },
     "src/services/session/resolution/resolve-session-defaults.ts": {
       "space": 1,

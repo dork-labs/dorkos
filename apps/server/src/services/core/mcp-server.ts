@@ -1,4 +1,4 @@
-import { MCP_SERVER_OPTIONS } from './capabilities/mcp-input/limits.js';
+import { MCP_SERVER_OPTIONS } from '@dorkos/shared/mcp-limits';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { AgentToolDeps } from './agent-tool-kit/agent-tool-kit.js';
 import { registerDorkOsResources } from './mcp-resources/index.js';

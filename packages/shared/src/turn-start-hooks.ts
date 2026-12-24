@@ -140,6 +140,10 @@ export interface RequiredLaunchSource<D> {
   open(db: D): RequiredLaunchAuthority;
   /** The restriction on a chat, read inside the caller's transaction. */
   forSessionIn(tx: D, sessionId: string): RequiredRoomLaunch | null;
+  /** Move a chat's restriction to its new id inside the caller's transaction (a rekey). */
+  rekeyIn(tx: D, from: string, to: string): void;
+  /** Whether a room seat holds the chat, or a retired seat named it, read inside the caller's transaction. */
+  roomHoldsSessionIn(tx: D, sessionId: string): boolean;
 }
 
 const UNAVAILABLE = 'Recovery launch storage is unavailable.';
@@ -186,6 +190,31 @@ export function requireOpen(
 export function requiredLaunchIn<D>(tx: D, sessionId: string): RequiredRoomLaunch | null {
   if (!launchSource) throw new Error(UNAVAILABLE);
   return (launchSource as RequiredLaunchSource<D>).forSessionIn(tx, sessionId);
+}
+
+/**
+ * Move a chat's restriction to its new id, inside the caller's transaction: a rekey's space
+ * half, so the computer's rekey names no room table. Throws when nothing was handed in.
+ *
+ * @param tx - The caller's transaction.
+ * @param from - The id the chat was known by.
+ * @param to - Its new id.
+ */
+export function rekeyRequiredLaunchIn<D>(tx: D, from: string, to: string): void {
+  if (!launchSource) throw new Error(UNAVAILABLE);
+  (launchSource as RequiredLaunchSource<D>).rekeyIn(tx, from, to);
+}
+
+/**
+ * Whether a room seat holds the chat, or a retired seat named it, inside the caller's
+ * transaction. Throws when nothing was handed in, so an unwired read never says "free".
+ *
+ * @param tx - The caller's transaction.
+ * @param sessionId - The chat to read.
+ */
+export function roomHoldsSessionIn<D>(tx: D, sessionId: string): boolean {
+  if (!launchSource) throw new Error(UNAVAILABLE);
+  return (launchSource as RequiredLaunchSource<D>).roomHoldsSessionIn(tx, sessionId);
 }
 
 // The space rows a chat's birth re-reads as race guards inside the launch's own transaction
