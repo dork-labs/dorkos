@@ -41,8 +41,8 @@ const EXCEPTIONS: Record<string, string> = {
   'session-command-intent-handler.ts#sessionCommandIntentHandler':
     'hands the port to `commandIntent`, which reads the launch',
   'session-command-intent-handover.ts#beganWithin': 'watches a run already started; starts nothing',
-  'session-extension-start-read.ts#sessionOpeningOrMissing': 'reads a run; starts nothing',
   'session-interrupt.ts#interruptSessionChat': 'a stop; starts nothing',
+  'session-read-control.ts#openingOrMissing': 'reads a run; starts nothing',
   'test-wakes.ts#createTestWakeRoutes': 'a test server’s wake routes; never mounted in production',
 };
 
