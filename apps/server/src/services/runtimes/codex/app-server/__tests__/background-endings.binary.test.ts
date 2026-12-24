@@ -151,6 +151,10 @@ function makeTransport(pool: CodexAppServerPool, ceilingMs?: number): AppServerC
   });
   return createCodexTransport('app-server', {
     pool,
+    // These rows need a real Full turn on Linux, which requires every folder
+    // above a hidden path to be held, as no temporary home's is. They are about
+    // how commands end, not what Full hides, so skip the start checks.
+    mountTargets: false,
     ...(ceilingMs ? { backgroundWork: { ceilingMs } } : {}),
     connectorTools: () => tools,
     environment: { person: env, credits: env },
@@ -335,11 +339,12 @@ suite('Codex background commands end with every DorkOS ending (DOR-3844)', () =>
       ].join('\n') + '\n'
     );
     const policy = request('fixture').tools.filePolicy!;
-    completeHostFixture(
-      policy,
-      [policy.roots.home, policy.roots.data, codexHome, path.join(root, 'claude-account')],
-      { withoutClaudeBackups: true }
-    );
+    completeHostFixture(policy, [
+      policy.roots.home,
+      policy.roots.data,
+      codexHome,
+      path.join(root, 'claude-account'),
+    ]);
   });
 
   afterAll(async () => {

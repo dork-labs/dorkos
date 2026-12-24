@@ -21,6 +21,7 @@ import {
   isCodexRpcError,
 } from '../app-server/protocol/errors.js';
 import { CodexWritableMissingTargetsError } from '../policy/writable-missing-targets.js';
+import { CodexFullHiddenPathsError } from '../policy/full-start-hidden-paths.js';
 import { ProtectedPathNotDirectoryError } from '../policy/collapse-protected-paths.js';
 import { CodexGitMetadataPolicyError } from '../policy/git-metadata.js';
 
@@ -113,6 +114,15 @@ export function* failedSetup(sessionId: string, err: unknown): Generator<StreamE
             ? 'codex_full_missing_protected_targets'
             : 'codex_writable_missing_protected_targets',
         details: err.missingPaths.join('\n'),
+      },
+    };
+  } else if (err instanceof CodexFullHiddenPathsError) {
+    yield {
+      type: 'error',
+      data: {
+        message: err.message,
+        code: 'codex_full_hidden_paths_unheld',
+        details: err.folders.join('\n'),
       },
     };
   } else if (err instanceof ProtectedPathNotDirectoryError) {

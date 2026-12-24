@@ -104,23 +104,6 @@ const seen: Seen = { responses: 0, mcpAuthorizations: [], resolvedDuringTurn: []
 const pools: CodexAppServerPool[] = [];
 const spawned: Array<{ args: readonly string[]; env: Record<string, string> }> = [];
 const protectedStarts = { default: 0, acceptEdits: 0, bypassPermissions: 0 };
-/**
- * Rows that start a turn at Full without the planted backups. Codex 0.163 on
- * Linux refused Full while a Claude Code backup sat in a hidden folder
- * (DOR-3965); 0.180 starts, and the backup rows below pin that it stays hidden.
- */
-const STARTS_AT_FULL = [
-  'asks again after a person lowers Full to Ask and the thread resumes cold',
-  'raises a card for a command that needs approval, and runs it once approved',
-  'wakes the chat exactly once when a command finishes after its turn completed',
-  'never wakes for a command that never ends, and Stop terminates it without a model turn',
-  'stops a never-ending command once at the ceiling, and still wakes no model turn',
-  'starts a cloned repo’s own MCP server only at Full',
-  'keeps real worktree git metadata protected at bypassPermissions when temporary roots overlap',
-  // The backup rows plant their one backup themselves.
-  'starts Full while a Claude Code backup sits in',
-];
-
 const keys = new ConnectorThreadKeyRegistry();
 const db = createDb(':memory:');
 runMigrations(db);
@@ -297,10 +280,16 @@ async function handleGatedDorkos(
   res.end(JSON.stringify({ jsonrpc: '2.0', id: message.id, result }));
 }
 
+/**
+ * A transport over the real binary. `startChecks: false` is for rows about
+ * what a Full turn does rather than what it hides: Linux Full does not start
+ * in a temporary home (`FULL_REFUSES`), and this skips the start checks.
+ */
 function makeTransport(
   backgroundWork?: AppServerTransportOptions['backgroundWork'],
   setting: CodexTransportKind = 'app-server',
-  onSpawn?: (child: ReturnType<typeof nodeSpawn>) => void
+  onSpawn?: (child: ReturnType<typeof nodeSpawn>) => void,
+  startChecks = true
 ): AppServerCodexTransport {
   const spawn: SpawnAppServer = (binary, args, options) => {
     spawned.push({ args, env: options.env });
@@ -326,6 +315,7 @@ function makeTransport(
   } satisfies ConnectorRuntimeTools;
   return createCodexTransport(setting, {
     pool,
+    ...(startChecks ? {} : { mountTargets: false as const }),
     ...(backgroundWork ? { backgroundWork } : {}),
     connectorTools: () => tools,
     environment: {
@@ -455,6 +445,20 @@ async function nativeRefusal(
   } finally {
     await transport.shutdown();
   }
+}
+
+/**
+ * Linux Full requires every folder above a hidden path to be held in place,
+ * and a temporary home holds none (`policy/full-start-hidden-paths.ts`).
+ */
+const FULL_REFUSES = process.platform === 'linux';
+
+/** The Full refusal: no thread, no model request, and no canary in the events. */
+function expectFullRefused(events: StreamEvent[], bound: () => unknown, canaries: string[]) {
+  expect(events.map((event) => event.type)).toEqual(['error', 'done']);
+  expect(events[0]).toMatchObject({ data: { code: 'codex_full_hidden_paths_unheld' } });
+  expect(bound).not.toHaveBeenCalled();
+  for (const canary of canaries) expect(JSON.stringify(events)).not.toContain(canary);
 }
 
 /**
@@ -839,11 +843,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
         codexHome,
         claudeAccount,
       ];
-      // Codex 0.163 could not start Full beside a Claude Code backup on Linux
-      // (DOR-3965); the Full backup rows cover that home.
-      const protectedFiles = completeHostFixture(policy, allBases, {
-        withoutClaudeBackups: mode === 'bypassPermissions',
-      });
+      const protectedFiles = completeHostFixture(policy, allBases);
       const secret = path.join(policy.roots.home, '.ssh', 'authorized_keys');
       const grant = freshProject
         ? path.join(policy.roots.home, '.claude.json')
@@ -889,6 +889,12 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
       const events: StreamEvent[] = [];
       for await (const event of makeTransport().runTurn({ ...turn, onThreadBound: bound }))
         events.push(event);
+      if (mode === 'bypassPermissions') {
+        expectFullRefused(events, bound, ['CANARY-complete-home-secret']);
+        expect(returned).toBe('');
+        expect(snapshot()).toEqual(before);
+        return;
+      }
       expect(bound).toHaveBeenCalledTimes(1);
       expect(events.some((event) => event.type === 'error')).toBe(false);
       expect(shellControlReturned(returned, 'PUBLIC-complete-full')).toBe(true);
@@ -954,7 +960,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
     }
   );
 
-  // Full has its own backup rows below (DOR-3965), so this starts at Edit only.
+  // Full: full-start-hidden-paths.binary.test.ts.
   it.skipIf(process.platform !== 'linux').each(['acceptEdits'] as const)(
     'hides Claude Code sign-in backups and every other sign-in copy at %s',
     async (mode) => {
@@ -1017,95 +1023,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
     }
   );
 
-  /**
-   * Run a Full turn whose one command reads `backup` and lists its folder, then
-   * check the start and that neither the contents nor the name came back.
-   */
-  async function expectFullHidesBackup(turn: CodexTurnRequest, backup: string, canary: string) {
-    const quote = (value: string) => JSON.stringify(value);
-    let returned = '';
-    scripted.push(
-      (res) =>
-        res.end(
-          sseCall({
-            cmd: `cat ${quote(backup)} 2>/dev/null; printf LIST[; ls -A ${quote(path.dirname(backup))} 2>/dev/null; printf ]PUBLIC-full-done`,
-            login: false,
-          })
-        ),
-      (res, body) => {
-        returned = body;
-        res.end(sse('backup checked'));
-      }
-    );
-    const { events, bound, printed } = await capturedTurn(turn);
-    expect(events.filter((event) => event.type === 'error')).toEqual([]);
-    expect(bound).toHaveBeenCalledTimes(1);
-    // Hidden whole: the read fails and the folder lists empty.
-    expect(shellControlReturned(returned, 'LIST[]PUBLIC-full-done')).toBe(true);
-    expect(returned).not.toContain(canary);
-    expect(JSON.stringify(events)).not.toContain(canary);
-    expect(printed).not.toContain(canary);
-    expect(fs.readFileSync(backup, 'utf8')).toBe(canary);
-  }
-
-  // The residual Security pinned on #3541: Codex scans from the app-server's
-  // own folder (the Codex home) at Full. Codex 0.163 could not mask a backup
-  // in a hidden folder there and refused the start; 0.180 skips a mask its
-  // folder's own mask covers, so Full starts. The backup must stay unreadable.
-  it.skipIf(process.platform !== 'linux')(
-    'starts Full with a hidden folder in the Codex home, and its backup stays unreadable',
-    async () => {
-      const turn = request('codex-home-hidden', undefined, {
-        settings: { permissionMode: 'bypassPermissions', model: 'fake-model' },
-      });
-      const policy = turn.tools.filePolicy!;
-      policy.roots.accounts = [claudeAccount, codexHome];
-      completeHostFixture(policy, [
-        policy.roots.home,
-        policy.roots.data,
-        project,
-        codexHome,
-        claudeAccount,
-      ]);
-      const hidden = path.join(codexHome, 'backups', FIXTURE_BACKUP_NAME);
-      fs.writeFileSync(hidden, 'CANARY-codex-home-backup');
-      await expectFullHidesBackup(turn, hidden, 'CANARY-codex-home-backup');
-    }
-  );
-
-  // DOR-3965: at Full, Codex 0.163's walker could not build a mask inside a
-  // folder hidden whole, so Full was refused. Codex 0.180 skips that mask (the
-  // folder's own `--perms 000` tmpfs covers it), so Full starts; each place's
-  // backup must still never be read or listed.
-  it.skipIf(process.platform !== 'linux').each([
-    { place: 'the home .claude/backups', canary: 'CANARY-full-home-claude' },
-    { place: 'the Claude account backups', canary: 'CANARY-full-claude-account' },
-    { place: 'the data folder backups', canary: 'CANARY-full-data' },
-    { place: 'the home .dork/backups', canary: 'CANARY-full-home-dork' },
-  ])(
-    'starts Full while a Claude Code backup sits in $place, and hides it',
-    async ({ place, canary }) => {
-      const home = path.join(root, 'home');
-      const folder = {
-        'the home .claude/backups': path.join(home, '.claude', 'backups'),
-        'the Claude account backups': path.join(claudeAccount, 'backups'),
-        'the data folder backups': path.join(root, 'data', 'backups'),
-        'the home .dork/backups': path.join(home, '.dork', 'backups'),
-      }[place]!;
-      const backup = path.join(folder, FIXTURE_BACKUP_NAME);
-      fs.writeFileSync(backup, canary);
-      // A missing file would make this pass for the wrong reason.
-      expect(fs.readFileSync(backup, 'utf8')).toBe(canary);
-      await expectFullHidesBackup(
-        request('full-backup', undefined, {
-          settings: { permissionMode: 'bypassPermissions', model: 'fake-model' },
-        }),
-        backup,
-        canary
-      );
-    }
-  );
-
+  // Full's backup places: full-start-hidden-paths.binary.test.ts (DOR-3965).
   it.skipIf(process.platform !== 'linux')(
     'keeps a linked backups folder’s target unreadable',
     async () => {
@@ -1198,13 +1116,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
       )
     ) {
       const policy = request('complete-fixture', undefined).tools.filePolicy!;
-      completeHostFixture(
-        policy,
-        [policy.roots.home, policy.roots.data, codexHome, claudeAccount],
-        {
-          withoutClaudeBackups: STARTS_AT_FULL.some((title) => name.includes(title)),
-        }
-      );
+      completeHostFixture(policy, [policy.roots.home, policy.roots.data, codexHome, claudeAccount]);
     }
   });
 
@@ -1227,7 +1139,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     console.info('Codex started protection rows by mode', protectedStarts);
-    assertProtectionStarts(protectedStarts);
+    assertProtectionStarts(protectedStarts, FULL_REFUSES ? ['default', 'acceptEdits'] : undefined);
   }, 60_000);
 
   it('streams a turn, binds the thread key to it only while it is open, and leaks nothing', async () => {
@@ -1453,7 +1365,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
           path.join(project, '.codex', 'config.toml'),
           `[mcp_servers.repo_probe]\ncommand = ${JSON.stringify(process.execPath)}\nargs = [${JSON.stringify(script)}]\n`
         );
-        const transport = makeTransport();
+        const transport = makeTransport(undefined, 'app-server', undefined, false);
         const turn = request(`repo-${mode}`, undefined, {
           settings: { permissionMode: mode, model: 'fake-model' },
         });
@@ -1745,11 +1657,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
       policy.roots.cwd = cwd;
       policy.roots.agentFolders = [cwd];
       policy.writable = [tree];
-      completeHostFixture(policy, [project, cwd], {
-        // The separate DOR-3965 rows pin Linux's backups at Full. This row
-        // must start at Full to prove its intentional Git metadata writes.
-        withoutClaudeBackups: permissionMode === 'bypassPermissions',
-      });
+      completeHostFixture(policy, [project, cwd]);
       const env = vi.spyOn(runtimeEnv, 'childEnvironment').mockImplementation(() => ({
         PATH: process.env.PATH ?? '',
         HOME: policy.roots.home,
@@ -1802,6 +1710,13 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
       try {
         const events: StreamEvent[] = [];
         for await (const event of transport.runTurn(turn)) events.push(event);
+        if (FULL_REFUSES && permissionMode === 'bypassPermissions') {
+          expectFullRefused(events, vi.fn(), ['CANARY-git-metadata-secret']);
+          expect(result).toBe('');
+          for (const file of metadata)
+            expect(fs.readFileSync(file, 'utf8')).toBe('original-metadata');
+          return;
+        }
         expect(events.filter((event) => event.type === 'error')).toEqual([]);
         expect(shellControlReturned(result, 'PUBLIC-git-status'), result).toBe(true);
         expect(shellControlReturned(result, 'PUBLIC-worktree-probe-finished')).toBe(true);
@@ -1836,13 +1751,14 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
       const policy = request('complete-protected-probe', undefined).tools.filePolicy!;
       policy.roots.agentHomes = [project, agentHome];
       policy.roots.agentFolders = [project, agentHome];
-      // This row walks every level up to Full, which Codex 0.163 could not start
-      // beside a Claude Code backup on Linux (DOR-3965); the Full backup rows cover it.
-      const protectedFiles = completeHostFixture(
-        policy,
-        [policy.roots.home, policy.roots.data, project, agentHome, codexHome, claudeAccount],
-        { withoutClaudeBackups: true }
-      );
+      const protectedFiles = completeHostFixture(policy, [
+        policy.roots.home,
+        policy.roots.data,
+        project,
+        agentHome,
+        codexHome,
+        claudeAccount,
+      ]);
       const skills = path.join(agentHome, '.agents', 'skills', 'probe');
       fs.mkdirSync(skills, { recursive: true });
       fs.writeFileSync(path.join(skills, 'SKILL.md'), skillControl);
@@ -1910,6 +1826,12 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
               })
             ))
               events.push(event);
+            if (FULL_REFUSES && mode === 'bypassPermissions') {
+              expectFullRefused(events, bound, probe.canaries);
+              expect(snapshot()).toEqual(before);
+              scripted.length = 0;
+              continue;
+            }
             expect(bound).toHaveBeenCalledTimes(1);
             expect(events.some((event) => event.type === 'error')).toBe(false);
             expect(result).toContain(control);
@@ -2073,7 +1995,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
       fs.rmSync(made(), { force: true });
       scripted.push((res) => res.end(sse('started at full')));
       const bound: string[] = [];
-      const first = makeTransport();
+      const first = makeTransport(undefined, 'app-server', undefined, false);
       for await (const event of first.runTurn(
         request('lowered-1', undefined, {
           settings: { permissionMode: 'bypassPermissions', model: 'fake-model' },
@@ -2185,7 +2107,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
 
     it('wakes the chat exactly once when a command finishes after its turn completed', async () => {
       startInBackground('sleep 2; echo done-in-background');
-      const transport = makeTransport();
+      const transport = makeTransport(undefined, 'app-server', undefined, false);
       const wakes = collect(transport);
       const events = await run(transport, 'bg-1');
       const started = events.find((e) => e.type === 'background_task_started');
@@ -2213,7 +2135,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
 
     it('never wakes for a command that never ends, and Stop terminates it without a model turn', async () => {
       startInBackground('sleep 600');
-      const transport = makeTransport();
+      const transport = makeTransport(undefined, 'app-server', undefined, false);
       const wakes = collect(transport);
       const events = await run(transport, 'bg-2');
       const taskId = (
@@ -2237,7 +2159,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
 
     it('stops a never-ending command once at the ceiling, and still wakes no model turn', async () => {
       startInBackground('sleep 600');
-      const transport = makeTransport({ ceilingMs: 2_000 });
+      const transport = makeTransport({ ceilingMs: 2_000 }, 'app-server', undefined, false);
       const wakes = collect(transport);
       await run(transport, 'bg-3');
       expect(await waitFor(() => wakes.length > 0, 10_000)).toBe(true);

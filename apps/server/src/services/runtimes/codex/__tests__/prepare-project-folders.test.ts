@@ -90,7 +90,7 @@ it.each(['acceptEdits', 'bypassPermissions'])(
     expect(fs.readdirSync(policy.roots.cwd)).toEqual([]);
     const h = makeAppServerHarness();
     try {
-      await prepareCodexFilePolicy(
+      const prepared = prepareCodexFilePolicy(
         h.request({
           sessionId: 'fresh-project',
           cwd: policy.roots.cwd,
@@ -104,6 +104,14 @@ it.each(['acceptEdits', 'bypassPermissions'])(
           },
         })
       );
+      // Full also requires every folder above a hidden path to be held in
+      // place, and these temporary ones are not.
+      if (permissionMode === 'bypassPermissions')
+        await expect(prepared).rejects.toMatchObject({
+          name: 'CodexFullHiddenPathsError',
+          folders: expect.arrayContaining([policy.roots.home]),
+        });
+      else await prepared;
       expect(fs.readdirSync(policy.roots.cwd).sort()).toEqual(['.claude', '.dork']);
       for (const name of ['.claude', '.dork'])
         expect(fs.readdirSync(path.join(policy.roots.cwd, name))).toEqual([]);
