@@ -46,6 +46,7 @@ import {
   ProjectConfigSeenRecordSchema,
   RelayEventRecordSchema,
 } from './computer-records/reports.js';
+import { RelayActionRecordSchema } from './computer-records/relay-action.js';
 
 export { ComputerRecordActorSchema, type ComputerRecordActor } from './computer-records/base.js';
 export { COMPUTER_NOTICE_KINDS } from './computer-records/notices.js';
@@ -60,6 +61,12 @@ export type {
   ReadMarkSource,
 } from './mark-source.js';
 export { COMPUTER_RELAY_ACTIONS } from './computer-records/reports.js';
+export {
+  RELAY_ACTION_LINES,
+  RELAY_ACTION_NAMES,
+  RELAY_ACTION_REASONS,
+  type RelayActionLine,
+} from './computer-records/relay-action.js';
 
 /**
  * One piece of background work started for a run, registered as it starts.
@@ -96,6 +103,7 @@ export const ComputerRecordSchema = z.discriminatedUnion('kind', [
   BeatNotedRecordSchema,
   ChatRekeyedRecordSchema,
   RelayEventRecordSchema,
+  RelayActionRecordSchema,
   ProjectConfigSeenRecordSchema,
 ]);
 

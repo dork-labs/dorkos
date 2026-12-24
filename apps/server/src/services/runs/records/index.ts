@@ -52,7 +52,7 @@ import {
   writeNotice,
   writeSeatFailed,
 } from './chat.js';
-import { writeProjectConfigSeen, writeRelayEvent } from './reports.js';
+import { writeProjectConfigSeen, writeRelayAction, writeRelayEvent } from './reports.js';
 import { isOwnedBy, isOwnedByHost } from '../wire-receipts/remote-owner.js';
 import { agentlessRefusal } from './agentless.js';
 import { isLocalRecordFrom, isMintedRecordFrom, type RecordFrom } from './from.js';
@@ -128,6 +128,7 @@ const WRITERS: { [K in CheckedKind]: Writer<K> } = {
   beat_noted: writeBeatNoted,
   chat_rekeyed: writeChatRekeyed,
   relay_event: writeRelayEvent,
+  relay_action: writeRelayAction,
   project_config_seen: writeProjectConfigSeen,
 };
 

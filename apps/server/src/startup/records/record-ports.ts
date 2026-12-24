@@ -60,6 +60,8 @@ import {
   recordRuntimeToolCall,
 } from '../../services/record/audit/record-tool-use.js';
 import { recordFailedSeatTurn } from '../../services/rooms/reseat/failed-seat-record.js';
+import { setRelayAuditWriter } from '../../services/core/session-relay/relay-audit.js';
+import { relayAuditWriterOnTrail } from './relay-audit-writer.js';
 import { relayOwnerActor } from '../../services/core/session-relay/live-deps.js';
 import { setLiveRunRead } from '../../services/core/record-producer/record-producer.js';
 import { getRunRecord } from '../../services/runs/index.js';
@@ -151,26 +153,30 @@ const PHASE_SUMMARY: Record<ToolCallPhase, (name: string) => string> = {
 };
 
 /**
- * Another computer's relay event, as an audit row (W14, Security M2): acted
- * by this home's system account, never the owner or a person; its source
- * names the computer; only the owner reads it, named by the relay's own
- * owner read, as the home's own relay rows are.
+ * Another computer's relay row, as an audit row (W14 M2, C6): its source names
+ * the computer. A relay event is acted by this home's system account; a
+ * relayed action a person took is the home's own owner's, named from this
+ * home's trail, never from the record. Who reads it comes from the home's
+ * table keyed by the action: the owner alone, or the admins.
  *
  * @param row - The row in the home's own words.
  * @param hostId - The computer that reported it.
+ * @param who - Its actor and readers, from the home's own table.
  * @returns Whether a row was written.
  * @internal Exported for testing.
  */
-export const writeComputerRelay: NonNullable<RecordPorts['computerRelay']> = (row, hostId) => {
+export const writeComputerRelay: NonNullable<RecordPorts['computerRelay']> = (row, hostId, who) => {
   const accounts = auditTrail()?.accounts;
   if (!accounts) return false;
+  const owner = relayOwnerActor();
   return (
     recordAudit({
       ...row,
-      actor: accounts.system(),
+      actor: who.actor === 'owner' ? owner : accounts.system(),
       source: { surface: 'relay', via: 'computer', hostId },
-      visibility: 'participants',
-      participants: [relayOwnerActor().accountId],
+      ...(who.readers === 'admins'
+        ? { visibility: 'admins' as const }
+        : { visibility: 'participants' as const, participants: [owner.accountId] }),
     }) !== undefined
   );
 };
@@ -187,6 +193,8 @@ export const writeComputerRelay: NonNullable<RecordPorts['computerRelay']> = (ro
  * @param meshCore - Mesh, read when a record names an agent; absent until it is built.
  */
 export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): void {
+  // The relay's own rows on this Mac's audit trail, as the owner's (C6).
+  setRelayAuditWriter(relayAuditWriterOnTrail);
   // A computer-side record names its chat’s live run and that run’s own actor (W14).
   setLiveRunRead(liveRunReadOf(() => getRunRecord()?.store));
   // Why each turn was marked, into the audit log (spec `fewer-asks` §5.1).

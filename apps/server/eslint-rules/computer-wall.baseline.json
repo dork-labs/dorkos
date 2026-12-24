@@ -31,21 +31,6 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/core/session-relay/index.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/core/session-relay/live-deps.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/core/session-relay/relay-audit.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/core/session-relay/relay-link.ts": {
       "space": 0,
       "frontDoor": 2,

@@ -156,6 +156,19 @@ const samples: { [K in ComputerRecordKind]: [Extract<ComputerRecord, { kind: K }
     },
     ['deviceRef'],
   ],
+  relay_action: [
+    {
+      kind: 'relay_action',
+      actor: { kind: 'runtime', runtime: 'dorkos' },
+      at: AT,
+      action: 'relay.session.send',
+      operation: 'execute',
+      outcome: 'ok',
+      line: 'message_sent',
+      sessionRef: 'chat-7',
+    },
+    ['line'],
+  ],
   project_config_seen: [
     {
       kind: 'project_config_seen',

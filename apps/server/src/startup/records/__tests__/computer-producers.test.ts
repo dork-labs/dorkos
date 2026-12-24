@@ -254,7 +254,8 @@ describe('the relay’s own events, from another computer', () => {
         action: 'computer_relay.passkey.added',
         target: { type: 'computer_passkey', id: 'cred-1' },
       }),
-      HOST
+      HOST,
+      { actor: 'system', readers: 'owner' }
     );
     expect(recordAudit).toHaveBeenCalledTimes(1);
     expect(recordAudit.mock.calls[0]![0]).toMatchObject({ action: 'relay.session.send' });

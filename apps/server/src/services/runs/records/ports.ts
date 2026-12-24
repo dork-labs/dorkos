@@ -38,8 +38,19 @@ export type ToolCallPhase = NonNullable<
 /** One relay row another computer reports, every word from the home's own table. */
 export type ComputerRelayRow = Pick<
   RecordAuditInput,
-  'action' | 'operation' | 'outcome' | 'summary' | 'target' | 'error'
+  'action' | 'operation' | 'outcome' | 'summary' | 'target' | 'error' | 'change'
 >;
+
+/**
+ * Who a computer's relay row names and who may read it, from the home's own
+ * table keyed by the row's action (Security's C6 ruling), never from the record.
+ */
+export interface RelayRowWho {
+  /** The home's owner (a relayed action a person took), or its system account (the computer's own event). */
+  actor: 'owner' | 'system';
+  /** The owner alone, or the home's admins. */
+  readers: 'owner' | 'admins';
+}
 
 /**
  * What a writer knows beyond the record: the run it was checked against, if it names one.
@@ -76,12 +87,12 @@ export interface RecordPorts {
    */
   audit?: (input: Omit<RecordAuditInput, 'actor' | 'source'>) => boolean;
   /**
-   * Another computer's relay event as an audit row (W14): acted by the home's
-   * system account, its source naming the computer, readable by the owner only.
+   * Another computer's relay row as an audit row (W14, C6): its actor and its
+   * readers as `who` says, its source naming the computer.
    *
    * @returns Whether a row was written.
    */
-  computerRelay?: (row: ComputerRelayRow, hostId: string) => boolean;
+  computerRelay?: (row: ComputerRelayRow, hostId: string, who: RelayRowWho) => boolean;
   /**
    * `recordRuntimeToolCall`, its actor the agent at `agentPath`, or an agent
    * DorkOS cannot name when there is none.
