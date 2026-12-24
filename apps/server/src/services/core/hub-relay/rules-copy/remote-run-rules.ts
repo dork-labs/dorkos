@@ -19,6 +19,9 @@
  *   any read, hold the run to the strictest level (`READ_ONLY_LEVEL`: read
  *   only, always asking), never the runtime's default: missing never means
  *   looser.
+ * - **A pause** rides the copy as `paused: true` while the space holds the
+ *   agent paused (W19): a pause pushes it to every live run as a stricter
+ *   change, and a resume pushes a copy without it, not as a stricter one.
  * - **The end.** A run the home no longer counts as live is forgotten, and its
  *   copy dropped, before the next renewals are signed ({@link RemoteRunRules.prune}).
  *
@@ -76,6 +79,8 @@ export interface RemoteRunRulesDeps {
   channel(computerId: string): RulesChannel | null;
   /** The agent's level for a run, as the home reads it now. A throw counts as the strictest level. */
   levelOf: RemoteLevelOf;
+  /** Whether the space holds the agent paused now (W19); none, never. */
+  paused?(agentId: string): boolean;
 }
 
 /** One kept run: its inputs and the agent levels that hold it. */
@@ -131,13 +136,14 @@ export class RemoteRunRules {
     if (!kept) return null;
     const ceiling = ceilingOf(kept);
     const { permissionCeiling: _own, ...inputs } = kept.inputs;
-    return toCopyRules(
+    const rules = toCopyRules(
       this.deps.build({
         ...inputs,
         runId: run.runId,
         ...(ceiling === undefined ? {} : { permissionCeiling: ceiling }),
       })
     );
+    return this.deps.paused?.(kept.inputs.agentId) ? { ...rules, paused: true } : rules;
   }
 
   /**
@@ -145,9 +151,13 @@ export class RemoteRunRules {
    * push a new copy to each whose rules came out different (G9).
    *
    * @param agentId - The agent.
+   * @param options - `stricter: false` for a resume, the one change that loosens a copy (W19).
    * @returns The runs a new copy was sent for.
    */
-  async agentChanged(agentId: string): Promise<string[]> {
+  async agentChanged(
+    agentId: string,
+    options: { readonly stricter?: boolean } = {}
+  ): Promise<string[]> {
     const pushed: string[] = [];
     for (const [runId, kept] of [...this.kept]) {
       if (kept.inputs.agentId !== agentId) continue;
@@ -160,9 +170,9 @@ export class RemoteRunRules {
       if (channel === null) continue;
       // A background copy is re-signed as a renewal is: never past its deadline, none once it passed.
       // Stricter by construction (the level only tightens): unacknowledged in 5 s, the run stops.
-      const put = await this.deps
-        .rules()
-        .putRules(channel, view.run, undefined, { stricter: true });
+      // Only a resume loosens one, and it stops nothing.
+      const stricter = options.stricter ?? true;
+      const put = await this.deps.rules().putRules(channel, view.run, undefined, { stricter });
       if (put.ok) pushed.push(runId);
     }
     return pushed;

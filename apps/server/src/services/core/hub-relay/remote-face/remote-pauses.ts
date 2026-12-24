@@ -1,0 +1,196 @@
+/**
+ * An agent's pause and resume, sent to the computer it is placed on (spec
+ * `space-computer-contract` §5.8, §5.6; step W19): `agent.pause` and
+ * `agent.resume` on the control lane, each with an `orderId` minted in order.
+ *
+ * - **Owed until answered.** Each (computer, agent) keeps one owed request,
+ *   the newest: a resume replaces a pause still owed, and the other way round.
+ *   It is sent again, byte for byte, when the computer is back, so the
+ *   computer applies it once (D11).
+ * - **A pause is a stricter change** (§5.6). With no answer in
+ *   {@link STRICTER_ACK_MS} while the channel is up, the agent's live runs on
+ *   that computer are stopped (G7). With none by the end of the home's view of
+ *   the agent's copy there, the computer is marked unhealthy, and its runs
+ *   wait `computer_not_ready` until it answers a pause or resume again. A pause
+ *   the channel never carried stops nothing: it is sent again on return.
+ * - **What the home holds is in memory.** After a restart of the home, each
+ *   computer's first status reconciles: every agent placed there whose state
+ *   this process has not heard acknowledged is sent its state now, a pause as
+ *   a fresh stricter change (Security, W19 condition 7). So a restart fails
+ *   closed.
+ *
+ * @module services/core/hub-relay/remote-face/remote-pauses
+ */
+import { monotonicFactory } from 'ulidx';
+import type { RelayError } from '@dorkos/shared/session-relay';
+import {
+  encodePauseConfigFrame,
+  parseAgentPauseAnswer,
+  type AgentPauseRequest,
+} from '@dorkos/shared/wire/pause-config';
+import { RULES_COPY_MAX_LIFE_MS } from '@dorkos/shared/wire/rules';
+import { logger } from '../../../../lib/logger.js';
+import { HUB_RELAY_SILENCE_TIMEOUT_MS } from '../computer-connection.js';
+import { STRICTER_ACK_MS, type RulesChannel } from '../rules-copy/home-rules.js';
+
+/** The longest the home's view of any copy lasts from now (§5.6). */
+const COPY_VIEW_MAX_MS = RULES_COPY_MAX_LIFE_MS + HUB_RELAY_SILENCE_TIMEOUT_MS;
+
+/** Whether an error says nothing reached the computer. */
+const notCarried = (error: RelayError) => error.status === 503 || error.code === 'needs_update';
+
+/** What the pauses read and act through. */
+export interface RemotePausesDeps {
+  /** The computer's live connection, or `null` while it is away. */
+  channel(computerId: string): RulesChannel | null;
+  /** The computer the agent is placed on, by channel id; `null` for this Mac or none. */
+  computerOf(agentId: string): string | null;
+  /** The agents placed on a computer. */
+  placedOn(computerId: string): readonly string[];
+  /** Whether the space holds the agent paused now; `undefined` when it cannot say. */
+  isPaused(agentId: string): boolean | undefined;
+  /** When the home's view of the agent's last copy on that computer ends, on the steady clock. */
+  copyEnds(computerId: string, agentId: string): number | null;
+  /** A pause went unanswered for {@link STRICTER_ACK_MS}: stop the agent's live runs there, recorded. */
+  unacknowledged(computerId: string, agentId: string): void;
+  /** A pause went unanswered past the copy's end: the computer is unhealthy, recorded. */
+  unhealthy(computerId: string, agentId: string): void;
+  /** The computer answered a pause or resume: it is healthy again, recorded when it was not. */
+  answered(computerId: string): void;
+  /** The steady clock; `performance.now` by default. */
+  steady?: () => number;
+}
+
+const keyOf = (computerId: string, agentId: string) => `${computerId}\u0000${agentId}`;
+
+/** Every pause and resume this home owes its computers. */
+export class RemotePauses {
+  private readonly nextOrder = monotonicFactory();
+  private readonly owed = new Map<string, AgentPauseRequest>();
+  private readonly acked = new Map<string, AgentPauseRequest['op']>();
+  private readonly timers = new Map<string, ReturnType<typeof setTimeout>[]>();
+
+  /**
+   * Build over the home's connections, placements and pauses.
+   *
+   * @param deps - What the pauses read and act through.
+   */
+  constructor(private readonly deps: RemotePausesDeps) {}
+
+  /**
+   * The space paused or resumed an agent: tell the computer it is placed on.
+   *
+   * @param agentId - The agent.
+   * @param paused - Whether it is paused now.
+   */
+  async changed(agentId: string, paused: boolean): Promise<void> {
+    const computerId = this.deps.computerOf(agentId);
+    if (computerId === null) return;
+    await this.send(computerId, this.fresh(agentId, paused));
+  }
+
+  /**
+   * A status from the computer was applied: send each request still owed
+   * there, then each placed agent whose state this process has not heard
+   * acknowledged.
+   *
+   * @param computerId - The computer's channel id.
+   */
+  async statusApplied(computerId: string): Promise<void> {
+    if (this.deps.channel(computerId) === null) return;
+    const sends: Promise<void>[] = [];
+    for (const agentId of this.deps.placedOn(computerId)) {
+      const key = keyOf(computerId, agentId);
+      const owed = this.owed.get(key);
+      if (owed) {
+        sends.push(this.send(computerId, owed));
+        continue;
+      }
+      const paused = this.deps.isPaused(agentId);
+      // A state the space cannot read is sent neither way: never a resume on a guess.
+      if (paused === undefined) continue;
+      if (this.acked.get(key) !== (paused ? 'agent.pause' : 'agent.resume')) {
+        sends.push(this.send(computerId, this.fresh(agentId, paused)));
+      }
+    }
+    await Promise.all(sends);
+  }
+
+  /**
+   * Whether every agent placed on the computer has its state now acknowledged
+   * there, and nothing is owed: what a home that just started waits for before
+   * it counts the computer ready (W19). A state the space cannot read is never
+   * settled.
+   *
+   * @param computerId - The computer's channel id.
+   */
+  settled(computerId: string): boolean {
+    return this.deps.placedOn(computerId).every((agentId) => {
+      const key = keyOf(computerId, agentId);
+      const paused = this.deps.isPaused(agentId);
+      if (paused === undefined || this.owed.has(key)) return false;
+      return this.acked.get(key) === (paused ? 'agent.pause' : 'agent.resume');
+    });
+  }
+
+  /** A new request, with the next order. */
+  private fresh(agentId: string, paused: boolean): AgentPauseRequest {
+    return { op: paused ? 'agent.pause' : 'agent.resume', agentId, orderId: this.nextOrder() };
+  }
+
+  /** Send one request and wait for its answer, keeping it owed until then. */
+  private async send(computerId: string, request: AgentPauseRequest): Promise<void> {
+    const key = keyOf(computerId, request.agentId);
+    this.owed.set(key, request);
+    this.disarm(key);
+    const channel = this.deps.channel(computerId);
+    if (channel === null) return;
+    if (request.op === 'agent.pause') this.arm(computerId, request);
+    const answer = await channel.sendControl(
+      ['agent.pause'],
+      (id) => encodePauseConfigFrame(id, request),
+      parseAgentPauseAnswer(request)
+    );
+    if (this.owed.get(key) !== request) return;
+    if (answer.ok) {
+      this.owed.delete(key);
+      this.disarm(key);
+      this.acked.set(key, request.op);
+      this.deps.answered(computerId);
+      return;
+    }
+    // Nothing reached the computer: it stops nothing, and is sent again on return.
+    if (notCarried(answer.error)) this.disarm(key);
+    logger.warn('[HubRelay] a computer has not answered a pause or resume', {
+      op: request.op,
+      code: answer.error.code,
+    });
+  }
+
+  /** Start a pause's two clocks: the stop after 5 seconds, the unhealthy mark at the copy's end. */
+  private arm(computerId: string, request: AgentPauseRequest): void {
+    const key = keyOf(computerId, request.agentId);
+    const steady = this.deps.steady ?? (() => performance.now());
+    const now = steady();
+    const end = this.deps.copyEnds(computerId, request.agentId) ?? now + COPY_VIEW_MAX_MS;
+    const still = () => this.owed.get(key) === request;
+    const stop = setTimeout(() => {
+      if (still()) this.deps.unacknowledged(computerId, request.agentId);
+    }, STRICTER_ACK_MS);
+    const mark = setTimeout(
+      () => {
+        if (still()) this.deps.unhealthy(computerId, request.agentId);
+      },
+      Math.max(STRICTER_ACK_MS, end - now)
+    );
+    stop.unref?.();
+    mark.unref?.();
+    this.timers.set(key, [stop, mark]);
+  }
+
+  /** Stop a request's clocks. */
+  private disarm(key: string): void {
+    for (const timer of this.timers.get(key) ?? []) clearTimeout(timer);
+    this.timers.delete(key);
+  }
+}

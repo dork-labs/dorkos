@@ -7,9 +7,12 @@
  *   computer face's `pause` and `resume`. The answer `{ agentId, paused }` is
  *   the acknowledgement a stricter change needs (§5.6). Sent again after a
  *   drop, a pause is applied once: the computer's pause set is keyed by agent.
- * - `config.changed { version, view }` carries the only config a computer may
- *   read: {@link ComputerConfigViewSchema}. The answer is the version applied.
- *   The same version sent again is applied once.
+ * - `config.changed { version, homeBootId, view }` carries the only config a
+ *   computer may read: {@link ComputerConfigViewSchema}. The home's version is
+ *   `max(last + 1, Date.now())`, and `homeBootId` names the home's process.
+ *   The computer applies a view only when its version is higher than the last
+ *   it applied, or its home boot is new; never merely because it differs, so a
+ *   late older view never undoes a newer one, and a resend is applied once.
  *
  * **The view is an allowlist** (proof O16). Every level is strict, every
  * string is bounded, and no node is a record, `any` or `unknown`, so no field
@@ -176,10 +179,12 @@ export function computerConfigViewOf(config: ComputerConfigSource): ComputerConf
 
 // === The config notice ===
 
-/** `config.changed { version, view }`. */
+/** `config.changed { version, homeBootId, view }`. */
 export const ConfigChangedRequestSchema = z.strictObject({
   op: z.literal('config.changed'),
   version: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  /** A ULID the home mints once per process. */
+  homeBootId: z.string().regex(AGENT_ID_PATTERN),
   view: ComputerConfigViewSchema,
 });
 

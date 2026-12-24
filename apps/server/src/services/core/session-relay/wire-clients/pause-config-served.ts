@@ -17,7 +17,9 @@
  * - **Config.** The view, already parsed strictly, is applied over this
  *   computer's own `runtimes` section, key by key: no account row is added,
  *   removed or rewritten, and the default account is set only to an id this
- *   computer has registered. The same version again applies nothing (D11).
+ *   computer has registered. A view is applied only when its version is
+ *   higher than the last applied, or its home boot is new: a resend applies
+ *   nothing (D11), and a late older view never undoes a newer one.
  *
  * @module services/core/session-relay/wire-clients/pause-config-served
  */
@@ -68,7 +70,8 @@ const NOT_APPLIED: RelayError = {
 export class PauseConfigServed {
   /** Per agent, the last order applied and the state it left. */
   private readonly applied = new Map<string, { orderId: string; paused: boolean }>();
-  private configVersion: number | undefined;
+  /** The last view applied: its version and the home boot that sent it. */
+  private config: { version: number; homeBootId: string } | undefined;
 
   /**
    * Serve over the computer's face, facts and config.
@@ -99,9 +102,10 @@ export class PauseConfigServed {
   private async serve(frame: PauseConfigFrame): Promise<unknown> {
     const request = frame.request;
     if (request.op === 'config.changed') {
-      if (request.version !== this.configVersion) {
+      const last = this.config;
+      if (!last || request.homeBootId !== last.homeBootId || request.version > last.version) {
         this.deps.applyConfig(request.view);
-        this.configVersion = request.version;
+        this.config = { version: request.version, homeBootId: request.homeBootId };
       }
       return { version: request.version };
     }

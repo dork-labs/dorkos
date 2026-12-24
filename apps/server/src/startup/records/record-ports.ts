@@ -53,6 +53,8 @@ import {
 } from '../../services/core/turn-power/mark-record/mark-outcomes.js';
 import { setApprovalAnsweredListener } from '../../services/core/approvals/approval-settle.js';
 import { auditTrail, recordAudit } from '../../services/record/audit/audit-trail.js';
+import { agentPause } from '../../services/mesh/pause/agent-pause.js';
+import { AGENT_PAUSED_CODE } from '@dorkos/shared/mesh-schemas';
 import {
   isDorkosTool,
   isFinished,
@@ -150,6 +152,37 @@ const PHASE_SUMMARY: Record<ToolCallPhase, (name: string) => string> = {
   helper_started: () => 'Started a helper',
 };
 
+/** An agent another computer's held trigger cannot be stamped with: never guessed. */
+const UNKNOWN_HELD_AGENT = { id: 'unknown', name: 'an unknown agent' } as const;
+
+/**
+ * Another computer's held trigger as an `agent.turn_held` audit row (W19): the
+ * row this Mac writes for its own held turns (`mesh/pause/agent-pause.ts`), the
+ * agent the run record stamped or unknown, and its source naming the computer.
+ *
+ * @internal Exported for testing.
+ */
+export const writeComputerTurnHeld: NonNullable<RecordPorts['turnHeld']> = (
+  held,
+  agentId,
+  hostId
+) => {
+  const system = auditTrail()?.accounts.system();
+  // Named only while the space still holds it paused; otherwise the row says unknown.
+  const agent = (agentId ? agentPause()?.pausedAgent(agentId) : undefined) ?? UNKNOWN_HELD_AGENT;
+  const surface = held.via === 'message' ? 'app' : held.via === 'schedule' ? 'task' : 'system';
+  recordAudit({
+    ...(system ? { actor: system } : {}),
+    source: { surface, runtime: held.runtime, sessionId: held.sessionId, via: 'computer', hostId },
+    action: 'agent.turn_held',
+    operation: 'execute',
+    target: { type: 'agent', id: agent.id, name: agent.name },
+    outcome: 'refused',
+    error: AGENT_PAUSED_CODE,
+    summary: `Held a turn on another computer for ${agent.name}: it is paused`,
+  });
+};
+
 /**
  * Another computer's relay event, as an audit row (W14, Security M2): acted
  * by this home's system account, never the owner or a person; its source
@@ -226,6 +259,7 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
     audit: (input) => recordAudit(input) !== undefined,
     toolCall: writeRuntimeToolCall,
     computerRelay: writeComputerRelay,
+    turnHeld: writeComputerTurnHeld,
     fullAction: recordFullAction,
     advisor: accountAdvisorOwner,
     outsider: markRunningTurnOutsider,

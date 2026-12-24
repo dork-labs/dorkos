@@ -193,6 +193,7 @@ let gatePathEntries = #"""
 ^apps/server/src/startup/programs\.ts$
 ^apps/server/src/startup/space-computers\.ts$
 ^apps/server/src/startup/computers/remote-hand-over\.ts$
+^apps/server/src/startup/computers/remote-pauses\.ts$
 ^apps/server/src/startup/hub/key-audit\.ts$
 ^apps/server/src/startup/steps/after-listen\.ts$
 ^apps/server/src/config/background-deadline\.ts$

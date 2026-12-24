@@ -78,6 +78,7 @@ import { hostIdOfRef, hostRefOf } from '@dorkos/shared/space-computers';
 import { auditTrail, recordAudit } from '../services/record/audit/audit-trail.js';
 import { notify } from '../services/notifications/notification-service.js';
 import { getRunRecord } from '../services/runs/index.js';
+import { computerUnhealthy } from './computers/remote-pauses.js';
 import { remoteRunLeases } from '../services/runs/remote-runs/remote-lease.js';
 import {
   applyRemoteStatus,
@@ -371,6 +372,7 @@ export function remoteComputerStateOf(computerId: string): RemoteComputerState {
     agreed: computerConnection(computerId)?.agreedFeatures ?? [],
     bootId: report?.bootId ?? null,
     outboxFull: report?.runs.outboxFull ?? false,
+    unhealthy: computerUnhealthy(computerId),
   };
 }
 

@@ -57,6 +57,7 @@ import { isOwnedBy, isOwnedByHost } from '../wire-receipts/remote-owner.js';
 import { agentlessRefusal } from './agentless.js';
 import { isLocalRecordFrom, isMintedRecordFrom, type RecordFrom } from './from.js';
 import {
+  portOf,
   recordPorts,
   RecordWriterNotReadyError,
   type RecordContext,
@@ -112,8 +113,11 @@ type Writer<K extends ComputerRecordKind> = (
   ctx: RecordContext
 ) => boolean;
 
-/** Every kind but background work, which its register parses and checks itself. */
-type CheckedKind = Exclude<ComputerRecordKind, 'background_work_registered'>;
+/**
+ * Every kind but background work, which its register parses and checks
+ * itself, and a held trigger, whose agent is stamped here, never checked.
+ */
+type CheckedKind = Exclude<ComputerRecordKind, 'background_work_registered' | 'turn_held'>;
 
 /** The closed map: a new kind without a writer is a type error here. */
 const WRITERS: { [K in CheckedKind]: Writer<K> } = {
@@ -298,6 +302,26 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
     return payloadRefusal(record) ?? (run ? { run } : {});
   }
 
+  /**
+   * Another computer's held trigger (W19; Security condition 9). The record
+   * names no agent: it is stamped from this side's own run of that chat on
+   * the reporting computer (the run it names, else the chat's newest), and
+   * written as unknown otherwise. This Mac's own held turns never come here.
+   */
+  function writeTurnHeld(record: ComputerRecordOf<'turn_held'>, from: RecordFrom): boolean {
+    if (from.kind !== 'computer') return false;
+    const own = placedRunsOf(record.chatId, from);
+    const run = record.runId === undefined ? own.at(-1) : own.find((r) => r.id === record.runId);
+    const held = {
+      via: record.via,
+      sessionId: record.chatId,
+      runtime: record.actor.runtime,
+      ...(run ? { runId: run.id } : {}),
+    };
+    portOf(recordPorts(), 'turnHeld', record.kind)(held, run?.agentId ?? undefined, from.hostId);
+    return true;
+  }
+
   function write(raw: ComputerRecord, from: RecordFrom): boolean {
     if (!isMintedRecordFrom(from))
       throw new Error('A record’s source must be built by the server.');
@@ -318,6 +342,7 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
       if (required) throw new Error('A required re-key was refused: a record that does not parse.');
       return false;
     }
+    if (parsed.data.kind === 'turn_held') return writeTurnHeld(parsed.data, from);
     const record = parsed.data as ComputerRecordOf<CheckedKind>;
     // This Mac's own sink, by identity (S11): what lets a local-only branch apply.
     const local = isLocalRecordFrom(from);
@@ -359,6 +384,7 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
 
   return {
     write,
-    takes: (kind) => kind === 'background_work_registered' || Object.hasOwn(WRITERS, kind),
+    takes: (kind) =>
+      kind === 'background_work_registered' || kind === 'turn_held' || Object.hasOwn(WRITERS, kind),
   };
 }

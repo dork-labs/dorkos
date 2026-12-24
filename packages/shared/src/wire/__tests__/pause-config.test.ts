@@ -189,7 +189,12 @@ describe('the config view (O16)', () => {
 
 const PAUSE: AgentPauseRequest = { op: 'agent.pause', agentId: AGENT, orderId: ORDER };
 const RESUME: AgentPauseRequest = { op: 'agent.resume', agentId: AGENT, orderId: ORDER };
-const CONFIG: ConfigChangedRequest = { op: 'config.changed', version: 7, view: VIEW };
+const CONFIG: ConfigChangedRequest = {
+  op: 'config.changed',
+  version: 7,
+  homeBootId: '01KJXYKJYW4N8QGQ5W4GB6YB01',
+  view: VIEW,
+};
 
 describe('agent.pause, agent.resume and config.changed', () => {
   it.each([PAUSE, RESUME, CONFIG])(

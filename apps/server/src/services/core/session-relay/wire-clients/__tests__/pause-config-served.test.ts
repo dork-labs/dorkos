@@ -24,6 +24,8 @@ const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
 const RUN = '01KJXYKJYW4N8QGQ5W4GB6YR01';
 const ORDER_1 = '01KJXYKJYW4N8QGQ5W4GB6YT01';
 const ORDER_2 = '01KJXYKJYW4N8QGQ5W4GB6YT02';
+const BOOT_1 = '01KJXYKJYW4N8QGQ5W4GB6YB01';
+const BOOT_2 = '01KJXYKJYW4N8QGQ5W4GB6YB02';
 
 const VIEW: ComputerConfigView = {
   runtimes: {
@@ -43,12 +45,12 @@ const VIEW: ComputerConfigView = {
 
 const pause = (orderId: string, op: 'agent.pause' | 'agent.resume' = 'agent.pause') =>
   ({ type: 'request', id: `c${orderId}`, request: { op, agentId: AGENT, orderId } }) as const;
-const config = (version: number, view: unknown = VIEW) =>
+const config = (version: number, view: unknown = VIEW, homeBootId = BOOT_1) =>
   ({
     type: 'request',
     id: `c-${version}`,
-    request: { op: 'config.changed', version, view },
-  }) as const;
+    request: { op: 'config.changed', version, homeBootId, view },
+  }) as unknown as PauseConfigFrame;
 
 /** A computer with one agent synced and one run of it held. */
 function computer(overrides: Partial<PauseConfigServedDeps> = {}) {
@@ -131,6 +133,21 @@ describe('the config notice on the computer', () => {
       { version: 7 },
     ]);
     await send(config(8));
+    expect(deps.applyConfig).toHaveBeenCalledTimes(2);
+  });
+
+  it('never lets a late, older view undo a newer one from the same home boot', async () => {
+    const { deps, send, answers } = computer();
+    await send(config(9));
+    await send(config(8));
+    expect(deps.applyConfig).toHaveBeenCalledTimes(1);
+    expect((answers[1] as { body: unknown }).body).toEqual({ version: 8 });
+  });
+
+  it('applies the view a restarted home sends, whatever its version', async () => {
+    const { deps, send } = computer();
+    await send(config(9, VIEW, BOOT_1));
+    await send(config(5, VIEW, BOOT_2));
     expect(deps.applyConfig).toHaveBeenCalledTimes(2);
   });
 
