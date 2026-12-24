@@ -34,6 +34,7 @@ import {
   installRemoteRunRules,
   type RemoteRunInputs,
 } from '../../services/core/hub-relay/rules-copy/remote-run-rules.js';
+import { hasMarks, marksForTurn } from '../../services/core/turn-power/turn-marks.js';
 import { buildTurnRules } from '../../services/core/turn-power/turn-rules/builder.js';
 import { chatFactsOf, sessionAgentNow } from '../../services/core/agent-identity/session-agent.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
@@ -47,6 +48,7 @@ import { createRunRulesVersion } from '../../services/runs/rules-version/run-rul
 import { resolveAgentLaunchLevel } from '../../services/session/resolution/agent-launch-level.js';
 import { sessionAgentFacts } from '../../services/session/turn-port/agent-facts.js';
 import { getComputerTurnPort } from '../../services/session/turn-port/index.js';
+import { turnTrustOf } from '../../services/session/turn-port/intents/command-intent-launch.js';
 import type { TaskStore } from '../../services/tasks/task-store.js';
 import type { ServerRefs } from '../server-refs.js';
 import { remoteComputerStateOf, wireComputerReads } from '../space-computers.js';
@@ -162,6 +164,48 @@ export function remoteTaskStart(
   return { request: sent, task };
 }
 
+/**
+ * The agent's own runtime for a remote run, whose modes this home declares:
+ * the chat binding's runtime type, else the agent's configured runtime, else
+ * `null`. Never the chat's forwarding runtime (`session_metadata.runtime`),
+ * which declares no modes.
+ *
+ * @param bindingOf - The chat's binding to another computer, if any.
+ * @param configuredOf - The agent's configured runtime, as Mesh knows it.
+ * @internal Exported for testing.
+ */
+export function agentRuntimeOf(
+  bindingOf: (sessionId: string) => { readonly runtimeType: string } | undefined,
+  configuredOf: (agentId: string) => string | undefined
+): HomeLevelSources['runtimeOf'] {
+  return (sessionId, agentId) => bindingOf(sessionId)?.runtimeType ?? configuredOf(agentId) ?? null;
+}
+
+/**
+ * What a remote run's rules are built from, from its start. Its marks are
+ * merged as a Mac's turn merges them (`turnTrustOf`, then `marksForTurn`): the
+ * bound's own, the marks it carries, and its origin's, so a turn marked by
+ * what started it is signed marked.
+ *
+ * @param request - The start, which names its agent.
+ * @param computerId - The computer it goes to.
+ * @internal Exported for testing.
+ */
+export function remoteRunInputsOf(request: TurnStartRequest, computerId: string): RemoteRunInputs {
+  const marks = marksForTurn({
+    ...turnTrustOf(request),
+    ...(request.continuationHold ? { continuationHold: true as const } : {}),
+  });
+  return {
+    computerId,
+    sessionId: request.sessionId,
+    agentId: request.agentId!,
+    ...(request.permissionCeiling ? { permissionCeiling: request.permissionCeiling } : {}),
+    ...(hasMarks(marks) ? { marks } : {}),
+    ...(request.unattended ? { unattended: true } : {}),
+  };
+}
+
 /** The computer's live connection while it is present, or `null`. */
 function liveChannel(computerId: string): RulesChannel | null {
   return homeComputers.present(computerId) ? computerConnection(computerId) : null;
@@ -219,9 +263,10 @@ function remoteHandOver(
   const bindings = new ChatComputerBindings(db);
   const rules = composeRules(db, {
     agentPath: (agentId) => refs.meshCore?.getProjectPath(agentId),
-    // The agent's own runtime, whose modes this home declares; never the chat's forwarding one.
-    runtimeOf: (sessionId, agentId) =>
-      bindings.get(sessionId)?.runtimeType ?? refs.meshCore?.get(agentId)?.runtime ?? null,
+    runtimeOf: agentRuntimeOf(
+      (sessionId) => bindings.get(sessionId),
+      (agentId) => refs.meshCore?.get(agentId)?.runtime
+    ),
   });
   const faces = new ComputerFaces(
     getComputerTurnPort,
@@ -273,14 +318,7 @@ function remoteHandOver(
     startOf: (run, request, computerId) => {
       const agentId = request.agentId!;
       const facts = sessionAgentFacts();
-      const inputs: RemoteRunInputs = {
-        computerId,
-        sessionId: request.sessionId,
-        agentId,
-        ...(request.permissionCeiling ? { permissionCeiling: request.permissionCeiling } : {}),
-        ...(request.unattended ? { unattended: true } : {}),
-      };
-      rules.kept.keep(run.id, inputs);
+      rules.kept.keep(run.id, remoteRunInputsOf(request, computerId));
       const { request: sent, task } = remoteTaskStart(refs.taskStore, request);
       return {
         request: sent,
@@ -288,12 +326,12 @@ function remoteHandOver(
         // Built when the start is sent: the agent's level read then, before its copy is signed.
         blocks: async () => {
           await rules.kept.readLevel(run.id);
-          const home = (await facts.get(agentId).catch(() => null))?.home;
+          const agent = await facts.get(agentId).catch(() => null);
           return buildPromptBlocks(facts, {
             request: sent,
             computerId,
             placement: (id) => placementOf(id)?.computerId ?? null,
-            ...(home ? { agentHome: home } : {}),
+            ...(agent ? { agentHome: agent.home, manifest: agent.manifest } : {}),
             ...(task ? { task } : {}),
           });
         },
