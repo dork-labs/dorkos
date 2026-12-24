@@ -36,7 +36,11 @@ import type {
   SessionContextUsage,
   SessionLifecycle,
 } from '@dorkos/shared/session-stream';
-import { deriveSessionActivity } from '@dorkos/shared/session-activity';
+import {
+  applyTurnReading,
+  clearTurnReading,
+  withoutTurnReading,
+} from '@dorkos/shared/session-activity';
 
 import type { HistoryMessage, PendingInteractionDTO, TaskItem } from '@dorkos/shared/types';
 import type { QueuedMessage, SessionLimit } from '@dorkos/shared/schemas';
@@ -582,6 +586,7 @@ export class SessionStateProjector {
     // The turn this event belongs to, read before a `turn_end` closes it.
     const turnRef = this.inProgressTurn?.[0]?.seq;
     const activityBefore = this.status.activity;
+    const phaseBefore = this.status.phase;
     const jobsBefore = this.status.runningSubagentCount;
     const limitSinceBefore = this.status.limit?.since;
     // Capture the completing turn BEFORE project() clears inProgressTurn, so a
@@ -616,8 +621,9 @@ export class SessionStateProjector {
     //    `error` does this (a turn can carry one and recover), and it must not
     //    wait on the throttle: the alternative is up to two seconds of a verb
     //    for something that already failed.
-    // 3. A NEW activity — throttled, because a chatty turn starts tools far
-    //    faster than anybody can read them.
+    // 3. A NEW activity or phase — throttled, because a chatty turn starts
+    //    tools far faster than anybody can read them. Only a CHANGE of phase
+    //    gets here, so a long text stream costs one update (DOR-3065).
     if (this.status.lifecycle !== lifecycleBefore) {
       this.announceNow(turnRef);
     } else if (activityBefore !== undefined && this.status.activity === undefined) {
@@ -626,7 +632,7 @@ export class SessionStateProjector {
       // 4. A background job started or ended with nothing else moving: the
       //    "working in the background" mark must follow it (DOR-3844).
       this.announceNow();
-    } else if (this.status.activity !== activityBefore) {
+    } else if (this.status.activity !== activityBefore || this.status.phase !== phaseBefore) {
       this.scheduleActivityFanOut();
     }
     if (event.type === 'turn_end' || event.type === 'interaction_resolved') {
@@ -806,6 +812,8 @@ export class SessionStateProjector {
     if (this.inProgressTurn !== null && !EVENTS_OUTSIDE_THE_TURN.has(event.type)) {
       this.inProgressTurn.push(event);
     }
+    // What the turn is doing right now: its phase, and on a `tool_call` the tool.
+    applyTurnReading(this.status, event);
     switch (event.type) {
       case 'turn_start':
         this.inProgressTurn = [event];
@@ -836,7 +844,7 @@ export class SessionStateProjector {
         // …and the previous turn's tool. The new turn has not reached one yet,
         // and carrying the old one over would name the last thing the session
         // did as the thing it is doing.
-        delete this.status.activity;
+        clearTurnReading(this.status);
         break;
       case 'turn_end':
         this.inProgressTurn = null;
@@ -846,7 +854,7 @@ export class SessionStateProjector {
         this.wakeTurnSettledWaiters();
         this.ring.markTurnEnded();
         // Nothing is running any more, so nothing may be reported as running.
-        delete this.status.activity;
+        clearTurnReading(this.status);
         // A hold cannot outlive the turn that opened it: the held tool call died
         // with the turn, so any entry still here is stranded (DOR-987). Dropping
         // them bounds the map across a long session and keeps the lifecycle
@@ -877,19 +885,12 @@ export class SessionStateProjector {
       case 'status_change':
         this.applyStatusChange(event.status);
         break;
-      // A tool the session just started: the fleet-wide answer to "what is it
-      // doing right now". Only `tool_call` — `tool_result` is the tool
-      // FINISHING, and clearing on it would blank the row for the whole gap
-      // between tools, which is most of a turn.
-      case 'tool_call':
-        this.status.activity = deriveSessionActivity(event.toolName, event.input);
-        break;
       case 'error':
         // Whatever it was doing, it is not doing it now. Held separately from
         // the lifecycle on purpose: this event does not settle the turn, so
         // without this clear a recovered error would leave the failed tool
         // named until the next one started.
-        delete this.status.activity;
+        clearTurnReading(this.status);
         // Latch the failure details for the status projection. Deliberately
         // does NOT touch lifecycle: non-terminal errors exist (e.g. a Codex
         // item_error the turn recovers from), so terminal settling stays owned
@@ -1080,24 +1081,12 @@ export class SessionStateProjector {
    * each delta zero the fields it does not carry (e.g. reset the running
    * output-token count at turn end). Absent fields keep their prior value.
    *
-   * `activity` is DISCARDED here rather than merged, and the discard has to
-   * live in this fold rather than only in the schema. `SessionEventSchema`
-   * omits the key from the `status_change` payload, but the projector ingests
-   * what an adapter hands it — `ingest` never parses — so the schema constrains
-   * the WIRE while this line constrains the STATE. The field is derived by this
-   * projector from the `tool_call` events it has seen and cleared by it at
-   * every turn boundary; a status delta that could set it would let a runtime
-   * name a tool the session never started, and that claim would fan out
-   * fleet-wide indistinguishable from a real one.
+   * `activity` and `phase` are DISCARDED here rather than merged: this
+   * projector derives them from the events it has seen, and a runtime's delta
+   * must not be able to claim either ({@link withoutTurnReading} says why).
    */
   private applyStatusChange(partial: StatusChangePayload): void {
-    const {
-      contextUsage,
-      activity: _notTheirs,
-      ...rest
-    } = partial as StatusChangePayload & {
-      activity?: unknown;
-    };
+    const { contextUsage, ...rest } = withoutTurnReading(partial);
     this.status = { ...this.status, ...rest };
     if (contextUsage !== undefined) {
       this.status.contextUsage =
@@ -1399,7 +1388,7 @@ export class SessionStateProjector {
       this.ring.markTurnEnded();
       this.status.lifecycle = 'interrupted';
       // The turn is over, so whatever tool it was in is over with it.
-      delete this.status.activity;
+      clearTurnReading(this.status);
       // The set was emptied above, before the retirements went out. This path is
       // the eviction degradation — it tears the session down without ever running
       // a stream's `finally`, so the sweep that normally retires them never fires

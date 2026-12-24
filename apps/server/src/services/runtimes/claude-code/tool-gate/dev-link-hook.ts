@@ -32,6 +32,7 @@ import {
   openHomePath,
   type turnHoldsFolders,
 } from '../folder-settings/dev-link-deny.js';
+import { failClosed } from './mcp-tool-guards.js';
 import { ownExtensionsMatcher } from './own-extensions-hook.js';
 
 /** The session's ceilings and its runtime id once known, as `turnHoldsFolders` reads them. */
@@ -162,5 +163,5 @@ export function heldFolderMatchers(
       { ...turn, devLinkFolders: () => devLinkFolderNames(resolveDorkHome()) },
       recordRefusal
     ),
-  ];
+  ].map(failClosed);
 }

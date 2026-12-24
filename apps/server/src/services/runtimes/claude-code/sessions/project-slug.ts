@@ -36,15 +36,72 @@
  * checkout, a decomposed-Unicode path on macOS, and a path past 200 characters
  * each produced a slug that pointed nowhere.
  *
+ * **A second cut since 0.3.339** (Claude Code 2.1.339, the fix for chats not
+ * saving on encrypted Linux home folders). Re-read at 0.3.357. After the 200
+ * cut, a slug past 143 characters is cut again — but only on Linux, and only
+ * when the account folder's filesystem refuses a 144-character name. The
+ * strings to grep for: `hk=143`, `process.platform!=="linux"`,
+ * `"x".repeat(hk+1)`, `code==="ENAMETOOLONG"` for the gate, and
+ * `C_("sha256").update(e).digest("hex").slice(0,16)` plus
+ * `t.slice(0,hk-n.length)+n` for the cut. The hash is again over the ORIGINAL
+ * path. See {@link cutsLongNames} for the gate.
+ *
+ * The SDK's lookup also falls back to the old, 200-cut name when the two
+ * differ. That fallback is deliberately NOT mirrored: where the cut applies,
+ * the filesystem refuses the old name, so before 0.3.339 the save failed and no
+ * folder under the old name can exist. The cut needs the account folder, so
+ * every caller that knows it passes it.
+ *
  * @module services/runtimes/claude-code/sessions/project-slug
  */
-import { realpathSync } from 'fs';
+import { createHash } from 'crypto';
+import { existsSync, lstatSync, realpathSync } from 'fs';
 import path from 'path';
 
 /**
  * Slug length past which the SDK truncates and appends a hash. Its `Di = 200`.
  */
 const PROJECT_SLUG_MAX_LENGTH = 200;
+
+/**
+ * Slug length past which the SDK cuts a second time where the filesystem
+ * refuses long names (its `hk=143`, the eCryptfs name limit).
+ */
+const SHORT_NAME_MAX_LENGTH = 143;
+
+/** Characters the second cut keeps: 143 minus `-` and 16 hex characters. */
+const SHORT_NAME_KEEP = SHORT_NAME_MAX_LENGTH - 17;
+
+/** Whether each account folder's filesystem refuses long names, probed once. */
+const longNameCuts = new Map<string, boolean>();
+
+/**
+ * Whether the SDK applies its 143 cut for an account folder: Linux only, and
+ * only when naming a 144-character file there fails with `ENAMETOOLONG`.
+ *
+ * Mirrors the SDK's probe exactly: it `lstat`s `"x".repeat(144)` inside the
+ * first of `<root>/projects` and `<root>` that exists, else inside the root's
+ * parent. A missing file (`ENOENT`) means the name fits, so no cut. Remembered
+ * per folder, as the SDK remembers it per process.
+ *
+ * @param claudeRoot - The account folder (`CLAUDE_CONFIG_DIR`).
+ */
+function cutsLongNames(claudeRoot: string): boolean {
+  if (process.platform !== 'linux') return false;
+  const known = longNameCuts.get(claudeRoot);
+  if (known !== undefined) return known;
+  const dir =
+    [path.join(claudeRoot, 'projects'), claudeRoot].find((candidate) => existsSync(candidate)) ??
+    path.dirname(claudeRoot);
+  let cuts = false;
+  try {
+    lstatSync(path.join(dir, 'x'.repeat(SHORT_NAME_MAX_LENGTH + 1)));
+  } catch (err) {
+    cuts = err instanceof Error && 'code' in err && err.code === 'ENAMETOOLONG';
+  }
+  longNameCuts.set(claudeRoot, cuts);
+  return cuts;
+}
 
 /**
  * The SDK's string hash (`sdk.mjs`'s `My`): `h = h * 31 + charCode`, seeded at
@@ -120,13 +177,26 @@ export function canonicalizeCwd(cwd?: string): string {
  * appended — of the ORIGINAL path, not of the replaced string, which is the
  * detail an approximation gets wrong.
  *
+ * Then, past {@link SHORT_NAME_MAX_LENGTH}, where {@link cutsLongNames} says the
+ * account folder refuses long names, the result is cut to
+ * {@link SHORT_NAME_KEEP} characters plus `-` and the first 16 hex characters
+ * of the sha256 of the original path. Without `claudeRoot` that second cut is
+ * never applied, so name the account folder whenever the caller knows it.
+ *
  * @param canonicalPath - An already-canonicalized absolute path.
+ * @param claudeRoot - The account folder the transcript lives under, if known.
  */
-export function slugForCanonicalPath(canonicalPath: string): string {
+export function slugForCanonicalPath(canonicalPath: string, claudeRoot?: string | null): string {
   const replaced = canonicalPath.replace(/[^a-zA-Z0-9]/g, '-');
-  if (replaced.length <= PROJECT_SLUG_MAX_LENGTH) return replaced;
-  const suffix = Math.abs(pathHash(canonicalPath)).toString(36);
-  return `${replaced.slice(0, PROJECT_SLUG_MAX_LENGTH)}-${suffix}`;
+  const slug =
+    replaced.length <= PROJECT_SLUG_MAX_LENGTH
+      ? replaced
+      : `${replaced.slice(0, PROJECT_SLUG_MAX_LENGTH)}-${Math.abs(pathHash(canonicalPath)).toString(36)}`;
+  if (slug.length <= SHORT_NAME_MAX_LENGTH || !claudeRoot || !cutsLongNames(claudeRoot)) {
+    return slug;
+  }
+  const hash = createHash('sha256').update(canonicalPath).digest('hex').slice(0, 16);
+  return `${slug.slice(0, SHORT_NAME_KEEP)}-${hash}`;
 }
 
 /**
@@ -134,9 +204,10 @@ export function slugForCanonicalPath(canonicalPath: string): string {
  * {@link slugForCanonicalPath}.
  *
  * @param cwd - The session's working directory.
+ * @param claudeRoot - The account folder the transcript lives under, if known.
  */
-export function projectSlug(cwd: string): string {
-  return slugForCanonicalPath(canonicalizeCwd(cwd));
+export function projectSlug(cwd: string, claudeRoot?: string | null): string {
+  return slugForCanonicalPath(canonicalizeCwd(cwd), claudeRoot);
 }
 
 /**
@@ -152,7 +223,7 @@ export function claudeTranscriptPath(
   sessionId: string
 ): string | null {
   if (!accountPath) return null;
-  return path.join(accountPath, 'projects', projectSlug(cwd), `${sessionId}.jsonl`);
+  return path.join(accountPath, 'projects', projectSlug(cwd, accountPath), `${sessionId}.jsonl`);
 }
 
 /**
@@ -182,6 +253,8 @@ export function claudeTranscriptPath(
  * {@link PROJECT_SLUG_MAX_LENGTH}, and a subfolder's hash differs from its
  * project's, so the two names diverge at the cut. Such a project accepts EVERY
  * directory rather than silently losing its subtree — slower, never wrong.
+ * On Linux the 143 cut keeps only {@link SHORT_NAME_KEEP} characters, so there
+ * the same holds for any project slug longer than that.
  *
  * @param cwd - The project's working directory.
  * @returns A predicate over the plain directory names found in a
@@ -189,7 +262,8 @@ export function claudeTranscriptPath(
  */
 export function subtreeSlugScope(cwd: string): (slugDirName: string) => boolean {
   const replaced = canonicalizeCwd(cwd).replace(/[^a-zA-Z0-9]/g, '-');
-  if (replaced.length > PROJECT_SLUG_MAX_LENGTH) return () => true;
+  const limit = process.platform === 'linux' ? SHORT_NAME_KEEP : PROJECT_SLUG_MAX_LENGTH;
+  if (replaced.length > limit) return () => true;
   const nested = `${replaced}-`;
   return (slugDirName) => slugDirName === replaced || slugDirName.startsWith(nested);
 }

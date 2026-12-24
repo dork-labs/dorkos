@@ -79,7 +79,7 @@
     "apps/server/src/services/runtimes/opencode/opencode-runtime.ts": 784,
     "apps/server/src/services/session/devtools-capture-store.ts": 666,
     "apps/server/src/services/session/session-event-normalizer.ts": 507,
-    "apps/server/src/services/session/session-state-projector.ts": 973,
+    "apps/server/src/services/session/session-state-projector.ts": 970,
     "apps/server/src/services/spaces/app.ts": 513,
     "apps/server/src/services/spaces/config.ts": 541,
     "apps/server/src/services/spaces/erasure/erasure.ts": 534,
@@ -122,7 +122,7 @@
     "packages/test-utils/src/community-conformance-branched.ts": 603,
     "packages/test-utils/src/community-conformance-universal.ts": 672,
     "packages/test-utils/src/fake-community-adapter.ts": 789,
-    "packages/test-utils/src/mock-factories.ts": 1214,
+    "packages/test-utils/src/mock-factories.ts": 1203,
     "packages/test-utils/src/runtime-capability-matrix.ts": 613,
     "packages/test-utils/src/runtime-conformance.ts": 2244
   }

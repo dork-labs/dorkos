@@ -33,6 +33,14 @@ export interface LiveExtensionInstall {
   readonly liveFilesDigest: string | undefined;
   /** The manifest version. */
   readonly version: string;
+  /** The manifest name, for the refusals an agent reads. Absent where unknown. */
+  readonly name?: string;
+  /**
+   * Whether a person approved other files of this copy than the ones it runs
+   * now: a rebuilt copy (spec `one-wake-and-watchers` §10.5). Only picks the
+   * words of a refusal; it never lets a read through.
+   */
+  readonly changedSincePersonApproval?: boolean;
   /** What the manifest declares under `serverCapabilities.connections`. */
   readonly declarations: readonly ConnectionDeclaration[];
   /**

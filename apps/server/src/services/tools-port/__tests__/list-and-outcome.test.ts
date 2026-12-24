@@ -29,6 +29,7 @@ const tool = (name: string, over: Partial<SourceTool> = {}): SourceTool => ({
 const sourceOf = (tools: SourceTool[]): ToolSource => ({
   tools: () => tools,
   has: vi.fn(),
+  capabilityIdOf: vi.fn(),
   invoke: vi.fn(),
 });
 

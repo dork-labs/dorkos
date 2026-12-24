@@ -11,6 +11,7 @@
  * @vitest-environment node
  * @module services/runtimes/claude-code/mcp-tools/tests/control-ui-target-media
  */
+import { withInnerReads } from '../../../../session/browser-seat/__tests__/inner-read-fixture.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -107,7 +108,16 @@ describe('control_ui putting a local file on a room', () => {
     registerInSessionTools(
       server.instance,
       inSessionCapabilityTools(registry, {
-        facts: async () => ({ sessionId: SESSION_ID, cwd: anaPath }),
+        facts: async () =>
+          withInnerReads({
+            sessionId: SESSION_ID,
+            cwd: anaPath,
+            identity: {
+              agentPath: anaPath,
+              displayName: 'Ana',
+              createdAt: '2026-01-01T00:00:00.000Z',
+            },
+          }),
       })
     );
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();

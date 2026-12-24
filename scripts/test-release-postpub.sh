@@ -169,6 +169,16 @@ case "$*" in
     if [ -f "$FX/art-$name" ]; then jq -r "$filter" "$FX/art-$name"; else jq -rn '{artifacts: []}' | jq -r "$filter"; fi
     exit 0
     ;;
+  *"/actions/workflows/"*"/runs"*)
+    # runs-<workflow file>, cut to the runs created at or after a created=>= filter.
+    wfn=${all#*actions/workflows/}
+    wfn=${wfn%%/*}
+    since=''
+    if [[ "$all" == *"created=%3E%3D"* ]]; then since=${all#*created=%3E%3D} since=${since%%[& ]*}; fi
+    [ -f "$FX/runs-$wfn" ] || exit 1
+    jq --arg s "$since" '.workflow_runs |= map(select($s == "" or .created_at >= $s))' "$FX/runs-$wfn" | jq -r "$filter"
+    exit 0
+    ;;
   *"--method POST"*"/comments"*) f=comment ;;
   *"/releases/latest"*) f=latest ;;
   *"/issues?labels=release-ok&state=all"*) f=issues ;;
@@ -530,6 +540,97 @@ rm -f "$FX/zip-502.zip"
 (cd "$tmp/rt/verdict" && zip -q "$FX/zip-502.zip" verdict.txt)
 check "due: a marker naming another version is not posted" '0 due=false' "$(due | cut -d' ' -f1-2)"
 rm -f "$FX/art-release-postpub-v0.150.0-pass" "$FX/art-release-postpub-v0.150.0-fail"
+
+# --- wake: daily-release.yml's dispatch of this workflow (ledger 261223-222053) ---
+# The publish workflows are dispatched with GITHUB_TOKEN, so their finish
+# starts no workflow_run; `wake` says when daily-release should dispatch it.
+wake() {
+  : >"$GH_LOG"
+  : >"$tmp/wake.gho"
+  PATH="$tmp/bin:$PATH" REPO=made-up/repo NOW=$NOW GITHUB_OUTPUT="$tmp/wake.gho" bash "$script" wake >"$tmp/wake.out" 2>&1
+  echo "$? $(paste -sd' ' - <"$tmp/wake.gho")"
+}
+runs() { # <workflow file> [<status> <created epoch> <updated epoch>]...
+  local f=$1 r='[]'
+  shift
+  while [ $# -ge 3 ]; do
+    r=$(jq -c --arg s "$1" --arg c "$(iso "$2")" --arg u "$(iso "$3")" '. + [{status: $s, created_at: $c, updated_at: $u}]' <<<"$r")
+    shift 3
+  done
+  jq -n --argjson r "$r" '{workflow_runs: $r}' >"$FX/runs-$f"
+}
+# v0.161.0 on Dec 23, made relative: published at PUB by the desktop release,
+# Homebrew dispatched 37 s later and done 65 s after that, the other publish
+# runs done before, and one release-postpub run, woken early by the community
+# image's tag push, that found the release not out yet.
+PUB=$((NOW - 3600))
+latest v0.150.0 "$PUB"
+npm 0.150.0
+echo '[]' >"$FX/comments"
+runs release-publish.yml completed $((PUB - 4300)) $((PUB - 4000))
+runs desktop-release.yml completed $((PUB - 2160)) $((PUB + 5))
+runs publish-docker.yml completed $((PUB - 2150)) $((PUB - 1700))
+runs update-homebrew.yml completed $((PUB + 37)) $((PUB + 102))
+runs publish-community.yml completed $((PUB - 7100)) $((PUB - 2150))
+runs release-postpub.yml completed $((PUB - 2140)) $((PUB - 2120))
+check 'wake: Dec 23 again: due, Homebrew dispatched, nothing going, no check since the last finish' \
+  '0 wake=true version=0.150.0' "$(wake)"
+contains '... names the last publish finish it counted from' "no release-postpub run started since $(iso $((PUB + 102)))" \
+  "$(cat "$tmp/wake.out")"
+check '... looks for a release-postpub run from that finish on' yes \
+  "$(yn grep -qF "repos/made-up/repo/actions/workflows/release-postpub.yml/runs?created=%3E%3D$(iso $((PUB + 102)))&per_page=1" "$GH_LOG")"
+check '... and for Homebrew from the publish on' yes \
+  "$(yn grep -qF "update-homebrew.yml/runs?event=workflow_dispatch&branch=main&created=%3E%3D$(iso "$PUB")&per_page=1" "$GH_LOG")"
+check "... and writes none of due's outputs" 0 "$(grep -cE '^(due|issue|sha)=' "$tmp/wake.gho")"
+runs release-postpub.yml completed $((PUB - 2140)) $((PUB - 2120)) queued $((PUB + 400)) $((PUB + 400))
+check 'wake: once that dispatch shows, the next wake dispatches nothing more' '0 wake=false' "$(wake | cut -d' ' -f1-2)"
+contains '... and says why' 'release-postpub.yml has a run created since' "$(cat "$tmp/wake.out")"
+runs release-postpub.yml completed $((PUB - 2140)) $((PUB - 2120)) completed $((PUB + 102)) $((PUB + 160))
+check 'wake: a run created at the very finish counts' '0 wake=false' "$(wake | cut -d' ' -f1-2)"
+runs release-postpub.yml completed $((PUB - 2140)) $((PUB - 2120))
+art release-postpub-v0.150.0-pass $((PUB + 300))
+check 'wake: a PASS ends the wakes' '0 wake=false' "$(wake | cut -d' ' -f1-2)"
+contains "... because due says so" "release-postpub's due says false." "$(cat "$tmp/wake.out")"
+check '... reading no run list' 0 "$(grep -c '/actions/workflows/' "$GH_LOG")"
+rm -f "$FX/art-release-postpub-v0.150.0-pass"
+art release-postpub-v0.150.0-fail $((PUB + 300))
+runs release-postpub.yml completed $((PUB + 200)) $((PUB + 300))
+check 'wake: a FAIL checked after the last finish waits for the next one' '0 wake=false' "$(wake | cut -d' ' -f1-2)"
+runs publish-docker.yml completed $((PUB + 900)) $((PUB + 1300))
+check 'wake: a publish run finishing after that FAIL checks again at once' '0 wake=true version=0.150.0' "$(wake)"
+rm -f "$FX/art-release-postpub-v0.150.0-fail"
+runs release-postpub.yml completed $((PUB - 2140)) $((PUB - 2120))
+runs publish-docker.yml completed $((PUB - 2150)) $((PUB - 1700))
+runs update-homebrew.yml completed $((PUB - 86000)) $((PUB - 85900))
+check 'wake: no Homebrew dispatch since the publish waits (its row would fail)' '0 wake=false' "$(wake | cut -d' ' -f1-2)"
+contains '... and says why' 'update-homebrew.yml has no dispatch since v0.150.0 was published' "$(cat "$tmp/wake.out")"
+runs update-homebrew.yml in_progress $((PUB + 37)) $((PUB + 40))
+check 'wake: a publish run still going waits for its finish' '0 wake=false' "$(wake | cut -d' ' -f1-2)"
+contains '... and says why' 'a update-homebrew.yml run is still going' "$(cat "$tmp/wake.out")"
+runs update-homebrew.yml completed $((PUB + 37)) $((PUB + 102))
+npm 0.149.0
+check 'wake: npm not on the version yet: no wake' '0 wake=false' "$(wake | cut -d' ' -f1-2)"
+npm 0.150.0
+latest v0.150.0 $((NOW - 86400))
+check 'wake: a release 24 hours old with no verdict: no wake, and the job stays green' '0 wake=false' "$(wake | cut -d' ' -f1-2)"
+check "... leaving the alarm to release-postpub.yml: no error annotation here" 0 "$(grep -c '^::error::' "$tmp/wake.out")"
+contains '... but the line is still in the log' '(due) v0.150.0 was not checked within 24 h' "$(cat "$tmp/wake.out")"
+latest v0.150.0 "$PUB"
+rm -f "$FX/runs-publish-community.yml"
+check 'wake: a run list that does not read: no wake, a warning, a green job' '0 wake=false' "$(wake | cut -d' ' -f1-2)"
+contains '... the warning' '::warning::release-postpub: could not read the publish-community.yml runs' "$(cat "$tmp/wake.out")"
+runs publish-community.yml completed $((PUB - 7100)) $((PUB - 2150))
+rm -f "$FX/latest"
+check 'wake: an unreadable latest release: no wake, a green job' '0 wake=false' "$(wake | cut -d' ' -f1-2)"
+check '... with no error annotation' 0 "$(grep -c '^::error::' "$tmp/wake.out")"
+latest v0.150.0 "$PUB"
+pubs=$(sed -n "s/^PUBLISH_WORKFLOWS='\(.*\)'$/\1/p" "$script")
+check "wake: its publish workflows are the five the workflow_run trigger names" \
+  'Release Publish|Desktop Release|Publish Docker Image|Update Homebrew Formula|Publish Community Image' \
+  "$(for f in $pubs; do sed -n 's/^name: *//p' "$repo_root/.github/workflows/$f"; done | paste -sd'|' -)"
+contains 'the workflow says who dispatches it when no workflow_run comes' "daily-release.yml's postpub-due and postpub-wake jobs" "$(cat "$wf")"
+check 'wake: takes no arguments' 2 "$(PATH="$tmp/bin:$PATH" REPO=made-up/repo GITHUB_OUTPUT="$tmp/wake.gho" bash "$script" wake x >/dev/null 2>&1; echo $?)"
+check 'wake: back to Dec 23, it wakes again' '0 wake=true version=0.150.0' "$(wake)"
 
 echo "release-postpub fixtures: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

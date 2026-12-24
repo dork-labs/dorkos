@@ -83,11 +83,15 @@ async function connect(server: McpServer) {
   return client;
 }
 
-/** The facts a handler saw, without the per-call signal and the port's runtime-hidden set. */
+/**
+ * The facts a handler saw, without the per-call signal and the port's own
+ * runtime-hidden set and inner-call door (§5.11), which only the port sets.
+ */
 function factsOf(context: CapabilityInvocationContext) {
   const {
     signal: _signal,
     runtimeHiddenToolNames: _hidden,
+    subCall: _subCall,
     ...facts
   } = context as CapabilityInvocationContext & {
     signal?: unknown;
@@ -115,6 +119,7 @@ describe('a call through the port carries the facts marks and decisions are read
     const [before, after] = seen;
     expect(after!.mcpServer).toBe('in-session');
     expect(after!.serverPrincipal).toBe(principal);
+    expect(after!.subCall).toEqual(expect.any(Function));
     expect(factsOf(after!)).toEqual(factsOf(before!));
   });
 });

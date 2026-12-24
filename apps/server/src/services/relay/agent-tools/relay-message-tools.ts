@@ -40,6 +40,8 @@ import { z } from 'zod';
 import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js';
 import { jsonContent } from '../../core/agent-tool-kit/agent-tool-kit.js';
 import type { RelayDeliveryOutcome } from '../../notifications/channels/relay.js';
+import { noteNotifyRefused, notifyTurnMarked, takeCheckedNotifyTarget } from '../notify-target.js';
+import { checkedCallTarget } from './notify-call-target.js';
 
 /** Sender identity on a surface with no session (the external `/mcp` server). */
 const EXTERNAL_MCP_SENDER = 'relay.external.mcp';
@@ -55,6 +57,8 @@ export interface SenderIdentity {
   agentId?: string;
   /** The calling chat, when the tool runs in one: counts a note sent from a running beat. */
   sessionId?: () => string | undefined;
+  /** The calling agent's home, from its verified identity: the mark is read with it. */
+  agentPath?: string;
 }
 
 /**
@@ -249,6 +253,10 @@ function answerFor(outcome: RelayDeliveryOutcome | undefined, channel: string | 
       );
     case 'SEND_FAILED':
       return jsonContent({ sent: false, error: outcome.error, code: 'SEND_FAILED' }, true);
+    case 'NOT_OWNER_ALONE':
+    case 'TARGET_CHANGED':
+      // A turn that read outside words sends only to the chat it was checked against.
+      return targetChanged(outcome.reason);
     case 'RELAY_DISABLED':
     case 'BINDINGS_DISABLED':
     case 'NOT_OPTED_IN':
@@ -261,6 +269,19 @@ function answerFor(outcome: RelayDeliveryOutcome | undefined, channel: string | 
         true
       );
   }
+}
+
+/** The answer when a marked turn's message would go somewhere it was not checked to go. */
+function targetChanged(code: 'NOT_OWNER_ALONE' | 'TARGET_CHANGED') {
+  return jsonContent(
+    {
+      sent: false,
+      error:
+        'The chat this would go to changed since it was checked, so nothing was sent. Try again.',
+      code,
+    },
+    true
+  );
 }
 
 /**
@@ -302,6 +323,29 @@ export function createRelayNotifyUserHandler(deps: AgentToolDeps, identity: Send
     }
 
     const callingSession = identity.sessionId?.();
+    // A turn that read outside words was checked against one chat (`notify-target.ts`): it sends
+    // there and nowhere else, whichever chat is most recent by now.
+    const checked = takeCheckedNotifyTarget(callingSession, args);
+    // The chat this very call's check found, which a person's yes was bound to. The chat's shared
+    // record must name that one: a parallel identical call may have written another since.
+    const own = checkedCallTarget(args);
+    const sameAsOwn =
+      own === undefined
+        ? checked === null || checked === undefined
+        : typeof checked === 'object' &&
+          checked !== null &&
+          checked.bindingId === own.bindingId &&
+          checked.chatId === own.chatId;
+    // A later check found another chat, or a marked call's check is gone (an identical call took
+    // it, or it was dropped): nothing says where this may go, so it goes nowhere.
+    if (
+      checked === 'changed' ||
+      !sameAsOwn ||
+      (checked === undefined && notifyTurnMarked(callingSession, identity.agentPath))
+    ) {
+      noteNotifyRefused(callingSession);
+      return targetChanged('TARGET_CHANGED');
+    }
 
     // Delivered here rather than from inside `notify` because the answer this
     // tool owes the agent depends on WHERE the note landed, and the wording
@@ -319,6 +363,7 @@ export function createRelayNotifyUserHandler(deps: AgentToolDeps, identity: Send
         ...(args.channel ? { channel: args.channel } : {}),
         dmFallback: true,
         ...(callingSession && { fromSessionId: callingSession }),
+        ...(checked !== undefined ? { expectTarget: checked, marked: true } : {}),
       },
       {
         relayCore: deps.relayCore,

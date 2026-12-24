@@ -1,7 +1,7 @@
 {
   "name": "@dorkos/monorepo",
   "private": true,
-  "version": "0.159.0",
+  "version": "0.161.0",
   "type": "module",
   "packageManager": "pnpm@10.34.9",
   "scripts": {
@@ -90,19 +90,19 @@
     "cli:dev": "pnpm --filter=./packages/cli run build && node packages/cli/dist/bin/cli.js"
   },
   "dependencies": {
-    "drizzle-orm": "^0.45.3"
+    "drizzle-orm": "^0.45.4"
   },
   "devDependencies": {
     "@dorkos/eslint-config": "workspace:*",
-    "@electric-sql/pglite": "^0.5.16",
+    "@electric-sql/pglite": "^0.5.17",
     "@types/node": "^24",
     "concurrently": "^10.0.7",
     "dotenv-cli": "^11.1.0",
-    "eslint": "^10.11.0",
+    "eslint": "^10.17.0",
     "globals": "^16.5.0",
     "knip": "^6.45.1",
-    "lefthook": "^2.2.2",
-    "prettier": "^3.9.9",
+    "lefthook": "^2.2.4",
+    "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "tsx": "4.23.15",
     "turbo": "2.10.13",
@@ -116,13 +116,13 @@
       "prosemirror-state": "1.4.4",
       "prosemirror-view": "1.42.3",
       "@better-auth/utils": "0.5.1",
-      "@anthropic-ai/claude-agent-sdk": "0.3.304",
+      "@anthropic-ai/claude-agent-sdk": "0.3.357",
       "@types/node": "^24",
       "@anthropic-ai/sdk": "0.123.0",
       "@modelcontextprotocol/sdk": "1.32.0",
-      "lucide-react": "1.48.0",
+      "lucide-react": "1.85.0",
       "@vitejs/plugin-react": "5.2.0",
-      "drizzle-orm": "0.45.3",
+      "drizzle-orm": "0.45.4",
       "eslint-plugin-react-hooks": "7.1.1",
       "vite@7": "7.3.8",
       "@vercel/cli-config>zod": "^4.6.6",

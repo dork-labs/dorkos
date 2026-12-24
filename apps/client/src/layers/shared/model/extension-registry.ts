@@ -276,19 +276,17 @@ export interface RightPanelContribution extends BaseContribution {
    */
   declaredPlacement?: MiniAppPlacement | null;
   /**
-   * `transport`, `agentId`, `cwd`, `explicitAgentPath`,
-   * `isRemoteCommunityRoom` and `directMessage` are optional so unit
-   * callers can pass a bare `{ pathname }`; the shell (RightPanelContainer)
-   * always supplies them. `agentId` and `cwd` are `string | null` — null is the
-   * honest value while no agent is registered at the selected folder, no folder
-   * is selected, or the lookup hasn't resolved yet.
+   * Every field but `pathname` is optional so unit callers can pass a bare
+   * `{ pathname }`; the shell (RightPanelContainer) always supplies them. `agentId`
+   * and `cwd` are `string | null` — null is the honest value while no agent is
+   * registered at the selected folder, no folder is selected, or the lookup
+   * hasn't resolved yet.
    *
    * `explicitAgentPath` is the path of an agent the operator *explicitly* opened
-   * to inspect this session (via the profile), or null when none has been
-   * picked. Unlike `agentId`/`cwd` — which track the ambient working directory
-   * the server chose at startup — this is click-driven, so a tab can stay hidden
-   * until the user actually selects an agent instead of surfacing an agent they
-   * never chose.
+   * to inspect this session (via the profile), or null when none has been picked.
+   * Unlike `agentId`/`cwd` — which track the ambient working directory the server
+   * chose at startup — this is click-driven, so a tab can stay hidden until the
+   * user actually selects an agent instead of surfacing one they never chose.
    */
   visibleWhen?: (ctx: {
     pathname: string;
@@ -304,6 +302,8 @@ export interface RightPanelContribution extends BaseContribution {
      * group DM (`group`), and whether Show sessions is on.
      */
     directMessage?: { kind: 'pending' | 'one-to-one' | 'group'; showSessions: boolean } | null;
+    /** Whether published pages can show: the feature is on, with a DorkOS Publish account. */
+    publishedPagesAvailable?: boolean;
   }) => boolean;
 }
 

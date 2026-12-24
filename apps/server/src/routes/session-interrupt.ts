@@ -1,7 +1,8 @@
 import type { InterruptReceipt, InterruptSessionResponse } from '@dorkos/shared/schemas';
 import { logError, logger } from '../lib/logger.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
-import { getRunRecord, recordStopReceipt, recordStopRequest } from '../services/runs/index.js';
+import { getRunRecord } from '../services/runs/index.js';
+import { stopChatTurn } from '../services/runs/intents/stop-chat-turn.js';
 import {
   prepareComposerStartStop,
   stopExpectedExtensionStart,
@@ -39,10 +40,9 @@ export async function interruptSessionChat(
   // Empty the queue before asking the runtime: the ending turn must not release
   // the next message. Return removed words on every outcome, including failure.
   const cancelledQueued = clearQueuedMessages(sessionId);
-  const stoppedRun = recordStopRequest(sessionId, { via: 'stop' });
   try {
-    const receipt = await runtime.interruptQuery(sessionId);
-    recordStopReceipt(stoppedRun, receipt);
+    // Through the turn port; a turn it did not start is stopped at the runtime (W9).
+    const receipt = await stopChatTurn(sessionId, { via: 'stop' }, runtime);
     withdrawAsksAfterIdleStop(peekProjector(sessionId), receipt, runtime, sessionId);
     return { receipt, cancelledQueued };
   } catch (err) {
@@ -50,12 +50,12 @@ export async function interruptSessionChat(
       sessionId,
       ...logError(err),
     });
+    // The run already has its `failed` receipt (`stopChatTurn`).
     const receipt: InterruptReceipt = {
       outcome: 'failed',
       reason: 'delivery-failed',
       runtime: runtime.type,
     };
-    recordStopReceipt(stoppedRun, receipt);
     return { receipt, cancelledQueued };
   }
 }

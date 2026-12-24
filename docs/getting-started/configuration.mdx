@@ -268,6 +268,23 @@ It is still early alpha. Only turn it on when you know what is on the other side
   }}
 />
 
+### Running with no DorkBot
+
+A small server can run with only your own agents and no DorkBot. Set `agents.dorkBot` to `off` before the server's first start, or set the environment variable below, then add your agent with `dorkos agent create`. Your agent becomes the default.
+
+Turning it off never removes a DorkBot that already exists. Things that need DorkBot say so: the first-run welcome, a scheduled task with no agent of its own, and sending a connected app's updates to a mini app. Only you can change this.
+
+<TypeTable
+  type={{
+    DORKOS_DORKBOT: {
+      description:
+        'Set to `off` to run this server with no DorkBot. When set, it overrules the `agents.dorkBot` setting.',
+      type: '"on" | "off"',
+      default: 'unset',
+    },
+  }}
+/>
+
 ### Telling auto mode about DorkOS's own tools
 
 Most DorkOS tools carry a safety level DorkOS checks before the tool runs. Auto

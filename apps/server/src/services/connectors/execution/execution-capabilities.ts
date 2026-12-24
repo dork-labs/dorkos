@@ -34,6 +34,7 @@ import {
   type LinearQueryAuditPort,
 } from './linear-query/linear-query-capability.js';
 import type { DestructiveHoldService } from './destructive-hold.js';
+import type { ReadScopeProver } from './read-scope/read-scope-proof.js';
 import { allowanceMayRunUnasked, cancelWindowFor } from './destructive-hold-window.js';
 import {
   preflightWithAllowance,
@@ -85,6 +86,11 @@ export interface ConnectorExecutionCapabilityDeps {
    * approval card. Absent, every destructive call keeps the card.
    */
   readonly holds?: DestructiveHoldService;
+  /**
+   * Proves the place inside the account a read came from, in the same call (`read-scope/`), for a
+   * trusted source narrowed to it. Absent, no read proves one.
+   */
+  readonly readScope?: ReadScopeProver;
   /**
    * The note on one agent's list of actions for one account (DOR-4678): what
    * no level includes, named for this app, and any lowering by the one-time
@@ -316,8 +322,26 @@ function executionCapability(
         // the account, so a write back to that same account alone can skip the ask (DOR-4794).
         // A write's answer is that app's text too (DOR-5646): the connection the preflight
         // verified, never the one the arguments name. A destructive call keeps its generic mark.
+        // A read that succeeded names the place inside the account it was proven to come from,
+        // proven now, in this call, before the agent sees the answer (`read-scope/`).
         if (classification !== 'destructive') {
-          markCallerTurnOutsider(context, { kind: 'connector', connectionId, tool: id });
+          const scope =
+            classification === 'read' && outcome === 'success'
+              ? await executionDeps.readScope?.({
+                  target: input,
+                  principal: requirePrincipal(context),
+                  connectionId,
+                  ...(context.connectorAgentId
+                    ? { requestedAgentId: context.connectorAgentId }
+                    : {}),
+                })
+              : undefined;
+          markCallerTurnOutsider(context, {
+            kind: 'connector',
+            connectionId,
+            tool: id,
+            ...(scope ? { scope } : {}),
+          });
         }
       }
     },

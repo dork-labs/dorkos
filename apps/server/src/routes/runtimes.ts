@@ -10,7 +10,6 @@
  *
  * @module routes/runtimes
  */
-import { createAccountSigninRoutes } from './account-signin.js';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { RuntimeProvisionProgress, RuntimeProvisionResult } from '@dorkos/shared/transport';
@@ -141,7 +140,8 @@ export interface RuntimesRouterDeps {
  */
 export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
-  router.route('/claude-code/signins', createAccountSigninRoutes());
+  // The Claude sign-in list (`/claude-code/signins`) is capabilities the mount serves
+  // (`services/core/runtime-doors/signin-capabilities.ts`, DOR-4978).
 
   // Which Claude accounts may work in which projects (spec `flow-multiproject`
   // §8.6), in their own module; mounted first so no `/:type/...` pattern below

@@ -488,10 +488,10 @@ runtimeConformance(
         {
           agentPath: '/agents/ana',
           otherAgentPath: '/agents/ben',
-          produce: async (sessionId) => {
+          produce: async (_sessionId, _roomTurn, caller) => {
             await controlUi(
               { action: 'open_canvas', content: { type: 'json', data: {}, title: 'The plan' } },
-              { sessionId }
+              caller
             );
           },
         }
@@ -883,10 +883,10 @@ runtimeConformance(
             driveRoomCanvasTurn(makeAppServerRuntime(), {
               agentPath: '/agents/ana',
               otherAgentPath: '/agents/ben',
-              produce: async (sessionId) => {
+              produce: async (_sessionId, _roomTurn, caller) => {
                 await controlUi(
                   { action: 'open_canvas', content: { type: 'json', data: {}, title: 'The plan' } },
-                  { sessionId }
+                  caller
                 );
               },
             }),

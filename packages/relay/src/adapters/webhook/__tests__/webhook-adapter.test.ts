@@ -7,7 +7,7 @@ import { runAdapterComplianceSuite } from '../../../testing/index.js';
 import type { RelayPublisher } from '../../../types.js';
 import { AdapterRegistry } from '../../../adapter-registry.js';
 
-import { SECRET, OUTBOUND_URL, buildHeaders, makeAdapter } from './webhook-adapter.fixtures.js';
+import { SECRET, OUTBOUND_URL, makeAdapter } from './webhook-adapter.fixtures.js';
 
 describe('WebhookAdapter', () => {
   let adapter: WebhookAdapter;
@@ -25,25 +25,6 @@ describe('WebhookAdapter', () => {
     vi.useRealTimers();
   });
 
-  describe('stop()', () => {
-    it('clears the nonce map', async () => {
-      await adapter.start(relay);
-
-      const body = '{"event":"test"}';
-      const headers = buildHeaders(body, SECRET);
-      await adapter.handleInbound(Buffer.from(body), headers);
-
-      await adapter.stop();
-
-      // After stop + restart, the same nonce should be accepted again
-      await adapter.start(createMockRelay());
-      const result = await adapter.handleInbound(Buffer.from(body), headers);
-      expect(result.ok).toBe(true);
-    });
-  });
-
-  // --- inbound HMAC verification ---
-
   // Constructor calls can bypass schema/loading checks; runtime effects must
   // still refuse persisted addresses outside the literal webhook namespace.
   describe.each([
@@ -54,21 +35,13 @@ describe('WebhookAdapter', () => {
     'relay.doc.canvas-hash',
     'relay.webhook.*',
     'relay.webhook.x..y',
-  ])('a persisted config aimed at %s', (inboundSubject) => {
-    const legacy = () => makeAdapter({ inboundSubject });
+  ])('a persisted config aimed at %s', (subject) => {
+    const legacy = () => makeAdapter({ subject });
 
     it('refuses to start, naming the rule', async () => {
       const refused = legacy();
       await expect(refused.start(relay)).rejects.toThrow(WEBHOOK_SERVER_SUBJECT_REFUSAL);
       expect(refused.getStatus().state).not.toBe('connected');
-    });
-
-    it('refuses a signed inbound request without publishing', async () => {
-      const refused = legacy();
-      const body = '{"type":"task_dispatch"}';
-      const result = await refused.handleInbound(Buffer.from(body), buildHeaders(body, SECRET));
-      expect(result).toEqual({ ok: false, error: WEBHOOK_SERVER_SUBJECT_REFUSAL, status: 403 });
-      expect(relay.publish).not.toHaveBeenCalled();
     });
 
     it('refuses to forward the server traffic it matches to the outbound URL', async () => {
@@ -94,7 +67,7 @@ describe('WebhookAdapter', () => {
     });
   });
 
-  it('keeps a real signed webhook connected when its active instance is registered twice', async () => {
+  it('keeps a webhook connected when its active instance is registered twice', async () => {
     const registry = new AdapterRegistry();
     registry.setRelay(relay);
     registry.setLogger({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() });
@@ -107,36 +80,17 @@ describe('WebhookAdapter', () => {
     expect(adapter.getStatus().state).toBe('connected');
     expect(start).toHaveBeenCalledOnce();
     expect(stop).not.toHaveBeenCalled();
-    const body = '{"event":"same-active-instance"}';
-    expect(
-      await adapter.handleInbound(Buffer.from(body), buildHeaders(body, SECRET))
-    ).toMatchObject({ ok: true });
-    expect(relay.publish).toHaveBeenCalledOnce();
-    expect(relay.publish).toHaveBeenCalledWith(
-      'relay.webhook.test',
-      expect.objectContaining({ data: JSON.parse(body) }),
-      { from: 'relay.webhook.test-webhook' }
-    );
   });
 
   it.each(['relay.webhook.GitHub.alerts_1', 'relay.webhook.x', 'relay.webhook.x2'])(
-    'starts and verifies inbound and outbound HMAC at the valid address %s',
+    'starts and signs outbound HMAC at the valid address %s',
     async (subject) => {
-      const valid = makeAdapter({ inboundSubject: subject });
+      const valid = makeAdapter({ subject });
       const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
       vi.stubGlobal('fetch', fetchMock);
       try {
         await valid.start(relay);
         expect(valid.getStatus().state).toBe('connected');
-        const body = '{"event":"push","ref":"refs/heads/main"}';
-        expect(
-          await valid.handleInbound(Buffer.from(body), buildHeaders(body, SECRET))
-        ).toMatchObject({ ok: true });
-        expect(relay.publish).toHaveBeenCalledWith(
-          subject,
-          expect.objectContaining({ data: JSON.parse(body) }),
-          { from: 'relay.webhook.test-webhook' }
-        );
         const payload = { text: 'valid namespace outbound' };
         const result = await valid.deliver(subject, {
           id: 'valid-namespace-envelope',
@@ -173,119 +127,6 @@ describe('WebhookAdapter', () => {
       }
     }
   );
-
-  // --- Loop budget ---
-
-  describe('hop budget across a webhook round trip', () => {
-    // Point an outbound webhook at a service that answers back through the
-    // inbound endpoint and you have a loop. Every lap used to arrive as a
-    // brand-new message with a brand-new budget, so the hop counter reset each
-    // time and the guard that exists to stop this never fired.
-
-    beforeEach(async () => {
-      await adapter.start(relay);
-    });
-
-    it('counts one more hop when the request echoes the budget back', async () => {
-      const body = '{"event":"echo"}';
-      const headers = {
-        ...buildHeaders(body, SECRET),
-        'x-relay-hop-count': '2',
-        'x-relay-max-hops': '5',
-      };
-
-      await adapter.handleInbound(Buffer.from(body), headers);
-
-      const [, , options] = vi.mocked(relay.publish).mock.calls[0]!;
-      expect(options.budget).toEqual({ hopCount: 3, maxHops: 5 });
-    });
-
-    it('clamps a declared ceiling instead of trusting it', async () => {
-      // `hopCount` can only ever shorten a chain, so a wrong value there is
-      // self-limiting. `maxHops` is the opposite: a caller declaring 1000 would
-      // hand itself a thousand laps. A request may lower its own ceiling, never
-      // raise it.
-      const body = '{"event":"greedy"}';
-      const headers = {
-        ...buildHeaders(body, SECRET),
-        'x-relay-hop-count': '0',
-        'x-relay-max-hops': '1000',
-      };
-
-      await adapter.handleInbound(Buffer.from(body), headers);
-
-      const [, , options] = vi.mocked(relay.publish).mock.calls[0]!;
-      expect(options.budget).toEqual({ hopCount: 1, maxHops: 5 });
-    });
-
-    it('carries a DECREMENTED call budget and the original deadline back in (DOR-791)', async () => {
-      // The lap that just happened cost a turn, so the republish carries one
-      // less — a webhook pointed back at DorkOS now runs down a real budget
-      // instead of getting a fresh ten every time round.
-      const deadline = Date.now() + 120_000;
-      const body = '{"event":"echo"}';
-      const headers = {
-        ...buildHeaders(body, SECRET),
-        'x-relay-hop-count': '1',
-        'x-relay-max-hops': '5',
-        'x-relay-call-budget': '4',
-        'x-relay-expires-at': String(deadline),
-      };
-
-      await adapter.handleInbound(Buffer.from(body), headers);
-
-      const [, , options] = vi.mocked(relay.publish).mock.calls[0]!;
-      expect(options.budget).toEqual({
-        hopCount: 2,
-        maxHops: 5,
-        callBudgetRemaining: 3,
-        ttl: deadline,
-      });
-    });
-
-    it('floors a spent call budget at zero, which is what the publish gate refuses', async () => {
-      const body = '{"event":"spent"}';
-      const headers = {
-        ...buildHeaders(body, SECRET),
-        'x-relay-hop-count': '1',
-        'x-relay-call-budget': '0',
-      };
-
-      await adapter.handleInbound(Buffer.from(body), headers);
-
-      const [, , options] = vi.mocked(relay.publish).mock.calls[0]!;
-      expect((options.budget as { callBudgetRemaining: number }).callBudgetRemaining).toBe(0);
-    });
-
-    it('clamps a declared call budget and deadline instead of trusting them', async () => {
-      // The mirror of the maxHops clamp: a caller cannot vote itself a bigger
-      // allowance or a longer life by echoing bigger numbers.
-      const body = '{"event":"greedy"}';
-      const headers = {
-        ...buildHeaders(body, SECRET),
-        'x-relay-hop-count': '1',
-        'x-relay-call-budget': '9999',
-        'x-relay-expires-at': String(Date.now() + 999_999_999),
-      };
-
-      await adapter.handleInbound(Buffer.from(body), headers);
-
-      const [, , options] = vi.mocked(relay.publish).mock.calls[0]!;
-      const budget = options.budget as { callBudgetRemaining: number; ttl: number };
-      expect(budget.callBudgetRemaining).toBe(9);
-      expect(budget.ttl).toBeLessThanOrEqual(Date.now() + 3_600_000);
-    });
-
-    it('ignores an unreadable hop count rather than trusting it', async () => {
-      const body = '{"event":"junk"}';
-      const headers = { ...buildHeaders(body, SECRET), 'x-relay-hop-count': 'lots' };
-
-      await adapter.handleInbound(Buffer.from(body), headers);
-
-      const [, , options] = vi.mocked(relay.publish).mock.calls[0]!;
-      expect(options.budget).toBeUndefined();
-    });
-  });
 
   // --- Outbound delivery ---
 
@@ -417,29 +258,9 @@ describe('WebhookAdapter compliance', () => {
     name: 'WebhookAdapter',
     createAdapter: () =>
       new WebhookAdapter('test-webhook', {
-        inbound: { subject: 'relay.webhook.test', secret: SECRET },
+        subject: 'relay.webhook.test',
         outbound: { url: 'https://example.com/hook', secret: SECRET },
       }),
     deliverSubject: 'relay.webhook.test',
-    capabilities: {
-      // Webhook suppresses replayed inbound requests via its nonce map: the same
-      // signed request (identical X-Nonce) delivered twice publishes only once.
-      duplicateInbound: {
-        deliverTwice: async (relay) => {
-          const dupAdapter = new WebhookAdapter('dup-webhook', {
-            inbound: { subject: 'relay.webhook.dup', secret: SECRET },
-            outbound: { url: 'https://example.com/hook', secret: SECRET },
-          });
-          await dupAdapter.start(relay);
-          const body = JSON.stringify({ hello: 'world' });
-          const headers = buildHeaders(body, SECRET);
-          const raw = Buffer.from(body);
-          await dupAdapter.handleInbound(raw, headers);
-          await dupAdapter.handleInbound(raw, headers);
-          await dupAdapter.stop();
-          return vi.mocked(relay.publish).mock.calls.length;
-        },
-      },
-    },
   });
 });

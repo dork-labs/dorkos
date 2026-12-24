@@ -85,7 +85,7 @@ describe('1b. names are exact, not prefixes', () => {
         'w',
         existing,
         {
-          inbound: { subject: 'relay.webhook.w', secret: 'new-inbound-secret-16' },
+          subject: 'relay.webhook.w',
           outbound: {
             url: URL_B,
             secret: 'new-outbound-secret-16',
@@ -174,7 +174,7 @@ describe('4. a masked secret with a new URL', () => {
           WEBHOOK_MANIFEST,
           writer
         )
-      ).toThrow(/A new address needs its secrets entered again: Inbound Secret, Outbound Secret/);
+      ).toThrow(/A new address needs its secrets entered again: Outbound Secret\./);
     }
   });
 
@@ -183,7 +183,7 @@ describe('4. a masked secret with a new URL', () => {
       'wh',
       existing,
       {
-        inbound: { subject: 'relay.webhook.wh', secret: 'new-inbound-secret-16' },
+        subject: 'relay.webhook.wh',
         outbound: {
           url: URL_B,
           secret: 'new-outbound-secret-16',

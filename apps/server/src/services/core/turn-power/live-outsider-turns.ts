@@ -269,11 +269,15 @@ const everSources = new Map<string, ReadMarkSource[]>();
 const EVER_KEY_FIELDS = [
   'kind',
   'connectionId',
+  // Two places inside one account are two sources: a read proven in a trusted team never hides
+  // a read of the same account that proved none.
+  'scope',
   'host',
   'repo',
   'soleHost',
   'soleRepo',
   'server',
+  'endpoint',
   'place',
   'path',
   // Two rooms' words are two sources, and neither is a room read that names no room.

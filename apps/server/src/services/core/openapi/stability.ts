@@ -140,7 +140,6 @@ const GROUP_STABILITY: Readonly<Record<string, ApiStability>> = {
 const OPERATION_STABILITY: Readonly<Record<string, ApiStability>> = {
   // Paged since DOR-4982, so still settling.
   'GET /api/sessions': 'preview',
-  'GET /api/sessions/recent': 'preview',
   // Not paged yet: they page with the A5 paging work.
   'GET /api/mesh/agents/paths': 'preview',
   'GET /api/mesh/agents/{id}/access': 'preview',

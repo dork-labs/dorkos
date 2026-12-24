@@ -281,10 +281,9 @@ describe('main HTTP admission through the real app', () => {
     // same `/` mount on Hono (`routes/a2a.ts`, DOR-2809), so they are asked for
     // by hand below.
     expect(mounts).toContain('/');
-    // 68 -> 67: the signed Relay webhook is no longer its own Express parser
-    // mount; it is a route of the `/api/relay` group on Hono, whose raw bytes
-    // a body rule keeps (`routes/relay-webhooks.ts`), so it is asked for by
-    // hand below.
+    // 68 -> 67: the signed Relay webhook was no longer its own Express parser
+    // mount; it became a route of the `/api/relay` group on Hono, and it is gone
+    // now (spec `one-wake-and-watchers` §10.6).
     // 67 -> 69: the two space groups' gates are `use` mounts of their own on
     // Hono (`/api/community-connections/*`, `/api/communities/*`), beside the
     // groups' `route` mounts (DOR-2815).
@@ -368,7 +367,6 @@ describe('main HTTP admission through the real app', () => {
       '/api/connectors/providers',
       '/.well-known/agent-card.json',
       '/a2a',
-      '/api/relay/webhooks/admission-fixture',
       '/api/activity',
       '/api/audit',
       '/api/sessions/running',

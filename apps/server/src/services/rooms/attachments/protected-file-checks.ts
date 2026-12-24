@@ -12,7 +12,8 @@
  *
  * @module services/rooms/attachments/protected-file-checks
  */
-import { canvasSourcePath } from '../../canvas/index.js';
+import type { UiCommand } from '@dorkos/shared/types';
+import { canvasSourcePath, canvasSourceRefusal } from '../../canvas/index.js';
 import {
   registerMarkedHoldByInput,
   registerPreGateRefusal,
@@ -33,6 +34,20 @@ import type { CapabilityDeps } from '../../core/capabilities/index.js';
  * which keeps the card.
  */
 const ownFilesOnly = new WeakMap<object, boolean>();
+
+/**
+ * Why a canvas command's file may not go on a room's canvas (DOR-4060), in the sentence the
+ * agent reads, or `null`: the browser seat's room write asks it again before it copies a byte.
+ *
+ * @param command - The validated `control_ui` command.
+ * @param cwd - Where the turn stands; a relative path resolves against it.
+ */
+export function protectedCanvasCommandRefusal(
+  command: UiCommand,
+  cwd: string | undefined
+): string | null {
+  return canvasSourceRefusal(command, cwd)?.message ?? null;
+}
 
 /** The running server's rooms service, or `undefined` before one is set. */
 function activeRooms(): ReturnType<typeof getRoomService> | undefined {

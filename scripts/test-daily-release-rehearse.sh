@@ -319,7 +319,11 @@ check 'slot-done skips on a rehearsal' "    if: >-
       !cancelled() && !inputs.rehearse && needs.plan.result == 'success' && needs.plan.outputs.step == 'cut' &&
       ((needs.due.outputs.due == 'true' && needs.cut.result != 'failure') ||
       (github.event_name == 'workflow_dispatch' && needs.cut.result == 'success'))" "$(key "$(job slot-done)" if)"
-check 'inputs.rehearse: the five skips, the rehearse job, the run group and two env lines' 9 "$(count 'inputs\.rehearse' "$(grep -v '^ *#' "$wf")")"
+# postpub-due dispatches nothing itself, but a rehearsal wakes no check (ledger 261223-222053).
+check 'postpub-due skips on a rehearsal' "    if: >-
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live == 'true' &&
+      !inputs.rehearse" "$(key "$(job postpub-due)" if)"
+check 'inputs.rehearse: the six skips, the rehearse job, the run group and two env lines' 10 "$(count 'inputs\.rehearse' "$(grep -v '^ *#' "$wf")")"
 check 'a rehearsal run has its own run group' $'concurrency:\n  group: daily-release${{ inputs.rehearse && \'-rehearsal\' || \'\' }}\n  cancel-in-progress: false' \
   "$(awk '/^concurrency:$/ {on = 1} on && /^$/ {exit} on' "$wf")"
 

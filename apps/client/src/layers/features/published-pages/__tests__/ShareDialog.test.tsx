@@ -10,6 +10,14 @@ import { createMockPage, createMockTransport } from '@dorkos/test-utils';
 import { TransportProvider } from '@/layers/shared/model';
 import { PublishedPagesList } from '../ui/PublishedPagesList';
 
+// The Pages screen keeps its filters in the address; these tests set none.
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/react-router')>()),
+  useNavigate: () => () => {},
+  useSearch: () => ({}),
+  useRouter: () => ({ state: { location: { search: {} } } }),
+}));
+
 Element.prototype.hasPointerCapture = () => false;
 Element.prototype.setPointerCapture = () => {};
 Element.prototype.releasePointerCapture = () => {};
@@ -38,12 +46,12 @@ function setup(pages: PageRow[], over: Partial<Transport> = {}) {
 }
 
 beforeEach(() => {
-  // A desktop width, so the dialog is a dialog, not a sheet.
-  window.matchMedia = vi.fn().mockReturnValue({
-    matches: true,
+  // A desktop width, so the dialog is a dialog and the row's menu a menu, not sheets.
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: !query.includes('max-width'),
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
-  }) as never;
+  })) as never;
 });
 afterEach(() => cleanup());
 

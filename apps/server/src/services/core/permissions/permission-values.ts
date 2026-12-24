@@ -36,7 +36,8 @@ export type PermissionErrorCode =
   | 'UNKNOWN_TRUSTED_SOURCE'
   | 'TOO_MANY_TRUSTED_SOURCES'
   | 'TRUSTED_SOURCE_NEVER_MATCHES'
-  | 'TRUSTED_SOURCE_NOT_YET';
+  | 'TRUSTED_SOURCE_BAD_SCOPE'
+  | 'MCP_SERVER_UNBOUND';
 
 /** A permission write the service refused, with the HTTP status that fits it. */
 export class PermissionError extends Error {

@@ -150,9 +150,25 @@ describe('isTrustedSource', () => {
     expect(isTrustedSource({ kind: 'connector', connectionId: 'conn-other' }, wren)).toBe(false);
   });
 
-  it('never matches a connection entry narrowed to a place inside it', () => {
-    list = [{ ...LINEAR, scope: { kind: 'team', value: 'ENG' } }];
+  it('matches a narrowed entry only on the place the read proved, by kind and value', () => {
+    const team = '11111111-2222-4333-8444-555555555555';
+    list = [{ ...LINEAR, scope: { kind: 'team', value: team } }];
+    const proved = (kind: 'team' | 'repo', value: string) =>
+      isTrustedSource({ ...linearRead, scope: { kind, value } }, wren);
+    expect(proved('team', team)).toBe(true);
+    // No proven place, another team, another kind of place, or another account: still marks.
     expect(isTrustedSource(linearRead, wren)).toBe(false);
+    expect(proved('team', '66666666-7777-4888-8999-aaaaaaaaaaaa')).toBe(false);
+    expect(proved('repo', team)).toBe(false);
+    expect(
+      isTrustedSource(
+        { kind: 'connector', connectionId: 'conn-other', scope: { kind: 'team', value: team } },
+        wren
+      )
+    ).toBe(false);
+    // A connection-wide entry still covers every read of its account, proven or not.
+    list = [LINEAR];
+    expect(proved('team', team)).toBe(true);
   });
 
   it('gives an agent the owner did not make no global trusted source (bar 4)', () => {
@@ -225,12 +241,21 @@ describe('isTrustedSource', () => {
     ).toBe(false);
   });
 
-  it('trusts no MCP read by its server name alone, even an entry stored before (M3)', () => {
+  it('trusts an MCP read only at the endpoint its entry was added with, never by name (M3)', () => {
+    const read = { kind: 'mcp', tool: 'mcp__notion__search', server: 'notion' } as const;
+    const bound = { ...NOTION, endpoint: 'a'.repeat(64) };
+    // An entry stored with no endpoint matches nothing, whatever the read says.
     list = [NOTION];
-    expect(
-      isTrustedSource({ kind: 'mcp', tool: 'mcp__notion__search', server: 'notion' }, wren)
-    ).toBe(false);
+    expect(isTrustedSource(read, wren)).toBe(false);
+    expect(isTrustedSource({ ...read, endpoint: 'a'.repeat(64) }, wren)).toBe(false);
+    list = [bound];
+    expect(isTrustedSource({ ...read, endpoint: 'a'.repeat(64) }, wren)).toBe(true);
+    expect(isTrustedSource({ ...read, endpoint: 'b'.repeat(64) }, wren)).toBe(false);
+    expect(isTrustedSource(read, wren)).toBe(false);
     expect(isTrustedSource({ kind: 'mcp', tool: 'notion_search' }, wren)).toBe(false);
+    expect(
+      isTrustedSource({ ...read, server: 'notion-copy', endpoint: 'a'.repeat(64) }, wren)
+    ).toBe(false);
   });
 
   it('matches a local path at or inside the entry, never a sibling that shares its prefix', () => {

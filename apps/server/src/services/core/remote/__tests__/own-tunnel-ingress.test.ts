@@ -145,7 +145,6 @@ describe('own-tunnel ingress: normalise, then match', () => {
     '/.well-known/security.txt',
     // Open until Security rules otherwise: outside services reach this computer only here.
     '/api/connectors/webhooks/cpi_abc',
-    '/api/relay/webhooks/made-up',
     // Key-only from another device (mcp-auth), as the docs offer.
     '/mcp',
   ])('still hands the app’s own %s to the front door', async (target) => {

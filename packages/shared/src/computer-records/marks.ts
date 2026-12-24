@@ -43,8 +43,13 @@ const ReadSourceSchema = z.discriminatedUnion('kind', [
     place: z.enum(['temp', 'own-folder-in-temp', 'downloads', 'room-attachments']).optional(),
   }),
   z.strictObject({
-    kind: z.enum(['room', 'chat', 'tool', 'dorkos-tool', 'memory', 'unknown']),
+    kind: z.enum(['room', 'chat', 'tool', 'dorkos-tool', 'memory']),
     tool: NameSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('unknown'),
+    tool: NameSchema,
+    reason: z.literal('pre-upgrade-beat-record').optional(),
   }),
 ]);
 

@@ -96,6 +96,8 @@ export interface BeatTurnSummary {
   startedAt: string;
   /** Its record line. */
   summary: string;
+  /** The beat's id. */
+  beatId: string;
 }
 
 /** The report queue and the open raises. */
@@ -279,7 +281,11 @@ export class RaiseStore {
    */
   openRaises(agentId: string, sinceIso?: string, limit = OPEN_RAISES_MAX): OpenRaise[] {
     const rows = this.db
-      .select({ key: heartbeatOutbox.key, text: heartbeatOutbox.text })
+      .select({
+        key: heartbeatOutbox.key,
+        text: heartbeatOutbox.text,
+        beatId: heartbeatOutbox.beatId,
+      })
       .from(heartbeatOutbox)
       .where(
         and(
@@ -358,7 +364,11 @@ export class RaiseStore {
    */
   turnSummariesSince(agentId: string, sinceIso: string | null): BeatTurnSummary[] {
     return this.db
-      .select({ startedAt: heartbeatBeats.startedAt, summary: heartbeatBeats.summary })
+      .select({
+        startedAt: heartbeatBeats.startedAt,
+        summary: heartbeatBeats.summary,
+        beatId: heartbeatBeats.id,
+      })
       .from(heartbeatBeats)
       .where(
         and(
@@ -370,7 +380,7 @@ export class RaiseStore {
       )
       .orderBy(asc(heartbeatBeats.startedAt))
       .all()
-      .map((row) => ({ startedAt: row.startedAt, summary: row.summary ?? '' }));
+      .map((row) => ({ startedAt: row.startedAt, summary: row.summary ?? '', beatId: row.beatId }));
   }
 
   /**

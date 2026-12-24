@@ -34,6 +34,7 @@ import { createSessionLocationsRoutes } from '../session-locations.js';
 import { sessionLocationStore } from '../../services/core/runtime-seam/session-location-store.js';
 import { createSessionRoutes, type SessionRouteDeps } from '../sessions.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
+import { chatReadRoutes } from './chat-read-routes.js';
 
 /** The temp folder every case's folders live in. */
 export let root: string | undefined;
@@ -68,7 +69,7 @@ beforeAll(async () => {
 /** Cases exercising handover can install the same turn port as boot. */
 export const personTurns: Pick<SessionRouteDeps, 'turns'> = {};
 
-/** The real owner sign-in, over the session and saved-folder routes. */
+/** The real owner sign-in, over the session, saved-folder and chat-read routes. */
 export const harness = frontDoorStepUpHarness(() => {
   const db = harness.db();
   runtime.withScenarios([reply, reply, reply, reply]);
@@ -99,6 +100,11 @@ export const harness = frontDoorStepUpHarness(() => {
         personBirth: sessionLocationStore(db),
         roomSessionPlace: place,
       }),
+    },
+    // `GET /api/sessions/:id` is `sessions.get` on the capability mount (DOR-4978).
+    {
+      path: '/',
+      routes: chatReadRoutes(),
     },
   ];
 });

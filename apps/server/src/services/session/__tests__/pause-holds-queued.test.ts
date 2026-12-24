@@ -22,11 +22,11 @@ import {
   resumeStrandedChatQueues,
 } from '../../extensions/agent-send/agent-send-defaults.js';
 import { askWith } from './launch-ask.fixture.js';
+import type { AgentPauseService } from '../../mesh/pause/agent-pause.js';
 import {
-  AgentPauseService,
-  initAgentPause,
+  installPauseService,
   resetAgentPause,
-} from '../../mesh/pause/agent-pause.js';
+} from '../../mesh/pause/__tests__/pause-service.fixtures.js';
 import {
   dispatchMessage,
   listQueuedMessages,
@@ -143,8 +143,7 @@ beforeEach(() => {
     managedWorkspaceOwner: () => null,
     roomsDir: null,
   });
-  pauses = new AgentPauseService({ db, runtimes: () => runtimeRegistry.listRuntimes() });
-  initAgentPause(pauses);
+  pauses = installPauseService({ db, runtimes: () => runtimeRegistry.listRuntimes() });
   queue = new MessageQueueStore(db);
   setMessageQueueStore(queue);
   inner = new FakeAgentRuntime('pause-holds').withScenarios([longTurn, quick, quick]);

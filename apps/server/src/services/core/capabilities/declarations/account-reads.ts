@@ -1,5 +1,6 @@
 /**
- * How the DorkOS account's capabilities and the owner's first-run welcome class what they return,
+ * How the DorkOS account's capabilities, the owner's first-run welcome, spending writes and
+ * Claude sign-ins class what they return,
  * for `DORKOS_TOOL_READS` (`../dorkos-tool-reads.ts`, which spreads this table in). Split out of
  * that file so it stays under the line limit.
  *
@@ -28,4 +29,14 @@ export const ACCOUNT_READS: Readonly<Record<string, DorkosToolRead>> = {
   'cloud.restore_community': 'local',
   // DorkBot's first-run welcome (DOR-4978): the #team entry this server posted.
   'onboarding.post_welcome': 'local',
+  // The owner's spend limit and an app's price (DOR-4978): the spending summary DorkOS keeps.
+  'connectors.set_spending_limit': 'local',
+  'connectors.set_spending_price': 'local',
+  // The person's Claude sign-in list (DOR-4978): account labels, folder names, masked emails.
+  'runtimes.claude_signins': 'local',
+  'runtimes.add_never_use_organization': 'local',
+  'runtimes.remove_never_use_organization': 'local',
+  'runtimes.add_never_use_folder': 'local',
+  'runtimes.remove_never_use_folder': 'local',
+  'runtimes.confirm_signin': 'local',
 };

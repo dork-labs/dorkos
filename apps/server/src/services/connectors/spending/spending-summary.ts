@@ -2,7 +2,7 @@
  * What the Spending block reads (spec DOR-4204 §2.1): the limit, the prices
  * and this month's meter, amounts as micro-unit strings. Shared by the read
  * door (`spending-read-capability.ts`) and the writes that answer it
- * (`routes/connector-spending.ts`).
+ * (`spending-write-capabilities.ts`).
  *
  * @module services/connectors/spending/spending-summary
  */

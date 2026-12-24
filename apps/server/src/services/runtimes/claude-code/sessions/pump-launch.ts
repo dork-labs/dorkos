@@ -235,7 +235,8 @@ export function createPumpLauncher(
       // reason. Skipping them here would leave a warm session's model cache, MCP
       // snapshot, command palette and subagent list empty for as long as it
       // stayed warm.
-      afterServers: (running) => fireLaunchProbes(running, opts),
+      afterServers: (running) =>
+        fireLaunchProbes(running, opts, { sessionId, sdkOptions: plan.sdkOptions }),
       // What it holds is not known, so the next dispatch sends its list again.
       onServersNotHeld: (running) => callbacks.onServersNotHeld(running),
     });
