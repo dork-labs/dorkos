@@ -38441,7 +38441,7 @@
             }
           },
           "409": {
-            "description": "`already_resolved`: the first run finished or was dismissed.",
+            "description": "`already_resolved`: the first run finished or was dismissed. `conflict`: DorkBot is off on this server and has no seat in #team.",
             "content": {
               "application/problem+json": {
                 "schema": {

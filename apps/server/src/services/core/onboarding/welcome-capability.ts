@@ -15,6 +15,7 @@
  * @module services/core/onboarding/welcome-capability
  */
 import type { AccountOwnerCopy } from '@dorkos/shared/capabilities';
+import { DORKBOT_OFF_MESSAGE } from '@dorkos/shared/dorkbot-templates';
 import { OnboardingWelcomeResultSchema } from '@dorkos/shared/onboarding-schemas';
 import { z } from 'zod';
 
@@ -25,7 +26,12 @@ import {
   type CapabilityDomain,
 } from '../capabilities/capability-definition.js';
 import { FirstRunError } from './first-run.js';
-import { WelcomeUnavailableError, postFirstRunWelcome, type WelcomeDeps } from './welcome.js';
+import {
+  WelcomeDorkBotOffError,
+  WelcomeUnavailableError,
+  postFirstRunWelcome,
+  type WelcomeDeps,
+} from './welcome.js';
 
 /** The welcome's tool codes, each with the hand route's problem code and sentence. */
 export const ONBOARDING_TOOL_REFUSALS = {
@@ -35,6 +41,7 @@ export const ONBOARDING_TOOL_REFUSALS = {
     detail: '#team or DorkBot isn’t ready yet. Try again.',
   },
   WELCOME_FAILED: { code: 'internal_error', detail: 'Couldn’t post DorkBot’s welcome. Try again.' },
+  DORKBOT_OFF: { code: 'conflict', detail: DORKBOT_OFF_MESSAGE },
 } as const;
 
 type WelcomeRefusal = keyof typeof ONBOARDING_TOOL_REFUSALS;
@@ -85,7 +92,11 @@ export function createOnboardingDomain(
     },
     network: 'handler-rules',
     httpErrors: {
-      409: { description: '`already_resolved`: the first run finished or was dismissed.' },
+      409: {
+        description:
+          '`already_resolved`: the first run finished or was dismissed. `conflict`: DorkBot is ' +
+          'off on this server and has no seat in #team.',
+      },
       503: { description: '`temporarily_unavailable`: #team, or DorkBot in it, is not ready yet.' },
     },
     invoke: async () => {
@@ -94,6 +105,7 @@ export function createOnboardingDomain(
       } catch (error) {
         if (error instanceof FirstRunError) refuse('ONBOARDING_FINISHED');
         if (error instanceof WelcomeUnavailableError) refuse('WELCOME_UNAVAILABLE');
+        if (error instanceof WelcomeDorkBotOffError) refuse('DORKBOT_OFF');
         logger.warn('[Onboarding] welcome failed', logError(error));
         refuse('WELCOME_FAILED');
       }

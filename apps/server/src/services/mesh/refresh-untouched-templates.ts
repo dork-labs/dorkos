@@ -245,10 +245,13 @@ export interface TemplateRefreshSummary {
  *
  * @param workspaces - Absolute paths to every registered agent workspace.
  * @param dorkHome - Resolved DorkOS data directory (see `lib/dork-home.ts`).
+ * @param options - `dorkBot: false` when DorkBot is off on this server (spec
+ *   `send-to-an-agent` §13): DorkBot's `AGENTS.md` is then left alone.
  */
 export async function refreshUntouchedTemplates(
   workspaces: readonly string[],
-  dorkHome: string
+  dorkHome: string,
+  options: { dorkBot?: boolean } = {}
 ): Promise<TemplateRefreshSummary> {
   const summary: TemplateRefreshSummary = { souls: 0, dorkbotAgentsMd: false };
 
@@ -271,7 +274,9 @@ export async function refreshUntouchedTemplates(
 
   const dorkbotAgentsMd = path.join(dorkHome, 'agents', DORKBOT_AGENT_NAME, 'AGENTS.md');
   try {
-    summary.dorkbotAgentsMd = await refreshFile(dorkbotAgentsMd, refreshDorkbotAgentsMd);
+    if (options.dorkBot !== false) {
+      summary.dorkbotAgentsMd = await refreshFile(dorkbotAgentsMd, refreshDorkbotAgentsMd);
+    }
   } catch (err) {
     logger.warn("[Mesh] Could not refresh DorkBot's AGENTS.md", logError(err));
   }

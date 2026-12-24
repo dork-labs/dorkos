@@ -108074,7 +108074,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `already_resolved`: the first run finished or was dismissed. */
+            /** @description `already_resolved`: the first run finished or was dismissed. `conflict`: DorkBot is off on this server and has no seat in #team. */
             409: {
                 headers: {
                     [name: string]: unknown;
