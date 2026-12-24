@@ -28,7 +28,7 @@ export class OpenCodeToolTurnContext {
     private readonly isCurrent: () => boolean,
     private readonly readMode: () => string | undefined,
     private readonly turn:
-      Pick<OpenCodeTurnOptions, 'permissionCeiling' | 'unattended'> | undefined,
+      Pick<OpenCodeTurnOptions, 'permissionCeiling' | 'unattended' | 'runId'> | undefined,
     signal: AbortSignal,
     /** The chat the turn runs in, so its rules object can be read; absent in some tests. */
     private readonly sessionId?: string
@@ -49,6 +49,7 @@ export class OpenCodeToolTurnContext {
       effectiveMode: effectiveApprovalMode(mode, this.turn?.permissionCeiling),
       chosenMode: chosenModeOfTurn(OPENCODE_CAPABILITIES.permissionModes, mode, {
         sessionId: this.sessionId,
+        runId: this.turn?.runId,
         ceiling: this.turn?.permissionCeiling,
         fallback: chosenModeWithinOwnBounds,
       }),
