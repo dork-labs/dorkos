@@ -49,6 +49,11 @@ export async function toolTurnFixture(
   initConfigManager(path.join(home, 'test-config'));
   const desk = path.join(home, 'worktree');
   await mkdir(desk);
+  // A small person's home: on Linux a Full start scans the home's files first,
+  // and the machine's real one is far too big for a unit test.
+  const person = path.join(home, 'person');
+  await mkdir(person);
+  vi.stubEnv('HOME', person);
   registerTestHomes([home], { managed: { [desk]: home } });
   const db = createTestDb();
   initAgentIdentityService(db);
@@ -119,6 +124,7 @@ export async function toolTurnFixture(
       db.$client.close();
       resetAgentIdentityService();
       clearTestHomes();
+      vi.unstubAllEnvs();
       await rm(home, { recursive: true, force: true });
     },
   };

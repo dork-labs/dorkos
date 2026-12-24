@@ -35,9 +35,6 @@ import {
 } from '../opencode/__tests__/opencode-sse-fixtures.js';
 import { toolTurnFixture as openCodeFixture } from '../opencode/__tests__/tool-turn/fixture.js';
 
-// On Linux the first Codex Full start in a process waits for its home's file scan.
-vi.setConfig({ testTimeout: 30_000 });
-
 type Fixture = Awaited<ReturnType<typeof codexFixture | typeof openCodeFixture>>;
 const ADAPTERS = [
   ['Codex', codexFixture],
