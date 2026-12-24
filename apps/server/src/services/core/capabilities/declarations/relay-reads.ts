@@ -42,6 +42,7 @@ export const RELAY_READS: Readonly<Record<string, DorkosToolRead>> = {
   // text, and a seen chat the name its platform gave it, unsanitized here.
   'relay.reload_connections': 'local',
   'relay.turn_off_connection': 'local',
+  'relay.turn_on_connection': 'local',
   'relay.list_connection_events': 'outside',
   'relay.list_connection_chats': 'outside',
 };

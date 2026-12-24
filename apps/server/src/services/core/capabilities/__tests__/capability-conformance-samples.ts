@@ -8,7 +8,10 @@
  * @module services/core/capabilities/__tests__/capability-conformance-samples
  */
 import { conformanceStartInputs } from './capability-conformance-starts.js';
-import { conformanceMountMoveSamples } from './capability-conformance-mount-samples.js';
+import {
+  conformanceConnectionSwitches,
+  conformanceMountMoveSamples,
+} from './capability-conformance-mount-samples.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 
 /**
@@ -96,7 +99,7 @@ export function conformanceRestDeps(): Pick<
       },
     },
     relayConnectionDoorDeps: {
-      adapterManager: { reload: async () => undefined, disable: async () => undefined },
+      adapterManager: conformanceConnectionSwitches,
     },
     // `/api/program-claims` (DOR-5463): no call here is a program, so the program bar refuses each.
     programClaimDeps: { service: {} as never },

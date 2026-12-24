@@ -67,9 +67,10 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 283 -> 282: a room canvas document's review read moved onto the mount, at its own path (DOR-4978).
 // 282 -> 279: the preset, the defaults and an Undo of a permission change moved onto the mount, behind the decision-authority bar (DOR-4978).
 // 279 -> 278: putting a reviewed file back moved onto the mount, beside the review's read (DOR-4978).
-// 278 -> 270: remote access setup, mode and close, turning off the own tunnel, and a connection's
+// 278 -> 276: turning a chat connection back on (front-door step-up) and keeping credits out of a chat's project (person bar) moved onto the mount (DOR-4978).
+// 276 -> 268: remote access setup, mode and close, turning off the own tunnel, and a connection's
 // notification reads and remove moved onto the mount (DOR-4978, DOR-5520).
-const PENDING_CEILING = 270;
+const PENDING_CEILING = 268;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

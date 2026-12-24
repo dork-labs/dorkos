@@ -5,6 +5,18 @@
  */
 
 /**
+ * The chat-connection switches the connection doors call (turn off, turn back on): every
+ * call answers nothing, so each door reaches its own refusal or its no-op.
+ */
+export const conformanceConnectionSwitches = {
+  reload: async () => undefined,
+  disable: async () => undefined,
+  enable: async () => undefined,
+  getAdapter: () => undefined,
+  resolveAdapterName: (id: string) => id,
+};
+
+/**
  * Each door's sample input. Below the mount, with no agent computer, account or room caller,
  * each answers or refuses on its own, structured, as the suite asks of a wired capability.
  *
@@ -50,6 +62,9 @@ export function conformanceMountMoveSamples(
       content: 'conformance',
       expectedHash: 'a-conformance-hash',
     },
+    // Turning a chat connection back on, and keeping credits out of a chat's project.
+    'relay.turn_on_connection': { id: 'conformance-connection' },
+    'runtimes.keep_credits_out_of_project': { sessionId: 'conformance-session' },
     // A connection's notifications: behind the account-decision bar, refused before any service.
     'connectors.list_event_definitions': { connectionId: 'conformance-connection' },
     'connectors.list_event_subscriptions': { connectionId: 'conformance-connection' },

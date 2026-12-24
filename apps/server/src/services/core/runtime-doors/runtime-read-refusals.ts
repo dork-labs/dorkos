@@ -25,6 +25,12 @@ export const RUNTIME_READ_SENTENCES = {
   setupFailed: 'Could not read your saved settings.',
   modelSetupFailed: 'Could not read your model setup.',
   outsideFolder: 'That folder is outside the folders DorkOS may open.',
+  // Keeping credits out of a chat's project (`account-rules/project-credits-capability.ts`), as the hand route said.
+  projectCreditsNoChat: 'DorkOS couldn’t find that chat’s folder.',
+  projectCreditsNoProject:
+    'This folder isn’t in a project (a git repository), so there is no project to ' +
+    'keep credits out of. Use your own sign-in for this chat instead.',
+  projectCreditsFailed: 'Could not save which accounts this project may use.',
   // The turn controls (`turn-control-capabilities.ts`), as the session hand routes said them.
   turnsNotReady: 'Chats are not ready yet.',
   invalidChatId: 'That chat id isn’t valid.',
@@ -153,6 +159,9 @@ export const RUNTIME_TOOL_REFUSALS: Readonly<Record<string, RuntimeToolRefusal>>
     alsoSays: SHIPPED_RUNTIMES.map(runtimeNotAvailableSentence),
   },
   LIMIT_HISTORY_FAILED: { code: 'internal_error', detail: S.limitHistoryFailed },
+  PROJECT_CREDITS_NO_CHAT: { code: 'session_not_found', detail: S.projectCreditsNoChat },
+  PROJECT_CREDITS_NO_PROJECT: { code: 'conflict', detail: S.projectCreditsNoProject },
+  PROJECT_CREDITS_FAILED: { code: 'internal_error', detail: S.projectCreditsFailed },
   // A chat a mini app started, still opening (`chat-read-capabilities.ts`): the start rides along.
   SESSION_START_PENDING: {
     code: 'session_start_pending',
