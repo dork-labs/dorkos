@@ -80,7 +80,7 @@ vi.mock('../../services/core/config-manager.js', () => ({
   },
 }));
 
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withRoomDoors } from '../../http/__tests__/composed-listener.js';
 import {
   createRoomSubsystem,
   setRoomAttachmentStores,
@@ -96,7 +96,7 @@ import {
 // The server's real routing: `/api/read-cursors` answers from the Hono `/api`
 // app, the rooms routes from Express behind it.
 const admission = new MainRequestAdmission();
-const server = listeningServer(composedListener(admission));
+const server = listeningServer(composedListener(admission, withRoomDoors()));
 
 const ANA_PATH = '/agents/ana';
 

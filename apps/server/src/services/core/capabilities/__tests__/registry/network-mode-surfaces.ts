@@ -192,6 +192,23 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
     '/api/relay/unclaimed-chats/{id}/leave',
     undefined,
   ],
+  ['relay.remove_dead_letters', 'handler-rules', 'delete', '/api/relay/dead-letters', 'person'],
+  ['rooms.halt', 'handler-rules', 'post', '/api/rooms/{id}/halt', undefined],
+  ['rooms.halt_agent', 'handler-rules', 'post', '/api/rooms/{id}/halt/{authorId}', undefined],
+  [
+    'rooms.promote_hold',
+    'handler-rules',
+    'post',
+    '/api/rooms/{id}/holds/{authorId}/promote',
+    undefined,
+  ],
+  [
+    'rooms.remove_member',
+    'handler-rules',
+    'delete',
+    '/api/rooms/{id}/members/{authorId}',
+    undefined,
+  ],
   ['sessions.interrupt', 'lowers-power', 'post', '/api/sessions/{sessionId}/interrupt', 'person'],
   [
     'sessions.report_stream_health',

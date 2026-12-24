@@ -122,11 +122,11 @@ describe('a room’s repo is append-only', () => {
   });
 
   it('exposes exactly the room verbs, and no repo verb beyond the three', async () => {
-    const tools = roomsDomain.capabilities.map((capability) => capability.surfaces.mcp?.toolName);
+    const tools = roomsDomain.capabilities.flatMap((capability) => capability.surfaces.mcp ?? []);
     // The whole hand, pinned. A new verb here is a new thing an agent can do in
     // somebody else's room, and it should be argued for in a review rather than
     // arrive with a passing suite.
-    expect(tools).toEqual([
+    expect(tools.map((mcp) => mcp.toolName)).toEqual([
       'post_to_room',
       'react_to_room_entry',
       'merge_to_room_main',

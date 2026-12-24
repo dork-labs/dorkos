@@ -106,9 +106,7 @@ import {
   CreateRoomRequestSchema,
   ListRoomEntriesQuerySchema,
   ListRoomsQuerySchema,
-  HaltRoomResponseSchema,
   MergeRoomRepoRequestSchema,
-  PromoteHoldResponseSchema,
   PostThreadReplyRequestSchema,
   PostToRoomRequestSchema,
   RoomAttachmentUploadResponseSchema,
@@ -3340,11 +3338,6 @@ registry.registerPath({
 /** `:id` on every room path. A ULID, not a UUID — rooms are minted by `ulidx`. */
 const RoomIdParams = z.object({ id: z.string().min(1) });
 
-/** One room, plus the agent whose waiting message a call is about. */
-const RoomHoldParams = z.object({
-  id: z.string().min(1),
-  authorId: z.string().min(1),
-});
 /** `:id` plus the `:authorId` the membership routes address. */
 const RoomMemberParams = RoomIdParams.extend({ authorId: z.string().min(1) });
 /** `:id` plus the `:entryId` a reaction attaches to — the entry's ULID, not its seq. */
@@ -3716,20 +3709,6 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'delete',
-  path: '/api/rooms/{id}/members/{authorId}',
-  tags: ['Rooms'],
-  summary: 'Remove a member from a room',
-  description: "Operator-only. Also drops that member's per-room session binding.",
-  request: { params: RoomMemberParams },
-  responses: {
-    204: { description: 'Member removed' },
-    403: roomOperatorOnly,
-    404: problemResponse('No such room, or not a member of it'),
-  },
-});
-
-registry.registerPath({
   method: 'patch',
   path: '/api/rooms/authors/{authorId}/handle',
   tags: ['Rooms'],
@@ -3778,64 +3757,6 @@ registry.registerPath({
     400: problemResponse('Validation error, or the root entry is itself a reply'),
     404: problemResponse('No such room, not a member of it, or no such entry in it'),
     409: problemResponse('The room is archived'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/halt',
-  tags: ['Rooms'],
-  summary: 'Stop every turn running in a room',
-  description:
-    'A control action, not a message. It interrupts every in-flight agent turn in the room, drops the working indicators, and writes one `halted` notice everyone in the room can see. Stopping is NEVER inferred from message text: a person who sends the word "stop" as a message has sent a message, and the agents answer it like any other. Takes no body. Only a person may call it — an agent stopping its room-mates would be arbitration this domain has declined — so a live agent is refused 403 and a caller whose agent token does not verify is refused 401. Allowed on an archived room, unlike every other write here: archiving stops a room gaining messages, and a turn that was already running is still running.',
-  request: { params: RoomIdParams },
-  responses: {
-    200: {
-      description: 'How many in-flight turns were interrupted; 0 when the room was idle',
-      content: { 'application/json': { schema: HaltRoomResponseSchema } },
-    },
-    401: roomAgentUnverified,
-    403: problemResponse('The caller is not a person; agents do not stop each other'),
-    404: problemResponse('No such room, or not a member of it'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/halt/{authorId}',
-  tags: ['Rooms'],
-  summary: 'Stop one agent in a room',
-  description:
-    'A control action, not a message, scoped to one agent. It interrupts that agent’s in-flight turn here, throws away the answer if the turn streams one anyway, drops the messages it had not read yet in this room, releases its working indicator, and writes one `halted` notice naming who stopped whom. Every other agent in the room keeps working. Takes no body. Only a person may call it — a live agent is refused 403 and a caller whose agent token does not verify is refused 401. Allowed on an archived room, like the room-wide stop.',
-  request: { params: RoomMemberParams },
-  responses: {
-    200: {
-      description:
-        'Whether a turn was interrupted: 1, or 0 when the agent was not running one here',
-      content: { 'application/json': { schema: HaltRoomResponseSchema } },
-    },
-    401: roomAgentUnverified,
-    403: problemResponse('The caller is not a person; agents do not stop each other'),
-    404: problemResponse('No such room, not a member of it, or no such agent on its roster'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/holds/{authorId}/promote',
-  tags: ['Rooms'],
-  summary: 'Ask for this room to be answered first',
-  description:
-    'One agent is one working directory, so a message addressed to an agent that is mid-turn in another room waits rather than being refused. This asks for THIS room to be the next one that agent answers. It REORDERS and never preempts: the blocking turn is untouched, nothing is interrupted, and the promoted message still waits for the agent to be free — a room that is passed over is next after that. Takes no body. Only a person may call it, exactly as with `halt` — a live agent is refused 403 and a caller whose agent token does not verify is refused 401. `{ "promoted": false }` means there was nothing waiting, which is a normal answer and not an error.',
-  request: { params: RoomHoldParams },
-  responses: {
-    200: {
-      description: 'Whether there was a waiting message to move to the front',
-      content: { 'application/json': { schema: PromoteHoldResponseSchema } },
-    },
-    401: roomAgentUnverified,
-    403: problemResponse('The caller is not a person; agents do not reorder each other'),
-    404: problemResponse('No such room, or not a member of it'),
   },
 });
 

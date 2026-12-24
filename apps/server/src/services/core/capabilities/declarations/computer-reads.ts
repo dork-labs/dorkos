@@ -41,4 +41,11 @@ export const COMPUTER_READS: Readonly<Record<string, DorkosToolRead>> = {
   'computers.start_chat': 'local',
   'computers.take_control': 'local',
   'computers.send_input': 'local',
+  // A person's room controls and removing dead letters (DOR-4978): each answers a count, a yes
+  // or nothing, which DorkOS made; no agent reaches the dead-letter removal.
+  'rooms.remove_member': 'local',
+  'rooms.halt': 'local',
+  'rooms.halt_agent': 'local',
+  'rooms.promote_hold': 'local',
+  'relay.remove_dead_letters': 'local',
 };

@@ -48,7 +48,7 @@ type Reach = 'list' | 'refused' | 'observe' | 'handler-rules';
 interface Row {
   readonly reach: Reach;
   readonly rules?: readonly (NetworkHandlerRule | 'none')[];
-  readonly bar?: 'person' | 'account-decision' | 'account-owner';
+  readonly bar?: 'person' | 'account-decision' | 'account-owner' | 'room-caller';
   readonly movesWith?: string;
   readonly reason: string;
 }
@@ -85,6 +85,18 @@ const OWNER_BAR_ROWS: ReadonlySet<string> = new Set([
  */
 function isOwnerBarShape(shape: string): boolean {
   return [...OWNER_BAR_ROWS].some((key) => routeKey(...splitEntry(key)) === shape);
+}
+/**
+ * The bar a moved capability keeps, as a row names it: its caller bar, or `room-caller` for one
+ * that takes the room routes' own caller (`http.roomCaller`) and no caller bar (DOR-4978), so a
+ * room row's bar is the room's own check, which answers a non-member 404 before anything else.
+ *
+ * @param capability - The capability now serving the row.
+ */
+function declaredBar(capability: CapabilityDefinition): string | undefined {
+  const http = capability.surfaces.http;
+  if (http?.roomCaller === true && http.callerBar === undefined) return 'room-caller';
+  return http?.callerBar;
 }
 const pending = new Set(pendingFile.routes);
 /**
@@ -170,9 +182,10 @@ const movedTo = (entry: string): CapabilityDefinition | undefined => {
 const moved = rows.filter(([entry]) => movedTo(entry) !== undefined);
 
 describe('the network reach baseline', () => {
-  // The 8 new agent computer rows and the 6 DorkOS account rows whose bar is now `account-owner`
-  // (DOR-4978) await Security's signature: the digest below is unchanged until Security signs.
-  it('holds its rows: 147, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
+  // The 8 new agent computer rows, the 6 DorkOS account rows whose bar is now `account-owner`, the
+  // 4 room control rows behind the room caller and the dead-letter removal behind the account-owner
+  // bar (DOR-4978) await Security's signature: the digest below is unchanged until Security signs.
+  it('holds its rows: 152, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
       all: rows.length,
@@ -183,12 +196,12 @@ describe('the network reach baseline', () => {
       barred: rows.filter(([, row]) => row.bar).length,
       movesWith: rows.filter(([, row]) => row.movesWith).length,
     }).toEqual({
-      all: 147,
+      all: 152,
       list: 8,
       refused: 45,
       observe: 19,
-      handlerRules: 75,
-      barred: 23,
+      handlerRules: 80,
+      barred: 28,
       movesWith: 2,
     });
   });
@@ -281,9 +294,11 @@ describe('a moved route keeps its network reach', () => {
     // Security t2d term 4: a bar keeps its route's reach only where the row says so. The row's
     // `bar` names only the bars Security signed it with; the welcome's row says in its reason
     // that it keeps the owner bar, which is now the declared `account-owner` bar (DOR-4978).
-    const bar = capability.surfaces.http?.callerBar;
+    const bar = declaredBar(capability);
     const ownerBarRow = OWNER_BAR_ROWS.has(entry) && bar === 'account-owner';
     expect(bar === row.bar || ownerBarRow || row.reach !== 'handler-rules').toBe(true);
+    // A `room-caller` row is served only by a capability that takes the room routes' caller.
+    if (row.bar === 'room-caller') expect(capability.surfaces.http?.roomCaller).toBe(true);
   });
 
   it('pins the this-computer and local-browser rows to refused rows of the signed baseline', () => {
@@ -368,7 +383,7 @@ describe('network modes', () => {
       .filter((capability) => capability.network === 'handler-rules')
       .filter((capability) => {
         const row = capability.surfaces.http ? rowOf.get(shapeOf(capability)) : undefined;
-        const bar = capability.surfaces.http?.callerBar;
+        const bar = declaredBar(capability);
         const ownerBarRow = isOwnerBarShape(shapeOf(capability)) && bar === 'account-owner';
         return row?.reach !== 'handler-rules' || (bar !== row.bar && !ownerBarRow);
       });

@@ -28,6 +28,7 @@ import type {
   ChatRouteChangeRecorder,
 } from '../../../services/relay/chat-routes/chat-route-writes.js';
 import type { ActivityService } from '../../../services/record/activity/activity-service.js';
+import { recordAudit } from '../../../services/record/audit/audit-trail.js';
 import {
   ContinueError,
   continueOptions,
@@ -193,7 +194,7 @@ export function routeDoorDeps(
     ...(deps.shapes && { shapeListDeps: shapeListDepsFrom(deps.shapes) }),
     ...claimFeedDepsFrom(deps.relay !== undefined, deps.unclaimedChats),
     // Relay's message and connection doors, where its hand routes were mounted (DOR-4978).
-    ...relayBusDepsFrom(deps.relay, relayLabelSources()),
+    ...relayBusDepsFrom(deps.relay, relayLabelSources(), recordAudit),
     // The person's profile writes, on `/api/profile` beside its photo routes.
     ...(deps.profile && { profileDoorDeps: profileDoorDeps(deps.profile) }),
     // A removed chat connection, and a chat route change, in the Activity feed (DOR-4978).

@@ -112,6 +112,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'cloud.undo_filled_credits': 'account-owner',
   'cloud.dismiss_credits_notice': 'account-owner',
   'cloud.cancel_move': 'account-owner',
+  // Removing a group of Relay's dead letters, behind the owner bar (DOR-4978).
+  'relay.remove_dead_letters': 'account-owner',
   // The owner at the front door, in the hand route's own bars: withdrawing remote access (DOR-4978).
   'remote-access.withdraw': 'front-door',
   // The Agent browser's human controls, in their hand routes' own decision (DOR-4978).

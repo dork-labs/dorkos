@@ -125,6 +125,15 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['cloud.undo_filled_credits', 'handler-rules'],
   ['cloud.dismiss_credits_notice', 'handler-rules'],
   ['cloud.cancel_move', 'handler-rules'],
+  // A person's room controls (DOR-4978): their signed rows keep the room routes' own caller
+  // (`http.roomCaller`), which answers a non-member 404 first, and no rule.
+  ['rooms.remove_member', 'handler-rules'],
+  ['rooms.halt', 'handler-rules'],
+  ['rooms.halt_agent', 'handler-rules'],
+  ['rooms.promote_hold', 'handler-rules'],
+  // Removing a group of Relay's dead letters (DOR-4978): its signed row keeps the account-owner
+  // bar, and no rule.
+  ['relay.remove_dead_letters', 'handler-rules'],
 ]);
 
 /**

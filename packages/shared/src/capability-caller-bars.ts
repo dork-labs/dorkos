@@ -197,6 +197,9 @@ export const ACCOUNT_OWNER_SENTENCES = [
   'Only the owner of this DorkOS can dismiss a note about DorkOS credits.',
   'Only you can move a space to your DorkOS account, from the DorkOS app.',
   'Only the owner of this DorkOS can move a space to the DorkOS account.',
+  // Removing a group of Relay's dead letters (`relay.remove_dead_letters`, DOR-4978).
+  'Only you can clear dead letters, from the DorkOS app.',
+  'Only the owner of this DorkOS can clear dead letters.',
 ] as const;
 
 /** One of {@link ACCOUNT_OWNER_SENTENCES}. */
@@ -296,6 +299,8 @@ export const INPUT_REFUSAL_SENTENCES = [
   'No such app.',
   // The agent computer's desktop actions (`computers.send_input`).
   'That isn’t a desktop action.',
+  // Removing a group of Relay's dead letters (`relay.remove_dead_letters`).
+  'Send both `source` and `reason`.',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */

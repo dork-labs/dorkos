@@ -43,7 +43,6 @@ import { registerExtensionForwardOpenApi } from './extensions/forward-openapi.js
 import { registerExtensionSettingsOpenApi } from './extensions/extension-settings-openapi.js';
 import { registerExtensionAppOpenApi } from './extensions/extension-app-openapi.js';
 import { registerExtensionRoomsOpenApi } from './extensions/extension-rooms-openapi.js';
-import { registerRelayTracesOpenApi } from './relay/relay-traces-openapi.js';
 import { registerCloudOpenApi } from './host/cloud-openapi.js';
 import { registerAdminSystemOpenApi } from './host/admin-system-openapi.js';
 import { registerProblemOpenApi } from './problem-openapi.js';
@@ -100,7 +99,6 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerExtensionSettingsOpenApi(registry);
   registerExtensionAppOpenApi(registry);
   registerExtensionRoomsOpenApi(registry);
-  registerRelayTracesOpenApi(registry);
   registerCloudOpenApi(registry);
   registerAdminSystemOpenApi(registry);
   registerEventsOpenApi(registry);
